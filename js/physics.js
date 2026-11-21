@@ -12,8 +12,10 @@
   /* backing in: k = how eagerly the rear comes round on the brakes, v = the speeds [m/s] between which that fades in, hold = the slide angle
      the keyboard rider holds [rad], rear / eng = strength of the rear brake and of engine braking, stoppie = how far the rear is let off the road
      under full braking (1 = as the assist level says, 0 = it stays down), lock = how hard a locked rear wheel swings the bike, rb = how much the
-     rear brake by itself brings the back round (0 = only by locking the wheel). A bike can bring its own (spec.backIn). */
-  const BACKIN = { k: 1, v: [9, 16], hold: 0.3, rear: 1, eng: 1, stoppie: 1, lock: 1, rb: 0 };
+     rear brake by itself brings the back round (0 = only by locking the wheel), lean = how readily it steps out on the brakes deep in a corner.
+     A bike can bring its own (spec.backIn). */
+  const SLIDE_UP_HOLD = 0.25;           // how far a held backing-in slide stands the bike up (share of the lean, at a full slide)
+  const BACKIN = { k: 1, v: [9, 16], hold: 0.3, rear: 1, eng: 1, stoppie: 1, lock: 1, rb: 0, lean: 1.6 };
 
   /* tc: traction-control slip ceiling (0 = off) · wcBase / wcBack: wheelie height the assist allows with neutral / weight-back body
      (null = no wheelie control) · catchSa / catchK: slide angle where the assist steps in and how hard the chassis pulls straight
@@ -164,7 +166,9 @@
       // keeps turning the bike, so it holds its line with less lean.
       const sOut = Math.sign(this.slipAngle) === Math.sign(this.lean) ? Math.abs(this.slipAngle) : 0;
       const slideUp = smoothstep(0.06, 0.45, sOut) * smoothstep(6, 12, vf);
-      const leanT = this.steer * lm * (1 - 0.3 * smoothstep(0.65, 1.0, bf0) * (1 - trail)) * (1 - 0.42 * slideUp);
+      // backing it in on the keys (the slide held on the brakes) he keeps more of the lean: the bike slides into the corner, not upright past it
+      const upK = this.slideHold ? SLIDE_UP_HOLD : 0.42;
+      const leanT = this.steer * lm * (1 - 0.3 * smoothstep(0.65, 1.0, bf0) * (1 - trail)) * (1 - upK * slideUp);
       let wn = spec.leanRate * lerp(1, 0.72, smoothstep(25, 72, vf));
       wn *= (1 - 0.55 * frontLight) * (1 + 0.45 * trail * (as.trailX || 1)) * (1 + 0.7 * slideUp);
       const zeta = 0.86;
@@ -252,12 +256,15 @@
       // ... and with the weight back he keeps the rear wheel on the road altogether: it is meant to slide, not to lift
       //     (a rear wheel in the air has no skid mark, no rear brake and no engine braking - the backing-in slide and the stoppie got in each other's way)
       const sitBack = as.stop < 0 && !inp.analog ? smoothstep(0.2, 0.8, back) : 0;
-      let heldDown = 0;                  // how much he is holding the rear down right now: the light rear swings round as easily as a lifted one
+      let heldDown = 0, aBrkLight = aBrkF;   // how much he holds the rear down right now, and the braking it is as light as: it swings round as easily as a lifted one
       if (sitBack > 0) {
         const cq = Math.cos(q), sq = Math.sin(q);
         const bf = (spec.wheelbase - cgB) * cq - spec.cgH * sq, hf = spec.cgH * cq + (spec.wheelbase - cgB) * sq;
-        const lim = G * bf / hf + 56 * (-0.012 - q) + 17 * this.pitchVel;
-        if (aBrkF > lim) { heldDown = sitBack * clamp((aBrkF - lim) / (0.03 * spec.brake), 0, 1); aBrkF = lerp(aBrkF, Math.max(0, lim), sitBack); }   // the rear would lift here
+        // the rear brake and the engine braking pull the bike over its front wheel as well: the front brake leaves room for them
+        const rearPull = Math.min(this.rearBrake * G * 0.6 * bi.rear + engBrake, Gr * 0.5);
+        const lim = G * bf / hf - rearPull + 56 * (-0.02 - q) + 30 * this.pitchVel;
+        if (aBrkF > lim) { heldDown = sitBack * clamp((aBrkF - lim) / (0.03 * spec.brake), 0, 1); aBrkF = lerp(aBrkF, Math.max(0, lim), sitBack); }
+        aBrkLight = Math.max(aBrkF, lerp(aBrkF, aBrkLight, heldDown));   // the rear would lift here
       }
       if (as.abs) {
         const cq = Math.cos(q), sq = Math.sin(q);
@@ -314,13 +321,17 @@
       const turnSign = Math.abs(ayDem) > 0.5 ? Math.sign(ayDem) : (Math.abs(this.steer) > 0.05 ? Math.sign(this.steer) : 0);
       let stepOut = 2.2 * Math.max(0, Math.min(uRear, 1.9) - 1) * (this.throttle > 0.2 ? 1 : 0);
       if (aBrk > 0.4) {
-        const soB = 0.55 * bi.k * (as.brakeSlide || 1) * (aBrkF / spec.brake) * latFrac * (1 + 0.35 * fwd) * (1 - 0.5 * back) * (rearUp ? 1.2 : 1 + 0.45 * heldDown) + this.rearLock * (1.2 + 1.6 * latFrac) * bi.lock * (rearUp ? 0 : 1);
+        const soB = 0.55 * bi.k * (as.brakeSlide || 1) * (aBrkLight / spec.brake) * latFrac * (1 + 0.35 * fwd) * (1 - 0.5 * back) * (rearUp ? 1.2 : 1 + 0.2 * heldDown) + this.rearLock * (1.2 + 1.6 * latFrac) * bi.lock * (rearUp ? 0 : 1);
         stepOut += soB;
         // backing it in from (nearly) upright: hard on the front the rear is almost unloaded, so a small steering input
         // already swings it round - the bike comes in a little sideways before it is properly leaned over
-        const light = smoothstep(0.5, 0.92, aBrkF / Gr), stK = smoothstep(0.06, 0.35, Math.abs(this.steer));
-        const soU = (as.id === 'ai' ? 0 : 1.6) * bi.k * light * stK * (1 + 0.7 * this.rearBrake) * (1 - 0.5 * latFrac) * (1 + 0.35 * fwd) * (1 - 0.15 * back) * smoothstep(bi.v[0], bi.v[1], vf) * (rearUp ? 1.3 : 1 + 0.6 * heldDown);   // a rear in the air swings round even more easily - and so does one held just on the road
+        const light = smoothstep(0.5, 0.92, aBrkLight / Gr), stK = smoothstep(0.06, 0.35, Math.abs(this.steer));
+        const soU = (as.id === 'ai' ? 0 : 1.6) * bi.k * light * stK * (1 + 0.7 * this.rearBrake) * (1 - 0.5 * latFrac) * (1 + 0.35 * fwd) * (1 - 0.15 * back) * smoothstep(bi.v[0], bi.v[1], vf) * (rearUp ? 1.3 : 1 + 0.3 * heldDown);   // a rear in the air swings round even more easily - and so does one held just on the road
         stepOut += soU;
+        // hard on the brakes deep in a corner: the front brake can only take a little there, but the lever pressed home still
+        // unloads the rear, and it steps out at once instead of only once the bike has stood up (backIn.lean, js/core.js)
+        const soL = (as.id === 'ai' ? 0 : bi.lean == null ? BACKIN.lean : bi.lean) * bi.k * smoothstep(0.45, 0.85, latFrac) * smoothstep(0.3, 0.9, this.brake) * smoothstep(bi.v[0], bi.v[1], vf);
+        stepOut += soL;
         // a bike made for it comes round on the rear brake alone: foot on the pedal, turn in, and the back steps out
         if (bi.rb) stepOut += (as.id === 'ai' ? 0 : bi.rb) * this.rearBrake * stK * smoothstep(bi.v[0], bi.v[1], vf) * (1 - 0.4 * latFrac) * (1 - 0.7 * light) * (rearUp ? 0 : 1);      // (hard on the front as well, the light rear already does most of it)
         // a light, braking rear has little side grip left: it lets go and the bike backs in

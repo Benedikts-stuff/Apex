@@ -57,13 +57,9 @@
 
   /* ------------------------------------------------------------------ settings */
   const KEY = 'apex3_settings';
-  const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', look: 'on', sky: 'violet', phys: 'alt', rec: 'off' },
+  const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', look: 'on', sky: 'violet', rec: 'off' },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
   S.track = 'pass';                               // the circuits are out of the menu for now
-  /* which physics the player's bike runs on: 'alt' (js/physics.js) or 'neu' (js/phys/, in the works). ?phys=neu in the address wins.
-     The AI stays on the old physics until the new one has taken over (PHYSIK_PLAN.md, phase 6). */
-  const physParam = (/[?&]phys=(alt|neu)/.exec(location.search) || [])[1];
-  const physNow = () => { const p = physParam || S.phys; return p === 'neu' && AX.Bike2 ? 'neu' : 'alt'; };
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
   const recKey = (track, bike) => 'apex2_best_' + track + '_' + bike + (track === 'pass' ? '_v2' : '');   // v2: the pass was re-routed, old records and ghosts no longer fit
   const loadRec = (track, bike) => { try { return JSON.parse(localStorage.getItem(recKey(track, bike))); } catch (e) { return null; } };
@@ -155,7 +151,7 @@
     G.bikes = []; G.vis = []; G.ai = []; G.rs = []; G.player = null;
   }
   function addBike(spec, rider, opts) {
-    const B = opts && opts.isPlayer && physNow() === 'neu' && AX.Bike2.has(spec) ? AX.Bike2 : AX.Bike;      // bikes without data for the new physics stay on the old
+    const B = AX.Bike;
     const b = new B(spec, G.track, opts); const v = AX.Models.buildBike(spec, rider, { env: G.world.env }); G.world.scene.add(v.root); if (G.world.styled) AX.PassStyle.tameBike(v.root);
     b.rider = rider; G.bikes.push(b); G.vis.push(v); return b;
   }
@@ -202,7 +198,9 @@
   function tapeSave(done, result) {
     const t = G.tape; G.tape = null; if (!t || t.n * H < 15) return;
     const d = new Date(), z = (n) => String(n).padStart(2, '0'), stamp = d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds());
-    const data = { v: 1, when: d.toISOString(), track: S.track, bike: S.bike, mode: S.mode, assist: S.assist, device: t.pad ? 'pad' : 'keys', steerAssist: S.kbAssist, phys: physNow(), dt: H,
+    // which version of the game files was running (the ?v= of the script tags): a page that was not reloaded still runs the old files
+    const sc = document.querySelector('script[src*="js/physics.js"]'), build = sc && /[?&]v=([\w.-]+)/.exec(sc.src);
+    const data = { v: 1, build: build ? build[1] : null, when: d.toISOString(), track: S.track, bike: S.bike, mode: S.mode, assist: S.assist, device: t.pad ? 'pad' : 'keys', steerAssist: S.kbAssist, dt: H,
       done: !!done, time: result || null, seconds: r3(t.n * H), events: t.ev,
       inpFields: ['steer', 'throttle', 'brake', 'rearBrake', 'bodyX', 'bodyY'], inp: t.inp,
       stEvery: 4, stFields: ['x', 'z', 'y', 'yaw', 'speed', 'lean', 'pitch', 'slipAngle', 'gear', 'steerOut', 'throttleOut', 'brakeOut', 'hang', 'fb', 'surf'], st: t.st };
@@ -556,7 +554,7 @@
     setupSession(); show('menu', false); show('results', false); show('pause', false); show('hud', true); document.body.classList.add('playing'); $('banner').classList.add('hidden');
     $('hint').innerHTML = keyList(T.hint); $('hint').style.opacity = 1; G.hintT = 9; G.camInit = false; G.zoom = 1; G.towerT = 0; sound.setDuck(1);
     if (S.mode === 'race' || G.track.open) { G.state = 'countdown'; G.lightsT = 0; G.lightsN = 0; G.goT = 5.6 + 0.5 + Math.random() * 1.3; G.revRpm = G.player.spec.idle; G.world.setStartLights(0); setLights(0); }
-    else { G.state = 'race'; show('lights', false); G.world.setStartLights(0); G.player.vx = Math.cos(G.player.yaw) * 8; G.player.vz = Math.sin(G.player.yaw) * 8; if (G.player.launch) G.player.launch(8); }
+    else { G.state = 'race'; show('lights', false); G.world.setStartLights(0); G.player.vx = Math.cos(G.player.yaw) * 8; G.player.vz = Math.sin(G.player.yaw) * 8; }
     tapeStart(); G.splits = []; G.rec = []; G.s0 = G.player.sPrev; G.secDone = 0; G.prevBestT = G.best && G.best.t; G.lastFinish = 0; $('split').classList.remove('show');
   }
   function restart() { tapeSave(false); sound.click(); beginSession(); }
@@ -677,7 +675,6 @@
       { k: 'sky', label: T.skyL, opts: [['violet', T.sky0], ['blue', T.sky1]], note: () => (S.sky === 'blue' ? T.skyNote1 : T.skyNote0), after: () => loading(true, () => { menuPreview(); loading(false); }) },
       { k: 'kbAssist', label: T.kbAssist, opts: [['on', T.on], ['off', T.off]], note: () => (S.kbAssist === 'on' ? T.noteKbA : T.noteKbOff) },
       { k: 'rec', label: S.lang === 'de' ? 'AUFZEICHNUNG' : 'RECORD RUNS', opts: [['off', T.off], ['on', T.on]], note: () => (S.lang === 'de' ? 'Speichert jeden Lauf als Datei (Eingaben und Fahrwerte). Die Dateien gehören in den Ordner aufnahmen/.' : 'Saves every run as a file (inputs and ride data). Put the files into the aufnahmen/ folder.') },
-      ...(AX.Bike2 ? [{ k: 'phys', label: S.lang === 'de' ? 'PHYSIK' : 'PHYSICS', opts: [['alt', S.lang === 'de' ? 'ALT' : 'OLD'], ['neu', S.lang === 'de' ? 'NEU (TEST)' : 'NEW (TEST)']], note: () => (S.lang === 'de' ? 'Neu: die neue Fahrphysik im Aufbau, bisher nur für die Corsa 600 und nur für dein Bike. Die Gegner fahren weiter mit der alten.' : 'New: the new riding physics, work in progress, so far for the Corsa 600 and your bike only. Opponents stay on the old one.') }] : []),
       { k: 'vol', label: T.volume, opts: Array.from({ length: 11 }, (_, i) => [i / 10, i * 10 + ' %']), note: T.volNote, after: () => { sound.init(); sound.setVolume(S.vol); } },
       { k: 'lang', label: S.lang === 'de' ? 'SPRACHE' : 'LANGUAGE', opts: [['de', 'DEUTSCH'], ['en', 'ENGLISH']], note: T.langNote },
       back];

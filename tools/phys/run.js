@@ -2,7 +2,6 @@
      node tools/phys/run.js alt              print the results of the old physics
      node tools/phys/run.js alt --write      ... and store them as the reference (tools/phys/ref_alt.json)
      node tools/phys/run.js alt --check      compare against the stored reference (must be identical)
-     node tools/phys/run.js neu              the new physics, next to the reference
    Options: --only=accel,brake   --bikes=corsa,strada   --pass (adds the AI climb of the pass, slow) */
 'use strict';
 const fs = require('fs'), path = require('path');

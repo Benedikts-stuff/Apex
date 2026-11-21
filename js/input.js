@@ -28,7 +28,7 @@
     const lm = (bk.spec.maxLean + (bk.assist.leanX || 0)) * DEG;
     const need = Math.atan(v * v * k / G) / lm;              // steer fraction that makes that turn
     const extra = 0.75 * Math.max(0, holdT - 0.45);
-    const slideCut = bk.slideHold ? 1 - 0.35 * smoothstep(0.1, 0.35, Math.abs(bk.slipAngle)) : 1;
+    const slideCut = bk.slideHold ? 1 - 0.2 * smoothstep(0.1, 0.35, Math.abs(bk.slipAngle)) : 1;
     if (Math.sign(need) === Math.sign(tgt) && Math.abs(need) > 0.06) return slideCut * Math.sign(tgt) * Math.min(1, Math.abs(need) * 1.1 + 0.06 + extra);
     return slideCut * Math.sign(tgt) * Math.min(1, 0.35 + 0.9 * holdT);
   }

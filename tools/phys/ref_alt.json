@@ -746,95 +746,95 @@
  "keysBrake": {
   "corsa": {
    "straight30": {
-    "decel": 14.6,
+    "decel": 14.2,
     "slide": 0,
     "lean": 0,
-    "lift": 1,
+    "lift": 0,
     "crash": null
    },
    "held30": {
-    "decel": 16.4,
+    "decel": 16.5,
     "slide": 20,
-    "lean": 52,
-    "lift": 1,
+    "lean": 53,
+    "lift": 0,
     "crash": null
    },
    "taps30": {
-    "decel": 15.7,
-    "slide": 14,
+    "decel": 15.4,
+    "slide": 15,
     "lean": 13,
-    "lift": 1,
+    "lift": 0,
+    "crash": null
+   },
+   "straight50": {
+    "decel": 15.4,
+    "slide": 0,
+    "lean": 0,
+    "lift": 0,
+    "crash": null
+   },
+   "held50": {
+    "decel": 18.2,
+    "slide": 21,
+    "lean": 53,
+    "lift": 0,
+    "crash": null
+   },
+   "taps50": {
+    "decel": 16.9,
+    "slide": 17,
+    "lean": 13,
+    "lift": 0,
+    "crash": null
+   }
+  },
+  "strada": {
+   "straight30": {
+    "decel": 14.5,
+    "slide": 0,
+    "lean": 0,
+    "lift": 0,
+    "crash": null
+   },
+   "held30": {
+    "decel": 16.7,
+    "slide": 20,
+    "lean": 49,
+    "lift": 0,
+    "crash": null
+   },
+   "taps30": {
+    "decel": 15.8,
+    "slide": 15,
+    "lean": 11,
+    "lift": 0,
     "crash": null
    },
    "straight50": {
     "decel": 15.9,
     "slide": 0,
     "lean": 0,
-    "lift": 1,
+    "lift": 0,
     "crash": null
    },
    "held50": {
-    "decel": 18,
+    "decel": 18.5,
     "slide": 20,
-    "lean": 52,
-    "lift": 1,
+    "lean": 50,
+    "lift": 0,
     "crash": null
    },
    "taps50": {
-    "decel": 17.1,
-    "slide": 16,
-    "lean": 12,
-    "lift": 1,
-    "crash": null
-   }
-  },
-  "strada": {
-   "straight30": {
-    "decel": 14.9,
-    "slide": 0,
-    "lean": 0,
-    "lift": 1,
-    "crash": null
-   },
-   "held30": {
-    "decel": 16.6,
-    "slide": 20,
-    "lean": 48,
-    "lift": 1,
-    "crash": null
-   },
-   "taps30": {
-    "decel": 16,
-    "slide": 15,
-    "lean": 10,
-    "lift": 1,
-    "crash": null
-   },
-   "straight50": {
-    "decel": 16.3,
-    "slide": 0,
-    "lean": 0,
-    "lift": 1,
-    "crash": null
-   },
-   "held50": {
-    "decel": 18.3,
-    "slide": 20,
-    "lean": 48,
-    "lift": 1,
-    "crash": null
-   },
-   "taps50": {
-    "decel": 17.5,
-    "slide": 16,
-    "lean": 10,
-    "lift": 1,
+    "decel": 17.3,
+    "slide": 17,
+    "lean": 11,
+    "lift": 0,
     "crash": null
    }
   },
   "duetto": {
    "straight30": {
-    "decel": 14.9,
+    "decel": 14.4,
     "slide": 0,
     "lean": 0,
     "lift": 0,
@@ -842,60 +842,60 @@
    },
    "held30": {
     "decel": 16.3,
-    "slide": 19,
-    "lean": 45,
+    "slide": 22,
+    "lean": 46,
     "lift": 0,
     "crash": null
    },
    "taps30": {
-    "decel": 15.7,
-    "slide": 14,
+    "decel": 15.5,
+    "slide": 16,
     "lean": 10,
     "lift": 0,
     "crash": null
    },
    "straight50": {
-    "decel": 16.1,
+    "decel": 15.7,
     "slide": 0,
     "lean": 0,
-    "lift": 1,
+    "lift": 0,
     "crash": null
    },
    "held50": {
-    "decel": 17.8,
-    "slide": 20,
-    "lean": 45,
-    "lift": 1,
+    "decel": 17.9,
+    "slide": 22,
+    "lean": 46,
+    "lift": 0,
     "crash": null
    },
    "taps50": {
-    "decel": 17.2,
-    "slide": 15,
+    "decel": 17,
+    "slide": 18,
     "lean": 10,
-    "lift": 1,
+    "lift": 0,
     "crash": null
    }
   },
   "supermoto": {
    "straight30": {
-    "decel": 16.4,
+    "decel": 15.8,
     "slide": 0,
     "lean": 0,
-    "lift": 1,
+    "lift": 0,
     "crash": null
    },
    "held30": {
     "decel": 17.9,
-    "slide": 22,
-    "lean": 42,
-    "lift": 1,
+    "slide": 29,
+    "lean": 49,
+    "lift": 0,
     "crash": null
    },
    "taps30": {
-    "decel": 17.4,
-    "slide": 14,
+    "decel": 17.2,
+    "slide": 17,
     "lean": 13,
-    "lift": 1,
+    "lift": 0,
     "crash": null
    }
   }
@@ -903,41 +903,41 @@
  "keysLap": {
   "corsa": {
    "pass": {
-    "time": 120.1,
-    "vmax": 42.5,
-    "crashes": 12,
-    "types": "wall 12"
+    "time": 100.9,
+    "vmax": 43.1,
+    "crashes": 6,
+    "types": "wall 6"
    },
    "kiefern": {
-    "time": 89.3,
-    "vmax": 43.2,
-    "crashes": 1,
-    "types": "wall 1"
+    "time": 95.1,
+    "vmax": 42.7,
+    "crashes": 2,
+    "types": "wall 2"
    }
   },
   "strada": {
    "pass": {
-    "time": 156.9,
-    "vmax": 39.7,
-    "crashes": 22,
-    "types": "wall 22"
+    "time": 147.7,
+    "vmax": 39.9,
+    "crashes": 21,
+    "types": "wall 21"
    },
    "kiefern": {
-    "time": 125.4,
-    "vmax": 34.4,
-    "crashes": 4,
-    "types": "wall 4"
+    "time": 116.8,
+    "vmax": 41.8,
+    "crashes": 3,
+    "types": "wall 3"
    }
   },
   "duetto": {
    "pass": {
-    "time": 162.5,
-    "vmax": 36.2,
-    "crashes": 16,
-    "types": "wall 16"
+    "time": 160.8,
+    "vmax": 39,
+    "crashes": 14,
+    "types": "wall 14"
    },
    "kiefern": {
-    "time": 134.5,
+    "time": 151.8,
     "vmax": 34.6,
     "crashes": 0,
     "types": ""
@@ -945,10 +945,10 @@
   },
   "supermoto": {
    "pass": {
-    "time": 145.3,
-    "vmax": 36.4,
-    "crashes": 19,
-    "types": "wall 19"
+    "time": 131.9,
+    "vmax": 35.5,
+    "crashes": 14,
+    "types": "wall 14"
    },
    "kiefern": {
     "time": 97.4,
@@ -959,13 +959,13 @@
   }
  },
  "keysHash": {
-  "corsa_easy": "3680a3be95f507c0 wall@3.467",
-  "corsa_pro": "6dd7e101dc493cb8 wall@4.092",
-  "strada_easy": "d95846342f8951b7 wall@3.55",
-  "strada_pro": "ddb1f0ae952f5463 wall@4.008",
-  "duetto_easy": "4052677bdecb2dce wall@3.642",
-  "duetto_pro": "08eb7f0ad884e87f wall@4.208",
-  "supermoto_easy": "7a71e6e7f8b71ca2 wall@3.525",
-  "supermoto_pro": "d36344b01db18228 wall@3.308"
+  "corsa_easy": "2a16b97dad75f9a5 wall@3.475",
+  "corsa_pro": "e4f84e88ac0ccc27 wall@4.092",
+  "strada_easy": "80520e6475d12e3e wall@3.575",
+  "strada_pro": "5548eee43c83a3b5 wall@4.025",
+  "duetto_easy": "ee96963bec8c34d5 wall@3.658",
+  "duetto_pro": "8c1abeab4440e316 wall@4.233",
+  "supermoto_easy": "9730281cb9a6407a wall@3.542",
+  "supermoto_pro": "a09b61542a7aae54 wall@3.308"
  }
 }

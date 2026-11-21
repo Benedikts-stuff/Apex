@@ -1,6 +1,6 @@
 /* APEX physics tests: shared helpers. Runs in Node, no browser.
-   An "engine" is how a bike is built and put on the road; the manoeuvres only talk to this small interface,
-   so the same catalogue runs on the old physics ('alt') and the new one ('neu'). */
+   An "engine" is how a bike is built and put on the road; the manoeuvres only talk to this small interface.
+   There is one, 'alt' (js/physics.js); a second one can be added next to it to compare (see git history up to e7db106). */
 'use strict';
 const path = require('path');
 const crypto = require('crypto');
@@ -8,7 +8,7 @@ const JS = path.resolve(__dirname, '../../js');
 const load = (f) => require(path.join(JS, f));
 load('core.js'); load('track.js');
 const AX = globalThis.AX;
-for (const f of ['input.js', 'race.js', 'physics.js', 'ai.js', 'phys/vec.js', 'phys/tyre.js', 'phys/drive.js', 'phys/body.js', 'phys/rider.js', 'data/tyres.js', 'data/bikes.js', 'data/riders.js', 'phys/bike.js']) { try { load(f); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e; } }
+for (const f of ['input.js', 'race.js', 'physics.js', 'ai.js']) { try { load(f); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e; } }
 Math.random = AX.RNG(12345);            // the old physics rolls a die for the crash side when upright
 
 /* a flat, grippy plane with a straight road along +x (20 km, a point every metre), wide open on both sides.
@@ -31,11 +31,6 @@ const ENGINES = {
     spawn(b, v) { b.reset(0, 0, 0, 0); b.vx = v; b.speed = v; b.vf = v; b.gear = 0; const g = b.spec.gears; while (b.gear < g.length - 1 && v > g[b.gear] * 0.8) b.gear++; },
     kick(b, dv) { b.vx += -Math.sin(b.yaw) * dv; b.vz += Math.cos(b.yaw) * dv; }
   }
-};
-if (AX.Bike2) ENGINES.neu = {
-  make(specId, trk, assist) { return new AX.Bike2(AX.BIKES[specId], trk, { assist: AX.ASSISTS[assist || 'sport'], isPlayer: true }); },
-  spawn(b, v) { b.reset(0, 0, 0, 0); b.launch(v); },
-  kick(b, dv) { b.kick(dv); }
 };
 
 const BASE = { steer: 0, throttle: 0, brake: 0, rearBrake: 0, analog: true, steerAnalog: true, bodyX: 0, bodyY: 0 };
