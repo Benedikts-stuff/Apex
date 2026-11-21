@@ -1,0 +1,449 @@
+{
+ "accel": {
+  "corsa": {
+   "t100": 2.3,
+   "t200": 7.21,
+   "v10": 61.2,
+   "crash": null
+  },
+  "strada": {
+   "t100": 2.1,
+   "t200": 5.39,
+   "v10": 70.8,
+   "crash": null
+  },
+  "duetto": {
+   "t100": 2.15,
+   "t200": 8.18,
+   "v10": 58.7,
+   "crash": null
+  },
+  "supermoto": {
+   "t100": 2.52,
+   "t200": null,
+   "v10": 44.9,
+   "crash": null
+  }
+ },
+ "brake": {
+  "corsa": {
+   "v0": 57.8,
+   "easy": {
+    "decel": 13.46,
+    "stop": 4.51,
+    "pitchMin": -1.2,
+    "crash": null
+   },
+   "sport": {
+    "decel": null,
+    "stop": null,
+    "pitchMin": -58.4,
+    "crash": {
+     "type": "stoppie",
+     "t": 1.258
+    }
+   }
+  },
+  "strada": {
+   "v0": 60,
+   "easy": {
+    "decel": 13.98,
+    "stop": 4.51,
+    "pitchMin": -1.2,
+    "crash": null
+   },
+   "sport": {
+    "decel": null,
+    "stop": null,
+    "pitchMin": -58.8,
+    "crash": {
+     "type": "stoppie",
+     "t": 1.358
+    }
+   }
+  },
+  "duetto": {
+   "v0": 53.5,
+   "easy": {
+    "decel": 13.83,
+    "stop": 4.1,
+    "pitchMin": -1.2,
+    "crash": null
+   },
+   "sport": {
+    "decel": null,
+    "stop": null,
+    "pitchMin": -58.3,
+    "crash": {
+     "type": "stoppie",
+     "t": 1.517
+    }
+   }
+  },
+  "supermoto": {
+   "v0": 38.3,
+   "easy": {
+    "decel": 14.96,
+    "stop": 2.79,
+    "pitchMin": -0.6,
+    "crash": null
+   },
+   "sport": {
+    "decel": null,
+    "stop": null,
+    "pitchMin": -58.1,
+    "crash": {
+     "type": "stoppie",
+     "t": 1.517
+    }
+   }
+  }
+ },
+ "leanStep": {
+  "corsa": {
+   "lean": 42,
+   "t90": 0.38,
+   "overshoot": 0,
+   "crash": null
+  },
+  "strada": {
+   "lean": 39.2,
+   "t90": 0.47,
+   "overshoot": 0.1,
+   "crash": null
+  },
+  "duetto": {
+   "lean": 36.4,
+   "t90": 0.42,
+   "overshoot": 0.1,
+   "crash": null
+  },
+  "supermoto": {
+   "lean": 42.7,
+   "t90": 0.36,
+   "overshoot": 0,
+   "crash": null
+  }
+ },
+ "flick": {
+  "corsa": {
+   "v17": {
+    "from": -36,
+    "to": 36,
+    "t": 0.29
+   },
+   "v39": {
+    "from": -36,
+    "to": 36,
+    "t": 0.31
+   },
+   "v58": {
+    "from": -36,
+    "to": 36,
+    "t": 0.36
+   }
+  },
+  "strada": {
+   "v17": {
+    "from": -33.6,
+    "to": 33.6,
+    "t": 0.37
+   },
+   "v39": {
+    "from": -33.6,
+    "to": 33.6,
+    "t": 0.39
+   },
+   "v58": {
+    "from": -33.6,
+    "to": 33.6,
+    "t": 0.47
+   }
+  },
+  "duetto": {
+   "v17": {
+    "from": -31.2,
+    "to": 31.2,
+    "t": 0.33
+   },
+   "v39": {
+    "from": -31.2,
+    "to": 31.2,
+    "t": 0.36
+   },
+   "v58": {
+    "from": -31.2,
+    "to": 31.2,
+    "t": 0.4
+   }
+  },
+  "supermoto": {
+   "v17": {
+    "from": -36.6,
+    "to": 36.6,
+    "t": 0.28
+   },
+   "v39": {
+    "from": -36.6,
+    "to": 36.6,
+    "t": 0.29
+   }
+  }
+ },
+ "circle": {
+  "corsa": {
+   "lean": 30,
+   "latG": 0.55,
+   "slip": 0.8,
+   "v": 25,
+   "crash": null
+  },
+  "strada": {
+   "lean": 28,
+   "latG": 0.5,
+   "slip": 0.8,
+   "v": 25,
+   "crash": null
+  },
+  "duetto": {
+   "lean": 26,
+   "latG": 0.46,
+   "slip": 0.7,
+   "v": 25,
+   "crash": null
+  },
+  "supermoto": {
+   "lean": 30.5,
+   "latG": 0.56,
+   "slip": 0.8,
+   "v": 25,
+   "crash": null
+  }
+ },
+ "exit": {
+  "corsa": {
+   "sport": {
+    "slipPk": 8,
+    "tPk": 0.82,
+    "pitchPk": 0,
+    "crash": null
+   },
+   "pro": {
+    "slipPk": 10.3,
+    "tPk": 0.83,
+    "pitchPk": 0,
+    "crash": null
+   }
+  },
+  "strada": {
+   "sport": {
+    "slipPk": 7.9,
+    "tPk": 0.78,
+    "pitchPk": 5.8,
+    "crash": null
+   },
+   "pro": {
+    "slipPk": 10.3,
+    "tPk": 0.76,
+    "pitchPk": 0,
+    "crash": null
+   }
+  },
+  "duetto": {
+   "sport": {
+    "slipPk": 10.3,
+    "tPk": 0.45,
+    "pitchPk": 70.8,
+    "crash": {
+     "type": "loop",
+     "t": 3.008
+    }
+   },
+   "pro": {
+    "slipPk": 13.6,
+    "tPk": 0.49,
+    "pitchPk": 70.9,
+    "crash": {
+     "type": "loop",
+     "t": 3.108
+    }
+   }
+  },
+  "supermoto": {
+   "sport": {
+    "slipPk": 2.8,
+    "tPk": 0.26,
+    "pitchPk": 0,
+    "crash": null
+   },
+   "pro": {
+    "slipPk": 4.6,
+    "tPk": 0.42,
+    "pitchPk": 0,
+    "crash": null
+   }
+  }
+ },
+ "exitShut": {
+  "corsa": {
+   "slipAtShut": 6.5,
+   "swings": 0,
+   "leanSwings": 0,
+   "crash": null
+  },
+  "strada": {
+   "slipAtShut": 7.2,
+   "swings": 0,
+   "leanSwings": 0,
+   "crash": null
+  },
+  "duetto": {
+   "slipAtShut": 8.1,
+   "swings": 0,
+   "leanSwings": 0,
+   "crash": null
+  },
+  "supermoto": {
+   "slipAtShut": 2,
+   "swings": 0,
+   "leanSwings": 0,
+   "crash": null
+  }
+ },
+ "backIn": {
+  "corsa": {
+   "slipPk": 35.9,
+   "leanPk": 13.4,
+   "crash": {
+    "type": "lowside",
+    "t": 1.625
+   }
+  },
+  "strada": {
+   "slipPk": 35.6,
+   "leanPk": 11.6,
+   "crash": {
+    "type": "lowside",
+    "t": 1.075
+   }
+  },
+  "duetto": {
+   "slipPk": 35.7,
+   "leanPk": 11.2,
+   "crash": {
+    "type": "lowside",
+    "t": 1.05
+   }
+  },
+  "supermoto": {
+   "slipPk": 35.7,
+   "leanPk": 12.5,
+   "crash": {
+    "type": "lowside",
+    "t": 0.883
+   }
+  }
+ },
+ "kick": {
+  "corsa": {
+   "slipPk": 4.91,
+   "leanPk": 0,
+   "tGone": 0.28,
+   "swings": 0,
+   "crash": null
+  },
+  "strada": {
+   "slipPk": 4.92,
+   "leanPk": 0,
+   "tGone": 0.28,
+   "swings": 0,
+   "crash": null
+  },
+  "duetto": {
+   "slipPk": 4.93,
+   "leanPk": 0,
+   "tGone": 0.29,
+   "swings": 0,
+   "crash": null
+  },
+  "supermoto": {
+   "slipPk": 6,
+   "leanPk": 0,
+   "tGone": 0.3,
+   "swings": 0,
+   "crash": null
+  }
+ },
+ "wheelie": {
+  "corsa": {
+   "lifts": true,
+   "atG": 0.98,
+   "atThrottle": 1.17,
+   "crash": null
+  },
+  "strada": {
+   "lifts": true,
+   "atG": 1.17,
+   "atThrottle": 0.91,
+   "crash": {
+    "type": "loop",
+    "t": 4.233
+   }
+  },
+  "duetto": {
+   "lifts": true,
+   "atG": 1.02,
+   "atThrottle": 0.99,
+   "crash": {
+    "type": "loop",
+    "t": 4.075
+   }
+  },
+  "supermoto": {
+   "lifts": false,
+   "atG": null,
+   "atThrottle": null,
+   "crash": null
+  }
+ },
+ "aiLap": {
+  "corsa": {
+   "kiefern": {
+    "time": 58.269,
+    "vmax": 56.1,
+    "crashes": 0
+   }
+  },
+  "strada": {
+   "kiefern": {
+    "time": 59.696,
+    "vmax": 61.8,
+    "crashes": 0
+   }
+  },
+  "duetto": {
+   "kiefern": {
+    "time": 64.02,
+    "vmax": 53.5,
+    "crashes": 0
+   }
+  },
+  "supermoto": {
+   "kiefern": {
+    "time": 61.73,
+    "vmax": 43.6,
+    "crashes": 0
+   }
+  }
+ },
+ "keysHash": {
+  "corsa_easy": "3680a3be95f507c0 wall@3.467",
+  "corsa_pro": "6dd7e101dc493cb8 wall@4.092",
+  "strada_easy": "d95846342f8951b7 wall@3.55",
+  "strada_pro": "7b1683d29a4e56be wall@4.008",
+  "duetto_easy": "4052677bdecb2dce wall@3.642",
+  "duetto_pro": "47dbf01fb93bd3d8 wall@4.208",
+  "supermoto_easy": "7a71e6e7f8b71ca2 wall@3.525",
+  "supermoto_pro": "d36344b01db18228 wall@3.308"
+ }
+}

@@ -114,31 +114,6 @@
       this.fx.respawn = true;
     }
 
-    // keyboard lean assist: holding a key asks for "turn this way"; the bike leans as far as the road ahead needs
-    // (plus a little), and holding on longer adds more on top. Against the bend, or on a straight, it eases in.
-    _leanAssist(tgt, v, holdT) {
-      const t = this.track, ds = t.ds;
-      // pure pursuit: the curvature that carries the bike from where it is, the way it points, onto the road ahead
-      // (keeping roughly its line across the road) - this also corrects when the bike is running wide
-      const L = clamp(v * 0.75, 9, 42), it = t.wr(this.idx + Math.round(L / ds));
-      const dT = this.d * 0.6, tx = t.px[it] + t.nx[it] * dT, tz = t.pz[it] + t.nz[it] * dT;
-      const dx = tx - this.x, dz = tz - this.z, dist = Math.max(4, Math.hypot(dx, dz));
-      const al = AX.wrapAngle(Math.atan2(dz, dx) - this.yaw);
-      let k = 2 * Math.sin(al) / dist;
-      // and the tightest bit of road coming up, so the lean is there in time for the bend
-      const a = Math.round(Math.max(2, v * 0.15) / ds), b = Math.round(clamp(v * 0.5, 6, 30) / ds);
-      for (let j = a; j < b; j += 2) {
-        const i0 = t.wr(this.idx + j), i1 = t.wr(this.idx + j + 4);
-        const kr = AX.wrapAngle(t.yaw[i1] - t.yaw[i0]) / (4 * ds);
-        if (Math.sign(kr) === Math.sign(k) && Math.abs(kr) > Math.abs(k)) k = lerp(k, kr, 0.6);
-      }
-      const lm = (this.spec.maxLean + (this.assist.leanX || 0)) * DEG;
-      const need = Math.atan(v * v * k / G) / lm;              // steer fraction that makes that turn
-      const extra = 0.75 * Math.max(0, holdT - 0.45);
-      const slideCut = this.slideHold ? 1 - 0.35 * smoothstep(0.1, 0.35, Math.abs(this.slipAngle)) : 1;
-      if (Math.sign(need) === Math.sign(tgt) && Math.abs(need) > 0.06) return slideCut * Math.sign(tgt) * Math.min(1, Math.abs(need) * 1.1 + 0.06 + extra);
-      return slideCut * Math.sign(tgt) * Math.min(1, 0.35 + 0.9 * holdT);
-    }
 
     step(dt, inp) {
       this._clearFx();
@@ -148,30 +123,7 @@
       const spec = this.spec, as = this.assist, t = this.track, f = this.fx;
 
       // ---- inputs
-      const stA = inp.steerAnalog || inp.analog;
-      if (stA) this.steer = damp(this.steer, inp.steer, 18, dt);
-      if (inp.analog) {
-        this.throttle = damp(this.throttle, inp.throttle, 22, dt);
-        this.brake = damp(this.brake, inp.brake, 26, dt);
-      } else {
-        if (!stA) {
-          // keys: the bars come in at a steady rate; let go and they ease back - slower at speed, so tapping the key
-          // holds a medium lean instead of flicking between full lean and upright. The other key pulls back quickly.
-          const sv = this.speed, tgt = inp.steer;
-          const up = lerp(3.6, 2.4, smoothstep(20, 65, sv));
-          const rel = lerp(5.0, 2.2, smoothstep(12, 45, sv));
-          // how long the key has been held in this direction
-          this.kbHoldT = tgt !== 0 && Math.sign(tgt) === Math.sign(this.kbDir || 0) ? (this.kbHoldT || 0) + dt : 0; this.kbDir = tgt;
-          let aim = tgt;
-          if (inp.leanAssist && tgt !== 0) aim = this._leanAssist(tgt, Math.max(0, this.vx * Math.cos(this.yaw) + this.vz * Math.sin(this.yaw)), this.kbHoldT);
-          const rate = this.steer !== 0 && tgt !== 0 && Math.sign(tgt) !== Math.sign(this.steer) ? 6.0 : tgt === 0 ? rel : up;
-          this.steer = approach(this.steer, aim, rate, rate, dt);
-        }
-        // keys are on/off: roll the throttle on and off at a rate that suits the assist level
-        this.throttle = approach(this.throttle, inp.throttle, as.thrUp || 5.5, as.thrDn || 11, dt);
-        this.brake = approach(this.brake, inp.brake, as.stop < 0 ? 4.5 : 7.5, 13, dt);
-      }
-      this.rearBrake = approach(this.rearBrake, clamp(inp.rearBrake || 0, 0, 1), 6, 12, dt);
+      AX.Input.shape(this, inp, dt);          // keys / pad / mouse -> steer, throttle, brakes (js/input.js)
 
       const fxv = Math.cos(this.yaw), fzv = Math.sin(this.yaw), rx = -fzv, rz = fxv;
       let vf = this.vx * fxv + this.vz * fzv, vl = this.vx * rx + this.vz * rz;
@@ -510,23 +462,7 @@
     }
 
     _progress() {
-      const t = this.track, L = t.length;
-      const sNow = this.idx * t.ds + t.along(this.idx, this.x, this.z);
-      let dl = sNow - this.sPrev; if (dl > L / 2) dl -= L; else if (dl < -L / 2) dl += L;
-      this.sPrev = sNow;
-      this.prog += dl;
-      const lapNow = Math.floor(this.prog / L);
-      if (lapNow > this.lap) {
-        const over = this.prog - lapNow * L; const tCross = this.time - (this.speed > 1 ? over / this.speed : 0);
-        if (this.lap < 0) {
-          if (this.flying) this.lapStartT = tCross;
-          this.lap = lapNow; if (this.onLap) this.onLap(this, 0, 0, tCross);
-        } else {
-          const lapTime = tCross - this.lapStartT; this.lapStartT = tCross; this.lap = lapNow;
-          this.lastLap = lapTime; if (!this.bestLap || lapTime < this.bestLap) this.bestLap = lapTime;
-          if (this.onLap) this.onLap(this, lapNow, lapTime, tCross);
-        }
-      }
+      AX.Race.progress(this);
     }
     get lapTime() { return this.time - this.lapStartT; }
     get trackPos() { return AX.mod(this.sPrev, this.track.length); }
