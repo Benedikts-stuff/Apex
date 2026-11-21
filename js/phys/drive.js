@@ -39,7 +39,8 @@
         // up at the red line - but not on wheelspin alone: the road speed has to fit the next gear
         if (n > 0.972 && this.gear < this.nGears - 1 && throttle > 0.15 && vRoad * this.ratio[this.gear + 1] / rWheel / this.wRed > 0.45) { this.gear++; this.shiftT = 0.06; this.shiftDir = 1; event = 1; }
         else if (this.gear > 0) {
-          const nDown = Math.max(0, wWheel) * this.ratio[this.gear - 1] / this.wRed;
+          // down by the road speed, not by a rear wheel that hangs in the air or is locked under braking
+          const nDown = Math.max(wWheel, vRoad / rWheel, 0) * this.ratio[this.gear - 1] / this.wRed;
           const thr = brake > 0.2 ? 0.88 : (throttle > 0.6 ? 0.66 : 0.74);
           if (nDown < thr) { this.gear--; this.shiftT = 0.1; this.shiftDir = -1; event = -1; }
         }

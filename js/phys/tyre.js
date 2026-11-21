@@ -24,8 +24,11 @@
     let ls = 1 - T.loadSens * (load / T.load0 - 1); if (ls < 0.75) ls = 0.75; else if (ls > 1.1) ls = 1.1;
     const muY = mu0 * surfGrip * ls, muX = muY * T.muX;
     const sx = T.ck * kappa / (2 * muX), sy = (T.ca * tanAlpha + T.cg * camber) / (2 * muY);
-    const u = Math.sqrt(sx * sx + sy * sy);
+    let u = Math.sqrt(sx * sx + sy * sy);
     if (u < 1e-9) { out.fx = 0; out.fy = 0; out.use = 0; out.mu = muY; return out; }
+    // braking and cornering together: a circle (square = 0) is what a real tyre does; towards 1 the limit becomes a rounded square -
+    // the tyre brakes hard and still corners (an arcade tyre for trail braking). Alone, each direction is unchanged.
+    if (T.square) u += T.square * (Math.sqrt(Math.sqrt(sx * sx * sx * sx + sy * sy * sy * sy)) - u);
     const g = shape(T, u);
     out.fx = muX * load * g * sx / u; out.fy = muY * load * g * sy / u; out.use = u; out.mu = muY;
     return out;

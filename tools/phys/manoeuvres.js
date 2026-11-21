@@ -7,6 +7,8 @@ const BIKES = AX.BIKE_ORDER;
 const G = 9.81;
 
 const M = {};
+/* a steady hand on the throttle that holds the speed v (an on/off throttle would rock the bike on its suspension) */
+const cruise = (b, v) => Math.max(0, Math.min(1, 0.25 + 0.4 * (v - b.speed)));
 
 /* full throttle from a standstill, weight forward, with the tidy assists */
 M.accel = (eng, bike) => {
@@ -37,7 +39,7 @@ M.flick = (eng, bike) => {
   const out = {};
   for (const v of [17, 39, 58]) {
     if (v > AX.BIKES[bike].dragTop * 0.95) continue;
-    const o = run(eng, bike, { v0: v, T: 6, script: (t, b) => ({ throttle: b.speed < v ? 0.7 : 0.1, steer: t < 3 ? -0.6 : 0.6 }) });
+    const o = run(eng, bike, { v0: v, T: 6, script: (t, b) => ({ throttle: cruise(b, v), steer: t < 3 ? -0.6 : 0.6 }) });
     const l0 = o.tr.find((e) => e.t >= 2.95), fin = o.tr[o.tr.length - 1].lean;
     if (!l0 || o.crash) { out['v' + v] = { crash: o.crash }; continue; }
     const tA = firstT(o.tr, (e) => e.t > 3 && e.lean > 0.8 * l0.lean), tB = firstT(o.tr, (e) => e.t > 3 && e.lean > 0.8 * fin);
@@ -48,7 +50,7 @@ M.flick = (eng, bike) => {
 
 /* steady corner at 25 m/s, half steering command */
 M.circle = (eng, bike) => {
-  const o = run(eng, bike, { v0: 25, T: 8, script: (t, b) => ({ throttle: b.speed < 25 ? 0.5 : 0.1, steer: 0.5 }) });
+  const o = run(eng, bike, { v0: 25, T: 8, script: (t, b) => ({ throttle: cruise(b, 25), steer: 0.5 }) });
   const last = o.tr.filter((e) => e.t >= 6), avg = (f) => last.reduce((s, e) => s + f(e), 0) / Math.max(1, last.length);     // mean of the last two seconds
   return { lean: r(avg((e) => e.lean) * DEG, 1), latG: r(avg((e) => e.v * e.om) / G), slip: r(avg((e) => e.sa) * DEG, 1), v: r(avg((e) => e.v), 1), crash: o.crash };
 };
@@ -80,7 +82,7 @@ M.backIn = (eng, bike) => {
 /* a shove from the side at 45 m/s (or near top speed): how long until it is gone, does anything swing? */
 M.kick = (eng, bike) => {
   const v0 = Math.min(45, AX.BIKES[bike].dragTop * 0.85); let done = false;
-  const o = run(eng, bike, { v0, T: 5, script: (t, b, E) => { if (t >= 1 && !done) { done = true; E.kick(b, 4); } return { throttle: b.speed < v0 ? 0.6 : 0.15 }; } });
+  const o = run(eng, bike, { v0, T: 5, script: (t, b, E) => { if (t >= 1 && !done) { done = true; E.kick(b, 4); } return { throttle: cruise(b, v0) }; } });
   const after = o.tr.filter((e) => e.t >= 1);
   const tGone = (() => { for (let i = after.length - 1; i >= 0; i--) if (Math.abs(after[i].sa) * DEG > 0.2 || Math.abs(after[i].lean) * DEG > 0.5) return after[i].t - 1; return 0; })();
   return { slipPk: r(max(after, (e) => Math.abs(e.sa)) * DEG, 2), leanPk: r(max(after, (e) => Math.abs(e.lean)) * DEG, 2), tGone: r(tGone), swings: signChanges(after, (e) => e.sa, 0.001), crash: o.crash };
@@ -120,6 +122,22 @@ M.keys = (eng, bike) => {
     const up = rel.find((e, n) => Math.abs(e.lean) * DEG < 3 && rel.slice(n, n + 30).every((x) => Math.abs(x.lean) * DEG < 3));
     out['v' + v + '_' + Math.round(hold * 100)] = { lean: r(pk, 1), tLean: r(firstT(after, (e) => e.lean * DEG >= pk - 1e-9) - 1), turn: r(AX.wrapAngle(after[after.length - 1].yaw - y0) * DEG, 1),
       tUp: up ? r(up.t - 1 - hold) : null, wrong: r(-min(after, (e) => AX.wrapAngle(e.yaw - y0)) * DEG, 1), other: r(-min(rel, (e) => e.lean) * DEG, 1), crash: o.crash };
+  }
+  return out;
+};
+
+/* Braking on the keyboard, as the recorded runs do it: full throttle with the weight forward, then the brake key with the weight back
+   (steering assist on, no aids). Straight, with a steering key held from 0.4 s into the braking, and with taps on the steering key.
+   decel: mean deceleration down to 4 m/s, slide: largest slide angle, lean: largest lean, lift: how far the rear wheel comes up. */
+M.keysBrake = (eng, bike) => {
+  const out = {}, cases = { straight: () => 0, held: (t) => (t > 1.4 ? 1 : 0), taps: (t) => (t > 1.2 && (t - 1.2) % 0.4 < 0.15 ? 1 : 0) };
+  for (const v of [30, 50]) for (const c in cases) {
+    if (v > AX.BIKES[bike].dragTop * 0.9) continue;
+    const o = run(eng, bike, { assist: 'pro', v0: v, T: 5,
+      script: (t) => ({ analog: false, steerAnalog: false, leanAssist: true, autoHang: true, throttle: t < 1 ? 1 : 0, brake: t >= 1 ? 1 : 0, bodyY: t < 1 ? 1 : -1, steer: cases[c](t) }) });
+    const af = o.tr.filter((e) => e.t >= 1 && e.v > 4), a = af[0], b = af[af.length - 1];
+    out[c + v] = { decel: a && b && b.t > a.t ? r((a.v - b.v) / (b.t - a.t), 1) : null, slide: r(max(af, (e) => Math.abs(e.sa)) * DEG, 0), lean: r(max(af, (e) => Math.abs(e.lean)) * DEG, 0),
+      lift: r(-min(af, (e) => e.pitch) * DEG, 0), crash: o.crash };
   }
   return out;
 };
