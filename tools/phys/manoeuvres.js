@@ -49,8 +49,8 @@ M.flick = (eng, bike) => {
 /* steady corner at 25 m/s, half steering command */
 M.circle = (eng, bike) => {
   const o = run(eng, bike, { v0: 25, T: 8, script: (t, b) => ({ throttle: b.speed < 25 ? 0.5 : 0.1, steer: 0.5 }) });
-  const e = o.tr[o.tr.length - 1];
-  return { lean: r(e.lean * DEG, 1), latG: r(e.v * e.om / G), slip: r(e.sa * DEG, 1), v: r(e.v, 1), crash: o.crash };
+  const last = o.tr.filter((e) => e.t >= 6), avg = (f) => last.reduce((s, e) => s + f(e), 0) / Math.max(1, last.length);     // mean of the last two seconds
+  return { lean: r(avg((e) => e.lean) * DEG, 1), latG: r(avg((e) => e.v * e.om) / G), slip: r(avg((e) => e.sa) * DEG, 1), v: r(avg((e) => e.v), 1), crash: o.crash };
 };
 
 /* corner exit in first gear: leaned, then the throttle is whacked open and held */

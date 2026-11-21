@@ -1,0 +1,228 @@
+/* APEX physics — the new bike as the game sees it (AX.Bike2).
+   Same fields and methods as the old AX.Bike (x, z, yaw, lean, pitch, speed, rpm, gear, slipAngle, fx, ...), so game, graphics,
+   sound and AI need no changes. Inside it runs the Kern (js/phys/body.js) in 8 substeps per 120 Hz step, steered by the virtual rider.
+   For now it borrows crash, respawn and lap counting from the old class; those move over in a later phase (PHYSIK_PLAN.md). */
+(function (root) {
+  'use strict';
+  const AX = root.AX, PM = AX.PM;
+  const { clamp, lerp, damp, smoothstep, approach, G, SURF, SURF_DATA } = AX;
+  const DEG = Math.PI / 180;
+  const BACKIN = { k: 1, v: [9, 16], hold: 0.3, rear: 1, eng: 1, stoppie: 1, lock: 1, rb: 0 };   // as in the old physics; a bike can bring its own (spec.backIn)
+
+  class Bike2 extends AX.Bike {
+    constructor(spec, track, opts) {
+      super(spec, track, opts);
+      const pb = AX.PHYS.BIKES[spec.id];
+      this.pb = pb;
+      this.profile = AX.PHYS.RIDERS[(opts && opts.profile) || 'arcade'];
+      const k = this.k = new AX.Kern(spec, pb, AX.PHYS.TYRES);
+      // today's power-to-weight ratio stays: the engine grows with the mass
+      k.drive = this.drive = new AX.Drive(spec, pb, spec.power * 1000 * k.mass / spec.mass * (pb.powerK || 1));
+      k.rider = this.riderCtl = new AX.Rider(this.profile, spec, k);
+      // air drag so that top speed is where it is today
+      const d = this.drive, last = d.nGears - 1, top = Math.min(spec.dragTop, spec.gears[spec.gears.length - 1] * 0.985);
+      d.gear = last; const aTop = d.torque(top * d.ratio[last] / pb.Rr / d.wRed, 1, 1) * d.ratio[last] * d.eff / pb.Rr / k.mass; d.gear = 0;
+      k.dragK = (aTop - k.rollRes) / (top * top);
+      this.aWheelie0 = G * (pb.cg[0] + pb.wb / 2) / pb.cg[1];
+      this.aStoppie0 = G * (pb.wb / 2 - pb.cg[0]) / pb.cg[1];
+      this._o = [0, 0, 0];
+      this._place(0);
+    }
+    static has(spec) { return !!(AX.PHYS && AX.PHYS.BIKES && AX.PHYS.BIKES[spec.id]); }
+
+    reset(x, z, yaw, idx) { super.reset(x, z, yaw, idx); if (this.k) this._place(0); }
+    respawn() { super.respawn(); this._place(3); }
+    /* tests: start rolling at v in a fitting gear */
+    launch(v) { this._place(v); }
+    kick(dv) { this.k.vel[0] += -Math.sin(this.yaw) * dv; this.k.vel[2] += Math.cos(this.yaw) * dv; }
+
+    _roadY(x, z) { const t = this.track; return t.py ? t.heightAt(this.idx, t.along(this.idx, x, z)) : 0; }
+    _place(v) {
+      const k = this.k, d = this.drive;
+      k.place(this.x, this._roadY(this.x, this.z), this.z, this.yaw, v);
+      this.riderCtl.reset();
+      d.gear = 0; while (d.gear < d.nGears - 1 && v > d.wRed / d.ratio[d.gear] * this.pb.Rr * 0.8) d.gear++;
+      d.shiftT = 0; d.shiftDir = 0;
+      this.vx = Math.cos(this.yaw) * v; this.vz = Math.sin(this.yaw) * v; this.speed = v; this.vf = v; this.gear = d.gear;
+      this._airF = false; this._leanPrev = 0; this._brkLim = 1; this._wcLim = 1; this._yawPrev = this.yaw; this._ground();
+    }
+    /* the road under each wheel: a point and the normal there */
+    _plane(g, x, z, grip) {
+      const t = this.track; g.p[0] = x; g.p[2] = z; g.grip = grip;
+      if (t.py) {
+        g.p[1] = t.heightAt(this.idx, t.along(this.idx, x, z));
+        const gr = t.gr ? t.gr[this.idx] : 0, nx = -gr * t.tx[this.idx], nz = -gr * t.tz[this.idx], l = Math.sqrt(nx * nx + 1 + nz * nz);
+        g.n[0] = nx / l; g.n[1] = 1 / l; g.n[2] = nz / l;
+      } else { g.p[1] = 0; g.n[0] = 0; g.n[1] = 1; g.n[2] = 0; }
+    }
+    _ground() {
+      const k = this.k, grip = SURF_DATA[this.surf].grip, fx = Math.cos(this.yaw), fz = Math.sin(this.yaw), hw = this.pb.wb / 2;
+      k.origin(this._o);
+      this._plane(k.gF, this._o[0] + fx * hw, this._o[2] + fz * hw, grip);
+      this._plane(k.gR, this._o[0] - fx * hw, this._o[2] - fz * hw, grip);
+    }
+
+    step(dt, inp) {
+      this._clearFx();
+      this.time += dt;
+      if (this.ghostT > 0) this.ghostT -= dt;
+      if (this.crashed) { this._stepCrash(dt); this._progress(); return; }
+      const spec = this.spec, as = this.assist, t = this.track, f = this.fx, k = this.k, P = this.profile, d = this.drive, pb = this.pb;
+      AX.Input.shape(this, inp, dt);
+
+      // ---- where are we
+      this.idx = t.nearest(this.x, this.z, this.idx);
+      this.d = t.lateral(this.idx, this.x, this.z);
+      this.surf = t.surfaceAt(this.idx, this.d);
+      const sd = SURF_DATA[this.surf], vf = this.vf;
+      if (this.surf === SURF.GRASS || this.surf === SURF.GRAVEL) this.offT += dt; else this.offT = 0;
+      if (this.surf === SURF.KERB) f.kerb = clamp(vf / 25, 0, 1);
+
+      // ---- the rider's body: hanging off and moving fore and aft shift the centre of mass (and, as an arcade help, the grip)
+      let hangT = clamp(inp.bodyX || 0, -1, 1), auto = false;
+      if (inp.autoHang && Math.abs(hangT) < 0.01) { auto = true; hangT = Math.sign(this.lean) * smoothstep(0.22, 0.6, Math.abs(this.lean) / (spec.maxLean * DEG)); }
+      this.hang = approach(this.hang, hangT, auto ? 3.5 : 5, auto ? 3.5 : 5, dt);
+      this.fb = approach(this.fb, clamp(inp.bodyY || 0, -1, 1), 6, 6, dt);
+      const turnDir = Math.abs(this.lean) > 0.05 ? Math.sign(this.lean) : Math.sign(this.steer);
+      const hi = this.hangIn = clamp(this.hang * turnDir, -1, 1);
+      const back = Math.max(0, -this.fb), fwd = Math.max(0, this.fb);
+      k.setCg(pb.cg[0] + P.bodyFA * this.fb, pb.cg[1] * (1 - P.bodyDrop * Math.abs(this.hang) * smoothstep(0.1, 0.45, Math.abs(this.lean))), P.bodyLat * this.hang);
+      k.muScale = this.gripScale * (as.gripL || 1) * (1 + P.hangGrip * Math.max(0, hi) - P.hangGripOut * Math.max(0, -hi));
+      const GrL = spec.mu * G * sd.grip * k.muScale;
+
+      // ---- what the player asks for
+      let lm = (spec.maxLean + (as.leanX || 0) + 9 * Math.max(0, hi)) * DEG * smoothstep(0.8, 8.5, vf);
+      if (as.leanLimit) lm = Math.min(lm, Math.atan(0.985 * GrL / G));
+      // the command means "corner as hard as a bike leaned this far would on knife-edge tyres" (as today);
+      // on real, wide tyres that takes a few degrees more lean, less of it when the rider hangs off
+      const rollMax = (spec.maxLean + 9) * DEG;                     // as far as the bike is ever laid over (knee, elbow and fairing are down by then)
+      this.riderCtl.leanTarget = clamp(P.turnComp ? this._rollFor(this.steer * lm) : this.steer * lm, -rollMax, rollMax); this.riderCtl.steerCmd = this.steer;
+      this._helps(inp, dt, back, fwd);
+      k.slipper = as.slipper == null ? 1 : as.slipper;
+      const tuckK = 1 - 0.1 * fwd * (1 - Math.min(1, Math.abs(this.steer) * 2)), sitK = 1 + back * (this.brake > 0.1 ? 0.7 : 0.18);
+      k.dragMul = tuckK * sitK * (1 + (sd.drag + sd.dragV * vf) / Math.max(1, k.dragK * vf * vf));    // soft ground drags like more air
+
+      // ---- gearbox, then the bike itself
+      const ev = d.shift(dt, k.wR, this.throttle, this.brake); if (ev) f.shift = ev;
+      this._ground();
+      const SUB = Bike2.substeps, h = dt / SUB; let aL = 0, slF = 0, slR = 0, useMax = 0;
+      for (let i = 0; i < SUB; i++) { k.substep(h); aL += k.aLongNow; slF += k.slideF; slR += k.slideR; if (k.useR > useMax) useMax = k.useR; if (k.useF > useMax) useMax = k.useF; }
+      aL /= SUB; slF /= SUB; slR /= SUB;
+      if (!(k.pos[0] === k.pos[0])) { this._place(0); return; }     // never let a broken number through
+
+      // ---- what the game reads
+      k.origin(this._o);
+      this.x = this._o[0]; this.z = this._o[2];
+      this.vx = k.vel[0]; this.vz = k.vel[2]; this.speed = Math.hypot(this.vx, this.vz);
+      this.yaw = k.yawA; this.omega = AX.wrapAngle(this.yaw - this._yawPrev) / dt; this._yawPrev = this.yaw;
+      this.vf = k.vLong; this.vl = k.vLat;
+      this.lean = k.lean; this.leanVel = k.w[0];
+      this.pitch = Math.atan2(k.gapF - k.gapR, pb.wb); this.pitchVel = k.w[2];
+      this.slipAngle = this.vf > 2 && !k.airR ? Math.atan2(-k.vyR, Math.max(k.vxR, 0.5)) : 0;       // how far the rear steps out
+      this.aLong = aL; this.aLat = this.vf * this.omega;
+      this.gear = d.gear; this.shiftT = d.shiftT; this.shiftDir = d.shiftDir; this.limiter = d.limiter;
+      let rpmT = Math.min(Math.max(d.n, d.nIdle), 1.03) * spec.redline;
+      if (d.limiter) rpmT = spec.redline * (0.985 + 0.02 * Math.sin(this.time * 70));
+      this.rpm = damp(this.rpm, rpmT, this.shiftT > 0 ? 30 : 22, dt);
+      if (this.thrHist > 0.75 && this.throttle < 0.12 && d.n > 0.62) f.backfire = clamp(d.n, 0, 1);
+      this.thrHist = damp(this.thrHist, this.throttle, 9, dt);
+      this.slope = t.gr ? t.gr[this.idx] * (Math.cos(this.yaw) * t.tx[this.idx] + Math.sin(this.yaw) * t.tz[this.idx]) : 0;
+      this.util = useMax; this.Gr = GrL; this.latFrac = Math.min(1, Math.abs(this.aLat) / GrL);
+      this.aFull = d.torque(Math.max(d.n, 0.2), 1, 1) * d.ratio[d.gear] * d.eff / pb.Rr / k.mass;
+      // sliding, spinning, locking: from the power each tyre turns into heat and rubber
+      const rearW = k.airR ? 0 : slR, frontW = k.airF ? 0 : slF;
+      this.spin = damp(this.spin, this.throttle > 0.2 && !k.airR ? clamp((k.kR - 0.1) * 5, 0, 1) : 0, 14, dt);
+      this.rearLock = damp(this.rearLock, !k.airR && this.vf > 3 && k.wR * pb.Rr < this.vf * 0.5 ? 1 : 0, 20, dt);
+      const markT = clamp((rearW - 1500) / 9000, 0, 1);
+      this.mark = damp(this.mark, markT, markT > this.mark ? 30 : 8, dt);
+      f.rearSkid = clamp((rearW - 1000) / 7000, 0, 1) * (vf > 3 ? 1 : this.spin);
+      f.frontSkid = clamp((frontW - 1000) / 6000, 0, 1);
+      f.squeal = clamp(Math.max(f.rearSkid * 0.8, f.frontSkid, (this.util - 0.97) * 3), 0, 1) * (this.surf <= SURF.KERB || this.surf === SURF.RUNOFF ? 1 : 0);
+      if (this._airF && !k.airF) { f.landing = clamp(Math.abs(k.xfV) / 1.5, 0, 1); }
+      this._airF = k.airF;
+      this.headShake = clamp((Math.abs(k.deltaV) - 2) / 5, 0, 1);
+      if (this.pitch > 0.03) { this.wheelieAir += dt; this.wheelieT += dt; } else { this.wheelieAir = 0; this.wheelieT = 0; }
+
+      // ---- off the bike: lying on its side, looped, over the bars
+      if (this.pitch > 1.22 || k.pitchA > 1.3) return this.crash('loop');
+      if (this.pitch < -1.0 || k.pitchA < -1.1) return this.crash('stoppie');
+      if (Math.abs(this.lean) > 1.34) return this.crash(this._leanPrev * this.lean < 0 ? 'highside' : 'lowside');   // on its side; thrown over the other side = highside
+      if (this.vf > -50 && this.speed > 6 && !k.airR && Math.abs(Math.atan2(-k.vyR, k.vxR)) > 1.15) return this.crash('lowside');   // travelling sideways: the rider is off
+      if (Math.abs(this.lean) > 0.3) this._leanPrev = this.lean;
+      if (this._barriers()) return;
+      this.y = this._roadY(this.x, this.z);
+      this._progress();
+    }
+    /* the lean angle at which the line from the tyres' contact to the centre of mass stands at the angle c */
+    _rollFor(c) {
+      const k = this.k, rho = (this.pb.crownF + this.pb.crownR) / 2, h = k.cg[1] - rho, dz = k.cg[2];
+      let phi = c;
+      for (let i = 0; i < 3; i++) { const sn = PM.sin(phi), cs = PM.cos(phi); phi += c - PM.atan2(h * sn + dz * cs, h * cs + rho - dz * sn); }
+      return clamp(phi, -1.2, 1.2);
+    }
+    /* Electronics and the rider's instinct: what reaches the engine and the brakes. The assist level decides which of them work.
+       They act on real signals now (wheel slip, wheel load, pitch). This block becomes js/phys/ecu.js and part of the riding profile in phase 5. */
+    _helps(inp, dt, back, fwd) {
+      const as = this.assist, k = this.k, bi = this.spec.backIn || BACKIN;
+      let thr = this.throttle, brk = this.brake, rb = this.rearBrake;
+      const pitch = this.pitch, pv = this.pitchVel, q = Math.max(0, -pitch), keys = !inp.analog;
+      // wheelie control: holds the front at the height the rider's weight asks for
+      if (as.wcBase != null) {
+        const tp = lerp(as.wcBase, as.wcBack, smoothstep(0.2, 0.9, back)) * (1 - smoothstep(0.15, 0.8, fwd));
+        if (k.airF || k.nF < 60) thr *= clamp(1 - (pitch - tp) * 10 - pv * 1.2, 0, 1);
+      } else if (keys) {
+        // no aids, keys only: the rider rolls off before the bike loops (weight back lets it go higher)
+        const hiW = back > 0.5, pp = pitch + 0.12 * Math.max(0, pv);
+        thr *= 1 - smoothstep(hiW ? 0.55 : 0.28, hiW ? 0.85 : 0.52, pp);
+      }
+      // traction control: keeps the rear tyre's slip just short of its peak
+      if (as.tc > 0) thr *= clamp(1 - (k.kR - 0.11 * as.tc) * 14, 0.08, 1) * clamp(1 - (k.useR - 0.95 * as.tc) * 4, 0.1, 1);
+      // slide control: past the assist's angle the power is taken away
+      const sa = Math.abs(this.slipAngle), catchSa = as.stop < 0 && keys ? 0.46 : as.catchSa;
+      if (sa > catchSa) thr *= Math.max(0.15, 1 - (sa - catchSa) * 6);
+      // front brake: ABS keeps the wheel turning and the rear on the road; without it, keys ease the lever as the rear comes up
+      if (as.abs) {
+        // lever force is let through as long as the rear tyre still carries a little load and the front wheel keeps turning
+        let rate = clamp((k.nR - 140) / 200, -1, 0.5) * 4;
+        if (q > Math.max(0, as.stop) * bi.stoppie + 0.01 || k.kF < -0.16 || k.useF > 0.92) rate = -5;      // rear lifting, wheel locking, or - leaned over - the front tyre at its limit
+        this._brkLim = clamp(this._brkLim + rate * dt, 0.15, 1);
+        brk = Math.min(brk, this._brkLim);
+      } else if (as.stop < 0 && keys) {
+        const a0 = fwd > 0.5 ? 0.45 : 0.05 * bi.stoppie, a1 = fwd > 0.5 ? 0.85 : 0.17 * bi.stoppie;
+        brk *= 1 - smoothstep(a0, a1, q + 0.1 * Math.max(0, -pv));
+      }
+      if (as.rearAbs && k.kR < -0.2) rb *= 0.3;
+      k.throttle = thr; k.brakeF = brk; k.brakeR = rb;
+    }
+    /* walls and the ends of an open road, as in the old physics; returns true if the bike went down */
+    _barriers() {
+      const t = this.track, k = this.k, f = this.fx;
+      const side = this.d < 0 ? 0 : 1, sg = side ? 1 : -1, lim = t.bar[side][this.idx] - 0.6;
+      if (Math.abs(this.d) > lim) {
+        const nx = t.nx[this.idx] * sg, nz = t.nz[this.idx] * sg, pen = Math.abs(this.d) - lim;
+        k.pos[0] -= nx * pen; k.pos[2] -= nz * pen; this.x -= nx * pen; this.z -= nz * pen;
+        const vn = k.vel[0] * nx + k.vel[2] * nz;
+        if (vn > 0) {
+          const soft = t.barType[side][this.idx] === 1 ? 1.25 : 1;
+          if (vn > 5.2 * soft) { f.wallHit = clamp(vn / 12, 0.3, 1); this.vx = (k.vel[0] - nx * vn * 1.3) * 0.55; this.vz = (k.vel[2] - nz * vn * 1.3) * 0.55; this.crash('wall'); return true; }
+          const loss = 1 - clamp(vn / 9, 0.02, 0.4);
+          k.vel[0] = (k.vel[0] - nx * vn * 1.25) * loss; k.vel[2] = (k.vel[2] - nz * vn * 1.25) * loss;
+          f.wallHit = clamp(vn / 12, 0.05, 1); f.scrape = 1;
+        }
+      }
+      if (t.open) {
+        const a = t.along(this.idx, this.x, this.z);
+        for (const [i, s] of [[t.n - 1, 1], [0, -1]]) {
+          if (this.idx !== i || a * s <= 0) continue;
+          k.pos[0] -= t.tx[i] * a; k.pos[2] -= t.tz[i] * a; this.x -= t.tx[i] * a; this.z -= t.tz[i] * a;
+          const vt = k.vel[0] * t.tx[i] + k.vel[2] * t.tz[i];
+          if (vt * s > 0) { k.vel[0] -= t.tx[i] * vt * 1.4; k.vel[2] -= t.tz[i] * vt * 1.4; f.wallHit = Math.min(1, Math.abs(vt) / 12); }
+        }
+      }
+      return false;
+    }
+  }
+  Bike2.substeps = 8;                  // substeps per 120 Hz step: 960 Hz
+  AX.Bike2 = Bike2;
+  if (typeof module !== 'undefined' && module.exports) module.exports = AX;
+})(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -8,7 +8,7 @@ const JS = path.resolve(__dirname, '../../js');
 const load = (f) => require(path.join(JS, f));
 load('core.js'); load('track.js');
 const AX = globalThis.AX;
-for (const f of ['input.js', 'race.js', 'physics.js', 'ai.js']) { try { load(f); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e; } }
+for (const f of ['input.js', 'race.js', 'physics.js', 'ai.js', 'phys/vec.js', 'phys/tyre.js', 'phys/drive.js', 'phys/body.js', 'phys/rider.js', 'data/tyres.js', 'data/bikes.js', 'data/riders.js', 'phys/bike.js']) { try { load(f); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e; } }
 Math.random = AX.RNG(12345);            // the old physics rolls a die for the crash side when upright
 
 /* an endless flat, grippy plane */

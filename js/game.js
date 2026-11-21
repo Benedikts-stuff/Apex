@@ -155,7 +155,7 @@
     G.bikes = []; G.vis = []; G.ai = []; G.rs = []; G.player = null;
   }
   function addBike(spec, rider, opts) {
-    const B = opts && opts.isPlayer && physNow() === 'neu' ? AX.Bike2 : AX.Bike;
+    const B = opts && opts.isPlayer && physNow() === 'neu' && AX.Bike2.has(spec) ? AX.Bike2 : AX.Bike;      // bikes without data for the new physics stay on the old
     const b = new B(spec, G.track, opts); const v = AX.Models.buildBike(spec, rider, { env: G.world.env }); G.world.scene.add(v.root); if (G.world.styled) AX.PassStyle.tameBike(v.root);
     b.rider = rider; G.bikes.push(b); G.vis.push(v); return b;
   }
@@ -556,7 +556,7 @@
     setupSession(); show('menu', false); show('results', false); show('pause', false); show('hud', true); document.body.classList.add('playing'); $('banner').classList.add('hidden');
     $('hint').innerHTML = keyList(T.hint); $('hint').style.opacity = 1; G.hintT = 9; G.camInit = false; G.zoom = 1; G.towerT = 0; sound.setDuck(1);
     if (S.mode === 'race' || G.track.open) { G.state = 'countdown'; G.lightsT = 0; G.lightsN = 0; G.goT = 5.6 + 0.5 + Math.random() * 1.3; G.revRpm = G.player.spec.idle; G.world.setStartLights(0); setLights(0); }
-    else { G.state = 'race'; show('lights', false); G.world.setStartLights(0); G.player.vx = Math.cos(G.player.yaw) * 8; G.player.vz = Math.sin(G.player.yaw) * 8; }
+    else { G.state = 'race'; show('lights', false); G.world.setStartLights(0); G.player.vx = Math.cos(G.player.yaw) * 8; G.player.vz = Math.sin(G.player.yaw) * 8; if (G.player.launch) G.player.launch(8); }
     tapeStart(); G.splits = []; G.rec = []; G.s0 = G.player.sPrev; G.secDone = 0; G.prevBestT = G.best && G.best.t; G.lastFinish = 0; $('split').classList.remove('show');
   }
   function restart() { tapeSave(false); sound.click(); beginSession(); }
@@ -677,7 +677,7 @@
       { k: 'sky', label: T.skyL, opts: [['violet', T.sky0], ['blue', T.sky1]], note: () => (S.sky === 'blue' ? T.skyNote1 : T.skyNote0), after: () => loading(true, () => { menuPreview(); loading(false); }) },
       { k: 'kbAssist', label: T.kbAssist, opts: [['on', T.on], ['off', T.off]], note: () => (S.kbAssist === 'on' ? T.noteKbA : T.noteKbOff) },
       { k: 'rec', label: S.lang === 'de' ? 'AUFZEICHNUNG' : 'RECORD RUNS', opts: [['off', T.off], ['on', T.on]], note: () => (S.lang === 'de' ? 'Speichert jeden Lauf als Datei (Eingaben und Fahrwerte). Die Dateien gehören in den Ordner aufnahmen/.' : 'Saves every run as a file (inputs and ride data). Put the files into the aufnahmen/ folder.') },
-      ...(AX.Bike2 ? [{ k: 'phys', label: S.lang === 'de' ? 'PHYSIK' : 'PHYSICS', opts: [['alt', S.lang === 'de' ? 'ALT' : 'OLD'], ['neu', S.lang === 'de' ? 'NEU (TEST)' : 'NEW (TEST)']], note: () => (S.lang === 'de' ? 'Neu: die neue Fahrphysik im Aufbau, nur für dein Bike. Die Gegner fahren weiter mit der alten.' : 'New: the new riding physics, work in progress, for your bike only. Opponents stay on the old one.') }] : []),
+      ...(AX.Bike2 ? [{ k: 'phys', label: S.lang === 'de' ? 'PHYSIK' : 'PHYSICS', opts: [['alt', S.lang === 'de' ? 'ALT' : 'OLD'], ['neu', S.lang === 'de' ? 'NEU (TEST)' : 'NEW (TEST)']], note: () => (S.lang === 'de' ? 'Neu: die neue Fahrphysik im Aufbau, bisher nur für die Corsa 600 und nur für dein Bike. Die Gegner fahren weiter mit der alten.' : 'New: the new riding physics, work in progress, so far for the Corsa 600 and your bike only. Opponents stay on the old one.') }] : []),
       { k: 'vol', label: T.volume, opts: Array.from({ length: 11 }, (_, i) => [i / 10, i * 10 + ' %']), note: T.volNote, after: () => { sound.init(); sound.setVolume(S.vol); } },
       { k: 'lang', label: S.lang === 'de' ? 'SPRACHE' : 'LANGUAGE', opts: [['de', 'DEUTSCH'], ['en', 'ENGLISH']], note: T.langNote },
       back];

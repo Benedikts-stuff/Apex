@@ -1,0 +1,22 @@
+/* APEX physics data — riding profiles: how the virtual rider balances and steers, and which arcade helps he gets.
+   kLean / kRate / kInt: front slip angle the rider asks for per rad of lean error, per rad/s of roll rate, and its slow correction
+   alphaMax: the most slip angle he asks of the front tyre [tan] · armK / armC / armMax: stiffness, damping and strength of his arms on the bars [Nm/rad, Nm s/rad, Nm]
+   rollRate: how fast he throws the bike over at most [rad/s] (faster and the tyres would leave the road)
+   zeta: damping of the lean response (the bike's leanRate in js/core.js is its speed)
+   Arcade helps, each 0..1 or a plain factor - none of them lives in the bike model itself:
+     rollAssist     share of a direct righting torque: the bike follows the lean command even where steering alone would not get it there
+     leanHold       how firmly knee and elbow hold the bike once it leans further than asked (0 = it falls)
+     wheelieAssist  the same while the front wheel is in the air (there is nothing to steer with)
+     turnComp       1 = the lean command is turned into the lean real, wide tyres need for the same corner
+     slideHold / slideAssist   slide angle [rad] past which the rider's body checks the bike's rotation, and how firmly
+     hangGrip / hangGripOut   grip gained hanging off to the inside, lost to the outside (today: 0.20 / 0.25)
+     bodyFA / bodyLat / bodyDrop   how far the rider moves the whole centre of mass: fore-aft and sideways [m], and down when hanging off [share of height] */
+(function (root) {
+  'use strict';
+  const AX = root.AX; AX.PHYS = AX.PHYS || {};
+  AX.PHYS.RIDERS = {
+    arcade: { kLean: 0.6, kRate: 0.12, kInt: 0.4, alphaMax: 0.24, armK: 700, armC: 28, armMax: 140, zeta: 0.86, lowSteer: 0.35, rollRate: 2.3, leanHold: 0.5,
+      rollAssist: 0.3, wheelieAssist: 1, turnComp: 1, slideHold: 0.2, slideAssist: 0.6, hangGrip: 0.20, hangGripOut: 0.25, bodyFA: 0.16, bodyLat: 0.06, bodyDrop: 0.07 }
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = AX;
+})(typeof globalThis !== 'undefined' ? globalThis : window);
