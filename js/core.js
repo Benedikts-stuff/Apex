@@ -87,7 +87,7 @@
       style: { fairing: 'full', model: 'stradav4', tail: 'tall', exhaust: 'side', bars: 'clipon', winglets: true, scale: 1.0 }
     },
     duetto: {
-      id: 'duetto', name: 'DUETTO 900', cls: 'Naked Twin', engineLabel: '890 cm³ · V2',
+      id: 'duetto', name: 'DUETTO 1200', cls: 'Naked Twin', engineLabel: '1198 cm³ · V2',
       blurb: { de: 'Drehmoment aus dem Keller, breiter Lenker, Wheelie-Maschine.', en: 'Torque from idle, wide bars, a wheelie machine.' },
       mass: 262, power: 92, redline: 10400, idle: 1250,
       gears: [24.5, 33, 41, 48.5, 55.5, 62],
