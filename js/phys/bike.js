@@ -45,7 +45,7 @@
       d.gear = 0; while (d.gear < d.nGears - 1 && v > d.wRed / d.ratio[d.gear] * this.pb.Rr * 0.8) d.gear++;
       d.shiftT = 0; d.shiftDir = 0;
       this.vx = Math.cos(this.yaw) * v; this.vz = Math.sin(this.yaw) * v; this.speed = v; this.vf = v; this.gear = d.gear;
-      this._airF = false; this._leanPrev = 0; this._brkLim = 1; this._wcLim = 1; this._yawPrev = this.yaw; this._ground();
+      this._airF = false; this._leanPrev = 0; this._brkLim = 1; this._wcLim = 1; this._straightT = 0; this._yawPrev = this.yaw; this._ground();
     }
     /* the road under each wheel: a point and the normal there */
     _plane(g, x, z, grip) {
@@ -92,14 +92,17 @@
       const GrL = spec.mu * G * sd.grip * k.muScale;
 
       // ---- what the player asks for
+      // The command keeps its meaning (full command = the bike's full lean, as today); what the rider goes for is capped:
       let lm = (spec.maxLean + (as.leanX || 0) + 9 * Math.max(0, hi)) * DEG * smoothstep(0.8, 8.5, vf);
       if (as.leanLimit) lm = Math.min(lm, Math.atan(0.985 * GrL / G));
-      // the rider never asks for more corner than the tyres hold at the moment (arcade help: the bike runs wide instead of falling)
-      lm = Math.min(lm, Math.atan(P.gripShare * GrL / G));
-      // the command means "corner as hard as a bike leaned this far would on knife-edge tyres" (as today);
-      // on real, wide tyres that takes a few degrees more lean, less of it when the rider hangs off
+      const cap = Math.min(
+        Math.atan(P.gripShare * GrL / G),                           // never more corner than the tyres hold at the moment (the bike runs wide instead of falling)
+        Math.atan(P.turnMax * Math.max(vf, 0) / G));                // and never a tighter turn than a rider makes: at low speed full lean would spin the bike on the spot
+      const cmd = clamp(this.steer * lm, -cap, cap);
+      // "corner as hard as a bike leaned this far would on knife-edge tyres" (as today); on real, wide tyres that takes a few degrees
+      // more lean, less of it when the rider hangs off
       const rollMax = (spec.maxLean + 9) * DEG;                     // as far as the bike is ever laid over (knee, elbow and fairing are down by then)
-      this.riderCtl.leanTarget = clamp(P.turnComp ? this._rollFor(this.steer * lm) : this.steer * lm, -rollMax, rollMax); this.riderCtl.steerCmd = this.steer;
+      this.riderCtl.leanTarget = clamp(P.turnComp ? this._rollFor(cmd) : cmd, -rollMax, rollMax); this.riderCtl.steerCmd = this.steer;
       this._helps(inp, dt, back, fwd);
       k.slipper = as.slipper == null ? 1 : as.slipper;
       const tuckK = 1 - 0.1 * fwd * (1 - Math.min(1, Math.abs(this.steer) * 2)), sitK = 1 + back * (this.brake > 0.1 ? 0.7 : 0.18);
@@ -178,10 +181,14 @@
       // ---- throttle hand: the front wheel comes up only as far as the rider's weight asks for.
       //      Wheelie control does it for the assists; on keys the rider does it himself (the keys are on/off, his wrist is not).
       if (as.wcBase != null || keys) {
-        const tp = (as.wcBase != null ? lerp(as.wcBase, as.wcBack, smoothstep(0.2, 0.9, back)) : lerp(0.05, 0.6, smoothstep(0.2, 0.9, back)) * (1 - 0.8 * smoothstep(0.15, 0.6, steerA)))
-          * (1 - smoothstep(0.15, 0.8, fwd));
+        // Running straight for a moment, the front may skim the road (a small power wheelie); weight back asks for a real one.
+        // As soon as he steers or the bike is leaned, some weight stays on the front tyre - it has to steer.
+        this._straightT = steerA < 0.05 && Math.abs(this.lean) < 0.08 ? this._straightT + dt : 0;
+        const calm = smoothstep(0.5, 0.9, this._straightT), wantUp = smoothstep(0.2, 0.9, back);
+        const tp = (as.wcBase != null ? lerp(as.wcBase, as.wcBack, wantUp) : lerp(0.05 * calm, 0.6, wantUp)) * (1 - smoothstep(0.15, 0.8, fwd));
+        const keep = 0.14 * (1 - Math.max(calm, wantUp));          // share of the front's load he does not give away
         // drive the bike can take before the front lifts, plus what steers the wheelie to its height
-        let aLim = (G * (bR - hR * this.slope) - aDrag * pb.cpH) / hR + 56 * (tp - pitch) - 17 * pv;
+        let aLim = (G * (bR - hR * this.slope) - aDrag * pb.cpH) / hR * (1 - keep) + 56 * (tp - pitch) - 17 * pv;
         aLim *= 1 + d.iWheel / (m * pb.Rr * pb.Rr);                // part of the drive only spins up wheel and crank
         const aFull = d.torque(d.n, 1, 1) * d.ratio[d.gear] / pb.Rr / m, aEb = d.torque(d.n, 0, k.slipper) * d.ratio[d.gear] / pb.Rr / m;
         if (aFull > aEb + 0.1) thr = Math.min(thr, clamp((aLim - aEb) / (aFull - aEb), 0, 1));

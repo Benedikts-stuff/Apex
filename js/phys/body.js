@@ -56,7 +56,7 @@
       this.gapF = 0; this.gapR = 0; this.airF = false; this.airR = false;
       // inputs, set by the facade / rider
       this.throttle = 0; this.brakeF = 0; this.brakeR = 0; this.slipper = 1; this.muScale = 1; this.dragK = 0; this.dragMul = 1; this.rollRes = 0.25;
-      this.tauSteer = 0; this.tauRoll = 0; this.tauYaw = 0; this.tauPitch = 0; this.pushSide = 0;
+      this.tauSteer = 0; this.tauRoll = 0; this.tauYaw = 0; this.tauPitch = 0; this.pushSide = 0; this.tauYawW = 0;
       this.gF = { p: v3(), n: [0, 1, 0], grip: 1 }; this.gR = { p: v3(), n: [0, 1, 0], grip: 1 };
       this.drive = null; this.rider = null;
       // outputs refreshed every substep
@@ -81,7 +81,7 @@
       this.xf = 0; this.xfV = 0; this.th = this.th0; this.zr = 0; this.zrV = 0;
       this.kF = this.aF = this.kR = this.aR = 0; this.fxF = this.fyF = this.fxR = this.fyR = 0; this.nF = this.nStatF; this.nR = this.nStatR;
       this.useF = this.useR = this.slideF = this.slideR = 0; this.airF = this.airR = false; this.gapF = this.gapR = 0; this.fxBal = 0;
-      this.tauSteer = this.tauRoll = this.tauYaw = this.tauPitch = 0; this.pushSide = 0;
+      this.tauSteer = this.tauRoll = this.tauYaw = this.tauPitch = 0; this.pushSide = 0; this.tauYawW = 0;
       this._attitude();
     }
     /* world position of the bike frame's origin (the point on the road between the wheels, in the model's pose) */
@@ -292,7 +292,9 @@
       this.deltaV += dd * dt; this.delta += this.deltaV * dt;
 
       /* ------------------------------------------------ move the body */
-      V.addS(F, F, ez, this.pushSide);                              // the rider's help with tipping the bike (js/phys/rider.js)
+      F[1] += this.pushSide * ez[1];                                // the rider's help with tipping the bike (js/phys/rider.js): only its vertical part -
+                                                                    // it keeps the tyres on the road while the bike rolls; sideways the tyres have to do the work
+      T[1] += this.tauYawW;                                         // ... and with keeping its heading calm
       V.addS(vel, vel, F, dt / m); V.addS(pos, pos, vel, dt);
       V.rotT(a, R, T);
       a[0] += this.tauRoll; a[1] += this.tauYaw; a[2] += this.tauPitch;

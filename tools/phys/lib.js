@@ -11,12 +11,15 @@ const AX = globalThis.AX;
 for (const f of ['input.js', 'race.js', 'physics.js', 'ai.js', 'phys/vec.js', 'phys/tyre.js', 'phys/drive.js', 'phys/body.js', 'phys/rider.js', 'data/tyres.js', 'data/bikes.js', 'data/riders.js', 'phys/bike.js']) { try { load(f); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e; } }
 Math.random = AX.RNG(12345);            // the old physics rolls a die for the crash side when upright
 
-/* an endless flat, grippy plane */
+/* a flat, grippy plane with a straight road along +x (20 km, a point every metre), wide open on both sides.
+   The road matters to the keyboard steering assist, which looks at the road ahead. */
 function flatTrack() {
-  const big = [1e9];
-  return { n: 1, ds: 1, length: 1e12, hw: 1e9, open: false, flat: true, px: [0], pz: [0], py: null, nx: [0], nz: [1], tx: [1], tz: [0], yaw: [0], lk: [0], ld: [0],
-    bar: [big, big], barType: [[0], [0]], gr: null, kerbW: 0,
-    wr: () => 0, nearest: () => 0, lateral: () => 0, along: (i, x) => x, surfaceAt: () => 0, heightAt: () => 0, gridSlot: () => [0, 0, 0, 0] };
+  const N = 20000, big = new Float64Array(N).fill(1e9), zero = new Float64Array(N), one = new Float64Array(N).fill(1), px = new Float64Array(N);
+  for (let i = 0; i < N; i++) px[i] = i;
+  const cl = (i) => (i < 0 ? 0 : i > N - 1 ? N - 1 : i);
+  return { n: N, ds: 1, length: 1e12, hw: 1e9, open: false, flat: true, px, pz: zero, py: null, nx: zero, nz: one, tx: one, tz: zero, yaw: zero, lk: zero, ld: zero,
+    bar: [big, big], barType: [zero, zero], gr: null, kerbW: 0,
+    wr: cl, nearest: (x) => cl(Math.round(x)), lateral: (i, x, z) => z, along: (i, x) => x - i, surfaceAt: () => 0, heightAt: () => 0, gridSlot: () => [0, 0, 0, 0] };
 }
 const tracks = {};
 function track(id) { if (!tracks[id]) tracks[id] = id === 'flat' ? flatTrack() : new AX.Track(id); return tracks[id]; }

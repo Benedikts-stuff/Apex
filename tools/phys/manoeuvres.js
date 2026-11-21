@@ -106,16 +106,41 @@ M.aiLap = (eng, bike, trackId) => {
   return { time: r(lapT, 3), vmax: r(vmax, 1), crashes };
 };
 
+/* Steering on the keyboard, as the game is played (steering assist on, no aids, throttle held, weight forward, flat road):
+   a tap (0.15 s), a short hold (0.35 s) and a long hold (1 s) of the steering key at three speeds.
+   How far does the bike lean (lean), how soon (tLean), how far has it turned once it is upright again (turn),
+   how long after letting go until it is upright (tUp), and does it ever point the wrong way first (wrong)? */
+M.keys = (eng, bike) => {
+  const out = {};
+  for (const v of [15, 30, 45]) for (const hold of [0.15, 0.35, 1.0]) {
+    if (v > AX.BIKES[bike].dragTop * 0.9) continue;
+    const o = run(eng, bike, { assist: 'pro', v0: v, T: 5, through: true,
+      script: (t) => ({ analog: false, steerAnalog: false, leanAssist: true, autoHang: true, throttle: 1, bodyY: 1, steer: t >= 1 && t < 1 + hold ? 1 : 0 }) });
+    const after = o.tr.filter((e) => e.t >= 1), pk = max(after, (e) => e.lean) * DEG, y0 = after[0].yaw, rel = after.filter((e) => e.t >= 1 + hold);
+    const up = rel.find((e, n) => Math.abs(e.lean) * DEG < 3 && rel.slice(n, n + 30).every((x) => Math.abs(x.lean) * DEG < 3));
+    out['v' + v + '_' + Math.round(hold * 100)] = { lean: r(pk, 1), tLean: r(firstT(after, (e) => e.lean * DEG >= pk - 1e-9) - 1), turn: r(AX.wrapAngle(after[after.length - 1].yaw - y0) * DEG, 1),
+      tUp: up ? r(up.t - 1 - hold) : null, wrong: r(-min(after, (e) => AX.wrapAngle(e.yaw - y0)) * DEG, 1), other: r(-min(rel, (e) => e.lean) * DEG, 1), crash: o.crash };
+  }
+  return out;
+};
+
 /* the same ride on the keyboard: the AI decides, but its hands are keys - steering left / right, throttle and brake on / off -
    with the steering assist on and no riding aids ('pro'), the way the game is played on a keyboard */
 M.keysLap = (eng, bike, trackId) => {
   const E = L.ENGINES[eng], trk = L.track(trackId || 'pass'), b = E.make(bike, trk, 'pro'); b.placeOnGrid(0);
   const ai = new AX.AIRider(b, trk, 0.9, 5); ai.react = 0;
   const keys = { steer: 0, throttle: 0, brake: 0, rearBrake: 0, bodyX: 0, bodyY: 0, analog: false, steerAnalog: false, leanAssist: true, autoHang: true };
-  let tEnd = null, crashes = 0, vmax = 0, was = false; const types = {}; b.onLap = (bb, lap, time) => { if (lap >= 1 && tEnd == null) tEnd = time; };
+  let tEnd = null, crashes = 0, vmax = 0, was = false, duty = 0, dir = 0; const types = {}; b.onLap = (bb, lap, time) => { if (lap >= 1 && tEnd == null) tEnd = time; };
   for (let i = 0; i < 120 * 300 && tEnd == null; i++) {
     const a = ai.update(H, [b], i * H);
-    keys.steer = Math.abs(a.steer) > 0.12 ? Math.sign(a.steer) : 0; keys.throttle = a.throttle > 0.35 ? 1 : 0; keys.brake = a.brake > 0.25 ? 1 : 0;
+    // steering by tapping, as a player does: every 0.3 s a tap whose length goes with how much steering is wanted; a held key for a lot
+    const ph = (i * H) % 0.3; if (ph < H) duty = Math.abs(a.steer) < 0.08 ? 0 : Math.min(1, 0.25 + Math.abs(a.steer) * 1.3), dir = Math.sign(a.steer);
+    keys.steer = ph < duty * 0.3 ? dir : 0;
+    // in a real corner the key is simply held towards it - the steering assist finds the lean
+    const ahead = trk.lk[trk.wr(b.idx + Math.round(b.speed * 0.5 / trk.ds))], here = trk.lk[b.idx], kk = Math.abs(ahead) > Math.abs(here) ? ahead : here;
+    if (Math.abs(kk) * b.speed * b.speed / 9.81 > 0.15 && !(Math.abs(a.steer) > 0.3 && Math.sign(a.steer) !== Math.sign(kk))) keys.steer = Math.sign(kk);
+    keys.throttle = a.throttle > 0.35 ? 1 : 0; keys.brake = a.brake > 0.25 ? 1 : 0;
+    keys.bodyY = keys.brake ? 0 : 1;                                // weight forward on the throttle, like the recorded runs
     b.step(H, keys); vmax = Math.max(vmax, b.speed);
     if (b.crashed && !was) { crashes++; types[b.crashType] = (types[b.crashType] || 0) + 1; } was = b.crashed;
     if (trk.open && b.sPrev >= trk.finishS) tEnd = b.time;
