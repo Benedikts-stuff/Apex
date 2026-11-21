@@ -746,89 +746,89 @@
  "keysBrake": {
   "corsa": {
    "straight30": {
-    "decel": 14.2,
+    "decel": 14.6,
     "slide": 0,
     "lean": 0,
-    "lift": 4,
+    "lift": 1,
     "crash": null
    },
    "held30": {
-    "decel": 15.8,
+    "decel": 16.4,
     "slide": 20,
-    "lean": 49,
-    "lift": 4,
+    "lean": 52,
+    "lift": 1,
     "crash": null
    },
    "taps30": {
-    "decel": 15.1,
+    "decel": 15.7,
     "slide": 14,
     "lean": 13,
-    "lift": 4,
+    "lift": 1,
     "crash": null
    },
    "straight50": {
-    "decel": 15.3,
+    "decel": 15.9,
     "slide": 0,
     "lean": 0,
-    "lift": 4,
+    "lift": 1,
     "crash": null
    },
    "held50": {
-    "decel": 17.3,
-    "slide": 21,
-    "lean": 51,
-    "lift": 4,
+    "decel": 18,
+    "slide": 20,
+    "lean": 52,
+    "lift": 1,
     "crash": null
    },
    "taps50": {
-    "decel": 16.6,
+    "decel": 17.1,
     "slide": 16,
     "lean": 12,
-    "lift": 4,
+    "lift": 1,
     "crash": null
    }
   },
   "strada": {
    "straight30": {
-    "decel": 15,
+    "decel": 14.9,
     "slide": 0,
     "lean": 0,
-    "lift": 2,
+    "lift": 1,
     "crash": null
    },
    "held30": {
-    "decel": 16.7,
-    "slide": 18,
+    "decel": 16.6,
+    "slide": 20,
     "lean": 48,
-    "lift": 2,
+    "lift": 1,
     "crash": null
    },
    "taps30": {
     "decel": 16,
-    "slide": 14,
+    "slide": 15,
     "lean": 10,
-    "lift": 2,
+    "lift": 1,
     "crash": null
    },
    "straight50": {
     "decel": 16.3,
     "slide": 0,
     "lean": 0,
-    "lift": 2,
+    "lift": 1,
     "crash": null
    },
    "held50": {
     "decel": 18.3,
     "slide": 20,
     "lean": 48,
-    "lift": 2,
+    "lift": 1,
     "crash": null
    },
    "taps50": {
-    "decel": 17.4,
+    "decel": 17.5,
     "slide": 16,
     "lean": 10,
-    "lift": 2,
+    "lift": 1,
     "crash": null
    }
   },
@@ -862,7 +862,7 @@
     "crash": null
    },
    "held50": {
-    "decel": 17.9,
+    "decel": 17.8,
     "slide": 20,
     "lean": 45,
     "lift": 1,
@@ -962,9 +962,9 @@
   "corsa_easy": "3680a3be95f507c0 wall@3.467",
   "corsa_pro": "6dd7e101dc493cb8 wall@4.092",
   "strada_easy": "d95846342f8951b7 wall@3.55",
-  "strada_pro": "7b1683d29a4e56be wall@4.008",
+  "strada_pro": "ddb1f0ae952f5463 wall@4.008",
   "duetto_easy": "4052677bdecb2dce wall@3.642",
-  "duetto_pro": "47dbf01fb93bd3d8 wall@4.208",
+  "duetto_pro": "08eb7f0ad884e87f wall@4.208",
   "supermoto_easy": "7a71e6e7f8b71ca2 wall@3.525",
   "supermoto_pro": "d36344b01db18228 wall@3.308"
  }

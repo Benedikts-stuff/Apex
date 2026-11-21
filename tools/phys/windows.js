@@ -33,7 +33,7 @@ for (const f of files) {
       const re = Math.round(i1 / per) * n, yr = st[re + F.yaw], dx = b.x - st[re + F.x], dz = b.z - st[re + F.z], sg = Math.sign(AX.wrapAngle(yr - st[r + F.yaw])) || 1;
       let recLean = 0, recSa = 0; for (let q = s; q < Math.round(i1 / per); q++) { recLean = Math.max(recLean, Math.abs(st[q * n + F.lean])); recSa = Math.max(recSa, Math.abs(st[q * n + F.slipAngle])); }
       const key = eng + ' ' + kind, R = res[key] = res[key] || { n: 0, crash: {}, ahead: [], inside: [], dv: [], turn: [], slide: [], lean: [] }; R.n++;
-      if (crash) { R.crash[crash] = (R.crash[crash] || 0) + 1; if (list && eng === 'neu') console.log(f, 't', (s * per / 120).toFixed(1), kind, crash); continue; }
+      if (crash) { R.crash[crash] = (R.crash[crash] || 0) + 1; if (list) console.log(eng, f, 't', (s * per / 120).toFixed(1), kind, crash); continue; }
       R.ahead.push(dx * Math.cos(yr) + dz * Math.sin(yr)); R.inside.push(sg * (-dx * Math.sin(yr) + dz * Math.cos(yr))); R.dv.push((b.speed - st[re + F.speed]) * 3.6);
       R.turn.push(sg * AX.wrapAngle(b.yaw - yr) * 180 / Math.PI); R.slide.push((saMax - recSa) * 180 / Math.PI); R.lean.push((leanMax - recLean) * 180 / Math.PI);
     }
