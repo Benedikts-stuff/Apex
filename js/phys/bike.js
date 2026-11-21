@@ -39,7 +39,8 @@
     _roadY(x, z) { const t = this.track; return t.py ? t.heightAt(this.idx, t.along(this.idx, x, z)) : 0; }
     _place(v) {
       const k = this.k, d = this.drive;
-      k.place(this.x, this._roadY(this.x, this.z), this.z, this.yaw, v);
+      const t = this.track, slope = t.gr ? t.gr[this.idx] * (Math.cos(this.yaw) * t.tx[this.idx] + Math.sin(this.yaw) * t.tz[this.idx]) : 0;
+      k.place(this.x, this._roadY(this.x, this.z), this.z, this.yaw, v, Math.atan(slope));        // standing on the road, nose up the hill
       this.riderCtl.reset();
       d.gear = 0; while (d.gear < d.nGears - 1 && v > d.wRed / d.ratio[d.gear] * this.pb.Rr * 0.8) d.gear++;
       d.shiftT = 0; d.shiftDir = 0;
@@ -93,6 +94,8 @@
       // ---- what the player asks for
       let lm = (spec.maxLean + (as.leanX || 0) + 9 * Math.max(0, hi)) * DEG * smoothstep(0.8, 8.5, vf);
       if (as.leanLimit) lm = Math.min(lm, Math.atan(0.985 * GrL / G));
+      // the rider never asks for more corner than the tyres hold at the moment (arcade help: the bike runs wide instead of falling)
+      lm = Math.min(lm, Math.atan(P.gripShare * GrL / G));
       // the command means "corner as hard as a bike leaned this far would on knife-edge tyres" (as today);
       // on real, wide tyres that takes a few degrees more lean, less of it when the rider hangs off
       const rollMax = (spec.maxLean + 9) * DEG;                     // as far as the bike is ever laid over (knee, elbow and fairing are down by then)
@@ -103,7 +106,7 @@
       k.dragMul = tuckK * sitK * (1 + (sd.drag + sd.dragV * vf) / Math.max(1, k.dragK * vf * vf));    // soft ground drags like more air
 
       // ---- gearbox, then the bike itself
-      const ev = d.shift(dt, k.wR, this.throttle, this.brake); if (ev) f.shift = ev;
+      const ev = d.shift(dt, k.wR, this.throttle, this.brake, Math.max(0, vf), pb.Rr); if (ev) f.shift = ev;
       this._ground();
       const SUB = Bike2.substeps, h = dt / SUB; let aL = 0, slF = 0, slR = 0, useMax = 0;
       for (let i = 0; i < SUB; i++) { k.substep(h); aL += k.aLongNow; slF += k.slideF; slR += k.slideR; if (k.useR > useMax) useMax = k.useR; if (k.useF > useMax) useMax = k.useF; }
@@ -163,33 +166,43 @@
     /* Electronics and the rider's instinct: what reaches the engine and the brakes. The assist level decides which of them work.
        They act on real signals now (wheel slip, wheel load, pitch). This block becomes js/phys/ecu.js and part of the riding profile in phase 5. */
     _helps(inp, dt, back, fwd) {
-      const as = this.assist, k = this.k, bi = this.spec.backIn || BACKIN;
+      const as = this.assist, k = this.k, d = this.drive, pb = this.pb, bi = this.spec.backIn || BACKIN, m = k.mass;
       let thr = this.throttle, brk = this.brake, rb = this.rearBrake;
-      const pitch = this.pitch, pv = this.pitchVel, q = Math.max(0, -pitch), keys = !inp.analog;
-      // wheelie control: holds the front at the height the rider's weight asks for
-      if (as.wcBase != null) {
-        const tp = lerp(as.wcBase, as.wcBack, smoothstep(0.2, 0.9, back)) * (1 - smoothstep(0.15, 0.8, fwd));
-        if (k.airF || k.nF < 60) thr *= clamp(1 - (pitch - tp) * 10 - pv * 1.2, 0, 1);
-      } else if (keys) {
-        // no aids, keys only: the rider rolls off before the bike loops (weight back lets it go higher)
-        const hiW = back > 0.5, pp = pitch + 0.12 * Math.max(0, pv);
-        thr *= 1 - smoothstep(hiW ? 0.55 : 0.28, hiW ? 0.85 : 0.52, pp);
+      const pitch = this.pitch, pv = this.pitchVel, q = -pitch, keys = !inp.analog, steerA = Math.abs(this.steer);
+      // where the centre of mass sits over the two contact points: that decides when a wheel comes up
+      const fx = Math.cos(this.yaw), fz = Math.sin(this.yaw);
+      const bR = (k.pos[0] - k.pR[0]) * fx + (k.pos[2] - k.pR[2]) * fz, hR = Math.max(0.25, k.pos[1] - k.pR[1]);
+      const bF = (k.pF[0] - k.pos[0]) * fx + (k.pF[2] - k.pos[2]) * fz, hF = Math.max(0.25, k.pos[1] - k.pF[1]);
+      const aDrag = k.dragK * k.dragMul * this.speed * this.speed;
+
+      // ---- throttle hand: the front wheel comes up only as far as the rider's weight asks for.
+      //      Wheelie control does it for the assists; on keys the rider does it himself (the keys are on/off, his wrist is not).
+      if (as.wcBase != null || keys) {
+        const tp = (as.wcBase != null ? lerp(as.wcBase, as.wcBack, smoothstep(0.2, 0.9, back)) : lerp(0.05, 0.6, smoothstep(0.2, 0.9, back)) * (1 - 0.8 * smoothstep(0.15, 0.6, steerA)))
+          * (1 - smoothstep(0.15, 0.8, fwd));
+        // drive the bike can take before the front lifts, plus what steers the wheelie to its height
+        let aLim = (G * (bR - hR * this.slope) - aDrag * pb.cpH) / hR + 56 * (tp - pitch) - 17 * pv;
+        aLim *= 1 + d.iWheel / (m * pb.Rr * pb.Rr);                // part of the drive only spins up wheel and crank
+        const aFull = d.torque(d.n, 1, 1) * d.ratio[d.gear] / pb.Rr / m, aEb = d.torque(d.n, 0, k.slipper) * d.ratio[d.gear] / pb.Rr / m;
+        if (aFull > aEb + 0.1) thr = Math.min(thr, clamp((aLim - aEb) / (aFull - aEb), 0, 1));
       }
       // traction control: keeps the rear tyre's slip just short of its peak
       if (as.tc > 0) thr *= clamp(1 - (k.kR - 0.11 * as.tc) * 14, 0.08, 1) * clamp(1 - (k.useR - 0.95 * as.tc) * 4, 0.1, 1);
       // slide control: past the assist's angle the power is taken away
       const sa = Math.abs(this.slipAngle), catchSa = as.stop < 0 && keys ? 0.46 : as.catchSa;
       if (sa > catchSa) thr *= Math.max(0.15, 1 - (sa - catchSa) * 6);
-      // front brake: ABS keeps the wheel turning and the rear on the road; without it, keys ease the lever as the rear comes up
-      if (as.abs) {
-        // lever force is let through as long as the rear tyre still carries a little load and the front wheel keeps turning
-        let rate = clamp((k.nR - 140) / 200, -1, 0.5) * 4;
-        if (q > Math.max(0, as.stop) * bi.stoppie + 0.01 || k.kF < -0.16 || k.useF > 0.92) rate = -5;      // rear lifting, wheel locking, or - leaned over - the front tyre at its limit
-        this._brkLim = clamp(this._brkLim + rate * dt, 0.15, 1);
+
+      // ---- brake hand: the rear wheel comes up only as far as asked for. ABS does it for the assists; on keys the rider eases the lever.
+      //      Weight back keeps the rear on the road (so it can slide), neutral lets it go light, weight forward lets it come up.
+      if (as.abs || keys) {
+        const qT = as.abs ? as.stop * bi.stoppie * (1 - smoothstep(0.1, 0.35, Math.abs(this.lean)))
+          : lerp(lerp(0.05, -0.04, smoothstep(0.2, 0.8, back)), 0.5, smoothstep(0.3, 0.8, fwd)) * bi.stoppie;
+        const aLim = G * (bF + hF * this.slope) / hF + 56 * (qT - q) + 17 * pv;       // braking the bike can take before the rear lifts
+        const aRear = Math.max(0, -k.fxR) / m;                                        // what the rear tyre already does
+        brk = Math.min(brk, clamp((aLim - aRear) / pb.brakeF, 0, 1));
+        // and no harder than the front tyre can take: locking, or - leaned over - at its limit
+        this._brkLim = clamp(this._brkLim + (k.kF < -0.16 || k.useF > 0.92 ? -5 : 1.5) * dt, 0.15, 1);
         brk = Math.min(brk, this._brkLim);
-      } else if (as.stop < 0 && keys) {
-        const a0 = fwd > 0.5 ? 0.45 : 0.05 * bi.stoppie, a1 = fwd > 0.5 ? 0.85 : 0.17 * bi.stoppie;
-        brk *= 1 - smoothstep(a0, a1, q + 0.1 * Math.max(0, -pv));
       }
       if (as.rearAbs && k.kR < -0.2) rb *= 0.3;
       k.throttle = thr; k.brakeF = brk; k.brakeR = rb;

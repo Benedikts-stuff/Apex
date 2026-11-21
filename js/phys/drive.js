@@ -22,6 +22,7 @@
       this.crankI = pb.crankI;
       this.eff = 1;                                                 // losses are part of the power figure
       this.gear = 0; this.shiftT = 0; this.shiftDir = 0; this.limiter = false; this.slipping = false; this.n = this.nIdle;
+      this.tWheel = 0; this.iWheel = pb.wheelI[1]; this.crankRatio = 0;
     }
     /* crank torque [Nm] at relative speed n (1 = red line) and throttle 0..1; slipper scales the engine braking */
     torque(n, throttle, slipper) {
@@ -30,12 +31,13 @@
       return throttle * drive - (1 - throttle) * brake;
     }
     /* once per 120 Hz step: shift up or down by the rear wheel's speed */
-    shift(dt, wWheel, throttle, brake) {
+    shift(dt, wWheel, throttle, brake, vRoad, rWheel) {
       if (this.shiftT > 0) this.shiftT -= dt;
       let event = 0;
       const n = Math.max(0, wWheel) * this.ratio[this.gear] / this.wRed;
       if (this.shiftT <= 0) {
-        if (n > 0.972 && this.gear < this.nGears - 1 && throttle > 0.15) { this.gear++; this.shiftT = 0.06; this.shiftDir = 1; event = 1; }
+        // up at the red line - but not on wheelspin alone: the road speed has to fit the next gear
+        if (n > 0.972 && this.gear < this.nGears - 1 && throttle > 0.15 && vRoad * this.ratio[this.gear + 1] / rWheel / this.wRed > 0.45) { this.gear++; this.shiftT = 0.06; this.shiftDir = 1; event = 1; }
         else if (this.gear > 0) {
           const nDown = Math.max(0, wWheel) * this.ratio[this.gear - 1] / this.wRed;
           const thr = brake > 0.2 ? 0.88 : (throttle > 0.6 ? 0.66 : 0.74);

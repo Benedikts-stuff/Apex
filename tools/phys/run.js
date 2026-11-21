@@ -19,6 +19,7 @@ for (const id of only) {
   out[id] = {};
   for (const b of bikes) {
     if (id === 'aiLap') { out[id][b] = { kiefern: M.aiLap(eng, b, 'kiefern') }; if (opt('pass')) out[id][b].pass = M.aiLap(eng, b, 'pass'); }
+    else if (id === 'keysLap') out[id][b] = { pass: M.keysLap(eng, b, 'pass'), kiefern: M.keysLap(eng, b, 'kiefern') };
     else out[id][b] = M[id](eng, b);
   }
 }

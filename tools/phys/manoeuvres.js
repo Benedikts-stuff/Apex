@@ -106,4 +106,21 @@ M.aiLap = (eng, bike, trackId) => {
   return { time: r(lapT, 3), vmax: r(vmax, 1), crashes };
 };
 
+/* the same ride on the keyboard: the AI decides, but its hands are keys - steering left / right, throttle and brake on / off -
+   with the steering assist on and no riding aids ('pro'), the way the game is played on a keyboard */
+M.keysLap = (eng, bike, trackId) => {
+  const E = L.ENGINES[eng], trk = L.track(trackId || 'pass'), b = E.make(bike, trk, 'pro'); b.placeOnGrid(0);
+  const ai = new AX.AIRider(b, trk, 0.9, 5); ai.react = 0;
+  const keys = { steer: 0, throttle: 0, brake: 0, rearBrake: 0, bodyX: 0, bodyY: 0, analog: false, steerAnalog: false, leanAssist: true, autoHang: true };
+  let tEnd = null, crashes = 0, vmax = 0, was = false; const types = {}; b.onLap = (bb, lap, time) => { if (lap >= 1 && tEnd == null) tEnd = time; };
+  for (let i = 0; i < 120 * 300 && tEnd == null; i++) {
+    const a = ai.update(H, [b], i * H);
+    keys.steer = Math.abs(a.steer) > 0.12 ? Math.sign(a.steer) : 0; keys.throttle = a.throttle > 0.35 ? 1 : 0; keys.brake = a.brake > 0.25 ? 1 : 0;
+    b.step(H, keys); vmax = Math.max(vmax, b.speed);
+    if (b.crashed && !was) { crashes++; types[b.crashType] = (types[b.crashType] || 0) + 1; } was = b.crashed;
+    if (trk.open && b.sPrev >= trk.finishS) tEnd = b.time;
+  }
+  return { time: r(tEnd, 1), vmax: r(vmax, 1), crashes, types: Object.keys(types).map((k) => k + ' ' + types[k]).join(', ') };
+};
+
 module.exports = { M, BIKES };

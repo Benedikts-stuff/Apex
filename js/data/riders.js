@@ -5,6 +5,7 @@
    zeta: damping of the lean response (the bike's leanRate in js/core.js is its speed)
    Arcade helps, each 0..1 or a plain factor - none of them lives in the bike model itself:
      rollAssist     share of a direct righting torque: the bike follows the lean command even where steering alone would not get it there
+     gripShare      the hardest corner he asks for, as a share of what the tyres hold right now
      leanHold       how firmly knee and elbow hold the bike once it leans further than asked (0 = it falls)
      wheelieAssist  the same while the front wheel is in the air (there is nothing to steer with)
      turnComp       1 = the lean command is turned into the lean real, wide tyres need for the same corner
@@ -15,7 +16,7 @@
   'use strict';
   const AX = root.AX; AX.PHYS = AX.PHYS || {};
   AX.PHYS.RIDERS = {
-    arcade: { kLean: 0.6, kRate: 0.12, kInt: 0.4, alphaMax: 0.24, armK: 700, armC: 28, armMax: 140, zeta: 0.86, lowSteer: 0.35, rollRate: 2.3, leanHold: 0.5,
+    arcade: { kLean: 0.6, kRate: 0.12, kInt: 0.4, alphaMax: 0.24, armK: 700, armC: 28, armMax: 140, zeta: 0.86, lowSteer: 0.35, rollRate: 2.0, leanHold: 0.5, gripShare: 0.9,
       rollAssist: 0.3, wheelieAssist: 1, turnComp: 1, slideHold: 0.2, slideAssist: 0.6, hangGrip: 0.20, hangGripOut: 0.25, bodyFA: 0.16, bodyLat: 0.06, bodyDrop: 0.07 }
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = AX;

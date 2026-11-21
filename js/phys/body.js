@@ -70,12 +70,13 @@
     }
 
     /* put the bike on the road at (x, z), facing yaw (game angle), rolling at v; y is the road height there */
-    place(x, y, z, yaw, v) {
-      const h = -yaw / 2; this.q[0] = Math.cos(h); this.q[1] = 0; this.q[2] = Math.sin(h); this.q[3] = 0;
+    place(x, y, z, yaw, v, pitch) {
+      const h = -yaw / 2, p2 = (pitch || 0) / 2, cy = Math.cos(h), sy = Math.sin(h), cz = Math.cos(p2), sz = Math.sin(p2);
+      this.q[0] = cy * cz; this.q[1] = sy * sz; this.q[2] = sy * cz; this.q[3] = cy * sz;        // heading, then nose up by the road's slope
       V.quatToMat(this.R, this.q);
       V.copy(this.cg, this.cgBase);
       V.rot(this._a, this.R, this.cg); this.pos[0] = x + this._a[0]; this.pos[1] = y + this._a[1]; this.pos[2] = z + this._a[2];
-      V.set(this.vel, Math.cos(yaw) * v, 0, Math.sin(yaw) * v); V.set(this.w, 0, 0, 0);
+      V.set(this.vel, this.R[0] * v, this.R[3] * v, this.R[6] * v); V.set(this.w, 0, 0, 0);
       this.delta = 0; this.deltaV = 0; this.wF = v / this.pb.Rf; this.wR = v / this.pb.Rr;
       this.xf = 0; this.xfV = 0; this.th = this.th0; this.zr = 0; this.zrV = 0;
       this.kF = this.aF = this.kR = this.aR = 0; this.fxF = this.fyF = this.fxR = this.fyR = 0; this.nF = this.nStatF; this.nR = this.nStatR;
@@ -155,8 +156,10 @@
       const vxF = V.dot(b, g), vyF = V.dot(b, h); this.vxF = vxF; this.vyF = vyF;
       if (!this.airF) {
         // the fork carries what pushes along its axis: load, brake force and - leaned over - part of the side force
-        const cyF = this.nF > 50 ? this.fyF / this.nF : 0; let den = unF + cyF * V.dot(h, uW); if (den < 0.25 * unF) den = 0.25 * unF;
-        this.nF = Math.max(0, (forkF - this.fxF * V.dot(g, uW)) / den);
+        // (side force that grows with the load is solved together with it; one pushing the other way is taken as it is, or the two would chase each other)
+        const hu = V.dot(h, uW), cyF = this.nF > 50 ? this.fyF / this.nF : 0, together = cyF * hu > 0;
+        this.nF = Math.max(0, (forkF - this.fxF * V.dot(g, uW) - (together ? 0 : this.fyF * hu)) / (together ? unF + cyF * hu : unF));
+        if (this.nF > 4 * this.nStatF + (x > xMax ? 1e5 : 0)) this.nF = 4 * this.nStatF;
         const vref = Math.max(Math.abs(vxF), V0), kap = (this.wF * RrollF - vxF) / vref, tanA = -vyF / vref;
         const rate = Math.min(1, (Math.max(Math.abs(vxF), Math.abs(this.wF * RrollF)) + 2) / this.tyF.sigma * dt);   // the tyre builds force as it rolls - or spins
         this.kF += (kap - this.kF) * rate; this.aF += (tanA - this.aF) * rate;
@@ -241,8 +244,10 @@
         // drive counts only as far as the engine supplies it (a spinning wheel catching grip does not lift the bike), and softly
         const fxT = this.fxR > 0 ? Math.min(this.fxR, Math.max(0, tDrive) / RrollR) : this.fxR;
         this.fxBal += (fxT - this.fxBal) * Math.min(1, dt / 0.02);
-        const cyR = this.nR > 50 ? this.fyR / this.nR : 0; let den = mN + cyR * mS; if (den > -0.05) den = -0.05;
-        this.nR = Math.max(0, -(mShock + mChain + this.fxBal * mT) / den);
+        const cyR = this.nR > 50 ? this.fyR / this.nR : 0, together = cyR * mS < 0;      // mN is negative: a side force that adds to it is solved together with the load
+        let den = together ? mN + cyR * mS : mN; if (den > -0.05) den = -0.05;
+        this.nR = Math.max(0, -(mShock + mChain + this.fxBal * mT + (together ? 0 : this.fyR * mS)) / den);
+        if (this.nR > 4 * this.nStatR + (z > zMax ? 1e5 : 0)) this.nR = 4 * this.nStatR;
         const vref = Math.max(Math.abs(vxR), V0), kap = (this.wR * RrollR - vxR) / vref, tanA = -vyR / vref;
         const rate = Math.min(1, (Math.max(Math.abs(vxR), Math.abs(this.wR * RrollR)) + 2) / this.tyR.sigma * dt);
         this.kR += (kap - this.kR) * rate; this.aR += (tanA - this.aR) * rate;

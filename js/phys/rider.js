@@ -22,7 +22,9 @@
     control(k, dt) {
       const P = this.p, v = k.vLong, lean = k.lean, rate = k.w[0];
       // the lean he goes for follows the command no faster than a bike can be thrown over with its wheels still on the road
-      const want = this.leanTarget, step = P.rollRate * dt;
+      // ... and he waits while the tyres are light (over the top of a quick change of direction)
+      const loaded = clamp((k.nF + k.nR) / (0.55 * k.mass * AX.G), 0.15, 1);
+      const want = this.leanTarget, step = P.rollRate * loaded * dt;
       this.tgt += clamp(want - this.tgt, -step, step);
       const tgt = this.tgt, e = lean - tgt, fade = smoothstep(1.5, 5, v);
       // ---- the bars
