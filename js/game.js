@@ -57,9 +57,13 @@
 
   /* ------------------------------------------------------------------ settings */
   const KEY = 'apex3_settings';
-  const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', look: 'on', sky: 'violet' },
+  const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', look: 'on', sky: 'violet', phys: 'alt', rec: 'off' },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
   S.track = 'pass';                               // the circuits are out of the menu for now
+  /* which physics the player's bike runs on: 'alt' (js/physics.js) or 'neu' (js/phys/, in the works). ?phys=neu in the address wins.
+     The AI stays on the old physics until the new one has taken over (PHYSIK_PLAN.md, phase 6). */
+  const physParam = (/[?&]phys=(alt|neu)/.exec(location.search) || [])[1];
+  const physNow = () => { const p = physParam || S.phys; return p === 'neu' && AX.Bike2 ? 'neu' : 'alt'; };
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
   const recKey = (track, bike) => 'apex2_best_' + track + '_' + bike + (track === 'pass' ? '_v2' : '');   // v2: the pass was re-routed, old records and ghosts no longer fit
   const loadRec = (track, bike) => { try { return JSON.parse(localStorage.getItem(recKey(track, bike))); } catch (e) { return null; } };
@@ -151,7 +155,8 @@
     G.bikes = []; G.vis = []; G.ai = []; G.rs = []; G.player = null;
   }
   function addBike(spec, rider, opts) {
-    const b = new AX.Bike(spec, G.track, opts); const v = AX.Models.buildBike(spec, rider, { env: G.world.env }); G.world.scene.add(v.root); if (G.world.styled) AX.PassStyle.tameBike(v.root);
+    const B = opts && opts.isPlayer && physNow() === 'neu' ? AX.Bike2 : AX.Bike;
+    const b = new B(spec, G.track, opts); const v = AX.Models.buildBike(spec, rider, { env: G.world.env }); G.world.scene.add(v.root); if (G.world.styled) AX.PassStyle.tameBike(v.root);
     b.rider = rider; G.bikes.push(b); G.vis.push(v); return b;
   }
   function setupSession() {
@@ -180,6 +185,34 @@
   }
   function distToPlayer(b) { return Math.hypot(b.x - G.player.x, b.z - G.player.z); }
 
+  /* ------------------------------------------------------------------ run recorder (setting AUFZEICHNUNG)
+     Every run of the player: the raw inputs at 120 Hz, the bike's state at 30 Hz, crashes and the result. Saved as one JSON file
+     per run (the browser downloads it); they go into aufnahmen/ and feed ghosts, AI rider profiles and the tuning of the new physics. */
+  const r3 = (v) => Math.round(v * 1000) / 1000;
+  function tapeStart() {
+    G.tape = S.rec === 'on' ? { n: 0, inp: [], st: [], ev: [], wasCrashed: false, pad: false } : null;
+  }
+  function tapeStep(b, i) {
+    const t = G.tape; if (!t || b.finished) return;
+    t.inp.push(r3(i.steer), r3(i.throttle), r3(i.brake), r3(i.rearBrake || 0), r3(i.bodyX || 0), r3(i.bodyY || 0)); if (i.analog) t.pad = true;
+    if (t.n % 4 === 0) t.st.push(r3(b.x), r3(b.z), r3(b.y || 0), r3(b.yaw), r3(b.speed), r3(b.lean), r3(b.pitch), r3(b.slipAngle), b.gear, r3(b.steer), r3(b.throttle), r3(b.brake), r3(b.hang || 0), r3(b.fb || 0), b.surf);
+    if (b.crashed && !t.wasCrashed) t.ev.push({ t: r3(t.n * H), type: b.crashType }); t.wasCrashed = b.crashed;
+    t.n++;
+  }
+  function tapeSave(done, result) {
+    const t = G.tape; G.tape = null; if (!t || t.n * H < 15) return;
+    const d = new Date(), z = (n) => String(n).padStart(2, '0'), stamp = d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds());
+    const data = { v: 1, when: d.toISOString(), track: S.track, bike: S.bike, mode: S.mode, assist: S.assist, device: t.pad ? 'pad' : 'keys', steerAssist: S.kbAssist, phys: physNow(), dt: H,
+      done: !!done, time: result || null, seconds: r3(t.n * H), events: t.ev,
+      inpFields: ['steer', 'throttle', 'brake', 'rearBrake', 'bodyX', 'bodyY'], inp: t.inp,
+      stEvery: 4, stFields: ['x', 'z', 'y', 'yaw', 'speed', 'lean', 'pitch', 'slipAngle', 'gear', 'steerOut', 'throttleOut', 'brakeOut', 'hang', 'fb', 'surf'], st: t.st };
+    try {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+      a.download = 'apex_lauf_' + S.track + '_' + S.bike + '_' + stamp + (done ? '' : '_abbruch') + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      toast(S.lang === 'de' ? 'Aufzeichnung gespeichert' : 'Run recorded');
+    } catch (e) { /* no downloads here */ }
+  }
+
   /* ------------------------------------------------------------------ race events */
   function onLap(b, lap, lapTime, tCross) {
     const race = S.mode === 'race';
@@ -197,12 +230,12 @@
     if (b === G.player) { G.rec = []; G.splits = []; G.recT = 0; }
     if (race) {
       if (lap >= S.laps || (G.winnerDone && lap > 0)) {
-        if (!b.finished) { b.finished = true; b.finishTime = tCross; b.finishPos = ++G.finishCount; G.winnerDone = true; if (b === G.player) finishRace(); }
+        if (!b.finished) { b.finished = true; b.finishTime = tCross; b.finishPos = ++G.finishCount; G.winnerDone = true; if (b === G.player) { tapeSave(true, tCross); finishRace(); } }
       } else if (b === G.player && lap === S.laps - 1) { toast(T.lastLap); sound.chime(); }
     }
   }
   function onSummit(tf) {
-    G.lastFinish = tf;
+    G.lastFinish = tf; tapeSave(true, tf);
     if (!G.fastest || tf < G.fastest) { G.fastest = tf; G.fastestBike = G.player; }
     const old = G.best && G.best.t;
     if (!old || tf < old) {
@@ -241,6 +274,7 @@
       const b = G.bikes[i]; const ai = G.ai[i];
       const input = ai ? ai.update(H, G.bikes, G.raceTime) : inp;
       b.step(H, input);
+      if (b === p) tapeStep(b, input);
       const f = b.fx, me = b === p, near = me || distToPlayer(b) < 70;
       // tyre marks: rear always, front under hard trail braking
       const sc = G.vis[i].scale, hx = G.vis[i].hx * sc, cx = Math.cos(b.yaw), sz = Math.sin(b.yaw), offroad = b.surf === SURF.GRASS || b.surf === SURF.GRAVEL;
@@ -523,9 +557,9 @@
     $('hint').innerHTML = keyList(T.hint); $('hint').style.opacity = 1; G.hintT = 9; G.camInit = false; G.zoom = 1; G.towerT = 0; sound.setDuck(1);
     if (S.mode === 'race' || G.track.open) { G.state = 'countdown'; G.lightsT = 0; G.lightsN = 0; G.goT = 5.6 + 0.5 + Math.random() * 1.3; G.revRpm = G.player.spec.idle; G.world.setStartLights(0); setLights(0); }
     else { G.state = 'race'; show('lights', false); G.world.setStartLights(0); G.player.vx = Math.cos(G.player.yaw) * 8; G.player.vz = Math.sin(G.player.yaw) * 8; }
-    G.splits = []; G.rec = []; G.s0 = G.player.sPrev; G.secDone = 0; G.prevBestT = G.best && G.best.t; G.lastFinish = 0; $('split').classList.remove('show');
+    tapeStart(); G.splits = []; G.rec = []; G.s0 = G.player.sPrev; G.secDone = 0; G.prevBestT = G.best && G.best.t; G.lastFinish = 0; $('split').classList.remove('show');
   }
-  function restart() { sound.click(); beginSession(); }
+  function restart() { tapeSave(false); sound.click(); beginSession(); }
   function kicker() { return (S.mode === 'race' ? T.modeRace : T.modeTT) + ' · ' + (G.track ? G.track.name : '') + ' · ' + AX.BIKES[S.bike].name; }
   function togglePause() {
     if (G.state === 'race' || G.state === 'countdown') {
@@ -534,6 +568,7 @@
     } else if (G.state === 'paused') { G.state = G.prevState; show('pause', false); sound.setDuck(1); last = performance.now(); }
   }
   function toMenu() {
+    tapeSave(false);
     G.state = 'menu'; show('pause', false); show('results', false); show('hud', false); show('menu', true); document.body.classList.remove('playing');
     sound.setDuck(0.5); MS.scr = 'main'; LISTS.m.sel = S.mode === 'race' ? 1 : 0; menuPreview(); renderMenu();
   }
@@ -641,6 +676,8 @@
       { k: 'look', label: T.lookL, opts: [['on', T.lookOn], ['off', T.lookOff]], note: () => (S.look === 'on' ? T.lookNoteOn : T.lookNoteOff), after: () => loading(true, () => { menuPreview(); loading(false); }) },
       { k: 'sky', label: T.skyL, opts: [['violet', T.sky0], ['blue', T.sky1]], note: () => (S.sky === 'blue' ? T.skyNote1 : T.skyNote0), after: () => loading(true, () => { menuPreview(); loading(false); }) },
       { k: 'kbAssist', label: T.kbAssist, opts: [['on', T.on], ['off', T.off]], note: () => (S.kbAssist === 'on' ? T.noteKbA : T.noteKbOff) },
+      { k: 'rec', label: S.lang === 'de' ? 'AUFZEICHNUNG' : 'RECORD RUNS', opts: [['off', T.off], ['on', T.on]], note: () => (S.lang === 'de' ? 'Speichert jeden Lauf als Datei (Eingaben und Fahrwerte). Die Dateien gehören in den Ordner aufnahmen/.' : 'Saves every run as a file (inputs and ride data). Put the files into the aufnahmen/ folder.') },
+      ...(AX.Bike2 ? [{ k: 'phys', label: S.lang === 'de' ? 'PHYSIK' : 'PHYSICS', opts: [['alt', S.lang === 'de' ? 'ALT' : 'OLD'], ['neu', S.lang === 'de' ? 'NEU (TEST)' : 'NEW (TEST)']], note: () => (S.lang === 'de' ? 'Neu: die neue Fahrphysik im Aufbau, nur für dein Bike. Die Gegner fahren weiter mit der alten.' : 'New: the new riding physics, work in progress, for your bike only. Opponents stay on the old one.') }] : []),
       { k: 'vol', label: T.volume, opts: Array.from({ length: 11 }, (_, i) => [i / 10, i * 10 + ' %']), note: T.volNote, after: () => { sound.init(); sound.setVolume(S.vol); } },
       { k: 'lang', label: S.lang === 'de' ? 'SPRACHE' : 'LANGUAGE', opts: [['de', 'DEUTSCH'], ['en', 'ENGLISH']], note: T.langNote },
       back];
