@@ -40,7 +40,7 @@
     constructor(scene, max, additive) {
       const N = this.N = max || 1400; this.cur = 0;
       this.p = new Float32Array(N * 3); this.c = new Float32Array(N * 4); this.s = new Float32Array(N);
-      this.v = new Float32Array(N * 3); this.life = new Float32Array(N); this.max = new Float32Array(N); this.grow = new Float32Array(N); this.drag = new Float32Array(N); this.grav = new Float32Array(N); this.a0 = new Float32Array(N);
+      this.v = new Float32Array(N * 3); this.life = new Float32Array(N); this.max = new Float32Array(N); this.grow = new Float32Array(N); this.drag = new Float32Array(N); this.grav = new Float32Array(N); this.a0 = new Float32Array(N); this.fl = new Float32Array(N); this.floor = null;
       const g = this.geo = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); g.setAttribute('aColor', new THREE.BufferAttribute(this.c, 4)); g.setAttribute('aSize', new THREE.BufferAttribute(this.s, 1));
       this.mat = new THREE.ShaderMaterial({
@@ -55,6 +55,7 @@
       this.p[o] = x; this.p[o + 1] = y; this.p[o + 2] = z; this.v[o] = vx; this.v[o + 1] = vy; this.v[o + 2] = vz;
       this.life[i] = life; this.max[i] = life; this.s[i] = size; this.c[k] = r; this.c[k + 1] = g; this.c[k + 2] = b; this.c[k + 3] = a; this.a0[i] = a;
       this.grow[i] = grow == null ? 1 : grow; this.drag[i] = drag == null ? 1.5 : drag; this.grav[i] = grav || 0;
+      this.fl[i] = (this.floor != null ? this.floor : y - 0.2) + 0.03;      // the ground it bounces on: set by whoever throws it (floor), else just under where it starts
     }
     update(dt, scale) {
       this.mat.uniforms.uScale.value = scale; let live = 0;
@@ -63,7 +64,7 @@
         if (this.life[i] <= 0) { this.c[i * 4 + 3] = 0; this.s[i] = 0; continue; } live++;
         const dr = Math.exp(-this.drag[i] * dt); this.v[o] *= dr; this.v[o + 2] *= dr; this.v[o + 1] = this.v[o + 1] * dr - this.grav[i] * dt;
         this.p[o] += this.v[o] * dt; this.p[o + 1] += this.v[o + 1] * dt; this.p[o + 2] += this.v[o + 2] * dt;
-        if (this.p[o + 1] < 0.03) { this.p[o + 1] = 0.03; this.v[o + 1] *= -0.35; }
+        if (this.p[o + 1] < this.fl[i]) { this.p[o + 1] = this.fl[i]; this.v[o + 1] *= -0.35; }
         this.s[i] += this.grow[i] * dt; const f = this.life[i] / this.max[i]; this.c[i * 4 + 3] = this.a0[i] * Math.min(1, f * 1.6);
       }
       this.live = live; const a = this.geo.attributes; a.position.needsUpdate = true; a.aColor.needsUpdate = true; a.aSize.needsUpdate = true;

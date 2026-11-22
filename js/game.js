@@ -427,6 +427,7 @@
   function emit(b, vis, f) {
     const circ = !!G.world.styled && !!b.track && !b.track.open;      // a circuit (Waldring): turf and gravel, not the pass's stone shoulder
     const ys = b.track && b.track.roadY ? AX.Models.standY(b.track, b.idx, b.x, b.z) : b.y || 0;      // the ground you see under the bike
+    G.smoke.floor = G.sparks.floor = ys;
     const sm = G.smoke, sc = vis.scale, cx = Math.cos(b.yaw), sz = Math.sin(b.yaw), rx = b.x - cx * vis.hx * sc, rz = b.z - sz * vis.hx * sc, r = Math.random;
     if (b.crashed) {
       if (b.speed > 3) {
@@ -447,7 +448,7 @@
     if (b.surf === SURF.DIRT && b.speed > 4 && !b.airR) {
       // dry earth: a low plume of dust behind the rear wheel, and clods thrown back when the tyre digs in (on the power, in a slide)
       const dig = Math.max(AX.clamp(b.mark || 0, 0, 1), b.throttle > 0.6 ? 0.3 + 0.4 * b.throttle : 0);
-      if (r() < 0.3 + 0.25 * dig) sm.spawn(rx, 0.12 + ys, rz, b.vx * 0.2 + (r() - 0.5) * 1.8, 0.35 + r() * 0.9, b.vz * 0.2 + (r() - 0.5) * 1.8, 0.7 + r() * 0.5, 0.36 + dig * 0.25, 0.68, 0.54, 0.39, 0.13 + dig * 0.1, 2.0, 1.4, 0);
+      if (r() < 0.3 + 0.25 * dig) sm.spawn(rx, 0.1 + ys, rz, b.vx * 0.2 + (r() - 0.5) * 1.8, 0.1 + r() * 0.35, b.vz * 0.2 + (r() - 0.5) * 1.8, 0.7 + r() * 0.5, 0.36 + dig * 0.25, 0.68, 0.54, 0.39, 0.13 + dig * 0.1, 2.0, 1.4, 0);
       if (r() < dig) for (let k = 0; k < 2; k++) { const sp = 3 + r() * 6; sm.spawn(rx, 0.12 + ys, rz, b.vx * 0.35 - cx * sp + (r() - 0.5) * 2.5, 1.8 + r() * 3.2, b.vz * 0.35 - sz * sp + (r() - 0.5) * 2.5, 0.5 + r() * 0.3, 0.04 + r() * 0.035, 0.44, 0.32, 0.21, 1, 0, 0.5, 15); }
     }
     if (f.scrape && r() < 0.7) G.sparks.spawn(b.x, 0.5 + ys, b.z, -b.vx * 0.2 + (r() - 0.5) * 5, 1 + r() * 2, -b.vz * 0.2 + (r() - 0.5) * 5, 0.22, 0.1, 1, 0.8, 0.35, 1, 0, 1, 10);
@@ -460,6 +461,7 @@
   }
   function burst(b) {
     const ys = b.track && b.track.roadY ? AX.Models.standY(b.track, b.idx, b.x, b.z) : b.y || 0;
+    G.smoke.floor = G.sparks.floor = ys;
     const r = Math.random, g = b.surf === SURF.GRAVEL;
     for (let k = 0; k < 14; k++) G.smoke.spawn(b.x, 0.3 + ys, b.z, b.vx * 0.3 + (r() - 0.5) * 7, 1 + r() * 3, b.vz * 0.3 + (r() - 0.5) * 7, 0.9 + r() * 0.5, 0.7, g ? 0.74 : 0.8, g ? 0.66 : 0.8, g ? 0.5 : 0.8, 0.35, 3, 1.6, 0);
     if (b.surf <= SURF.KERB) for (let k = 0; k < 22; k++) G.sparks.spawn(b.x, 0.3 + ys, b.z, b.vx * 0.5 + (r() - 0.5) * 12, 1 + r() * 5, b.vz * 0.5 + (r() - 0.5) * 12, 0.3 + r() * 0.4, 0.13, 1, 0.78, 0.3, 1, 0, 0.8, 12);
