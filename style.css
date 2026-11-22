@@ -204,3 +204,9 @@ td.fl { color: var(--purple); }
 .m-item.opt.sub { font-size: 12px; padding-top: 7px; padding-bottom: 7px; padding-left: 40px; color: var(--paper-dim); }
 .m-item.opt.sub .val { font-size: 13px; }
 .m-item.opt.sub.sel { color: var(--paper); }
+
+/* the photo from the photo point, on the results screen */
+.photo-card { margin: -6px 0 26px; }
+.photo-card img { display: block; width: min(520px, 70vw); border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); }
+.photo-card .photo-dl { display: inline-block; margin-top: 10px; padding: 7px 14px; border: 1px solid rgba(243,239,230,0.5); border-radius: 4px; color: var(--paper, #f3efe6); font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-decoration: none; }
+.photo-card .photo-dl:hover { background: rgba(243,239,230,0.12); }

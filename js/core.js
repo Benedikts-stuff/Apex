@@ -172,13 +172,14 @@
     { name: 'P. Dvořák',    num: 88, c1: '#b8862b', c2: '#111111', c3: '#f6ecd0', helmet: '#111111', suit: '#b8862b' }
   ];
 
-  AX.SURF = { ROAD: 0, KERB: 1, GRASS: 2, GRAVEL: 3, RUNOFF: 4 };
+  AX.SURF = { ROAD: 0, KERB: 1, GRASS: 2, GRAVEL: 3, RUNOFF: 4, DIRT: 5 };
   AX.SURF_DATA = [
     { name: 'road',   grip: 1.00, drag: 0.0, dragV: 0.0 },
     { name: 'kerb',   grip: 0.92, drag: 0.15, dragV: 0.0 },
     { name: 'grass',  grip: 0.56, drag: 1.3, dragV: 0.045 },
     { name: 'gravel', grip: 0.50, drag: 4.2, dragV: 0.17 },
-    { name: 'runoff', grip: 0.94, drag: 0.1, dragV: 0.0 }
+    { name: 'runoff', grip: 0.94, drag: 0.1, dragV: 0.0 },
+    { name: 'dirt',   grip: 0.74, drag: 0.35, dragV: 0.01 }      // packed dirt on the Motard loop: slides early, still drives
   ];
 
   if (typeof module !== 'undefined' && module.exports) module.exports = AX;

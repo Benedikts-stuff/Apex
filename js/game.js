@@ -74,7 +74,7 @@
   STR.de.ctlM.splice(2, 0, ['1 2 3 4', 'Traktion · ABS · Wheelie · Motorbremse umschalten']); STR.en.ctlM.splice(2, 0, ['1 2 3 4', 'Traction · ABS · wheelie · engine brake']);
   const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', look: 'on', sky: 'violet', rec: 'off' },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
-  S.track = 'pass';                               // the circuits are out of the menu for now
+  if (S.track !== 'waldring' && S.track !== 'waldmoto') S.track = 'pass';   // the old circuits are out of the menu for now; the Waldring is in
   for (const k of ['tc', 'abs', 'wc', 'eb']) if (S[k] == null) S[k] = (AX.ELEC_PRESET[S.assist] || AX.ELEC_PRESET.pro)[k];      // electronics: the level's values until set
   const elecOf = () => ({ tc: S.tc, abs: S.abs, wc: S.wc, eb: S.eb });
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
@@ -159,7 +159,7 @@
   function buildWorld(trackId) {
     if (G.world && G.track.id === trackId && G.quality === S.quality && G.look === S.look && G.sky === S.sky) return;
     clearBikes(); if (G.world) G.world.dispose();
-    AX.LOOK = S.look === 'on' && trackId === 'pass';
+    AX.LOOK = S.look === 'on' && (trackId === 'pass' || !!(AX.TRACKS[trackId] && AX.TRACKS[trackId].styled));
     G.track = new AX.Track(trackId); G.world = new AX.World(renderer, G.track, { quality: S.quality, sky: S.sky }); G.quality = S.quality; G.look = S.look; G.sky = S.sky;
     if (AX.PassStyle) AX.PassStyle.applyRenderer(renderer, post, !!G.world.styled);
     if (G.world.styled) console.log('style', JSON.stringify(G.world.styleInfo));
@@ -683,6 +683,7 @@
       });
       $('resTable').innerHTML = html;
     }
+    if (AX.Photo) AX.Photo.show($('results'), S.lang);
     LISTS.r.items = [{ label: T.again, run: restart }].concat(!race && G.lastTape && G.lastTape.snap ? [{ label: T.replay, run: startReplay }] : [], [{ label: T.toMenu, run: toMenu }]); LISTS.r.sel = 0; renderList(LISTS.r);
     G.state = 'results'; show('results', true); show('lights', false); show('hud', false); sound.setDuck(0.45);
   }
@@ -742,6 +743,7 @@
       { label: T.controls, cls: 'small', note: T.noteControls, run: () => goScr('controls') }];
     if (MS.scr === 'setup') {
       const it = [
+        { k: 'track', label: T.chooseTrack, opts: [['pass', AX.TRACKS.pass.name], ['waldring', AX.TRACKS.waldring.name], ['waldmoto', AX.TRACKS.waldmoto.name]], note: () => AX.TRACKS[S.track].sub[S.lang], after: menuPreview },
         { k: 'bike', label: T.chooseBike, opts: AX.BIKE_ORDER.map((id) => [id, AX.BIKES[id].name]), note: () => AX.BIKES[S.bike].blurb[S.lang], after: menuPreview },
         { k: 'assist', label: T.assists, opts: [['easy', T.a0], ['sport', T.a1], ['pro', T.a2]], note: () => T[{ easy: 'noteEasy', sport: 'noteSport', pro: 'notePro' }[S.assist]] + ' ' + T.eSet, after: () => { Object.assign(S, AX.ELEC_PRESET[S.assist]); save(); } },
         { k: 'tc', label: T.eTC, cls: 'sub', opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']], note: () => T.eNote.tc },
@@ -788,7 +790,7 @@
         [['speed', st.speed], ['accel', st.accel], ['torque', st.torque], ['agility', st.agility], ['lean', st.lean], ['brake', st.brake]].filter((q) => q[1] != null).map((q) => '<span>' + T[q[0]] + '</span><b style="--v:' + Math.round(q[1] * 100) + '%"></b>').join('') + '</div>';
     } else bi.innerHTML = '';
     const d = AX.TRACKS[S.track], tr = thumbTrack(S.track), rec = loadRec(S.track, S.bike), rt = rec && rec.t;
-    const climb = tr.open ? Math.round(tr.py[tr.finishIdx] - tr.py[tr.startIdx]) : 0, len = tr.open ? (tr.finishS - (tr.startS || 0)) : tr.length;
+    const climb = tr.open ? Math.round(tr.py[tr.finishIdx] - tr.py[tr.startIdx]) : tr.py ? Math.round(Math.max(...tr.py) - Math.min(...tr.py)) : 0, len = tr.open ? (tr.finishS - (tr.startS || 0)) : tr.length;
     ti.innerHTML = '<div class="k">' + T.chooseTrack + '</div><h3>' + d.name + '</h3><p>' + d.sub[S.lang] + '</p>' +
       '<div class="tmap"><canvas width="192" height="192"></canvas><div class="facts"><span>' + T.length + '</span><b>' + (len / 1000).toFixed(1) + ' km</b><span>' + T.hairpins + '</span><b>10</b><span>' + T.climb + '</span><b>+' + climb + ' m</b></div></div>' +
       '<div class="rec"><span class="k">' + T.yourBest + '</span><span class="t">' + (rt ? AX.formatTime(rt) : '–') + '</span></div>' +
@@ -866,6 +868,7 @@
     updateAudio(dt);
     G.world.scene.updateMatrixWorld(); AX.RiderBatch.flush(G.world.scene);
     updateHaze(dt);
+    if (AX.Photo && !G._noRender) AX.Photo.frame(G, camera, post, renderer);      // the photo point takes its picture from the tripod first
     if (!G._noRender) post.render(G.world.scene, camera);
   }
   /* frame-rate meter + dynamic resolution */

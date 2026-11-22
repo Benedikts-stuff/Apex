@@ -67,7 +67,47 @@
       ['T', 60, 55], ['S', 90], ['T', -80, 45], ['S', 60], ['T', 40, 70], ['S', 120], ['S', 160]
     ])
   };
-  AX.TRACK_ORDER = ['pass', 'kiefern', 'hafen', 'alpen'];
+  /* Waldring: a closed circuit in the same golden-hour forest as the pass, driven anticlockwise (mostly left-handers).
+     The turtle pieces were solved so the lap closes (tools: two straights, the uphill one and the end of the main straight).
+     elev: road height [m] by distance from the start line, joined smoothly round the lap; the crest after T4 lifts the bikes */
+  AX.TRACKS.waldring = {
+    id: 'waldring', name: 'WALDRING', sub: { de: 'Rundkurs · 3,0 km · 10 Kurven', en: 'Circuit · 3.0 km · 10 corners' },
+    width: 11, theme: 'forest', seed: 61, styled: true, pair: 'waldmoto',
+    // the photo point: a camera on a tripod on the inside of T10, just behind the rail at the exit - the rider leans towards it
+    // (fire: where the shutter goes, stand: where the tripod is, side: -1 left / +1 right, back: how far behind the rail)
+    photo: { fire: 2512, stand: 2534, side: -1, back: 1.4, name: { de: 'KURVE 10', en: 'TURN 10' } },
+    elev: [[0, 0], [250, -4], [340, -5], [450, 1], [560, 9], [720, 19], [860, 26], [960, 30], [1080, 29], [1300, 33], [1500, 37],
+      [1650, 40], [1730, 39], [1860, 32], [2000, 22], [2150, 12], [2300, 5], [2500, 0], [2720, -2]],
+    rough: { base: 0.004, baseLam: [14, 31], swells: [[960, 0.32, 12]] },
+    // corners (start of the turn in metres from the line): T1 300, T2 412, T3 509, esses 633-822, T4 868, T5 1162, T5b 1505,
+    // T6 1665, chicane 1791-1845, T8b 1995, T9 2110-2229, T10 2369-2543
+    build: () => turtle(0, 0, 0, [
+      ['S', 300], ['T', -150, 20], ['S', 60], ['T', 80, 55], ['S', 20], ['T', -62, 50], ['S', 70], ['T', 38, 120], ['S', 30], ['T', -38, 120],
+      ['S', 45.58], ['T', -45, 170], ['S', 160], ['T', 40, 220], ['S', 190], ['T', -50, 80], ['S', 90], ['T', -110, 24], ['S', 80],
+      ['T', 50, 24], ['S', 12], ['T', -55, 22], ['S', 150], ['T', 95, 45], ['S', 40], ['T', -50, 60], ['S', 30], ['T', -38, 55], ['S', 140],
+      ['T', -20, 400], ['T', -45, 45], ['S', 439.87]
+    ]).slice(0, -1)
+  };
+  /* Waldring Motard: from the start line along the main straight, off to the left into the infield (tight 90s, two hairpins,
+     a packed-dirt section with a small tabletop, a snake of tight corners, a long run west and a hairpin back onto the circuit
+     just before T10). It shares the main straight and T10 with the Waldring and takes its heights from it (heightsFrom).
+     dirt / jump: in metres from the start line; jump = [start of the ramp, up, flat top, down, height] */
+  AX.TRACKS.waldmoto = {
+    id: 'waldmoto', name: 'WALDRING MOTARD', sub: { de: 'Motard-Runde · 1,6 km · Schotter und Sprung', en: 'Motard loop · 1.6 km · dirt and a jump' },
+    width: 11, theme: 'forest', seed: 62, styled: true, pair: 'waldring', heightsFrom: 'waldring',
+    dirt: [366, 448], jump: [390, 7, 7, 9, 0.85],
+    rough: { base: 0.004, baseLam: [14, 31] },
+    build: () => {
+      const P = AX.TRACKS.waldring.build(), n = P.length, ib = 30, ir = 621;
+      const h0 = Math.atan2(P[ib + 1][1] - P[ib - 1][1], P[ib + 1][0] - P[ib - 1][0]);
+      const inf = turtle(P[ib][0], P[ib][1], h0, [
+        ['T', -90, 14], ['S', 40], ['T', -90, 14], ['S', 50], ['T', 170, 11], ['S', 30], ['T', -170, 11], ['S', 25],
+        ['S', 75], ['T', -70, 22], ['S', 30], ['T', 120, 13], ['S', 35], ['T', -100, 15], ['S', 60], ['T', 85, 16], ['S', 40],
+        ['T', -35, 30], ['S', 287.12], ['T', -131.29, 13], ['S', 28.2]]);
+      return P.slice(0, ib + 1).concat(inf.slice(1, -1), P.slice(ir));
+    }
+  };
+  AX.TRACK_ORDER = ['pass', 'waldring', 'waldmoto', 'kiefern', 'hafen', 'alpen'];
 
   let OPEN = false;   // set while an open (A-to-B) road is being built
   const wr = (i, n) => (OPEN ? (i < 0 ? 0 : i >= n ? n - 1 : i) : mod(i, n));
@@ -141,7 +181,10 @@
       try {
         this._sample();
         if (this.open) { this._heights(); this._terrainSetup(); if (this.def.stream) this._streamSetup(); }
+        else if (this.def.elev) { this._heightsLoop(); this._terrainSetup(); }
+        else if (this.def.heightsFrom) { this._heightsFrom(); this._terrainSetup(); }
         this._zones();
+        if (this.def.dirt) for (let i = 0; i < this.n; i++) if (this.dirtAt(i)) this.kerb[0][i] = this.kerb[1][i] = 0;
         this._racingLine();
         this._corners();
       } finally { OPEN = false; }
@@ -277,6 +320,70 @@
       }
       this.py = py; this.gr = gs;
     }
+    /* heights round a closed lap: the def's keyframes joined by a periodic Catmull-Rom curve (scaled to the sampled length),
+       then the same fine waves and swells as on the pass. gr is the smooth grade the bikes climb against */
+    _heightsLoop() {
+      const N = this.n, ds = this.ds, L = this.length, E = this.def.elev, m = E.length, sc = L / (this.def.elevLen || 2983);
+      const ks = E.map((e) => e[0] * sc), kh = E.map((e) => e[1]);
+      const at = (s) => {
+        s = ((s % L) + L) % L; let q = m - 1; for (let k = 0; k < m; k++) if (ks[k] > s) { q = k - 1; break; }
+        const s0 = ks[q], s1 = q + 1 < m ? ks[q + 1] : L + ks[0], f = (s - s0) / (s1 - s0);
+        const h0 = kh[(q - 1 + m) % m], h1 = kh[q], h2 = kh[(q + 1) % m], h3 = kh[(q + 2) % m], f2 = f * f, f3 = f2 * f;
+        return 0.5 * (2 * h1 + (-h0 + h2) * f + (2 * h0 - 5 * h1 + 4 * h2 - h3) * f2 + (-h0 + 3 * h1 - 3 * h2 + h3) * f3);
+      };
+      const base = new Float32Array(N); for (let i = 0; i < N; i++) base[i] = at(i * ds);
+      const sm = smoothLoop(base, 6, 2), py = new Float32Array(N), gs = new Float32Array(N);
+      for (let i = 0; i < N; i++) { py[i] = sm[i]; gs[i] = (sm[wr(i + 1, N)] - sm[wr(i - 1, N)]) / (2 * ds); }
+      const R = this.def.rough;
+      if (R) {
+        const rng = AX.RNG(this.def.seed * 31 + 7);
+        const waves = (lam) => [0, 1, 2].map((k) => { const l = lam[0] + (lam[1] - lam[0]) * k / 2, c = Math.max(1, Math.round(L / l)); return [2 * Math.PI * c / L, rng() * 2 * Math.PI, 0.7 + 0.6 * rng()]; });   // whole waves per lap: no step at the line
+        const sum = (W, s) => { let y = 0, a = 0; for (const [k, ph, w] of W) { y += Math.sin(k * s + ph) * w; a += w; } return y / a; };
+        const bw = waves(R.baseLam);
+        for (let i = 0; i < N; i++) {
+          const s = i * ds; let b = R.base * sum(bw, s);
+          for (const [sc2, h, w] of R.swells || []) { let x = (s - sc2 * sc) / w; if (x > L / w / 2) x -= L / w; if (x < -L / w / 2) x += L / w; if (Math.abs(x) < 3.5) b += h * Math.exp(-x * x); }
+          py[i] += b;
+        }
+      }
+      this.py = py; this.gr = gs;
+    }
+    /* heights of a variant that shares road with another circuit: on the shared road exactly that circuit's heights, between them
+       a smooth line along the lap; then the tabletop (def.jump) and the fine waves */
+    _heightsFrom() {
+      const B = AX.trackOf(this.def.heightsFrom), N = this.n, ds = this.ds, h = new Float32Array(N), known = new Uint8Array(N);
+      for (let i = 0; i < N; i++) {
+        const j = B.nearest(this.px[i], this.pz[i], -1), d = Math.abs(B.lateral(j, this.px[i], this.pz[i])) + Math.abs(B.along(j, this.px[i], this.pz[i]));
+        if (d < 1.0 && this.tx[i] * B.tx[j] + this.tz[i] * B.tz[j] > 0.995) { h[i] = B.roadY(this.px[i], this.pz[i], j); known[i] = 1; }
+      }
+      this.shared = known;
+      for (let i = 0; i < N; i++) {
+        if (known[i] || !known[wr(i - 1, N)]) continue;
+        let k = i; while (!known[wr(k, N)]) k++;
+        const a = wr(i - 1, N), b = wr(k, N), len = k - i + 1;
+        for (let q = i; q < k; q++) { const f = (q - i + 1) / len, sf = f * f * (3 - 2 * f); h[wr(q, N)] = h[a] + (h[b] - h[a]) * sf; }
+      }
+      const py = smoothLoop(h, 2, 1); for (let i = 0; i < N; i++) if (known[i]) py[i] = h[i];
+      const gs = new Float32Array(N); for (let i = 0; i < N; i++) gs[i] = (py[wr(i + 1, N)] - py[wr(i - 1, N)]) / (2 * ds);
+      const J = this.def.jump;
+      if (J) {
+        const [s0, up, top, dn, jh] = J;
+        for (let i = 0; i < N; i++) {
+          const s = i * ds; let f = 0;
+          if (s > s0 && s < s0 + up) f = smoothstep(s0, s0 + up, s) * 0.35 + (s - s0) / up * 0.65;      // a ramp that is mostly straight: a clean lip
+          else if (s >= s0 + up && s <= s0 + up + top) f = 1;
+          else if (s > s0 + up + top && s < s0 + up + top + dn) f = 1 - smoothstep(s0 + up + top, s0 + up + top + dn, s);
+          py[i] += jh * f;
+        }
+      }
+      const R = this.def.rough;
+      if (R) {
+        const rng = AX.RNG(this.def.seed * 31 + 7), L = this.length;
+        const W = [0, 1, 2].map((k) => { const l = R.baseLam[0] + (R.baseLam[1] - R.baseLam[0]) * k / 2, c = Math.max(1, Math.round(L / l)); return [2 * Math.PI * c / L, rng() * 2 * Math.PI, 0.7 + 0.6 * rng()]; });
+        for (let i = 0; i < N; i++) { if (known[i]) continue; let y = 0, a = 0; for (const [k, ph, w] of W) { y += Math.sin(k * i * ds + ph) * w; a += w; } py[i] += R.base * y / a; }
+      }
+      this.py = py; this.gr = gs;
+    }
     /* height of the road surface under a world point, exactly as the road ribbon shows it: interpolated between the two cross-sections
        either side of the point. On the inside of a hairpin those sections close up, so the road climbs much faster there than along the centre line. */
     roadY(x, z, hint) {
@@ -286,7 +393,7 @@
       const d0 = Math.max(0, this.along(i, x, z)), d1 = Math.max(0, -this.along(j, x, z)), f = d0 + d1 > 1e-6 ? d0 / (d0 + d1) : 0;
       return this.py[i] + (this.py[j] - this.py[i]) * f;
     }
-    heightAt(i, along) { if (!this.py) return 0; i = this.wr(i); const j = Math.min(i + 1, this.n - 1), k = Math.max(i - 1, 0), t = clamp((along || 0) / this.ds, -1, 1); return t >= 0 ? this.py[i] + (this.py[j] - this.py[i]) * t : this.py[i] + (this.py[i] - this.py[k]) * t; }
+    heightAt(i, along) { if (!this.py) return 0; i = this.wr(i); const j = this.open ? Math.min(i + 1, this.n - 1) : this.wr(i + 1), k = this.open ? Math.max(i - 1, 0) : this.wr(i - 1), t = clamp((along || 0) / this.ds, -1, 1); return t >= 0 ? this.py[i] + (this.py[j] - this.py[i]) * t : this.py[i] + (this.py[i] - this.py[k]) * t; }
 
     /* ---------- terrain around the road: best-fit plane + inverse-distance blend of the road heights + noise */
     _terrainSetup() {
@@ -451,9 +558,10 @@
       }
     }
 
+    dirtAt(i) { const D = this.def.dirt; if (!D) return false; const s = i * this.ds; return s >= D[0] && s <= D[1]; }
     surfaceAt(i, d) {
       const s = d < 0 ? 0 : 1, a = Math.abs(d), w = this.hw;
-      if (a <= w) return SURF.ROAD;
+      if (a <= w) return this.dirtAt(i) ? SURF.DIRT : SURF.ROAD;
       if (a <= w + this.kerbW) return this.kerb[s][i] ? SURF.KERB : SURF.GRASS;
       const g0 = this.g0[s][i];
       if (g0 > 0 && a >= g0 && a <= this.g1[s][i]) return SURF.GRAVEL;
@@ -591,6 +699,7 @@
   }
 
   AX.Track = Track;
+  const TRK = {}; AX.trackOf = (id) => TRK[id] || (TRK[id] = new Track(id));      // shared, read-only copies (a variant's partner circuit)
   AX.trackUtil = { smoothLoop, minLoop, maxLoop, curv3, vnoise2, ridge };
   if (typeof module !== 'undefined' && module.exports) module.exports = AX;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
