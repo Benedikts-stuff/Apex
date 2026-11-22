@@ -220,3 +220,14 @@ td.fl { color: var(--purple); }
   color: var(--paper); background: rgba(20, 21, 24, 0.6); border: 1px solid var(--rule); border-radius: 4px; outline: none; }
 #nameBox input:focus { border-color: var(--accent); }
 #nameBox .name-hint { font-size: 12px; letter-spacing: 0.12em; color: var(--paper-dim); }
+#nameBox h2 { font-size: 32px; letter-spacing: 0.06em; margin: 16px 0 10px; }
+#nameBox .name-why { font-size: 14px; line-height: 1.5; color: var(--paper-dim); letter-spacing: 0.03em; max-width: 460px; }
+table.board tr.gap td { padding-top: 0; padding-bottom: 0; line-height: 1; color: var(--paper-dim); }
+.info .b-hint { margin-top: 10px; font-size: 12px; color: var(--accent); }
+.res-online > div { line-height: 1.6; }
+.res-online table.board { width: 380px; margin-top: 10px; border-collapse: collapse; font-size: 14px; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
+.res-online table.board td { padding: 3px 10px 3px 0; white-space: nowrap; }
+.res-online table.board td:nth-child(2) { color: var(--paper); }
+.res-online table.board td.bk { font-size: 11px; letter-spacing: 0.12em; }
+.res-online table.board td.t { text-align: right; color: var(--paper); }
+.res-online table.board tr.me td { color: var(--accent); }

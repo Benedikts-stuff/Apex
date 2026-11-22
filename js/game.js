@@ -76,12 +76,18 @@
     raceRec: 'GEGEN #1 FAHREN', raceRecNote: 'Die Bestzeit fährt als Geist mit dir den Pass hoch.', offline: 'Die Bestenliste gibt es nur online, auf der Vercel-Seite des Spiels.', loadingB: 'Lade …', emptyB: 'Noch keine Zeiten. Fahr die erste!',
     subCheck: 'BESTENLISTE · wird nachgefahren …', subErr: 'Bestenliste gerade nicht erreichbar.', subNoName: 'Mit einem Namen kommt diese Zeit in die Bestenliste.', subBtn: 'IN DIE BESTENLISTE',
     subFail: 'Nicht gewertet', subNew: 'NEUE BESTZEIT IN DER BESTENLISTE', subOld: 'Keine neue Bestzeit (deine: %t)', place: 'Platz', of: 'von', allB: 'alle Bikes', ghostOf: 'GEIST', youMark: 'DU',
+    welcome: 'WILLKOMMEN BEI APEX', nameWhy: 'Unter diesem Namen stehen deine Zeiten in der Bestenliste. Deine Freunde sehen ihn dort.', nameLater: 'Enter: OK · Esc: später',
+    raceNext: 'GEGEN PLATZ %n FAHREN', raceNextNote: 'Die Zeit direkt vor dir fährt als Geist mit. Schlag sie, und du rückst einen Platz vor.',
+    boardSub: 'Die schnellsten Zeiten aller Spieler. Du fährst im Zeitfahren mit, jede Zielankunft zählt.', setNameHint: 'Noch ohne Namen: deine Zeiten zählen erst mit Namen.', topL: 'BESTENLISTE #1',
     why: { time: 'Zeit passt nicht', drift: 'Lauf weicht ab', 'no finish': 'nicht im Ziel', tape: 'Aufzeichnung fehlerhaft', level: 'Fahrhilfen', elec: 'Elektronik', events: 'Aufzeichnung fehlerhaft', track: 'Strecke', bike: 'Bike' } });
   Object.assign(STR.en, { board: 'LEADERBOARD', boardNote: 'The fastest times of all players on this track. The server rode every one of them again from its recording.', allBikes: 'ALL BIKES', bikeL: 'BIKE',
     nameL: 'NAME', nameSet: 'SET NAME', nameAsk: 'Your name for the leaderboard', nameHint: '2 to 16 characters · Enter: OK · Esc: cancel', nameErr: 'That did not work. Another name, or no connection?',
     raceRec: 'RACE #1', raceRecNote: 'The record run rides up the pass with you as a ghost.', offline: 'The leaderboard is online only, on the game’s Vercel page.', loadingB: 'Loading …', emptyB: 'No times yet. Set the first!',
     subCheck: 'LEADERBOARD · riding it again …', subErr: 'Leaderboard not reachable right now.', subNoName: 'With a name this time goes on the leaderboard.', subBtn: 'TO THE LEADERBOARD',
     subFail: 'Not counted', subNew: 'NEW BEST ON THE LEADERBOARD', subOld: 'No new best (yours: %t)', place: 'Place', of: 'of', allB: 'all bikes', ghostOf: 'GHOST', youMark: 'YOU',
+    welcome: 'WELCOME TO APEX', nameWhy: 'Your times go on the leaderboard under this name. Your friends see it there.', nameLater: 'Enter: OK · Esc: later',
+    raceNext: 'RACE PLACE %n', raceNextNote: 'The time just ahead of you rides along as a ghost. Beat it and you move up a place.',
+    boardSub: 'The fastest times of all players. Every time trial you finish counts.', setNameHint: 'No name yet: your times count once you have one.', topL: 'LEADERBOARD #1',
     why: { time: 'time does not match', drift: 'run drifts off', 'no finish': 'did not finish', tape: 'recording broken', level: 'assists', elec: 'electronics', events: 'recording broken', track: 'track', bike: 'bike' } });
   STR.de.ctlM.splice(2, 0, ['1 2 3 4', 'Traktion · ABS · Wheelie · Motorbremse umschalten']); STR.en.ctlM.splice(2, 0, ['1 2 3 4', 'Traction · ABS · wheelie · engine brake']);
   const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', look: 'on', sky: 'violet', rec: 'off' },
@@ -651,41 +657,79 @@
   function restart() { tapeSave(false); sound.click(); beginSession(); }
   /* ---- online: leaderboard (js/online.js, api/) */
   const escH = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  function loadBoard() {
-    const O = AX.Online, track = S.track, bike = S.bbike || 'all'; MS.board = { loading: true }; renderMenu();
+  // leaderboards as the server last sent them, per track and bike ('all': every bike); fetched again after 30 s or when asked
+  const BOARD = {};
+  function boardOf(track, bike, fresh) {
+    const k = track + '|' + bike, e = BOARD[k] || (BOARD[k] = {});
+    if (e.loading || (!fresh && e.t && performance.now() - e.t < 30000)) return e;
+    e.loading = true; const O = AX.Online;
     O.check().then((up) => (up ? O.board(track, bike) : Promise.reject(new Error('offline'))))
-      .then((j) => { MS.board = j; }, (e) => { MS.board = { err: e.message === 'offline' ? 'offline' : 'error' }; })
-      .then(() => { if (G.state === 'menu' && MS.scr === 'board') renderMenu(); });
+      .then((j) => { e.j = j; e.err = null; }, (er) => { e.err = er.message === 'offline' ? 'offline' : 'error'; })
+      .then(() => { e.loading = false; e.t = performance.now(); if (G.state === 'menu') renderMenu(); else if (G.state === 'results') renderSub(); });
+    return e;
   }
-  function boardHtml() {
-    const B = MS.board || {}, d = AX.TRACKS[S.track];
-    let h = '<div class="k">' + T.board + '</div><h3>' + escH(d.name) + '</h3><p>' + (S.bbike && S.bbike !== 'all' ? escH(AX.BIKES[S.bbike].name) : T.allBikes) + '</p>';
-    if (B.loading) return h + '<p>' + T.loadingB + '</p>';
-    if (B.err) return h + '<p>' + (B.err === 'offline' ? T.offline : T.subErr) + '</p>';
-    if (!B.rows || !B.rows.length) return h + '<p>' + T.emptyB + '</p>';
-    h += '<table class="board">' + B.rows.slice(0, 12).map((r) => '<tr class="' + (r.me ? 'me' : '') + '"><td>' + r.place + '</td><td>' + escH(r.name) + '</td><td class="bk">' + escH((AX.BIKES[r.bike] || { name: r.bike }).name.split(' ')[0]) + '</td><td class="t">' + AX.formatTime(r.time) + '</td></tr>').join('') + '</table>';
-    if (B.me && !B.rows.slice(0, 12).some((r) => r.me)) h += '<div class="rec"><span class="k">' + T.youMark + ' · ' + T.place + ' ' + B.me.place + ' ' + T.of + ' ' + B.me.of + '</span><span class="t">' + AX.formatTime(B.me.time) + '</span></div>';
+  function loadBoard() { boardOf(S.track, S.bbike || 'all', true); renderMenu(); }
+  const bikeShort = (id) => escH((AX.BIKES[id] || { name: id }).name.split(' ')[0]);
+  // rows as table lines; 'pick' (a list of places) leaves gaps as a line of dots
+  function boardRows(rows, pick) {
+    let h = '', prev = 0;
+    for (const r of rows) {
+      if (pick && !pick.includes(r.place)) continue;
+      if (pick && r.place > prev + 1) h += '<tr class="gap"><td></td><td>⋯</td><td></td><td></td></tr>';
+      h += '<tr class="' + (r.me ? 'me' : '') + '"><td>' + r.place + '</td><td>' + escH(r.name) + '</td><td class="bk">' + bikeShort(r.bike) + '</td><td class="t">' + AX.formatTime(r.time) + '</td></tr>'; prev = r.place;
+    }
+    return '<table class="board">' + h + '</table>';
+  }
+  // the board card: top 'max', and your own place below if you are further back; 'quiet': nothing at all where there is no server
+  function boardHtml(track, bike, max, quiet) {
+    const e = boardOf(track, bike), B = e.j, O = AX.Online;
+    if (quiet && (e.err === 'offline' || (!B && !e.err))) return '';
+    let h = '<div class="k">' + T.board + '</div><h3>' + escH(AX.TRACKS[track].name) + '</h3><p>' + (bike !== 'all' ? escH(AX.BIKES[bike].name) : T.allBikes) + '</p>';
+    if (!B) return h + '<p>' + (e.err === 'offline' ? T.offline : e.err ? T.subErr : T.loadingB) + '</p>';
+    if (!B.rows.length) h += '<p>' + T.emptyB + '</p>';
+    else {
+      const meIn = B.rows.slice(0, max).some((r) => r.me), mp = B.me && B.me.place;
+      h += boardRows(B.rows, meIn || !mp ? B.rows.slice(0, max).map((r) => r.place) : B.rows.slice(0, max - 2).map((r) => r.place).concat([mp - 1, mp]));
+      if (mp && !B.rows.some((r) => r.me)) h += '<div class="rec"><span class="k">' + T.youMark + ' · ' + T.place + ' ' + mp + ' ' + T.of + ' ' + B.me.of + '</span><span class="t">' + AX.formatTime(B.me.time) + '</span></div>';
+    }
+    if (!O.hasName()) h += '<p class="b-hint">' + T.setNameHint + '</p>';
     return h;
+  }
+  // in the time trial setup: who is fastest on this bike, and where you stand
+  function topLine(track, bike) {
+    const B = boardOf(track, bike).j; if (!B || !B.rows.length) return '';
+    const t = B.rows[0], m = B.me;
+    return '<div class="rec"><span class="k">' + T.topL + ' · ' + escH(t.name) + (m ? ' · ' + T.youMark + ' ' + m.place + '/' + m.of : '') + '</span><span class="t">' + AX.formatTime(t.time) + '</span></div>';
   }
   function raceGhost(row) {
     AX.Online.ghost(row.runId).then((j) => { G.boardGhost = j; S.mode = 'tt'; save(); startFromMenu(); setTimeout(() => toast(T.ghostOf + ': ' + j.run.name + ' ' + AX.formatTime(j.run.time)), 1500); }, () => toast(T.subErr));
   }
   // the name box: a plain text field over everything; while it is open the game's keys stay out of it
-  function askName(then) {
+  function welcomeName() {
+    if (G.state !== 'menu' || G.nameOpen) return;
+    try { if (sessionStorage.getItem('apex_name_asked')) return; } catch (e) { /* private mode */ }
+    AX.Online.check().then((up) => {
+      if (!up || AX.Online.hasName() || G.state !== 'menu' || G.nameOpen) return;
+      try { sessionStorage.setItem('apex_name_asked', '1'); } catch (e) { /* private mode */ }
+      askName(() => { for (const k in BOARD) BOARD[k].t = 0; renderMenu(); }, true);
+    });
+  }
+  function askName(then, welcome) {
     let box = $('nameBox');
     if (!box) {
       box = document.createElement('div'); box.id = 'nameBox'; box.className = 'screen overlay';
-      box.innerHTML = '<div class="ov"><div class="ov-kicker" id="nameAsk"></div><input id="nameIn" maxlength="16" autocomplete="off" spellcheck="false"><div class="name-hint" id="nameHint"></div></div>'; document.body.appendChild(box);
+      box.innerHTML = '<div class="ov"><div class="ov-kicker" id="nameKick"></div><h2 id="nameAsk"></h2><p class="name-why" id="nameWhy"></p><input id="nameIn" maxlength="16" autocomplete="off" spellcheck="false"><div class="name-hint" id="nameHint"></div></div>'; document.body.appendChild(box);
       $('nameIn').addEventListener('keydown', (e) => {
         e.stopPropagation();
         if (e.key === 'Escape') { closeName(); return; }
         if (e.key !== 'Enter') return;
         const v = $('nameIn').value.trim(); if (v.length < 2) return;
         $('nameHint').textContent = '…';
-        AX.Online.setName(v).then(() => { const f = box.then; closeName(); if (f) f(); }, () => { $('nameHint').textContent = T.nameErr; });
+        AX.Online.setName(v).then(() => { const f = box.then; for (const k in BOARD) BOARD[k].t = 0; closeName(); if (f) f(); }, () => { $('nameHint').textContent = T.nameErr; });
       });
     }
-    box.then = then; $('nameAsk').textContent = T.nameAsk; $('nameHint').textContent = T.nameHint; $('nameIn').value = (AX.Online.me && AX.Online.me.name) || '';
+    box.then = then; $('nameKick').textContent = welcome ? T.welcome : T.board; $('nameAsk').textContent = T.nameAsk; $('nameWhy').textContent = T.nameWhy;
+    $('nameHint').textContent = welcome ? T.nameHint.split(' · ')[0] + ' · ' + T.nameLater : T.nameHint; $('nameIn').value = (AX.Online.me && AX.Online.me.name) || '';
     box.classList.remove('hidden'); G.nameOpen = true; setTimeout(() => $('nameIn').focus(), 30);
   }
   function closeName() { const box = $('nameBox'); if (box) box.classList.add('hidden'); G.nameOpen = false; if (G.state === 'menu') renderMenu(); }
@@ -696,7 +740,7 @@
     O.check().then((up) => {
       if (!up) { G.sub = { state: 'off' }; return; }
       if (!O.hasName()) { G.sub = { state: 'noname' }; return; }
-      return O.submit(a.track, a.bike, a.time, a.tape).then((r) => { G.sub = { state: r.ok ? 'ok' : 'fail', r }; }, () => { G.sub = { state: 'error' }; });
+      return O.submit(a.track, a.bike, a.time, a.tape).then((r) => { G.sub = { state: r.ok ? 'ok' : 'fail', r }; if (r.ok) boardOf(a.track, 'all', true); }, () => { G.sub = { state: 'error' }; });
     }).then(() => { if (G.state === 'results') showResults(); else renderSub(); });
   }
   function renderSub() {
@@ -709,7 +753,9 @@
       else if (u.state === 'fail') h = T.subFail + ' (' + ((T.why || {})[u.r.reason] || u.r.reason) + ')';
       else if (u.state === 'ok') {
         const r = u.r, pl = (k) => (k ? T.place + ' ' + k.place + ' ' + T.of + ' ' + k.of : '');
-        h = (r.improved ? '<b>' + T.subNew + '</b>' : T.subOld.replace('%t', AX.formatTime(r.best / 1000))) + ' · ' + escH(AX.BIKES[S.bike].name) + ': ' + pl(r.rank) + (r.rankAll ? ' · ' + T.allB + ': ' + pl(r.rankAll) : '');
+        h = '<div>' + (r.improved ? '<b>' + T.subNew + '</b>' : T.subOld.replace('%t', AX.formatTime(r.best / 1000))) + '</div><div>' + escH(AX.BIKES[S.bike].name) + ': ' + pl(r.rank) + (r.rankAll ? ' · ' + T.allB + ': ' + pl(r.rankAll) : '') + '</div>';
+        const B = boardOf(G.subArgs.track, 'all').j, mp = B && B.me && B.me.place;
+        if (B && B.rows.length) h += boardRows(B.rows, [1, 2, 3, mp - 2, mp - 1, mp, mp + 1].filter((x) => x > 0));
       }
     }
     el.innerHTML = h; el.classList.toggle('hidden', !h);
@@ -827,14 +873,16 @@
     if (MS.scr === 'main') return [
       { label: T.modeTT, sub: T.subTT, note: T.noteTT, run: () => { S.mode = 'tt'; save(); goScr('setup'); } },
       { label: T.modeRace, sub: T.subRace, note: T.noteRace, run: () => { S.mode = 'race'; save(); goScr('setup'); } },
-      { label: T.board, cls: 'small', note: T.boardNote, run: () => { goScr('board'); loadBoard(); } },
+      { label: T.board, sub: AX.TRACKS[S.track].name, note: T.boardNote, run: () => { goScr('board'); loadBoard(); } },
       { label: T.settings, cls: 'small', note: T.noteSettings, run: () => goScr('settings') },
       { label: T.controls, cls: 'small', note: T.noteControls, run: () => goScr('controls') }];
     if (MS.scr === 'board') {
-      const B = MS.board || {}, top = B.rows && B.rows[0], O = AX.Online;
+      const B = boardOf(S.track, S.bbike || 'all').j || {}, top = B.rows && B.rows[0], O = AX.Online;
+      const ahead = B.me && B.me.place > 1 && B.rows ? B.rows.find((r) => r.place === B.me.place - 1) : null;
       const it = [{ k: 'bbike', label: T.bikeL, opts: [['all', T.allBikes]].concat(AX.BIKE_ORDER.map((id) => [id, AX.BIKES[id].name])), note: T.boardNote, after: loadBoard },
         { label: O.hasName() ? T.nameL + ': ' + O.me.name : T.nameSet, cls: 'small', note: T.nameAsk, run: () => askName(() => loadBoard()) }];
-      if (top) it.push({ label: T.raceRec, note: T.raceRecNote + ' (' + top.name + ', ' + AX.formatTime(top.time) + ')', run: () => raceGhost(top) });
+      if (top && !(B.me && B.me.place === 1)) it.splice(1, 0, { label: T.raceRec, note: T.raceRecNote + ' (' + top.name + ', ' + AX.formatTime(top.time) + ')', run: () => raceGhost(top) });
+      if (ahead && ahead !== top) it.splice(2, 0, { label: T.raceNext.replace('%n', ahead.place), note: T.raceNextNote + ' (' + ahead.name + ', ' + AX.formatTime(ahead.time) + ')', run: () => raceGhost(ahead) });
       it.push(back); return it;
     }
     if (MS.scr === 'setup') {
@@ -874,7 +922,7 @@
   function renderSide() {
     const scr = MS.scr, bi = $('bikeInfo'), ti = $('trackInfo'), ctl = $('mControls');
     show('mSide', scr === 'main' || scr === 'setup' || scr === 'board'); show('mControls', scr === 'controls');
-    if (scr === 'board') { bi.innerHTML = ''; ti.innerHTML = boardHtml(); return; }
+    if (scr === 'board') { bi.innerHTML = ''; ti.innerHTML = boardHtml(S.track, S.bbike || 'all', 14); return; }
     if (scr === 'controls') {
       const grp = (h, rows) => '<div class="grp"><h4>' + h + '</h4><div class="rows">' + rows.map(([k, d]) => '<div class="r"><span class="ks">' + k.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('') + '</span><span class="d">' + d + '</span></div>').join('') + '</div></div>';
       ctl.innerHTML = grp(T.ctlRide, T.ctl) + grp(T.ctlBody, T.ctlB).replace('class="grp"', 'class="grp one"') + grp(T.ctlMore, T.ctlM) + '<div class="grp"><div class="rows"><div class="tip">' + T.ctlTip + '</div></div></div>';
@@ -884,12 +932,12 @@
       const s = AX.BIKES[S.bike], st = s.stats;
       bi.innerHTML = '<div class="k">' + T.chooseBike + '</div><h3>' + s.name + '</h3><p>' + s.cls + ' · ' + s.engineLabel + ' · ' + s.power + ' kW</p><div class="stats">' +
         [['speed', st.speed], ['accel', st.accel], ['torque', st.torque], ['agility', st.agility], ['lean', st.lean], ['brake', st.brake]].filter((q) => q[1] != null).map((q) => '<span>' + T[q[0]] + '</span><b style="--v:' + Math.round(q[1] * 100) + '%"></b>').join('') + '</div>';
-    } else bi.innerHTML = '';
+    } else bi.innerHTML = scr === 'main' ? boardHtml(S.track, 'all', 8, true) : '';
     const d = AX.TRACKS[S.track], tr = thumbTrack(S.track), rec = loadRec(S.track, S.bike), rt = rec && rec.t;
     const climb = tr.open ? Math.round(tr.py[tr.finishIdx] - tr.py[tr.startIdx]) : 0, len = tr.open ? (tr.finishS - (tr.startS || 0)) : tr.length;
     ti.innerHTML = '<div class="k">' + T.chooseTrack + '</div><h3>' + d.name + '</h3><p>' + d.sub[S.lang] + '</p>' +
       '<div class="tmap"><canvas width="192" height="192"></canvas><div class="facts"><span>' + T.length + '</span><b>' + (len / 1000).toFixed(1) + ' km</b><span>' + T.hairpins + '</span><b>10</b><span>' + T.climb + '</span><b>+' + climb + ' m</b></div></div>' +
-      '<div class="rec"><span class="k">' + T.yourBest + '</span><span class="t">' + (rt ? AX.formatTime(rt) : '–') + '</span></div>' +
+      '<div class="rec"><span class="k">' + T.yourBest + '</span><span class="t">' + (rt ? AX.formatTime(rt) : '–') + '</span></div>' + (scr === 'setup' && S.mode !== 'race' ? topLine(S.track, S.bike) : '') +
       '<div class="medal-row">' + medalTimes(S.bike).map(([c, , mt]) => '<span class="' + c + (rt && rt <= mt ? ' got' : '') + '">' + AX.formatTime(mt) + '</span>').join('') + '</div>';
     const c = ti.querySelector('canvas').getContext('2d'); trackPath(c, tr, 192, 14, 7, 'rgba(0,0,0,0.25)'); trackPath(c, tr, 192, 14, 2.5, 'rgba(243,239,230,0.92)');
   }
@@ -1017,7 +1065,7 @@
     initUI(); applyLang(); resize(); $('loadText').textContent = T.loading; show('loading', true);
     setTimeout(async () => {
       try { await AX.Assets.loadAll((f) => { $('loadText').textContent = T.loading + ' ' + Math.round(f * 100) + '%'; }); } catch (e) { console.warn('assets', e); }
-      toMenu(); show('loading', false); requestAnimationFrame(frame);
+      toMenu(); show('loading', false); requestAnimationFrame(frame); setTimeout(welcomeName, 700);
     }, 40);
   }
   G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu }; G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
