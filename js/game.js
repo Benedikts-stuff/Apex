@@ -83,7 +83,7 @@
     noTime: 'Noch keine Zeit', localHead: 'OFFLINE · DEINE BESTZEITEN', localNote: 'Die Bestenliste aller Spieler gibt es nur online.',
     lapNote: 'Freie Runden gegen die Uhr. Jede neue Bestrunde fährt der Server nach und trägt sie in die Bestenliste ein.', bestLap: 'BESTE RUNDE', range: 'HÖHE',
     lapLong: 'Diese Sitzung ist zu lang für die Bestenliste (höchstens 10 Minuten). Neu starten.', lapOk: 'BESTENLISTE', raceLapsNote: 'So viele Runden fahrt ihr.',
-    friends: 'MIT FREUNDEN FAHREN', friendsNote: 'Eine private Lobby für bis zu 4 Fahrer. Schick den Link an deine Freunde, ihr startet gemeinsam und fahrt gleichzeitig. Zusammenstöße gibt es keine.',
+    friends: 'MIT FREUNDEN FAHREN', friendsNote: 'Eine private Lobby für bis zu 4 Fahrer. Schick den Link an deine Freunde, ihr startet gemeinsam und fahrt gleichzeitig. Zusammenstöße gibt es keine. Die Zeiten zählen nur unter euch, die Bestenliste ist fürs Zeitfahren.',
     joinL: 'LOBBY BEITRETEN', joinNote: 'Mit dem Code, den dir ein Freund geschickt hat.', codeAsk: 'Code der Lobby', codeWhy: 'Fünf Zeichen, zum Beispiel KXQ7R. Mit dem Link deines Freundes geht es auch direkt.',
     codeHint: 'Enter: OK · Esc: abbrechen', codeErr: 'Das ist kein gültiger Code.', lobby: 'LOBBY', lbReady: 'BEREIT', lbUnready: 'DOCH NICHT BEREIT', lbStart: 'START', lbCopy: 'LINK KOPIEREN', lbCopied: 'Link kopiert.',
     lbLeave: 'VERLASSEN', lbTrack: 'STRECKE', lbHost: 'GASTGEBER', lbWait: 'wartet', lbIsReady: 'bereit', lbInRace: 'im Rennen', lbJoining: 'Verbinde …', lbFail: 'Keine Verbindung zur Lobby. Später noch mal versuchen.',
@@ -107,7 +107,7 @@
     noTime: 'No time yet', localHead: 'OFFLINE · YOUR BEST TIMES', localNote: 'The leaderboard of all players is online only.',
     lapNote: 'Free laps against the clock. The server rides every new best lap again and puts it on the leaderboard.', bestLap: 'BEST LAP', range: 'ELEVATION',
     lapLong: 'This session is too long for the leaderboard (10 minutes at most). Restart.', lapOk: 'LEADERBOARD', raceLapsNote: 'How many laps you ride.',
-    friends: 'RIDE WITH FRIENDS', friendsNote: 'A private lobby for up to 4 riders. Send the link to your friends; you start together and ride at the same time. Nobody collides.',
+    friends: 'RIDE WITH FRIENDS', friendsNote: 'A private lobby for up to 4 riders. Send the link to your friends; you start together and ride at the same time. Nobody collides. The times count among you; the leaderboard is the time trial’s.',
     joinL: 'JOIN A LOBBY', joinNote: 'With the code a friend sent you.', codeAsk: 'Lobby code', codeWhy: 'Five characters, like KXQ7R. Your friend’s link takes you straight in as well.',
     codeHint: 'Enter: OK · Esc: cancel', codeErr: 'That is not a valid code.', lobby: 'LOBBY', lbReady: 'READY', lbUnready: 'NOT READY', lbStart: 'START', lbCopy: 'COPY LINK', lbCopied: 'Link copied.',
     lbLeave: 'LEAVE', lbTrack: 'TRACK', lbHost: 'HOST', lbWait: 'waiting', lbIsReady: 'ready', lbInRace: 'racing', lbJoining: 'Connecting …', lbFail: 'No connection to the lobby. Try again later.',
@@ -308,7 +308,7 @@
         if (!old || lapTime < old) {
           G.best = { t: lapTime, v: 6, g: G.rec.map((v) => Math.round(v * 100) / 100), sp: G.splits.slice() };
           try { localStorage.setItem(recKey(S.track, S.bike), JSON.stringify(G.best)); } catch (e) { /* quota */ }
-          if (!race && !G.track.open) submitLap(lap, lapTime);
+          if (!race && !G.net && !G.track.open) submitLap(lap, lapTime);      // the leaderboard is the time trial's; races with friends count among you
           if (!race) { toast(T.newBest + ' ' + AX.formatTime(lapTime), 'purple'); sound.chime(); G.ghost = G.best; if (!G.ghostVis) { G.ghostVis = AX.Models.ghostify(AX.Models.buildBike(b.spec, b.rider, { env: null, batch: false }), 0x7fd0ff); G.world.scene.add(G.ghostVis.root); } }
         }
       }
@@ -327,7 +327,7 @@
   function onSummit(tf) {
     G.lastFinish = tf; tapeSave(true, tf);
     if (G.net) { G.net.fins[AX.Online.Lobby.meta ? AX.Online.Lobby.meta.id : 'me'] = tf; AX.Online.Lobby.send({ k: 'fin', race: G.net.race, time: tf }); AX.Online.Lobby.update({ res: { race: G.net.race, time: tf } }); }
-    if (S.mode !== 'race' && G.track.open && G.lastTape && G.lastTape.snap) { G.subArgs = { track: S.track, bike: S.bike, time: tf, tape: G.lastTape }; submitRun(); }
+    if (S.mode !== 'race' && !G.net && G.track.open && G.lastTape && G.lastTape.snap) { G.subArgs = { track: S.track, bike: S.bike, time: tf, tape: G.lastTape }; submitRun(); }
     if (!G.fastest || tf < G.fastest) { G.fastest = tf; G.fastestBike = G.player; }
     const old = G.best && G.best.t;
     if (G.track.open && (!old || tf < old)) {      // (on a circuit the best is a lap; a lobby race's total is not one)
