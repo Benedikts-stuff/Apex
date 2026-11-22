@@ -348,13 +348,14 @@
       }
       this.py = py; this.gr = gs;
     }
-    /* heights of a variant that shares road with another circuit: on the shared road exactly that circuit's heights, between them
-       a smooth line along the lap; then the tabletop (def.jump) and the fine waves */
+    /* heights of a variant that shares road with another circuit: wherever it is on that circuit's asphalt exactly its heights
+       (so the two roads meet level at the junctions), between them a smooth line along the lap; then the tabletop (def.jump) and the fine waves */
     _heightsFrom() {
       const B = AX.trackOf(this.def.heightsFrom), N = this.n, ds = this.ds, h = new Float32Array(N), known = new Uint8Array(N);
       for (let i = 0; i < N; i++) {
-        const j = B.nearest(this.px[i], this.pz[i], -1), d = Math.abs(B.lateral(j, this.px[i], this.pz[i])) + Math.abs(B.along(j, this.px[i], this.pz[i]));
-        if (d < 1.0 && this.tx[i] * B.tx[j] + this.tz[i] * B.tz[j] > 0.995) { h[i] = B.roadY(this.px[i], this.pz[i], j); known[i] = 1; }
+        // over the base circuit's asphalt (running along it or crossing it at a junction) the road is that circuit's road
+        const j = B.nearest(this.px[i], this.pz[i], -1);
+        if (Math.abs(B.lateral(j, this.px[i], this.pz[i])) < B.hw && Math.abs(B.along(j, this.px[i], this.pz[i])) < 2.5) { h[i] = B.roadY(this.px[i], this.pz[i], j); known[i] = 1; }
       }
       this.shared = known;
       for (let i = 0; i < N; i++) {

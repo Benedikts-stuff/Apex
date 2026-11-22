@@ -486,8 +486,8 @@
       const sq = clamp(s.squeal || 0, 0, 1);
       set(this.squeal.g.gain, sq * sq * 0.085, 0.04); set(this.squeal2.g.gain, sq * sq * 0.04, 0.04); set(this.squeal.f.frequency, 1700 + sq * 500 + sp * 300); set(this.squeal2.f.frequency, 2600 + sq * 700);
       set(this.scrub.g.gain, clamp(s.skid || 0, 0, 1) * 0.3, 0.04);
-      const off = s.surf === AX.SURF.GRAVEL ? 1 : s.surf === AX.SURF.GRASS ? 0.55 : 0;
-      set(this.dirt.g.gain, off * clamp(sp * 3, 0, 1) * 0.42); set(this.dirt.f.frequency, s.surf === AX.SURF.GRAVEL ? 1500 : 480);
+      const off = s.surf === AX.SURF.GRAVEL ? 1 : s.surf === AX.SURF.GRASS ? 0.55 : s.surf === AX.SURF.DIRT ? 0.5 : 0;
+      set(this.dirt.g.gain, off * clamp(sp * 3, 0, 1) * 0.42); set(this.dirt.f.frequency, s.surf === AX.SURF.GRAVEL ? 1500 : s.surf === AX.SURF.DIRT ? 820 : 480);
       set(this.scrape.g.gain, clamp(s.scrape || 0, 0, 1) * 0.3, 0.03);
       const kb = clamp(s.kerb || 0, 0, 1); set(this.kerbChop.gain, kb * 0.35, 0.02); set(this.kerbDepth.gain, kb * 0.35, 0.02); this.kerbOsc.frequency.setTargetAtTime(clamp((s.speed || 0) / 2.2, 4, 60), t, 0.03);
       const cr = clamp(s.crowd || 0, 0, 1);

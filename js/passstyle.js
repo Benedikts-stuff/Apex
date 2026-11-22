@@ -47,7 +47,7 @@
   const skyOf = (id) => SKIES[id] || SKIES.violet;
   const P = {
     sun: SKIES.violet.sun, sunI: SKIES.violet.sunI, hemiSky: SKIES.violet.hemiSky, hemiGround: SKIES.violet.hemiGround, hemiI: SKIES.violet.hemiI,
-    gravel: C('#b5a78f'), gravelDark: C('#988a73'), dirt: C('#9a7652'), dirtDark: C('#7a5a3e'), kerbRed: C('#b3302a'), kerbWhite: C('#e9e4da'), bale: C('#d8b66a'), baleDark: C('#b39150'),
+    gravel: C('#b5a78f'), gravelDark: C('#988a73'), dirt: C('#a07a54'), dirtDark: C('#7d5c40'), dirtMoist: C('#4f3826'), dirtCrumb: C('#b8946a'), kerbRed: C('#b3302a'), kerbWhite: C('#e9e4da'), bale: C('#d8b66a'), baleDark: C('#b39150'),
     gDeep: C('#3d6a2c'), gWarm: C('#93a33a'), gDry: C('#c9a64e'), earth: C('#7a6450'), forestFloor: C('#34502a'),
     road: C('#6c6b6a'), roadLine: C('#f2eee6'), shoulder: C('#8d8a85'),
     rock: C('#716b69'), rockLight: C('#867f7a'),
@@ -167,11 +167,36 @@
     m.customProgramCacheKey = () => 'ps-terrain4';
     return m;
   }
-  function roadMat(hw, loop, kw, lapLen) {
+  function roadMat(hw, loop, kw, lapLen, dirt) {
     const m = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     m.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aRd; varying vec2 vR; attribute vec3 aKb; varying vec3 vKb;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR = aRd; vKb = aKb;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vR; varying vec3 vKb;\n' + GLSL_NOISE)
+      if (dirt) { sh.uniforms.uDirt = { value: dirt.tex }; sh.uniforms.uDirtR = { value: dirt.range }; }
+      // the dirt's own noise (a hash: no pattern repeats) and its surface: ruts pressed in by the tyres, low humps and clods, grit up close
+      const DIRT_PARS = !dirt ? '' : `uniform sampler2D uDirt; uniform vec4 uDirtR;
+        float dH21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        float dVn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(dH21(i), dH21(i + vec2(1.0, 0.0)), f.x), mix(dH21(i + vec2(0.0, 1.0)), dH21(i + vec2(1.0, 1.0)), f.x), f.y); }
+        float dWear(vec2 r){ return texture2D(uDirt, vec2((r.y - uDirtR.x) / (uDirtR.y - uDirtR.x), r.x / uDirtR.z + 0.5)).r; }
+        vec2 dRot(vec2 r){ return vec2(0.8 * r.y - 0.6 * r.x, 0.6 * r.y + 0.8 * r.x); }      // the noise's grid lies askew to the road: no rows of clods
+        float dHgt(vec2 r, float fine){ vec2 q = dRot(r); return -0.11 * dWear(r) + 0.035 * dVn(q * 0.9) + (0.014 * dVn(q * 4.5) + 0.006 * dVn(q * 17.0)) * fine; }
+`;
+      const DIRT_COL = !dirt ? '' : `
+          // packed dirt (Motard loop). The asphalt runs out into it along a ragged edge. Where tyres have gone the earth is pressed
+          // and damp (darker), beside a rut lie the crumbs it threw up (lighter); clods and small stones show up close
+          float dAmt = smoothstep(0.3, 0.7, vKb.z + (dVn(dRot(vR) * 1.1) - 0.5) * 0.55);
+          float dFine = 1.0 - smoothstep(0.05, 0.22, length(fwidth(vR)));
+          {
+            float w = dWear(vR), wn = 0.5 * (dWear(vR + vec2(0.13, 0.0)) + dWear(vR - vec2(0.13, 0.0)));
+            vec2 dq = dRot(vR);
+            float tone = dVn(dq * 0.22) * 0.6 + dVn(dq * 0.9) * 0.4;
+            vec3 dc = mix(${v3(P.dirtDark)}, ${v3(P.dirt)}, smoothstep(0.2, 0.8, tone));
+            dc *= 0.9 + 0.2 * mix(0.5, dVn(dq * 4.5), dFine);
+            dc *= 1.0 - 0.16 * dFine * smoothstep(0.7, 0.86, dVn(dq * 11.0 + 3.7));
+            dc = mix(dc, ${v3(P.dirtMoist)}, smoothstep(0.04, 0.85, w) * 0.72);
+            dc = mix(dc, ${v3(P.dirtCrumb)}, clamp((wn - w) * 2.2, 0.0, 0.5));
+            c = mix(c, dc, dAmt);
+          }`;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vR; varying vec3 vKb;\n' + GLSL_NOISE + '\n' + DIRT_PARS)
         .replace('#include <color_fragment>', `#include <color_fragment>
           float l = vR.x, al = abs(l), aa = fwidth(l) * 1.2;
           vec3 c = ${v3(P.road)};
@@ -196,20 +221,22 @@
           float sd0 = min(vR.y, ${lapLen.toFixed(2)} - vR.y), ln = 1.0 - smoothstep(0.6 - ya, 0.6 + ya, sd0);
           float chk = mod(floor((vR.y + 0.6) / 0.4) + floor((l + 20.0) / 0.4), 2.0);
           c = mix(c, mix(${v3(P.kerbWhite)}, vec3(0.03), chk), ln * (1.0 - smoothstep(${hw.toFixed(2)} - aa, ${hw.toFixed(2)} + aa, al)));
-          // packed dirt (Motard loop): warm brown, two darker ruts, small stones; the asphalt runs out into it over a couple of metres
-          {
-            float fw3 = 1.0 - smoothstep(0.08, 0.3, length(fwidth(vR)));
-            vec3 dc = mix(${v3(P.dirtDark)}, ${v3(P.dirt)}, 0.5 + 0.5 * (nA(vec2(vR.y * 0.25, l * 0.6)) - 0.5) * 1.6);
-            dc *= 1.0 - 0.13 * (smoothstep(0.9, 0.0, abs(al - 1.1)) + smoothstep(0.9, 0.0, abs(al - 2.9)) * 0.6);
-            dc *= 1.0 - 0.12 * fw3 * step(0.72, nA(vec2(vR.y * 3.1, l * 3.1)));
-            c = mix(c, dc, vKb.z);
-          }` : `
+${DIRT_COL}` : `
           c = mix(c, sh2, smoothstep(${hw.toFixed(2)} - aa, ${hw.toFixed(2)} + aa, al));`}
           diffuseColor.rgb = c;`);
       // on the circuit the low sun must not turn the asphalt white: less specular from sun and sky
+      // relief on the dirt: the light falls on the surface dHgt() describes (the ruts follow the wear map, so they are always there;
+      // clods and grit fade out with distance before they can shimmer)
+      if (dirt) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        {
+          float hh = dHgt(vR, dFine) * dAmt; vec2 dHd = vec2(dFdx(hh), dFdy(hh));
+          vec3 sp = -vViewPosition, sx = dFdx(sp), sy = dFdy(sp), r1 = cross(sy, normal), r2 = cross(normal, sx);
+          float det = dot(sx, r1) * (float(gl_FrontFacing) * 2.0 - 1.0);
+          normal = normalize(abs(det) * normal - sign(det) * (dHd.x * r1 + dHd.y * r2));
+        }`);
       if (loop) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directSpecular *= 0.4; reflectedLight.indirectSpecular *= 0.55;');
     };
-    m.customProgramCacheKey = () => 'ps-road' + (loop ? '-loop' + hw + '-' + kw + '-' + lapLen.toFixed(2) : '');      // the lap length is baked into the shader
+    m.customProgramCacheKey = () => 'ps-road' + (loop ? '-loop' + hw + '-' + kw + '-' + lapLen.toFixed(2) : '') + (dirt ? '-dirt' : '');      // the lap length is baked into the shader
     return m;
   }
   // dry-stone wall: flat stones laid in courses that rise and dip a little along the wall; every stone its own length and tone,
@@ -398,6 +425,45 @@
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, cy, cz), r); return g;
   }
 
+  /* ------------------------------------------------------------------ dirt that remembers: the wear of the Motard's dirt section.
+     One byte per 4 x 4.6 cm of its surface: how far the tyres have pressed and dug in there (0 untouched ... 255 a full rut).
+     Every wheel that rolls over it leaves its line, a spinning, sliding or landing one a deeper and wider one; lines on lines
+     become ruts. The road shader reads it for colour (pressed, damp earth is darker, the crumbs thrown up beside a rut lighter)
+     and for relief. It lives as long as the page does: the ruts you ride in are there again on the next run. */
+  const WEAR = {};
+  function dirtWear(tr, Wd) {
+    const D = tr.def.dirt, TW = 2048, TH = 256, du = (D[1] - D[0]) / TW, dv = Wd / TH;
+    let w = WEAR[tr.id];
+    if (!w) {
+      const data = new Uint8Array(TW * TH);
+      // a little life before the first wheel: the middle of the lane is faintly pressed by whoever rode here before
+      for (let v = 0; v < TH; v++) for (let u = 0; u < TW; u++) { const l = (v / TH - 0.5) * Wd, sm = u * du; data[v * TW + u] = Math.max(0, 24 * Math.exp(-l * l / 5) * (0.55 + 0.45 * nA(sm * 0.35, l * 0.8))) | 0; }
+      w = WEAR[tr.id] = { data };
+    }
+    const data = w.data, last = {}, tex = new THREE.DataTexture(data, TW, TH, THREE.LuminanceFormat);
+    tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.anisotropy = 8; tex.needsUpdate = true;
+    const stamp = (sm, l, a, rad) => {
+      const u = (sm - D[0]) / du, v = (l / Wd + 0.5) * TH, ru = rad / du, rv = rad / dv;
+      const u0 = Math.max(0, Math.floor(u - 2.2 * ru)), u1 = Math.min(TW - 1, Math.ceil(u + 2.2 * ru)), v0 = Math.max(0, Math.floor(v - 2.2 * rv)), v1 = Math.min(TH - 1, Math.ceil(v + 2.2 * rv));
+      for (let vv = v0; vv <= v1; vv++) for (let uu = u0; uu <= u1; uu++) {
+        const ex = (uu - u) / ru, ey = (vv - v) / rv, k = vv * TW + uu, o = data[k];
+        data[k] = Math.min(255, o + (255 - o) * a * Math.exp(-(ex * ex + ey * ey)) + 0.5);
+      }
+    };
+    /* a wheel on the dirt. key: one per wheel · (x, z): its contact point · hint: the bike's place on the track
+       A: how much one pass presses in (0 lifts the wheel, 0.3 a rolling tyre, more when it digs) · rad: half the line's width [m] */
+    const roll = (key, x, z, hint, A, rad) => {
+      if (!(A > 0)) { last[key] = null; return; }
+      const j = tr.nearest(x, z, hint), sm = j * tr.ds + tr.along(j, x, z), l = tr.lateral(j, x, z);
+      if (sm < D[0] - 0.5 || sm > D[1] + 0.5) { last[key] = null; return; }
+      const a = 1 - Math.pow(1 - Math.min(A, 0.95), 0.05 / (rad * 1.77)), q = last[key];      // stamps every 5 cm overlap: together they make one pass
+      if (q && Math.abs(sm - q[0]) + Math.abs(l - q[1]) < 2.5) { const n = Math.max(1, Math.ceil(Math.hypot(sm - q[0], l - q[1]) / 0.05)); for (let k = 1; k <= n; k++) stamp(q[0] + (sm - q[0]) * k / n, q[1] + (l - q[1]) * k / n, a, rad); }
+      else stamp(sm, l, a, rad);
+      last[key] = [sm, l]; tex.needsUpdate = true;
+    };
+    return { tex, roll, range: new THREE.Vector4(D[0], D[1], Wd, 0), data };
+  }
+
   /* ================================================================== the world */
   AX.World.prototype._buildStyled = function () {
     const t = this.track, sc = this.scene, N = t.n, hw = t.hw, rng = AX.RNG(20261119), T0 = performance.now(), self = this;
@@ -409,6 +475,17 @@
     const onT = (x, z, pad) => { const j = t.nearest(x, z, -1), l = t.lateral(j, x, z); return Math.abs(t.along(j, x, z)) < 2.5 && Math.abs(l) < t.bar[l < 0 ? 0 : 1][j] + (pad || 0); };
     const onRoadT = (x, z) => { const j = t.nearest(x, z, -1); return Math.abs(t.along(j, x, z)) < 2.5 && Math.abs(t.lateral(j, x, z)) < hw + KW; };
     const TRKS = XT ? [t, XT] : [t];
+    /* the partner's road where it meets the ridden one: as far out as a bike on the ridden circuit gets - across the ridden road
+       and over the mouth of the junction, up to just behind the wall of bales that closes it (WALL) - it lies in the ridden road's
+       own plane, a centimetre under its surface; over the next 8 m it eases back to its own height. So a bike that runs wide onto
+       the other road still stands on what you see. Its ribbon, its rails and the ground under it all ask xY() */
+    const WALL = hw + KW + 3, FOOT = WALL + hw + 0.9 + 1, EASE = 8, XN = XT ? { j: new Int32Array(XT.n), d: new Float32Array(XT.n) } : null;
+    if (XT) for (let i = 0; i < XT.n; i++) { const j = t.nearest(XT.px[i], XT.pz[i], -1); XN.j[i] = j; XN.d[i] = Math.hypot(t.px[j] - XT.px[i], t.pz[j] - XT.pz[i]); }
+    const xY = (i, x, z) => {
+      const own = XT.py[i]; if (XN.d[i] > FOOT + EASE + 40) return own;
+      const j = t.nearest(x, z, XN.j[i]), out = Math.max(Math.abs(t.lateral(j, x, z)) - FOOT, Math.abs(t.along(j, x, z)) - 2.5, 0);
+      return out >= EASE ? own : lerp(t.roadY(x, z, j), own, smoothstep(0, EASE, out));
+    };
 
     /* ---- sky, haze, light */
     const K = skyOf(this.skyId); this.skyK = K;
@@ -518,13 +595,14 @@
     return [GA, GB]; };
     const corridor = (t, X) => { const N = t.n, [GA, GB] = bands(t);
     for (let i = 0; i < N; i++) {
-      const px = t.px[i], pz = t.pz[i], nx = t.nx[i], nz = t.nz[i], y = t.py[i], nearStream = !X && Math.abs(i - sIdx) < 30;
+      const px = t.px[i], pz = t.pz[i], nx = t.nx[i], nz = t.nz[i], y0 = t.py[i], nearStream = !X && Math.abs(i - sIdx) < 30, nearT = X && XN.d[i] < FOOT + EASE + R + 2;
       if (X && onRoadT(px, pz)) continue;      // the partner's road where it runs on the ridden one: that one shapes the ground
       const ix0 = Math.max(0, Math.floor((px - R - gx0) / GSTEP)), ix1 = Math.min(gnx - 1, Math.ceil((px + R - gx0) / GSTEP));
       const iz0 = Math.max(0, Math.floor((pz - R - gz0) / GSTEP)), iz1 = Math.min(gnz - 1, Math.ceil((pz + R - gz0) / GSTEP));
       for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) {
         const dx = gx0 + ix * GSTEP - px, dz = gz0 + iz * GSTEP - pz, d2 = dx * dx + dz * dz; if (d2 > R * R) continue;
         const d = Math.sqrt(d2), lat = dx * nx + dz * nz, s = lat >= 0 ? 1 : 0, e = Math.abs(lat), bar = t.bar[s][i], wall = !LOOP && t.barType[s][i] === 2, v = iz * gnx + ix, nat = NAT[v];
+        const y = nearT && e < bar + 14 ? xY(i, px + dx, pz + dz) : y0;
         let F;
         if (nearStream && CARVE[v]) F = nat;
         else if (e < bar + 0.3) F = y - 0.12;
@@ -684,6 +762,11 @@
     /* ---- road: one ribbon from barrier to barrier, asphalt, lines and shoulders drawn in the shader.
        On the circuit it ends just past the kerbs (or a hand's width past the white line where there is none): runoff is ground */
     const yaw = (i) => t.yaw[i];
+    // the dirt's wear map belongs to the circuit that has the dirt; only the ridden one's wheels write to it
+    const DT = LOOP ? (t.def.dirt ? t : XT && XT.def.dirt ? XT : null) : null, DW = DT ? dirtWear(DT, 2 * (hw + 0.4)) : null;
+    this.dirtFx = DW && DT === t ? DW : null;
+    // how much of the road is dirt at a sample: the asphalt runs out into it over three metres at either end
+    const dirtF = (tt, i) => { const D = tt.def.dirt; if (!D) return 0; const sm = i * tt.ds; return smoothstep(D[0] - 1.5, D[0] + 1.5, sm) * (1 - smoothstep(D[1] - 1.5, D[1] + 1.5, sm)); };
     {
       const pos = [], rdA = [], nor = [], idx = [], kb = []; let s = 0;
       for (let i = 0; i < N; i++) {
@@ -691,7 +774,7 @@
         if (LOOP) { L0 = t.kerb[0][i] ? hw + KW + 0.05 : hw + 0.35; L1 = t.kerb[1][i] ? hw + KW + 0.05 : hw + 0.35; }
         if (i) s += Math.hypot(t.px[i] - t.px[i - 1], t.pz[i] - t.pz[i - 1]);
         pos.push(t.px[i] - nx * L0, y, t.pz[i] - nz * L0, t.px[i] + nx * L1, y, t.pz[i] + nz * L1); rdA.push(-L0, s, L1, s); nor.push(0, 1, 0, 0, 1, 0);
-        const dt = LOOP && t.dirtAt(i) ? 1 : 0; kb.push(LOOP ? t.kerb[0][i] : 0, LOOP ? t.kerb[1][i] : 0, dt, LOOP ? t.kerb[0][i] : 0, LOOP ? t.kerb[1][i] : 0, dt);
+        const dt = LOOP ? dirtF(t, i) : 0; kb.push(LOOP ? t.kerb[0][i] : 0, LOOP ? t.kerb[1][i] : 0, dt, LOOP ? t.kerb[0][i] : 0, LOOP ? t.kerb[1][i] : 0, dt);
         if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }      // wound to face up: the road takes the sun and the shadows that fall on it
       }
       if (LOOP) {   // close the lap: one more cross-section on top of the first, at the full lap distance
@@ -702,7 +785,7 @@
       }
       this.lapLen = s;
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aRd', new THREE.Float32BufferAttribute(rdA, 2)); g.setAttribute('aKb', new THREE.Float32BufferAttribute(kb, 3)); g.setIndex(idx);
-      const m = new THREE.Mesh(g, roadMat(hw, LOOP, KW, s)); m.receiveShadow = true; sc.add(m);
+      const m = new THREE.Mesh(g, roadMat(hw, LOOP, KW, s, DT === t ? DW : null)); m.receiveShadow = true; sc.add(m);
       if (XT) {   // the partner's own road: only where it leaves the ridden circuit, a centimetre lower, drawn under it where they meet
         const p2 = [], r2 = [], n2 = [], i2 = [], k2 = []; let s2 = 0, rows = 0, prev = false;
         // left out only where the partner runs on the ridden road itself (same line, same direction). Where it turns off, its road
@@ -716,14 +799,15 @@
         for (let i = 0; i < XT.n; i++) {
           if (i) s2 += Math.hypot(XT.px[i] - XT.px[i - 1], XT.pz[i] - XT.pz[i - 1]);
           if (!KEEP[i]) { prev = false; continue; }
-          const L0 = XT.kerb[0][i] ? hw + KW + 0.05 : hw + 0.35, L1 = XT.kerb[1][i] ? hw + KW + 0.05 : hw + 0.35, nx = XT.nx[i], nz = XT.nz[i], y = XT.py[i] - 0.012, dt = XT.dirtAt(i) ? 1 : 0;
-          p2.push(XT.px[i] - nx * L0, y, XT.pz[i] - nz * L0, XT.px[i] + nx * L1, y, XT.pz[i] + nz * L1); r2.push(-L0, s2, L1, s2); n2.push(0, 1, 0, 0, 1, 0);
+          const L0 = XT.kerb[0][i] ? hw + KW + 0.05 : hw + 0.35, L1 = XT.kerb[1][i] ? hw + KW + 0.05 : hw + 0.35, nx = XT.nx[i], nz = XT.nz[i], dt = dirtF(XT, i);
+          const xl = XT.px[i] - nx * L0, zl = XT.pz[i] - nz * L0, xr = XT.px[i] + nx * L1, zr = XT.pz[i] + nz * L1;
+          p2.push(xl, xY(i, xl, zl) - 0.012, zl, xr, xY(i, xr, zr) - 0.012, zr); r2.push(-L0, s2, L1, s2); n2.push(0, 1, 0, 0, 1, 0);
           k2.push(XT.kerb[0][i], XT.kerb[1][i], dt, XT.kerb[0][i], XT.kerb[1][i], dt);
           if (prev) { const a = (rows - 1) * 2; i2.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
           rows++; prev = true;
         }
         const gx = new THREE.BufferGeometry(); gx.setAttribute('position', new THREE.Float32BufferAttribute(p2, 3)); gx.setAttribute('normal', new THREE.Float32BufferAttribute(n2, 3)); gx.setAttribute('aRd', new THREE.Float32BufferAttribute(r2, 2)); gx.setAttribute('aKb', new THREE.Float32BufferAttribute(k2, 3)); gx.setIndex(i2);
-        const mx = roadMat(hw, LOOP, KW, 1e6); mx.polygonOffsetFactor = -1; mx.polygonOffsetUnits = -1;
+        const mx = roadMat(hw, LOOP, KW, 1e6, DT === XT ? DW : null); mx.polygonOffsetFactor = -1; mx.polygonOffsetUnits = -1;
         const rm = new THREE.Mesh(gx, mx); rm.receiveShadow = true; rm.name = 'psRoadPartner'; sc.add(rm);
       }
       // an earth skirt below the shoulder on the open side, so you never look under the road edge
@@ -865,9 +949,10 @@
           const on = near && (LOOP || (i > 6 && i < N - 6 && Math.abs(i - sIdx) > 10)) && !(X && onT(t.px[i] + t.nx[i] * sg * t.bar[sd][i], t.pz[i] + t.nz[i] * sg * t.bar[sd][i], 0.6)), inWall = !LOOP && t.barType[sd][i] === 2;
           if (on) {
             const base = pos.length / 3;
-            for (const [dl, h] of profile) { const L = t.bar[sd][i] - (inWall ? 0.14 : 0.1) - dl; pos.push(t.px[i] + t.nx[i] * sg * L, t.py[i] + h, t.pz[i] + t.nz[i] * sg * L); }
+            const bx = t.px[i] + t.nx[i] * sg * t.bar[sd][i], bz = t.pz[i] + t.nz[i] * sg * t.bar[sd][i], by = X ? xY(i, bx, bz) : t.py[i];
+            for (const [dl, h] of profile) { const L = t.bar[sd][i] - (inWall ? 0.14 : 0.1) - dl; pos.push(t.px[i] + t.nx[i] * sg * L, by + h, t.pz[i] + t.nz[i] * sg * L); }
             if (prev) for (let k = 0; k < NPf - 1; k++) { const a = base - NPf + k, bb = base + k; if (sd) idx.push(a, a + 1, bb, a + 1, bb + 1, bb); else idx.push(a, bb, a + 1, a + 1, bb, bb + 1); }
-            if (i % 4 === 0 && !inWall && ii < N) posts.push([t.px[i] + t.nx[i] * sg * t.bar[sd][i], t.py[i], t.pz[i] + t.nz[i] * sg * t.bar[sd][i], -t.yaw[i] + Math.PI / 2 + (sd ? Math.PI : 0)]);
+            if (i % 4 === 0 && !inWall && ii < N) posts.push([bx, by, bz, -t.yaw[i] + Math.PI / 2 + (sd ? Math.PI : 0)]);
           }
           prev = on;
         }
@@ -900,6 +985,23 @@
         }
       }
       const bm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+      // where the partner's road leaves the ridden one it is closed off: a wall of bales two high right across it, a few metres out
+      if (XT) {
+        const n = XT.n, lim = WALL, on = new Uint8Array(n);
+        for (let i = 0; i < n; i++) { const j = t.nearest(XT.px[i], XT.pz[i], -1); on[i] = Math.abs(t.along(j, XT.px[i], XT.pz[i])) < 2.5 && Math.abs(t.lateral(j, XT.px[i], XT.pz[i])) < lim ? 1 : 0; }
+        const wall = (i) => {
+          const nx = XT.nx[i], nz = XT.nz[i], ry = -Math.atan2(nz, nx), half = hw + 0.9, k = Math.ceil(half * 2 / BL);
+          for (let q = 0; q < k; q++) {
+            const o = -half + (q + 0.5) * (half * 2 / k), x = XT.px[i] + nx * o, z = XT.pz[i] + nz * o, y = surf(x, z).y;
+            list.push([x, y, z, ry + (rng() - 0.5) * 0.05, 1], [x + (rng() - 0.5) * 0.05, y + 0.42, z + (rng() - 0.5) * 0.05, ry + (rng() - 0.5) * 0.06, 1]);
+          }
+        };
+        for (let i = 0; i < n; i++) {
+          const a = on[(i - 1 + n) % n], b = on[i];
+          if (a && !b) wall(i);                         // leaving the ridden road
+          else if (!a && b) wall((i - 1 + n) % n);      // coming back onto it
+        }
+      }
       this.bales = instChunks0(geo, bm, list, 120);
     }
 

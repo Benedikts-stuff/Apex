@@ -378,7 +378,7 @@
       }
       const f = b.fx, me = b === p, near = me || distToPlayer(b) < 70;
       // tyre marks: rear always, front under hard trail braking
-      const sc = G.vis[i].scale, hx = G.vis[i].hx * sc, cx = Math.cos(b.yaw), sz = Math.sin(b.yaw), offroad = b.surf === SURF.GRASS || b.surf === SURF.GRAVEL;
+      const sc = G.vis[i].scale, hx = G.vis[i].hx * sc, cx = Math.cos(b.yaw), sz = Math.sin(b.yaw), offroad = b.surf === SURF.GRASS || b.surf === SURF.GRAVEL || b.surf === SURF.DIRT;
       const lo = -Math.sin(b.lean) * 0.11 * sc;   // contact patch moves onto the tyre's shoulder with lean
       // the harder the tyre is pressed down (drive, braking, the corner, a dip), the wider and blacker the line it leaves
       const ldR = AX.clamp((b.loadR || 1) - 1, -0.5, 1), ldF = AX.clamp((b.loadF || 1) - 1, -0.5, 1);
@@ -387,6 +387,12 @@
       const aF = b.crashed || offroad ? 0 : f.absF >= 0 ? f.absF * 0.4 * (0.85 + 0.3 * ldF) : Math.min(1, f.frontSkid * 0.55 * (0.85 + 0.3 * ldF));
       G.skid.mark(i * 2, b.x - cx * hx - sz * lo, b.z - sz * hx + cx * lo, 0.075 * sc * (0.8 + b.mark * 0.45) * (1 + 0.3 * ldR), aR, (b.y || 0) + 0.031);
       G.skid.mark(i * 2 + 1, b.x + cx * hx - sz * lo, b.z + sz * hx + cx * lo, 0.06 * sc * (1 + 0.3 * ldF), aF, (b.y || 0) + 0.031);
+      // on dirt every wheel on the ground leaves its line - deeper and wider when it spins, slides or lands - and lines on lines become ruts (js/passstyle.js, dirtWear)
+      if (b.surf === SURF.DIRT && G.world.dirtFx && !b.crashed) {
+        const dg = AX.clamp(Math.max(b.mark || 0, f.rearSkid || 0), 0, 1), ln = AX.clamp(f.landing || 0, 0, 1);
+        G.world.dirtFx.roll(i * 2, b.x - cx * hx - sz * lo, b.z - sz * hx + cx * lo, b.idx, b.airR ? 0 : (0.26 + 0.5 * dg + 0.5 * ln) * (0.8 + 0.2 * AX.clamp(b.loadR || 1, 0, 2)), 0.07 + 0.035 * dg);
+        G.world.dirtFx.roll(i * 2 + 1, b.x + cx * hx - sz * lo, b.z + sz * hx + cx * lo, b.idx, b.airF ? 0 : (0.2 + 0.4 * AX.clamp(f.frontSkid || 0, 0, 1) + 0.5 * ln) * (0.8 + 0.2 * AX.clamp(b.loadF || 1, 0, 2)), 0.06);
+      }
       if (me) {
         if (f.shift) sound.shift(f.shift > 0);
         if (f.landing > 0.15) sound.land(f.landing);
@@ -434,6 +440,12 @@
       const g = b.surf === SURF.GRAVEL || !!G.world.styled, st = G.world.styled ? 0.92 : 1;
       sm.spawn(rx, 0.2 + ys, rz, b.vx * 0.3 + (r() - 0.5) * 3, 0.8 + r() * 1.8, b.vz * 0.3 + (r() - 0.5) * 3, 0.8 + r() * 0.6, 0.6, g ? 0.74 * st : 0.42, g ? 0.66 * st : 0.5, g ? 0.48 * (2 - st) : 0.26, g ? 0.5 : 0.32, 2.6, 1.4, 0);
       if (r() < 0.5) sm.spawn(rx, 0.15 + ys, rz, b.vx * 0.5 + (r() - 0.5) * 5, 2 + r() * 3, b.vz * 0.5 + (r() - 0.5) * 5, 0.5, 0.11, g ? 0.6 * st : 0.3, g ? 0.54 * st : 0.44, g ? 0.4 * (2 - st) : 0.18, 0.95, 0, 0.6, 14);
+    }
+    if (b.surf === SURF.DIRT && b.speed > 4 && !b.airR) {
+      // dry earth: a low plume of dust behind the rear wheel, and clods thrown back when the tyre digs in (on the power, in a slide)
+      const dig = Math.max(AX.clamp(b.mark || 0, 0, 1), b.throttle > 0.6 ? 0.3 + 0.4 * b.throttle : 0);
+      if (r() < 0.3 + 0.25 * dig) sm.spawn(rx, 0.12 + ys, rz, b.vx * 0.2 + (r() - 0.5) * 1.8, 0.35 + r() * 0.9, b.vz * 0.2 + (r() - 0.5) * 1.8, 0.7 + r() * 0.5, 0.36 + dig * 0.25, 0.68, 0.54, 0.39, 0.13 + dig * 0.1, 2.0, 1.4, 0);
+      if (r() < dig) for (let k = 0; k < 2; k++) { const sp = 3 + r() * 6; sm.spawn(rx, 0.12 + ys, rz, b.vx * 0.35 - cx * sp + (r() - 0.5) * 2.5, 1.8 + r() * 3.2, b.vz * 0.35 - sz * sp + (r() - 0.5) * 2.5, 0.5 + r() * 0.3, 0.04 + r() * 0.035, 0.44, 0.32, 0.21, 1, 0, 0.5, 15); }
     }
     if (f.scrape && r() < 0.7) G.sparks.spawn(b.x, 0.5 + ys, b.z, -b.vx * 0.2 + (r() - 0.5) * 5, 1 + r() * 2, -b.vz * 0.2 + (r() - 0.5) * 5, 0.22, 0.1, 1, 0.8, 0.35, 1, 0, 1, 10);
     // the engine pops on the overrun, now and then on a downshift or held on the limiter: a lick of flame at the pipe and three or four small sparks thrown out behind
