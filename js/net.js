@@ -1,0 +1,110 @@
+/* APEX — online: private lobbies and races with friends (Supabase Realtime, see ONLINE_PLAN.md).
+   One realtime channel per lobby, 'apex-lobby-CODE':
+   - presence: who is there, with name, bike, ready, where they are (lobby / race) and their result. The host is whoever came first;
+     if he leaves, the next one is host. The host's presence also carries the lobby's track.
+   - broadcast 'm': { k: 'start', race, at, track } from the host · { k: 's', r, d } a rider's state, several times a second ·
+     { k: 'fin', race, time } a rider in the finish.
+   Everyone rides his own bike in his own browser; the others are drawn from their states. Nothing collides.
+   The realtime library (supabase-js) comes from a CDN the first time a lobby is opened. */
+(function (root) {
+  'use strict';
+  const AX = root.AX, O = AX.Online;
+  const LIBS = ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js', 'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js'];
+  const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';      // no O/0, I/1
+  const MAX = 4;
+  let client = null, offset = 0, synced = false;
+
+  function loadScript(u) {
+    return new Promise((res, rej) => { const s = document.createElement('script'); s.src = u; s.async = true; s.onload = res; s.onerror = () => rej(new Error('load')); document.head.appendChild(s); });
+  }
+  async function realtime() {
+    if (client) return client;
+    const cfg = await O.api('config'); if (!cfg.url || !cfg.key) throw new Error('config');
+    if (!root.supabase) for (const u of root.APEX_SB_LIB ? [root.APEX_SB_LIB] : LIBS) { try { await loadScript(u); if (root.supabase) break; } catch (e) { /* the next one */ } }
+    if (!root.supabase || !root.supabase.createClient) throw new Error('lib');
+    client = root.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, realtime: { params: { eventsPerSecond: 40 } } });
+    return client;
+  }
+  // the server's clock: the start lights of everyone in a lobby go out at the same moment
+  async function syncClock() {
+    let best = null;
+    for (let i = 0; i < 5; i++) {
+      const t0 = Date.now();
+      try { const j = await O.api('time'); const t1 = Date.now(); if (!best || t1 - t0 < best.rtt) best = { rtt: t1 - t0, off: j.t - (t0 + t1) / 2 }; } catch (e) { /* try again */ }
+    }
+    if (best) { offset = best.off; synced = true; }
+  }
+  O.now = () => Date.now() + offset;
+
+  const L = O.Lobby = {
+    code: null, ch: null, meta: null, peers: {}, status: 'off', full: false,
+    onchange: null, onmsg: null,
+    newCode() { const a = new Uint32Array(5); crypto.getRandomValues(a); return Array.from(a, (x) => CODE_CHARS[x % CODE_CHARS.length]).join(''); },
+    cleanCode(c) { c = String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return c.length === 5 && [...c].every((x) => CODE_CHARS.includes(x)) ? c : null; },
+    link() { return location.origin + location.pathname + '?lobby=' + L.code; },
+    // everyone in the lobby, in the order they came (the first is host)
+    list() { return Object.values(L.peers).sort((a, b) => a.joined - b.joined || (a.id < b.id ? -1 : 1)); },
+    host() { const l = L.list(); return l.length ? l[0].id : null; },
+    isHost() { return !!L.meta && L.host() === L.meta.id; },
+    track() { const h = L.peers[L.host()]; return (h && h.track) || (L.meta && L.meta.track); },
+    async join(code, meta) {
+      await L.leave();
+      const c = await realtime(); if (!synced) await syncClock();
+      L.code = code; L.status = 'joining'; L.full = false; L.peers = {};
+      L.meta = Object.assign({ id: O.me.id, name: O.me.name, joined: O.now(), st: 'lobby', ready: false, race: 0, res: null }, meta);
+      const ch = c.channel('apex-lobby-' + code, { config: { broadcast: { self: false, ack: false }, presence: { key: O.me.id } } });
+      ch.on('presence', { event: 'sync' }, () => {
+        if (ch !== L.ch) return;
+        const st = ch.presenceState(), peers = {};
+        for (const k in st) { const m = st[k][st[k].length - 1]; if (m && m.id) peers[m.id] = m; }
+        if (L.meta && L.status === 'in') peers[L.meta.id] = Object.assign({}, peers[L.meta.id], L.meta);
+        L.peers = peers;
+        // a full lobby: the one who came last goes again
+        const order = L.list(); if (order.length > MAX && order.findIndex((p) => p.id === L.meta.id) >= MAX) { L.full = true; L.leave(); }
+        if (L.onchange) L.onchange();
+      });
+      ch.on('broadcast', { event: 'm' }, (e) => { if (ch === L.ch && e && e.payload && L.onmsg) L.onmsg(e.payload); });
+      L.ch = ch;
+      await new Promise((res, rej) => {
+        let done = false; const end = (err) => { if (done) return; done = true; if (err) rej(err); else res(); };
+        ch.subscribe(async (status) => {
+          if (ch !== L.ch) return;
+          if (status === 'SUBSCRIBED') { try { await ch.track(L.meta); } catch (e) { /* again on the next update */ } L.status = 'in'; L.peers[L.meta.id] = Object.assign({}, L.meta); end(); if (L.onchange) L.onchange(); }
+          else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') { L.status = 'error'; end(new Error(status)); if (L.onchange) L.onchange(); }
+          else if (status === 'CLOSED' && L.status !== 'off') { L.status = 'off'; end(new Error(status)); if (L.onchange) L.onchange(); }
+        });
+        setTimeout(() => end(new Error('timeout')), 15000);
+      });
+    },
+    // my own entry: name, bike, ready, where I am, my result
+    update(patch) {
+      if (!L.meta) return; Object.assign(L.meta, patch);
+      if (L.peers[L.meta.id]) Object.assign(L.peers[L.meta.id], patch);
+      if (L.ch && L.status === 'in') L.ch.track(L.meta).catch(() => { /* the next update carries it */ });
+      if (L.onchange) L.onchange();
+    },
+    send(payload) { if (L.ch && L.status === 'in') { payload.f = L.meta.id; L.ch.send({ type: 'broadcast', event: 'm', payload }).catch(() => { /* lost: the next state replaces it */ }); } },
+    async leave() {
+      const ch = L.ch; L.ch = null; L.code = null; L.peers = {}; L.status = 'off'; L.meta = null;
+      if (ch && client) { try { await ch.untrack(); } catch (e) { /* gone anyway */ } try { await client.removeChannel(ch); } catch (e) { /* gone anyway */ } }
+      if (L.onchange) L.onchange();
+    },
+    // how many states a second each rider sends: the free plan carries about 100 messages a second, each one counted per receiver
+    hz() { const n = Math.max(2, Object.keys(L.peers).length); return Math.max(3, Math.min(10, Math.floor(90 / (n * (n - 1))))); }
+  };
+
+  /* a rider's state, as it goes over the wire: numbers rounded, one flat array */
+  const F = ['x', 'y', 'z', 'yaw', 'lean', 'pitch', 'speed', 'steer', 'throttle', 'brake', 'rearBrake', 'gear', 'rpm', 'suspF', 'suspR', 'slipAngle',
+    'crashSide', 'crashT', 'hang', 'hangIn', 'spin', 'headShake', 'aLong', 'surf', 'idx', 'slope', 'sPrev', 'saveK'];
+  AX.NET_FIELDS = F;
+  AX.packState = (b, ts, raceTime) => {
+    const d = [Math.round(ts), Math.round(raceTime * 1000) / 1000, (b.crashed ? 1 : 0) | (b.finished ? 2 : 0)];
+    for (const k of F) { const v = +b[k] || 0; d.push(Math.round(v * 1000) / 1000); }
+    return d;
+  };
+  AX.unpackState = (d) => {
+    const s = { ts: d[0], rt: d[1], crashed: !!(d[2] & 1), finished: !!(d[2] & 2) };
+    F.forEach((k, i) => { s[k] = d[3 + i]; });
+    return s;
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

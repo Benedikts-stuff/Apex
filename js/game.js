@@ -81,6 +81,14 @@
     riderL: 'FAHRER', tracksHead: 'STRECKE WÄHLEN', bikeBtn: 'BIKE', bikeNote: 'Bike, Fahrhilfen, Elektronik und Kamera. Gilt fürs Zeitfahren und fürs Rennen.', done: 'FERTIG', toBoard: 'ZUR BESTENLISTE',
     ttNote: 'Allein gegen die Uhr, vom Dorf bis auf den Pass. Jede Zielankunft geht in die Bestenliste.', raceNote2: 'Gegen die KI zum Gipfel. Gegner und Stärke stellst du gleich ein.',
     noTime: 'Noch keine Zeit', localHead: 'OFFLINE · DEINE BESTZEITEN', localNote: 'Die Bestenliste aller Spieler gibt es nur online.',
+    friends: 'MIT FREUNDEN FAHREN', friendsNote: 'Eine private Lobby für bis zu 4 Fahrer. Schick den Link an deine Freunde, ihr startet gemeinsam und fahrt gleichzeitig. Zusammenstöße gibt es keine.',
+    joinL: 'LOBBY BEITRETEN', joinNote: 'Mit dem Code, den dir ein Freund geschickt hat.', codeAsk: 'Code der Lobby', codeWhy: 'Fünf Zeichen, zum Beispiel KXQ7R. Mit dem Link deines Freundes geht es auch direkt.',
+    codeHint: 'Enter: OK · Esc: abbrechen', codeErr: 'Das ist kein gültiger Code.', lobby: 'LOBBY', lbReady: 'BEREIT', lbUnready: 'DOCH NICHT BEREIT', lbStart: 'START', lbCopy: 'LINK KOPIEREN', lbCopied: 'Link kopiert.',
+    lbLeave: 'VERLASSEN', lbTrack: 'STRECKE', lbHost: 'GASTGEBER', lbWait: 'wartet', lbIsReady: 'bereit', lbInRace: 'im Rennen', lbJoining: 'Verbinde …', lbFail: 'Keine Verbindung zur Lobby. Später noch mal versuchen.',
+    lbFull: 'Die Lobby ist voll (4 Fahrer).', lbAlone: 'Schick den Link an deine Freunde. Du kannst auch allein starten.', lbNotReady: 'Noch nicht alle bereit.', lbAllReady: 'Alle bereit. Der Gastgeber startet.',
+    lbHostStart: 'Alle bereit. Du startest mit START.', lbHostWait: 'Du bist Gastgeber. Sobald alle bereit sind, startest du.', lbRacing: 'Gerade läuft ein Rennen. Danach geht es zusammen weiter.', lbReadyNote: 'Zeig, dass du startklar bist.',
+    lbStartNote: 'Startet das Rennen für alle in der Lobby. Die Ampel geht bei allen gleichzeitig aus.', lbLeaveNote: 'Zurück zur Strecke.', lbKeys: [['← →', 'WÄHLEN'], ['Enter', 'OK'], ['Esc', 'VERLASSEN']],
+    lbCols: ['', 'FAHRER', 'BIKE', 'HILFEN', ''], netRiding: 'fährt noch', netGone: 'raus', toLobby: 'ZUR LOBBY', netHead: 'RENNEN MIT FREUNDEN', netNotCounted: 'nicht gewertet',
     welcome: 'WILLKOMMEN BEI APEX', nameWhy: 'Unter diesem Namen stehen deine Zeiten in der Bestenliste. Deine Freunde sehen ihn dort.', nameLater: 'Enter: OK · Esc: später',
     raceNext: 'GEGEN PLATZ %n FAHREN', raceNextNote: 'Die Zeit direkt vor dir fährt als Geist mit. Schlag sie, und du rückst einen Platz vor.',
     boardSub: 'Die schnellsten Zeiten aller Spieler. Du fährst im Zeitfahren mit, jede Zielankunft zählt.', setNameHint: 'Noch ohne Namen: deine Zeiten zählen erst mit Namen.', topL: 'BESTENLISTE #1',
@@ -95,6 +103,14 @@
     riderL: 'RIDER', tracksHead: 'CHOOSE A TRACK', bikeBtn: 'BIKE', bikeNote: 'Bike, assists, electronics and camera. For the time trial and the race alike.', done: 'DONE', toBoard: 'TO THE LEADERBOARD',
     ttNote: 'Alone against the clock, from the village up to the pass. Every finish goes to the leaderboard.', raceNote2: 'Against the AI to the summit. Opponents and strength come next.',
     noTime: 'No time yet', localHead: 'OFFLINE · YOUR BEST TIMES', localNote: 'The leaderboard of all players is online only.',
+    friends: 'RIDE WITH FRIENDS', friendsNote: 'A private lobby for up to 4 riders. Send the link to your friends; you start together and ride at the same time. Nobody collides.',
+    joinL: 'JOIN A LOBBY', joinNote: 'With the code a friend sent you.', codeAsk: 'Lobby code', codeWhy: 'Five characters, like KXQ7R. Your friend’s link takes you straight in as well.',
+    codeHint: 'Enter: OK · Esc: cancel', codeErr: 'That is not a valid code.', lobby: 'LOBBY', lbReady: 'READY', lbUnready: 'NOT READY', lbStart: 'START', lbCopy: 'COPY LINK', lbCopied: 'Link copied.',
+    lbLeave: 'LEAVE', lbTrack: 'TRACK', lbHost: 'HOST', lbWait: 'waiting', lbIsReady: 'ready', lbInRace: 'racing', lbJoining: 'Connecting …', lbFail: 'No connection to the lobby. Try again later.',
+    lbFull: 'The lobby is full (4 riders).', lbAlone: 'Send the link to your friends. You can also start alone.', lbNotReady: 'Not everyone is ready yet.', lbAllReady: 'Everyone is ready. The host starts.',
+    lbHostStart: 'Everyone is ready. Press START.', lbHostWait: 'You are the host. Once everyone is ready, you start.', lbRacing: 'A race is on. You go on together after it.', lbReadyNote: 'Show that you are set to go.',
+    lbStartNote: 'Starts the race for everyone in the lobby. The lights go out for all at the same moment.', lbLeaveNote: 'Back to the track.', lbKeys: [['← →', 'SELECT'], ['Enter', 'OK'], ['Esc', 'LEAVE']],
+    lbCols: ['', 'RIDER', 'BIKE', 'ASSISTS', ''], netRiding: 'riding', netGone: 'left', toLobby: 'TO THE LOBBY', netHead: 'RACE WITH FRIENDS', netNotCounted: 'not counted',
     welcome: 'WELCOME TO APEX', nameWhy: 'Your times go on the leaderboard under this name. Your friends see it there.', nameLater: 'Enter: OK · Esc: later',
     raceNext: 'RACE PLACE %n', raceNextNote: 'The time just ahead of you rides along as a ghost. Beat it and you move up a place.',
     boardSub: 'The fastest times of all players. Every time trial you finish counts.', setNameHint: 'No name yet: your times count once you have one.', topL: 'LEADERBOARD #1',
@@ -199,6 +215,7 @@
   }
   function clearBikes() {
     for (const v of G.vis) AX.Models.disposeBike(v); if (G.ghostVis) { AX.Models.disposeBike(G.ghostVis); G.ghostVis = null; }
+    clearRemotes();
     G.bikes = []; G.vis = []; G.ai = []; G.rs = []; G.player = null;
   }
   function addBike(spec, rider, opts) {
@@ -228,16 +245,16 @@
     G.time = 0; G.raceTime = 0; G.acc = 0; G.finishCount = 0; G.winnerDone = false; G.fastest = 0; G.wheelieDist = 0; G.recT = 0; G.rec = []; G.order = G.bikes.map((_, i) => i);
     // time trial ghost
     G.best = loadRec(S.track, S.bike); G.ghost = null;
-    if (!race && G.best && G.best.g) { G.ghost = G.best; G.ghostVis = AX.Models.ghostify(AX.Models.buildBike(spec, me, { env: null, batch: false }), 0x7fd0ff); G.world.scene.add(G.ghostVis.root); G.ghostVis.root.visible = false; }
+    if (!race && !G.net && G.best && G.best.g) { G.ghost = G.best; G.ghostVis = AX.Models.ghostify(AX.Models.buildBike(spec, me, { env: null, batch: false }), 0x7fd0ff); G.world.scene.add(G.ghostVis.root); G.ghostVis.root.visible = false; }
     G.ghostRep = null; G.replay = null; G.replayEnd = 0; G.sub = null;
-    const BG = !race && G.boardGhost && G.boardGhost.run.track === S.track ? G.boardGhost : null;
+    const BG = !race && !G.net && G.boardGhost && G.boardGhost.run.track === S.track ? G.boardGhost : null;
     if (BG) {      // racing a leaderboard time: its tape on its own bike, in place of your own best
       try {
         const gs = AX.BIKES[BG.run.bike] || spec; if (G.ghostVis) { AX.Models.disposeBike(G.ghostVis); G.ghostVis = null; }
         G.ghostVis = AX.Models.ghostify(AX.Models.buildBike(gs, me, { env: null, batch: false }), 0x7fd0ff); G.world.scene.add(G.ghostVis.root); G.ghostVis.root.visible = false; G.ghost = null;
         const gb = new AX.Bike(gs, G.track, { assist: AX.makeAssist(BG.tape.level || 'pro', BG.tape.elec0), isPlayer: false }); gb.rider = me; G.ghostRep = new AX.Replayer(AX.unpackTape(BG.tape), gb);
       } catch (e) { G.ghostRep = null; }
-    } else if (!race && G.best && G.best.tape) {      // a best run with its tape rides as a whole bike: suspension, slides, the rider at work
+    } else if (!race && !G.net && G.best && G.best.tape) {      // a best run with its tape rides as a whole bike: suspension, slides, the rider at work
       try { const gb = new AX.Bike(spec, G.track, { assist: AX.makeAssist(G.best.tape.level || S.assist, G.best.tape.elec0), isPlayer: false }); gb.rider = me; G.ghostRep = new AX.Replayer(AX.unpackTape(G.best.tape), gb); } catch (e) { G.ghostRep = null; }
     }
     for (let i = 0; i < G.bikes.length; i++) AX.Models.syncBike(G.vis[i], G.bikes[i], 0.016, 0);
@@ -299,6 +316,7 @@
   }
   function onSummit(tf) {
     G.lastFinish = tf; tapeSave(true, tf);
+    if (G.net) { G.net.fins[AX.Online.Lobby.meta ? AX.Online.Lobby.meta.id : 'me'] = tf; AX.Online.Lobby.send({ k: 'fin', race: G.net.race, time: tf }); AX.Online.Lobby.update({ res: { race: G.net.race, time: tf } }); }
     if (S.mode !== 'race' && G.lastTape && G.lastTape.snap) { G.subArgs = { track: S.track, bike: S.bike, time: tf, tape: G.lastTape }; submitRun(); }
     if (!G.fastest || tf < G.fastest) { G.fastest = tf; G.fastestBike = G.player; }
     const old = G.best && G.best.t;
@@ -326,7 +344,8 @@
   function stepSim() {
     const p = G.player, t = G.track; G.time += H;
     if (G.state === 'countdown') {
-      G.lightsT += H; const n = clamp(Math.floor(G.lightsT - 0.6), 0, 5);
+      if (G.net) G.lightsT = G.goT - (G.net.startAt - AX.Online.now()) / 1000; else G.lightsT += H;
+      const n = clamp(Math.floor(G.lightsT - 0.6), 0, 5);
       if (n !== G.lightsN) { G.lightsN = n; G.world.setStartLights(n); setLights(n); if (n > 0) sound.lightBeep(false); }
       if (G.lightsT > G.goT) { G.state = 'race'; G.world.setStartLights(0); setLights(-1); sound.lightBeep(true); banner(T.go, 'green', 0.9); setTimeout(() => $('lights').classList.add('hidden'), 900); }
       G.revRpm = damp(G.revRpm, p.spec.idle + inp.throttle * p.spec.redline * 0.72, inp.throttle > 0.1 ? 9 : 5, H); p.rpm = G.revRpm; p.throttle = inp.throttle;
@@ -662,7 +681,7 @@
   function beginSession() {
     setupSession(); show('menu', false); show('results', false); show('pause', false); show('hud', true); document.body.classList.add('playing'); $('banner').classList.add('hidden');
     $('hint').innerHTML = keyList(T.hint); $('hint').style.opacity = 1; G.hintT = 9; G.camInit = false; G.zoom = 1; G.towerT = 0; sound.setDuck(1);
-    if (S.mode === 'race' || G.track.open) { G.state = 'countdown'; G.lightsT = 0; G.lightsN = 0; G.goT = 5.6 + 0.5 + Math.random() * 1.3; G.revRpm = G.player.spec.idle; G.world.setStartLights(0); setLights(0); }
+    if (S.mode === 'race' || G.track.open) { G.state = 'countdown'; G.lightsT = 0; G.lightsN = 0; G.goT = G.net ? 7 : 5.6 + 0.5 + Math.random() * 1.3; G.revRpm = G.player.spec.idle; G.world.setStartLights(0); setLights(0); }
     else { G.state = 'race'; show('lights', false); G.world.setStartLights(0); G.player.vx = Math.cos(G.player.yaw) * 8; G.player.vz = Math.sin(G.player.yaw) * 8; }
     tapeStart(); G.splits = []; G.rec = []; G.s0 = G.player.sPrev; G.secDone = 0; G.prevBestT = G.best && G.best.t; G.lastFinish = 0; $('split').classList.remove('show');
   }
@@ -754,7 +773,7 @@
   }
   // the name box: a plain text field over everything; while it is open the game's keys stay out of it
   function welcomeName() {
-    if (G.state !== 'menu' || G.nameOpen) return;
+    if (G.state !== 'menu' || G.nameOpen || G.linkLobby) return;
     try { if (sessionStorage.getItem('apex_name_asked')) return; } catch (e) { /* private mode */ }
     AX.Online.check().then((up) => {
       if (!up || AX.Online.hasName() || G.state !== 'menu' || G.nameOpen) return;
@@ -771,14 +790,20 @@
         e.stopPropagation();
         if (e.key === 'Escape') { closeName(); return; }
         if (e.key !== 'Enter') return;
+        if (box.mode === 'code') { const c = AX.Online.Lobby.cleanCode($('nameIn').value); if (!c) { $('nameHint').textContent = T.codeErr; return; } const f = box.then; closeName(); if (f) f(c); return; }
         const v = $('nameIn').value.trim(); if (v.length < 2) return;
         $('nameHint').textContent = '…';
         AX.Online.setName(v).then(() => { const f = box.then; for (const k in BOARD) BOARD[k].t = 0; closeName(); if (f) f(); }, () => { $('nameHint').textContent = T.nameErr; });
       });
     }
+    box.mode = 'name'; $('nameIn').maxLength = 16;
     box.then = then; $('nameKick').textContent = welcome ? T.welcome : T.board; $('nameAsk').textContent = T.nameAsk; $('nameWhy').textContent = T.nameWhy;
     $('nameHint').textContent = welcome ? T.nameHint.split(' · ')[0] + ' · ' + T.nameLater : T.nameHint; $('nameIn').value = (AX.Online.me && AX.Online.me.name) || '';
     box.classList.remove('hidden'); G.nameOpen = true; $('nameIn').focus(); setTimeout(() => $('nameIn').focus(), 30);
+  }
+  function askCode(then) {
+    askName(null); const box = $('nameBox'); box.mode = 'code'; box.then = then; $('nameIn').maxLength = 6; $('nameIn').value = '';
+    $('nameKick').textContent = T.lobby; $('nameAsk').textContent = T.codeAsk; $('nameWhy').textContent = T.codeWhy; $('nameHint').textContent = T.codeHint;
   }
   function closeName() { const box = $('nameBox'); if (box) box.classList.add('hidden'); G.nameOpen = false; if (G.state === 'menu') renderMenu(); }
   // a finished time trial to the leaderboard: the server rides the tape again; the result screen shows what came of it
@@ -788,7 +813,10 @@
     O.check().then((up) => {
       if (!up) { G.sub = { state: 'off' }; return; }
       if (!O.hasName()) { G.sub = { state: 'noname' }; return; }
-      return O.submit(a.track, a.bike, a.time, a.tape).then((r) => { G.sub = { state: r.ok ? 'ok' : 'fail', r }; if (r.ok) boardOf(a.track, 'all', true); }, () => { G.sub = { state: 'error' }; });
+      return O.submit(a.track, a.bike, a.time, a.tape).then((r) => {
+        G.sub = { state: r.ok ? 'ok' : 'fail', r }; if (r.ok) boardOf(a.track, 'all', true);
+        const L = O.Lobby; if (G.net && L.meta && L.meta.res && L.meta.res.race === G.net.race) L.update({ res: Object.assign({}, L.meta.res, { ok: r.ok }) });      // the lobby sees whether the server counted it
+      }, () => { G.sub = { state: 'error' }; });
     }).then(() => { if (G.state === 'results') showResults(); else renderSub(); });
   }
   function renderSub() {
@@ -803,10 +831,158 @@
         const r = u.r, pl = (k) => (k ? T.place + ' ' + k.place + ' ' + T.of + ' ' + k.of : '');
         h = '<div>' + (r.improved ? '<b>' + T.subNew + '</b>' : T.subOld.replace('%t', AX.formatTime(r.best / 1000))) + '</div><div>' + escH(AX.BIKES[S.bike].name) + ': ' + pl(r.rank) + (r.rankAll ? ' · ' + T.allB + ': ' + pl(r.rankAll) : '') + '</div>';
         const B = boardOf(G.subArgs.track, 'all').j, mp = B && B.me && B.me.place;
-        if (B && B.rows.length) h += boardRows(B.rows, [1, 2, 3, mp - 2, mp - 1, mp, mp + 1].filter((x) => x > 0));
+        if (B && B.rows.length && !G.net) h += boardRows(B.rows, [1, 2, 3, mp - 2, mp - 1, mp, mp + 1].filter((x) => x > 0));      // (after a race with friends their table comes first)
       }
     }
     el.innerHTML = h; el.classList.toggle('hidden', !h);
+  }
+  /* ---- online: lobbies and races with friends (js/net.js) */
+  const LB = () => AX.Online.Lobby;
+  function needName(then) { if (AX.Online.hasName()) then(); else askName(then); }
+  function createLobby() { needName(() => joinLobby(LB().newCode(), true)); }
+  function joinLobby(code) {
+    MS.lobbyMsg = T.lbJoining; MS.lobbyNote = ''; if (G.state !== 'menu') toMenu('lobby'); else goScr('lobby');
+    LB().join(code, { name: AX.Online.me.name, bike: S.bike, level: S.assist, track: S.track }).then(() => {
+      MS.lobbyMsg = ''; try { history.replaceState(null, '', location.pathname + '?lobby=' + code); } catch (e) { /* file:// */ }
+      if (G.state === 'menu' && MS.scr === 'lobby') goScr('lobby');
+    }, () => { MS.lobbyMsg = LB().full ? T.lbFull : T.lbFail; if (G.state === 'menu') renderMenu(); });
+  }
+  function leaveLobby() {
+    LB().leave(); G.net = null; G.linkLobby = null; try { history.replaceState(null, '', location.pathname); } catch (e) { /* file:// */ }
+    if (G.state === 'menu') goScr('hub'); else toMenu('hub');
+  }
+  function copyLink() {
+    const done = () => { MS.lobbyNote = T.lbCopied; renderMenu(); setTimeout(() => { MS.lobbyNote = ''; if (G.state === 'menu' && MS.scr === 'lobby') renderMenu(); }, 2500); };
+    try { navigator.clipboard.writeText(LB().link()).then(done, () => { MS.lobbyNote = LB().link(); renderMenu(); }); } catch (e) { MS.lobbyNote = LB().link(); renderMenu(); }
+  }
+  function hostTrack() {
+    const L = LB(), i = MENU_TRACKS.indexOf(L.track() || S.track), id = MENU_TRACKS[(i + 1) % MENU_TRACKS.length];
+    S.track = id; save(); L.update({ track: id }); loading(true, () => { menuPreview(); loading(false); renderMenu(); });
+  }
+  // the host starts: 8 s on the server's clock, time enough for everyone to load the track
+  function hostStart() {
+    const L = LB(), others = L.list().filter((q) => q.id !== L.meta.id);
+    if (others.some((q) => q.st !== 'lobby')) { MS.lobbyNote = T.lbRacing; renderMenu(); return; }
+    if (others.some((q) => !q.ready)) { MS.lobbyNote = T.lbNotReady; renderMenu(); return; }
+    const race = Math.max(0, ...L.list().map((q) => q.race || 0)) + 1, at = AX.Online.now() + 8000, track = L.track() || S.track;
+    L.send({ k: 'start', race, at, track }); startNetRace({ race, at, track });
+  }
+  function startNetRace(m) {
+    const L = LB(); if (!L.meta || L.meta.st !== 'lobby' || G.state !== 'menu') return;
+    if (G.nameOpen) closeName();
+    G.net = { code: L.code, race: m.race, startAt: m.at, fins: {}, names: {}, lastSend: 0 };
+    for (const q of L.list()) G.net.names[q.id] = q.name;
+    L.update({ st: 'race', race: m.race, ready: false, res: null, bike: S.bike, level: S.assist });
+    if (MENU_TRACKS.includes(m.track) || AX.TRACKS[m.track]) S.track = m.track;
+    S.mode = 'tt'; G.boardGhost = null; save(); startFromMenu();
+  }
+  function backToLobby() {
+    tapeSave(false); LB().update({ st: 'lobby', ready: false }); toMenu('lobby');
+  }
+  function lobbyChanged() {
+    const L = LB();
+    if (L.full) { L.full = false; MS.lobbyMsg = T.lbFull; }
+    if (G.state === 'menu' && (MS.scr === 'lobby' || (MS.scr === 'bike' && MS.bikeFrom === 'lobby'))) renderMenu();
+    else if (G.state === 'results' && G.net) showResults();
+  }
+  function lobbyMsg(m) {
+    if (m.k === 'start') startNetRace(m);
+    else if (m.k === 's' && G.net && m.r === G.net.race && m.f && Array.isArray(m.d)) { const r = remoteFor(m.f), st = AX.unpackState(m.d); if (!r.buf.length || st.ts > r.buf[r.buf.length - 1].ts) { r.buf.push(st); if (r.buf.length > 40) r.buf.shift(); } }
+    else if (m.k === 'fin' && G.net && m.race === G.net.race && m.f) { G.net.fins[m.f] = m.time; if (G.state === 'results') showResults(); }
+  }
+  // the lobby screen: the code, the riders, who is ready
+  function lobbyHtml() {
+    const L = LB(), me = L.meta, lv = { easy: T.a0, sport: T.a1, pro: T.a2 };
+    let h = '<div class="card lobby"><div class="bb-head"><div><div class="k">' + T.lobby + (L.status === 'in' ? ' · ' + escH(AX.TRACKS[L.track() || S.track].name) : '') + '</div><h2>' + (L.code || '–') + '</h2></div>' +
+      '<div class="bb-cnt">' + (L.status === 'in' ? L.list().length + ' / 4 ' + T.riders : '') + '</div></div>';
+    if (L.status !== 'in' || !me) return h + '<p class="bb-msg">' + (MS.lobbyMsg || T.lbJoining) + '</p></div>';
+    h += '<p class="lb-link">' + escH(L.link()) + '</p>';
+    const host = L.host(), list = L.list();
+    h += '<table class="bigboard lobby-t"><thead><tr>' + T.lbCols.map((c, i) => '<th class="c' + i + '">' + c + '</th>').join('') + '</tr></thead><tbody>' + list.map((q, i) => {
+      const st = q.st === 'race' ? T.lbInRace : q.id === host ? T.lbHost : q.ready ? '✓ ' + T.lbIsReady : T.lbWait;
+      return '<tr class="' + (q.id === me.id ? 'me' : '') + '"><td class="c0">' + (i + 1) + '</td><td class="c1">' + escH(q.name || '?') + '</td><td class="c2">' + escH((AX.BIKES[q.bike] || { name: '' }).name) + '</td><td class="c3">' + (lv[q.level] || '') +
+        '</td><td class="c4 ' + (q.st === 'race' ? 'busy' : q.ready || q.id === host ? 'ok' : '') + '">' + st + '</td></tr>';
+    }).join('') + '</tbody></table>';
+    const others = list.filter((q) => q.id !== me.id), racing = list.some((q) => q.st === 'race'), allReady = others.every((q) => q.ready);
+    const msg = MS.lobbyNote || (racing ? T.lbRacing : !others.length ? T.lbAlone : L.isHost() ? (allReady ? T.lbHostStart : T.lbHostWait) : allReady ? T.lbAllReady : T.lbNotReady);
+    return h + '<p class="bb-msg hint">' + escH(msg) + '</p></div>';
+  }
+  // the others on the road: each one a whole bike, fed with the states he sends, drawn 140 ms behind so there is always a pair to blend
+  const NET_DELAY = 140, NET_LERP = ['x', 'y', 'z', 'lean', 'pitch', 'speed', 'steer', 'throttle', 'brake', 'rearBrake', 'rpm', 'suspF', 'suspR', 'slipAngle', 'crashT', 'hang', 'hangIn', 'aLong', 'slope', 'sPrev', 'saveK'];
+  const _tagV = new THREE.Vector3(), _tagC = new THREE.Vector3();
+  const hashId = (id) => { let h = 7; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+  function remoteFor(id) {
+    G.remote = G.remote || {}; let r = G.remote[id]; if (r) return r;
+    const peer = LB().peers[id] || {}, spec = AX.BIKES[peer.bike] || AX.BIKES[S.bike], k = 1 + (hashId(id) % (AX.RIDERS.length - 1));
+    const rider = Object.assign({}, AX.RIDERS[k], { name: peer.name || (G.net && G.net.names[id]) || '?' });
+    const b = new AX.Bike(spec, G.track, { assist: AX.ASSISTS.ai, isPlayer: false }); b.rider = rider;
+    const vis = AX.Models.buildBike(spec, rider, { env: G.world.env, batch: false }); G.world.scene.add(vis.root); if (G.world.styled) AX.PassStyle.tameBike(vis.root); vis.root.visible = false; vis.rider.group.visible = false;
+    const tag = document.createElement('div'); tag.className = 'net-tag'; tag.textContent = rider.name; $('hud').appendChild(tag);
+    r = G.remote[id] = { id, b, vis, buf: [], tag, name: rider.name }; return r;
+  }
+  function clearRemotes() {
+    if (!G.remote) return;
+    for (const id in G.remote) { const r = G.remote[id]; AX.Models.disposeBike(r.vis); r.tag.remove(); }
+    G.remote = {};
+  }
+  function netSend() {
+    const n = G.net, L = LB(); if (!n || !G.player || L.status !== 'in' || !(G.state === 'countdown' || G.state === 'race' || G.state === 'finished')) return;
+    const now = AX.Online.now(); if (now - n.lastSend < 1000 / L.hz()) return; n.lastSend = now;
+    L.send({ k: 's', r: n.race, d: AX.packState(G.player, now, G.raceTime) });
+  }
+  function drawRemotes(dt) {
+    const show = G.state === 'countdown' || G.state === 'race' || G.state === 'finished' || G.state === 'results' || G.state === 'paused', p = G.player;
+    const tNow = AX.Online.now() - NET_DELAY, W = renderer.domElement.clientWidth, Hh = renderer.domElement.clientHeight;
+    for (const id in (G.remote || {})) {
+      const r = G.remote[id], q = r.buf, b = r.b;
+      if (!show || !q.length || tNow - q[q.length - 1].ts > 5000) { r.vis.root.visible = false; r.vis.rider.group.visible = false; r.tag.style.display = 'none'; continue; }
+      let i = q.length - 1; while (i > 0 && q[i].ts > tNow) i--;
+      const a = q[i], c = q[i + 1]; Object.assign(b, a);
+      if (c && c.ts > a.ts && tNow >= a.ts) {
+        const k = Math.min(1, (tNow - a.ts) / (c.ts - a.ts));
+        if (Math.hypot(c.x - a.x, c.z - a.z) < 30) { for (const f of NET_LERP) b[f] = a[f] + (c[f] - a[f]) * k; b.yaw = a.yaw + AX.wrapAngle(c.yaw - a.yaw) * k; }
+      } else if (!c && !a.crashed) {      // nothing newer yet: carry on along the heading for a moment
+        const e = Math.min(0.35, Math.max(0, (tNow - a.ts) / 1000)); b.x = a.x + Math.cos(a.yaw) * a.speed * e; b.z = a.z + Math.sin(a.yaw) * a.speed * e;
+      }
+      const near = p && Math.hypot(b.x - p.x, b.z - p.z) < 1.6;      // on the grid you all stand on the same spot
+      r.vis.root.visible = !near; r.vis.rider.group.visible = !near;
+      if (!near) AX.Models.syncBike(r.vis, b, dt, G.time);
+      _tagV.set(b.x, (b.y || 0) + 2.1, b.z); _tagC.copy(_tagV).applyMatrix4(camera.matrixWorldInverse); _tagV.project(camera);      // (camera space: is he in front of us at all)
+      const vis = !near && _tagC.z < -1 && _tagC.z > -160 && Math.abs(_tagV.x) < 1.1 && Math.abs(_tagV.y) < 1.1;
+      r.tag.style.display = vis ? '' : 'none';
+      if (vis) r.tag.style.transform = 'translate(' + Math.round((_tagV.x + 1) / 2 * W) + 'px,' + Math.round((1 - _tagV.y) / 2 * Hh) + 'px) translate(-50%, -100%)';
+    }
+    if (G.state === 'race' || G.state === 'finished' || G.state === 'countdown') netTower();
+  }
+  // where everyone is: finished by time, the rest by how far up the pass they are
+  function netOrder() {
+    const L = LB(), n = G.net, meId = L.meta ? L.meta.id : 'me', rows = [];
+    const ids = new Set(Object.keys(n.names).concat(Object.keys(G.remote || {}), Object.keys(n.fins)));
+    ids.add(meId);
+    for (const id of ids) {
+      const peer = L.peers[id], r = G.remote && G.remote[id], last = r && r.buf.length ? r.buf[r.buf.length - 1] : null;
+      const fin = n.fins[id] != null ? n.fins[id] : peer && peer.res && peer.res.race === n.race ? peer.res.time : null;
+      const me = id === meId, s = me ? (G.player ? G.player.sPrev : 0) : last ? last.sPrev : 0;
+      const gone = !me && !peer, inRace = me || (peer && peer.race === n.race && peer.st === 'race') || fin != null;
+      if (!inRace && !gone) continue;
+      rows.push({ id, me, name: me ? AX.Online.me.name : (peer && peer.name) || n.names[id] || (r && r.name) || '?', bike: me ? S.bike : (peer && peer.bike), fin, s, gone: gone && fin == null, ok: peer && peer.res && peer.res.race === n.race ? peer.res.ok : undefined });
+    }
+    rows.sort((a, b) => (a.fin != null) !== (b.fin != null) ? (a.fin != null ? -1 : 1) : a.fin != null ? a.fin - b.fin : a.gone !== b.gone ? (a.gone ? 1 : -1) : b.s - a.s);
+    return rows;
+  }
+  function netTower() {
+    const now = performance.now(); if (G.netTowerT && now - G.netTowerT < 250) return; G.netTowerT = now;
+    let el = $('netTower'); if (!el) { el = document.createElement('div'); el.id = 'netTower'; $('hud').appendChild(el); }
+    const rows = netOrder(), lead = rows[0];
+    el.innerHTML = rows.map((r, i) => '<div class="' + (r.me ? 'me' : '') + '"><b>' + (i + 1) + '</b><span>' + escH(r.name) + '</span><i>' + (r.fin != null ? AX.formatTime(r.fin) : r.gone ? T.netGone : i === 0 ? '' : Math.round(lead.s - r.s) > 0 ? '−' + Math.round(lead.s - r.s) + ' m' : '') + '</i></div>').join('');
+  }
+  function netResults() {
+    const rows = netOrder(), mine = rows.findIndex((r) => r.me), fin = rows.filter((r) => r.fin != null), lead = fin[0];
+    $('resSub').textContent = T.netHead + ' · ' + AX.TRACKS[S.track].name;
+    $('resTitle').textContent = rows[mine] && rows[mine].fin != null ? (mine + 1) + '. ' + T.place : '–';
+    $('resTable').innerHTML = rows.map((r, i) => '<tr class="' + (r.me ? 'me' : '') + '"><td>' + (r.fin != null ? i + 1 : '') + '</td><td>' + escH(r.name) + (r.ok === false ? ' <small>(' + T.netNotCounted + ')</small>' : '') +
+      '</td><td class="bk">' + escH((AX.BIKES[r.bike] || { name: '' }).name) + '</td><td class="t">' + (r.fin != null ? (r === lead ? AX.formatTime(r.fin) : '+' + (r.fin - lead.fin).toFixed(3)) : r.gone ? T.netGone : T.netRiding) + '</td></tr>').join('');
+    const tf = G.lastFinish, dl = $('resDelta'); if (tf) { dl.textContent = AX.formatTime(tf); dl.classList.add('up'); }
   }
   /* replay: the run just ridden, from its tape, on the player's own bike - the HUD, the cameras and the sound all work as in the run */
   function startReplay() {
@@ -822,13 +998,13 @@
   function togglePause() {
     if (G.state === 'race' || G.state === 'countdown') {
       G.prevState = G.state; G.state = 'paused'; show('pause', true); sound.setDuck(0.15); $('pauseSub').textContent = kicker();
-      LISTS.p.items = [{ label: T.resume, run: togglePause }, { label: T.restart, run: restart }, { label: T.toMenu, run: toMenu }]; LISTS.p.sel = 0; renderList(LISTS.p);
+      LISTS.p.items = G.net ? [{ label: T.resume, run: togglePause }, { label: T.toLobby, run: backToLobby }] : [{ label: T.resume, run: togglePause }, { label: T.restart, run: restart }, { label: T.toMenu, run: toMenu }]; LISTS.p.sel = 0; renderList(LISTS.p);
     } else if (G.state === 'paused') { G.state = G.prevState; show('pause', false); sound.setDuck(1); last = performance.now(); }
   }
-  function toMenu() {
-    tapeSave(false); G.boardGhost = null;
+  function toMenu(scr) {
+    tapeSave(false); G.boardGhost = null; G.net = null; clearRemotes();
     G.state = 'menu'; show('pause', false); show('results', false); show('hud', false); show('menu', true); document.body.classList.remove('playing');
-    sound.setDuck(0.5); MS.scr = G.booted ? 'hub' : 'title'; G.booted = true; LISTS.m.sel = 0;
+    sound.setDuck(0.5); MS.scr = typeof scr === 'string' ? scr : G.booted ? 'hub' : 'title'; G.booted = true; LISTS.m.sel = 0;
     for (const k in BOARD) if (k.startsWith(S.track + '|')) BOARD[k].t = 0;      // a new time may stand there now
     menuPreview(); renderMenu();
   }
@@ -846,7 +1022,8 @@
     const race = S.mode === 'race'; const ord = standings(); const me = ord.indexOf(0);
     $('resSub').textContent = kicker();
     const dl = $('resDelta'); dl.className = 'res-delta'; dl.textContent = ''; $('resMedals').innerHTML = ''; $('resTable').innerHTML = '';
-    if (!race) {
+    if (G.net) netResults();
+    else if (!race) {
       const tf = G.lastFinish, prev = G.prevBestT;
       $('resTitle').textContent = tf ? AX.formatTime(tf) : '–';
       if (tf) {
@@ -865,8 +1042,8 @@
       });
       $('resTable').innerHTML = html;
     }
-    LISTS.r.items = [{ label: T.again, run: restart }].concat(!race && G.lastTape && G.lastTape.snap ? [{ label: T.replay, run: startReplay }] : [],
-      !race && G.sub && G.sub.state === 'noname' ? [{ label: T.subBtn, run: () => askName(() => submitRun()) }] : [], [{ label: race ? T.toMenu : T.toBoard, run: toMenu }]);
+    LISTS.r.items = (G.net ? [{ label: T.toLobby, run: backToLobby }] : [{ label: T.again, run: restart }]).concat(!race && G.lastTape && G.lastTape.snap ? [{ label: T.replay, run: startReplay }] : [],
+      !race && G.sub && G.sub.state === 'noname' ? [{ label: T.subBtn, run: () => askName(() => submitRun()) }] : [], G.net ? [] : [{ label: race ? T.toMenu : T.toBoard, run: toMenu }]);
     LISTS.r.sel = G.state === 'results' ? Math.min(LISTS.r.sel || 0, LISTS.r.items.length - 1) : 0; renderList(LISTS.r);
     renderSub();
     G.state = 'results'; show('results', true); show('lights', false); show('hud', false); sound.setDuck(0.45);
@@ -900,7 +1077,7 @@
   function activate(it) { sound.click(); it.run(); }
   function navKey(code) {
     const L = activeList(), n = L.items.length; if (!n) return false;
-    const board = L === LISTS.m && MS.scr === 'hub', horiz = L === LISTS.r || board || (L === LISTS.m && MS.scr === 'tracks'), it = L.items[L.sel];
+    const board = L === LISTS.m && MS.scr === 'hub', horiz = L === LISTS.r || board || (L === LISTS.m && (MS.scr === 'tracks' || MS.scr === 'lobby')), it = L.items[L.sel];
     if (board && (code === 'ArrowUp' || code === 'KeyW' || code === 'ArrowDown' || code === 'KeyS')) { stepBoardBike(code === 'ArrowUp' || code === 'KeyW' ? -1 : 1); return true; }
     const up = code === 'ArrowUp' || code === 'KeyW' || (horiz && (code === 'ArrowLeft' || code === 'KeyA'));
     const down = code === 'ArrowDown' || code === 'KeyS' || (horiz && (code === 'ArrowRight' || code === 'KeyD'));
@@ -908,9 +1085,12 @@
     if (!horiz && it.opts && (code === 'ArrowLeft' || code === 'KeyA' || code === 'ArrowRight' || code === 'KeyD')) { changeOpt(it, code === 'ArrowLeft' || code === 'KeyA' ? -1 : 1); return true; }
     if (code === 'Enter' || code === 'Space') { if (it.opts) changeOpt(it, 1); else activate(it); return true; }
     if (code === 'Escape' || code === 'Backspace') {
-      if (G.state === 'menu') { const up = UP[MS.scr]; if (up) { sound.click(); goScr(up); return true; } return false; }
+      if (G.state === 'menu') {
+        if (MS.scr === 'lobby') { sound.click(); leaveLobby(); return true; }
+        const up = MS.scr === 'bike' ? MS.bikeFrom || 'hub' : UP[MS.scr]; if (up) { sound.click(); goScr(up); return true; } return false;
+      }
       if (G.state === 'paused') { togglePause(); return true; }
-      if (G.state === 'results') { toMenu(); return true; }
+      if (G.state === 'results') { if (G.net) backToLobby(); else toMenu(); return true; }
     }
     return false;
   }
@@ -919,7 +1099,10 @@
   const UP = { tracks: 'title', hub: 'tracks', bike: 'hub', race: 'hub', settings: 'title', controls: 'title' };
   function goScr(s) {
     const from = MS.scr; MS.scr = s;
-    const want = s === 'tracks' ? 'tr_' + S.track : s === 'title' ? (from === 'tracks' ? 'play' : from) : s === 'hub' ? (from === 'bike' || from === 'race' ? from : 'tt') : null;
+    if (from === 'bike' && AX.Online.Lobby.status === 'in') AX.Online.Lobby.update({ bike: S.bike, level: S.assist });      // the lobby sees your new bike
+    if (s === 'bike' && from !== 'bike') MS.bikeFrom = from === 'lobby' ? 'lobby' : 'hub';
+    const want = s === 'tracks' ? 'tr_' + S.track : s === 'title' ? (from === 'tracks' ? 'play' : from) : s === 'hub' ? (from === 'bike' || from === 'race' ? from : 'tt')
+      : s === 'lobby' ? (from === 'bike' ? 'bike' : AX.Online.Lobby.isHost() ? 'start' : 'ready') : null;
     LISTS.m.sel = Math.max(0, menuItems().findIndex((it) => it.id === want));
     renderMenu();
   }
@@ -941,6 +1124,7 @@
     const O = AX.Online, scr = MS.scr;
     if (scr === 'title') {
       const it = [{ id: 'play', label: T.play, sub: T.playSub, note: T.playNote, run: () => goScr('tracks') }];
+      if (O.up) it.push({ id: 'join', label: T.joinL, cls: 'small', note: T.joinNote, run: () => askCode((c) => needName(() => joinLobby(c))) });
       if (O.up) it.push({ id: 'name', label: O.hasName() ? T.nameL + ': ' + O.me.name : T.nameSet, cls: 'small', note: T.nameAsk, run: () => askName(() => { for (const k in BOARD) BOARD[k].t = 0; renderMenu(); }) });
       it.push({ id: 'settings', label: T.settings, cls: 'small', note: T.noteSettings, run: () => goScr('settings') },
         { id: 'controls', label: T.controls, cls: 'small', note: T.noteControls, run: () => goScr('controls') });
@@ -955,6 +1139,17 @@
       if (ahead && ahead !== top) it.push({ id: 'next', label: T.raceNext.replace('%n', ahead.place), note: T.raceNextNote + ' (' + ahead.name + ', ' + AX.formatTime(ahead.time) + ')', run: () => raceGhost(ahead) });
       it.push({ id: 'race', label: T.modeRace, note: T.raceNote2, run: () => { S.mode = 'race'; save(); goScr('race'); } },
         { id: 'bike', label: T.bikeBtn + ' · ' + AX.BIKES[S.bike].name, cls: 'bike-btn', note: T.bikeNote, run: () => goScr('bike') });
+      if (O.up) it.splice(it.length - 1, 0, { id: 'friends', label: T.friends, note: T.friendsNote, run: createLobby });
+      return it;
+    }
+    if (scr === 'lobby') {
+      const L = O.Lobby, me = L.meta, host = L.isHost();
+      if (L.status !== 'in' || !me) return [{ id: 'leave', label: T.lbLeave, note: T.lbLeaveNote, run: leaveLobby }];
+      const it = [host ? { id: 'start', label: T.lbStart, cls: 'act-go', note: T.lbStartNote, run: hostStart }
+        : { id: 'ready', label: me.ready ? T.lbUnready : T.lbReady, note: T.lbReadyNote, run: () => L.update({ ready: !me.ready }) },
+        { id: 'bike', label: T.bikeBtn + ' · ' + AX.BIKES[S.bike].name, cls: 'bike-btn', note: T.bikeNote, run: () => goScr('bike') }];
+      if (host && MENU_TRACKS.length > 1) it.push({ id: 'track', label: T.lbTrack + ' · ' + AX.TRACKS[L.track() || S.track].name, run: hostTrack });
+      it.push({ id: 'copy', label: T.lbCopy, run: copyLink }, { id: 'leave', label: T.lbLeave, note: T.lbLeaveNote, run: leaveLobby });
       return it;
     }
     if (scr === 'bike' || scr === 'race') {
@@ -968,7 +1163,7 @@
         { k: 'cam', label: T.camera, opts: [['chase', T.c0], ['pov', T.c1], ['chest', T.c3], ['tv', T.c2]], note: () => T.camNote[S.cam] }];
       if (scr === 'race') it.push({ k: 'opp', label: T.opponents, opts: [[3, '3'], [5, '5'], [7, '7'], [9, '9']], note: T.oppNote }, { k: 'diff', label: T.difficulty, opts: [[0, T.d0], [1, T.d1], [2, T.d2], [3, T.d3]], note: T.diffNote },
         { label: T.start, cls: 'act-go', note: T.noteStart, run: () => { S.mode = 'race'; save(); startFromMenu(); } }, { label: T.back, cls: 'small', run: () => goScr('hub') });
-      else it.push({ label: T.done, cls: 'act-go', note: T.bikeNote, run: () => goScr('hub') });
+      else it.push({ label: T.done, cls: 'act-go', note: T.bikeNote, run: () => goScr(MS.bikeFrom || 'hub') });
       return it;
     }
     if (scr === 'settings') return [
@@ -989,14 +1184,15 @@
   function renderMenu() {
     applyLang(); const L = LISTS.m;
     L.items = menuItems(); L.sel = clamp(L.sel, 0, L.items.length - 1);
-    $('mHead').textContent = MS.scr === 'title' ? (AX.Online.hasName() ? T.riderL + ' · ' + AX.Online.me.name : '') : { tracks: T.tracksHead, bike: T.chooseBike, race: T.modeRace, settings: T.settings, controls: T.controls, hub: T.board }[MS.scr] || '';
+    $('mHead').textContent = MS.scr === 'title' ? (AX.Online.hasName() ? T.riderL + ' · ' + AX.Online.me.name : '') : { tracks: T.tracksHead, bike: T.chooseBike, race: T.modeRace, settings: T.settings, controls: T.controls, hub: T.board, lobby: T.lobby }[MS.scr] || '';
     for (const m of ['title', 'tracks']) $('menu').classList.toggle(m + '-mode', MS.scr === m);
     $('brandSub').textContent = MS.scr === 'title' ? T.tagline : AX.TRACKS[S.track].name;
     renderList(L); $('mKeys').innerHTML = keyList(MS.scr === 'title' ? T.nav.filter((k) => k[0] !== '← →' && k[0] !== 'Esc') : T.nav); renderSide();
   }
   function renderSide() {
     const scr = MS.scr, bi = $('bikeInfo'), ti = $('trackInfo'), ctl = $('mControls');
-    show('mSide', scr === 'bike' || scr === 'race'); show('mControls', scr === 'controls'); show('mBoard', scr === 'hub'); show('bbKeys', scr === 'hub' || scr === 'tracks'); $('menu').classList.toggle('board-mode', scr === 'hub');
+    show('mSide', scr === 'bike' || scr === 'race'); show('mControls', scr === 'controls'); show('mBoard', scr === 'hub' || scr === 'lobby'); show('bbKeys', scr === 'hub' || scr === 'tracks' || scr === 'lobby'); $('menu').classList.toggle('board-mode', scr === 'hub' || scr === 'lobby');
+    if (scr === 'lobby') { $('bbKeys').innerHTML = T.lbKeys.map(([k, d]) => '<span>' + k.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('') + ' ' + d + '</span>').join(''); $('mBoard').innerHTML = lobbyHtml(); return; }
     if (scr === 'tracks') {
       $('bbKeys').innerHTML = T.trKeys.map(([k, d]) => '<span>' + k.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('') + ' ' + d + '</span>').join('');
       $('mList').querySelectorAll('canvas[data-track]').forEach((cv) => { const tr = thumbTrack(cv.dataset.track), c = cv.getContext('2d'); trackPath(c, tr, 240, 16, 8, 'rgba(0,0,0,0.25)'); trackPath(c, tr, 240, 16, 3, 'rgba(243,239,230,0.92)'); });
@@ -1029,6 +1225,7 @@
   const thumbs = {}; function thumbTrack(id) { return thumbs[id] || (thumbs[id] = (G.track && G.track.id === id) ? G.track : new AX.Track(id)); }
   function initUI() {
     S.vol = Math.round(S.vol * 10) / 10;
+    AX.Online.Lobby.onchange = lobbyChanged; AX.Online.Lobby.onmsg = lobbyMsg;
     $('mBoard').addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-bike]'); if (b) { S.bbike = b.dataset.bike; save(); sound.click(); loadBoard(); } });
   }
 
@@ -1091,6 +1288,7 @@
       } else if (g && p.lap >= 0 && G.state !== 'menu' && G.state !== 'replay') { const f = p.lapTime * 30, i0 = Math.floor(f); const S6 = G.ghost.v === 6 ? 6 : 5; if (i0 * S6 + 2 * S6 - 1 < g.length) { const a = i0 * S6, k = f - i0; on = true; GH.x = lerp(g[a], g[a + S6], k); GH.z = lerp(g[a + 1], g[a + S6 + 1], k); GH.yaw = g[a + 2] + AX.wrapAngle(g[a + S6 + 2] - g[a + 2]) * k; GH.lean = lerp(g[a + 3], g[a + S6 + 3], k); GH.pitch = lerp(g[a + 4], g[a + S6 + 4], k); GH.y = S6 === 6 ? lerp(g[a + 5], g[a + 11], k) : 0; GH.slope = 0; AX.Models.syncBike(vis, GH, dt, G.time); } }
       vis.root.visible = on && Math.hypot(GH.x - p.x, GH.z - p.z) > 2.5; vis.rider.group.visible = vis.root.visible;
     }
+    if (G.net) { netSend(); drawRemotes(dt); }
     if (G.state !== 'paused') {
       const sc = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
       G.smoke.update(dt, sc); G.sparks.update(dt, sc);
@@ -1154,6 +1352,8 @@
     setTimeout(async () => {
       try { await AX.Assets.loadAll((f) => { $('loadText').textContent = T.loading + ' ' + Math.round(f * 100) + '%'; }); } catch (e) { console.warn('assets', e); }
       toMenu(); show('loading', false); requestAnimationFrame(frame); setTimeout(welcomeName, 700); AX.Online.check().then(() => { if (G.state === 'menu') renderMenu(); });
+      const lc = AX.Online.Lobby.cleanCode(new URLSearchParams(location.search).get('lobby'));
+      if (lc) { G.linkLobby = lc; AX.Online.check().then((up) => { if (up) needName(() => joinLobby(lc)); }); }
     }, 40);
   }
   G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu }; G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
