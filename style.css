@@ -254,7 +254,7 @@ table.board tr.gap td { padding-top: 0; padding-bottom: 0; line-height: 1; color
 table.bigboard { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 table.bigboard th { padding: 0 14px clamp(6px, 1vh, 12px) 0; font-size: clamp(10px, 1.15vh, 13px); font-weight: 600; letter-spacing: 0.28em; color: var(--paper-dim); text-align: left; border-bottom: 1px solid var(--rule); }
 table.bigboard td { padding: clamp(3px, 0.85vh, 11px) 14px clamp(3px, 0.85vh, 11px) 0; font-size: clamp(16px, 2.3vh, 28px); letter-spacing: 0.04em; color: var(--paper); border-bottom: 1px solid rgba(243, 239, 230, 0.08); white-space: nowrap; }
-table.bigboard .c0 { width: 3.2em; } table.bigboard td.c0 { color: var(--paper-dim); font-weight: 500; }
+table.bigboard .c0 { width: 4em; padding-left: clamp(10px, 1.2vw, 20px); } table.bigboard td.c5, table.bigboard th.c5 { padding-right: clamp(10px, 1.2vw, 20px) !important; } table.bigboard td.c0 { color: var(--paper-dim); font-weight: 500; }
 table.bigboard td.c1 { font-weight: 500; overflow: hidden; text-overflow: ellipsis; max-width: 22vw; }
 table.bigboard td.c2, table.bigboard td.c3 { font-size: clamp(11px, 1.45vh, 17px); letter-spacing: 0.16em; color: var(--paper-dim); }
 table.bigboard .c4, table.bigboard .c5 { text-align: right; } table.bigboard td.c4 { font-size: clamp(18px, 2.7vh, 32px); }
