@@ -76,7 +76,11 @@
     raceRec: 'GEGEN #1 FAHREN', raceRecNote: 'Die Bestzeit fährt als Geist mit dir den Pass hoch.', offline: 'Die Bestenliste gibt es nur online, auf der Vercel-Seite des Spiels.', loadingB: 'Lade …', emptyB: 'Noch keine Zeiten. Fahr die erste!',
     subCheck: 'BESTENLISTE · wird nachgefahren …', subErr: 'Bestenliste gerade nicht erreichbar.', subNoName: 'Mit einem Namen kommt diese Zeit in die Bestenliste.', subBtn: 'IN DIE BESTENLISTE',
     subFail: 'Nicht gewertet', subNew: 'NEUE BESTZEIT IN DER BESTENLISTE', subOld: 'Keine neue Bestzeit (deine: %t)', place: 'Platz', of: 'von', allB: 'alle Bikes', ghostOf: 'GEIST', youMark: 'DU',
-    cols: ['PLATZ', 'FAHRER', 'BIKE', 'HILFEN', 'ZEIT', 'ABSTAND'], riders: 'Fahrer', rider1: 'Fahrer', bbKeys: [['← →', 'WÄHLEN'], ['↑ ↓', 'BIKE'], ['Enter', 'OK'], ['Esc', 'ZURÜCK']],
+    cols: ['PLATZ', 'FAHRER', 'BIKE', 'HILFEN', 'ZEIT', 'ABSTAND'], riders: 'Fahrer', rider1: 'Fahrer', bbKeys: [['← →', 'WÄHLEN'], ['↑ ↓', 'BIKE-FILTER'], ['Enter', 'OK'], ['Esc', 'STRECKEN']],
+    trKeys: [['← →', 'WÄHLEN'], ['Enter', 'OK'], ['Esc', 'ZURÜCK']], tagline: 'MOTORRAD-BERGRENNEN', play: 'LOS', playSub: 'Strecke wählen', playNote: 'Wähle eine Strecke. Dort findest du ihre Bestenliste, das Zeitfahren und die Rennen.',
+    riderL: 'FAHRER', tracksHead: 'STRECKE WÄHLEN', bikeBtn: 'BIKE', bikeNote: 'Bike, Fahrhilfen, Elektronik und Kamera. Gilt fürs Zeitfahren und fürs Rennen.', done: 'FERTIG', toBoard: 'ZUR BESTENLISTE',
+    ttNote: 'Allein gegen die Uhr, vom Dorf bis auf den Pass. Jede Zielankunft geht in die Bestenliste.', raceNote2: 'Gegen die KI zum Gipfel. Gegner und Stärke stellst du gleich ein.',
+    noTime: 'Noch keine Zeit', localHead: 'OFFLINE · DEINE BESTZEITEN', localNote: 'Die Bestenliste aller Spieler gibt es nur online.',
     welcome: 'WILLKOMMEN BEI APEX', nameWhy: 'Unter diesem Namen stehen deine Zeiten in der Bestenliste. Deine Freunde sehen ihn dort.', nameLater: 'Enter: OK · Esc: später',
     raceNext: 'GEGEN PLATZ %n FAHREN', raceNextNote: 'Die Zeit direkt vor dir fährt als Geist mit. Schlag sie, und du rückst einen Platz vor.',
     boardSub: 'Die schnellsten Zeiten aller Spieler. Du fährst im Zeitfahren mit, jede Zielankunft zählt.', setNameHint: 'Noch ohne Namen: deine Zeiten zählen erst mit Namen.', topL: 'BESTENLISTE #1',
@@ -86,7 +90,11 @@
     raceRec: 'RACE #1', raceRecNote: 'The record run rides up the pass with you as a ghost.', offline: 'The leaderboard is online only, on the game’s Vercel page.', loadingB: 'Loading …', emptyB: 'No times yet. Set the first!',
     subCheck: 'LEADERBOARD · riding it again …', subErr: 'Leaderboard not reachable right now.', subNoName: 'With a name this time goes on the leaderboard.', subBtn: 'TO THE LEADERBOARD',
     subFail: 'Not counted', subNew: 'NEW BEST ON THE LEADERBOARD', subOld: 'No new best (yours: %t)', place: 'Place', of: 'of', allB: 'all bikes', ghostOf: 'GHOST', youMark: 'YOU',
-    cols: ['POS', 'RIDER', 'BIKE', 'ASSISTS', 'TIME', 'GAP'], riders: 'riders', rider1: 'rider', bbKeys: [['← →', 'SELECT'], ['↑ ↓', 'BIKE'], ['Enter', 'OK'], ['Esc', 'BACK']],
+    cols: ['POS', 'RIDER', 'BIKE', 'ASSISTS', 'TIME', 'GAP'], riders: 'riders', rider1: 'rider', bbKeys: [['← →', 'SELECT'], ['↑ ↓', 'BIKE FILTER'], ['Enter', 'OK'], ['Esc', 'TRACKS']],
+    trKeys: [['← →', 'SELECT'], ['Enter', 'OK'], ['Esc', 'BACK']], tagline: 'MOTORCYCLE HILL CLIMB', play: 'PLAY', playSub: 'Choose a track', playNote: 'Choose a track. There you find its leaderboard, the time trial and the races.',
+    riderL: 'RIDER', tracksHead: 'CHOOSE A TRACK', bikeBtn: 'BIKE', bikeNote: 'Bike, assists, electronics and camera. For the time trial and the race alike.', done: 'DONE', toBoard: 'TO THE LEADERBOARD',
+    ttNote: 'Alone against the clock, from the village up to the pass. Every finish goes to the leaderboard.', raceNote2: 'Against the AI to the summit. Opponents and strength come next.',
+    noTime: 'No time yet', localHead: 'OFFLINE · YOUR BEST TIMES', localNote: 'The leaderboard of all players is online only.',
     welcome: 'WELCOME TO APEX', nameWhy: 'Your times go on the leaderboard under this name. Your friends see it there.', nameLater: 'Enter: OK · Esc: later',
     raceNext: 'RACE PLACE %n', raceNextNote: 'The time just ahead of you rides along as a ghost. Beat it and you move up a place.',
     boardSub: 'The fastest times of all players. Every time trial you finish counts.', setNameHint: 'No name yet: your times count once you have one.', topL: 'LEADERBOARD #1',
@@ -94,7 +102,8 @@
   STR.de.ctlM.splice(2, 0, ['1 2 3 4', 'Traktion · ABS · Wheelie · Motorbremse umschalten']); STR.en.ctlM.splice(2, 0, ['1 2 3 4', 'Traction · ABS · wheelie · engine brake']);
   const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', look: 'on', sky: 'violet', rec: 'off' },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
-  S.track = 'pass';                               // the circuits are out of the menu for now
+  const MENU_TRACKS = ['pass'];                    // the tracks you can choose (the circuits are out for now); a new track goes in here
+  if (!MENU_TRACKS.includes(S.track)) S.track = MENU_TRACKS[0];
   for (const k of ['tc', 'abs', 'wc', 'eb']) if (S[k] == null) S[k] = (AX.ELEC_PRESET[S.assist] || AX.ELEC_PRESET.pro)[k];      // electronics: the level's values until set
   const elecOf = () => ({ tc: S.tc, abs: S.abs, wc: S.wc, eb: S.eb });
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
@@ -120,7 +129,7 @@
   window.APEX = G;   // handy for debugging in the console
 
   function resize() {
-    if (G.state === 'menu' && MS.scr === 'board') renderSide();      // the board shows as many places as fit
+    if (G.state === 'menu' && MS.scr === 'hub') renderSide();      // the board shows as many places as fit
     // render scale: sharpness comes first. Each level renders the screen's own pixels up to a cap and a pixel budget (so a 4K or
     // 5K screen does not ask for four times the work); the dynamic factor drops further if frames run long
     const w = window.innerWidth, h = window.innerHeight; const cap = S.quality === 'high' ? 2.0 : S.quality === 'medium' ? 1.5 : 1.0;
@@ -686,7 +695,7 @@
   // the board card: top 'max', and your own place below if you are further back; 'quiet': nothing at all where there is no server
   function boardHtml(track, bike, max, quiet) {
     const e = boardOf(track, bike), B = e.j, O = AX.Online;
-    if (quiet && (e.err === 'offline' || (!B && !e.err))) return '';
+    if (quiet && (e.err === 'offline' || (!B && !e.err))) return '';      // (no longer used on a screen of its own)
     let h = '<div class="k">' + T.board + '</div><h3>' + escH(AX.TRACKS[track].name) + '</h3><p>' + (bike !== 'all' ? escH(AX.BIKES[bike].name) : T.allBikes) + '</p>';
     if (!B) return h + '<p>' + (e.err === 'offline' ? T.offline : e.err ? T.subErr : T.loadingB) + '</p>';
     if (!B.rows.length) h += '<p>' + T.emptyB + '</p>';
@@ -704,7 +713,8 @@
     const n = B ? B.rows.length : 0, cnt = B ? (n >= 50 ? '50+' : n) + ' ' + (n === 1 ? T.rider1 : T.riders) : '';
     const tabs = ['all'].concat(AX.BIKE_ORDER).map((id) => '<span data-bike="' + id + '" class="' + (id === bike ? 'on' : '') + '">' + (id === 'all' ? T.allBikes : escH(AX.BIKES[id].name)) + '</span>').join('');
     let h = '<div class="card"><div class="bb-head"><div><div class="k">' + T.board + '</div><h2>' + escH(AX.TRACKS[track].name) + '</h2></div><div class="bb-cnt">' + cnt + '</div></div><div class="bb-tabs">' + tabs + '</div>';
-    if (!B) return h + '<p class="bb-msg">' + (e.err === 'offline' ? T.offline : e.err ? T.subErr : T.loadingB) + '</p></div>';
+    if (!B && e.err === 'offline') return localBoardHtml(track);
+    if (!B) return h + '<p class="bb-msg">' + (e.err ? T.subErr : T.loadingB) + '</p></div>';
     if (!n) return h + '<p class="bb-msg">' + T.emptyB + '</p></div>';
     const mp = B.me && B.me.place, meIn = B.rows.slice(0, max).some((r) => r.me), t1 = B.rows[0].time;
     const pick = meIn || !mp ? B.rows.slice(0, max).map((r) => r.place) : B.rows.slice(0, max - 3).map((r) => r.place).concat([mp - 1, mp, mp + 1]);
@@ -721,6 +731,15 @@
     if (mp && !B.rows.some((r) => r.me)) h += '<div class="bb-me">' + T.youMark + ' · ' + T.place + ' ' + mp + ' ' + T.of + ' ' + B.me.of + '<span>' + AX.formatTime(B.me.time) + '</span></div>';
     if (!AX.Online.hasName()) h += '<p class="bb-msg hint">' + T.setNameHint + '</p>';
     return h + '</div>';
+  }
+  // no server (the game opened from disk): your own best time on each bike, from this browser
+  function localBoardHtml(track) {
+    const rows = AX.BIKE_ORDER.map((id) => ({ id, r: loadRec(track, id) })).filter((x) => x.r && x.r.t).sort((x, y) => x.r.t - y.r.t);
+    let h = '<div class="card"><div class="bb-head"><div><div class="k">' + T.localHead + '</div><h2>' + escH(AX.TRACKS[track].name) + '</h2></div></div>';
+    if (rows.length) h += '<table class="bigboard"><thead><tr><th class="c0"></th><th class="c1">' + T.cols[2] + '</th><th class="c4">' + T.cols[4] + '</th><th class="c5">' + T.cols[5] + '</th></tr></thead><tbody>' +
+      rows.map((x, i) => '<tr><td class="c0">' + (i + 1) + '</td><td class="c1">' + escH(AX.BIKES[x.id].name) + '</td><td class="c4">' + AX.formatTime(x.r.t) + '</td><td class="c5">' + (i ? '+' + (x.r.t - rows[0].r.t).toFixed(3) : '') + '</td></tr>').join('') + '</tbody></table>';
+    else h += '<p class="bb-msg">' + T.noTime + '</p>';
+    return h + '<p class="bb-msg hint">' + T.localNote + '</p></div>';
   }
   const BB_BIKES = () => ['all'].concat(AX.BIKE_ORDER);
   function stepBoardBike(d) { const L = BB_BIKES(), i = Math.max(0, L.indexOf(S.bbike || 'all')); S.bbike = L[(i + d + L.length) % L.length]; save(); sound.click(); loadBoard(); }
@@ -759,7 +778,7 @@
     }
     box.then = then; $('nameKick').textContent = welcome ? T.welcome : T.board; $('nameAsk').textContent = T.nameAsk; $('nameWhy').textContent = T.nameWhy;
     $('nameHint').textContent = welcome ? T.nameHint.split(' · ')[0] + ' · ' + T.nameLater : T.nameHint; $('nameIn').value = (AX.Online.me && AX.Online.me.name) || '';
-    box.classList.remove('hidden'); G.nameOpen = true; setTimeout(() => $('nameIn').focus(), 30);
+    box.classList.remove('hidden'); G.nameOpen = true; $('nameIn').focus(); setTimeout(() => $('nameIn').focus(), 30);
   }
   function closeName() { const box = $('nameBox'); if (box) box.classList.add('hidden'); G.nameOpen = false; if (G.state === 'menu') renderMenu(); }
   // a finished time trial to the leaderboard: the server rides the tape again; the result screen shows what came of it
@@ -809,7 +828,9 @@
   function toMenu() {
     tapeSave(false); G.boardGhost = null;
     G.state = 'menu'; show('pause', false); show('results', false); show('hud', false); show('menu', true); document.body.classList.remove('playing');
-    sound.setDuck(0.5); MS.scr = 'main'; LISTS.m.sel = S.mode === 'race' ? 1 : 0; menuPreview(); renderMenu();
+    sound.setDuck(0.5); MS.scr = G.booted ? 'hub' : 'title'; G.booted = true; LISTS.m.sel = 0;
+    for (const k in BOARD) if (k.startsWith(S.track + '|')) BOARD[k].t = 0;      // a new time may stand there now
+    menuPreview(); renderMenu();
   }
   function menuPreview() {
     buildWorld(S.track); clearBikes(); G.skid.clear(); G.smoke.clear(); G.sparks.clear();
@@ -845,14 +866,14 @@
       $('resTable').innerHTML = html;
     }
     LISTS.r.items = [{ label: T.again, run: restart }].concat(!race && G.lastTape && G.lastTape.snap ? [{ label: T.replay, run: startReplay }] : [],
-      !race && G.sub && G.sub.state === 'noname' ? [{ label: T.subBtn, run: () => askName(() => submitRun()) }] : [], [{ label: T.toMenu, run: toMenu }]);
+      !race && G.sub && G.sub.state === 'noname' ? [{ label: T.subBtn, run: () => askName(() => submitRun()) }] : [], [{ label: race ? T.toMenu : T.toBoard, run: toMenu }]);
     LISTS.r.sel = G.state === 'results' ? Math.min(LISTS.r.sel || 0, LISTS.r.items.length - 1) : 0; renderList(LISTS.r);
     renderSub();
     G.state = 'results'; show('results', true); show('lights', false); show('hud', false); sound.setDuck(0.45);
   }
 
   /* ------------------------------------------------------------------ menu UI: screens are short lists, driven by keys or mouse */
-  const MS = { scr: 'main' };
+  const MS = { scr: 'title' };
   const LISTS = { m: { el: 'mList', items: [], sel: 0 }, p: { el: 'pList', items: [], sel: 0 }, r: { el: 'rList', items: [], sel: 0 } };
   const keyList = (arr) => arr.map(([k, l]) => '<span>' + k.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('') + ' ' + l + '</span>').join('');
   function activeList() { return G.state === 'menu' ? LISTS.m : G.state === 'paused' ? LISTS.p : LISTS.r; }
@@ -862,6 +883,7 @@
     L.items.forEach((it, i) => {
       const b = document.createElement('div'); b.className = 'm-item' + (it.cls ? ' ' + it.cls : '') + (it.opts ? ' opt' : '') + (i === L.sel ? ' sel' : '');
       if (it.opts) b.innerHTML = '<span class="lab">' + it.label + '</span><span class="val"><i data-d="-1">‹</i><span>' + curOpt(it)[1] + '</span><i data-d="1">›</i></span>';
+      else if (it.html) b.innerHTML = it.html;
       else b.innerHTML = '<span class="lab">' + it.label + '</span>' + (it.sub ? '<span class="sub">' + it.sub + '</span>' : '');
       b.onmouseenter = () => { if (L.sel !== i) { L.sel = i; markSel(L); } };
       b.onclick = (e) => { sound.init(); L.sel = i; const d = e.target.dataset && e.target.dataset.d; if (it.opts) changeOpt(it, d ? +d : 1); else activate(it); };
@@ -878,7 +900,7 @@
   function activate(it) { sound.click(); it.run(); }
   function navKey(code) {
     const L = activeList(), n = L.items.length; if (!n) return false;
-    const board = L === LISTS.m && MS.scr === 'board', horiz = L === LISTS.r || board, it = L.items[L.sel];
+    const board = L === LISTS.m && MS.scr === 'hub', horiz = L === LISTS.r || board || (L === LISTS.m && MS.scr === 'tracks'), it = L.items[L.sel];
     if (board && (code === 'ArrowUp' || code === 'KeyW' || code === 'ArrowDown' || code === 'KeyS')) { stepBoardBike(code === 'ArrowUp' || code === 'KeyW' ? -1 : 1); return true; }
     const up = code === 'ArrowUp' || code === 'KeyW' || (horiz && (code === 'ArrowLeft' || code === 'KeyA'));
     const down = code === 'ArrowDown' || code === 'KeyS' || (horiz && (code === 'ArrowRight' || code === 'KeyD'));
@@ -886,35 +908,56 @@
     if (!horiz && it.opts && (code === 'ArrowLeft' || code === 'KeyA' || code === 'ArrowRight' || code === 'KeyD')) { changeOpt(it, code === 'ArrowLeft' || code === 'KeyA' ? -1 : 1); return true; }
     if (code === 'Enter' || code === 'Space') { if (it.opts) changeOpt(it, 1); else activate(it); return true; }
     if (code === 'Escape' || code === 'Backspace') {
-      if (G.state === 'menu') { if (MS.scr !== 'main') { sound.click(); goScr('main'); return true; } return false; }
+      if (G.state === 'menu') { const up = UP[MS.scr]; if (up) { sound.click(); goScr(up); return true; } return false; }
       if (G.state === 'paused') { togglePause(); return true; }
       if (G.state === 'results') { toMenu(); return true; }
     }
     return false;
   }
+  /* the menu: title -> tracks -> the track's hub (its leaderboard, the time trial, the races) -> bike / race setup.
+     Settings and controls hang off the title. Esc goes one step up. */
+  const UP = { tracks: 'title', hub: 'tracks', bike: 'hub', race: 'hub', settings: 'title', controls: 'title' };
   function goScr(s) {
     const from = MS.scr; MS.scr = s;
-    LISTS.m.sel = s === 'main' ? Math.max(0, ['setup', '', 'board', 'settings', 'controls'].indexOf(from === 'setup' ? (S.mode === 'race' ? '' : 'setup') : from)) : 0;
-    if (s === 'main' && from === 'setup' && S.mode === 'race') LISTS.m.sel = 1;
+    const want = s === 'tracks' ? 'tr_' + S.track : s === 'title' ? (from === 'tracks' ? 'play' : from) : s === 'hub' ? (from === 'bike' || from === 'race' ? from : 'tt') : null;
+    LISTS.m.sel = Math.max(0, menuItems().findIndex((it) => it.id === want));
     renderMenu();
   }
+  function chooseTrack(id) {
+    if (id === S.track) { goScr('hub'); return; }
+    S.track = id; save(); loading(true, () => { menuPreview(); loading(false); goScr('hub'); });
+  }
+  // a track's card on the track screen: its line, its numbers, who is fastest, where you stand
+  function trackCard(id) {
+    const d = AX.TRACKS[id], tr = thumbTrack(id), B = boardOf(id, 'all').j, rec = AX.BIKE_ORDER.map((b) => loadRec(id, b)).filter((r) => r && r.t).sort((x, y) => x.t - y.t)[0];
+    const climb = tr.open ? Math.round(tr.py[tr.finishIdx] - tr.py[tr.startIdx]) : 0, len = tr.open ? (tr.finishS - (tr.startS || 0)) : tr.length;
+    const top = B && B.rows[0], me = B && B.me;
+    return '<canvas data-track="' + id + '" width="240" height="240"></canvas><h3>' + escH(d.name) + '</h3><p>' + escH(d.sub[S.lang]) + '</p>' +
+      '<div class="facts"><span>' + T.length + '</span><b>' + (len / 1000).toFixed(1) + ' km</b>' + (tr.open ? '<span>' + T.climb + '</span><b>+' + climb + ' m</b>' : '') + '</div>' +
+      '<div class="rec"><span class="k">' + (top ? '#1 · ' + escH(top.name) : B ? T.noTime : T.yourBest) + '</span><span class="t">' + (top ? AX.formatTime(top.time) : !B && rec ? AX.formatTime(rec.t) : '–') + '</span></div>' +
+      (me ? '<div class="rec me"><span class="k">' + T.youMark + ' · ' + T.place + ' ' + me.place + ' ' + T.of + ' ' + me.of + '</span><span class="t">' + AX.formatTime(me.time) + '</span></div>' : '');
+  }
   function menuItems() {
-    const back = { label: T.back, cls: 'small', run: () => goScr('main') };
-    if (MS.scr === 'main') return [
-      { label: T.modeTT, sub: T.subTT, note: T.noteTT, run: () => { S.mode = 'tt'; save(); goScr('setup'); } },
-      { label: T.modeRace, sub: T.subRace, note: T.noteRace, run: () => { S.mode = 'race'; save(); goScr('setup'); } },
-      { label: T.board, sub: AX.TRACKS[S.track].name, note: T.boardNote, run: () => { goScr('board'); loadBoard(); } },
-      { label: T.settings, cls: 'small', note: T.noteSettings, run: () => goScr('settings') },
-      { label: T.controls, cls: 'small', note: T.noteControls, run: () => goScr('controls') }];
-    if (MS.scr === 'board') {
-      const B = boardOf(S.track, S.bbike || 'all').j || {}, top = B.rows && B.rows[0], O = AX.Online;
-      const ahead = B.me && B.me.place > 1 && B.rows ? B.rows.find((r) => r.place === B.me.place - 1) : null;
-      const it = [{ label: O.hasName() ? T.nameL + ': ' + O.me.name : T.nameSet, note: T.nameAsk, run: () => askName(() => loadBoard()) }];
-      if (top && !(B.me && B.me.place === 1)) it.splice(0, 0, { label: T.raceRec, note: T.raceRecNote + ' (' + top.name + ', ' + AX.formatTime(top.time) + ')', run: () => raceGhost(top) });
-      if (ahead && ahead !== top) it.splice(it.length - 1, 0, { label: T.raceNext.replace('%n', ahead.place), note: T.raceNextNote + ' (' + ahead.name + ', ' + AX.formatTime(ahead.time) + ')', run: () => raceGhost(ahead) });
-      it.push({ label: T.back, run: () => goScr('main') }); return it;
+    const O = AX.Online, scr = MS.scr;
+    if (scr === 'title') {
+      const it = [{ id: 'play', label: T.play, sub: T.playSub, note: T.playNote, run: () => goScr('tracks') }];
+      if (O.up) it.push({ id: 'name', label: O.hasName() ? T.nameL + ': ' + O.me.name : T.nameSet, cls: 'small', note: T.nameAsk, run: () => askName(() => { for (const k in BOARD) BOARD[k].t = 0; renderMenu(); }) });
+      it.push({ id: 'settings', label: T.settings, cls: 'small', note: T.noteSettings, run: () => goScr('settings') },
+        { id: 'controls', label: T.controls, cls: 'small', note: T.noteControls, run: () => goScr('controls') });
+      return it;
     }
-    if (MS.scr === 'setup') {
+    if (scr === 'tracks') return MENU_TRACKS.map((id) => ({ id: 'tr_' + id, cls: 'card-item', html: trackCard(id), run: () => chooseTrack(id) }));
+    if (scr === 'hub') {
+      const B = boardOf(S.track, S.bbike || 'all').j || {}, top = B.rows && B.rows[0];
+      const ahead = B.me && B.me.place > 1 && B.rows ? B.rows.find((r) => r.place === B.me.place - 1) : null;
+      const it = [{ id: 'tt', label: T.modeTT, note: T.ttNote, run: () => { S.mode = 'tt'; save(); G.boardGhost = null; startFromMenu(); } }];
+      if (top && !(B.me && B.me.place === 1)) it.push({ id: 'rec', label: T.raceRec, note: T.raceRecNote + ' (' + top.name + ', ' + AX.formatTime(top.time) + ')', run: () => raceGhost(top) });
+      if (ahead && ahead !== top) it.push({ id: 'next', label: T.raceNext.replace('%n', ahead.place), note: T.raceNextNote + ' (' + ahead.name + ', ' + AX.formatTime(ahead.time) + ')', run: () => raceGhost(ahead) });
+      it.push({ id: 'race', label: T.modeRace, note: T.raceNote2, run: () => { S.mode = 'race'; save(); goScr('race'); } },
+        { id: 'bike', label: T.bikeBtn + ' · ' + AX.BIKES[S.bike].name, cls: 'bike-btn', note: T.bikeNote, run: () => goScr('bike') });
+      return it;
+    }
+    if (scr === 'bike' || scr === 'race') {
       const it = [
         { k: 'bike', label: T.chooseBike, opts: AX.BIKE_ORDER.map((id) => [id, AX.BIKES[id].name]), note: () => AX.BIKES[S.bike].blurb[S.lang], after: menuPreview },
         { k: 'assist', label: T.assists, opts: [['easy', T.a0], ['sport', T.a1], ['pro', T.a2]], note: () => T[{ easy: 'noteEasy', sport: 'noteSport', pro: 'notePro' }[S.assist]] + ' ' + T.eSet, after: () => { Object.assign(S, AX.ELEC_PRESET[S.assist]); save(); } },
@@ -923,11 +966,12 @@
         { k: 'wc', label: T.eWC, cls: 'sub', opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']], note: () => T.eNote.wc },
         { k: 'eb', label: T.eEB, cls: 'sub', opts: [[1, T.eStrong], [2, T.eMid], [3, T.eWeak]], note: () => T.eNote.eb },
         { k: 'cam', label: T.camera, opts: [['chase', T.c0], ['pov', T.c1], ['chest', T.c3], ['tv', T.c2]], note: () => T.camNote[S.cam] }];
-      if (S.mode === 'race') it.push({ k: 'opp', label: T.opponents, opts: [[3, '3'], [5, '5'], [7, '7'], [9, '9']], note: T.oppNote }, { k: 'diff', label: T.difficulty, opts: [[0, T.d0], [1, T.d1], [2, T.d2], [3, T.d3]], note: T.diffNote });
-      it.push({ label: T.start, cls: 'act-go', note: T.noteStart, run: startFromMenu }, back);
+      if (scr === 'race') it.push({ k: 'opp', label: T.opponents, opts: [[3, '3'], [5, '5'], [7, '7'], [9, '9']], note: T.oppNote }, { k: 'diff', label: T.difficulty, opts: [[0, T.d0], [1, T.d1], [2, T.d2], [3, T.d3]], note: T.diffNote },
+        { label: T.start, cls: 'act-go', note: T.noteStart, run: () => { S.mode = 'race'; save(); startFromMenu(); } }, { label: T.back, cls: 'small', run: () => goScr('hub') });
+      else it.push({ label: T.done, cls: 'act-go', note: T.bikeNote, run: () => goScr('hub') });
       return it;
     }
-    if (MS.scr === 'settings') return [
+    if (scr === 'settings') return [
       { k: 'quality', label: T.quality, opts: [['low', T.q0], ['medium', T.q1], ['high', T.q2]], note: () => T.qNote[S.quality], after: () => loading(true, () => { resize(); menuPreview(); loading(false); }) },
       { k: 'look', label: T.lookL, opts: [['on', T.lookOn], ['off', T.lookOff]], note: () => (S.look === 'on' ? T.lookNoteOn : T.lookNoteOff), after: () => loading(true, () => { menuPreview(); loading(false); }) },
       { k: 'sky', label: T.skyL, opts: [['violet', T.sky0], ['blue', T.sky1]], note: () => (S.sky === 'blue' ? T.skyNote1 : T.skyNote0), after: () => loading(true, () => { menuPreview(); loading(false); }) },
@@ -935,8 +979,8 @@
       { k: 'rec', label: S.lang === 'de' ? 'AUFZEICHNUNG' : 'RECORD RUNS', opts: [['off', T.off], ['on', T.on]], note: () => (S.lang === 'de' ? 'Speichert jeden Lauf als Datei (Eingaben und Fahrwerte). Die Dateien gehören in den Ordner aufnahmen/.' : 'Saves every run as a file (inputs and ride data). Put the files into the aufnahmen/ folder.') },
       { k: 'vol', label: T.volume, opts: Array.from({ length: 11 }, (_, i) => [i / 10, i * 10 + ' %']), note: T.volNote, after: () => { sound.init(); sound.setVolume(S.vol); } },
       { k: 'lang', label: S.lang === 'de' ? 'SPRACHE' : 'LANGUAGE', opts: [['de', 'DEUTSCH'], ['en', 'ENGLISH']], note: T.langNote },
-      back];
-    return [back];
+      { label: T.back, cls: 'small', run: () => goScr('title') }];
+    return [{ label: T.back, cls: 'small', run: () => goScr('title') }];
   }
   function applyLang() {
     T = STR[S.lang] || STR.de; document.documentElement.lang = S.lang;
@@ -945,14 +989,22 @@
   function renderMenu() {
     applyLang(); const L = LISTS.m;
     L.items = menuItems(); L.sel = clamp(L.sel, 0, L.items.length - 1);
-    $('mHead').textContent = { main: T.mainHead, setup: S.mode === 'race' ? T.modeRace : T.modeTT, settings: T.settings, controls: T.controls, board: T.board }[MS.scr];
-    renderList(L); $('mKeys').innerHTML = keyList(T.nav); renderSide();
+    $('mHead').textContent = MS.scr === 'title' ? (AX.Online.hasName() ? T.riderL + ' · ' + AX.Online.me.name : '') : { tracks: T.tracksHead, bike: T.chooseBike, race: T.modeRace, settings: T.settings, controls: T.controls, hub: T.board }[MS.scr] || '';
+    for (const m of ['title', 'tracks']) $('menu').classList.toggle(m + '-mode', MS.scr === m);
+    $('brandSub').textContent = MS.scr === 'title' ? T.tagline : AX.TRACKS[S.track].name;
+    renderList(L); $('mKeys').innerHTML = keyList(MS.scr === 'title' ? T.nav.filter((k) => k[0] !== '← →' && k[0] !== 'Esc') : T.nav); renderSide();
   }
   function renderSide() {
     const scr = MS.scr, bi = $('bikeInfo'), ti = $('trackInfo'), ctl = $('mControls');
-    show('mSide', scr === 'main' || scr === 'setup'); show('mControls', scr === 'controls'); show('mBoard', scr === 'board'); show('bbKeys', scr === 'board'); $('menu').classList.toggle('board-mode', scr === 'board');
-    if (scr === 'board') $('bbKeys').innerHTML = T.bbKeys.map(([k, d]) => '<span>' + k.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('') + ' ' + d + '</span>').join('');
-    if (scr === 'board') { for (let mx = 15; ; mx--) {      // as many places as fit on the screen
+    show('mSide', scr === 'bike' || scr === 'race'); show('mControls', scr === 'controls'); show('mBoard', scr === 'hub'); show('bbKeys', scr === 'hub' || scr === 'tracks'); $('menu').classList.toggle('board-mode', scr === 'hub');
+    if (scr === 'tracks') {
+      $('bbKeys').innerHTML = T.trKeys.map(([k, d]) => '<span>' + k.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('') + ' ' + d + '</span>').join('');
+      $('mList').querySelectorAll('canvas[data-track]').forEach((cv) => { const tr = thumbTrack(cv.dataset.track), c = cv.getContext('2d'); trackPath(c, tr, 240, 16, 8, 'rgba(0,0,0,0.25)'); trackPath(c, tr, 240, 16, 3, 'rgba(243,239,230,0.92)'); });
+      return;
+    }
+    if (scr === 'title' || scr === 'settings') return;
+    if (scr === 'hub') $('bbKeys').innerHTML = T.bbKeys.map(([k, d]) => '<span>' + k.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('') + ' ' + d + '</span>').join('');
+    if (scr === 'hub') { for (let mx = 15; ; mx--) {      // as many places as fit on the screen
         $('mBoard').innerHTML = bigBoardHtml(S.track, S.bbike || 'all', mx); const c = $('mBoard').firstChild;
         if (mx <= 5 || !c || c.scrollHeight <= c.clientHeight + 1) break;
       } return; }
@@ -961,16 +1013,16 @@
       ctl.innerHTML = grp(T.ctlRide, T.ctl) + grp(T.ctlBody, T.ctlB).replace('class="grp"', 'class="grp one"') + grp(T.ctlMore, T.ctlM) + '<div class="grp"><div class="rows"><div class="tip">' + T.ctlTip + '</div></div></div>';
       return;
     }
-    if (scr === 'setup') {
+    if (scr === 'bike' || scr === 'race') {
       const s = AX.BIKES[S.bike], st = s.stats;
       bi.innerHTML = '<div class="k">' + T.chooseBike + '</div><h3>' + s.name + '</h3><p>' + s.cls + ' · ' + s.engineLabel + ' · ' + s.power + ' kW</p><div class="stats">' +
         [['speed', st.speed], ['accel', st.accel], ['torque', st.torque], ['agility', st.agility], ['lean', st.lean], ['brake', st.brake]].filter((q) => q[1] != null).map((q) => '<span>' + T[q[0]] + '</span><b style="--v:' + Math.round(q[1] * 100) + '%"></b>').join('') + '</div>';
-    } else bi.innerHTML = scr === 'main' ? boardHtml(S.track, 'all', 8, true) : '';
+    } else bi.innerHTML = '';
     const d = AX.TRACKS[S.track], tr = thumbTrack(S.track), rec = loadRec(S.track, S.bike), rt = rec && rec.t;
     const climb = tr.open ? Math.round(tr.py[tr.finishIdx] - tr.py[tr.startIdx]) : 0, len = tr.open ? (tr.finishS - (tr.startS || 0)) : tr.length;
     ti.innerHTML = '<div class="k">' + T.chooseTrack + '</div><h3>' + d.name + '</h3><p>' + d.sub[S.lang] + '</p>' +
       '<div class="tmap"><canvas width="192" height="192"></canvas><div class="facts"><span>' + T.length + '</span><b>' + (len / 1000).toFixed(1) + ' km</b><span>' + T.hairpins + '</span><b>10</b><span>' + T.climb + '</span><b>+' + climb + ' m</b></div></div>' +
-      '<div class="rec"><span class="k">' + T.yourBest + '</span><span class="t">' + (rt ? AX.formatTime(rt) : '–') + '</span></div>' + (scr === 'setup' && S.mode !== 'race' ? topLine(S.track, S.bike) : '') +
+      '<div class="rec"><span class="k">' + T.yourBest + '</span><span class="t">' + (rt ? AX.formatTime(rt) : '–') + '</span></div>' + (scr === 'bike' ? topLine(S.track, S.bike) : '') +
       '<div class="medal-row">' + medalTimes(S.bike).map(([c, , mt]) => '<span class="' + c + (rt && rt <= mt ? ' got' : '') + '">' + AX.formatTime(mt) + '</span>').join('') + '</div>';
     const c = ti.querySelector('canvas').getContext('2d'); trackPath(c, tr, 192, 14, 7, 'rgba(0,0,0,0.25)'); trackPath(c, tr, 192, 14, 2.5, 'rgba(243,239,230,0.92)');
   }
@@ -1101,9 +1153,9 @@
     initUI(); applyLang(); resize(); $('loadText').textContent = T.loading; show('loading', true);
     setTimeout(async () => {
       try { await AX.Assets.loadAll((f) => { $('loadText').textContent = T.loading + ' ' + Math.round(f * 100) + '%'; }); } catch (e) { console.warn('assets', e); }
-      toMenu(); show('loading', false); requestAnimationFrame(frame); setTimeout(welcomeName, 700);
+      toMenu(); show('loading', false); requestAnimationFrame(frame); setTimeout(welcomeName, 700); AX.Online.check().then(() => { if (G.state === 'menu') renderMenu(); });
     }, 40);
   }
-  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu }; G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
+  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu }; G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
   boot();
 })();

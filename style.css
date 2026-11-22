@@ -267,3 +267,44 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .bb-keys span { display: inline-flex; align-items: center; gap: 6px; }
 .bb-keys kbd { height: 19px; min-width: 19px; font-size: 10px; }
 @media (max-width: 1000px) { table.bigboard .c3 { display: none; } #menu.board-mode .m-list { gap: 24px; } }
+
+/* title: the name of the game in the middle, the way in below it */
+#menu.title-mode .m-col { position: absolute; inset: 0; width: auto; align-items: center; justify-content: center; text-align: center; }
+#menu.title-mode .brand { margin-bottom: 3vh; display: flex; flex-direction: column; align-items: center; }
+#menu.title-mode .brand-mark { font-size: clamp(64px, 14vh, 156px); margin-right: -0.42em; }
+#menu.title-mode .brand-sub { margin-top: 2vh; font-size: clamp(11px, 1.5vh, 15px); }
+#menu.title-mode .brand-sub::after { content: ""; width: 28px; height: 1px; background: var(--accent); }
+#menu.title-mode .m-head { margin: 0 0 4vh; color: var(--accent); min-height: 14px; }
+#menu.title-mode .m-list { align-items: center; }
+#menu.title-mode .m-item { justify-content: center; gap: 0; flex-direction: column; align-items: center; padding-right: 22px; }
+#menu.title-mode .m-item:not(.small) { font-size: clamp(26px, 4vh, 40px); letter-spacing: 0.3em; }
+#menu.title-mode .m-item .sub { margin-top: 6px; }
+#menu.title-mode .m-item.sel { transform: none; }
+#menu.title-mode .m-note { min-height: 0; margin-top: 3vh; max-width: 520px; }
+#menu.title-mode .m-keys { position: absolute; left: 0; right: 0; bottom: 4vh; justify-content: center; }
+
+/* tracks: one card per track, side by side in the middle */
+#menu.tracks-mode .m-col { position: absolute; inset: 0; width: auto; align-items: center; justify-content: center; }
+#menu.tracks-mode .brand, #menu.tracks-mode .m-note, #menu.tracks-mode .m-keys { display: none; }
+#menu.tracks-mode .m-head { font-size: clamp(12px, 1.6vh, 16px); margin-bottom: 4vh; color: var(--accent); }
+#menu.tracks-mode .m-list { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 28px; max-width: 92vw; }
+.m-item.card-item { display: block; width: clamp(260px, 26vw, 380px); padding: clamp(18px, 2.6vh, 30px) clamp(18px, 1.8vw, 28px); border-radius: 6px; background: rgba(20, 21, 24, 0.5);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(243, 239, 230, 0.1); border-top-color: var(--rule); color: var(--paper); font-size: 14px; letter-spacing: 0.04em; transition: border-color 0.15s, background 0.15s, transform 0.15s; }
+.m-item.card-item::before { display: none; }
+.m-item.card-item.sel { transform: translateY(-4px); border-color: var(--accent); background: rgba(20, 21, 24, 0.62); }
+.card-item canvas { display: block; width: 100%; max-width: 220px; aspect-ratio: 1; height: auto; margin: 0 auto 1.6vh; }
+.card-item h3 { font-size: clamp(20px, 2.8vh, 30px); font-weight: 400; letter-spacing: 0.16em; }
+.card-item p { margin-top: 4px; font-size: 13px; color: var(--paper-dim); }
+.card-item .facts { margin-top: 12px; display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 13px; color: var(--paper-dim); }
+.card-item .facts b { color: var(--paper); font-weight: 500; }
+.card-item .rec { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(243, 239, 230, 0.12); display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.card-item .rec .k { font-size: 11px; font-weight: 600; letter-spacing: 0.22em; color: var(--paper-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-item .rec .t { font-size: 20px; font-variant-numeric: tabular-nums; }
+.card-item .rec.me .k, .card-item .rec.me .t { color: var(--accent); }
+
+/* the hub's actions: they wrap on narrow screens; the bike stands out a little */
+#menu.board-mode .m-list { flex-wrap: wrap; row-gap: 4px; padding: 0 4vw; }
+#menu.board-mode .m-item.bike-btn { color: var(--paper-dim); }
+#menu.board-mode .m-item.bike-btn.sel { color: var(--paper); }
+#menu.title-mode::before, #menu.tracks-mode::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 70% 70% at 50% 48%, rgba(12, 13, 16, 0.78), rgba(12, 13, 16, 0.5) 75%, rgba(12, 13, 16, 0.35)); }
