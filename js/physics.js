@@ -20,9 +20,9 @@
   const SLIDE_LEAN_RATE = 40;           // ... plus this many degrees per second while the steering key is held into the slide
   const SLIDE_LEAN_MAX = [58, 38];      // ... up to this many degrees at 54 km/h and below / at 150 km/h and up (never past what the tyres carry)
   const SLIDE_SOFT = 0.15, SLIDE_SOFT_OFF = 0.06;   // how long the push that steps the rear out takes to build up / to ease off on the throttle [s] (the AI: at once)
-  const WOB = [0.022, 0.022];            // the rear's swing [rad]: at the grip limit on the throttle / light under hard braking
-  const WOB_HZ = 3, WOB_DAMP = 0.3;     // ... its frequency and damping
-  const WOB_STAMP = 0.6;                // the kick of a hard downshift on the brakes [rad/s]
+  const WOB = [0.035, 0.025];            // the rear's swing [rad]: at the grip limit on the throttle / light under hard braking
+  const WOB_HZ = 0.8, WOB_DAMP = 0.3;   // ... its frequency (left ... right ... left, one swing a second or so) and damping
+  const WOB_STAMP = 0.02;               // the kick of a hard downshift on the brakes: about this swing [rad]
   const HEAD_SHAKE_LEAN = 70;           // how hard a shaking front (wheelie landing) rocks the lean
   const MARK_COAST = 0.17;             // off the throttle and the brakes the rear leaves a line only past this slide angle [rad] (on them: 0.07)
   const SLIDE_UP_THR = 0.2;             // how far a throttle slide stands the bike up (keys, no traction control; otherwise, and for the AI: 0.42)
@@ -418,17 +418,17 @@
       if (as.saMax && Math.abs(this.slipAngle) > as.saMax * 0.8) omega -= Math.sign(this.slipAngle) * (Math.abs(this.slipAngle) - as.saMax * 0.8) * 22;
 
       // ---- the rear's own life (player only, not the AI): at the grip limit on the throttle it smears and rocks, and when it goes
-      //      light under hard braking it wanders - a small, damped swing of the heading (1-3 degrees, about 3 Hz) driven by an
+      //      light under hard braking it wanders - a small, slow, damped swing of the heading (1-3 degrees, under 1 Hz) driven by an
       //      irregular but fixed pattern, so replays and ghosts stay exact. It never throws the rider off by itself.
       //      Changing down hard on the brakes kicks it once (the rear hops: stamping), and a power wheelie landing at speed shakes the bars.
       if (as.id !== 'ai') {
         this.wobT += dt;
-        const nz = Math.sin(this.wobT * 17.9) + 0.6 * Math.sin(this.wobT * 29.3 + 1.3) + 0.45 * Math.sin(this.wobT * 8.1 + 2.1);
+        const nz = Math.sin(this.wobT * WOB_HZ * 6.0) + 0.5 * Math.sin(this.wobT * WOB_HZ * 3.7 + 1.3) + 0.35 * Math.sin(this.wobT * WOB_HZ * 8.9 + 2.1);   // slow, around the swing's own beat
         const atLimit = this.throttle > 0.4 && !rearUp ? smoothstep(0.98, 1.3, uRear) * smoothstep(0.4, 0.8, this.throttle) * spare * calm : 0;
         const light = this.throttle < 0.2 && !rearUp && vf > 6 ? smoothstep(0.55, 0.95, aBrkF / Gr) * smoothstep(8, 16, vf) : 0;
         const amp = WOB[0] * atLimit + WOB[1] * light * (1 + 0.5 * clamp(engBrake / 2, 0, 1));
         if (f.shift === -1 && this.throttle < 0.15 && aBrkF > 0.3 * Gr && vf > 10 && !rearUp) {
-          this.stempSign = -(this.stempSign || 1); this.wobV += this.stempSign * WOB_STAMP * smoothstep(10, 30, vf); this.stempT = 0.18;
+          this.stempSign = -(this.stempSign || 1); this.wobV += this.stempSign * WOB_STAMP * WOB_HZ * 2 * Math.PI * smoothstep(10, 30, vf); this.stempT = 0.18;
         }
         const w = WOB_HZ * 2 * Math.PI;
         this.wobV += (w * w * (amp * nz * 0.5 - this.wob) - 2 * WOB_DAMP * w * this.wobV) * dt;
