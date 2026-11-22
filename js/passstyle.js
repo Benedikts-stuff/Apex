@@ -580,7 +580,7 @@ ${DIRT_COL}` : `
     const gx1 = gx0 + (gnx - 1) * GSTEP, gz1 = gz0 + (gnz - 1) * GSTEP;
     const NAT = new Float32Array(NV), CARVE = new Uint8Array(NV);
     for (let j = 0; j < gnz; j++) for (let i = 0; i < gnx; i++) { const v = j * gnx + i; NAT[v] = natAt(gx0 + i * GSTEP, gz0 + j * GSTEP); CARVE[v] = carved ? 1 : 0; }
-    const SW = new Float64Array(NV), SF = new Float64Array(NV), BD = new Float32Array(NV).fill(1e9), GE = new Float32Array(NV).fill(99), GW = new Uint8Array(NV), GV = new Float32Array(NV).fill(-9), GR = new Float32Array(NV).fill(99);
+    const SW = new Float64Array(NV), SF = new Float64Array(NV), BD = new Float32Array(NV).fill(1e9), GE = new Float32Array(NV).fill(99), GW = new Uint8Array(NV), GV = new Float32Array(NV).fill(-9), GR = new Float32Array(NV).fill(99), GIN = new Float32Array(NV).fill(99);
     const R = 22, sIdx = t.stream ? t.stream.idx : -999;
     // circuit gravel traps as drawn: the physics band, but drawn in toward the barrier over the first and last 14 m of each trap
     const bands = (t) => { const N = t.n, GA = [new Float32Array(N), new Float32Array(N)], GB = [new Float32Array(N), new Float32Array(N)];
@@ -609,11 +609,14 @@ ${DIRT_COL}` : `
         else if (wall) F = e < bar + 3 ? y - 0.12 : lerp(y + t.wallH[s][i] + 0.06, nat, smoothstep(bar + 3, bar + 14, e));
         else F = lerp(y - 0.1, nat, smoothstep(bar + 0.5, bar + 14, e));
         const q = 1 / (d + 0.5), q2 = q * q, w = q2 * q2 * q2; SW[v] += w; SF[v] += w * F;
+        if (!X && Math.abs(dx * t.tx[i] + dz * t.tz[i]) < 1.5 && e - bar < GIN[v]) GIN[v] = e - bar;      // beside this sample of the ridden circuit: how far past its barrier
         if (d < BD[v]) { BD[v] = d; GE[v] = e - bar; GW[v] = wall ? 1 : 0; if (LOOP) { const g0 = GA[s][i]; GV[v] = g0 > 0 ? Math.min(e - g0, GB[s][i] + 0.6 - e) : -9; GR[v] = e - (hw + KW + 0.6); } }
       }
     }
     };
     for (const tt of TRKS) corridor(tt, tt !== t);
+    // inside the ridden circuit's barriers is inside, even where the partner's centre line is nearer: no trees, rocks or fences there
+    for (let v = 0; v < NV; v++) if (GIN[v] < GE[v]) GE[v] = GIN[v];
     const GH = new Float32Array(NV); for (let v = 0; v < NV; v++) GH[v] = SW[v] > 0 ? SF[v] / SW[v] : NAT[v];
     // every query interpolates exactly like the mesh triangles: what is placed with surf() sits on what you see
     const surfE = { y: 0, e: 0, w: 0 };

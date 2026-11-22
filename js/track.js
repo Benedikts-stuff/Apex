@@ -96,6 +96,8 @@
     id: 'waldmoto', name: 'WALDRING MOTARD', sub: { de: 'Motard-Runde · 1,6 km · Schotter und Sprung', en: 'Motard loop · 1.6 km · dirt and a jump' },
     width: 11, theme: 'forest', seed: 62, styled: true, pair: 'waldring', heightsFrom: 'waldring',
     dirt: [366, 448], jump: [390, 7, 7, 9, 0.85],
+    runoff: 15,      // a tight supermoto course: the barriers at most 15 m out from the centre line wherever it does not run on the Waldring's road
+
     rough: { base: 0.004, baseLam: [14, 31] },
     build: () => {
       const P = AX.TRACKS.waldring.build(), n = P.length, ib = 30, ir = 621;
@@ -546,6 +548,16 @@
         const onStraight = (i > this.pitFrom || i < this.pitTo) && kmax30[i] < 1 / 400;
         if (onStraight) { want[1][i] = Math.min(want[1][i], w + 4.2); want[0][i] = Math.min(want[0][i], w + 5.5); }
       }
+      // def.runoff: the barriers no further out than this - except on road shared with another circuit (this.shared), which keeps
+      // that circuit's barriers; from there the limit closes in at 0.6 m per metre, so the barrier line has no step
+      const CAP = new Float32Array(N).fill(1e9);
+      if (this.def.runoff) {
+        const sh = this.shared, D = new Float32Array(N).fill(1e9);
+        for (let i = 0; i < N; i++) if (!sh || !sh[i]) D[i] = 0;
+        for (let r = 0; r < 2; r++) for (let i = 0; i < 2 * N; i++) { const a = wr(i, N), b = wr(i - 1, N); D[a] = Math.min(D[a], D[b] + this.ds); }
+        for (let r = 0; r < 2; r++) for (let i = 2 * N; i >= 0; i--) { const a = wr(i, N), b = wr(i + 1, N); D[a] = Math.min(D[a], D[b] + this.ds); }
+        for (let i = 0; i < N; i++) CAP[i] = this.def.runoff + 0.6 * D[i];
+      }
       for (let s = 0; s < 2; s++) {
         let b = smoothLoop(want[s], 14, 2);
         // do not fold over on the inside of tight corners
@@ -566,12 +578,12 @@
           cl[i] = Math.max(off, w + 1.8);
         }
         const sm = smoothLoop(minLoop(cl, 5), 8, 2);
-        for (let i = 0; i < N; i++) this.bar[s][i] = Math.min(sm[i], cl[i] + 0.6);
+        for (let i = 0; i < N; i++) this.bar[s][i] = Math.min(sm[i], cl[i] + 0.6, CAP[i]);
         // gravel traps where there is room on the outside of a corner
         const os = smoothLoop(outsideness[s], 10, 1);
         for (let i = 0; i < N; i++) {
           const room = this.bar[s][i] - (w + kw + 2.4);
-          if (os[i] > 0.22 && room > 6.5) { this.g0[s][i] = w + kw + 2.4; this.g1[s][i] = this.bar[s][i] - 1.2; this.barType[s][i] = 1; }
+          if (os[i] > 0.22 && room > (this.def.runoff ? 4 : 6.5)) { this.g0[s][i] = w + kw + 2.4; this.g1[s][i] = this.bar[s][i] - 1.2; this.barType[s][i] = 1; }
           else { this.g0[s][i] = 0; this.g1[s][i] = 0; this.barType[s][i] = 0; }
           const onStraight = (i > this.pitFrom || i < this.pitTo) && kmax30[i] < 1 / 400;
           if (onStraight) this.barType[s][i] = 2;
