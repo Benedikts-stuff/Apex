@@ -19,6 +19,7 @@
   const SLIDE_LEAN = 2.0;               // lean that goes with a slide on the brakes: this many times its angle, at least
   const SLIDE_LEAN_RATE = 40;           // ... plus this many degrees per second while the steering key is held into the slide
   const SLIDE_LEAN_MAX = [58, 38];      // ... up to this many degrees at 54 km/h and below / at 150 km/h and up (never past what the tyres carry)
+  const SLIDE_SOFT = 0.15, SLIDE_SOFT_OFF = 0.06;   // how long the push that steps the rear out takes to build up / to ease off on the throttle [s] (the AI: at once)
   const MARK_COAST = 0.17;             // off the throttle and the brakes the rear leaves a line only past this slide angle [rad] (on them: 0.07)
   const SLIDE_UP_THR = 0.2;             // how far a throttle slide stands the bike up (keys, no traction control; otherwise, and for the AI: 0.42)
   const THR_LEAN = 1.2;                 // deep in a corner full throttle pushes the rear out this much further (keys, no traction control)
@@ -76,7 +77,7 @@
       this.sPrev = this.idx * this.track.ds + this.track.along(this.idx, x, z);
       this.prog = 0; this.lap = 0; this.lapStartT = 0; this.time = 0; this.lastLap = 0; this.bestLap = 0;
       this.crashed = false; this.crashT = 0; this.crashType = ''; this.ghostT = 0;
-      this.wheelieT = 0; this.wheelieAir = 0; this.wheelieKey = false; this.aFull = 0; this.latFrac = 0; this.Gr = 15; this.slope = 0; this.hang = 0; this.fb = 0; this.hangIn = 0; this.mark = 0; this.offT = 0; this.thrHist = 0; this.tuckT = 0; this.brkLean0 = 0; this.overT = 0; this.overWarn = 0; this.slideLean = 0;
+      this.wheelieT = 0; this.wheelieAir = 0; this.wheelieKey = false; this.aFull = 0; this.latFrac = 0; this.Gr = 15; this.slope = 0; this.hang = 0; this.fb = 0; this.hangIn = 0; this.mark = 0; this.offT = 0; this.thrHist = 0; this.tuckT = 0; this.brkLean0 = 0; this.overT = 0; this.overWarn = 0; this.slideLean = 0; this.soA = 0; this.soB = 0; this.soC = 0; this.soD = 0;
       this.finished = false; this.finishTime = 0;
       this.rd = { x, z, vx: 0, vz: 0, rot: 0, rotV: 0, h: 0, vh: 0 };
       this._clearFx();
@@ -362,7 +363,7 @@
       const spare = smoothstep(THR_SPARE[0], THR_SPARE[1], this.aFull / Gr), calm = 1 - THR_CALM * smoothstep(28, 44, vf);
       const thrK = kbThr ? lerp(0.25, 1, spare) * calm : 1;
       const deepThr = kbThr ? THR_LEAN * smoothstep(0.4, 0.85, latFrac) * smoothstep(0.5, 1, this.throttle) * spare * calm : 0;
-      const soT = 2.2 * Math.max(0, Math.min(uRear, 1.9) - 1) * (this.throttle > 0.2 ? 1 : 0) * (1 + deepThr) * thrK;
+      const soT = 2.2 * Math.max(0, Math.min(uRear, 1.9) - 1) * (as.id === 'ai' ? (this.throttle > 0.2 ? 1 : 0) : smoothstep(0.12, 0.35, this.throttle)) * (1 + deepThr) * thrK;
       let stepOut = soT;
       if (aBrk > 0.4) {
         const soB = 0.55 * bi.k * (as.brakeSlide || 1) * (aBrkLight / spec.brake) * latFrac * (1 + 0.35 * fwd) * (1 - 0.5 * back) * (rearUp ? 1.2 : 1 + 0.2 * heldDown) + this.rearLock * (1.2 + 1.6 * latFrac) * bi.lock * (rearUp ? 0 : 1);
@@ -392,12 +393,21 @@
       // stops (throttle rolled off, brake released) the slide closes up mostly by the tyres swinging the direction of
       // travel round to where the bike points: the rotation gained in the slide is kept and the bike comes out tighter.
       const yawShare = lerp(0.4, 1, smoothstep(0.05, 0.4, stepOut * as.slide));
+      // The push that steps the rear out builds up smoothly (two lags in a row: it starts gently, speeds up and settles) instead of
+      // snapping on - the slide comes to the same angle a little later. On the throttle it eases off quickly, so catching a slide stays
+      // direct; on the brakes it eases off as gently as it came, so a short push (a tap on the key) still does its full work.
+      if (as.id !== 'ai' && SLIDE_SOFT > 0) {
+        const soBr = Math.max(0, stepOut - soT), ku = Math.min(1, dt / (SLIDE_SOFT / 2)), kd = Math.min(1, dt / (SLIDE_SOFT_OFF / 2));
+        this.soA += (soT - this.soA) * (soT > this.soA ? ku : kd); this.soB += (this.soA - this.soB) * (this.soA > this.soB ? ku : kd);
+        this.soC += (soBr - this.soC) * ku; this.soD += (this.soC - this.soD) * ku;
+        stepOut = this.soB + this.soD;
+      }
       omega += turnSign * stepOut * as.slide * smoothstep(5, 12, vf) - restore * this.slipAngle * smoothstep(3, 8, vf) * yawShare;
       // keyboard steer assist on the brakes: the rider holds a backing-in slide at around 15-20 degrees -
       // it neither dies straight away nor keeps swinging round until it throws him off
       const holdS = inp.leanAssist && vf > 8 && (this.brake > 0.3 || this.rearBrake > 0.3) && this.throttle < 0.3;
       this.slideHold = holdS;
-      if (holdS && Math.abs(this.slipAngle) > 0.07) { const s0 = Math.abs(this.slipAngle); omega += Math.sign(this.slipAngle) * (bi.hold - s0) * (s0 < bi.hold ? 1.6 : 7); }
+      if (holdS && Math.abs(this.slipAngle) > 0.02) { const s0 = Math.abs(this.slipAngle); omega += Math.sign(this.slipAngle) * (bi.hold - s0) * (s0 < bi.hold ? 1.6 : 7) * smoothstep(0.02, 0.09, s0); }   // he takes the slide over gently, from about 1 degree
       // Off: past ~30 degrees the rider fights a slide that keeps opening (counter-steer, off the brake) - it can still go,
       // but it takes a lot more than a moment too long on the lever
       if (as.saSoft && Math.abs(this.slipAngle) > as.saSoft) omega -= Math.sign(this.slipAngle) * (Math.abs(this.slipAngle) - as.saSoft) * 9;
