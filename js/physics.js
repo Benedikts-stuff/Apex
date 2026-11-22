@@ -52,6 +52,10 @@
   const RISK_GRACE = 0.7;               // after a save nothing else throws you off for this long - letting go of the throttle is the rescue, not a highside
   const FR_PUSH = 0.35, FR_SLIP = 0.2, FR_DOWN = 0.8;    // front: pushing this hard (0-1) this long, it slips (twitch); this long and it folds
   const HS = [15 * DEG, 30 * DEG];       // throttle snapped shut leaned over in a slide this big (no slip under way): a jolt / a highside
+  const TC_FLOOR = 0.3;                  // traction control never cuts the drive below this share of the rear's grip
+  const ABS_LIFT = 0.12;                // ABS: the rear may come up this far [rad] under full braking (rear-lift mitigation), unless the level holds it lower
+  const SAVE_LEAN = 4 * DEG;            // front slip: how far the bike drops in while the rider holds it up on knee and elbow
+  const TRAIL_FORK = 0.25;              // trail braking: this much less with the fork barely in, this much more with it well down
   const RB_TIGHT = 0.12;                 // ... and leaned over it tightens the line by up to this share
   const RB_WHEELIE = 0.5;                // in a wheelie the rear brake brings the front down harder than its braking alone would (share of g)
   const WHEELIE_LOOK = 0.25;            // keys, no wheelie control: how far ahead [s] the rider's instinct sees a rising front coming
@@ -62,13 +66,37 @@
      · abs / rearAbs: front / rear anti-lock · stop: allowed stoppie angle (-1 = none) · slipper: engine braking reaching the rear tyre
      · thrUp / thrDn: keyboard throttle roll-on / roll-off rates */
   AX.ASSISTS = {
-    easy:  { id: 'easy',  tc: 1.02, wcBase: 0.0,  wcBack: 0.14, catchSa: 0.18, catchK: 2.5, slide: 0.45, abs: true,  rearAbs: true,  stop: 0.02, leanLimit: true,  highside: false, slipper: 0.35, kick: false, thrUp: 5.5, thrDn: 11, steerHelp: 1 },
+    easy:  { id: 'easy',  tc: 1.02, wcBase: 0.0,  wcBack: 0.14, catchSa: 0.18, catchK: 2.5, slide: 0.45, abs: true,  rearAbs: true,  cornerAbs: true, stop: 0.02, leanLimit: true,  highside: false, slipper: 0.35, kick: false, thrUp: 5.5, thrDn: 11, steerHelp: 1 },
     sport: { id: 'sport', tc: 0,    wcBase: null, wcBack: 0,    catchSa: 9,    catchK: 0,   slide: 1,    abs: false, rearAbs: false, stop: -1,   leanLimit: false, highside: true,  slipper: 1,    kick: true,  thrUp: 3.2, thrDn: 5,  steerHelp: 0 },
     // Off: everything Sport has (no aids), plus a few degrees more lean, a little more side grip at the edge and more
     // room before a slide or an over-lean throws you off - faster in skilled hands, but the limit is yours to find
     pro:   { id: 'pro',   tc: 0,    wcBase: null, wcBack: 0,    catchSa: 9,    catchK: 0,   slide: 1.15, abs: false, rearAbs: false, stop: -1,   leanLimit: false, highside: true,  slipper: 1,    kick: true,  thrUp: 3.2, thrDn: 5,  steerHelp: 0, leanX: 5, gripL: 1.05, crashX: 1.3, trailX: 1.3, kbCirc: 1.12, saSoft: 0.5 },
     // the AI rides with tidy, conservative assists
-    ai:    { id: 'ai',    tc: 1.14, wcBase: 0.05, wcBack: 0.52, catchSa: 0.3,  catchK: 1.4, slide: 1,    abs: true,  rearAbs: true,  stop: 0.09, leanLimit: true,  highside: false, slipper: 0.5,  kick: false, thrUp: 5.5, thrDn: 11, steerHelp: 0.5 }
+    ai:    { id: 'ai',    tc: 1.14, wcBase: 0.05, wcBack: 0.52, catchSa: 0.3,  catchK: 1.4, slide: 1,    abs: true,  rearAbs: true,  cornerAbs: true, stop: 0.09, leanLimit: true,  highside: false, slipper: 0.5,  kick: false, thrUp: 5.5, thrDn: 11, steerHelp: 0.5 }
+  };
+
+  /* Electronics, each set on its own (menu, or on the bike: keys 1-4); the assist levels above are presets for them (ELEC_PRESET).
+     tc  traction control 0 (off) - 3. It lets the rear spin up to a point and slide up to an angle, then takes power away the way an
+         ignition cut does (you hear the engine stutter): 1 lets a proper slide go (12 degrees) - and can still be overwhelmed, 2 a small
+         one (6), 3 holds the bike nearly straight. 1 leaves the keyboard throttle slide as it is without TC.
+     abs 0 (off) - 2. 1: the front wheel cannot lock (the rear is free: backing in, rear slides) - it still pushes wide if you brake too
+         hard leaned over. 2: front and rear, cornering ABS: leaned over it only lets you brake as hard as the tyre carries, the front
+         cannot fold.
+     wc  wheelie control 0 (off) - 3: how high it lets the front come (3: barely, 2: a little, 1: a proper wheelie; sitting back more).
+     eb  engine brake 1 - 3: 1 strong (the rear helps backing in), 3 weak (the slipper clutch takes most of it). */
+  AX.ELEC = {
+    tc: [{ tc: 0, tcSa: 0, tcSlide: false }, { tc: 1.25, tcSa: 12 * DEG, tcSlide: true }, { tc: 1.12, tcSa: 6 * DEG, tcSlide: false }, { tc: 1.02, tcSa: 2.5 * DEG, tcSlide: false }],
+    abs: [{ abs: false, rearAbs: false, cornerAbs: false }, { abs: true, rearAbs: false, cornerAbs: false }, { abs: true, rearAbs: true, cornerAbs: true }],
+    wc: [{ wcBase: null, wcBack: 0 }, { wcBase: 0.2, wcBack: 0.55 }, { wcBase: 0.08, wcBack: 0.3 }, { wcBase: 0, wcBack: 0.14 }],
+    eb: [{}, { slipper: 1 }, { slipper: 0.65 }, { slipper: 0.35 }]
+  };
+  AX.ELEC_MAX = { tc: 3, abs: 2, wc: 3, eb: 3 };
+  AX.ELEC_PRESET = { easy: { tc: 3, abs: 2, wc: 3, eb: 3 }, sport: { tc: 0, abs: 0, wc: 0, eb: 1 }, pro: { tc: 0, abs: 0, wc: 0, eb: 1 } };
+  // an assist level with its electronics set as given (missing ones: as the level's preset)
+  AX.makeAssist = function (level, e) {
+    const a = Object.assign({}, AX.ASSISTS[level] || AX.ASSISTS.pro), p = AX.ELEC_PRESET[level] || AX.ELEC_PRESET.pro, el = {};
+    for (const k of ['tc', 'abs', 'wc', 'eb']) { el[k] = clamp(Math.round(e && e[k] != null ? e[k] : p[k]), k === 'eb' ? 1 : 0, AX.ELEC_MAX[k]); Object.assign(a, AX.ELEC[k][el[k]]); }
+    a.elec = el; return a;
   };
 
   class Bike {
@@ -107,7 +135,7 @@
       this.sPrev = this.idx * this.track.ds + this.track.along(this.idx, x, z);
       this.prog = 0; this.lap = 0; this.lapStartT = 0; this.time = 0; this.lastLap = 0; this.bestLap = 0;
       this.crashed = false; this.crashT = 0; this.crashType = ''; this.ghostT = 0;
-      this.wheelieT = 0; this.wheelieAir = 0; this.wheelieKey = false; this.aFull = 0; this.latFrac = 0; this.Gr = 15; this.slope = 0; this.hang = 0; this.fb = 0; this.hangIn = 0; this.mark = 0; this.offT = 0; this.thrHist = 0; this.tuckT = 0; this.brkLean0 = 0; this.overT = 0; this.overWarn = 0; this.slideLean = 0; this.soA = 0; this.soB = 0; this.soC = 0; this.soD = 0; this.wob = 0; this.wobV = 0; this.wobT = 0; this.stempT = 0; this.stempSign = 1; this.sus = null; this.gLoad = 1; this.airF = false; this.airR = false; this.suspF = 0; this.suspR = 0; this.landF = 0; this.landR = 0; this.rutA = 0; this.rutT = 0; this.rutThr0 = 0; this.rutLean0 = 0; this.rutKickT = 0; this.rutSign = 1; this.rutCool = 0; this.frT = 0; this.thrPk = 0; this.hsDone = false; this.riskWarn = 0; this.riskGrace = 0;
+      this.wheelieT = 0; this.wheelieAir = 0; this.wheelieKey = false; this.aFull = 0; this.latFrac = 0; this.Gr = 15; this.slope = 0; this.hang = 0; this.fb = 0; this.hangIn = 0; this.mark = 0; this.offT = 0; this.thrHist = 0; this.tuckT = 0; this.brkLean0 = 0; this.overT = 0; this.overWarn = 0; this.slideLean = 0; this.soA = 0; this.soB = 0; this.soC = 0; this.soD = 0; this.wob = 0; this.wobV = 0; this.wobT = 0; this.stempT = 0; this.stempSign = 1; this.sus = null; this.gLoad = 1; this.airF = false; this.airR = false; this.suspF = 0; this.suspR = 0; this.landF = 0; this.landR = 0; this.rutA = 0; this.rutT = 0; this.rutThr0 = 0; this.rutLean0 = 0; this.rutKickT = 0; this.rutSign = 1; this.rutCool = 0; this.frT = 0; this.thrPk = 0; this.hsDone = false; this.riskWarn = 0; this.riskGrace = 0; this.saveK = 0; this.tcAct = 0; this.absAct = 0; this.wcAct = 0;
       this.finished = false; this.finishTime = 0;
       this.rd = { x, z, vx: 0, vz: 0, rot: 0, rotV: 0, h: 0, vh: 0 };
       this._clearFx();
@@ -197,7 +225,10 @@
 
       // ---- trail braking: a light-to-medium front brake while leaned loads the front tyre, the bike turns in quicker and tighter
       const bf0 = Math.min(1.2, this.brake * spec.brake / Gr), leanFrac = Math.abs(this.lean) / (spec.maxLean * DEG);
-      const trail = this.trail = smoothstep(0.05, 0.2, bf0) * (1 - smoothstep(0.55, 0.95, bf0)) * smoothstep(0.08, 0.45, leanFrac) * smoothstep(6, 14, vf);
+      // ... and how much it does that goes with how far the fork is in: a fork pressed down steepens the steering and quickens it, and
+      // it stays that way a moment after the lever is let go, until the fork has come back up (TRAIL_FORK)
+      const SU = spec.susp || SUSP, forkIn = clamp((this.suspF - SU.sag[0]) / (0.6 * (SU.travel[0] - SU.sag[0])), 0, 1);
+      const trail = this.trail = smoothstep(0.05, 0.2, bf0) * (1 - smoothstep(0.55, 0.95, bf0)) * smoothstep(0.08, 0.45, leanFrac) * smoothstep(6, 14, vf) * lerp(1 - TRAIL_FORK, 1 + TRAIL_FORK, forkIn);
 
       // ---- lean + yaw
       const frontUp = this.pitch > 0.045 || this.airF; const frontLight = smoothstep(0.05, 0.3, this.pitch);
@@ -211,8 +242,10 @@
       const sOut = Math.sign(this.slipAngle) === Math.sign(this.lean) ? Math.abs(this.slipAngle) : 0;
       const slideUp = smoothstep(0.06, 0.45, sOut) * smoothstep(6, 12, vf);
       // backing it in on the keys (the slide held on the brakes) he keeps more of the lean: the bike slides into the corner, not upright past it
-      const upK = this.slideHold ? SLIDE_UP_HOLD : as.tc > 0 || as.id === 'ai' || inp.analog ? 0.42 : SLIDE_UP_THR;      // ... and on the throttle (keys, no traction control): it slides out leaned
+      const upK = this.slideHold ? SLIDE_UP_HOLD : (as.tc > 0 && !as.tcSlide) || as.id === 'ai' || inp.analog ? 0.42 : SLIDE_UP_THR;      // ... and on the throttle (keys, no traction control): it slides out leaned
       let leanT = this.steer * lm * (1 - 0.3 * smoothstep(0.65, 1.0, bf0) * (1 - trail)) * (1 - upK * slideUp);
+      // a front slipping away (see the limit): the bike drops in a few degrees and the rider holds it up on his knee and elbow
+      if (this.saveK > 0.01 && Math.abs(this.lean) > 0.3) leanT += Math.sign(this.lean) * SAVE_LEAN * this.saveK;
       // sliding leaned on the keys he does not lay it down past what the tyres carry (that would be the lowside of the next lines)
       if (upK === SLIDE_UP_THR && slideUp > 0) { const lMax = Math.atan(0.95 * GrL * 1.3 / G); if (Math.abs(leanT) > lMax) leanT = lerp(leanT, Math.sign(leanT) * lMax, slideUp); }
       // Sliding in on the brakes (keys, steer assist): the bike is laid into the corner with the slide, and further the longer the
@@ -284,12 +317,14 @@
       const gPlane = Math.min(G * 2.2, Math.hypot(G * lerp(1, this.gLoad, SUSP_LIFT), ayDem));      // over a crest the front comes up more easily
       const aBal = gPlane * bEff / hEff + aeroHold;
       const aDemRaw = aDem;               // what the engine delivers before wheelie control / instinct trim it
+      let wcOn = 0;
       if (as.wcBase != null && this.throttle > 0) {
         const tp = lerp(as.wcBase, as.wcBack, smoothstep(0.2, 0.9, back)) * (1 - smoothstep(0.15, 0.8, fwd));
         const lim = aBal + 56 * (tp - this.pitch) - 17 * this.pitchVel;
-        if (aDem > lim) aDem = Math.max(0, lim);
+        if (aDem > lim) { if (aDem - lim > 0.5 && this.pitch > 0.005) wcOn = 1; aDem = Math.max(0, lim); }
       }
       // no assist, keys only: a rider instinctively rolls off before the bike loops (weight back lets it go higher)
+      this.wcAct = approach(this.wcAct || 0, wcOn, 20, 3, dt);
       const kbInstinct = as.wcBase == null && !inp.analog, hiW = back > 0.5;
       // sitting back for a big wheelie he goes by where the front is heading, not only where it is: a front coming up fast is caught
       // earlier (WHEELIE_LOOK seconds ahead), so it settles high instead of going over. (Upright or forward the short wheelie stays as it was.)
@@ -303,17 +338,25 @@
       this.wheelieKey = wantUp;
       const latFrac = Math.min(1, Math.abs(ayDem) / GrL);
       this.latFrac = latFrac; this.Gr = GrL;
-      if (as.tc > 0) {
-        const lim = Gr * Kx * Math.sqrt(Math.max(0, as.tc * as.tc - latFrac * latFrac));
-        if (aDem > lim) aDem = lim;
-      }
+      // traction control: no more drive than the rear carries next to the cornering (as.tc: how far past its grip it lets the rear go).
+      // Leaned right over it still lets a little through (TC_FLOOR of the grip), so the bike pulls out of the corner instead of stalling in it.
+      const tcLim = as.tc > 0 ? Gr * Kx * Math.max(TC_FLOOR * Math.min(1, as.tc), Math.sqrt(Math.max(0, as.tc * as.tc - latFrac * latFrac))) : Infinity;
+      if (aDem > tcLim) aDem = tcLim;
       // slide control: past the assist's angle the power is taken away
       const sa0 = Math.abs(this.slipAngle);
       const cX = as.crashX || 1, kbPro = as.stop < 0 && !inp.analog, catchSa = kbPro ? 0.46 : as.catchSa, catchK = kbPro ? 0.7 : as.catchK;
       // the wheelie control and the rider's instinct only shape the wheelie height: up to 85 % of the drive still goes into the road
       let aDemP = aDem;
-      if (as.tc > 0) { const limT = Gr * Kx * Math.sqrt(Math.max(0, as.tc * as.tc - latFrac * latFrac)); const keep = 0.85 * (1 - 0.15 * frontLight); aDem = Math.max(aDem, Math.min(aDemRaw * keep, limT)); } else aDem = Math.max(aDem, aDemRaw * 0.85 * (1 - 0.15 * frontLight));
+      if (as.tc > 0) { const keep = 0.85 * (1 - 0.15 * frontLight); aDem = Math.max(aDem, Math.min(aDemRaw * keep, tcLim)); } else aDem = Math.max(aDem, aDemRaw * 0.85 * (1 - 0.15 * frontLight));
       if (sa0 > catchSa) { const k = Math.max(0.15, 1 - (sa0 - catchSa) * 6); aDem *= k; aDemP *= k; }
+      // traction control: what it took off for spin (the ceiling above), and past the slide angle its level allows it cuts harder
+      let tcCut = 0;
+      if (as.tc > 0 && this.throttle > 0.15) {
+        if (aDemRaw > tcLim * 1.02) tcCut = 1 - tcLim / aDemRaw;
+        // (only a slide the drive is making: one from the brakes, or the bike just running wide, it leaves alone)
+        if (as.tcSa && sa0 > as.tcSa && this.util > 1) { const k = Math.max(0.2, 1 - (sa0 - as.tcSa) * 8); aDem *= k; aDemP *= k; tcCut = Math.max(tcCut, 1 - k); }
+      }
+      this.tcAct = approach(this.tcAct || 0, clamp(tcCut * 2.5, 0, 1), 20, 4, dt);      // for the dash, the light and the stutter
       const rearUp = this.pitch < -0.02 || this.airR;
       // with the front in the air the whole bike sits on the rear tyre: more drive grip before it spins
       const KxR = Kx * (1 + 0.3 * frontLight);
@@ -341,25 +384,29 @@
         if (aBrkF > lim) { heldDown = sitBack * clamp((aBrkF - lim) / (0.03 * spec.brake), 0, 1); aBrkF = lerp(aBrkF, Math.max(0, lim), sitBack); }
         aBrkLight = Math.max(aBrkF, lerp(aBrkF, aBrkLight, heldDown));   // the rear would lift here
       }
+      let absOn = 0;
       if (as.abs) {
         const cq = Math.cos(q), sq = Math.sin(q);
         const bf = (spec.wheelbase - cgB) * cq - spec.cgH * sq, hf = spec.cgH * cq + (spec.wheelbase - cgB) * sq;
-        if (as.stop >= 0) { const qT = as.stop * bi.stoppie * (1 - smoothstep(0.1, 0.35, Math.abs(this.lean))) - 0.012; const lim = G * bf / hf + 56 * (qT - q) + 17 * this.pitchVel; if (aBrkF > lim) aBrkF = Math.max(0, lim); }
-        const circ = GrL * Math.sqrt(Math.max(0.02, 1 - latFrac * latFrac)) * (1 + 0.1 * trail);
-        if (aBrkF > circ) aBrkF = Math.max(circ, Math.min(aBrkF, Gr * 0.22));
+        { const qT = (as.stop >= 0 ? as.stop : ABS_LIFT) * bi.stoppie * (1 - smoothstep(0.1, 0.35, Math.abs(this.lean))) - 0.012; const lim = G * bf / hf + 56 * (qT - q) + 17 * this.pitchVel; if (aBrkF > lim) aBrkF = Math.max(0, lim); }
+        if (as.cornerAbs) {      // cornering ABS: leaned over, no more brake than the tyre carries
+          const circ = GrL * Math.sqrt(Math.max(0.02, 1 - latFrac * latFrac)) * (1 + 0.1 * trail);
+          if (aBrkF > circ) { if (aBrkF - circ > 0.5 && this.brake > 0.2) absOn = 1; aBrkF = Math.max(circ, Math.min(aBrkF, Gr * 0.22)); }
+        }
       }
       // Off, keys only: the rider squeezes the lever no harder than the leaned front tyre can take (a little over - the
       // front pushes wide and moans, but it doesn't fold) - full brake comes as the bike stands up
-      if (as.kbCirc && !inp.analog && !as.abs && latFrac > 0.15) { const circK = GrL * Math.sqrt(Math.max(0.02, 1 - latFrac * latFrac)) * (1 + 0.1 * trail) * as.kbCirc; if (aBrkF > circK) aBrkF = Math.max(circK, Gr * 0.25); if (aBrkLight > circK) aBrkLight = Math.max(circK, Gr * 0.25, aBrkF); }   // leaned, the lever only goes as far as the tyre takes - and the rear is only as light as that
+      if (as.kbCirc && !inp.analog && !as.cornerAbs && latFrac > 0.15) { const circK = GrL * Math.sqrt(Math.max(0.02, 1 - latFrac * latFrac)) * (1 + 0.1 * trail) * as.kbCirc; if (aBrkF > circK) aBrkF = Math.max(circK, Gr * 0.25); if (aBrkLight > circK) aBrkLight = Math.max(circK, Gr * 0.25, aBrkF); }   // leaned, the lever only goes as far as the tyre takes - and the rear is only as light as that
       let frontLock = false;
-      if (aBrkF > Gr * 1.04) { aBrkF = Gr * 0.86; frontLock = true; }
+      if (aBrkF > Gr * 1.04) { if (as.abs) { aBrkF = Gr * 0.92; absOn = 1; } else { aBrkF = Gr * 0.86; frontLock = true; } }      // ABS: it lets go and grabs again just short of locking (a little longer than right at the limit)
 
       // ---- rear brake (Space) + engine braking, limited by the load left on the rear tyre
       const decel0 = Math.max(0, aBrkF);
       const rearLoad = clamp(1 - cgB / spec.wheelbase - decel0 * spec.cgH / (G * spec.wheelbase), 0.08, 1);
       const capRear = rearUp ? 0 : Gr * 1.9 * rearLoad * Math.sqrt(Math.max(0.05, 1 - latFrac * latFrac));
       let rearDem = rearUp ? 0 : this.rearBrake * G * 0.6 * bi.rear + engBrake;
-      if (as.rearAbs && rearDem > capRear) rearDem = capRear;
+      if (as.rearAbs && rearDem > capRear) { if (this.rearBrake > 0.3 && !rearUp) absOn = 1; rearDem = capRear; }
+      this.absAct = approach(this.absAct || 0, absOn, 20, 4, dt);
       const lockT = capRear > 0 ? clamp((rearDem - capRear) / (Gr * 0.25), 0, 1) : 0;
       this.rearLock = damp(this.rearLock, lockT, lockT > this.rearLock ? 20 : 7, dt);
       const aRear = rearDem > capRear ? capRear * 0.82 : rearDem;
@@ -374,7 +421,7 @@
           const ratio = capY / Math.abs(ayDem);
           omega *= lerp(1, ratio, 0.72); ayDem = vf * omega;
           f.frontSkid = clamp((1 / ratio - 1) * 2.2, 0, 1);
-          if (!as.abs && (frontLock || ratio < (kbPro ? 0.62 : 0.72)) && Math.abs(this.lean) > (inp.leanAssist ? 0.55 : 0.42) * cX && vf > 9) { this.tuckT += dt; if (this.tuckT > (inp.leanAssist ? 0.75 : kbPro ? 0.4 : 0.22) * cX) return this.crash('lowside'); }
+          if (!as.cornerAbs && (frontLock || ratio < (kbPro ? 0.62 : 0.72)) && Math.abs(this.lean) > (inp.leanAssist ? 0.55 : 0.42) * cX && vf > 9) { this.tuckT += dt; if (this.tuckT > (inp.leanAssist ? 0.75 : kbPro ? 0.4 : 0.22) * cX) return this.crash('lowside'); }
         } else this.tuckT = 0;
       } else {
         this.tuckT = 0;
@@ -399,7 +446,7 @@
       // How readily the rear steps out on the throttle (keys, no TC) goes with how much the engine has to spare in this gear, compared
       // with the grip: plenty in the low gears out of a slow corner, little in a high gear through a fast sweeper. Above 110 km/h the
       // spinning wheels steady the bike as well, so a constant handful of throttle at 160 does not suddenly let the rear go.
-      const kbThr = !(as.tc > 0 || as.id === 'ai' || inp.analog);
+      const kbThr = !((as.tc > 0 && !as.tcSlide) || as.id === 'ai' || inp.analog);
       const spare = smoothstep(THR_SPARE[0], THR_SPARE[1], this.aFull / Gr), calm = 1 - THR_CALM * smoothstep(28, 44, vf);
       const thrK = kbThr ? lerp(0.25, 1, spare) * calm : 1;
       const deepThr = kbThr ? THR_LEAN * smoothstep(0.4, 0.85, latFrac) * smoothstep(0.5, 1, this.throttle) * spare * calm : 0;
@@ -555,11 +602,12 @@
         }
         // front: pushing wide on the brakes leaned over it slips and twitches, then folds - unless the brake comes off or the bike stands up.
         // (Leaned over past what the front holds without the brakes it only runs wide, as before: on the keys that is just the key held.)
-        if ((f.frontSkid || 0) > FR_PUSH && aBrkF > 0.4 && leanA > 0.35 && sa < 0.1 && !frontUp) {     // (with the rear out in a slide on the brakes it is the slide that turns the bike, not the front)
+        if ((f.frontSkid || 0) > FR_PUSH && aBrkF > 0.4 && leanA > 0.35 && sa < 0.1 && !frontUp && !as.cornerAbs) {     // (with the rear out in a slide on the brakes it is the slide that turns the bike, not the front)
           this.frT += dt; this.riskWarn = Math.max(this.riskWarn, Math.min(1, this.frT / FR_SLIP));
           if (this.frT > FR_SLIP && this.frT - dt <= FR_SLIP) { this.leanVel += Math.sign(this.lean) * 0.5; f.slip = Math.max(f.slip, 0.8); }
           if (this.frT > FR_DOWN / risk) return this.crash('lowside');
         } else this.frT = Math.max(0, this.frT - 3 * dt);
+        this.saveK = approach(this.saveK || 0, this.frT > FR_SLIP ? 1 : 0, 6, 2.5, dt);      // the save: knee and elbow down while the front slips, eased off after
         // throttle snapped shut leaned over in a slide: the rear bites at once
         if (this.riskGrace > 0) this.riskGrace -= dt;
         if (vf > 14 && leanA > 0.5 && this.thrPk > 0.6 && this.throttle < 0.1 && !this.hsDone) {
@@ -571,7 +619,7 @@
       }
       // highside: a big slide and the throttle snapped shut, the rear finds grip all at once
       if (!risk && as.highside && vf > 14 && sa > (kbPro ? 0.38 : 0.3) * cX && Math.abs(this.lean) > 0.35 && this.thrPrev2 > 0.6 && this.throttle < 0.1) return this.crash('highside');
-      if (!as.leanLimit && !(risk && (this.rutT > 0 || this.riskGrace > 0)) && vf > 8 && Math.abs(Math.tan(this.lean)) * G > GrL * (this.slideHold ? 1.45 : kbPro ? 1.3 : 1.18) * (1 + (cX - 1) * 0.6) && sa > (this.slideHold ? 0.4 : kbPro ? (as.tc > 0 ? 0.28 : 0.45) : 0.2) * cX) return this.crash('lowside');   // keys without TC: a throttle slide goes down by the time it is held (below)
+      if (!as.leanLimit && !(risk && (this.rutT > 0 || this.riskGrace > 0)) && vf > 8 && Math.abs(Math.tan(this.lean)) * G > GrL * (this.slideHold ? 1.45 : kbPro ? 1.3 : 1.18) * (1 + (cX - 1) * 0.6) && sa > (this.slideHold ? 0.4 : kbPro ? (as.tc > 0 && !as.tcSlide ? 0.28 : 0.45) : 0.2) * cX) return this.crash('lowside');   // keys without TC: a throttle slide goes down by the time it is held (below)
 
       // ---- marks, squeal: only real wheelspin, a sliding rear or a locked tyre leave rubber
       const braked = aBrkF > 0.4 || this.rearBrake > 0.1;      // the brakes, not engine braking on its own (that leaves a line only once it locks the rear: rearLock)

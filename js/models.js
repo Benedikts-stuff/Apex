@@ -838,6 +838,8 @@
   }
   const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _m4 = new THREE.Matrix4(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3();
   /* keep a joint above the asphalt once the bike is leaned: y·cosφ − z·sinφ ≥ margin (knee slider just touches) */
+  // how far the elbow may be pulled out to the asphalt: hung right off and leaned far over - or holding up a front that slips away (save)
+  const elbowReach = (inside, inLean, save) => (inside > 0.8 && inLean > 1.0) || (save > 0.3 && inside > 0.4 && inLean > 0.7) ? 0.62 + 0.3 * save : 0;
   function clearGround(p, phi, margin, reach) {
     if (Math.abs(phi) < 0.05) return false; const c = Math.cos(phi), s = Math.sin(phi);
     const h = p.y * c - p.z * s;
@@ -875,7 +877,7 @@
   const HAND = { kn: [0.01537, 0.02459], wrist: [-0.088, 0.043], wa: Math.atan2(0.043, -0.088), l1: 0.045, l2: Math.hypot(0.0072, 0.0274), ca: Math.atan2(-0.0274, 0.0072), travel: 0.022, wrap: [0.0149, -0.0134], fore: 0.215 }, _hx = new THREE.Vector3(), _hy = new THREE.Vector3(), _hz = new THREE.Vector3(), _hw = new THREE.Vector3();
   function poseRider(rig, st, k) {
     rig.twist = lerp(rig.twist, st.throttle || 0, Math.min(1, k * 1.6)); rig.pull[1] = lerp(rig.pull[1], st.brake || 0, Math.min(1, k * 2)); rig.pull[0] = lerp(rig.pull[0], st.clutch || 0, Math.min(1, k * 2.4));
-    rig.hang = lerp(rig.hang, st.lean, k); rig.tuck = lerp(rig.tuck, st.tuck, k); rig.sit = lerp(rig.sit, st.sit, k); rig.dangle = lerp(rig.dangle || 0, st.dangle || 0, k * 0.6);
+    rig.hang = lerp(rig.hang, st.lean, k); rig.tuck = lerp(rig.tuck, st.tuck, k); rig.sit = lerp(rig.sit, st.sit, k); rig.dangle = lerp(rig.dangle || 0, st.dangle || 0, k * 0.6); rig.save = lerp(rig.save || 0, st.save || 0, k * 1.5);
     if (rig.dangle * rig.hang < 0 && Math.abs(rig.hang) > 0.15) rig.dangle *= 0.7;      // his weight has gone to the other side: the loose leg is pulled in at once, before it ends up across the bike
     const h = rig.hang, ah = Math.abs(h), tk = rig.tuck, si = rig.sit, J = rig.J, nk = rig.naked, bars = rig.bars, F = rig.fit, mt = !!F && F.style === 'motard';
     // hips slide to the inside, torso follows further, head leads into the corner
@@ -910,7 +912,7 @@
         _hx.set(1, 0, 0).addScaledVector(_hz, -_hz.x).normalize(); _hy.crossVectors(_hz, _hx);
         const r = rig.roll[s] + (s === 1 ? rig.twist * 0.42 : 0), cr = Math.cos(r), sr = Math.sin(r);
         _hw.copy(_b).addScaledVector(_hx, HAND.wrist[0] * cr - HAND.wrist[1] * sr).addScaledVector(_hy, HAND.wrist[0] * sr + HAND.wrist[1] * cr);
-        ik(_a, _hw, 0.285, HAND.fore, pole, J.c); rig.elbowDown[s] = clearGround(J.c, ph, 0.07, inside > 0.8 && inLean > 1.0 ? 0.62 : 0) && inside > 0.5;
+        ik(_a, _hw, 0.285, HAND.fore, pole, J.c); rig.elbowDown[s] = clearGround(J.c, ph, 0.07, elbowReach(inside, inLean, rig.save)) && inside > 0.5 - 0.25 * rig.save;
         _d.subVectors(J.c, _hw); const want = clamp(AX.wrapAngle(Math.atan2(_d.dot(_hy), _d.dot(_hx)) - HAND.wa) * 0.7, -0.8, 1.2);      // (the wrist takes up the rest) rig.roll[s] = lerp(rig.roll[s], want, Math.min(1, k * 1.5));
         setLimb(A.up, _a, J.c); setLimb(A.lo, J.c, _hw); A.sh.position.copy(_a); A.el.position.copy(J.c); A.hand.position.copy(_b);
         _x.copy(_hx).multiplyScalar(cr).addScaledVector(_hy, sr); _d.copy(_hy).multiplyScalar(cr).addScaledVector(_hx, -sr); _m4.makeBasis(_x, _d, _hz); A.hand.quaternion.setFromRotationMatrix(_m4);
@@ -929,7 +931,7 @@
         _x.crossVectors(_y, _z).normalize();      // (the torso's forward axis, borrowed above, back for the legs)
       } else {
         ik(_a, _b, 0.285, 0.275, pole, J.c);
-        rig.elbowDown[s] = clearGround(J.c, ph, 0.07, inside > 0.8 && inLean > 1.0 ? 0.62 : 0) && inside > 0.5;
+        rig.elbowDown[s] = clearGround(J.c, ph, 0.07, elbowReach(inside, inLean, rig.save)) && inside > 0.5 - 0.25 * rig.save;
         setLimb(A.up, _a, J.c); setLimb(A.lo, J.c, _b); A.sh.position.copy(_a); A.el.position.copy(J.c); A.hand.position.copy(_b);
       }
       // leg
@@ -950,7 +952,7 @@
         rig.footDown[s] = clearGround(_b, ph, 0.03, !mt && w > 0.7 && sg * ph > 0 ? 0.62 : 0) && w > 0.5;      // (only towards its own side: leaned the other way, the road here is out of reach; in the motard style the boot is never reached out)
       }
       J.pole.set(0.9 - dg * 0.5, 0.5 - inside * 0.5 + dg * 0.5, sg * (0.25 + inside * 1.6 + dg * 1.1));
-      ik(_a, _b, 0.44, 0.44, J.pole, J.c); rig.kneeDown[s] = clearGround(J.c, ph, Lg.puck ? 0.084 : 0.075, dg < 0.15 && inside > 0.5 && inLean > 0.7 ? 0.7 : 0) && inside > 0.3;      // the slider, not the knee, is what touches
+      ik(_a, _b, 0.44, 0.44, J.pole, J.c); rig.kneeDown[s] = clearGround(J.c, ph, Lg.puck ? 0.084 : 0.075, dg < 0.15 && inside > 0.5 && inLean > 0.7 - 0.2 * rig.save ? 0.7 + 0.2 * rig.save : 0) && inside > 0.3;      // the slider, not the knee, is what touches
       setLimb(Lg.up, _a, J.c); setLimb(Lg.lo, J.c, _b); setKnee(Lg, _a, J.c, _b, sg); Lg.hip.position.copy(_a); Lg.kn.position.copy(J.c); Lg.foot.position.set(_b.x + 0.03, _b.y - 0.01, _b.z);
       Lg.foot.rotation.set(0, 0, (mt ? 0.1 : -0.75) * Math.min(1, dg));     // toe down when the leg is out (supermoto: the sole skims the road, toe up)
     }
@@ -1135,7 +1137,7 @@
       // the clutch hand: a quick pull at every gear change (a full one going down the box, a dab going up), and the lever held in while the bike stands
       if (vis.gearSeen !== undefined && p.gear !== undefined && p.gear !== vis.gearSeen) { vis.clT = 0.2; vis.clA = p.gear < vis.gearSeen ? 1 : 0.55; } vis.gearSeen = p.gear;
       if (vis.clT > 0) vis.clT -= dt; const clutch = Math.max(vis.clT > 0 ? vis.clA * Math.sin(Math.PI * clamp(1 - vis.clT / 0.2, 0, 1)) : 0, 1 - smoothstep(0.4, 3.5, Math.abs(p.speed || 0)));
-      poseRider(vis.rider, { lean: hang, tuck, sit, steer: p.steer, dangle, legs, throttle: p.throttle || 0, brake: p.brake || 0, clutch }, 1 - Math.exp(-9 * dt));
+      poseRider(vis.rider, { lean: hang, tuck, sit, steer: p.steer, dangle, legs, throttle: p.throttle || 0, brake: p.brake || 0, clutch, save: p.crashed ? 0 : p.saveK || 0 }, 1 - Math.exp(-9 * dt));
       if (vis.handLevers) for (const h of vis.handLevers) h.g.quaternion.setFromAxisAngle(h.ax, h.sgn * h.max * vis.rider.pull[h.s]);      // the levers go with the fingers
     } else {
       if (!vis.crashedVis) { vis.crashedVis = true; vis.root.parent.add(rg); rg.scale.setScalar(vis.scale); }

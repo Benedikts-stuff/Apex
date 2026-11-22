@@ -57,9 +57,25 @@
 
   /* ------------------------------------------------------------------ settings */
   const KEY = 'apex3_settings';
+  // electronics (physics.js AX.ELEC): names, levels and what each does, for the menu, the dash and the keys 1-4
+  Object.assign(STR.de, { eTC: 'TRAKTIONSKONTROLLE', eABS: 'ABS', eWC: 'WHEELIE-KONTROLLE', eEB: 'MOTORBREMSE', eOff: 'AUS', eFront: 'NUR VORNE', eCorner: 'KURVEN-ABS', eStrong: 'STARK', eMid: 'MITTEL', eWeak: 'SCHWACH',
+    eNote: { tc: 'Lässt das Heck durchdrehen und rutschen bis zu einem Winkel, dann nimmt sie Leistung weg (der Motor stottert). 1: richtiger Slide, 2: kleiner, 3: fast gerade. Im Lauf: Taste 1.',
+      abs: 'Nur vorne: das Vorderrad blockiert nicht, hinten bleibt frei zum Reinsliden; in Schräglage zu hart gebremst schiebt es trotzdem. Kurven-ABS: vorne und hinten, in Schräglage nur so viel Bremse, wie der Reifen trägt. Im Lauf: Taste 2.',
+      wc: 'Wie hoch das Vorderrad kommen darf. 3: kaum, 2: etwas, 1: ein richtiger Wheelie (mit Gewicht hinten mehr). Im Lauf: Taste 3.',
+      eb: 'Wie stark der Motor beim Gaswegnehmen bremst. Stark hilft beim Reinsliden, schwach hält das Heck ruhig. Im Lauf: Taste 4.' },
+    eSet: 'Fahrhilfen-Stufe setzt die Elektronik auf ihre Werte.' });
+  Object.assign(STR.en, { eTC: 'TRACTION CONTROL', eABS: 'ABS', eWC: 'WHEELIE CONTROL', eEB: 'ENGINE BRAKE', eOff: 'OFF', eFront: 'FRONT ONLY', eCorner: 'CORNERING', eStrong: 'STRONG', eMid: 'MEDIUM', eWeak: 'WEAK',
+    eNote: { tc: 'Lets the rear spin and slide up to an angle, then takes power away (the engine stutters). 1: a proper slide, 2: a small one, 3: nearly straight. On the bike: key 1.',
+      abs: 'Front only: the front cannot lock, the rear stays free for backing in; braking too hard leaned over it still pushes wide. Cornering: front and rear, leaned over only as much brake as the tyre carries. On the bike: key 2.',
+      wc: 'How high the front may come. 3: barely, 2: a little, 1: a proper wheelie (more sitting back). On the bike: key 3.',
+      eb: 'How hard the engine brakes off the throttle. Strong helps backing in, weak keeps the rear calm. On the bike: key 4.' },
+    eSet: 'The assist level sets the electronics to its values.' });
+  STR.de.ctlM.splice(2, 0, ['1 2 3 4', 'Traktion · ABS · Wheelie · Motorbremse umschalten']); STR.en.ctlM.splice(2, 0, ['1 2 3 4', 'Traction · ABS · wheelie · engine brake']);
   const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', look: 'on', sky: 'violet', rec: 'off' },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
   S.track = 'pass';                               // the circuits are out of the menu for now
+  for (const k of ['tc', 'abs', 'wc', 'eb']) if (S[k] == null) S[k] = (AX.ELEC_PRESET[S.assist] || AX.ELEC_PRESET.pro)[k];      // electronics: the level's values until set
+  const elecOf = () => ({ tc: S.tc, abs: S.abs, wc: S.wc, eb: S.eb });
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
   const recKey = (track, bike) => 'apex2_best_' + track + '_' + bike + (track === 'pass' ? '_v2' : '');   // v2: the pass was re-routed, old records and ghosts no longer fit
   const loadRec = (track, bike) => { try { return JSON.parse(localStorage.getItem(recKey(track, bike))); } catch (e) { return null; } };
@@ -107,6 +123,8 @@
     if (e.code === 'KeyF') { $('fps').classList.toggle('hidden'); }
     if (e.code === 'KeyM') { sound.setMuted(!sound.muted); toast(sound.muted ? '🔇' : '🔊'); }
     if (e.code === 'KeyR' && G.player && (G.state === 'race' || G.state === 'finished')) { if (!G.player.crashed) { G.player.respawn(); } }
+    const ek = { Digit1: 'tc', Digit2: 'abs', Digit3: 'wc', Digit4: 'eb', Numpad1: 'tc', Numpad2: 'abs', Numpad3: 'wc', Numpad4: 'eb' }[e.code];
+    if (ek && G.player && (G.state === 'race' || G.state === 'countdown' || G.state === 'paused')) setElec(ek);
   });
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (G.state === 'race' || G.state === 'countdown') togglePause(); });
@@ -162,7 +180,7 @@
     const slotP = race ? Math.min(n - 1, Math.floor(n * 0.6)) : 0;
     const riders = AX.RIDERS.slice(1); for (let i = riders.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const q = riders[i]; riders[i] = riders[j]; riders[j] = q; }
     const me = Object.assign({}, AX.RIDERS[0], { name: T.you });
-    const p = addBike(spec, me, { assist: AX.ASSISTS[S.assist], isPlayer: true }); G.player = p; p.placeOnGrid(slotP); p.flying = !race && !G.track.open; G.ai.push(null);
+    const p = addBike(spec, me, { assist: AX.makeAssist(S.assist, elecOf()), isPlayer: true }); G.player = p; p.placeOnGrid(slotP); p.flying = !race && !G.track.open; G.ai.push(null);
     let slot = 0;
     for (let k = 0; k < n - 1; k++) {
       if (slot === slotP) slot++;
@@ -186,7 +204,7 @@
      per run (the browser downloads it); they go into aufnahmen/ and feed ghosts, AI rider profiles and the tuning of the new physics. */
   const r3 = (v) => Math.round(v * 1000) / 1000;
   function tapeStart() {
-    G.tape = S.rec === 'on' ? { n: 0, inp: [], st: [], ev: [], wasCrashed: false, pad: false } : null;
+    G.tape = S.rec === 'on' ? { n: 0, inp: [], st: [], ev: [], wasCrashed: false, pad: false, elec0: elecOf() } : null;
   }
   function tapeStep(b, i) {
     const t = G.tape; if (!t || b.finished) return;
@@ -200,7 +218,7 @@
     const d = new Date(), z = (n) => String(n).padStart(2, '0'), stamp = d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds());
     // which version of the game files was running (the ?v= of the script tags): a page that was not reloaded still runs the old files
     const sc = document.querySelector('script[src*="js/physics.js"]'), build = sc && /[?&]v=([\w.-]+)/.exec(sc.src);
-    const data = { v: 1, build: build ? build[1] : null, when: d.toISOString(), track: S.track, bike: S.bike, mode: S.mode, assist: S.assist, device: t.pad ? 'pad' : 'keys', steerAssist: S.kbAssist, dt: H,
+    const data = { v: 1, build: build ? build[1] : null, when: d.toISOString(), track: S.track, bike: S.bike, mode: S.mode, assist: S.assist, elec: t.elec0, device: t.pad ? 'pad' : 'keys', steerAssist: S.kbAssist, dt: H,
       done: !!done, time: result || null, seconds: r3(t.n * H), events: t.ev,
       inpFields: ['steer', 'throttle', 'brake', 'rearBrake', 'bodyX', 'bodyY'], inp: t.inp,
       stEvery: 4, stFields: ['x', 'z', 'y', 'yaw', 'speed', 'lean', 'pitch', 'slipAngle', 'gear', 'steerOut', 'throttleOut', 'brakeOut', 'hang', 'fb', 'surf'], st: t.st };
@@ -377,7 +395,15 @@
     g.fillStyle = '#f2f4f6'; g.font = '700 64px "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText(String(Math.round(p.speed * 3.6)), 12, 104);
     g.font = '600 14px "Helvetica Neue", Arial, sans-serif'; g.fillStyle = '#8a929c'; g.fillText('KM/H', 14, 122); g.fillText('GEAR', 196, 122);
     g.font = '700 70px "Helvetica Neue", Arial, sans-serif'; g.fillStyle = '#ffffff'; g.textAlign = 'right'; g.fillText(p.speed < 0.5 && p.throttle < 0.05 ? 'N' : String(p.gear + 1), 244, 106);
-    if (p.spin > 0.2 || p.rearLock > 0.2) { g.fillStyle = '#ffb000'; g.font = '700 14px Arial'; g.textAlign = 'left'; g.fillText('TC', 130, 122); }
+    // electronics row: the level of each, lit amber while it is working
+    const e = p.assist && p.assist.elec;
+    if (e) {
+      g.font = '700 13px "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'left';
+      const row = [['TC', e.tc ? String(e.tc) : '-', p.tcAct], ['ABS', e.abs === 0 ? '-' : absAbbr(e.abs), p.absAct], ['WC', e.wc ? String(e.wc) : '-', p.wcAct], ['EB', String(e.eb), 0]];
+      for (let k = 0; k < 4; k++) { const [n, v, a] = row[k], x = 12 + k * 60, on = a > 0.3 && !p.crashed, fl = G.elecFlash && ['tc', 'abs', 'wc', 'eb'][k] === G.elecFlash.k && (G.time * 6 | 0) % 2;
+        g.fillStyle = on ? '#ffb000' : fl ? '#3aa0ff' : '#14181d'; g.fillRect(x, 34, 54, 18);
+        g.fillStyle = on ? '#05070a' : v === '-' ? '#59616b' : '#d6dbe0'; g.fillText(n + ' ' + v, x + 5, 48); }
+    }
     v.dashTex.needsUpdate = true;
   }
   /* chest cam: an action camera strapped to the rider's chest. It goes wherever the upper body goes - hanging off, tucking in, sitting up -
@@ -475,6 +501,26 @@
   }
 
   /* ------------------------------------------------------------------ HUD */
+  // electronics on the bike: one press steps a setting on (and round), the dash and the HUD show it, the recording notes it
+  function setElec(k) {
+    S[k] = S[k] >= AX.ELEC_MAX[k] ? (k === 'eb' ? 1 : 0) : S[k] + 1; save();
+    const p = G.player; p.assist = AX.makeAssist(S.assist, elecOf());
+    if (G.tape) G.tape.ev.push({ t: Math.round(G.tape.n * H * 1000) / 1000, type: 'elec', elec: elecOf() });
+    const nm = { tc: 'TC', abs: 'ABS', wc: 'WHEELIE', eb: S.lang === 'de' ? 'MOTORBREMSE' : 'ENGINE BRAKE' }[k];
+    toast(nm + ' ' + elecTxt(k, S[k])); G.elecFlash = { k, t: 1.2 }; sound.click();
+  }
+  const absAbbr = (v) => (S.lang === 'de' ? (v === 1 ? 'V' : 'K') : (v === 1 ? 'F' : 'C'));      // front only / cornering
+  const elecTxt = (k, v) => k === 'abs' ? (v === 0 ? T.eOff : v === 1 ? (S.lang === 'de' ? 'VORNE' : 'FRONT') : (S.lang === 'de' ? 'KURVE' : 'CORNER')) : k === 'eb' ? String(v) : v === 0 ? T.eOff : String(v);
+  function updateElecHud(p, dt) {
+    const box = $('hElec'); if (!box || !p.assist || !p.assist.elec) return; const e = p.assist.elec, fl = G.elecFlash;
+    if (fl) { fl.t -= dt; if (fl.t <= 0) G.elecFlash = null; }
+    const act = { tc: p.tcAct || 0, abs: p.absAct || 0, wc: p.wcAct || 0, eb: 0 };
+    for (const el of box.children) {
+      const k = el.dataset.k, v = e[k], txt = (k === 'abs' ? 'ABS ' : k === 'eb' ? 'EB ' : k.toUpperCase() + ' ') + (k === 'abs' ? (v === 0 ? '–' : absAbbr(v)) : v === 0 ? '–' : v);
+      if (el.textContent !== txt) el.textContent = txt;
+      el.classList.toggle('off', v === 0); el.classList.toggle('act', act[k] > 0.3 && !p.crashed); el.classList.toggle('flash', !!(fl && fl.k === k));
+    }
+  }
   const hud = { pos: $('hPos'), posOf: $('hPosOf'), posBox: $('hPosBox'), rem: $('hRem'), time: $('hTime'), delta: $('hDelta'), best: $('hBest'), gear: $('hGear'), speed: $('hSpeed'), rev: $('hRev'), thr: $('hThr'), brk: $('hBrk'), tower: $('tower'), body: $('hBodyDot'), bodyBox: $('hBody') };
   let toastTimer = 0;
   function toast(text, cls) { const e = $('toast'); e.textContent = text; e.className = 'show ' + (cls || ''); clearTimeout(toastTimer); toastTimer = setTimeout(() => { e.className = ''; }, 2300); }
@@ -501,6 +547,7 @@
     hud.time.textContent = AX.formatTime(started ? (race ? p.lapTime : p.lapTime) : 0);
     hud.best.textContent = (race ? p.bestLap : (G.best && G.best.t)) ? AX.formatTime(race ? p.bestLap : G.best.t) : '–';
     updateSplits(p, started);
+    updateElecHud(p, dt);
     // live delta against the stored best lap
     let dl = '';
     if (started && G.best && G.best.sp && !p.finished) { const k = Math.floor(p.trackPos / 10), ref = G.best.sp[k]; if (ref != null && p.lapTime > 1) { const d = p.lapTime - ref; dl = (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(2); hud.delta.className = 'delta ' + (d >= 0 ? 'up' : 'down'); } }
@@ -666,7 +713,11 @@
     if (MS.scr === 'setup') {
       const it = [
         { k: 'bike', label: T.chooseBike, opts: AX.BIKE_ORDER.map((id) => [id, AX.BIKES[id].name]), note: () => AX.BIKES[S.bike].blurb[S.lang], after: menuPreview },
-        { k: 'assist', label: T.assists, opts: [['easy', T.a0], ['sport', T.a1], ['pro', T.a2]], note: () => T[{ easy: 'noteEasy', sport: 'noteSport', pro: 'notePro' }[S.assist]] },
+        { k: 'assist', label: T.assists, opts: [['easy', T.a0], ['sport', T.a1], ['pro', T.a2]], note: () => T[{ easy: 'noteEasy', sport: 'noteSport', pro: 'notePro' }[S.assist]] + ' ' + T.eSet, after: () => { Object.assign(S, AX.ELEC_PRESET[S.assist]); save(); } },
+        { k: 'tc', label: T.eTC, cls: 'sub', opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']], note: () => T.eNote.tc },
+        { k: 'abs', label: T.eABS, cls: 'sub', opts: [[0, T.eOff], [1, T.eFront], [2, T.eCorner]], note: () => T.eNote.abs },
+        { k: 'wc', label: T.eWC, cls: 'sub', opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']], note: () => T.eNote.wc },
+        { k: 'eb', label: T.eEB, cls: 'sub', opts: [[1, T.eStrong], [2, T.eMid], [3, T.eWeak]], note: () => T.eNote.eb },
         { k: 'cam', label: T.camera, opts: [['chase', T.c0], ['pov', T.c1], ['chest', T.c3], ['tv', T.c2]], note: () => T.camNote[S.cam] }];
       if (S.mode === 'race') it.push({ k: 'opp', label: T.opponents, opts: [[3, '3'], [5, '5'], [7, '7'], [9, '9']], note: T.oppNote }, { k: 'diff', label: T.difficulty, opts: [[0, T.d0], [1, T.d1], [2, T.d2], [3, T.d3]], note: T.diffNote });
       it.push({ label: T.start, cls: 'act-go', note: T.noteStart, run: startFromMenu }, back);
@@ -808,7 +859,7 @@
     for (let i = 1; i < G.bikes.length; i++) { const b = G.bikes[i], dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz); if (d < 90) others.push({ rpm: b.rpm, thr: b.crashed ? 0 : b.throttle, cut: b.limiter || b.shiftT > 0, spec: b.spec, dist: d, pan: clamp((dx * rx + dz * rz) / 30, -0.85, 0.85), doppler: 1 + clamp(((p.vx - b.vx) * dx + (p.vz - b.vz) * dz) / (d + 0.5) / 343, -0.12, 0.12) }); }
     others.sort((a, b) => a.dist - b.dist); others.length = Math.min(others.length, 3);
     const f = p.fx, t = G.track; const nearPit = p.idx > t.pitFrom || p.idx < t.pitTo ? 1 : 0.25;
-    sound.update(dt, { player: { rpm: p.rpm, thr: p.crashed ? 0 : p.throttle, cut: p.limiter || (p.shiftT > 0 && p.shiftDir > 0), pop: G.pop || 0, spec: p.spec, vol: 0.8 }, others, speed: p.speed, vmax: p.spec.dragTop,
+    sound.update(dt, { player: { rpm: p.rpm, thr: p.crashed ? 0 : p.throttle, cut: p.limiter || (p.shiftT > 0 && p.shiftDir > 0) || (!p.crashed && (p.tcAct || 0) > 0.35 && (G.time * 22 | 0) % 3 === 0), pop: G.pop || 0, spec: p.spec, vol: 0.8 }, others, speed: p.speed, vmax: p.spec.dragTop,
       squeal: p.crashed ? 0 : f.squeal, skid: p.crashed ? 0 : Math.max(f.rearSkid, f.frontSkid), kerb: p.crashed ? 0 : f.kerb, surf: p.surf, scrape: f.scrape ? clamp(p.speed / 15, 0.2, 1) : clamp((G.kneeOn || 0) * 0.35, 0, 0.35), crowd: t.open ? passCrowd(p) : nearPit, ...(t.open ? passEnv(p) : {}) });
     G.pop = 0;
   }
