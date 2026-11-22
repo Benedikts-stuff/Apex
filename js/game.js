@@ -81,6 +81,8 @@
     riderL: 'FAHRER', tracksHead: 'STRECKE WÄHLEN', bikeBtn: 'BIKE', bikeNote: 'Bike, Fahrhilfen, Elektronik und Kamera. Gilt fürs Zeitfahren und fürs Rennen.', done: 'FERTIG', toBoard: 'ZUR BESTENLISTE',
     ttNote: 'Allein gegen die Uhr, vom Dorf bis auf den Pass. Jede Zielankunft geht in die Bestenliste.', raceNote2: 'Gegen die KI zum Gipfel. Gegner und Stärke stellst du gleich ein.',
     noTime: 'Noch keine Zeit', localHead: 'OFFLINE · DEINE BESTZEITEN', localNote: 'Die Bestenliste aller Spieler gibt es nur online.',
+    lapNote: 'Freie Runden gegen die Uhr. Jede neue Bestrunde fährt der Server nach und trägt sie in die Bestenliste ein.', bestLap: 'BESTE RUNDE', range: 'HÖHE',
+    lapLong: 'Diese Sitzung ist zu lang für die Bestenliste (höchstens 10 Minuten). Neu starten.', lapOk: 'BESTENLISTE', raceLapsNote: 'So viele Runden fahrt ihr.',
     friends: 'MIT FREUNDEN FAHREN', friendsNote: 'Eine private Lobby für bis zu 4 Fahrer. Schick den Link an deine Freunde, ihr startet gemeinsam und fahrt gleichzeitig. Zusammenstöße gibt es keine.',
     joinL: 'LOBBY BEITRETEN', joinNote: 'Mit dem Code, den dir ein Freund geschickt hat.', codeAsk: 'Code der Lobby', codeWhy: 'Fünf Zeichen, zum Beispiel KXQ7R. Mit dem Link deines Freundes geht es auch direkt.',
     codeHint: 'Enter: OK · Esc: abbrechen', codeErr: 'Das ist kein gültiger Code.', lobby: 'LOBBY', lbReady: 'BEREIT', lbUnready: 'DOCH NICHT BEREIT', lbStart: 'START', lbCopy: 'LINK KOPIEREN', lbCopied: 'Link kopiert.',
@@ -103,6 +105,8 @@
     riderL: 'RIDER', tracksHead: 'CHOOSE A TRACK', bikeBtn: 'BIKE', bikeNote: 'Bike, assists, electronics and camera. For the time trial and the race alike.', done: 'DONE', toBoard: 'TO THE LEADERBOARD',
     ttNote: 'Alone against the clock, from the village up to the pass. Every finish goes to the leaderboard.', raceNote2: 'Against the AI to the summit. Opponents and strength come next.',
     noTime: 'No time yet', localHead: 'OFFLINE · YOUR BEST TIMES', localNote: 'The leaderboard of all players is online only.',
+    lapNote: 'Free laps against the clock. The server rides every new best lap again and puts it on the leaderboard.', bestLap: 'BEST LAP', range: 'ELEVATION',
+    lapLong: 'This session is too long for the leaderboard (10 minutes at most). Restart.', lapOk: 'LEADERBOARD', raceLapsNote: 'How many laps you ride.',
     friends: 'RIDE WITH FRIENDS', friendsNote: 'A private lobby for up to 4 riders. Send the link to your friends; you start together and ride at the same time. Nobody collides.',
     joinL: 'JOIN A LOBBY', joinNote: 'With the code a friend sent you.', codeAsk: 'Lobby code', codeWhy: 'Five characters, like KXQ7R. Your friend’s link takes you straight in as well.',
     codeHint: 'Enter: OK · Esc: cancel', codeErr: 'That is not a valid code.', lobby: 'LOBBY', lbReady: 'READY', lbUnready: 'NOT READY', lbStart: 'START', lbCopy: 'COPY LINK', lbCopied: 'Link copied.',
@@ -118,7 +122,7 @@
   STR.de.ctlM.splice(2, 0, ['1 2 3 4', 'Traktion · ABS · Wheelie · Motorbremse umschalten']); STR.en.ctlM.splice(2, 0, ['1 2 3 4', 'Traction · ABS · wheelie · engine brake']);
   const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', look: 'on', sky: 'violet', rec: 'off' },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
-  const MENU_TRACKS = ['pass'];                    // the tracks you can choose (the circuits are out for now); a new track goes in here
+  const MENU_TRACKS = ['pass', 'waldring', 'waldmoto'];      // the tracks you can choose (the old circuits are out); a new track goes in here
   if (!MENU_TRACKS.includes(S.track)) S.track = MENU_TRACKS[0];
   for (const k of ['tc', 'abs', 'wc', 'eb']) if (S[k] == null) S[k] = (AX.ELEC_PRESET[S.assist] || AX.ELEC_PRESET.pro)[k];      // electronics: the level's values until set
   const elecOf = () => ({ tc: S.tc, abs: S.abs, wc: S.wc, eb: S.eb });
@@ -206,7 +210,7 @@
   function buildWorld(trackId) {
     if (G.world && G.track.id === trackId && G.quality === S.quality && G.look === S.look && G.sky === S.sky) return;
     clearBikes(); if (G.world) G.world.dispose();
-    AX.LOOK = S.look === 'on' && trackId === 'pass';
+    AX.LOOK = S.look === 'on' && (trackId === 'pass' || !!(AX.TRACKS[trackId] && AX.TRACKS[trackId].styled));
     G.track = new AX.Track(trackId); G.world = new AX.World(renderer, G.track, { quality: S.quality, sky: S.sky }); G.quality = S.quality; G.look = S.look; G.sky = S.sky;
     if (AX.PassStyle) AX.PassStyle.applyRenderer(renderer, post, !!G.world.styled);
     if (G.world.styled) console.log('style', JSON.stringify(G.world.styleInfo));
@@ -230,7 +234,7 @@
     const slotP = race ? Math.min(n - 1, Math.floor(n * 0.6)) : 0;
     const riders = AX.RIDERS.slice(1); for (let i = riders.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const q = riders[i]; riders[i] = riders[j]; riders[j] = q; }
     const me = Object.assign({}, AX.RIDERS[0], { name: T.you });
-    const p = addBike(spec, me, { assist: AX.makeAssist(S.assist, elecOf()), isPlayer: true }); G.player = p; p.placeOnGrid(slotP); p.flying = !race && !G.track.open; G.ai.push(null);
+    const p = addBike(spec, me, { assist: AX.makeAssist(S.assist, elecOf()), isPlayer: true }); G.player = p; p.placeOnGrid(slotP); p.flying = !race && !G.track.open && !G.net; G.ai.push(null);
     let slot = 0;
     // your own runs (js/profiles.js, tools/phys/profiles.js): each opponent rides the line and the pace of one of them
     const styles = (AX.PROFILES && AX.PROFILES[S.track] && AX.PROFILES[S.track][S.bike]) || [];
@@ -268,7 +272,8 @@
   const r3 = (v) => Math.round(v * 1000) / 1000;
   function tapeStart() {
     // always taped (replay, ghost); written out as a file only with RECORD on
-    G.tape = { n: 0, inp: [], fl: [], st: [], ev: [], wasCrashed: false, pad: false, elec0: elecOf(), level: S.assist, keep: S.rec === 'on', snap: null };
+    G.tape = { n: 0, inp: [], fl: [], st: [], ev: [], wasCrashed: false, pad: false, elec0: elecOf(), level: S.assist, keep: S.rec === 'on', snap: null,
+      flying: !!(G.player && G.player.flying), push: G.state === 'race' && G.track && !G.track.open ? 8 : 0 };      // how a circuit lap began (the server starts its bike the same way)
   }
   function tapeStep(b, i) {
     const t = G.tape; if (!t || b.finished) return;
@@ -303,11 +308,16 @@
         if (!old || lapTime < old) {
           G.best = { t: lapTime, v: 6, g: G.rec.map((v) => Math.round(v * 100) / 100), sp: G.splits.slice() };
           try { localStorage.setItem(recKey(S.track, S.bike), JSON.stringify(G.best)); } catch (e) { /* quota */ }
+          if (!race && !G.track.open) submitLap(lap, lapTime);
           if (!race) { toast(T.newBest + ' ' + AX.formatTime(lapTime), 'purple'); sound.chime(); G.ghost = G.best; if (!G.ghostVis) { G.ghostVis = AX.Models.ghostify(AX.Models.buildBike(b.spec, b.rider, { env: null, batch: false }), 0x7fd0ff); G.world.scene.add(G.ghostVis.root); } }
         }
       }
     }
     if (b === G.player) { G.rec = []; G.splits = []; G.recT = 0; }
+    if (G.net && !G.track.open && b === G.player && !b.finished) {
+      if (lap >= G.net.laps) { b.finished = true; b.finishTime = tCross; onSummit(tCross); }
+      else if (lap === G.net.laps - 1) { toast(T.lastLap); sound.chime(); }
+    }
     if (race) {
       if (lap >= S.laps || (G.winnerDone && lap > 0)) {
         if (!b.finished) { b.finished = true; b.finishTime = tCross; b.finishPos = ++G.finishCount; G.winnerDone = true; if (b === G.player) { tapeSave(true, tCross); finishRace(); } }
@@ -317,10 +327,10 @@
   function onSummit(tf) {
     G.lastFinish = tf; tapeSave(true, tf);
     if (G.net) { G.net.fins[AX.Online.Lobby.meta ? AX.Online.Lobby.meta.id : 'me'] = tf; AX.Online.Lobby.send({ k: 'fin', race: G.net.race, time: tf }); AX.Online.Lobby.update({ res: { race: G.net.race, time: tf } }); }
-    if (S.mode !== 'race' && G.lastTape && G.lastTape.snap) { G.subArgs = { track: S.track, bike: S.bike, time: tf, tape: G.lastTape }; submitRun(); }
+    if (S.mode !== 'race' && G.track.open && G.lastTape && G.lastTape.snap) { G.subArgs = { track: S.track, bike: S.bike, time: tf, tape: G.lastTape }; submitRun(); }
     if (!G.fastest || tf < G.fastest) { G.fastest = tf; G.fastestBike = G.player; }
     const old = G.best && G.best.t;
-    if (!old || tf < old) {
+    if (G.track.open && (!old || tf < old)) {      // (on a circuit the best is a lap; a lobby race's total is not one)
       G.best = { t: tf, v: 6, g: G.rec.map((v) => Math.round(v * 100) / 100), sp: (G.splits || []).slice() };
       if (G.lastTape && G.lastTape.snap) { try { G.best.tape = AX.packTape(G.lastTape); } catch (e) { /* too odd to keep */ } }
       try { localStorage.setItem(recKey(S.track, S.bike), JSON.stringify(G.best)); } catch (e) { try { const b2 = Object.assign({}, G.best); delete b2.tape; localStorage.setItem(recKey(S.track, S.bike), JSON.stringify(b2)); } catch (e2) { /* quota */ } }
@@ -681,7 +691,7 @@
   function beginSession() {
     setupSession(); show('menu', false); show('results', false); show('pause', false); show('hud', true); document.body.classList.add('playing'); $('banner').classList.add('hidden');
     $('hint').innerHTML = keyList(T.hint); $('hint').style.opacity = 1; G.hintT = 9; G.camInit = false; G.zoom = 1; G.towerT = 0; sound.setDuck(1);
-    if (S.mode === 'race' || G.track.open) { G.state = 'countdown'; G.lightsT = 0; G.lightsN = 0; G.goT = G.net ? 7 : 5.6 + 0.5 + Math.random() * 1.3; G.revRpm = G.player.spec.idle; G.world.setStartLights(0); setLights(0); }
+    if (S.mode === 'race' || G.track.open || G.net) { G.state = 'countdown'; G.lightsT = 0; G.lightsN = 0; G.goT = G.net ? 7 : 5.6 + 0.5 + Math.random() * 1.3; G.revRpm = G.player.spec.idle; G.world.setStartLights(0); setLights(0); }
     else { G.state = 'race'; show('lights', false); G.world.setStartLights(0); G.player.vx = Math.cos(G.player.yaw) * 8; G.player.vz = Math.sin(G.player.yaw) * 8; }
     tapeStart(); G.splits = []; G.rec = []; G.s0 = G.player.sPrev; G.secDone = 0; G.prevBestT = G.best && G.best.t; G.lastFinish = 0; $('split').classList.remove('show');
   }
@@ -737,7 +747,8 @@
     if (!n) return h + '<p class="bb-msg">' + T.emptyB + '</p></div>';
     const mp = B.me && B.me.place, meIn = B.rows.slice(0, max).some((r) => r.me), t1 = B.rows[0].time;
     const pick = meIn || !mp ? B.rows.slice(0, max).map((r) => r.place) : B.rows.slice(0, max - 3).map((r) => r.place).concat([mp - 1, mp, mp + 1]);
-    h += '<table class="bigboard"><thead><tr>' + T.cols.map((c, i) => '<th class="c' + i + '">' + c + '</th>').join('') + '</tr></thead><tbody>';
+    const lapB = !thumbTrack(track).open;
+    h += '<table class="bigboard"><thead><tr>' + T.cols.map((c, i) => '<th class="c' + i + '">' + (i === 4 && lapB ? T.bestLap : c) + '</th>').join('') + '</tr></thead><tbody>';
     let prev = 0;
     for (const r of B.rows) {
       if (!pick.includes(r.place)) continue;
@@ -806,6 +817,19 @@
     $('nameKick').textContent = T.lobby; $('nameAsk').textContent = T.codeAsk; $('nameWhy').textContent = T.codeWhy; $('nameHint').textContent = T.codeHint;
   }
   function closeName() { const box = $('nameBox'); if (box) box.classList.add('hidden'); G.nameOpen = false; if (G.state === 'menu') renderMenu(); }
+  // on a circuit: a new best lap of yours, with the tape so far (the server rides it to the end of that lap)
+  function submitLap(lap, lapTime) {
+    const O = AX.Online, t = G.tape; if (!t || !t.snap || G.replay) return;
+    if (t.n > 120 * 600) { toast(T.lapLong); return; }
+    O.check().then((up) => {
+      if (!up || !O.hasName()) return;
+      return O.submit(S.track, S.bike, lapTime, t, lap).then((r) => {
+        if (!r.ok) { toast(T.subFail + ' (' + ((T.why || {})[r.reason] || r.reason) + ')'); return; }
+        boardOf(S.track, 'all', true); const k = r.rankAll || r.rank;
+        toast(T.lapOk + ' · ' + (r.improved ? T.place + ' ' + k.place + ' ' + T.of + ' ' + k.of : T.subOld.replace('%t', AX.formatTime(r.best / 1000))), 'purple');
+      }, () => { /* no connection: the lap stays a local best */ });
+    });
+  }
   // a finished time trial to the leaderboard: the server rides the tape again; the result screen shows what came of it
   function submitRun() {
     const a = G.subArgs, O = AX.Online; if (!a) return;
@@ -842,7 +866,7 @@
   function createLobby() { needName(() => joinLobby(LB().newCode(), true)); }
   function joinLobby(code) {
     MS.lobbyMsg = T.lbJoining; MS.lobbyNote = ''; if (G.state !== 'menu') toMenu('lobby'); else goScr('lobby');
-    LB().join(code, { name: AX.Online.me.name, bike: S.bike, level: S.assist, track: S.track }).then(() => {
+    LB().join(code, { name: AX.Online.me.name, bike: S.bike, level: S.assist, track: S.track, laps: S.laps || 3 }).then(() => {
       MS.lobbyMsg = ''; try { history.replaceState(null, '', location.pathname + '?lobby=' + code); } catch (e) { /* file:// */ }
       if (G.state === 'menu' && MS.scr === 'lobby') goScr('lobby');
     }, () => { MS.lobbyMsg = LB().full ? T.lbFull : T.lbFail; if (G.state === 'menu') renderMenu(); });
@@ -855,6 +879,9 @@
     const done = () => { MS.lobbyNote = T.lbCopied; renderMenu(); setTimeout(() => { MS.lobbyNote = ''; if (G.state === 'menu' && MS.scr === 'lobby') renderMenu(); }, 2500); };
     try { navigator.clipboard.writeText(LB().link()).then(done, () => { MS.lobbyNote = LB().link(); renderMenu(); }); } catch (e) { MS.lobbyNote = LB().link(); renderMenu(); }
   }
+  const LAP_STEPS = [1, 2, 3, 5, 10];
+  function lobbyLaps() { const h = LB().peers[LB().host()]; return (h && h.laps) || S.laps || 3; }
+  function hostLaps() { const i = LAP_STEPS.indexOf(lobbyLaps()), n = LAP_STEPS[(i + 1) % LAP_STEPS.length]; S.laps = n; save(); LB().update({ laps: n }); }
   function hostTrack() {
     const L = LB(), i = MENU_TRACKS.indexOf(L.track() || S.track), id = MENU_TRACKS[(i + 1) % MENU_TRACKS.length];
     S.track = id; save(); L.update({ track: id }); loading(true, () => { menuPreview(); loading(false); renderMenu(); });
@@ -864,13 +891,13 @@
     const L = LB(), others = L.list().filter((q) => q.id !== L.meta.id);
     if (others.some((q) => q.st !== 'lobby')) { MS.lobbyNote = T.lbRacing; renderMenu(); return; }
     if (others.some((q) => !q.ready)) { MS.lobbyNote = T.lbNotReady; renderMenu(); return; }
-    const race = Math.max(0, ...L.list().map((q) => q.race || 0)) + 1, at = AX.Online.now() + 8000, track = L.track() || S.track;
-    L.send({ k: 'start', race, at, track }); startNetRace({ race, at, track });
+    const race = Math.max(0, ...L.list().map((q) => q.race || 0)) + 1, at = AX.Online.now() + 8000, track = L.track() || S.track, laps = lobbyLaps();
+    L.send({ k: 'start', race, at, track, laps }); startNetRace({ race, at, track, laps });
   }
   function startNetRace(m) {
     const L = LB(); if (!L.meta || L.meta.st !== 'lobby' || G.state !== 'menu') return;
     if (G.nameOpen) closeName();
-    G.net = { code: L.code, race: m.race, startAt: m.at, fins: {}, names: {}, lastSend: 0 };
+    G.net = { code: L.code, race: m.race, startAt: m.at, laps: Math.max(1, Math.min(20, m.laps | 0 || 3)), fins: {}, names: {}, lastSend: 0 };
     for (const q of L.list()) G.net.names[q.id] = q.name;
     L.update({ st: 'race', race: m.race, ready: false, res: null, bike: S.bike, level: S.assist });
     if (MENU_TRACKS.includes(m.track) || AX.TRACKS[m.track]) S.track = m.track;
@@ -880,7 +907,9 @@
     tapeSave(false); LB().update({ st: 'lobby', ready: false }); toMenu('lobby');
   }
   function lobbyChanged() {
-    const L = LB();
+    const L = LB(), h = L.peers[L.host()];
+    // the lobby's track and laps are the host's; a new host (the old one left) carries them on
+    if (h && L.meta && h.id !== L.meta.id && h.track && (h.track !== L.meta.track || (h.laps || 3) !== (L.meta.laps || 3))) { L.update({ track: h.track, laps: h.laps || 3 }); return; }
     if (L.full) { L.full = false; MS.lobbyMsg = T.lbFull; }
     if (G.state === 'menu' && (MS.scr === 'lobby' || (MS.scr === 'bike' && MS.bikeFrom === 'lobby'))) renderMenu();
     else if (G.state === 'results' && G.net) showResults();
@@ -894,7 +923,7 @@
   function lobbyHtml() {
     const L = LB(), me = L.meta, lv = { easy: T.a0, sport: T.a1, pro: T.a2 };
     let h = '<div class="card lobby"><div class="bb-head"><div><div class="k">' + T.lobby + (L.status === 'in' ? ' · ' + escH(AX.TRACKS[L.track() || S.track].name) : '') + '</div><h2>' + (L.code || '–') + '</h2></div>' +
-      '<div class="bb-cnt">' + (L.status === 'in' ? L.list().length + ' / 4 ' + T.riders : '') + '</div></div>';
+      '<div class="bb-cnt">' + (L.status === 'in' ? (thumbTrack(L.track() || S.track).open ? '' : lobbyLaps() + ' ' + T.laps + ' · ') + L.list().length + ' / 4 ' + T.riders : '') + '</div></div>';
     if (L.status !== 'in' || !me) return h + '<p class="bb-msg">' + (MS.lobbyMsg || T.lbJoining) + '</p></div>';
     h += '<p class="lb-link">' + escH(L.link()) + '</p>';
     const host = L.host(), list = L.list();
@@ -908,7 +937,7 @@
     return h + '<p class="bb-msg hint">' + escH(msg) + '</p></div>';
   }
   // the others on the road: each one a whole bike, fed with the states he sends, drawn 140 ms behind so there is always a pair to blend
-  const NET_DELAY = 140, NET_LERP = ['x', 'y', 'z', 'lean', 'pitch', 'speed', 'steer', 'throttle', 'brake', 'rearBrake', 'rpm', 'suspF', 'suspR', 'slipAngle', 'crashT', 'hang', 'hangIn', 'aLong', 'slope', 'sPrev', 'saveK'];
+  const NET_DELAY = 140, NET_LERP = ['x', 'y', 'z', 'lean', 'pitch', 'speed', 'steer', 'throttle', 'brake', 'rearBrake', 'rpm', 'suspF', 'suspR', 'slipAngle', 'crashT', 'hang', 'hangIn', 'aLong', 'slope', 'sPrev', 'saveK', 'prog'];
   const _tagV = new THREE.Vector3(), _tagC = new THREE.Vector3();
   const hashId = (id) => { let h = 7; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
   function remoteFor(id) {
@@ -962,7 +991,7 @@
     for (const id of ids) {
       const peer = L.peers[id], r = G.remote && G.remote[id], last = r && r.buf.length ? r.buf[r.buf.length - 1] : null;
       const fin = n.fins[id] != null ? n.fins[id] : peer && peer.res && peer.res.race === n.race ? peer.res.time : null;
-      const me = id === meId, s = me ? (G.player ? G.player.sPrev : 0) : last ? last.sPrev : 0;
+      const me = id === meId, s = me ? (G.player ? G.player.prog : 0) : last ? last.prog : 0;
       const gone = !me && !peer, inRace = me || (peer && peer.race === n.race && peer.st === 'race') || fin != null;
       if (!inRace && !gone) continue;
       rows.push({ id, me, name: me ? AX.Online.me.name : (peer && peer.name) || n.names[id] || (r && r.name) || '?', bike: me ? S.bike : (peer && peer.bike), fin, s, gone: gone && fin == null, ok: peer && peer.res && peer.res.race === n.race ? peer.res.ok : undefined });
@@ -1042,6 +1071,7 @@
       });
       $('resTable').innerHTML = html;
     }
+    if (AX.Photo) AX.Photo.show($('results'), S.lang);
     LISTS.r.items = (G.net ? [{ label: T.toLobby, run: backToLobby }] : [{ label: T.again, run: restart }]).concat(!race && G.lastTape && G.lastTape.snap ? [{ label: T.replay, run: startReplay }] : [],
       !race && G.sub && G.sub.state === 'noname' ? [{ label: T.subBtn, run: () => askName(() => submitRun()) }] : [], G.net ? [] : [{ label: race ? T.toMenu : T.toBoard, run: toMenu }]);
     LISTS.r.sel = G.state === 'results' ? Math.min(LISTS.r.sel || 0, LISTS.r.items.length - 1) : 0; renderList(LISTS.r);
@@ -1116,7 +1146,8 @@
     const climb = tr.open ? Math.round(tr.py[tr.finishIdx] - tr.py[tr.startIdx]) : 0, len = tr.open ? (tr.finishS - (tr.startS || 0)) : tr.length;
     const top = B && B.rows[0], me = B && B.me;
     return '<canvas data-track="' + id + '" width="240" height="240"></canvas><h3>' + escH(d.name) + '</h3><p>' + escH(d.sub[S.lang]) + '</p>' +
-      '<div class="facts"><span>' + T.length + '</span><b>' + (len / 1000).toFixed(1) + ' km</b>' + (tr.open ? '<span>' + T.climb + '</span><b>+' + climb + ' m</b>' : '') + '</div>' +
+      '<div class="facts"><span>' + T.length + '</span><b>' + (len / 1000).toFixed(1) + ' km</b>' + (tr.open ? '<span>' + T.climb + '</span><b>+' + climb + ' m</b>' : tr.py ? '<span>' + T.range + '</span><b>' + Math.round(Math.max(...tr.py) - Math.min(...tr.py)) + ' m</b>' : '') + '</div>' +
+      (tr.open ? '' : '<div class="kind">' + T.bestLap + '</div>') +
       '<div class="rec"><span class="k">' + (top ? '#1 · ' + escH(top.name) : B ? T.noTime : T.yourBest) + '</span><span class="t">' + (top ? AX.formatTime(top.time) : !B && rec ? AX.formatTime(rec.t) : '–') + '</span></div>' +
       (me ? '<div class="rec me"><span class="k">' + T.youMark + ' · ' + T.place + ' ' + me.place + ' ' + T.of + ' ' + me.of + '</span><span class="t">' + AX.formatTime(me.time) + '</span></div>' : '');
   }
@@ -1134,9 +1165,10 @@
     if (scr === 'hub') {
       const B = boardOf(S.track, S.bbike || 'all').j || {}, top = B.rows && B.rows[0];
       const ahead = B.me && B.me.place > 1 && B.rows ? B.rows.find((r) => r.place === B.me.place - 1) : null;
-      const it = [{ id: 'tt', label: T.modeTT, note: T.ttNote, run: () => { S.mode = 'tt'; save(); G.boardGhost = null; startFromMenu(); } }];
-      if (top && !(B.me && B.me.place === 1)) it.push({ id: 'rec', label: T.raceRec, note: T.raceRecNote + ' (' + top.name + ', ' + AX.formatTime(top.time) + ')', run: () => raceGhost(top) });
-      if (ahead && ahead !== top) it.push({ id: 'next', label: T.raceNext.replace('%n', ahead.place), note: T.raceNextNote + ' (' + ahead.name + ', ' + AX.formatTime(ahead.time) + ')', run: () => raceGhost(ahead) });
+      const open = AX.TRACKS[S.track] && thumbTrack(S.track).open;
+      const it = [{ id: 'tt', label: T.modeTT, note: open ? T.ttNote : T.lapNote, run: () => { S.mode = 'tt'; save(); G.boardGhost = null; startFromMenu(); } }];
+      if (open && top && !(B.me && B.me.place === 1)) it.push({ id: 'rec', label: T.raceRec, note: T.raceRecNote + ' (' + top.name + ', ' + AX.formatTime(top.time) + ')', run: () => raceGhost(top) });
+      if (open && ahead && ahead !== top) it.push({ id: 'next', label: T.raceNext.replace('%n', ahead.place), note: T.raceNextNote + ' (' + ahead.name + ', ' + AX.formatTime(ahead.time) + ')', run: () => raceGhost(ahead) });
       it.push({ id: 'race', label: T.modeRace, note: T.raceNote2, run: () => { S.mode = 'race'; save(); goScr('race'); } },
         { id: 'bike', label: T.bikeBtn + ' · ' + AX.BIKES[S.bike].name, cls: 'bike-btn', note: T.bikeNote, run: () => goScr('bike') });
       if (O.up) it.splice(it.length - 1, 0, { id: 'friends', label: T.friends, note: T.friendsNote, run: createLobby });
@@ -1149,6 +1181,7 @@
         : { id: 'ready', label: me.ready ? T.lbUnready : T.lbReady, note: T.lbReadyNote, run: () => L.update({ ready: !me.ready }) },
         { id: 'bike', label: T.bikeBtn + ' · ' + AX.BIKES[S.bike].name, cls: 'bike-btn', note: T.bikeNote, run: () => goScr('bike') }];
       if (host && MENU_TRACKS.length > 1) it.push({ id: 'track', label: T.lbTrack + ' · ' + AX.TRACKS[L.track() || S.track].name, run: hostTrack });
+      if (host && !thumbTrack(L.track() || S.track).open) it.push({ id: 'laps', label: T.laps + ' · ' + lobbyLaps(), note: T.raceLapsNote, run: hostLaps });
       it.push({ id: 'copy', label: T.lbCopy, run: copyLink }, { id: 'leave', label: T.lbLeave, note: T.lbLeaveNote, run: leaveLobby });
       return it;
     }
@@ -1161,6 +1194,7 @@
         { k: 'wc', label: T.eWC, cls: 'sub', opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']], note: () => T.eNote.wc },
         { k: 'eb', label: T.eEB, cls: 'sub', opts: [[1, T.eStrong], [2, T.eMid], [3, T.eWeak]], note: () => T.eNote.eb },
         { k: 'cam', label: T.camera, opts: [['chase', T.c0], ['pov', T.c1], ['chest', T.c3], ['tv', T.c2]], note: () => T.camNote[S.cam] }];
+      if (scr === 'race' && !thumbTrack(S.track).open) it.push({ k: 'laps', label: T.laps, opts: [[1, '1'], [2, '2'], [3, '3'], [5, '5'], [10, '10']], note: T.raceLapsNote });
       if (scr === 'race') it.push({ k: 'opp', label: T.opponents, opts: [[3, '3'], [5, '5'], [7, '7'], [9, '9']], note: T.oppNote }, { k: 'diff', label: T.difficulty, opts: [[0, T.d0], [1, T.d1], [2, T.d2], [3, T.d3]], note: T.diffNote },
         { label: T.start, cls: 'act-go', note: T.noteStart, run: () => { S.mode = 'race'; save(); startFromMenu(); } }, { label: T.back, cls: 'small', run: () => goScr('hub') });
       else it.push({ label: T.done, cls: 'act-go', note: T.bikeNote, run: () => goScr(MS.bikeFrom || 'hub') });
@@ -1215,7 +1249,7 @@
         [['speed', st.speed], ['accel', st.accel], ['torque', st.torque], ['agility', st.agility], ['lean', st.lean], ['brake', st.brake]].filter((q) => q[1] != null).map((q) => '<span>' + T[q[0]] + '</span><b style="--v:' + Math.round(q[1] * 100) + '%"></b>').join('') + '</div>';
     } else bi.innerHTML = '';
     const d = AX.TRACKS[S.track], tr = thumbTrack(S.track), rec = loadRec(S.track, S.bike), rt = rec && rec.t;
-    const climb = tr.open ? Math.round(tr.py[tr.finishIdx] - tr.py[tr.startIdx]) : 0, len = tr.open ? (tr.finishS - (tr.startS || 0)) : tr.length;
+    const climb = tr.open ? Math.round(tr.py[tr.finishIdx] - tr.py[tr.startIdx]) : tr.py ? Math.round(Math.max(...tr.py) - Math.min(...tr.py)) : 0, len = tr.open ? (tr.finishS - (tr.startS || 0)) : tr.length;
     ti.innerHTML = '<div class="k">' + T.chooseTrack + '</div><h3>' + d.name + '</h3><p>' + d.sub[S.lang] + '</p>' +
       '<div class="tmap"><canvas width="192" height="192"></canvas><div class="facts"><span>' + T.length + '</span><b>' + (len / 1000).toFixed(1) + ' km</b><span>' + T.hairpins + '</span><b>10</b><span>' + T.climb + '</span><b>+' + climb + ' m</b></div></div>' +
       '<div class="rec"><span class="k">' + T.yourBest + '</span><span class="t">' + (rt ? AX.formatTime(rt) : '–') + '</span></div>' + (scr === 'bike' ? topLine(S.track, S.bike) : '') +
@@ -1298,6 +1332,7 @@
     updateAudio(dt);
     G.world.scene.updateMatrixWorld(); AX.RiderBatch.flush(G.world.scene);
     updateHaze(dt);
+    if (AX.Photo && !G._noRender) AX.Photo.frame(G, camera, post, renderer);      // the photo point takes its picture from the tripod first
     if (!G._noRender) post.render(G.world.scene, camera);
   }
   /* frame-rate meter + dynamic resolution */

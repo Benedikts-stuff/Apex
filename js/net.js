@@ -95,7 +95,7 @@
 
   /* a rider's state, as it goes over the wire: numbers rounded, one flat array */
   const F = ['x', 'y', 'z', 'yaw', 'lean', 'pitch', 'speed', 'steer', 'throttle', 'brake', 'rearBrake', 'gear', 'rpm', 'suspF', 'suspR', 'slipAngle',
-    'crashSide', 'crashT', 'hang', 'hangIn', 'spin', 'headShake', 'aLong', 'surf', 'idx', 'slope', 'sPrev', 'saveK'];
+    'crashSide', 'crashT', 'hang', 'hangIn', 'spin', 'headShake', 'aLong', 'surf', 'idx', 'slope', 'sPrev', 'saveK', 'prog'];
   AX.NET_FIELDS = F;
   AX.packState = (b, ts, raceTime) => {
     const d = [Math.round(ts), Math.round(raceTime * 1000) / 1000, (b.crashed ? 1 : 0) | (b.finished ? 2 : 0)];

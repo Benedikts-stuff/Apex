@@ -39,7 +39,7 @@
     const n = t.n, ch = [[], [], [], [], [], [], []];
     for (let k = 0; k < 7; k++) { let last = NaN; for (let i = 0; i < n; i++) { const v = k < 6 ? t.inp[i * 6 + k] : t.fl[i]; if (v !== last) { ch[k].push(i, v); last = v; } } }
     const st = []; for (let j = 0; j * 4 < n; j += 3) for (let f = 0; f < 8; f++) st.push(Math.round(t.st[j * 15 + f] * 1000) / 1000);
-    return { n, snap: t.snap, ch, ev: t.ev.filter((e) => e.type === 'respawn' || e.type === 'elec'), st, stEvery: 12, level: t.level, elec0: t.elec0 };
+    return { n, snap: t.snap, ch, ev: t.ev.filter((e) => e.type === 'respawn' || e.type === 'elec'), st, stEvery: 12, level: t.level, elec0: t.elec0, flying: t.flying ? 1 : 0, push: t.push || 0 };      // flying / push: how a lap on a circuit began
   };
   AX.unpackTape = function (p) {
     const n = p.n, inp = new Array(n * 6), fl = new Array(n);

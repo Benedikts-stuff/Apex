@@ -31,7 +31,8 @@
       return O.me;
     },
     // a finished time trial: the server rides its tape again and keeps your best per track and bike
-    submit(track, bike, time, tape) { return O.api('run', { player: { id: O.me.id, secret: O.me.secret }, track, bike, time, tape: AX.packTape(tape) }); },
+    // on a circuit: lap = which lap of the tape the time is (the server rides the tape up to the end of that lap)
+    submit(track, bike, time, tape, lap) { const pk = AX.packTape(tape); if (lap) pk.lap = lap; return O.api('run', { player: { id: O.me.id, secret: O.me.secret }, track, bike, time, tape: pk }); },
     board(track, bike) { return O.api('board?track=' + encodeURIComponent(track) + '&bike=' + encodeURIComponent(bike || 'all') + (O.me && O.me.id ? '&player=' + O.me.id : '')); },
     ghost(runId) { return O.api('ghost?run=' + runId); }
   };

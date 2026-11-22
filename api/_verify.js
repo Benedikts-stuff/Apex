@@ -20,7 +20,8 @@ function verify(trackObj, bikeId, packed, claimed) {
   const t = trackObj.t, spec = AX.BIKES[bikeId];
   const fail = (reason) => ({ ok: false, reason });
   if (!spec) return fail('bike');
-  if (!t.open) return fail('track');                                                    // timed runs: the open tracks (bottom to top)
+  const lapNo = t.open ? 0 : packed.lap;                                                // a circuit: the time of one lap of the tape
+  if (!t.open && !int(lapNo, 1, 200)) return fail('lap');
   if (!packed || typeof packed !== 'object') return fail('tape');
   const n = packed.n;
   if (!int(n, 120, MAX_STEPS) || !Array.isArray(packed.ch) || packed.ch.length !== 7) return fail('tape');
@@ -43,14 +44,19 @@ function verify(trackObj, bikeId, packed, claimed) {
 
   // a fresh bike on the start line - the server's, with only the countdown's throttle and revs from the tape
   const b = new AX.Bike(spec, t, { assist: AX.makeAssist(packed.level, e0), isPlayer: true }); b.placeOnGrid(0);
+  // a time trial on a circuit starts flying (the lap counts from the first crossing) with a little roll; a race from a standstill
+  if (!t.open) { b.flying = !!packed.flying; if (packed.push) { b.vx = Math.cos(b.yaw) * 8; b.vz = Math.sin(b.yaw) * 8; } }
   const snap = AX.snapBike(b), S = packed.snap || {};
   snap.throttle = Math.max(0, Math.min(1, +S.throttle || 0)); snap.rpm = Math.max(spec.idle, Math.min(spec.redline, +S.rpm || spec.idle));
   tape.snap = snap; tape.level = packed.level; tape.elec0 = e0;
 
   const R = new AX.Replayer(tape, b);
   let time = null;
-  while (R.step()) {
+  if (t.open) while (R.step()) {
     if (b.sPrev >= t.finishS) { const over = b.sPrev - t.finishS; time = b.time - (b.speed > 1 ? over / b.speed : 0); break; }
+  } else {
+    b.onLap = (_, lap, lapTime) => { if (lap === lapNo && lapTime > 0) time = lapTime; };
+    while (time == null && R.step()) { /* to the end of that lap */ }
   }
   if (time == null) return fail('no finish');
   if (R.snaps > MAX_SNAPS || R.maxDrift > MAX_DRIFT) return Object.assign(fail('drift'), { snaps: R.snaps, drift: R.maxDrift });

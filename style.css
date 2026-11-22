@@ -323,3 +323,9 @@ table.bigboard.lobby-t th.c4 { text-align: right; }
 #resTable td.bk { font-size: 11px; letter-spacing: 0.14em; color: var(--paper-dim); }
 #resTable small { font-size: 11px; color: var(--bad); letter-spacing: 0.08em; }
 #menu.board-mode .m-item.act-go { margin-top: 0; font-weight: 500; }
+/* the photo from the photo point, on the results screen */
+.photo-card { margin: -6px 0 26px; }
+.photo-card img { display: block; width: min(520px, 70vw); border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); }
+.photo-card .photo-dl { display: inline-block; margin-top: 10px; padding: 7px 14px; border: 1px solid rgba(243,239,230,0.5); border-radius: 4px; color: var(--paper, #f3efe6); font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-decoration: none; }
+.photo-card .photo-dl:hover { background: rgba(243,239,230,0.12); }
+.card-item .kind { margin-top: 10px; font-size: 11px; font-weight: 600; letter-spacing: 0.24em; color: var(--accent); }
