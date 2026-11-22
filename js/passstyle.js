@@ -450,9 +450,11 @@ ${DIRT_COL}` : `
     }
     const data = w.data, last = {}, tex = new THREE.DataTexture(data, TW, TH, THREE.LuminanceFormat);
     tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.anisotropy = 8; tex.needsUpdate = true;
+    tex.unpackAlignment = 1; const dirty = [1e9, 1e9, -1, -1], P0 = new THREE.Vector2();
     const stamp = (sm, l, a, rad) => {
       const u = (sm - D[0]) / du, v = (l / Wd + 0.5) * TH, ru = rad / du, rv = rad / dv;
       const u0 = Math.max(0, Math.floor(u - 2.2 * ru)), u1 = Math.min(TW - 1, Math.ceil(u + 2.2 * ru)), v0 = Math.max(0, Math.floor(v - 2.2 * rv)), v1 = Math.min(TH - 1, Math.ceil(v + 2.2 * rv));
+      if (u0 < dirty[0]) dirty[0] = u0; if (v0 < dirty[1]) dirty[1] = v0; if (u1 > dirty[2]) dirty[2] = u1; if (v1 > dirty[3]) dirty[3] = v1;
       for (let vv = v0; vv <= v1; vv++) for (let uu = u0; uu <= u1; uu++) {
         const ex = (uu - u) / ru, ey = (vv - v) / rv, k = vv * TW + uu, o = data[k];
         data[k] = Math.min(255, o + (255 - o) * a * Math.exp(-(ex * ex + ey * ey)) + 0.5);
@@ -467,9 +469,17 @@ ${DIRT_COL}` : `
       const a = 1 - Math.pow(1 - Math.min(A, 0.95), 0.05 / (rad * 1.77)), q = last[key];      // stamps every 5 cm overlap: together they make one pass
       if (q && Math.abs(sm - q[0]) + Math.abs(l - q[1]) < 2.5) { const n = Math.max(1, Math.ceil(Math.hypot(sm - q[0], l - q[1]) / 0.05)); for (let k = 1; k <= n; k++) stamp(q[0] + (sm - q[0]) * k / n, q[1] + (l - q[1]) * k / n, a, rad); }
       else stamp(sm, l, a, rad);
-      last[key] = [sm, l]; tex.needsUpdate = true;
+      last[key] = [sm, l];
     };
-    return { tex, roll, range: new THREE.Vector4(D[0], D[1], Wd, 0), data };
+    // once a frame, before drawing: copy just the pressed rectangle into the texture on the GPU
+    const flush = (renderer) => {
+      if (dirty[2] < 0) return; const [u0, v0, u1, v1] = dirty, w = u1 - u0 + 1, h = v1 - v0 + 1, sub = new Uint8Array(w * h);
+      for (let v = 0; v < h; v++) sub.set(data.subarray((v0 + v) * TW + u0, (v0 + v) * TW + u0 + w), v * w);
+      const st = new THREE.DataTexture(sub, w, h, THREE.LuminanceFormat); P0.set(u0, v0);
+      if (tex.version > 0 && renderer.copyTextureToTexture) renderer.copyTextureToTexture(P0, st, tex); else tex.needsUpdate = true;
+      dirty[0] = dirty[1] = 1e9; dirty[2] = dirty[3] = -1;
+    };
+    return { tex, roll, flush, range: new THREE.Vector4(D[0], D[1], Wd, 0), data };
   }
 
   /* ================================================================== the world */

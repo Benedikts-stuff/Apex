@@ -54,6 +54,7 @@
   const HS = [15 * DEG, 30 * DEG];       // throttle snapped shut leaned over in a slide this big (no slip under way): a jolt / a highside
   const ABS_HZ = 12;                    // ABS: how often a second it lets the brake go and grabs again
   const TC_FLOOR = 0.3;                  // traction control never cuts the drive below this share of the rear's grip
+  const ABS_FWD = 0.35;                 // ABS, braking upright with the weight thrown forward: the rider asks for the stoppie, it lets the rear up this far [rad] (every bike, the Motard too)
   const ABS_LIFT = 0.12;                // ABS: the rear may come up this far [rad] under full braking (rear-lift mitigation), unless the level holds it lower
   const SAVE_LEAN = 4 * DEG;            // front slip: how far the bike drops in while the rider holds it up on knee and elbow
   const TRAIL_FORK = 0.25;              // trail braking: this much less with the fork barely in, this much more with it well down
@@ -373,7 +374,7 @@
       //     (a rear wheel in the air has no skid mark, no rear brake and no engine braking - the backing-in slide and the stoppie got in each other's way)
       // A stoppie is only for braking upright: braked out of a corner the rider keeps the rear down for the whole squeeze of the
       // lever, even once the bike has stood up (weight forward or not) - otherwise the stoppie comes as a surprise and throws him over
-      if (this.brake < 0.05) this.brkLean0 = Math.abs(this.lean);
+      if (this.brake < 0.05) { this.brkLean0 = Math.abs(this.lean); this.brkV0 = this.vf; }      // how the bike was as the lever went in: leaned, and how fast
       const leanedIn = Math.max(smoothstep(0.17, 0.35, this.brkLean0), smoothstep(0.17, 0.35, Math.abs(this.lean)));
       const sitBack = as.stop < 0 && !inp.analog ? Math.max(smoothstep(0.2, 0.8, back), leanedIn) : 0;
       let heldDown = 0, aBrkLight = aBrkF;   // how much he holds the rear down right now, and the braking it is as light as: it swings round as easily as a lifted one
@@ -390,7 +391,9 @@
       if (as.abs) {
         const cq = Math.cos(q), sq = Math.sin(q);
         const bf = (spec.wheelbase - cgB) * cq - spec.cgH * sq, hf = spec.cgH * cq + (spec.wheelbase - cgB) * sq;
-        { const qT = (as.stop >= 0 ? as.stop : ABS_LIFT) * bi.stoppie * (1 - smoothstep(0.1, 0.35, Math.abs(this.lean))) - 0.012; const lim = G * bf / hf + 56 * (qT - q) + 17 * this.pitchVel; if (aBrkF > lim) aBrkF = Math.max(0, lim); }
+        // braked upright (and not out of a corner: brkLean0) with the weight forward, the rider wants the stoppie; leaned over it stays down
+        const upright = (1 - smoothstep(0.1, 0.35, Math.max(Math.abs(this.lean), this.brkLean0))) * (1 - smoothstep(25, 33, this.brkV0 || 0)), wantUp = as.stop >= 0 && as.stop < 0.05 ? 0 : smoothstep(0.5, 0.9, fwd) * upright;
+        { const qT = Math.max((as.stop >= 0 ? as.stop : ABS_LIFT) * bi.stoppie * (1 - smoothstep(0.1, 0.35, Math.abs(this.lean))), ABS_FWD * wantUp) - 0.012; const lim = G * bf / hf + 56 * (qT - q) + 17 * this.pitchVel; if (aBrkF > lim) aBrkF = Math.max(0, lim); }
         if (as.cornerAbs) {      // cornering ABS: leaned over, no more brake than the tyre carries
           const circ = GrL * Math.sqrt(Math.max(0.02, 1 - latFrac * latFrac)) * (1 + 0.1 * trail);
           if (aBrkF > circ) { if (aBrkF - circ > 0.5 && this.brake > 0.2) absOn = 1; aBrkF = Math.max(circ, Math.min(aBrkF, Gr * 0.22)); }

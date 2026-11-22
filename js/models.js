@@ -1000,7 +1000,7 @@
     vis.root.position.set(p.x, gy + (p.surf === AX.SURF.KERB ? 0.075 : p.surf === AX.SURF.GRAVEL ? 0.012 : 0.006), p.z);   // sit on the surface, not in it
     vis.root.rotation.set(0, -p.yaw, gs, 'YZX');   // yaw, then the road's slope
     // kerb rattle / off-road shake
-    const rough = p.surf === AX.SURF.KERB ? 0.022 : (p.surf === AX.SURF.GRASS || p.surf === AX.SURF.GRAVEL) ? 0.03 : p.surf === AX.SURF.DIRT ? 0.012 : 0;
+    const rough = p.surf === AX.SURF.KERB ? 0.022 : (p.surf === AX.SURF.GRASS || p.surf === AX.SURF.GRAVEL) ? 0.03 : p.surf === AX.SURF.DIRT ? 0.004 : 0;
     const sh = rough * clamp(p.speed / 20, 0, 1) * (p.crashed ? 0 : 1);
     vis.shake = damp(vis.shake, sh, 12, dt);
     const jit = vis.shake ? Math.sin(time * 61.3 + p.x) * vis.shake : 0;

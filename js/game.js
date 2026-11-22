@@ -379,7 +379,7 @@
       const f = b.fx, me = b === p, near = me || distToPlayer(b) < 70;
       // tyre marks: rear always, front under hard trail braking
       const sc = G.vis[i].scale, hx = G.vis[i].hx * sc, cx = Math.cos(b.yaw), sz = Math.sin(b.yaw), offroad = b.surf === SURF.GRASS || b.surf === SURF.GRAVEL || b.surf === SURF.DIRT;
-      const lo = -Math.sin(b.lean) * 0.11 * sc;   // contact patch moves onto the tyre's shoulder with lean
+      const lo = 0;      // the drawn tyre rolls round its profile and touches the road right under the bike (measured: within 1 cm at 45 degrees; the old 11 cm shift put the line beside it)   // contact patch moves onto the tyre's shoulder with lean
       // the harder the tyre is pressed down (drive, braking, the corner, a dip), the wider and blacker the line it leaves
       const ldR = AX.clamp((b.loadR || 1) - 1, -0.5, 1), ldF = AX.clamp((b.loadF || 1) - 1, -0.5, 1);
       // ABS at work: the wheel bites and lets go in turn - a dashed line, lighter than a locked one (f.absF / f.absR: 1 bite, 0 let go, -1 not working)
@@ -1377,6 +1377,7 @@
     G.world.scene.updateMatrixWorld(); AX.RiderBatch.flush(G.world.scene);
     updateHaze(dt);
     if (AX.Photo && !G._noRender) AX.Photo.frame(G, camera, post, renderer);      // the photo point takes its picture from the tripod first
+    if (G.world.dirtFx) G.world.dirtFx.flush(renderer);      // the ruts pressed since the last frame
     if (!G._noRender) post.render(G.world.scene, camera);
   }
   /* frame-rate meter + dynamic resolution */
