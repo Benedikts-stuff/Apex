@@ -231,3 +231,34 @@ table.board tr.gap td { padding-top: 0; padding-bottom: 0; line-height: 1; color
 .res-online table.board td.bk { font-size: 11px; letter-spacing: 0.12em; }
 .res-online table.board td.t { text-align: right; color: var(--paper); }
 .res-online table.board tr.me td { color: var(--accent); }
+
+/* the leaderboard screen: the table large, centred in the space beside the menu */
+.m-board { position: absolute; left: calc(6vw + 480px); right: 6vw; top: 5vh; bottom: 5vh; display: flex; align-items: center; justify-content: center; text-shadow: var(--shadow); }
+.m-board .card { width: 100%; max-width: 860px; max-height: 100%; overflow: auto; padding: 34px 40px 30px; border-radius: 6px; background: rgba(20, 21, 24, 0.5);
+  backdrop-filter: blur(16px) saturate(1.1); -webkit-backdrop-filter: blur(16px) saturate(1.1); border-top: 1px solid var(--rule); }
+.m-board .bb-head { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 22px; }
+.m-board .k { font-size: 12px; font-weight: 600; letter-spacing: 0.34em; color: var(--accent); }
+.m-board h2 { margin-top: 10px; font-size: 40px; font-weight: 400; letter-spacing: 0.14em; line-height: 1.05; }
+.m-board .bb-head p { margin-top: 6px; font-size: 14px; letter-spacing: 0.2em; color: var(--paper-dim); }
+.m-board .bb-cnt { font-size: 13px; letter-spacing: 0.2em; color: var(--paper-dim); text-transform: uppercase; }
+.m-board .bb-msg { margin-top: 10px; font-size: 18px; color: var(--paper-dim); letter-spacing: 0.04em; }
+.m-board .bb-msg.hint { font-size: 14px; color: var(--accent); }
+table.bigboard { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+table.bigboard th { padding: 0 12px 10px 0; font-size: 11px; font-weight: 600; letter-spacing: 0.28em; color: var(--paper-dim); text-align: left; border-bottom: 1px solid var(--rule); }
+table.bigboard td { padding: 11px 12px 11px 0; font-size: 20px; letter-spacing: 0.04em; color: var(--paper); border-bottom: 1px solid rgba(243, 239, 230, 0.08); white-space: nowrap; }
+table.bigboard .c0 { width: 56px; } table.bigboard td.c0 { color: var(--paper-dim); font-weight: 500; }
+table.bigboard td.c1 { font-weight: 500; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+table.bigboard td.c2, table.bigboard td.c3 { font-size: 13px; letter-spacing: 0.16em; color: var(--paper-dim); }
+table.bigboard .c4, table.bigboard .c5 { text-align: right; } table.bigboard td.c4 { font-size: 22px; }
+table.bigboard td.c5 { font-size: 15px; color: var(--paper-dim); width: 96px; padding-right: 0; } table.bigboard th.c5 { padding-right: 0; }
+table.bigboard tr.p1 td.c0 { color: #e8c35a; } table.bigboard tr.p2 td.c0 { color: #cfd3d8; } table.bigboard tr.p3 td.c0 { color: #d39a68; }
+table.bigboard tr.me td { color: var(--accent); } table.bigboard tr.me { background: rgba(233, 162, 59, 0.08); }
+table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-dim); text-align: center; border-bottom: none; }
+.m-board .bb-me { margin-top: 16px; display: flex; justify-content: space-between; font-size: 15px; letter-spacing: 0.14em; color: var(--accent); }
+table.bigboard td { padding-top: min(10px, 0.8vh); padding-bottom: min(10px, 0.8vh); }
+.m-board .bb-cnt { white-space: nowrap; margin-left: 16px; }
+@media (max-height: 900px) { table.bigboard td { font-size: 17px; } table.bigboard td.c4 { font-size: 19px; } .m-board h2 { font-size: 32px; } .m-board .bb-head { margin-bottom: 14px; } .m-board .card { padding: 24px 32px 22px; } }
+@media (max-height: 680px) { table.bigboard td { padding-top: 4px; padding-bottom: 4px; font-size: 15px; } table.bigboard td.c4 { font-size: 16px; } }
+@media (max-width: 1100px) { .m-board { left: calc(5vw + 400px); right: 4vw; } .m-board .card { padding: 20px 22px; } table.bigboard .c3 { display: none; }
+  table.bigboard td { font-size: 15px; padding-right: 8px; } table.bigboard td.c4 { font-size: 16px; } table.bigboard td.c1 { max-width: 120px; } table.bigboard td.c2 { font-size: 11px; letter-spacing: 0.08em; }
+  table.bigboard .c0 { width: 34px; } table.bigboard td.c5 { width: 64px; font-size: 13px; } .m-board h2 { font-size: 26px; letter-spacing: 0.1em; } }

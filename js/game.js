@@ -76,6 +76,7 @@
     raceRec: 'GEGEN #1 FAHREN', raceRecNote: 'Die Bestzeit fährt als Geist mit dir den Pass hoch.', offline: 'Die Bestenliste gibt es nur online, auf der Vercel-Seite des Spiels.', loadingB: 'Lade …', emptyB: 'Noch keine Zeiten. Fahr die erste!',
     subCheck: 'BESTENLISTE · wird nachgefahren …', subErr: 'Bestenliste gerade nicht erreichbar.', subNoName: 'Mit einem Namen kommt diese Zeit in die Bestenliste.', subBtn: 'IN DIE BESTENLISTE',
     subFail: 'Nicht gewertet', subNew: 'NEUE BESTZEIT IN DER BESTENLISTE', subOld: 'Keine neue Bestzeit (deine: %t)', place: 'Platz', of: 'von', allB: 'alle Bikes', ghostOf: 'GEIST', youMark: 'DU',
+    cols: ['PLATZ', 'FAHRER', 'BIKE', 'HILFEN', 'ZEIT', 'ABSTAND'], riders: 'Fahrer', rider1: 'Fahrer',
     welcome: 'WILLKOMMEN BEI APEX', nameWhy: 'Unter diesem Namen stehen deine Zeiten in der Bestenliste. Deine Freunde sehen ihn dort.', nameLater: 'Enter: OK · Esc: später',
     raceNext: 'GEGEN PLATZ %n FAHREN', raceNextNote: 'Die Zeit direkt vor dir fährt als Geist mit. Schlag sie, und du rückst einen Platz vor.',
     boardSub: 'Die schnellsten Zeiten aller Spieler. Du fährst im Zeitfahren mit, jede Zielankunft zählt.', setNameHint: 'Noch ohne Namen: deine Zeiten zählen erst mit Namen.', topL: 'BESTENLISTE #1',
@@ -85,6 +86,7 @@
     raceRec: 'RACE #1', raceRecNote: 'The record run rides up the pass with you as a ghost.', offline: 'The leaderboard is online only, on the game’s Vercel page.', loadingB: 'Loading …', emptyB: 'No times yet. Set the first!',
     subCheck: 'LEADERBOARD · riding it again …', subErr: 'Leaderboard not reachable right now.', subNoName: 'With a name this time goes on the leaderboard.', subBtn: 'TO THE LEADERBOARD',
     subFail: 'Not counted', subNew: 'NEW BEST ON THE LEADERBOARD', subOld: 'No new best (yours: %t)', place: 'Place', of: 'of', allB: 'all bikes', ghostOf: 'GHOST', youMark: 'YOU',
+    cols: ['POS', 'RIDER', 'BIKE', 'ASSISTS', 'TIME', 'GAP'], riders: 'riders', rider1: 'rider',
     welcome: 'WELCOME TO APEX', nameWhy: 'Your times go on the leaderboard under this name. Your friends see it there.', nameLater: 'Enter: OK · Esc: later',
     raceNext: 'RACE PLACE %n', raceNextNote: 'The time just ahead of you rides along as a ghost. Beat it and you move up a place.',
     boardSub: 'The fastest times of all players. Every time trial you finish counts.', setNameHint: 'No name yet: your times count once you have one.', topL: 'LEADERBOARD #1',
@@ -695,6 +697,29 @@
     if (!O.hasName()) h += '<p class="b-hint">' + T.setNameHint + '</p>';
     return h;
   }
+  // the leaderboard screen: the table large, in the middle of the free space beside the menu
+  function bigBoardHtml(track, bike, max) {
+    const e = boardOf(track, bike), B = e.j, lv = { easy: T.a0, sport: T.a1, pro: T.a2 };
+    const n = B ? B.rows.length : 0, cnt = B ? (n >= 50 ? '50+' : n) + ' ' + (n === 1 ? T.rider1 : T.riders) : '';
+    let h = '<div class="card"><div class="bb-head"><div><div class="k">' + T.board + '</div><h2>' + escH(AX.TRACKS[track].name) + '</h2><p>' + (bike !== 'all' ? escH(AX.BIKES[bike].name) : T.allBikes) + '</p></div><div class="bb-cnt">' + cnt + '</div></div>';
+    if (!B) return h + '<p class="bb-msg">' + (e.err === 'offline' ? T.offline : e.err ? T.subErr : T.loadingB) + '</p></div>';
+    if (!n) return h + '<p class="bb-msg">' + T.emptyB + '</p></div>';
+    const mp = B.me && B.me.place, meIn = B.rows.slice(0, max).some((r) => r.me), t1 = B.rows[0].time;
+    const pick = meIn || !mp ? B.rows.slice(0, max).map((r) => r.place) : B.rows.slice(0, max - 3).map((r) => r.place).concat([mp - 1, mp, mp + 1]);
+    h += '<table class="bigboard"><thead><tr>' + T.cols.map((c, i) => '<th class="c' + i + '">' + c + '</th>').join('') + '</tr></thead><tbody>';
+    let prev = 0;
+    for (const r of B.rows) {
+      if (!pick.includes(r.place)) continue;
+      if (r.place > prev + 1) h += '<tr class="gap"><td colspan="6">⋯</td></tr>';
+      h += '<tr class="' + (r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : '') + '"><td class="c0">' + r.place + '</td><td class="c1">' + escH(r.name) + '</td><td class="c2">' + escH((AX.BIKES[r.bike] || { name: r.bike }).name) + '</td><td class="c3">' + (lv[r.level] || '') +
+        '</td><td class="c4">' + AX.formatTime(r.time) + '</td><td class="c5">' + (r.place === 1 ? '' : '+' + (r.time - t1).toFixed(3)) + '</td></tr>';
+      prev = r.place;
+    }
+    h += '</tbody></table>';
+    if (mp && !B.rows.some((r) => r.me)) h += '<div class="bb-me">' + T.youMark + ' · ' + T.place + ' ' + mp + ' ' + T.of + ' ' + B.me.of + '<span>' + AX.formatTime(B.me.time) + '</span></div>';
+    if (!AX.Online.hasName()) h += '<p class="bb-msg hint">' + T.setNameHint + '</p>';
+    return h + '</div>';
+  }
   // in the time trial setup: who is fastest on this bike, and where you stand
   function topLine(track, bike) {
     const B = boardOf(track, bike).j; if (!B || !B.rows.length) return '';
@@ -921,8 +946,8 @@
   }
   function renderSide() {
     const scr = MS.scr, bi = $('bikeInfo'), ti = $('trackInfo'), ctl = $('mControls');
-    show('mSide', scr === 'main' || scr === 'setup' || scr === 'board'); show('mControls', scr === 'controls');
-    if (scr === 'board') { bi.innerHTML = ''; ti.innerHTML = boardHtml(S.track, S.bbike || 'all', 14); return; }
+    show('mSide', scr === 'main' || scr === 'setup'); show('mControls', scr === 'controls'); show('mBoard', scr === 'board');
+    if (scr === 'board') { $('mBoard').innerHTML = bigBoardHtml(S.track, S.bbike || 'all', innerHeight < 820 ? 12 : 15); return; }
     if (scr === 'controls') {
       const grp = (h, rows) => '<div class="grp"><h4>' + h + '</h4><div class="rows">' + rows.map(([k, d]) => '<div class="r"><span class="ks">' + k.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('') + '</span><span class="d">' + d + '</span></div>').join('') + '</div></div>';
       ctl.innerHTML = grp(T.ctlRide, T.ctl) + grp(T.ctlBody, T.ctlB).replace('class="grp"', 'class="grp one"') + grp(T.ctlMore, T.ctlM) + '<div class="grp"><div class="rows"><div class="tip">' + T.ctlTip + '</div></div></div>';
