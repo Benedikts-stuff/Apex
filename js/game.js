@@ -76,7 +76,7 @@
     raceRec: 'GEGEN #1 FAHREN', raceRecNote: 'Die Bestzeit fährt als Geist mit dir den Pass hoch.', offline: 'Die Bestenliste gibt es nur online, auf der Vercel-Seite des Spiels.', loadingB: 'Lade …', emptyB: 'Noch keine Zeiten. Fahr die erste!',
     subCheck: 'BESTENLISTE · wird nachgefahren …', subErr: 'Bestenliste gerade nicht erreichbar.', subNoName: 'Mit einem Namen kommt diese Zeit in die Bestenliste.', subBtn: 'IN DIE BESTENLISTE',
     subFail: 'Nicht gewertet', subNew: 'NEUE BESTZEIT IN DER BESTENLISTE', subOld: 'Keine neue Bestzeit (deine: %t)', place: 'Platz', of: 'von', allB: 'alle Bikes', ghostOf: 'GEIST', youMark: 'DU',
-    cols: ['PLATZ', 'FAHRER', 'BIKE', 'HILFEN', 'ZEIT', 'ABSTAND'], riders: 'Fahrer', rider1: 'Fahrer',
+    cols: ['PLATZ', 'FAHRER', 'BIKE', 'HILFEN', 'ZEIT', 'ABSTAND'], riders: 'Fahrer', rider1: 'Fahrer', bbKeys: [['← →', 'WÄHLEN'], ['↑ ↓', 'BIKE'], ['Enter', 'OK'], ['Esc', 'ZURÜCK']],
     welcome: 'WILLKOMMEN BEI APEX', nameWhy: 'Unter diesem Namen stehen deine Zeiten in der Bestenliste. Deine Freunde sehen ihn dort.', nameLater: 'Enter: OK · Esc: später',
     raceNext: 'GEGEN PLATZ %n FAHREN', raceNextNote: 'Die Zeit direkt vor dir fährt als Geist mit. Schlag sie, und du rückst einen Platz vor.',
     boardSub: 'Die schnellsten Zeiten aller Spieler. Du fährst im Zeitfahren mit, jede Zielankunft zählt.', setNameHint: 'Noch ohne Namen: deine Zeiten zählen erst mit Namen.', topL: 'BESTENLISTE #1',
@@ -86,7 +86,7 @@
     raceRec: 'RACE #1', raceRecNote: 'The record run rides up the pass with you as a ghost.', offline: 'The leaderboard is online only, on the game’s Vercel page.', loadingB: 'Loading …', emptyB: 'No times yet. Set the first!',
     subCheck: 'LEADERBOARD · riding it again …', subErr: 'Leaderboard not reachable right now.', subNoName: 'With a name this time goes on the leaderboard.', subBtn: 'TO THE LEADERBOARD',
     subFail: 'Not counted', subNew: 'NEW BEST ON THE LEADERBOARD', subOld: 'No new best (yours: %t)', place: 'Place', of: 'of', allB: 'all bikes', ghostOf: 'GHOST', youMark: 'YOU',
-    cols: ['POS', 'RIDER', 'BIKE', 'ASSISTS', 'TIME', 'GAP'], riders: 'riders', rider1: 'rider',
+    cols: ['POS', 'RIDER', 'BIKE', 'ASSISTS', 'TIME', 'GAP'], riders: 'riders', rider1: 'rider', bbKeys: [['← →', 'SELECT'], ['↑ ↓', 'BIKE'], ['Enter', 'OK'], ['Esc', 'BACK']],
     welcome: 'WELCOME TO APEX', nameWhy: 'Your times go on the leaderboard under this name. Your friends see it there.', nameLater: 'Enter: OK · Esc: later',
     raceNext: 'RACE PLACE %n', raceNextNote: 'The time just ahead of you rides along as a ghost. Beat it and you move up a place.',
     boardSub: 'The fastest times of all players. Every time trial you finish counts.', setNameHint: 'No name yet: your times count once you have one.', topL: 'LEADERBOARD #1',
@@ -120,6 +120,7 @@
   window.APEX = G;   // handy for debugging in the console
 
   function resize() {
+    if (G.state === 'menu' && MS.scr === 'board') renderSide();      // the board shows as many places as fit
     // render scale: sharpness comes first. Each level renders the screen's own pixels up to a cap and a pixel budget (so a 4K or
     // 5K screen does not ask for four times the work); the dynamic factor drops further if frames run long
     const w = window.innerWidth, h = window.innerHeight; const cap = S.quality === 'high' ? 2.0 : S.quality === 'medium' ? 1.5 : 1.0;
@@ -701,7 +702,8 @@
   function bigBoardHtml(track, bike, max) {
     const e = boardOf(track, bike), B = e.j, lv = { easy: T.a0, sport: T.a1, pro: T.a2 };
     const n = B ? B.rows.length : 0, cnt = B ? (n >= 50 ? '50+' : n) + ' ' + (n === 1 ? T.rider1 : T.riders) : '';
-    let h = '<div class="card"><div class="bb-head"><div><div class="k">' + T.board + '</div><h2>' + escH(AX.TRACKS[track].name) + '</h2><p>' + (bike !== 'all' ? escH(AX.BIKES[bike].name) : T.allBikes) + '</p></div><div class="bb-cnt">' + cnt + '</div></div>';
+    const tabs = ['all'].concat(AX.BIKE_ORDER).map((id) => '<span data-bike="' + id + '" class="' + (id === bike ? 'on' : '') + '">' + (id === 'all' ? T.allBikes : escH(AX.BIKES[id].name)) + '</span>').join('');
+    let h = '<div class="card"><div class="bb-head"><div><div class="k">' + T.board + '</div><h2>' + escH(AX.TRACKS[track].name) + '</h2></div><div class="bb-cnt">' + cnt + '</div></div><div class="bb-tabs">' + tabs + '</div>';
     if (!B) return h + '<p class="bb-msg">' + (e.err === 'offline' ? T.offline : e.err ? T.subErr : T.loadingB) + '</p></div>';
     if (!n) return h + '<p class="bb-msg">' + T.emptyB + '</p></div>';
     const mp = B.me && B.me.place, meIn = B.rows.slice(0, max).some((r) => r.me), t1 = B.rows[0].time;
@@ -720,6 +722,8 @@
     if (!AX.Online.hasName()) h += '<p class="bb-msg hint">' + T.setNameHint + '</p>';
     return h + '</div>';
   }
+  const BB_BIKES = () => ['all'].concat(AX.BIKE_ORDER);
+  function stepBoardBike(d) { const L = BB_BIKES(), i = Math.max(0, L.indexOf(S.bbike || 'all')); S.bbike = L[(i + d + L.length) % L.length]; save(); sound.click(); loadBoard(); }
   // in the time trial setup: who is fastest on this bike, and where you stand
   function topLine(track, bike) {
     const B = boardOf(track, bike).j; if (!B || !B.rows.length) return '';
@@ -874,7 +878,8 @@
   function activate(it) { sound.click(); it.run(); }
   function navKey(code) {
     const L = activeList(), n = L.items.length; if (!n) return false;
-    const horiz = L === LISTS.r, it = L.items[L.sel];
+    const board = L === LISTS.m && MS.scr === 'board', horiz = L === LISTS.r || board, it = L.items[L.sel];
+    if (board && (code === 'ArrowUp' || code === 'KeyW' || code === 'ArrowDown' || code === 'KeyS')) { stepBoardBike(code === 'ArrowUp' || code === 'KeyW' ? -1 : 1); return true; }
     const up = code === 'ArrowUp' || code === 'KeyW' || (horiz && (code === 'ArrowLeft' || code === 'KeyA'));
     const down = code === 'ArrowDown' || code === 'KeyS' || (horiz && (code === 'ArrowRight' || code === 'KeyD'));
     if (up || down) { L.sel = (L.sel + (up ? -1 : 1) + n) % n; markSel(L); sound.click(); return true; }
@@ -904,11 +909,10 @@
     if (MS.scr === 'board') {
       const B = boardOf(S.track, S.bbike || 'all').j || {}, top = B.rows && B.rows[0], O = AX.Online;
       const ahead = B.me && B.me.place > 1 && B.rows ? B.rows.find((r) => r.place === B.me.place - 1) : null;
-      const it = [{ k: 'bbike', label: T.bikeL, opts: [['all', T.allBikes]].concat(AX.BIKE_ORDER.map((id) => [id, AX.BIKES[id].name])), note: T.boardNote, after: loadBoard },
-        { label: O.hasName() ? T.nameL + ': ' + O.me.name : T.nameSet, cls: 'small', note: T.nameAsk, run: () => askName(() => loadBoard()) }];
-      if (top && !(B.me && B.me.place === 1)) it.splice(1, 0, { label: T.raceRec, note: T.raceRecNote + ' (' + top.name + ', ' + AX.formatTime(top.time) + ')', run: () => raceGhost(top) });
-      if (ahead && ahead !== top) it.splice(2, 0, { label: T.raceNext.replace('%n', ahead.place), note: T.raceNextNote + ' (' + ahead.name + ', ' + AX.formatTime(ahead.time) + ')', run: () => raceGhost(ahead) });
-      it.push(back); return it;
+      const it = [{ label: O.hasName() ? T.nameL + ': ' + O.me.name : T.nameSet, note: T.nameAsk, run: () => askName(() => loadBoard()) }];
+      if (top && !(B.me && B.me.place === 1)) it.splice(0, 0, { label: T.raceRec, note: T.raceRecNote + ' (' + top.name + ', ' + AX.formatTime(top.time) + ')', run: () => raceGhost(top) });
+      if (ahead && ahead !== top) it.splice(it.length - 1, 0, { label: T.raceNext.replace('%n', ahead.place), note: T.raceNextNote + ' (' + ahead.name + ', ' + AX.formatTime(ahead.time) + ')', run: () => raceGhost(ahead) });
+      it.push({ label: T.back, run: () => goScr('main') }); return it;
     }
     if (MS.scr === 'setup') {
       const it = [
@@ -946,8 +950,12 @@
   }
   function renderSide() {
     const scr = MS.scr, bi = $('bikeInfo'), ti = $('trackInfo'), ctl = $('mControls');
-    show('mSide', scr === 'main' || scr === 'setup'); show('mControls', scr === 'controls'); show('mBoard', scr === 'board');
-    if (scr === 'board') { $('mBoard').innerHTML = bigBoardHtml(S.track, S.bbike || 'all', innerHeight < 820 ? 12 : 15); return; }
+    show('mSide', scr === 'main' || scr === 'setup'); show('mControls', scr === 'controls'); show('mBoard', scr === 'board'); show('bbKeys', scr === 'board'); $('menu').classList.toggle('board-mode', scr === 'board');
+    if (scr === 'board') $('bbKeys').innerHTML = T.bbKeys.map(([k, d]) => '<span>' + k.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('') + ' ' + d + '</span>').join('');
+    if (scr === 'board') { for (let mx = 15; ; mx--) {      // as many places as fit on the screen
+        $('mBoard').innerHTML = bigBoardHtml(S.track, S.bbike || 'all', mx); const c = $('mBoard').firstChild;
+        if (mx <= 5 || !c || c.scrollHeight <= c.clientHeight + 1) break;
+      } return; }
     if (scr === 'controls') {
       const grp = (h, rows) => '<div class="grp"><h4>' + h + '</h4><div class="rows">' + rows.map(([k, d]) => '<div class="r"><span class="ks">' + k.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('') + '</span><span class="d">' + d + '</span></div>').join('') + '</div></div>';
       ctl.innerHTML = grp(T.ctlRide, T.ctl) + grp(T.ctlBody, T.ctlB).replace('class="grp"', 'class="grp one"') + grp(T.ctlMore, T.ctlM) + '<div class="grp"><div class="rows"><div class="tip">' + T.ctlTip + '</div></div></div>';
@@ -967,7 +975,10 @@
     const c = ti.querySelector('canvas').getContext('2d'); trackPath(c, tr, 192, 14, 7, 'rgba(0,0,0,0.25)'); trackPath(c, tr, 192, 14, 2.5, 'rgba(243,239,230,0.92)');
   }
   const thumbs = {}; function thumbTrack(id) { return thumbs[id] || (thumbs[id] = (G.track && G.track.id === id) ? G.track : new AX.Track(id)); }
-  function initUI() { S.vol = Math.round(S.vol * 10) / 10; }
+  function initUI() {
+    S.vol = Math.round(S.vol * 10) / 10;
+    $('mBoard').addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-bike]'); if (b) { S.bbike = b.dataset.bike; save(); sound.click(); loadBoard(); } });
+  }
 
   /* ------------------------------------------------------------------ main loop */
   let last = performance.now();
