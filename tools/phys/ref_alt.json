@@ -907,26 +907,26 @@
   "corsa": {
    "pass": {
     "time": 132.9,
-    "vmax": 45.1,
+    "vmax": 43.4,
     "crashes": 15,
     "types": "wall 15"
    },
    "kiefern": {
-    "time": 118.7,
+    "time": 103.1,
     "vmax": 42.5,
-    "crashes": 4,
-    "types": "wall 2, highside 2"
+    "crashes": 2,
+    "types": "wall 2"
    }
   },
   "strada": {
    "pass": {
-    "time": 142.3,
-    "vmax": 44.2,
-    "crashes": 17,
-    "types": "wall 17"
+    "time": 149.3,
+    "vmax": 43,
+    "crashes": 20,
+    "types": "wall 20"
    },
    "kiefern": {
-    "time": 123.5,
+    "time": 129.2,
     "vmax": 33.8,
     "crashes": 1,
     "types": "wall 1"
@@ -934,41 +934,41 @@
   },
   "duetto": {
    "pass": {
-    "time": 183.1,
-    "vmax": 39.3,
-    "crashes": 22,
-    "types": "wall 22"
+    "time": 160.6,
+    "vmax": 40.6,
+    "crashes": 20,
+    "types": "wall 20"
    },
    "kiefern": {
-    "time": 150.6,
-    "vmax": 32.6,
-    "crashes": 1,
-    "types": "highside 1"
+    "time": 150.5,
+    "vmax": 28.7,
+    "crashes": 2,
+    "types": "wall 2"
    }
   },
   "supermoto": {
    "pass": {
-    "time": 176.9,
-    "vmax": 32.9,
-    "crashes": 26,
-    "types": "wall 25, highside 1"
+    "time": 159.2,
+    "vmax": 35.5,
+    "crashes": 19,
+    "types": "wall 19"
    },
    "kiefern": {
-    "time": 141.5,
-    "vmax": 29.6,
-    "crashes": 1,
-    "types": "lowside 1"
+    "time": 131.1,
+    "vmax": 29.5,
+    "crashes": 2,
+    "types": "wall 2"
    }
   }
  },
  "keysHash": {
   "corsa_easy": "205f165702a19724 wall@3.467",
-  "corsa_pro": "61b113dec4626743 wall@3.958",
+  "corsa_pro": "e2fa27980dd3a286 wall@3.958",
   "strada_easy": "45afabd8ff5a3bcc wall@3.567",
-  "strada_pro": "5d6dc46d6a21edb9 wall@4.008",
+  "strada_pro": "a0a3e3024e88878d wall@4.008",
   "duetto_easy": "c1986822eace4b0e wall@3.617",
-  "duetto_pro": "28e176ec078b42d0 wall@4.05",
+  "duetto_pro": "e4963d1c6ddd6d04 wall@4.05",
   "supermoto_easy": "9befd922a8333583 wall@3.575",
-  "supermoto_pro": "adc1328c164cdbce wall@3.925"
+  "supermoto_pro": "20dce0981c139f41 wall@3.925"
  }
 }
