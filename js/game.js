@@ -387,8 +387,8 @@
       const aF = b.crashed || offroad ? 0 : f.absF >= 0 ? f.absF * 0.4 * (0.85 + 0.3 * ldF) : Math.min(1, f.frontSkid * 0.55 * (0.85 + 0.3 * ldF));
       const mY = (x, z) => (b.track.roadY ? b.track.roadY(x, z, b.idx) : b.y || 0) + 0.031;      // on the road surface right there, not at the centre line's height
       const mRx = b.x - cx * hx - sz * lo, mRz = b.z - sz * hx + cx * lo, mFx = b.x + cx * hx - sz * lo, mFz = b.z + sz * hx + cx * lo;
-      G.skid.mark(i * 2, mRx, mRz, 0.075 * sc * (0.8 + b.mark * 0.45) * (1 + 0.3 * ldR), aR, mY(mRx, mRz));
-      G.skid.mark(i * 2 + 1, mFx, mFz, 0.06 * sc * (1 + 0.3 * ldF), aF, mY(mFx, mFz));
+      G.skid.mark(i * 2, mRx, mRz, 0.05 * sc * (0.9 + b.mark * 0.3) * (1 + 0.2 * ldR), aR, mY(mRx, mRz));
+      G.skid.mark(i * 2 + 1, mFx, mFz, 0.04 * sc * (1 + 0.2 * ldF), aF, mY(mFx, mFz));
       // on dirt every wheel on the ground leaves its line - deeper and wider when it spins, slides or lands - and lines on lines become ruts (js/passstyle.js, dirtWear)
       if (b.surf === SURF.DIRT && G.world.dirtFx && !b.crashed) {
         const dg = AX.clamp(Math.max(b.mark || 0, f.rearSkid || 0), 0, 1), ln = AX.clamp(f.landing || 0, 0, 1);
