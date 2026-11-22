@@ -404,3 +404,14 @@ table.bigboard.lobby-t th.c4 { text-align: right; }
   color: var(--paper); opacity: 0.55; cursor: pointer; transition: opacity 0.15s, color 0.15s, background 0.15s; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5)); }
 .mm-chev:hover { opacity: 1; background: rgba(20, 21, 24, 0.35); }
 .mm-row.focus .mm-chev { opacity: 0.95; color: var(--accent); }
+/* the setup strip: the bike's settings as chips */
+.mm-setup { gap: 8px; flex-wrap: wrap; max-width: 92vw; }
+.mm-setup .chip { display: flex; flex-direction: column; align-items: flex-start; min-width: 96px; padding: 7px 14px 8px; border-radius: 4px; cursor: pointer;
+  background: rgba(20, 21, 24, 0.5); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(243, 239, 230, 0.12); transition: border-color 0.15s, background 0.15s; }
+.mm-setup .chip span { font-size: 9px; font-weight: 600; letter-spacing: 0.22em; color: var(--paper-dim); text-transform: uppercase; }
+.mm-setup .chip b { margin-top: 2px; font-size: 13px; font-weight: 600; letter-spacing: 0.14em; color: var(--paper); white-space: nowrap; }
+.mm-setup .chip:hover { background: rgba(20, 21, 24, 0.65); border-color: rgba(243, 239, 230, 0.3); }
+.mm-setup.focus .chip.on { border-color: var(--accent); background: rgba(20, 21, 24, 0.7); }
+.mm-setup.focus .chip.on b { color: var(--accent); }
+.mm-setup .chip b::after { content: " ›"; color: var(--paper-faint, var(--paper-dim)); font-weight: 400; }
+.m-main { gap: 1.6vh; }
