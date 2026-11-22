@@ -1,0 +1,18 @@
+# What Vercel does not need to serve the game: everything but index.html, style.css, three.min.js, js/ and assets/pack_*.js
+# (the /api functions, once there, load js/ too)
+aufnahmen/
+blender/
+tools/
+screenshots/
+_alpha_backup/
+assets/*
+!assets/pack_*.js
+*.pdf
+*.mp3
+*.png
+*.blend
+*.html
+!index.html
+*.md
+*.py
+*.command
