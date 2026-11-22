@@ -982,6 +982,9 @@
       const hw = vis.hx * vis.scale, cx = Math.cos(p.yaw) * hw, cz = Math.sin(p.yaw) * hw, yF = trk.roadY(p.x + cx, p.z + cz, p.idx), yR = trk.roadY(p.x - cx, p.z - cz, p.idx);
       gy = (yF + yR) / 2; gs = Math.atan2(yF - yR, 2 * hw);
     }
+    // the suspension as the physics has it (p.suspF / p.suspR: how far each end is in [m]; below 0 that wheel is off the road, and the bike with it)
+    const SU = p.suspF != null && p.spec && !p.crashed ? p.spec.susp || AX.SUSP : null;
+    if (SU) { const gF = Math.max(0, -p.suspF), gR = Math.max(0, -p.suspR); gy += (gF + gR) / 2; gs += Math.atan2(gF - gR, 2 * vis.hx * vis.scale); }
     vis.root.position.set(p.x, gy + (p.surf === AX.SURF.KERB ? 0.075 : p.surf === AX.SURF.GRAVEL ? 0.012 : 0.02), p.z);   // sit on the surface, not in it
     vis.root.rotation.set(0, -p.yaw, gs, 'YZX');   // yaw, then the road's slope
     // kerb rattle / off-road shake
@@ -1014,10 +1017,16 @@
     else { vis.pitchG.position.set(hx, vis.Rf, 0); vis.bodyG.position.set(-hx, -vis.Rf, 0); }
     const S = vis.susp;
     vis.pitchG.rotation.z = p.pitch - (S && p.pitch >= 0 ? dFront / (2 * hx) : 0);   // the narrower front tyre lets the nose down a touch when leaned over
-    // sprung body: dive under braking, squat under power
-    const target = p.crashed ? 0 : S ? clamp(-p.aLong * 0.0054 * S.k, -0.05 * S.k, 0.076 * S.k) : clamp(-p.aLong * 0.0042, -0.05, 0.055);
-    vis.diveV += ((target - vis.dive) * 190 - vis.diveV * 17) * dt; vis.dive += vis.diveV * dt;
-    const sa = -vis.dive + jit * 0.5, sy = -Math.abs(vis.dive) * 0.25 + Math.abs(jit) * 0.4;
+    // sprung body: each end sits as far in as its suspension is (physics); without that (menu, ghosts) it dives under braking and squats under power by estimate
+    let sa, sy;
+    if (SU) {
+      const dF = Math.max(0, p.suspF) - SU.sag[0], dR = Math.max(0, p.suspR) - SU.sag[1];     // [m] further in than at rest (topped out: -sag)
+      sa = -Math.atan2(dF - dR, 2 * vis.hx * vis.scale) + jit * 0.5; sy = -(dF + dR) / (2 * vis.scale) + Math.abs(jit) * 0.4;
+    } else {
+      const target = p.crashed ? 0 : S ? clamp(-p.aLong * 0.0054 * S.k, -0.05 * S.k, 0.076 * S.k) : clamp(-p.aLong * 0.0042, -0.05, 0.055);
+      vis.diveV += ((target - vis.dive) * 190 - vis.diveV * 17) * dt; vis.dive += vis.diveV * dt;
+      sa = -vis.dive + jit * 0.5; sy = -Math.abs(vis.dive) * 0.25 + Math.abs(jit) * 0.4;
+    }
     vis.susG.rotation.z = sa; vis.susG.position.y = sy;
     const roll = p.speed * dt / (vis.Rr * vis.scale), rollR = roll * (1 + p.spin * 0.45);
     if (S) {

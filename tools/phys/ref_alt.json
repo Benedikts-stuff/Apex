@@ -906,8 +906,8 @@
  "keysLap": {
   "corsa": {
    "pass": {
-    "time": 133.6,
-    "vmax": 39.8,
+    "time": 132.9,
+    "vmax": 43.4,
     "crashes": 15,
     "types": "wall 15"
    },
@@ -920,10 +920,10 @@
   },
   "strada": {
    "pass": {
-    "time": 141,
-    "vmax": 42.2,
-    "crashes": 17,
-    "types": "wall 17"
+    "time": 154.9,
+    "vmax": 43.2,
+    "crashes": 21,
+    "types": "wall 21"
    },
    "kiefern": {
     "time": 123.9,
@@ -934,10 +934,10 @@
   },
   "duetto": {
    "pass": {
-    "time": 167.7,
-    "vmax": 39.4,
-    "crashes": 18,
-    "types": "wall 18"
+    "time": 168.6,
+    "vmax": 37.1,
+    "crashes": 23,
+    "types": "wall 23"
    },
    "kiefern": {
     "time": 126.5,
@@ -948,10 +948,10 @@
   },
   "supermoto": {
    "pass": {
-    "time": 165.9,
-    "vmax": 34.1,
-    "crashes": 24,
-    "types": "wall 24"
+    "time": 158.2,
+    "vmax": 35.8,
+    "crashes": 21,
+    "types": "wall 21"
    },
    "kiefern": {
     "time": 125.1,

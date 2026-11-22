@@ -100,6 +100,7 @@
       gearTq: [0.92],   // engine map per gear: the pull at each speed stays what it was before the real gearbox
       torqueShape: [[0, 0.66], [0.2, 0.82], [0.38, 0.97], [0.5, 1.0], [0.65, 0.98], [0.8, 0.92], [0.92, 0.84], [1.0, 0.72]],
       wheelbase: 1.42, cgB: 0.62, cgH: 0.62, mu: 1.52, maxLean: 52, leanRate: 9.0, brake: 12.4, dragTop: 63,
+      susp: { sag: [0.035, 0.035], travel: [0.12, 0.13], hz: [1.8, 1.8], zeta: [0.5, 0.5] },      // softer road suspension: dives deeper, bobs a little more (physics.js SUSP)
       stats: { speed: 0.68, accel: 0.72, torque: 0.95, agility: 0.7, lean: 0.66, brake: 0.8 },
       engine: { cyl: 2, fire: [0, 0.375], rough: 0.12, pipe: 0.0046, bright: 0.72, body: 1.5,
         // 90° V-twin: uneven beat, dark and rough, lumpy idle
@@ -130,6 +131,7 @@
     gearTq: [1.22],   // engine map per gear: the long first gear of the five pulls as the old first did
     torqueShape: [[0, 0.74], [0.2, 0.92], [0.4, 1.0], [0.55, 1.0], [0.7, 0.94], [0.82, 0.86], [0.92, 0.78], [1.0, 0.68]],
     wheelbase: 1.47, cgB: 0.64, cgH: 0.60, mu: 1.62, maxLean: 61, leanRate: 11.2, brake: 13.2, dragTop: 45,
+    susp: { sag: [0.05, 0.06], travel: [0.17, 0.19], hz: [1.6, 1.6], zeta: [0.45, 0.45] },      // long-travel off-road suspension: sits in deep, dives far, soaks up bumps
     backIn: { k: 1.1, v: [5, 10], hold: 0.36, rear: 1.0, eng: 1.2, stoppie: 0.15, lock: 0.3, rb: 2.6 },   // made for backing in: the rear stays down on the brakes and comes round early, at low speed too
     stats: { speed: 0.4, accel: 0.55, torque: 0.88, agility: 1.0, lean: 1.0, brake: 0.9 },
     engine: (AX.ENGINES && AX.ENGINES.single450) || { cyl: 1, fire: [0], rough: 0.14, pipe: 0.004, bright: 1, body: 1 },

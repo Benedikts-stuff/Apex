@@ -31,6 +31,15 @@
   const THR_CALM = 0.7;                 // how much steadier a throttle slide gets between 110 and 170 km/h
   const THR_OVER = [0.3, 0.9];          // a throttle slide past this angle [rad], held on the throttle for this long [s] ends in a lowside   // lean that goes with a slide on the brakes: this many times its angle, at most this many degrees            // ... and at speed it steps out less readily (at 162 km/h and up: by this share)           // how far a held backing-in slide stands the bike up (share of the lean, at a full slide)
   const BACKIN = { k: 1, v: [9, 16], hold: 0.3, rear: 1, eng: 1, stoppie: 1, lock: 1, rb: 0, lean: 1.6 };
+  /* suspension, [front, rear]: sag = how far it sits in at rest [m], travel = how far it can go in [m], hz / zeta = how fast the bike
+     bobs on it and how quickly that dies away. Front and rear swing alike, so the load braking and drive move from one end to the
+     other comes out even. A bike can bring its own (spec.susp). */
+  const SUSP = { sag: [0.032, 0.03], travel: [0.12, 0.13], hz: [2.0, 2.0], zeta: [0.5, 0.5] };
+  AX.SUSP = SUSP;                       // (the model shows it: models.js)
+  const SUSP_ANTISQUAT = 0.5;           // the chain pull holds the rear up: under power the shock feels only half of the load moved onto it
+  const SUSP_GRIP = 0.35;               // how much of the change in load over a rise or a crest the tyres feel for drive and braking
+  const SUSP_GRIP_MIN = 0.85;           // ... but never less than this share of their grip (the side grip is left alone)
+  const SUSP_LIFT = 0.3;                // ... and how much of it goes into how easily the front comes up
 
   /* tc: traction-control slip ceiling (0 = off) · wcBase / wcBack: wheelie height the assist allows with neutral / weight-back body
      (null = no wheelie control) · catchSa / catchK: slide angle where the assist steps in and how hard the chassis pulls straight
@@ -82,7 +91,7 @@
       this.sPrev = this.idx * this.track.ds + this.track.along(this.idx, x, z);
       this.prog = 0; this.lap = 0; this.lapStartT = 0; this.time = 0; this.lastLap = 0; this.bestLap = 0;
       this.crashed = false; this.crashT = 0; this.crashType = ''; this.ghostT = 0;
-      this.wheelieT = 0; this.wheelieAir = 0; this.wheelieKey = false; this.aFull = 0; this.latFrac = 0; this.Gr = 15; this.slope = 0; this.hang = 0; this.fb = 0; this.hangIn = 0; this.mark = 0; this.offT = 0; this.thrHist = 0; this.tuckT = 0; this.brkLean0 = 0; this.overT = 0; this.overWarn = 0; this.slideLean = 0; this.soA = 0; this.soB = 0; this.soC = 0; this.soD = 0; this.wob = 0; this.wobV = 0; this.wobT = 0; this.stempT = 0; this.stempSign = 1;
+      this.wheelieT = 0; this.wheelieAir = 0; this.wheelieKey = false; this.aFull = 0; this.latFrac = 0; this.Gr = 15; this.slope = 0; this.hang = 0; this.fb = 0; this.hangIn = 0; this.mark = 0; this.offT = 0; this.thrHist = 0; this.tuckT = 0; this.brkLean0 = 0; this.overT = 0; this.overWarn = 0; this.slideLean = 0; this.soA = 0; this.soB = 0; this.soC = 0; this.soD = 0; this.wob = 0; this.wobV = 0; this.wobT = 0; this.stempT = 0; this.stempSign = 1; this.sus = null; this.gLoad = 1; this.airF = false; this.airR = false; this.suspF = 0; this.suspR = 0; this.landF = 0; this.landR = 0;
       this.finished = false; this.finishTime = 0;
       this.rd = { x, z, vx: 0, vz: 0, rot: 0, rotV: 0, h: 0, vh: 0 };
       this._clearFx();
@@ -129,7 +138,7 @@
       this.lean = 0; this.leanVel = 0; this.pitch = 0; this.pitchVel = 0; this.steer = 0;
       this.gear = 0; this.rpm = this.spec.idle * 2; this.shiftT = 0;
       this.crashed = false; this.ghostT = 2.2; this.offT = 0;
-      this.fx.respawn = true;
+      this.fx.respawn = true; this.sus = null; this.gLoad = 1; this.airF = this.airR = false;
     }
 
 
@@ -151,7 +160,9 @@
       this.d = t.lateral(this.idx, this.x, this.z);
       this.surf = t.surfaceAt(this.idx, this.d);
       const sd = SURF_DATA[this.surf];
-      const Gr = spec.mu * G * sd.grip * this.gripScale;
+      const Gr0 = spec.mu * G * sd.grip * this.gripScale;
+      // pressed into a dip the tyres grip harder, over a crest they go light: grip for drive and braking follows the load (_suspension)
+      const Gr = Gr0 * clamp(lerp(1, this.gLoad, SUSP_GRIP), SUSP_GRIP_MIN, 1.15);
       // ---- rider body weight: hanging off to the inside gives grip and lean, to the outside costs grip.
       //      Weight forward/back moves the centre of mass along the bike (wheelies, stoppies, rear brake bite).
       let hangT = clamp(inp.bodyX || 0, -1, 1), auto = false;
@@ -162,7 +173,7 @@
       const turnDir = Math.abs(this.lean) > 0.05 ? Math.sign(this.lean) : Math.sign(this.steer);
       const hi = this.hangIn = clamp(this.hang * turnDir, -1, 1);
       const gripMul = 1 + 0.2 * Math.max(0, hi) - 0.25 * Math.max(0, -hi);
-      const GrL = Gr * gripMul * (as.gripL || 1);                                      // lateral grip
+      const GrL = Gr0 * gripMul * (as.gripL || 1);                                      // lateral grip
       const cgB = spec.cgB + 0.16 * this.fb;                        // distance rear axle -> centre of mass
       const back = Math.max(0, -this.fb), fwd = Math.max(0, this.fb);
       if (this.surf === SURF.GRASS || this.surf === SURF.GRAVEL) this.offT += dt; else this.offT = 0;
@@ -173,7 +184,8 @@
       const trail = this.trail = smoothstep(0.05, 0.2, bf0) * (1 - smoothstep(0.55, 0.95, bf0)) * smoothstep(0.08, 0.45, leanFrac) * smoothstep(6, 14, vf);
 
       // ---- lean + yaw
-      const frontUp = this.pitch > 0.045; const frontLight = smoothstep(0.05, 0.3, this.pitch);
+      const frontUp = this.pitch > 0.045 || this.airF; const frontLight = smoothstep(0.05, 0.3, this.pitch);
+      const frontOff = Math.max(frontLight, this.airF ? 0.8 : 0);      // a front wheel off the road (wheelie, or hopping off a swell) hardly steers
       let lm = (spec.maxLean + (as.leanX || 0) + 9 * Math.max(0, hi)) * DEG * smoothstep(0.8, 8.5, vf);
       if (as.leanLimit) lm = Math.min(lm, Math.atan(0.985 * GrL / G));
       // grabbing a handful of front brake mid-corner stands the bike up
@@ -207,14 +219,15 @@
         if (this.slideLean && Math.abs(this.slideLean) > Math.abs(leanT) && leanT * this.slideLean >= 0) leanT = this.slideLean;
       }
       let wn = spec.leanRate * lerp(1, 0.72, smoothstep(25, 72, vf));
-      wn *= (1 - 0.55 * frontLight) * (1 + 0.45 * trail * (as.trailX || 1)) * (1 + 0.7 * slideUp);
+      wn *= (1 - 0.55 * frontOff) * (1 + 0.45 * trail * (as.trailX || 1)) * (1 + 0.7 * slideUp);
       const zeta = 0.86;
       this.leanVel += (wn * wn * (leanT - this.lean) - 2 * zeta * wn * this.leanVel) * dt;
       this.lean += this.leanVel * dt;
       const omLean = G * Math.tan(this.lean) / Math.max(vf, 6);
       const omLow = this.steer * 2.3 * clamp(vf / 3, 0, 1);
       let omega = lerp(omLow, omLean, smoothstep(2.5, 8.5, vf));
-      omega *= (1 - 0.5 * frontLight) * (1 + 0.18 * trail * (as.trailX || 1));
+      omega *= (1 - 0.5 * frontOff) * (1 + 0.18 * trail * (as.trailX || 1));
+      if (this.airF && this.airR) omega *= 0.4;      // both wheels off the road: the bike flies on as it took off
       let ayDem = vf * omega;
 
       // ---- gearbox + engine
@@ -250,7 +263,7 @@
       const leanA = Math.abs(this.lean), cgHl = spec.cgH * (1 - 0.07 * Math.abs(this.hang) * smoothstep(0.1, 0.45, leanA));
       const bEff = cgB * cp - cgHl * sp, hEff = cgHl * cp + cgB * sp;
       const aeroHold = (spec.style.winglets ? 0.0011 : 0.0006) * vf * vf;
-      const gPlane = Math.min(G * 2.2, Math.hypot(G, ayDem));
+      const gPlane = Math.min(G * 2.2, Math.hypot(G * lerp(1, this.gLoad, SUSP_LIFT), ayDem));      // over a crest the front comes up more easily
       const aBal = gPlane * bEff / hEff + aeroHold;
       const aDemRaw = aDem;               // what the engine delivers before wheelie control / instinct trim it
       if (as.wcBase != null && this.throttle > 0) {
@@ -280,7 +293,7 @@
       let aDemP = aDem;
       if (as.tc > 0) { const limT = Gr * Kx * Math.sqrt(Math.max(0, as.tc * as.tc - latFrac * latFrac)); const keep = 0.85 * (1 - 0.15 * frontLight); aDem = Math.max(aDem, Math.min(aDemRaw * keep, limT)); } else aDem = Math.max(aDem, aDemRaw * 0.85 * (1 - 0.15 * frontLight));
       if (sa0 > catchSa) { const k = Math.max(0.15, 1 - (sa0 - catchSa) * 6); aDem *= k; aDemP *= k; }
-      const rearUp = this.pitch < -0.02;
+      const rearUp = this.pitch < -0.02 || this.airR;
       // with the front in the air the whole bike sits on the rear tyre: more drive grip before it spins
       const KxR = Kx * (1 + 0.3 * frontLight);
       let aDrive = rearUp ? 0 : Math.min(aDem, Gr * KxR);
@@ -350,6 +363,7 @@
         const capF = GrL * 1.04;
         if (Math.abs(ayDem) > capF) { const ratio = capF / Math.abs(ayDem); omega *= lerp(1, ratio, 0.6); ayDem = vf * omega; f.frontSkid = Math.max(f.frontSkid || 0, clamp((1 / ratio - 1) * 2.2, 0, 1)); }
       }
+      if (this.airF && this.airR) capY *= 0.15;     // ... and has nothing to push sideways against
       if (frontLock) f.frontSkid = 1;
       let uRear = Math.hypot(aDrive / (Gr * KxR), ayDem / GrL) + overDrive / (Gr * 0.8);
       uRear = Math.max(uRear, this.rearLock > 0.05 ? 1 + this.rearLock * 0.6 : 0);
@@ -464,14 +478,14 @@
       if (this.pitch > 0 || (this.pitch === 0 && (aNet > aBal || this.pitchVel > 0))) {
         this.pitchVel += ((aNet - aBal) * hEff / J - 0.6 * this.pitchVel) * dt;
         this.pitch += this.pitchVel * dt;
-        if (this.pitch <= 0) { f.landing = clamp(-this.pitchVel / 2.2, 0, 1); if (vf > 14) this.headShake = Math.max(this.headShake || 0, f.landing * 0.9 * smoothstep(14, 40, vf)); this.pitch = 0; this.pitchVel = 0; }
+        if (this.pitch <= 0) { f.landing = clamp(-this.pitchVel / 2.2, 0, 1); this.landF = -this.pitchVel * spec.wheelbase; if (vf > 14) this.headShake = Math.max(this.headShake || 0, f.landing * 0.9 * smoothstep(14, 40, vf)); this.pitch = 0; this.pitchVel = 0; }
       } else {
         const [bf, hf] = qB(q), aStop = G * bf / hf;
         if (this.pitch < 0 || -aNet > aStop) {
           // nose-down torque from the braking, restoring torque from gravity (it reverses past the tipping point)
           this.pitchVel -= ((-aNet - aStop) * hf / J + 0.6 * this.pitchVel) * dt;
           this.pitch += this.pitchVel * dt;
-          if (this.pitch >= 0) { f.landing = clamp(this.pitchVel / 3, 0, 0.6); this.pitch = 0; this.pitchVel = 0; }
+          if (this.pitch >= 0) { f.landing = clamp(this.pitchVel / 3, 0, 0.6); this.landR = this.pitchVel * spec.wheelbase; this.pitch = 0; this.pitchVel = 0; }
           if (this.pitch < -1.0) return this.crash('stoppie');
         }
       }
@@ -532,7 +546,57 @@
       }
       this._endOfRoad();
       this.y = t.heightAt(this.idx, t.along(this.idx, this.x, this.z));
+      this._suspension(dt);
       this._progress();
+    }
+    /* ---- suspension: each end of the bike rides on its own spring and damper over the road under its wheel. Braking and drive move
+       load from one end to the other, a corner presses both in (g / cos lean), rises and dips under the wheels press them in and let
+       them out, a wheelie or stoppie landing punches the end in. Over a crest taken fast enough a wheel - or both - leaves the road for a
+       moment. The model shows the travel (suspF / suspR: how far each end is in, below 0 the wheel is that far off the road); which wheel
+       is off the road and what the tyres feel of rises and dips (gLoad, 1 on a flat road) go into the next step. That last part comes from
+       the road alone, so on a flat road nothing in the handling changes. */
+    _suspension(dt) {
+      const t = this.track, spec = this.spec, S = spec.susp || SUSP, wb = spec.wheelbase, hw = wb / 2, f = this.fx;
+      const cx = Math.cos(this.yaw) * hw, cz = Math.sin(this.yaw) * hw, onRoad = t.py && t.roadY;
+      const yF = onRoad ? t.roadY(this.x + cx, this.z + cz, this.idx) : 0, yR = onRoad ? t.roadY(this.x - cx, this.z - cz, this.idx) : 0;
+      if (!this.sus) {      // put down (start, restart): sitting at rest on the road, rising and falling with it as fast as it does
+        const ax = this.vx * dt, az = this.vz * dt, vF = onRoad ? (t.roadY(this.x + cx + ax, this.z + cz + az, this.idx) - yF) / dt : 0, vR = onRoad ? (t.roadY(this.x - cx + ax, this.z - cz + az, this.idx) - yR) / dt : 0;
+        this.sus = [0, 1].map((e) => { const y0 = e ? yR - vR * dt : yF - vF * dt, v0 = e ? vR : vF; return { yb: y0, vb: v0, yr: y0, yb2: y0, vb2: v0, n2: G, comp: S.sag[e], air: false }; });
+      }
+      const both = this.airF && this.airR, c = both ? 1 : Math.min(2, 1 / Math.cos(Math.min(1.2, Math.abs(this.lean))));
+      const cgB = clamp(spec.cgB + 0.16 * this.fb, 0.3 * wb, 0.7 * wb), aT = both ? 0 : this.aLong + G * this.slope;      // what the tyres push and brake with
+      const L = [Math.max(0, c - aT * spec.cgH / (G * cgB)), Math.max(0, c + aT * spec.cgH / (G * (wb - cgB)) * (aT > 0 ? 1 - SUSP_ANTISQUAT : 1))];
+      const up = [this.pitch > 0.004, this.pitch < -0.004], land = [this.landF, this.landR]; this.landF = this.landR = 0;
+      const dvf = this.sus.vf == null ? 0 : this.vf - this.sus.vf; this.sus.vf = this.vf;
+      for (let e = 0; e < 2; e++) {
+        const q = this.sus[e], sag = S.sag[e], W = 2 * Math.PI * S.hz[e], W2 = W * W, C = 2 * S.zeta[e] * W, pre = G - W2 * sag, top = S.travel[e];
+        const yr = e ? yR : yF, vr = (yr - q.yr) / dt; q.yr = yr;
+        if (!(Math.abs(vr) < 25)) { q.yb = q.yb2 = yr; q.vb = q.vb2 = 0; q.n2 = G; q.comp = sag; q.air = false; continue; }      // put down somewhere new
+        // what the tyre feels: the road alone, on a plain spring about where the bike sits at rest
+        // (speeding up or slowing down on a slope - a wall too - carries the bike up or down the hill with the road: no load on the tyres)
+        const alongV = vr / Math.max(this.vf, 3) * dvf;
+        const n2 = G + W2 * (yr - q.yb2) + C * (vr - q.vb2); q.vb2 += (n2 - G) * dt + alongV; q.yb2 += q.vb2 * dt; q.n2 = n2;
+        // what you see: preload, travel, load from braking, drive and the corner
+        if (up[e]) { q.yb = yr + sag; q.vb = vr; q.comp = 0; q.air = false; continue; }      // this wheel is up in a wheelie / stoppie: the end hangs right out
+        if (land[e] > 0) q.vb -= land[e];
+        let comp = sag + yr - q.yb, n = 0;
+        if (comp > 0) {
+          n = Math.max(0, (pre + W2 * comp) * smoothstep(0, 0.008, comp) + C * (vr - q.vb));
+          const b = comp - (top - 0.02); if (b > 0) n += W2 * 25 * b;          // the last two centimetres stiffen up hard
+        }
+        q.vb += (n - G * (comp > 0 ? L[e] : Math.max(L[e], 0.5))) * dt + alongV; q.yb += q.vb * dt; comp = sag + yr - q.yb;   // off the road the other wheel's support swings it back down
+        if (comp > top) { const hit = vr - q.vb; q.yb = yr + sag - top; q.vb = vr; comp = top; if (hit > 0.8) f.landing = Math.max(f.landing, clamp((hit - 0.8) / 2, 0, 0.7)); }   // bottomed out: a thump
+        // the wheel leaves the road only where the road drops away from under it (over a crest, off the top of a swell) faster than the
+        // end can follow: what is left of its load (L) plus what the road takes off it goes to nothing. A front unloaded by the drive
+        // hops off a swell that a front under braking rolls over. Unloaded by the brakes or the drive alone, on a flat road, the end
+        // just tops out - lifting a wheel that way is the pitch's job (wheelie, stoppie).
+        if (comp < 0 && !q.air && !(L[e] > 0.2 && n2 < 0.9 * G && G * L[e] + n2 - G < 0.1 * G)) { q.yb = yr + sag; q.vb = Math.min(q.vb, vr); comp = 0; }
+        const was = q.air; q.air = comp < -0.002;
+        if (was && !q.air) f.landing = Math.max(f.landing, clamp((vr - q.vb) / 2.5, 0, 1));
+        q.comp = comp;
+      }
+      this.suspF = this.sus[0].comp; this.suspR = this.sus[1].comp; this.airF = this.suspF < -0.01; this.airR = this.suspR < -0.01;      // the handling notices a wheel a centimetre off the road
+      const fF = spec.cgB / wb; this.gLoad = clamp((fF * this.sus[0].n2 + (1 - fF) * this.sus[1].n2) / G, 0, 2);
     }
     _endOfRoad() {
       const t = this.track; if (!t.open) return;

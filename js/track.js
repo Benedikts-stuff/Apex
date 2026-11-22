@@ -53,6 +53,11 @@
     width: 7.2, theme: 'pass', seed: 51, open: true, baseH: 0, stream: true,
     // grade (rise per metre) by distance from the bottom
     grade: [[420, 0.045], [1700, 0.085], [2150, 0.065], [99999, 0.02]],
+    // the tarmac is not glassy: low waves everywhere (base [m], their lengths [m]), shorter ones where braking has broken it up
+    // ([from, to, size] in metres from the bottom), swells that lift the front coming out of a hairpin and the crest below the
+    // finish that the fast bikes leave the road over ([where, height, half-width])
+    rough: { base: 0.004, baseLam: [14, 31], wavesLam: [6.5, 12], waves: [[585, 640, 0.007], [1270, 1340, 0.007], [1490, 1545, 0.007]],
+      swells: [[955, 0.06, 6.5], [1160, 0.06, 6.5], [1605, 0.06, 6.5], [2075, 0.4, 14]] },
     build: () => turtle(0, 0, -Math.PI / 2, [
       // lower part: flowing S-bends through the forest, never a long view ahead
       ['S', 70], ['T', 40, 70], ['S', 15], ['T', -55, 55], ['S', 35], ['T', 70, 48], ['S', 25], ['T', -60, 60], ['S', 20], ['T', 45, 80], ['S', 45], ['T', 50, 42],
@@ -256,6 +261,20 @@
       const gs = smoothLoop(g, 20, 3);
       const py = new Float32Array(N); py[0] = this.def.baseH || 0;
       for (let i = 1; i < N; i++) py[i] = py[i - 1] + gs[i] * ds;
+      // bumps on top (def.rough); the grade the bikes climb against (gr) stays the smooth one
+      const R = this.def.rough;
+      if (R) {
+        const rng = AX.RNG(this.def.seed * 31 + 7);
+        const waves = (lam) => [0, 1, 2].map((k) => [2 * Math.PI / (lam[0] + (lam[1] - lam[0]) * k / 2), rng() * 2 * Math.PI, 0.7 + 0.6 * rng()]);
+        const sum = (W, s) => { let y = 0, a = 0; for (const [k, ph, w] of W) { y += Math.sin(k * s + ph) * w; a += w; } return y / a; };
+        const base = waves(R.baseLam), brk = waves(R.wavesLam);
+        for (let i = 0; i < N; i++) {
+          const s = i * ds; let b = R.base * sum(base, s);
+          for (const [s0, s1, h] of R.waves || []) if (s > s0 && s < s1) b += h * sum(brk, s) * smoothstep(s0, s0 + 12, s) * (1 - smoothstep(s1 - 12, s1, s));
+          for (const [sc, h, w] of R.swells || []) { const x = (s - sc) / w; if (Math.abs(x) < 3.5) b += h * Math.exp(-x * x); }
+          py[i] += b;
+        }
+      }
       this.py = py; this.gr = gs;
     }
     /* height of the road surface under a world point, exactly as the road ribbon shows it: interpolated between the two cross-sections
