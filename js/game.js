@@ -71,6 +71,18 @@
       eb: 'How hard the engine brakes off the throttle. Strong helps backing in, weak keeps the rear calm. On the bike: key 4.' },
     eSet: 'The assist level sets the electronics to its values.' });
   Object.assign(STR.de, { replay: 'WIEDERHOLUNG', replayHint: [['C', 'Kamera'], ['Esc', 'beenden']] }); Object.assign(STR.en, { replay: 'REPLAY', replayHint: [['C', 'Camera'], ['Esc', 'Stop']] });
+  Object.assign(STR.de, { board: 'BESTENLISTE', boardNote: 'Die schnellsten Zeiten aller Spieler auf dieser Strecke. Jede Zeit hat der Server aus ihrer Aufzeichnung nachgefahren.', allBikes: 'ALLE BIKES', bikeL: 'BIKE',
+    nameL: 'NAME', nameSet: 'NAME FESTLEGEN', nameAsk: 'Dein Name für die Bestenliste', nameHint: '2 bis 16 Zeichen · Enter: OK · Esc: abbrechen', nameErr: 'Das ging nicht. Anderer Name, oder keine Verbindung?',
+    raceRec: 'GEGEN #1 FAHREN', raceRecNote: 'Die Bestzeit fährt als Geist mit dir den Pass hoch.', offline: 'Die Bestenliste gibt es nur online, auf der Vercel-Seite des Spiels.', loadingB: 'Lade …', emptyB: 'Noch keine Zeiten. Fahr die erste!',
+    subCheck: 'BESTENLISTE · wird nachgefahren …', subErr: 'Bestenliste gerade nicht erreichbar.', subNoName: 'Mit einem Namen kommt diese Zeit in die Bestenliste.', subBtn: 'IN DIE BESTENLISTE',
+    subFail: 'Nicht gewertet', subNew: 'NEUE BESTZEIT IN DER BESTENLISTE', subOld: 'Keine neue Bestzeit (deine: %t)', place: 'Platz', of: 'von', allB: 'alle Bikes', ghostOf: 'GEIST', youMark: 'DU',
+    why: { time: 'Zeit passt nicht', drift: 'Lauf weicht ab', 'no finish': 'nicht im Ziel', tape: 'Aufzeichnung fehlerhaft', level: 'Fahrhilfen', elec: 'Elektronik', events: 'Aufzeichnung fehlerhaft', track: 'Strecke', bike: 'Bike' } });
+  Object.assign(STR.en, { board: 'LEADERBOARD', boardNote: 'The fastest times of all players on this track. The server rode every one of them again from its recording.', allBikes: 'ALL BIKES', bikeL: 'BIKE',
+    nameL: 'NAME', nameSet: 'SET NAME', nameAsk: 'Your name for the leaderboard', nameHint: '2 to 16 characters · Enter: OK · Esc: cancel', nameErr: 'That did not work. Another name, or no connection?',
+    raceRec: 'RACE #1', raceRecNote: 'The record run rides up the pass with you as a ghost.', offline: 'The leaderboard is online only, on the game’s Vercel page.', loadingB: 'Loading …', emptyB: 'No times yet. Set the first!',
+    subCheck: 'LEADERBOARD · riding it again …', subErr: 'Leaderboard not reachable right now.', subNoName: 'With a name this time goes on the leaderboard.', subBtn: 'TO THE LEADERBOARD',
+    subFail: 'Not counted', subNew: 'NEW BEST ON THE LEADERBOARD', subOld: 'No new best (yours: %t)', place: 'Place', of: 'of', allB: 'all bikes', ghostOf: 'GHOST', youMark: 'YOU',
+    why: { time: 'time does not match', drift: 'run drifts off', 'no finish': 'did not finish', tape: 'recording broken', level: 'assists', elec: 'electronics', events: 'recording broken', track: 'track', bike: 'bike' } });
   STR.de.ctlM.splice(2, 0, ['1 2 3 4', 'Traktion · ABS · Wheelie · Motorbremse umschalten']); STR.en.ctlM.splice(2, 0, ['1 2 3 4', 'Traction · ABS · wheelie · engine brake']);
   const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', look: 'on', sky: 'violet', rec: 'off' },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
@@ -115,6 +127,7 @@
   const keys = {}; let padPrev = {};
   const inp = { steer: 0, throttle: 0, brake: 0, rearBrake: 0, wheelie: false, analog: false, steerAnalog: false, autoHang: true, bodyX: 0, bodyY: 0 };
   window.addEventListener('keydown', (e) => {
+    if (G.nameOpen) return;      // typing a name (askName): the keys belong to the input
     if (e.repeat) { if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault(); return; }
     keys[e.code] = true; sound.init();
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
@@ -198,8 +211,15 @@
     // time trial ghost
     G.best = loadRec(S.track, S.bike); G.ghost = null;
     if (!race && G.best && G.best.g) { G.ghost = G.best; G.ghostVis = AX.Models.ghostify(AX.Models.buildBike(spec, me, { env: null, batch: false }), 0x7fd0ff); G.world.scene.add(G.ghostVis.root); G.ghostVis.root.visible = false; }
-    G.ghostRep = null; G.replay = null; G.replayEnd = 0;
-    if (!race && G.best && G.best.tape) {      // a best run with its tape rides as a whole bike: suspension, slides, the rider at work
+    G.ghostRep = null; G.replay = null; G.replayEnd = 0; G.sub = null;
+    const BG = !race && G.boardGhost && G.boardGhost.run.track === S.track ? G.boardGhost : null;
+    if (BG) {      // racing a leaderboard time: its tape on its own bike, in place of your own best
+      try {
+        const gs = AX.BIKES[BG.run.bike] || spec; if (G.ghostVis) { AX.Models.disposeBike(G.ghostVis); G.ghostVis = null; }
+        G.ghostVis = AX.Models.ghostify(AX.Models.buildBike(gs, me, { env: null, batch: false }), 0x7fd0ff); G.world.scene.add(G.ghostVis.root); G.ghostVis.root.visible = false; G.ghost = null;
+        const gb = new AX.Bike(gs, G.track, { assist: AX.makeAssist(BG.tape.level || 'pro', BG.tape.elec0), isPlayer: false }); gb.rider = me; G.ghostRep = new AX.Replayer(AX.unpackTape(BG.tape), gb);
+      } catch (e) { G.ghostRep = null; }
+    } else if (!race && G.best && G.best.tape) {      // a best run with its tape rides as a whole bike: suspension, slides, the rider at work
       try { const gb = new AX.Bike(spec, G.track, { assist: AX.makeAssist(G.best.tape.level || S.assist, G.best.tape.elec0), isPlayer: false }); gb.rider = me; G.ghostRep = new AX.Replayer(AX.unpackTape(G.best.tape), gb); } catch (e) { G.ghostRep = null; }
     }
     for (let i = 0; i < G.bikes.length; i++) AX.Models.syncBike(G.vis[i], G.bikes[i], 0.016, 0);
@@ -261,6 +281,7 @@
   }
   function onSummit(tf) {
     G.lastFinish = tf; tapeSave(true, tf);
+    if (S.mode !== 'race' && G.lastTape && G.lastTape.snap) { G.subArgs = { track: S.track, bike: S.bike, time: tf, tape: G.lastTape }; submitRun(); }
     if (!G.fastest || tf < G.fastest) { G.fastest = tf; G.fastestBike = G.player; }
     const old = G.best && G.best.t;
     if (!old || tf < old) {
@@ -628,6 +649,71 @@
     tapeStart(); G.splits = []; G.rec = []; G.s0 = G.player.sPrev; G.secDone = 0; G.prevBestT = G.best && G.best.t; G.lastFinish = 0; $('split').classList.remove('show');
   }
   function restart() { tapeSave(false); sound.click(); beginSession(); }
+  /* ---- online: leaderboard (js/online.js, api/) */
+  const escH = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function loadBoard() {
+    const O = AX.Online, track = S.track, bike = S.bbike || 'all'; MS.board = { loading: true }; renderMenu();
+    O.check().then((up) => (up ? O.board(track, bike) : Promise.reject(new Error('offline'))))
+      .then((j) => { MS.board = j; }, (e) => { MS.board = { err: e.message === 'offline' ? 'offline' : 'error' }; })
+      .then(() => { if (G.state === 'menu' && MS.scr === 'board') renderMenu(); });
+  }
+  function boardHtml() {
+    const B = MS.board || {}, d = AX.TRACKS[S.track];
+    let h = '<div class="k">' + T.board + '</div><h3>' + escH(d.name) + '</h3><p>' + (S.bbike && S.bbike !== 'all' ? escH(AX.BIKES[S.bbike].name) : T.allBikes) + '</p>';
+    if (B.loading) return h + '<p>' + T.loadingB + '</p>';
+    if (B.err) return h + '<p>' + (B.err === 'offline' ? T.offline : T.subErr) + '</p>';
+    if (!B.rows || !B.rows.length) return h + '<p>' + T.emptyB + '</p>';
+    h += '<table class="board">' + B.rows.slice(0, 12).map((r) => '<tr class="' + (r.me ? 'me' : '') + '"><td>' + r.place + '</td><td>' + escH(r.name) + '</td><td class="bk">' + escH((AX.BIKES[r.bike] || { name: r.bike }).name.split(' ')[0]) + '</td><td class="t">' + AX.formatTime(r.time) + '</td></tr>').join('') + '</table>';
+    if (B.me && !B.rows.slice(0, 12).some((r) => r.me)) h += '<div class="rec"><span class="k">' + T.youMark + ' · ' + T.place + ' ' + B.me.place + ' ' + T.of + ' ' + B.me.of + '</span><span class="t">' + AX.formatTime(B.me.time) + '</span></div>';
+    return h;
+  }
+  function raceGhost(row) {
+    AX.Online.ghost(row.runId).then((j) => { G.boardGhost = j; S.mode = 'tt'; save(); startFromMenu(); setTimeout(() => toast(T.ghostOf + ': ' + j.run.name + ' ' + AX.formatTime(j.run.time)), 1500); }, () => toast(T.subErr));
+  }
+  // the name box: a plain text field over everything; while it is open the game's keys stay out of it
+  function askName(then) {
+    let box = $('nameBox');
+    if (!box) {
+      box = document.createElement('div'); box.id = 'nameBox'; box.className = 'screen overlay';
+      box.innerHTML = '<div class="ov"><div class="ov-kicker" id="nameAsk"></div><input id="nameIn" maxlength="16" autocomplete="off" spellcheck="false"><div class="name-hint" id="nameHint"></div></div>'; document.body.appendChild(box);
+      $('nameIn').addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Escape') { closeName(); return; }
+        if (e.key !== 'Enter') return;
+        const v = $('nameIn').value.trim(); if (v.length < 2) return;
+        $('nameHint').textContent = '…';
+        AX.Online.setName(v).then(() => { const f = box.then; closeName(); if (f) f(); }, () => { $('nameHint').textContent = T.nameErr; });
+      });
+    }
+    box.then = then; $('nameAsk').textContent = T.nameAsk; $('nameHint').textContent = T.nameHint; $('nameIn').value = (AX.Online.me && AX.Online.me.name) || '';
+    box.classList.remove('hidden'); G.nameOpen = true; setTimeout(() => $('nameIn').focus(), 30);
+  }
+  function closeName() { const box = $('nameBox'); if (box) box.classList.add('hidden'); G.nameOpen = false; if (G.state === 'menu') renderMenu(); }
+  // a finished time trial to the leaderboard: the server rides the tape again; the result screen shows what came of it
+  function submitRun() {
+    const a = G.subArgs, O = AX.Online; if (!a) return;
+    G.sub = { state: 'checking' }; renderSub();
+    O.check().then((up) => {
+      if (!up) { G.sub = { state: 'off' }; return; }
+      if (!O.hasName()) { G.sub = { state: 'noname' }; return; }
+      return O.submit(a.track, a.bike, a.time, a.tape).then((r) => { G.sub = { state: r.ok ? 'ok' : 'fail', r }; }, () => { G.sub = { state: 'error' }; });
+    }).then(() => { if (G.state === 'results') showResults(); else renderSub(); });
+  }
+  function renderSub() {
+    let el = $('resOnline'); if (!el) { el = document.createElement('div'); el.id = 'resOnline'; el.className = 'res-online'; const m = $('resMedals'); m.parentNode.insertBefore(el, m.nextSibling); }
+    const u = G.sub; let h = '';
+    if (u && S.mode !== 'race') {
+      if (u.state === 'checking') h = T.subCheck;
+      else if (u.state === 'noname') h = T.subNoName;
+      else if (u.state === 'error') h = T.subErr;
+      else if (u.state === 'fail') h = T.subFail + ' (' + ((T.why || {})[u.r.reason] || u.r.reason) + ')';
+      else if (u.state === 'ok') {
+        const r = u.r, pl = (k) => (k ? T.place + ' ' + k.place + ' ' + T.of + ' ' + k.of : '');
+        h = (r.improved ? '<b>' + T.subNew + '</b>' : T.subOld.replace('%t', AX.formatTime(r.best / 1000))) + ' · ' + escH(AX.BIKES[S.bike].name) + ': ' + pl(r.rank) + (r.rankAll ? ' · ' + T.allB + ': ' + pl(r.rankAll) : '');
+      }
+    }
+    el.innerHTML = h; el.classList.toggle('hidden', !h);
+  }
   /* replay: the run just ridden, from its tape, on the player's own bike - the HUD, the cameras and the sound all work as in the run */
   function startReplay() {
     const t = G.lastTape; if (!t || !t.snap) return;
@@ -646,7 +732,7 @@
     } else if (G.state === 'paused') { G.state = G.prevState; show('pause', false); sound.setDuck(1); last = performance.now(); }
   }
   function toMenu() {
-    tapeSave(false);
+    tapeSave(false); G.boardGhost = null;
     G.state = 'menu'; show('pause', false); show('results', false); show('hud', false); show('menu', true); document.body.classList.remove('playing');
     sound.setDuck(0.5); MS.scr = 'main'; LISTS.m.sel = S.mode === 'race' ? 1 : 0; menuPreview(); renderMenu();
   }
@@ -683,7 +769,10 @@
       });
       $('resTable').innerHTML = html;
     }
-    LISTS.r.items = [{ label: T.again, run: restart }].concat(!race && G.lastTape && G.lastTape.snap ? [{ label: T.replay, run: startReplay }] : [], [{ label: T.toMenu, run: toMenu }]); LISTS.r.sel = 0; renderList(LISTS.r);
+    LISTS.r.items = [{ label: T.again, run: restart }].concat(!race && G.lastTape && G.lastTape.snap ? [{ label: T.replay, run: startReplay }] : [],
+      !race && G.sub && G.sub.state === 'noname' ? [{ label: T.subBtn, run: () => askName(() => submitRun()) }] : [], [{ label: T.toMenu, run: toMenu }]);
+    LISTS.r.sel = G.state === 'results' ? Math.min(LISTS.r.sel || 0, LISTS.r.items.length - 1) : 0; renderList(LISTS.r);
+    renderSub();
     G.state = 'results'; show('results', true); show('lights', false); show('hud', false); sound.setDuck(0.45);
   }
 
@@ -729,7 +818,7 @@
   }
   function goScr(s) {
     const from = MS.scr; MS.scr = s;
-    LISTS.m.sel = s === 'main' ? Math.max(0, ['setup', '', 'settings', 'controls'].indexOf(from === 'setup' ? (S.mode === 'race' ? '' : 'setup') : from)) : 0;
+    LISTS.m.sel = s === 'main' ? Math.max(0, ['setup', '', 'board', 'settings', 'controls'].indexOf(from === 'setup' ? (S.mode === 'race' ? '' : 'setup') : from)) : 0;
     if (s === 'main' && from === 'setup' && S.mode === 'race') LISTS.m.sel = 1;
     renderMenu();
   }
@@ -738,8 +827,16 @@
     if (MS.scr === 'main') return [
       { label: T.modeTT, sub: T.subTT, note: T.noteTT, run: () => { S.mode = 'tt'; save(); goScr('setup'); } },
       { label: T.modeRace, sub: T.subRace, note: T.noteRace, run: () => { S.mode = 'race'; save(); goScr('setup'); } },
+      { label: T.board, cls: 'small', note: T.boardNote, run: () => { goScr('board'); loadBoard(); } },
       { label: T.settings, cls: 'small', note: T.noteSettings, run: () => goScr('settings') },
       { label: T.controls, cls: 'small', note: T.noteControls, run: () => goScr('controls') }];
+    if (MS.scr === 'board') {
+      const B = MS.board || {}, top = B.rows && B.rows[0], O = AX.Online;
+      const it = [{ k: 'bbike', label: T.bikeL, opts: [['all', T.allBikes]].concat(AX.BIKE_ORDER.map((id) => [id, AX.BIKES[id].name])), note: T.boardNote, after: loadBoard },
+        { label: O.hasName() ? T.nameL + ': ' + O.me.name : T.nameSet, cls: 'small', note: T.nameAsk, run: () => askName(() => loadBoard()) }];
+      if (top) it.push({ label: T.raceRec, note: T.raceRecNote + ' (' + top.name + ', ' + AX.formatTime(top.time) + ')', run: () => raceGhost(top) });
+      it.push(back); return it;
+    }
     if (MS.scr === 'setup') {
       const it = [
         { k: 'bike', label: T.chooseBike, opts: AX.BIKE_ORDER.map((id) => [id, AX.BIKES[id].name]), note: () => AX.BIKES[S.bike].blurb[S.lang], after: menuPreview },
@@ -771,12 +868,13 @@
   function renderMenu() {
     applyLang(); const L = LISTS.m;
     L.items = menuItems(); L.sel = clamp(L.sel, 0, L.items.length - 1);
-    $('mHead').textContent = { main: T.mainHead, setup: S.mode === 'race' ? T.modeRace : T.modeTT, settings: T.settings, controls: T.controls }[MS.scr];
+    $('mHead').textContent = { main: T.mainHead, setup: S.mode === 'race' ? T.modeRace : T.modeTT, settings: T.settings, controls: T.controls, board: T.board }[MS.scr];
     renderList(L); $('mKeys').innerHTML = keyList(T.nav); renderSide();
   }
   function renderSide() {
     const scr = MS.scr, bi = $('bikeInfo'), ti = $('trackInfo'), ctl = $('mControls');
-    show('mSide', scr === 'main' || scr === 'setup'); show('mControls', scr === 'controls');
+    show('mSide', scr === 'main' || scr === 'setup' || scr === 'board'); show('mControls', scr === 'controls');
+    if (scr === 'board') { bi.innerHTML = ''; ti.innerHTML = boardHtml(); return; }
     if (scr === 'controls') {
       const grp = (h, rows) => '<div class="grp"><h4>' + h + '</h4><div class="rows">' + rows.map(([k, d]) => '<div class="r"><span class="ks">' + k.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('') + '</span><span class="d">' + d + '</span></div>').join('') + '</div></div>';
       ctl.innerHTML = grp(T.ctlRide, T.ctl) + grp(T.ctlBody, T.ctlB).replace('class="grp"', 'class="grp one"') + grp(T.ctlMore, T.ctlM) + '<div class="grp"><div class="rows"><div class="tip">' + T.ctlTip + '</div></div></div>';
@@ -922,6 +1020,6 @@
       toMenu(); show('loading', false); requestAnimationFrame(frame);
     }, 40);
   }
-  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay }; G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
+  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu }; G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
   boot();
 })();

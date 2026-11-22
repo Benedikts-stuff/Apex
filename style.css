@@ -204,3 +204,19 @@ td.fl { color: var(--purple); }
 .m-item.opt.sub { font-size: 12px; padding-top: 7px; padding-bottom: 7px; padding-left: 40px; color: var(--paper-dim); }
 .m-item.opt.sub .val { font-size: 13px; }
 .m-item.opt.sub.sel { color: var(--paper); }
+
+/* online: the leaderboard beside the menu, its line on the result screen, the name box */
+.info table.board { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 13px; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
+.info table.board td { padding: 4px 6px 4px 0; color: var(--paper-dim); white-space: nowrap; }
+.info table.board td:first-child { width: 22px; color: var(--paper-faint, var(--paper-dim)); }
+.info table.board td:nth-child(2) { color: var(--paper); overflow: hidden; text-overflow: ellipsis; max-width: 130px; }
+.info table.board td.bk { font-size: 11px; letter-spacing: 0.12em; }
+.info table.board td.t { text-align: right; color: var(--paper); }
+.info table.board tr.me td { color: var(--accent); }
+.res-online { margin: 14px 0 4px; font-size: 13px; letter-spacing: 0.08em; color: var(--paper-dim); }
+.res-online b { color: var(--accent); font-weight: 600; letter-spacing: 0.16em; }
+#nameBox { z-index: 50; }
+#nameBox input { display: block; width: 320px; margin: 18px 0 10px; padding: 10px 14px; font: inherit; font-size: 22px; letter-spacing: 0.1em; text-align: left;
+  color: var(--paper); background: rgba(20, 21, 24, 0.6); border: 1px solid var(--rule); border-radius: 4px; outline: none; }
+#nameBox input:focus { border-color: var(--accent); }
+#nameBox .name-hint { font-size: 12px; letter-spacing: 0.12em; color: var(--paper-dim); }

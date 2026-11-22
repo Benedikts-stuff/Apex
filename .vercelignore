@@ -16,3 +16,4 @@ assets/*
 *.md
 *.py
 *.command
+supabase/

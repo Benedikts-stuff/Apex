@@ -1,0 +1,98 @@
+-- APEX online: the tables for the leaderboard (and later the lobbies).
+-- Run once in the Supabase dashboard: SQL Editor -> New query -> paste all of this -> Run. Running it again does no harm.
+--
+-- Who may do what: row level security is on for every table and there are no policies, so the browser (publishable key,
+-- anonymous users) can neither read nor write here. Only the game's own server functions (api/, with the secret key) can.
+-- The browser gets the leaderboard through /api/board.
+
+create table if not exists public.players (
+  id          uuid primary key,
+  name        text not null check (char_length(name) between 2 and 16),
+  secret_hash text not null,                         -- sha-256 of the player's secret (kept in his browser only)
+  created_at  timestamptz not null default now()
+);
+
+create table if not exists public.runs (
+  id          bigint generated always as identity primary key,
+  player_id   uuid not null references public.players(id) on delete cascade,
+  track       text not null,                         -- track id (core.js / track.js)
+  track_hash  text not null,                         -- AX.trackPrint: the exact track the time was ridden on
+  bike        text not null,
+  level       text not null,                         -- assist level: easy / sport / pro
+  elec        jsonb,                                 -- electronics at the start: tc, abs, wc, eb
+  time_ms     integer not null check (time_ms > 0),  -- as the server rode it again from the tape
+  physics     text not null,                         -- fingerprint of the physics files the server checked it with
+  snaps       integer not null default 0,            -- how often the replay had to be put back on its line (0 in Chrome)
+  created_at  timestamptz not null default now()
+);
+create index if not exists runs_board on public.runs (track, track_hash, bike, time_ms);
+create index if not exists runs_player on public.runs (player_id, track, track_hash);
+
+create table if not exists public.tapes (
+  run_id  bigint primary key references public.runs(id) on delete cascade,
+  data    text not null                              -- the packed tape (replay.js AX.packTape) as JSON: the ghost
+);
+
+alter table public.players enable row level security;
+alter table public.runs    enable row level security;
+alter table public.tapes   enable row level security;
+
+-- the leaderboard: each player's best time on a track (one bike, or p_bike null for all bikes), fastest first
+create or replace function public.apex_board(p_track text, p_hash text, p_bike text, p_limit integer default 50)
+returns table (rank bigint, run_id bigint, player_id uuid, name text, bike text, level text, elec jsonb, time_ms integer, created_at timestamptz)
+language sql stable as $$
+  with best as (
+    select distinct on (r.player_id) r.*
+    from public.runs r
+    where r.track = p_track and r.track_hash = p_hash and (p_bike is null or r.bike = p_bike)
+    order by r.player_id, r.time_ms, r.created_at
+  )
+  select row_number() over (order by b.time_ms, b.created_at) as rank, b.id, b.player_id, p.name, b.bike, b.level, b.elec, b.time_ms, b.created_at
+  from best b join public.players p on p.id = b.player_id
+  order by b.time_ms, b.created_at
+  limit p_limit;
+$$;
+
+-- one player's place on that board (null if he has no time there)
+create or replace function public.apex_rank(p_track text, p_hash text, p_bike text, p_player uuid)
+returns table (rank bigint, total bigint, run_id bigint, time_ms integer)
+language sql stable as $$
+  with best as (
+    select distinct on (r.player_id) r.player_id, r.id, r.time_ms, r.created_at
+    from public.runs r
+    where r.track = p_track and r.track_hash = p_hash and (p_bike is null or r.bike = p_bike)
+    order by r.player_id, r.time_ms, r.created_at
+  ), ranked as (
+    select b.*, row_number() over (order by b.time_ms, b.created_at) as rank, count(*) over () as total from best b
+  )
+  select rank, total, id, time_ms from ranked where player_id = p_player;
+$$;
+
+-- hand in a checked run, all in one go: if it beats the player's best on this track and bike it is kept with its tape,
+-- and his older run there (with its tape) goes. Answers with the run that now stands, whether it is new, and its time.
+create or replace function public.apex_submit(p_player uuid, p_track text, p_hash text, p_bike text, p_level text, p_elec jsonb,
+                                              p_time_ms integer, p_physics text, p_snaps integer, p_tape text)
+returns table (o_run_id bigint, o_improved boolean, o_best_ms integer)
+language plpgsql as $$
+declare v_id bigint; v_best integer; v_new bigint;
+begin
+  perform pg_advisory_xact_lock(hashtext(p_player::text));      -- two submits of one player one after the other
+  select r.id, r.time_ms into v_id, v_best from public.runs r
+    where r.player_id = p_player and r.track = p_track and r.track_hash = p_hash and r.bike = p_bike
+    order by r.time_ms, r.created_at limit 1;
+  if v_best is not null and v_best <= p_time_ms then
+    return query select v_id, false, v_best; return;
+  end if;
+  insert into public.runs (player_id, track, track_hash, bike, level, elec, time_ms, physics, snaps)
+    values (p_player, p_track, p_hash, p_bike, p_level, p_elec, p_time_ms, p_physics, p_snaps) returning id into v_new;
+  insert into public.tapes (run_id, data) values (v_new, p_tape);
+  delete from public.runs r where r.player_id = p_player and r.track = p_track and r.track_hash = p_hash and r.bike = p_bike and r.id <> v_new;
+  return query select v_new, true, p_time_ms;
+end $$;
+
+revoke all on function public.apex_board(text, text, text, integer) from public, anon, authenticated;
+revoke all on function public.apex_rank(text, text, text, uuid) from public, anon, authenticated;
+grant execute on function public.apex_board(text, text, text, integer) to service_role;
+grant execute on function public.apex_rank(text, text, text, uuid) to service_role;
+revoke all on function public.apex_submit(uuid, text, text, text, text, jsonb, integer, text, integer, text) from public, anon, authenticated;
+grant execute on function public.apex_submit(uuid, text, text, text, text, jsonb, integer, text, integer, text) to service_role;

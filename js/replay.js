@@ -51,7 +51,7 @@
   class Replayer {
     /* tape: { n, snap, inp[6n], fl[n], ev[{n, type}], st[15 per sample], stEvery, level, elec0 } · bike: the AX.Bike that rides it */
     constructor(tape, bike) {
-      this.t = tape; this.b = bike; this.i = 0; this.e = 0; this.inp = {}; this.snaps = 0;
+      this.t = tape; this.b = bike; this.i = 0; this.e = 0; this.inp = {}; this.snaps = 0; this.maxDrift = 0;
       this.evs = (tape.ev || []).filter((e) => e.n != null).sort((a, b) => a.n - b.n);
       AX.restoreBike(bike, tape.snap);
       if (tape.level) bike.assist = AX.makeAssist(tape.level, tape.elec0);
@@ -74,7 +74,9 @@
       if (this.i % every === 0 && t.st && !b.crashed) {
         const k = (this.i / every) * 15; if (k + 8 <= t.st.length) {
           const x = t.st[k], z = t.st[k + 1];
-          if (Math.hypot(b.x - x, b.z - z) > DRIFT) {
+          const dr = Math.hypot(b.x - x, b.z - z);
+          if (dr > DRIFT) {
+            this.maxDrift = Math.max(this.maxDrift, dr);
             const yaw = t.st[k + 3], sp = t.st[k + 4], sa = t.st[k + 7], hd = yaw - sa;
             b.x = x; b.z = z; b.yaw = yaw; b.lean = t.st[k + 5]; b.pitch = t.st[k + 6]; b.slipAngle = sa; b.vx = Math.cos(hd) * sp; b.vz = Math.sin(hd) * sp; b.speed = sp;
             b.idx = b.track.nearest(x, z, b.idx); this.snaps++;
@@ -86,5 +88,14 @@
     }
   }
   AX.Replayer = Replayer;
+
+  /* a track's fingerprint: its points, its heights and its edges, to a centimetre. A time counts only on the very track it was ridden on. */
+  AX.trackPrint = function (t) {
+    let h1 = 0x811c9dc5, h2 = 0x9e3779b9;
+    const mix = (v) => { const q = Math.round(v * 100) | 0; h1 = Math.imul(h1 ^ q, 0x01000193) >>> 0; h2 = Math.imul(h2 ^ (q + 0x7f4a7c15), 0x85ebca6b) >>> 0; };
+    mix(t.n); for (let i = 0; i < t.n; i += 2) { mix(t.px[i]); mix(t.pz[i]); if (t.py) mix(t.py[i]); }
+    mix(t.hw); if (t.finishS != null) mix(t.finishS);
+    return ('00000000' + h1.toString(16)).slice(-8) + ('00000000' + h2.toString(16)).slice(-8);
+  };
   AX.TAPE_ST = STF;
 })(typeof window !== 'undefined' ? window : globalThis);
