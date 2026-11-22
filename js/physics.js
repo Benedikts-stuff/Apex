@@ -52,6 +52,9 @@
   const RISK_GRACE = 0.7;               // after a save nothing else throws you off for this long - letting go of the throttle is the rescue, not a highside
   const FR_PUSH = 0.35, FR_SLIP = 0.2, FR_DOWN = 0.8;    // front: pushing this hard (0-1) this long, it slips (twitch); this long and it folds
   const HS = [15 * DEG, 30 * DEG];       // throttle snapped shut leaned over in a slide this big (no slip under way): a jolt / a highside
+  const RB_TIGHT = 0.12;                 // ... and leaned over it tightens the line by up to this share
+  const RB_WHEELIE = 0.5;                // in a wheelie the rear brake brings the front down harder than its braking alone would (share of g)
+  const WHEELIE_LOOK = 0.25;            // keys, no wheelie control: how far ahead [s] the rider's instinct sees a rising front coming
   const SUSP_LIFT = 0.3;                // ... and how much of it goes into how easily the front comes up
 
   /* tc: traction-control slip ceiling (0 = off) · wcBase / wcBack: wheelie height the assist allows with neutral / weight-back body
@@ -240,6 +243,8 @@
       const omLow = this.steer * 2.3 * clamp(vf / 3, 0, 1);
       let omega = lerp(omLow, omLean, smoothstep(2.5, 8.5, vf));
       omega *= (1 - 0.5 * frontOff) * (1 + 0.18 * trail * (as.trailX || 1));
+      // a touch of rear brake mid-corner settles the bike and pulls the line in (until the wheel locks: then it is the slide's job)
+      omega *= 1 + RB_TIGHT * this.rearBrake * smoothstep(0.2, 0.6, leanFrac) * (1 - this.rearLock) * smoothstep(6, 12, vf);
       if (this.airF && this.airR) omega *= 0.4;      // both wheels off the road: the bike flies on as it took off
       let ayDem = vf * omega;
 
@@ -286,8 +291,11 @@
       }
       // no assist, keys only: a rider instinctively rolls off before the bike loops (weight back lets it go higher)
       const kbInstinct = as.wcBase == null && !inp.analog, hiW = back > 0.5;
-      if (kbInstinct) aDem *= 1 - smoothstep(hiW ? 0.55 : 0.28, hiW ? 0.85 : 0.52, this.pitch);
-      const dab = kbInstinct ? 8 * smoothstep(hiW ? 0.75 : 0.48, hiW ? 1.0 : 0.72, this.pitch) : 0;   // a dab of rear brake
+      // sitting back for a big wheelie he goes by where the front is heading, not only where it is: a front coming up fast is caught
+      // earlier (WHEELIE_LOOK seconds ahead), so it settles high instead of going over. (Upright or forward the short wheelie stays as it was.)
+      const pq = this.pitch + (hiW ? Math.max(0, this.pitchVel) * WHEELIE_LOOK : 0);
+      if (kbInstinct) aDem *= 1 - smoothstep(hiW ? 0.55 : 0.28, hiW ? 0.85 : 0.52, pq);
+      const dab = kbInstinct ? 8 * smoothstep(hiW ? 0.75 : 0.48, hiW ? 1.0 : 0.72, pq) : 0;   // a dab of rear brake
       const Kx = 0.98;
       // snapping the weight back with the throttle open pops the front up (clutch-up kick)
       const wantUp = this.fb < -0.55;
@@ -487,7 +495,7 @@
 
       // ---- pitch: wheelie about the rear contact, stoppie about the front. One state at a time, so a stoppie
       //      that rebounds lands on the rear wheel instead of snapping back, and a stoppie past the tipping point goes over.
-      const J = 0.95; const aNet = (rearUp ? 0 : Math.min(aDemP, Gr * KxR)) - aBrk - (this.pitch > 0 ? dab : 0);
+      const J = 0.95; const aNet = (rearUp ? 0 : Math.min(aDemP, Gr * KxR)) - aBrk - (this.pitch > 0 ? dab + this.rearBrake * G * RB_WHEELIE : 0);   // the rear brake's torque on the wheel pulls the nose down as well
       const qB = (pq) => { const cq = Math.cos(pq), sq = Math.sin(pq); const bf = (spec.wheelbase - cgB) * cq - spec.cgH * sq, hf = spec.cgH * cq + (spec.wheelbase - cgB) * sq; return [bf, hf]; };
       if (this.pitch > 0 || (this.pitch === 0 && (aNet > aBal || this.pitchVel > 0))) {
         this.pitchVel += ((aNet - aBal) * hEff / J - 0.6 * this.pitchVel) * dt;
@@ -647,6 +655,9 @@
         q.comp = comp;
       }
       this.suspF = this.sus[0].comp; this.suspR = this.sus[1].comp; this.airF = this.suspF < -0.01; this.airR = this.suspR < -0.01;      // the handling notices a wheel a centimetre off the road
+      // the load on each tyre against standing still, from the corner, braking, drive and the road: for the marks it leaves (game.js)
+      const lr = Math.max(0, c + aT * spec.cgH / (G * (wb - cgB))) * this.gLoad, lf = L[0] * this.gLoad;
+      this.loadR = damp(this.loadR || 1, lr, 10, dt); this.loadF = damp(this.loadF || 1, lf, 10, dt);
       const fF = spec.cgB / wb; this.gLoad = clamp((fF * this.sus[0].n2 + (1 - fF) * this.sus[1].n2) / G, 0, 2);
     }
     _endOfRoad() {

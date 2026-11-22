@@ -277,8 +277,10 @@
       // tyre marks: rear always, front under hard trail braking
       const sc = G.vis[i].scale, hx = G.vis[i].hx * sc, cx = Math.cos(b.yaw), sz = Math.sin(b.yaw), offroad = b.surf === SURF.GRASS || b.surf === SURF.GRAVEL;
       const lo = -Math.sin(b.lean) * 0.11 * sc;   // contact patch moves onto the tyre's shoulder with lean
-      G.skid.mark(i * 2, b.x - cx * hx - sz * lo, b.z - sz * hx + cx * lo, 0.075 * sc * (0.8 + b.mark * 0.45), b.crashed || offroad || b.mark < 0.08 ? 0 : 0.35 + 0.6 * b.mark, (b.y || 0) + 0.031);
-      G.skid.mark(i * 2 + 1, b.x + cx * hx - sz * lo, b.z + sz * hx + cx * lo, 0.06 * sc, b.crashed || offroad ? 0 : f.frontSkid * 0.55, (b.y || 0) + 0.031);
+      // the harder the tyre is pressed down (drive, braking, the corner, a dip), the wider and blacker the line it leaves
+      const ldR = AX.clamp((b.loadR || 1) - 1, -0.5, 1), ldF = AX.clamp((b.loadF || 1) - 1, -0.5, 1);
+      G.skid.mark(i * 2, b.x - cx * hx - sz * lo, b.z - sz * hx + cx * lo, 0.075 * sc * (0.8 + b.mark * 0.45) * (1 + 0.3 * ldR), b.crashed || offroad || b.mark < 0.08 ? 0 : Math.min(1, (0.35 + 0.6 * b.mark) * (0.85 + 0.3 * ldR)), (b.y || 0) + 0.031);
+      G.skid.mark(i * 2 + 1, b.x + cx * hx - sz * lo, b.z + sz * hx + cx * lo, 0.06 * sc * (1 + 0.3 * ldF), b.crashed || offroad ? 0 : Math.min(1, f.frontSkid * 0.55 * (0.85 + 0.3 * ldF)), (b.y || 0) + 0.031);
       if (me) {
         if (f.shift) sound.shift(f.shift > 0);
         if (f.landing > 0.15) sound.land(f.landing);
