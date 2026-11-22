@@ -329,3 +329,78 @@ table.bigboard.lobby-t th.c4 { text-align: right; }
 .photo-card .photo-dl { display: inline-block; margin-top: 10px; padding: 7px 14px; border: 1px solid rgba(243,239,230,0.5); border-radius: 4px; color: var(--paper, #f3efe6); font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-decoration: none; }
 .photo-card .photo-dl:hover { background: rgba(243,239,230,0.12); }
 .card-item .kind { margin-top: 10px; font-size: 11px; font-weight: 600; letter-spacing: 0.24em; color: var(--accent); }
+
+/* ---- the main screen: track and bike carousels, the modes, one big START (game.js renderMain) */
+#menu.main-mode .m-col, #menu.main-mode .m-side { display: none; }
+#menu.main-mode::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 75% 70% at 50% 45%, rgba(12, 13, 16, 0.55), rgba(12, 13, 16, 0.25) 75%, rgba(12, 13, 16, 0.1)); }
+.m-main { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2vh; padding: 4vh 4vw calc(6vh + 120px); text-shadow: var(--shadow); }
+.mm-row { display: flex; justify-content: center; align-items: stretch; gap: 18px; position: relative; }
+.mm-card { flex: 0 0 auto; border-radius: 6px; background: rgba(20, 21, 24, 0.5); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(243, 239, 230, 0.1); color: var(--paper); cursor: pointer; overflow: hidden; opacity: 0.5; transform: scale(0.9); transition: opacity 0.15s, transform 0.15s, border-color 0.15s; }
+.mm-card.on { opacity: 1; transform: none; }
+.mm-row.focus .mm-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.track-card { width: clamp(220px, 20vw, 300px); padding: clamp(12px, 1.8vh, 20px) clamp(14px, 1.4vw, 22px); }
+.track-card canvas { display: block; width: clamp(90px, 13vh, 150px); height: auto; aspect-ratio: 1; margin: 0 auto 1vh; }
+.track-card h3 { font-size: clamp(18px, 2.4vh, 26px); font-weight: 400; letter-spacing: 0.1em; line-height: 1.15; overflow-wrap: anywhere; }
+.track-card .fact { margin-top: 4px; font-size: 12px; letter-spacing: 0.1em; color: var(--paper-dim); }
+.bike-card { width: clamp(180px, 15vw, 230px); padding: 12px 16px; }
+.bike-card h3 { font-size: clamp(15px, 1.9vh, 19px); font-weight: 500; letter-spacing: 0.14em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bike-card .bars { margin-top: 8px; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; font-size: 10px; letter-spacing: 0.14em; color: var(--paper-dim); text-transform: uppercase; }
+.bike-card .bars b { height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--accent) var(--v), rgba(243, 239, 230, 0.15) var(--v)); }
+.mm-modes { gap: 10px; margin-top: 0.6vh; }
+.mm-modes span { padding: 10px 22px; border-radius: 4px; font-size: clamp(14px, 1.8vh, 18px); font-weight: 600; letter-spacing: 0.24em; color: var(--paper-dim); cursor: pointer; border: 1px solid transparent; }
+.mm-modes span:hover { color: var(--paper); }
+.mm-modes span.on { color: var(--paper); background: rgba(20, 21, 24, 0.55); border-color: rgba(243, 239, 230, 0.25); }
+.mm-modes.focus span.on { border-color: var(--accent); color: var(--accent); }
+/* START: the same place on the main screen and on every mode page */
+.act-start { position: absolute; left: 50%; bottom: 6vh; transform: translateX(-50%); min-width: 360px; padding: 2.1vh 0; text-align: center; border-radius: 6px;
+  font-size: clamp(24px, 3.6vh, 40px); font-weight: 700; letter-spacing: 0.4em; text-indent: 0.4em; color: #141518; background: var(--accent); cursor: pointer; text-shadow: none;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); transition: filter 0.15s, box-shadow 0.15s; }
+.act-start:hover, .act-start.focus { filter: brightness(1.12); box-shadow: 0 0 0 3px rgba(243, 239, 230, 0.6), 0 10px 30px rgba(0, 0, 0, 0.35); }
+.mm-corner { position: absolute; right: 2.4vw; bottom: 2.6vh; display: flex; gap: 18px; font-size: 12px; font-weight: 600; letter-spacing: 0.18em; color: var(--paper-faint, var(--paper-dim)); }
+.mm-corner span { cursor: pointer; padding: 4px 0; border-bottom: 1px solid transparent; }
+.mm-corner span:hover { color: var(--paper); }
+.mm-corner.focus span.on { color: var(--paper); border-bottom-color: var(--accent); }
+.track-card .tb { margin-top: 1.2vh; padding-top: 1vh; border-top: 1px solid rgba(243, 239, 230, 0.12); font-variant-numeric: tabular-nums; }
+.track-card .tb > div { display: flex; align-items: baseline; gap: 10px; min-height: 22px; font-size: 13px; letter-spacing: 0.04em; }
+.track-card .tb b { width: 18px; font-weight: 600; color: var(--paper-dim); flex: 0 0 auto; }
+.track-card .tb span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.track-card .tb i { font-style: normal; font-size: 14px; }
+.track-card .tb .tb-row:nth-child(1) b { color: #e8c35a; } .track-card .tb .tb-row:nth-child(2) b { color: #cfd3d8; } .track-card .tb .tb-row:nth-child(3) b { color: #d39a68; }
+.track-card .tb .me, .track-card .tb .tb-me, .track-card .tb .tb-me b { color: var(--accent); }
+.track-card .tb .tb-me { margin-top: 4px; } .track-card .tb .tb-me b { width: auto; font-size: 11px; letter-spacing: 0.18em; }
+.track-card .tb .tb-empty { color: var(--paper-dim); font-size: 12px; }
+/* the mode pages: their settings on the left, START where it is on the main screen, no notes */
+#menu.page-mode .m-note { display: none; }
+.m-list .m-item.act-start { position: absolute; left: 50%; bottom: 6vh; width: 360px; min-width: 360px; transform: translateX(-50%); justify-content: center; padding: 2.1vh 0; color: #141518; }
+.m-list .m-item.act-start::before, .m-list .m-item.act-start::after { display: none; }
+.m-list .m-item.act-start .lab { font-size: inherit; letter-spacing: inherit; color: inherit; }
+.m-list .m-item.act-start.sel { transform: translateX(-50%); filter: brightness(1.12); box-shadow: 0 0 0 3px rgba(243, 239, 230, 0.6), 0 10px 30px rgba(0, 0, 0, 0.35); }
+.m-board.side-board { left: calc(6vw + 470px); right: 4vw; top: 6vh; bottom: calc(6vh + 13vh); }
+.m-board.side-board .card { width: 100%; }
+/* results: NOCHMAL is the big one */
+#rList .m-item.big { padding: 1.6vh 3.2vw; border-radius: 6px; background: var(--accent); color: #141518; font-weight: 700; letter-spacing: 0.3em; }
+#rList .m-item.big::before { display: none; }
+#rList .m-item.big.sel { filter: brightness(1.12); box-shadow: 0 0 0 3px rgba(243, 239, 230, 0.6); }
+.bike-card .bike-side { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; margin: -4px 0 4px; }
+.bike-card .bike-side.ph { background: none; }
+/* one card size for both carousels; the track's map sits beside its name so the top 3 fit */
+.mm-card.track-card, .mm-card.bike-card { box-sizing: border-box; width: clamp(230px, 19vw, 290px); height: clamp(196px, 29vh, 290px); padding: clamp(12px, 1.6vh, 18px) clamp(14px, 1.2vw, 20px); display: flex; flex-direction: column; }
+.track-card .tc-head { display: flex; align-items: center; gap: 12px; }
+.track-card .tc-head canvas { flex: 0 0 auto; width: clamp(52px, 8vh, 86px); margin: 0; }
+.track-card .tc-head > div { min-width: 0; }
+.track-card h3 { font-size: clamp(16px, 2.1vh, 22px); }
+.track-card .tb { margin-top: clamp(6px, 1vh, 12px); padding-top: clamp(4px, 0.8vh, 10px); }
+.track-card .tb > div { min-height: clamp(19px, 2.6vh, 26px); }
+.bike-card .bike-side { flex: 1 1 0; min-height: 0; width: 100%; height: auto; aspect-ratio: auto; object-fit: contain; margin: 0 0 6px; }
+/* the name across the card on one line, the map and the numbers below it */
+.track-card h3 { font-size: clamp(15px, 2vh, 21px); letter-spacing: 0.08em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.track-card .tc-head { margin-top: 4px; }
+.track-card .tc-head canvas { width: clamp(40px, 6.4vh, 76px); }
+.track-card .tc-head .fact { margin: 0; }
+/* the chevrons beside the carousels */
+.mm-chev { flex: 0 0 auto; align-self: center; display: flex; align-items: center; justify-content: center; width: 48px; height: 84px; margin: 0 6px; border-radius: 6px;
+  color: var(--paper); opacity: 0.55; cursor: pointer; transition: opacity 0.15s, color 0.15s, background 0.15s; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5)); }
+.mm-chev:hover { opacity: 1; background: rgba(20, 21, 24, 0.35); }
+.mm-row.focus .mm-chev { opacity: 0.95; color: var(--accent); }

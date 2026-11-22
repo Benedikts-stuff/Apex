@@ -10,7 +10,7 @@
   const STR = {
     de: { lap: 'RUNDE', best: 'BEST', last: 'LETZTE', modeRace: 'RENNEN', modeTT: 'ZEITFAHREN', laps: 'RUNDEN', opponents: 'GEGNER', difficulty: 'KI-STÄRKE', d0: 'LEICHT', d1: 'MITTEL', d2: 'SCHWER', d3: 'PROFI',
       assists: 'FAHRHILFEN', a0: 'VOLL', a1: 'SPORT', a2: 'AUS', camera: 'KAMERA', c0: 'VERFOLGER', c1: 'FAHRERSICHT', c2: 'VON OBEN', c3: 'BRUSTKAMERA', quality: 'GRAFIK', q0: 'NIEDRIG', q1: 'MITTEL', q2: 'HOCH', volume: 'LAUTSTÄRKE', kbAssist: 'LENKHILFE', on: 'AN', off: 'AUS', noteKbA: 'Tastatur: A/D halten legt das Motorrad so weit in die Kurve, wie die Straße vor dir verlangt. Länger halten = mehr Schräglage.', noteKbOff: 'Tastatur: A/D halten legt das Motorrad voll um, Antippen hält eine mittlere Schräglage.',
-      start: 'START', chooseBike: 'MOTORRAD', chooseTrack: 'STRECKE', paused: 'PAUSE', resume: 'WEITER', restart: 'NEUSTART', toMenu: 'HAUPTMENÜ', again: 'NOCHMAL',
+      start: 'START', chooseBike: 'MOTORRAD', chooseTrack: 'STRECKE', paused: 'PAUSE', resume: 'WEITER', restart: 'NEUSTART', toMenu: 'MENÜ', again: 'NOCHMAL',
       noteEasy: 'Traktions-, Wheelie- und Kurven-ABS greifen früh ein. Zum Reinkommen.', noteSport: 'Keine Hilfen: Highsider, Überschlag und wegrutschendes Vorderrad gibt es. Hinterradbremse und Slides gehören dir.', notePro: 'Wie Sport, nur mit mehr Spielraum: ein paar Grad mehr Schräglage, etwas mehr Grip am Limit, Slides kommen leichter und werfen dich später ab, Trail-Braking zieht stärker. Schneller als Sport, wenn du es kannst.',
       speed: 'TEMPO', accel: 'SCHUB', torque: 'DURCHZUG', agility: 'HANDLING', lean: 'SCHRÄGLAGE', brake: 'BREMSE', record: 'REKORD', go: 'LOS!', finish: 'ZIEL', result: 'ERGEBNIS', ttResult: 'ZEITFAHREN', place: 'PLATZ', fastest: 'SCHNELLSTE RUNDE', newBest: 'NEUE BESTZEIT', lastLap: 'LETZTE RUNDE',
       wheelie: 'WHEELIE', crash_lowside: 'LOWSIDER', crash_highside: 'HIGHSIDER', crash_wall: 'EINSCHLAG', crash_loop: 'ÜBERSCHLAG', crash_stoppie: 'STOPPIE-ABFLUG', crash_contact: 'KOLLISION', you: 'DU', lapsDone: 'Runden', bestLap: 'Beste Runde', loading: 'STRECKE WIRD GEBAUT',
@@ -32,7 +32,7 @@
       ctlTip: 'Leicht weiterbremsen beim Einlenken zieht das Motorrad enger in die Kurve. Hart bremsen und kurz lenken, dazu die Hinterradbremse, stellt das Heck quer. Ohne Körper-Taste hängt sich der Fahrer selbst in die Kurve.' },
     en: { lap: 'LAP', best: 'BEST', last: 'LAST', modeRace: 'RACE', modeTT: 'TIME TRIAL', laps: 'LAPS', opponents: 'OPPONENTS', difficulty: 'AI LEVEL', d0: 'EASY', d1: 'MEDIUM', d2: 'HARD', d3: 'EXPERT',
       assists: 'ASSISTS', a0: 'FULL', a1: 'SPORT', a2: 'OFF', camera: 'CAMERA', c0: 'CHASE', c1: 'HELMET', c2: 'TOP-DOWN', c3: 'CHEST CAM', quality: 'GRAPHICS', q0: 'LOW', q1: 'MEDIUM', q2: 'HIGH', volume: 'VOLUME', kbAssist: 'STEER ASSIST', on: 'ON', off: 'OFF', noteKbA: 'Keyboard: holding A/D leans the bike as far as the road ahead needs. Hold longer for more lean.', noteKbOff: 'Keyboard: holding A/D leans the bike all the way, tapping holds a medium lean.',
-      start: 'START', chooseBike: 'BIKE', chooseTrack: 'CIRCUIT', paused: 'PAUSED', resume: 'RESUME', restart: 'RESTART', toMenu: 'MAIN MENU', again: 'AGAIN',
+      start: 'START', chooseBike: 'BIKE', chooseTrack: 'CIRCUIT', paused: 'PAUSED', resume: 'RESUME', restart: 'RESTART', toMenu: 'MENU', again: 'AGAIN',
       noteEasy: 'Traction, wheelie and cornering ABS step in early. Good for learning.', noteSport: 'No assists: highsides, loop-outs and front-end tucks included. The rear brake and the slides are all yours.', notePro: 'Like Sport with more room: a few degrees more lean, a little more grip at the limit, slides come easier and throw you off later, trail braking bites harder. Faster than Sport if you can ride it.',
       speed: 'SPEED', accel: 'DRIVE', torque: 'TORQUE', agility: 'HANDLING', lean: 'LEAN', brake: 'BRAKES', record: 'RECORD', go: 'GO!', finish: 'FINISH', result: 'RESULT', ttResult: 'TIME TRIAL', place: 'PLACE', fastest: 'FASTEST LAP', newBest: 'NEW BEST LAP', lastLap: 'FINAL LAP',
       wheelie: 'WHEELIE', crash_lowside: 'LOWSIDE', crash_highside: 'HIGHSIDE', crash_wall: 'IMPACT', crash_loop: 'LOOPED IT', crash_stoppie: 'OVER THE BARS', crash_contact: 'CONTACT', you: 'YOU', lapsDone: 'laps', bestLap: 'Best lap', loading: 'BUILDING CIRCUIT',
@@ -82,6 +82,7 @@
     ttNote: 'Allein gegen die Uhr, vom Dorf bis auf den Pass. Jede Zielankunft geht in die Bestenliste.', raceNote2: 'Gegen die KI zum Gipfel. Gegner und Stärke stellst du gleich ein.',
     noTime: 'Noch keine Zeit', localHead: 'OFFLINE · DEINE BESTZEITEN', localNote: 'Die Bestenliste aller Spieler gibt es nur online.',
     lapNote: 'Freie Runden gegen die Uhr. Jede neue Bestrunde fährt der Server nach und trägt sie in die Bestenliste ein.', bestLap: 'BESTE RUNDE', range: 'HÖHE',
+    friendsShort: 'MIT FREUNDEN', nameShort: 'NAME',
     chainBroken: 'Die Runden zählen erst nach einem Neustart wieder für die Bestenliste', chainLost: 'Keine Verbindung: Die Runden zählen erst nach einem Neustart wieder für die Bestenliste.', lapOk: 'BESTENLISTE', raceLapsNote: 'So viele Runden fahrt ihr.',
     friends: 'MIT FREUNDEN FAHREN', friendsNote: 'Eine private Lobby für bis zu 4 Fahrer. Schick den Link an deine Freunde, ihr startet gemeinsam und fahrt gleichzeitig. Zusammenstöße gibt es keine. Die Zeiten zählen nur unter euch, die Bestenliste ist fürs Zeitfahren.',
     joinL: 'LOBBY BEITRETEN', joinNote: 'Mit dem Code, den dir ein Freund geschickt hat.', codeAsk: 'Code der Lobby', codeWhy: 'Fünf Zeichen, zum Beispiel KXQ7R. Mit dem Link deines Freundes geht es auch direkt.',
@@ -106,6 +107,7 @@
     ttNote: 'Alone against the clock, from the village up to the pass. Every finish goes to the leaderboard.', raceNote2: 'Against the AI to the summit. Opponents and strength come next.',
     noTime: 'No time yet', localHead: 'OFFLINE · YOUR BEST TIMES', localNote: 'The leaderboard of all players is online only.',
     lapNote: 'Free laps against the clock. The server rides every new best lap again and puts it on the leaderboard.', bestLap: 'BEST LAP', range: 'ELEVATION',
+    friendsShort: 'WITH FRIENDS', nameShort: 'NAME',
     chainBroken: 'Your laps count for the leaderboard again after a restart', chainLost: 'No connection: your laps count for the leaderboard again after a restart.', lapOk: 'LEADERBOARD', raceLapsNote: 'How many laps you ride.',
     friends: 'RIDE WITH FRIENDS', friendsNote: 'A private lobby for up to 4 riders. Send the link to your friends; you start together and ride at the same time. Nobody collides. The times count among you; the leaderboard is the time trial’s.',
     joinL: 'JOIN A LOBBY', joinNote: 'With the code a friend sent you.', codeAsk: 'Lobby code', codeWhy: 'Five characters, like KXQ7R. Your friend’s link takes you straight in as well.',
@@ -120,7 +122,7 @@
     boardSub: 'The fastest times of all players. Every time trial you finish counts.', setNameHint: 'No name yet: your times count once you have one.', topL: 'LEADERBOARD #1',
     why: { time: 'time does not match', drift: 'run drifts off', 'no finish': 'did not finish', tape: 'recording broken', level: 'assists', elec: 'electronics', events: 'recording broken', track: 'track', bike: 'bike' } });
   STR.de.ctlM.splice(2, 0, ['1 2 3 4', 'Traktion · ABS · Wheelie · Motorbremse umschalten']); STR.en.ctlM.splice(2, 0, ['1 2 3 4', 'Traction · ABS · wheelie · engine brake']);
-  const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', look: 'on', sky: 'violet', rec: 'off' },
+  const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', look: 'on', sky: 'violet', rec: 'off', pick: 'tt' },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
   const MENU_TRACKS = ['pass', 'waldring', 'waldmoto'];      // the tracks you can choose (the old circuits are out); a new track goes in here
   if (!MENU_TRACKS.includes(S.track)) S.track = MENU_TRACKS[0];
@@ -149,7 +151,7 @@
   window.APEX = G;   // handy for debugging in the console
 
   function resize() {
-    if (G.state === 'menu' && MS.scr === 'hub') renderSide();      // the board shows as many places as fit
+    if (G.state === 'menu' && MS.scr === 'tt') renderSide();      // the board shows as many places as fit
     // render scale: sharpness comes first. Each level renders the screen's own pixels up to a cap and a pixel budget (so a 4K or
     // 5K screen does not ask for four times the work); the dynamic factor drops further if frames run long
     const w = window.innerWidth, h = window.innerHeight; const cap = S.quality === 'high' ? 2.0 : S.quality === 'medium' ? 1.5 : 1.0;
@@ -200,7 +202,7 @@
       const gs = ax + (pr(15) ? 1 : 0) - (pr(14) ? 1 : 0), gt = Math.max(b(7), pr(0) && !p.buttons[7] ? 1 : 0), gb = b(6);
       if (Math.abs(gs) > 0.02 || gt > 0.02 || gb > 0.02) { analog = true; st = clamp(Math.sign(gs) * Math.pow(Math.abs(gs), 1.5), -1, 1); th = Math.max(th, gt); br = Math.max(br, gb); sound.init(); }
       rb = Math.max(rb, b(4), b(5) * 0); const rx = dz(p.axes[2] || 0), ry = dz(p.axes[3] || 0); padBody = true; if (Math.abs(rx) > 0.02) bx = rx; if (Math.abs(ry) > 0.02) by = -ry;
-      const edge = (i) => pr(i) && !padPrev[i]; if (edge(9)) { if (G.state === 'menu') startFromMenu(); else if (G.state === 'results') restart(); else togglePause(); } if (edge(3)) cycleCam(); if (edge(1) && G.player && !G.player.crashed && G.state === 'race') G.player.respawn();
+      const edge = (i) => pr(i) && !padPrev[i]; if (edge(9)) padStart(); if (edge(3)) cycleCam(); if (edge(1) && G.player && !G.player.crashed && G.state === 'race') G.player.respawn();
       padPrev = {}; for (let i = 0; i < p.buttons.length; i++) padPrev[i] = pr(i); break;
     }
     inp.steer = st; inp.throttle = th; inp.brake = br; inp.rearBrake = rb; inp.wheelie = wh; inp.analog = analog; inp.steerAnalog = analog; inp.leanAssist = !analog && S.kbAssist === 'on'; inp.autoHang = !padBody; inp.bodyX = bx; inp.bodyY = by; return inp;
@@ -715,6 +717,7 @@
   function loading(on, then) { $('loadText').textContent = T.loading; show('loading', on); if (then) requestAnimationFrame(() => setTimeout(then, 30)); }
   function startFromMenu() { sound.init(); sound.click(); loading(true, () => { beginSession(); loading(false); }); }
   function beginSession() {
+    if (G.nameOpen) closeName();      // (the welcome box may have opened just as you pressed START)
     setupSession(); show('menu', false); show('results', false); show('pause', false); show('hud', true); document.body.classList.add('playing'); $('banner').classList.add('hidden');
     $('hint').innerHTML = keyList(T.hint); $('hint').style.opacity = 1; G.hintT = 9; G.camInit = false; G.zoom = 1; G.towerT = 0; sound.setDuck(1);
     if (S.mode === 'race' || G.track.open || G.net) { G.state = 'countdown'; G.lightsT = 0; G.lightsN = 0; G.goT = G.net ? 7 : 5.6 + 0.5 + Math.random() * 1.3; G.revRpm = G.player.spec.idle; G.world.setStartLights(0); setLights(0); }
@@ -921,7 +924,7 @@
   }
   function leaveLobby() {
     LB().leave(); G.net = null; G.linkLobby = null; try { history.replaceState(null, '', location.pathname); } catch (e) { /* file:// */ }
-    if (G.state === 'menu') goScr('hub'); else toMenu('hub');
+    if (G.state === 'menu') goScr('main'); else toMenu('main');
   }
   function copyLink() {
     const done = () => { MS.lobbyNote = T.lbCopied; renderMenu(); setTimeout(() => { MS.lobbyNote = ''; if (G.state === 'menu' && MS.scr === 'lobby') renderMenu(); }, 2500); };
@@ -1081,7 +1084,7 @@
   function toMenu(scr) {
     tapeSave(false); G.boardGhost = null; G.net = null; clearRemotes();
     G.state = 'menu'; show('pause', false); show('results', false); show('hud', false); show('menu', true); document.body.classList.remove('playing');
-    sound.setDuck(0.5); MS.scr = typeof scr === 'string' ? scr : G.booted ? 'hub' : 'title'; G.booted = true; LISTS.m.sel = 0;
+    sound.setDuck(0.5); MS.scr = typeof scr === 'string' ? scr : 'main'; MS.row = 3; LISTS.m.sel = 0;
     for (const k in BOARD) if (k.startsWith(S.track + '|')) BOARD[k].t = 0;      // a new time may stand there now
     menuPreview(); renderMenu();
   }
@@ -1120,15 +1123,15 @@
       $('resTable').innerHTML = html;
     }
     if (AX.Photo) AX.Photo.show($('results'), S.lang);
-    LISTS.r.items = (G.net ? [{ label: T.toLobby, run: backToLobby }] : [{ label: T.again, run: restart }]).concat(!race && G.lastTape && G.lastTape.snap ? [{ label: T.replay, run: startReplay }] : [],
-      !race && G.sub && G.sub.state === 'noname' ? [{ label: T.subBtn, run: () => askName(() => submitRun()) }] : [], G.net ? [] : [{ label: race ? T.toMenu : T.toBoard, run: toMenu }]);
+    LISTS.r.items = (G.net ? [{ label: T.toLobby, run: backToLobby }] : [{ label: T.again, cls: 'big', run: restart }]).concat(!race && G.lastTape && G.lastTape.snap ? [{ label: T.replay, run: startReplay }] : [],
+      !race && G.sub && G.sub.state === 'noname' ? [{ label: T.subBtn, run: () => askName(() => submitRun()) }] : [], G.net ? [] : [{ label: T.toMenu, run: () => toMenu() }]);
     LISTS.r.sel = G.state === 'results' ? Math.min(LISTS.r.sel || 0, LISTS.r.items.length - 1) : 0; renderList(LISTS.r);
     renderSub();
     G.state = 'results'; show('results', true); show('lights', false); show('hud', false); sound.setDuck(0.45);
   }
 
   /* ------------------------------------------------------------------ menu UI: screens are short lists, driven by keys or mouse */
-  const MS = { scr: 'title' };
+  const MS = { scr: 'main', row: 3, corner: 0 };      // the main screen: rows 0 track, 1 bike, 2 mode, 3 START, 4 the corner (settings, controls, name)
   const LISTS = { m: { el: 'mList', items: [], sel: 0 }, p: { el: 'pList', items: [], sel: 0 }, r: { el: 'rList', items: [], sel: 0 } };
   const keyList = (arr) => arr.map(([k, l]) => '<span>' + k.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('') + ' ' + l + '</span>').join('');
   function activeList() { return G.state === 'menu' ? LISTS.m : G.state === 'paused' ? LISTS.p : LISTS.r; }
@@ -1154,9 +1157,9 @@
   }
   function activate(it) { sound.click(); it.run(); }
   function navKey(code) {
+    if (G.state === 'menu' && MS.scr === 'main') return mainKey(code);
     const L = activeList(), n = L.items.length; if (!n) return false;
-    const board = L === LISTS.m && MS.scr === 'hub', horiz = L === LISTS.r || board || (L === LISTS.m && (MS.scr === 'tracks' || MS.scr === 'lobby')), it = L.items[L.sel];
-    if (board && (code === 'ArrowUp' || code === 'KeyW' || code === 'ArrowDown' || code === 'KeyS')) { stepBoardBike(code === 'ArrowUp' || code === 'KeyW' ? -1 : 1); return true; }
+    const horiz = L === LISTS.r || (L === LISTS.m && MS.scr === 'lobby'), it = L.items[L.sel];
     const up = code === 'ArrowUp' || code === 'KeyW' || (horiz && (code === 'ArrowLeft' || code === 'KeyA'));
     const down = code === 'ArrowDown' || code === 'KeyS' || (horiz && (code === 'ArrowRight' || code === 'KeyD'));
     if (up || down) { L.sel = (L.sel + (up ? -1 : 1) + n) % n; markSel(L); sound.click(); return true; }
@@ -1165,63 +1168,150 @@
     if (code === 'Escape' || code === 'Backspace') {
       if (G.state === 'menu') {
         if (MS.scr === 'lobby') { sound.click(); leaveLobby(); return true; }
-        const up = MS.scr === 'bike' ? MS.bikeFrom || 'hub' : UP[MS.scr]; if (up) { sound.click(); goScr(up); return true; } return false;
+        const up = MS.scr === 'bike' ? MS.bikeFrom || 'main' : UP[MS.scr]; if (up) { sound.click(); goScr(up); return true; } return false;
       }
       if (G.state === 'paused') { togglePause(); return true; }
       if (G.state === 'results') { if (G.net) backToLobby(); else toMenu(); return true; }
     }
     return false;
   }
-  /* the menu: title -> tracks -> the track's hub (its leaderboard, the time trial, the races) -> bike / race setup.
-     Settings and controls hang off the title. Esc goes one step up. */
-  const UP = { tracks: 'title', hub: 'tracks', bike: 'hub', race: 'hub', settings: 'title', controls: 'title' };
+  /* the menu: one main screen (track, bike, mode, START); a mode's page holds its settings; settings and controls hang off the corner.
+     Esc goes back to the main screen. */
+  const UP = { tt: 'main', race: 'main', friends: 'main', settings: 'main', controls: 'main' };
   function goScr(s) {
     const from = MS.scr; MS.scr = s;
     if (from === 'bike' && AX.Online.Lobby.status === 'in') AX.Online.Lobby.update({ bike: S.bike, level: S.assist });      // the lobby sees your new bike
-    if (s === 'bike' && from !== 'bike') MS.bikeFrom = from === 'lobby' ? 'lobby' : 'hub';
-    const want = s === 'tracks' ? 'tr_' + S.track : s === 'title' ? (from === 'tracks' ? 'play' : from) : s === 'hub' ? (from === 'bike' || from === 'race' ? from : 'tt')
-      : s === 'lobby' ? (from === 'bike' ? 'bike' : AX.Online.Lobby.isHost() ? 'start' : 'ready') : null;
+    if (s === 'bike' && from !== 'bike') MS.bikeFrom = from === 'lobby' ? 'lobby' : 'main';
+    if (s === 'main') MS.row = UP[from] === 'main' ? (from === 'settings' || from === 'controls' ? 4 : 2) : 3;
+    if (s === 'tt' || s === 'race' || s === 'friends') { S.pick = s; save(); }
+    const want = s === 'lobby' ? (from === 'bike' ? 'bike' : AX.Online.Lobby.isHost() ? 'start' : 'ready') : null;
     LISTS.m.sel = Math.max(0, menuItems().findIndex((it) => it.id === want));
     renderMenu();
   }
-  function chooseTrack(id) {
-    if (id === S.track) { goScr('hub'); return; }
-    S.track = id; save(); loading(true, () => { menuPreview(); loading(false); goScr('hub'); });
+  /* ---- the main screen */
+  const modesOn = () => ['tt', 'race'].concat(AX.Online.up !== false ? ['friends'] : []);      // (not known yet counts as online: a stored choice stays)
+  const modeLabel = (m) => ({ tt: T.modeTT, race: T.modeRace, friends: T.friendsShort })[m];
+  function cornerItems() {
+    const O = AX.Online, it = [[T.settings, () => goScr('settings')], [T.controls, () => goScr('controls')]];
+    if (O.up) it.push([O.hasName() ? T.nameShort + ' · ' + O.me.name : T.nameSet, () => askName(() => { for (const k in BOARD) BOARD[k].t = 0; renderMenu(); })]);
+    return it;
   }
-  // a track's card on the track screen: its line, its numbers, who is fastest, where you stand
-  function trackCard(id) {
-    const d = AX.TRACKS[id], tr = thumbTrack(id), B = boardOf(id, 'all').j, rec = AX.BIKE_ORDER.map((b) => loadRec(id, b)).filter((r) => r && r.t).sort((x, y) => x.t - y.t)[0];
-    const climb = tr.open ? Math.round(tr.py[tr.finishIdx] - tr.py[tr.startIdx]) : 0, len = tr.open ? (tr.finishS - (tr.startS || 0)) : tr.length;
-    const top = B && B.rows[0], me = B && B.me;
-    return '<canvas data-track="' + id + '" width="240" height="240"></canvas><h3>' + escH(d.name) + '</h3><p>' + escH(d.sub[S.lang]) + '</p>' +
-      '<div class="facts"><span>' + T.length + '</span><b>' + (len / 1000).toFixed(1) + ' km</b>' + (tr.open ? '<span>' + T.climb + '</span><b>+' + climb + ' m</b>' : tr.py ? '<span>' + T.range + '</span><b>' + Math.round(Math.max(...tr.py) - Math.min(...tr.py)) + ' m</b>' : '') + '</div>' +
-      (tr.open ? '' : '<div class="kind">' + T.bestLap + '</div>') +
-      '<div class="rec"><span class="k">' + (top ? '#1 · ' + escH(top.name) : B ? T.noTime : T.yourBest) + '</span><span class="t">' + (top ? AX.formatTime(top.time) : !B && rec ? AX.formatTime(rec.t) : '–') + '</span></div>' +
-      (me ? '<div class="rec me"><span class="k">' + T.youMark + ' · ' + T.place + ' ' + me.place + ' ' + T.of + ' ' + me.of + '</span><span class="t">' + AX.formatTime(me.time) + '</span></div>' : '');
+  // the list turned so that the chosen one sits in the middle
+  function around(list, cur) { const n = list.length % 2 ? list.length : list.length - 1, i = Math.max(0, list.indexOf(cur)), h = (n - 1) / 2; return Array.from({ length: n }, (_, k) => list[(i - h + k + 2 * list.length) % list.length]); }      // an odd count, so the chosen one is the middle
+  function trackCardMain(id) {
+    const d = AX.TRACKS[id], tr = thumbTrack(id), len = tr.open ? (tr.finishS - (tr.startS || 0)) : tr.length;
+    const span = tr.open ? '+' + Math.round(tr.py[tr.finishIdx] - tr.py[tr.startIdx]) + ' m' : tr.py ? Math.round(Math.max(...tr.py) - Math.min(...tr.py)) + ' m' : '';
+    return '<h3>' + escH(d.name) + '</h3><div class="tc-head"><canvas data-map="' + id + '" width="192" height="192"></canvas><p class="fact">' + (len / 1000).toFixed(1) + ' km · ' + span + '</p></div>' + (id === S.track ? cardBoard(id) : '');
+  }
+  // the chosen track's card: who you have to beat (top 3) and where you stand; offline your own best; loading: empty lines (no jump)
+  function cardBoard(id) {
+    const e = boardOf(id, 'all'), B = e.j, line = (cls, a, b, c) => '<div class="' + cls + '"><b>' + a + '</b><span>' + b + '</span><i>' + c + '</i></div>';
+    let h = '';
+    if (B) {
+      h = B.rows.slice(0, 3).map((r) => line('tb-row' + (r.me ? ' me' : ''), r.place, escH(r.name), AX.formatTime(r.time))).join('') || '<div class="tb-empty">' + T.emptyB + '</div>';
+      if (B.me && B.me.place > 3) h += line('tb-me', T.youMark + ' · ' + B.me.place, '', AX.formatTime(B.me.time));
+    } else if (e.err) {
+      const rec = AX.BIKE_ORDER.map((b) => loadRec(id, b)).filter((r) => r && r.t).sort((x, y) => x.t - y.t)[0];
+      h = line('tb-me', T.yourBest, '', rec ? AX.formatTime(rec.t) : '–');
+    } else h = '<div class="tb-row ph"></div>'.repeat(3);
+    return '<div class="tb">' + h + '</div>';
+  }
+  /* the bike from the side, for its card: drawn once per bike with a small renderer of its own (transparent), then kept as a picture */
+  const PROFILES = {};
+  function bikeProfile(id) {
+    const p = PROFILES[id]; if (p) return p === 'none' ? null : p;
+    if (!MS.profT) MS.profT = setTimeout(makeProfiles, 60);
+    return null;
+  }
+  function makeProfiles() {
+    MS.profT = null; let r = null;
+    try {
+      const W = 360, Hh = 180; r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+      r.setPixelRatio(1); r.setSize(W, Hh, false); r.outputEncoding = THREE.sRGBEncoding; r.toneMapping = THREE.ACESFilmicToneMapping; r.setClearColor(0x000000, 0);
+      const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(16, W / Hh, 0.1, 100);
+      scene.add(new THREE.HemisphereLight(0xfff1e0, 0x30343c, 1.15));
+      const key = new THREE.DirectionalLight(0xffffff, 1.7); key.position.set(3, 5, 7); scene.add(key);
+      const rim = new THREE.DirectionalLight(0xffd29a, 0.9); rim.position.set(-5, 3, -4); scene.add(rim);
+      for (const id of AX.BIKE_ORDER) {
+        if (PROFILES[id]) continue;
+        const vis = AX.Models.buildBike(AX.BIKES[id], AX.RIDERS[0], { env: null, batch: false });
+        const rg = vis.rider.group; if (rg.parent) rg.parent.remove(rg);      // the bike alone
+        scene.add(vis.root); vis.root.updateMatrixWorld(true);
+        const box = new THREE.Box3();      // the solid, visible parts only (not the ground shadow, not hidden effects)
+        (function add(o) { if (!o.visible) return; if (o.isMesh && o.material && !o.material.transparent) box.union(new THREE.Box3().setFromObject(o)); for (const ch of o.children) add(ch); })(vis.root);
+        const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+        const dist = (Math.max(sz.x / cam.aspect, sz.y) / 2) / Math.tan(cam.fov * Math.PI / 360) * 1.12;
+        cam.position.set(c.x, c.y + sz.y * 0.12, c.z + dist); cam.lookAt(c);      // from the side: the bike faces right
+        r.render(scene, cam); PROFILES[id] = r.domElement.toDataURL('image/png');
+        AX.Models.disposeBike(vis);
+      }
+    } catch (e) { console.warn('bike profiles', e); for (const id of AX.BIKE_ORDER) if (!PROFILES[id]) PROFILES[id] = 'none'; }
+    if (r) { r.dispose(); if (r.forceContextLoss) r.forceContextLoss(); }
+    if (G.state === 'menu' && MS.scr === 'main') renderMain();
+  }
+  function bikeCardMain(id) {
+    const s = AX.BIKES[id], st = s.stats || {}, im = bikeProfile(id);
+    return (im ? '<img class="bike-side" src="' + im + '" alt="">' : '<div class="bike-side ph"></div>') + '<h3>' + escH(s.name) + '</h3><div class="bars">' + [['speed', st.speed], ['accel', st.accel], ['agility', st.agility]].filter((q) => q[1] != null)
+      .map((q) => '<span>' + T[q[0]] + '</span><b style="--v:' + Math.round(q[1] * 100) + '%"></b>').join('') + '</div>';
+  }
+  // big chevrons either side of a carousel: there is more to the left and to the right
+  const CHEV = [-1, 1].map((d) => '<div class="mm-chev" data-step="' + d + '"><svg viewBox="0 0 24 48" width="26" height="52"><polyline points="' + (d < 0 ? '18,4 6,24 18,44' : '6,4 18,24 6,44') + '" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>');
+  function renderMain() {
+    const el = $('mMain'), row = MS.row, cn = cornerItems();
+    if (!modesOn().includes(S.pick)) S.pick = 'tt';
+    MS.corner = clamp(MS.corner, 0, cn.length - 1);
+    const card = (cls, key, id, html, on) => '<div class="mm-card ' + cls + (on ? ' on' : '') + '" data-' + key + '="' + id + '">' + html + '</div>';
+    el.innerHTML =
+      '<div class="mm-row mm-tracks' + (row === 0 ? ' focus' : '') + '">' + CHEV[0] + around(MENU_TRACKS, S.track).map((id) => card('track-card', 'track', id, trackCardMain(id), id === S.track)).join('') + CHEV[1] + '</div>' +
+      '<div class="mm-row mm-bikes' + (row === 1 ? ' focus' : '') + '">' + CHEV[0] + around(AX.BIKE_ORDER, S.bike).map((id) => card('bike-card', 'bike', id, bikeCardMain(id), id === S.bike)).join('') + CHEV[1] + '</div>' +
+      '<div class="mm-row mm-modes' + (row === 2 ? ' focus' : '') + '">' + modesOn().map((m) => '<span data-pick="' + m + '" class="' + (m === S.pick ? 'on' : '') + '">' + modeLabel(m) + '</span>').join('') + '</div>' +
+      '<div class="act-start' + (row === 3 ? ' focus' : '') + '" data-start="1">' + T.start + '</div>' +
+      '<div class="mm-corner' + (row === 4 ? ' focus' : '') + '">' + cn.map((c, i) => '<span data-corner="' + i + '" class="' + (i === MS.corner ? 'on' : '') + '">' + escH(c[0]) + '</span>').join('') + '</div>';
+    el.querySelectorAll('canvas[data-map]').forEach((cv) => { const tr = thumbTrack(cv.dataset.map), c = cv.getContext('2d'); trackPath(c, tr, 192, 14, 7, 'rgba(0,0,0,0.25)'); trackPath(c, tr, 192, 14, 2.5, 'rgba(243,239,230,0.92)'); });
+  }
+  // a new track: the card at once, the 3D world once you stop browsing
+  function pickTrack(d) {
+    const L = MENU_TRACKS, i = L.indexOf(S.track); S.track = L[(i + d + L.length) % L.length]; save(); renderMain();
+    clearTimeout(MS.trackT); MS.trackT = setTimeout(() => { MS.trackT = null; if (G.state === 'menu' && (!G.track || G.track.id !== S.track)) loading(true, () => { menuPreview(); loading(false); }); }, 600);
+  }
+  function pickBike(d) { const L = AX.BIKE_ORDER, i = L.indexOf(S.bike); S.bike = L[(i + d + L.length) % L.length]; save(); renderMain(); menuPreview(); }
+  function pickMode(d) { const L = modesOn(), i = L.indexOf(S.pick); S.pick = L[(i + d + L.length) % L.length]; save(); renderMain(); }
+  // the pad's Start button: START on the main screen and the mode pages, nothing in other menus or while the name box is open
+  function padStart() {
+    if (G.nameOpen) return;
+    if (G.state === 'menu') { if (MS.scr === 'main' || MS.scr === 'tt' || MS.scr === 'race' || MS.scr === 'friends') mainStart(); }
+    else if (G.state === 'results') { if (G.net) backToLobby(); else restart(); }
+    else togglePause();
+  }
+  function mainStart() {
+    clearTimeout(MS.trackT); MS.trackT = null;
+    if (S.pick === 'friends') { createLobby(); return; }
+    S.mode = S.pick === 'race' ? 'race' : 'tt'; if (S.mode === 'tt') G.boardGhost = null; save(); startFromMenu();
+  }
+  function mainKey(code) {
+    const up = code === 'ArrowUp' || code === 'KeyW', down = code === 'ArrowDown' || code === 'KeyS', left = code === 'ArrowLeft' || code === 'KeyA', right = code === 'ArrowRight' || code === 'KeyD';
+    if (up || down) { MS.row = clamp(MS.row + (up ? -1 : 1), 0, 4); sound.click(); renderMain(); return true; }
+    if (left || right) {
+      const d = left ? -1 : 1; sound.click();
+      if (MS.row === 0) pickTrack(d); else if (MS.row === 1) pickBike(d); else if (MS.row === 2) pickMode(d);
+      else if (MS.row === 4) { const n = cornerItems().length; MS.corner = (MS.corner + d + n) % n; renderMain(); }
+      return true;
+    }
+    if (code === 'Enter' || code === 'Space') { sound.click(); if (MS.row === 2) goScr(S.pick); else if (MS.row === 4) cornerItems()[MS.corner][1](); else mainStart(); return true; }
+    return false;
+  }
+  function mainClick(e) {
+    const t = e.target.closest ? e.target.closest('[data-step],[data-track],[data-bike],[data-pick],[data-start],[data-corner]') : null; if (!t || G.state !== 'menu' || MS.scr !== 'main') return;
+    sound.init(); sound.click(); const ds = t.dataset;
+    if (ds.step) { const bikes = !!t.closest('.mm-bikes'); MS.row = bikes ? 1 : 0; if (bikes) pickBike(+ds.step); else pickTrack(+ds.step); return; }
+    if (ds.track) { MS.row = 0; if (ds.track !== S.track) pickTrack(MENU_TRACKS.indexOf(ds.track) - MENU_TRACKS.indexOf(S.track)); }
+    else if (ds.bike) { MS.row = 1; if (ds.bike !== S.bike) pickBike(AX.BIKE_ORDER.indexOf(ds.bike) - AX.BIKE_ORDER.indexOf(S.bike)); }
+    else if (ds.pick) { MS.row = 2; S.pick = ds.pick; save(); goScr(ds.pick); }
+    else if (ds.start) { MS.row = 3; mainStart(); }
+    else if (ds.corner) { MS.row = 4; MS.corner = +ds.corner; cornerItems()[MS.corner][1](); }
   }
   function menuItems() {
     const O = AX.Online, scr = MS.scr;
-    if (scr === 'title') {
-      const it = [{ id: 'play', label: T.play, sub: T.playSub, note: T.playNote, run: () => goScr('tracks') }];
-      if (O.up) it.push({ id: 'join', label: T.joinL, cls: 'small', note: T.joinNote, run: () => askCode((c) => needName(() => joinLobby(c))) });
-      if (O.up) it.push({ id: 'name', label: O.hasName() ? T.nameL + ': ' + O.me.name : T.nameSet, cls: 'small', note: T.nameAsk, run: () => askName(() => { for (const k in BOARD) BOARD[k].t = 0; renderMenu(); }) });
-      it.push({ id: 'settings', label: T.settings, cls: 'small', note: T.noteSettings, run: () => goScr('settings') },
-        { id: 'controls', label: T.controls, cls: 'small', note: T.noteControls, run: () => goScr('controls') });
-      return it;
-    }
-    if (scr === 'tracks') return MENU_TRACKS.map((id) => ({ id: 'tr_' + id, cls: 'card-item', html: trackCard(id), run: () => chooseTrack(id) }));
-    if (scr === 'hub') {
-      const B = boardOf(S.track, S.bbike || 'all').j || {}, top = B.rows && B.rows[0];
-      const ahead = B.me && B.me.place > 1 && B.rows ? B.rows.find((r) => r.place === B.me.place - 1) : null;
-      const open = AX.TRACKS[S.track] && thumbTrack(S.track).open;
-      const it = [{ id: 'tt', label: T.modeTT, note: open ? T.ttNote : T.lapNote, run: () => { S.mode = 'tt'; save(); G.boardGhost = null; startFromMenu(); } }];
-      if (top && !(B.me && B.me.place === 1)) it.push({ id: 'rec', label: T.raceRec, note: T.raceRecNote + ' (' + top.name + ', ' + AX.formatTime(top.time) + ')', run: () => raceGhost(top) });
-      if (ahead && ahead !== top) it.push({ id: 'next', label: T.raceNext.replace('%n', ahead.place), note: T.raceNextNote + ' (' + ahead.name + ', ' + AX.formatTime(ahead.time) + ')', run: () => raceGhost(ahead) });
-      it.push({ id: 'race', label: T.modeRace, note: T.raceNote2, run: () => { S.mode = 'race'; save(); goScr('race'); } },
-        { id: 'bike', label: T.bikeBtn + ' · ' + AX.BIKES[S.bike].name, cls: 'bike-btn', note: T.bikeNote, run: () => goScr('bike') });
-      if (O.up) it.splice(it.length - 1, 0, { id: 'friends', label: T.friends, note: T.friendsNote, run: createLobby });
-      return it;
-    }
     if (scr === 'lobby') {
       const L = O.Lobby, me = L.meta, host = L.isHost();
       if (L.status !== 'in' || !me) return [{ id: 'leave', label: T.lbLeave, note: T.lbLeaveNote, run: leaveLobby }];
@@ -1233,21 +1323,25 @@
       it.push({ id: 'copy', label: T.lbCopy, run: copyLink }, { id: 'leave', label: T.lbLeave, note: T.lbLeaveNote, run: leaveLobby });
       return it;
     }
-    if (scr === 'bike' || scr === 'race') {
-      const it = [
-        { k: 'bike', label: T.chooseBike, opts: AX.BIKE_ORDER.map((id) => [id, AX.BIKES[id].name]), note: () => AX.BIKES[S.bike].blurb[S.lang], after: menuPreview },
-        { k: 'assist', label: T.assists, opts: [['easy', T.a0], ['sport', T.a1], ['pro', T.a2]], note: () => T[{ easy: 'noteEasy', sport: 'noteSport', pro: 'notePro' }[S.assist]] + ' ' + T.eSet, after: () => { Object.assign(S, AX.ELEC_PRESET[S.assist]); save(); } },
-        { k: 'tc', label: T.eTC, cls: 'sub', opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']], note: () => T.eNote.tc },
-        { k: 'abs', label: T.eABS, cls: 'sub', opts: [[0, T.eOff], [1, T.eFront], [2, T.eCorner]], note: () => T.eNote.abs },
-        { k: 'wc', label: T.eWC, cls: 'sub', opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']], note: () => T.eNote.wc },
-        { k: 'eb', label: T.eEB, cls: 'sub', opts: [[1, T.eStrong], [2, T.eMid], [3, T.eWeak]], note: () => T.eNote.eb },
-        { k: 'cam', label: T.camera, opts: [['chase', T.c0], ['pov', T.c1], ['chest', T.c3], ['tv', T.c2]], note: () => T.camNote[S.cam] }];
-      if (scr === 'race' && !thumbTrack(S.track).open) it.push({ k: 'laps', label: T.laps, opts: [[1, '1'], [2, '2'], [3, '3'], [5, '5'], [10, '10']], note: T.raceLapsNote });
-      if (scr === 'race') it.push({ k: 'opp', label: T.opponents, opts: [[3, '3'], [5, '5'], [7, '7'], [9, '9']], note: T.oppNote }, { k: 'diff', label: T.difficulty, opts: [[0, T.d0], [1, T.d1], [2, T.d2], [3, T.d3]], note: T.diffNote },
-        { label: T.start, cls: 'act-go', note: T.noteStart, run: () => { S.mode = 'race'; save(); startFromMenu(); } }, { label: T.back, cls: 'small', run: () => goScr('hub') });
-      else it.push({ label: T.done, cls: 'act-go', note: T.bikeNote, run: () => goScr(MS.bikeFrom || 'hub') });
-      return it;
+    const bikeSet = () => [
+      { k: 'bike', label: T.chooseBike, opts: AX.BIKE_ORDER.map((id) => [id, AX.BIKES[id].name]), after: menuPreview },
+      { k: 'assist', label: T.assists, opts: [['easy', T.a0], ['sport', T.a1], ['pro', T.a2]], after: () => { Object.assign(S, AX.ELEC_PRESET[S.assist]); save(); } },
+      { k: 'tc', label: T.eTC, cls: 'sub', opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']] },
+      { k: 'abs', label: T.eABS, cls: 'sub', opts: [[0, T.eOff], [1, T.eFront], [2, T.eCorner]] },
+      { k: 'wc', label: T.eWC, cls: 'sub', opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']] },
+      { k: 'eb', label: T.eEB, cls: 'sub', opts: [[1, T.eStrong], [2, T.eMid], [3, T.eWeak]] },
+      { k: 'cam', label: T.camera, opts: [['chase', T.c0], ['pov', T.c1], ['chest', T.c3], ['tv', T.c2]] }];
+    const startIt = { id: 'start', label: T.start, cls: 'act-start', run: mainStart };
+    if (scr === 'tt') {
+      const B = boardOf(S.track, 'all').j || {}, top = B.rows && B.rows[0], ahead = B.me && B.me.place > 1 && B.rows ? B.rows.find((r) => r.place === B.me.place - 1) : null, it = [];
+      if (top && !(B.me && B.me.place === 1)) it.push({ id: 'rec', label: T.raceRec + ' · ' + escH(top.name), run: () => raceGhost(top) });
+      if (ahead && ahead !== top) it.push({ id: 'next', label: T.raceNext.replace('%n', ahead.place) + ' · ' + escH(ahead.name), run: () => raceGhost(ahead) });
+      return bikeSet().concat(it, [startIt]);
     }
+    if (scr === 'race') return bikeSet().concat(!thumbTrack(S.track).open ? [{ k: 'laps', label: T.laps, opts: [[1, '1'], [2, '2'], [3, '3'], [5, '5'], [10, '10']] }] : [],
+      [{ k: 'opp', label: T.opponents, opts: [[3, '3'], [5, '5'], [7, '7'], [9, '9']] }, { k: 'diff', label: T.difficulty, opts: [[0, T.d0], [1, T.d1], [2, T.d2], [3, T.d3]] }, startIt]);
+    if (scr === 'friends') return [{ id: 'join', label: T.joinL, run: () => askCode((c) => needName(() => joinLobby(c))) }].concat(bikeSet(), [startIt]);
+    if (scr === 'bike') return bikeSet().concat([{ label: T.done, cls: 'act-go', run: () => goScr(MS.bikeFrom || 'main') }]);      // (from the lobby)
     if (scr === 'settings') return [
       { k: 'quality', label: T.quality, opts: [['low', T.q0], ['medium', T.q1], ['high', T.q2]], note: () => T.qNote[S.quality], after: () => loading(true, () => { resize(); menuPreview(); loading(false); }) },
       { k: 'look', label: T.lookL, opts: [['on', T.lookOn], ['off', T.lookOff]], note: () => (S.look === 'on' ? T.lookNoteOn : T.lookNoteOff), after: () => loading(true, () => { menuPreview(); loading(false); }) },
@@ -1256,42 +1350,39 @@
       { k: 'rec', label: S.lang === 'de' ? 'AUFZEICHNUNG' : 'RECORD RUNS', opts: [['off', T.off], ['on', T.on]], note: () => (S.lang === 'de' ? 'Speichert jeden Lauf als Datei (Eingaben und Fahrwerte). Die Dateien gehören in den Ordner aufnahmen/.' : 'Saves every run as a file (inputs and ride data). Put the files into the aufnahmen/ folder.') },
       { k: 'vol', label: T.volume, opts: Array.from({ length: 11 }, (_, i) => [i / 10, i * 10 + ' %']), note: T.volNote, after: () => { sound.init(); sound.setVolume(S.vol); } },
       { k: 'lang', label: S.lang === 'de' ? 'SPRACHE' : 'LANGUAGE', opts: [['de', 'DEUTSCH'], ['en', 'ENGLISH']], note: T.langNote },
-      { label: T.back, cls: 'small', run: () => goScr('title') }];
-    return [{ label: T.back, cls: 'small', run: () => goScr('title') }];
+      { label: T.back, cls: 'small', run: () => goScr('main') }];
+    return [{ label: T.back, cls: 'small', run: () => goScr('main') }];
   }
   function applyLang() {
     T = STR[S.lang] || STR.de; document.documentElement.lang = S.lang;
     document.querySelectorAll('[data-i18n]').forEach((e) => { const k = e.dataset.i18n; if (typeof T[k] === 'string') e.textContent = T[k]; });
   }
   function renderMenu() {
-    applyLang(); const L = LISTS.m;
+    applyLang(); const L = LISTS.m, main = MS.scr === 'main';
+    $('menu').classList.toggle('main-mode', main); show('mMain', main);
+    if (main) { for (const id of ['mSide', 'mControls', 'mBoard', 'bbKeys']) show(id, false); $('menu').classList.remove('board-mode'); renderMain(); return; }
     L.items = menuItems(); L.sel = clamp(L.sel, 0, L.items.length - 1);
-    $('mHead').textContent = MS.scr === 'title' ? (AX.Online.hasName() ? T.riderL + ' · ' + AX.Online.me.name : '') : { tracks: T.tracksHead, bike: T.chooseBike, race: T.modeRace, settings: T.settings, controls: T.controls, hub: T.board, lobby: T.lobby }[MS.scr] || '';
-    for (const m of ['title', 'tracks']) $('menu').classList.toggle(m + '-mode', MS.scr === m);
-    $('brandSub').textContent = MS.scr === 'title' ? T.tagline : AX.TRACKS[S.track].name;
-    renderList(L); $('mKeys').innerHTML = keyList(MS.scr === 'title' ? T.nav.filter((k) => k[0] !== '← →' && k[0] !== 'Esc') : T.nav); renderSide();
+    $('mHead').textContent = { bike: T.chooseBike, race: T.modeRace, tt: T.modeTT, friends: T.friends, settings: T.settings, controls: T.controls, lobby: T.lobby }[MS.scr] || '';
+    $('brandSub').textContent = AX.TRACKS[S.track].name;
+    renderList(L); $('mKeys').innerHTML = keyList(T.nav); renderSide();
   }
   function renderSide() {
     const scr = MS.scr, bi = $('bikeInfo'), ti = $('trackInfo'), ctl = $('mControls');
-    show('mSide', scr === 'bike' || scr === 'race'); show('mControls', scr === 'controls'); show('mBoard', scr === 'hub' || scr === 'lobby'); show('bbKeys', scr === 'hub' || scr === 'tracks' || scr === 'lobby'); $('menu').classList.toggle('board-mode', scr === 'hub' || scr === 'lobby');
-    if (scr === 'lobby') { $('bbKeys').innerHTML = T.lbKeys.map(([k, d]) => '<span>' + k.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('') + ' ' + d + '</span>').join(''); $('mBoard').innerHTML = lobbyHtml(); return; }
-    if (scr === 'tracks') {
-      $('bbKeys').innerHTML = T.trKeys.map(([k, d]) => '<span>' + k.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('') + ' ' + d + '</span>').join('');
-      $('mList').querySelectorAll('canvas[data-track]').forEach((cv) => { const tr = thumbTrack(cv.dataset.track), c = cv.getContext('2d'); trackPath(c, tr, 240, 16, 8, 'rgba(0,0,0,0.25)'); trackPath(c, tr, 240, 16, 3, 'rgba(243,239,230,0.92)'); });
-      return;
-    }
-    if (scr === 'title' || scr === 'settings') return;
-    if (scr === 'hub') $('bbKeys').innerHTML = T.bbKeys.map(([k, d]) => '<span>' + k.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('') + ' ' + d + '</span>').join('');
-    if (scr === 'hub') { for (let mx = 15; ; mx--) {      // as many places as fit on the screen
+    show('mSide', scr === 'bike' || scr === 'race' || scr === 'friends'); show('mControls', scr === 'controls'); show('mBoard', scr === 'lobby' || scr === 'tt'); show('bbKeys', scr === 'lobby');
+    $('menu').classList.toggle('board-mode', scr === 'lobby'); $('mBoard').classList.toggle('side-board', scr === 'tt');
+    $('menu').classList.toggle('page-mode', scr === 'tt' || scr === 'race' || scr === 'friends');
+    if (scr === 'tt') { for (let mx = 12; ; mx--) {      // as many places as fit beside the list
         $('mBoard').innerHTML = bigBoardHtml(S.track, S.bbike || 'all', mx); const c = $('mBoard').firstChild;
         if (mx <= 5 || !c || c.scrollHeight <= c.clientHeight + 1) break;
       } return; }
+    if (scr === 'lobby') { $('bbKeys').innerHTML = T.lbKeys.map(([k, d]) => '<span>' + k.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('') + ' ' + d + '</span>').join(''); $('mBoard').innerHTML = lobbyHtml(); return; }
+    if (scr === 'settings') return;
     if (scr === 'controls') {
       const grp = (h, rows) => '<div class="grp"><h4>' + h + '</h4><div class="rows">' + rows.map(([k, d]) => '<div class="r"><span class="ks">' + k.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('') + '</span><span class="d">' + d + '</span></div>').join('') + '</div></div>';
       ctl.innerHTML = grp(T.ctlRide, T.ctl) + grp(T.ctlBody, T.ctlB).replace('class="grp"', 'class="grp one"') + grp(T.ctlMore, T.ctlM) + '<div class="grp"><div class="rows"><div class="tip">' + T.ctlTip + '</div></div></div>';
       return;
     }
-    if (scr === 'bike' || scr === 'race') {
+    if (scr === 'bike' || scr === 'race' || scr === 'friends') {
       const s = AX.BIKES[S.bike], st = s.stats;
       bi.innerHTML = '<div class="k">' + T.chooseBike + '</div><h3>' + s.name + '</h3><p>' + s.cls + ' · ' + s.engineLabel + ' · ' + s.power + ' kW</p><div class="stats">' +
         [['speed', st.speed], ['accel', st.accel], ['torque', st.torque], ['agility', st.agility], ['lean', st.lean], ['brake', st.brake]].filter((q) => q[1] != null).map((q) => '<span>' + T[q[0]] + '</span><b style="--v:' + Math.round(q[1] * 100) + '%"></b>').join('') + '</div>';
@@ -1308,6 +1399,7 @@
   function initUI() {
     S.vol = Math.round(S.vol * 10) / 10;
     AX.Online.Lobby.onchange = lobbyChanged; AX.Online.Lobby.onmsg = lobbyMsg;
+    $('mMain').addEventListener('click', mainClick);
     $('mBoard').addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-bike]'); if (b) { S.bbike = b.dataset.bike; save(); sound.click(); loadBoard(); } });
   }
 
@@ -1440,6 +1532,6 @@
       if (lc) { G.linkLobby = lc; AX.Online.check().then((up) => { if (up) needName(() => joinLobby(lc)); }); }
     }, 40);
   }
-  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu }; G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
+  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu, padStart }; G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
   boot();
 })();
