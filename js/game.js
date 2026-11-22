@@ -431,7 +431,7 @@
     if (b.crashed) {
       if (b.speed > 3) {
         if (b.surf <= SURF.KERB && r() < 0.6) G.sparks.spawn(b.x + (r() - 0.5), 0.1 + ys, b.z + (r() - 0.5), -b.vx * 0.3 + (r() - 0.5) * 6, 1 + r() * 3, -b.vz * 0.3 + (r() - 0.5) * 6, 0.25 + r() * 0.3, 0.12, 1, 0.75, 0.3, 1, 0, 1, 12);
-        if (b.surf >= SURF.GRASS && r() < 0.5) { const g = b.surf === SURF.GRAVEL; sm.spawn(b.x, 0.3 + ys, b.z, (r() - 0.5) * 3, (circ ? 0.6 : 1.5) + r() * (circ ? 0.8 : 2), (r() - 0.5) * 3, 0.9, circ ? 0.5 : 0.9, g ? 0.72 : 0.36, g ? 0.64 : 0.42, g ? 0.46 : 0.22, 0.55, 2.4, 1.5, 0); }
+        if (b.surf >= SURF.GRASS && r() < 0.5) { const g = b.surf === SURF.GRAVEL; sm.spawn(b.x, 0.3 + ys, b.z, (r() - 0.5) * 3, (circ ? 0.2 : 1.5) + r() * (circ ? 0.4 : 2), (r() - 0.5) * 3, circ ? 0.5 : 0.9, circ ? 0.35 : 0.9, g ? 0.72 : 0.36, g ? 0.64 : 0.42, g ? 0.46 : 0.22, 0.55, 2.4, 1.5, 0); }
       }
       return;
     }
@@ -440,8 +440,9 @@
       // on the styled pass the strip beside the lane is a grey gravel shoulder, not turf: pale stone dust and grit, not green
       // on a circuit grass is turf: a low spray, no cloud; gravel kicks up dust that stays low (it rose over the rider's head)
       const g = b.surf === SURF.GRAVEL || (!!G.world.styled && !circ), st = G.world.styled ? 0.92 : 1, turf = circ && !g;
-      sm.spawn(rx, 0.2 + ys, rz, b.vx * 0.3 + (r() - 0.5) * 3, (circ ? 0.25 : 0.8) + r() * (circ ? 0.7 : 1.8), b.vz * 0.3 + (r() - 0.5) * 3, circ ? 0.6 + r() * 0.4 : 0.8 + r() * 0.6, turf ? 0.3 : circ ? 0.45 : 0.6, g ? 0.74 * st : 0.42, g ? 0.66 * st : 0.5, g ? 0.48 * (2 - st) : 0.26, turf ? 0.22 : g ? (circ ? 0.38 : 0.5) : 0.32, circ ? 1.1 : 2.6, 1.4, 0);
-      if (r() < 0.5) sm.spawn(rx, 0.15 + ys, rz, b.vx * 0.5 + (r() - 0.5) * 5, 2 + r() * 3, b.vz * 0.5 + (r() - 0.5) * 5, 0.5, 0.11, g ? 0.6 * st : 0.3, g ? 0.54 * st : 0.44, g ? 0.4 * (2 - st) : 0.18, 0.95, 0, 0.6, 14);
+      // (turf: no puff at all, only the bits below; gravel: a dust that hugs the ground and is gone by knee height)
+      if (!turf) sm.spawn(rx, (circ ? 0.08 : 0.2) + ys, rz, b.vx * 0.3 + (r() - 0.5) * 3, (circ ? 0.1 : 0.8) + r() * (circ ? 0.3 : 1.8), b.vz * 0.3 + (r() - 0.5) * 3, circ ? 0.5 + r() * 0.3 : 0.8 + r() * 0.6, circ ? 0.3 : 0.6, g ? 0.74 * st : 0.42, g ? 0.66 * st : 0.5, g ? 0.48 * (2 - st) : 0.26, g ? (circ ? 0.3 : 0.5) : 0.32, circ ? 0.7 : 2.6, 1.4, 0);
+      if (r() < 0.5) sm.spawn(rx, (circ ? 0.08 : 0.15) + ys, rz, b.vx * 0.5 + (r() - 0.5) * (circ ? 2.5 : 5), (circ ? 0.8 : 2) + r() * (circ ? 1.2 : 3), b.vz * 0.5 + (r() - 0.5) * 5, 0.5, 0.11, g ? 0.6 * st : 0.3, g ? 0.54 * st : 0.44, g ? 0.4 * (2 - st) : 0.18, 0.95, 0, 0.6, 14);
     }
     if (b.surf === SURF.DIRT && b.speed > 4 && !b.airR) {
       // dry earth: a low plume of dust behind the rear wheel, and clods thrown back when the tyre digs in (on the power, in a slide)

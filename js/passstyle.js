@@ -1180,12 +1180,14 @@ ${DIRT_COL}` : `
       }
       // lying: thick under the crown and a little downwind, thinner on the riding line
       const zone = new Float32Array(N), lie = new Map(), lm2 = lyingLeafMat(), CL = 130;
+      // on a circuit only every other tree's leaves reach the asphalt (picked by where it stands, so always the same ones); the meadow keeps them all
+      const bare = (tr) => { if (!LOOP) return false; const h = Math.sin(tr.x * 12.9898 + tr.z * 78.233) * 43758.5453; return h - Math.floor(h) < 0.5; };
       for (const tr of trees) {
         if (tr.e > 34) continue;
         const n = Math.round((tr.e < 22 ? 150 : 60) * (tr.r / 3) * dens);
         for (let k = 0; k < n; k++) {
           const a = lr() * 6.283, rr = tr.r * 1.75 * Math.sqrt(lr()), x = tr.x + Math.cos(a) * rr + WIND[0] * tr.r * 0.5, z = tr.z + Math.sin(a) * rr + WIND[1] * tr.r * 0.5, g = rest(x, z);
-          if (!g || (g.lane && lr() > 0.3)) continue;
+          if (!g || (g.lane && lr() > 0.3) || (g.road && bare(tr))) continue;
           if (g.road) zone[g.i] += g.lane ? 1 : 0.5;
           const key = Math.floor(x / CL) + ',' + Math.floor(z / CL); (lie.get(key) || lie.set(key, []).get(key)).push([x, g.y, z, g.road ? 0.12 : 0.5, pick(tr.pal, 0.22).clone()]);
         }
@@ -1196,7 +1198,7 @@ ${DIRT_COL}` : `
         const i0 = t.nearest(tr.x, tr.z, -1), dx = t.px[i0] - tr.x, dz = t.pz[i0] - tr.z, dl = Math.hypot(dx, dz) || 1, ux = dx / dl, uz = dz / dl, n = Math.round(110 * dens * (1 - tr.e / 30));
         for (let k = 0; k < n; k++) {
           const d = tr.e + 0.4 + Math.pow(lr(), 1.4) * (hw * 1.5 + 1.5), sp = (lr() - 0.5) * (7 + tr.r), x = tr.x + ux * d - uz * sp, z = tr.z + uz * d + ux * sp, g = rest(x, z);
-          if (!g || !g.road || (g.lane && lr() > 0.45)) continue;
+          if (!g || !g.road || (g.lane && lr() > 0.45) || bare(tr)) continue;
           zone[g.i] += g.lane ? 1 : 0.5;
           const key = Math.floor(x / CL) + ',' + Math.floor(z / CL); (lie.get(key) || lie.set(key, []).get(key)).push([x, g.y, z, 0.12, pick(tr.pal, 0.22).clone()]);
         }
