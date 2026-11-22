@@ -157,7 +157,7 @@
     crash(type) {
       if (this.crashed) return;
       this.crashed = true; this.crashT = 0; this.crashType = type;
-      const side = this.lean !== 0 ? Math.sign(this.lean) : (Math.random() < 0.5 ? -1 : 1);
+      const side = this.lean !== 0 ? Math.sign(this.lean) : (Math.floor(this.time * 997) & 1 ? -1 : 1);      // (no dice: a replay must fall the same way)
       this.crashSide = type === 'highside' ? -side : side;
       const fxv = Math.cos(this.yaw), fzv = Math.sin(this.yaw);
       const rd = this.rd; rd.x = this.x; rd.z = this.z;

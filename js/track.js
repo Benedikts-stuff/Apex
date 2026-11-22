@@ -511,19 +511,20 @@
       this.lk = smoothLoop(lk, 3, 2);
     }
 
-    /* target speed along the racing line for a given bike; returns Float32Array[N] in m/s */
-    speedProfile(spec, pace) {
-      const N = this.n, g = AX.G, ds = this.ds;
+    /* target speed along the racing line for a given bike; returns Float32Array[N] in m/s.
+       lk: the curvature of another line to ride (default: the racing line's) */
+    speedProfile(spec, pace, lk) {
+      const N = this.n, g = AX.G, ds = this.ds; lk = lk || this.lk;
       pace = pace || 1;
       const aLat = Math.min(spec.mu * g, g * Math.tan(spec.maxLean * Math.PI / 180)) * 0.90 * pace * pace;
       const aBrk = Math.min(spec.brake, g * (spec.wheelbase - spec.cgB) / spec.cgH) * 0.86 * pace;
       const vTop = spec.dragTop * 0.995;
       const v = new Float32Array(N);
-      for (let i = 0; i < N; i++) v[i] = Math.min(vTop, Math.sqrt(aLat / Math.max(1e-5, Math.abs(this.lk[i]))));
+      for (let i = 0; i < N; i++) v[i] = Math.min(vTop, Math.sqrt(aLat / Math.max(1e-5, Math.abs(lk[i]))));
       for (let pass = 0; pass < 2; pass++) {
         for (let i = N - 1; i >= 0; i--) {
           const j = wr(i + 1, N), vn = v[j];
-          const lat = vn * vn * Math.abs(this.lk[i]) / aLat;
+          const lat = vn * vn * Math.abs(lk[i]) / aLat;
           const ab = aBrk * Math.sqrt(Math.max(0.06, 1 - lat * lat)) + 0.00018 * vn * vn;
           const lim = Math.sqrt(vn * vn + 2 * ab * ds);
           if (v[i] > lim) v[i] = lim;
@@ -550,6 +551,14 @@
       }
       out.sort((a, b) => a.apex - b.apex);
       this.corners = out;
+    }
+
+    /* curvature of a line given as offsets d[i] across the road (as the racing line's lk) */
+    lineCurvature(d) {
+      const N = this.n, x = new Float32Array(N), z = new Float32Array(N), k = new Float32Array(N), wr = (i) => this.open ? Math.max(0, Math.min(N - 1, i)) : ((i % N) + N) % N;
+      for (let i = 0; i < N; i++) { x[i] = this.px[i] + this.nx[i] * d[i]; z[i] = this.pz[i] + this.nz[i] * d[i]; }
+      for (let i = 0; i < N; i++) { const a = wr(i - 4), b = wr(i + 4); k[i] = curv3(x[a], z[a], x[i], z[i], x[b], z[b]); }
+      return smoothLoop(k, 3, 2);
     }
 
     pos(i, d, out) { out = out || [0, 0]; i = this.wr(i); out[0] = this.px[i] + this.nx[i] * d; out[1] = this.pz[i] + this.nz[i] * d; return out; }

@@ -4,11 +4,26 @@
   const AX = root.AX;
   const { clamp, lerp, damp, smoothstep, mod, G } = AX;
 
+  const AI_STYLE_EDGE = 1.6;            // ... and its line kept this far inside the road's edges
+  const AI_STYLE_CAP = 1.08;            // ... and at most this much faster than its own speed plan (where it would run out of road)
+  const AI_PACE_TOP = 0.975;             // the hardest AI level (game.js DIFF): it rides your profile at your own speed
   class AIRider {
-    constructor(bike, track, pace, seed) {
+    /* style (optional): one of your runs (AX.PROFILES, js/profiles.js) - the AI rides its line and, scaled by pace, its speeds */
+    constructor(bike, track, pace, seed, style) {
       this.bike = bike; this.track = track; this.pace = pace;
       this.rng = AX.RNG(seed || 7);
       this.profile = track.speedProfile(bike.spec, pace);
+      this.ld = track.ld;
+      if (style && style.d && style.v) {
+        // laid onto the track's own points; the speeds scaled so that the hardest AI level rides them as you did
+        const N = track.n, DS = AX.PROFILES_DS || 2, nb = style.d.length, ld = new Float32Array(N), vs = new Float32Array(N), k = pace / AI_PACE_TOP;
+        for (let i = 0; i < N; i++) { const f = Math.min(nb - 1.001, i * track.ds / DS), a = Math.floor(f), w = f - a; ld[i] = style.d[a] + (style.d[a + 1] - style.d[a]) * w; vs[i] = (style.v[a] + (style.v[a + 1] - style.v[a]) * w) * k; }
+        // smoothed (a slide or a brush with the wall is not his line) and kept off the edges
+        const lim = track.hw - AI_STYLE_EDGE; let a = ld, c = new Float32Array(N);
+        for (let pass = 0; pass < 3; pass++) { for (let i = 0; i < N; i++) { let sm = 0, n = 0; for (let o = -6; o <= 6; o++) { const j = i + o; if (j >= 0 && j < N) { sm += a[j]; n++; } } c[i] = clamp(sm / n, -lim, lim); } const t2 = a; a = c; c = t2; }
+        this.ld = a; this.vStyle = vs; this.style = style.run;
+        if (track.lineCurvature) this.profile = track.speedProfile(bike.spec, pace, track.lineCurvature(a));      // what it can ride itself, on this line
+      }
       this.lane = 0; this.laneT = 0;
       this.react = 0.12 + this.rng() * 0.3;     // reaction to the start lights
       this.bias = this.rng.range(-0.5, 0.5);    // personal line preference
@@ -34,7 +49,7 @@
           if (ahead > 2 && Math.abs(dl) < 2.4 && closing > -1.5) {
             // go for the side with more room
             const sideRoom = o.d > 0 ? -1 : 1;
-            const want = o.d + sideRoom * 2.9 - t.ld[idx];
+            const want = o.d + sideRoom * 2.9 - this.ld[idx];
             if (Math.abs(want) > Math.abs(laneT)) laneT = want;
             if (ahead < 4 + closing * 0.9 && Math.abs(dl) < 1.5) block = Math.max(block, clamp((closing + 1) / 6, 0.1, 1));
           } else if (Math.abs(ahead) <= 2.5 && Math.abs(dl) < 2.3) {
@@ -48,7 +63,7 @@
       const look = 5.5 + v * 0.45;
       const ti = mod(idx + Math.round(look / t.ds), N);
       const lim = t.hw - 1.3;
-      const td = clamp(t.ld[ti] + this.lane, -lim, lim);
+      const td = clamp(this.ld[ti] + this.lane, -lim, lim);
       const tx = t.px[ti] + t.nx[ti] * td - b.x, tz = t.pz[ti] + t.nz[ti] * td - b.z;
       const fx = Math.cos(b.yaw), fz = Math.sin(b.yaw);
       const lf = tx * fx + tz * fz, ll = -tx * fz + tz * fx;
@@ -69,9 +84,10 @@
 
       // ---- speed
       const lead = 2 + Math.round(v * 0.16);
-      let vT = this.profile[mod(idx + lead, N)];
+      const ia = mod(idx + lead, N);
+      let vT = this.vStyle ? Math.min(this.vStyle[ia], this.profile[ia] * AI_STYLE_CAP) : this.profile[ia];      // your speed - but never far past what it can ride itself
       // penalise being off the line while turning hard
-      const offLine = Math.abs(b.d - t.ld[idx] - this.lane);
+      const offLine = Math.abs(b.d - this.ld[idx] - this.lane);
       vT *= 1 - clamp((offLine - 2.5) * 0.02, 0, 0.12);
       if (b.surf >= 2 && b.surf <= 3) vT = Math.min(vT, 26);
       this.mistakeT -= dt;
@@ -79,7 +95,7 @@
       if (this.lift > 0) { this.lift -= dt; vT *= 0.955; }
       const err = vT - v;
       if (err < -0.6) { inp.brake = clamp(-err * 0.3, 0, 1); inp.throttle = 0; }
-      else { inp.brake = 0; inp.throttle = clamp(err * 0.6 + 0.25, 0, 1); }
+      else { inp.brake = 0; inp.throttle = this.vStyle ? clamp(err * 1.4 + 0.55, 0, 1) : clamp(err * 0.6 + 0.25, 0, 1); }      // riding your speeds it has to keep on the gas like you did
       // roll the throttle on along the edge of the traction circle
       const uT = 1.0 + this.aggr * 0.05;
       const trac = b.Gr * 0.98 * Math.sqrt(Math.max(0, uT * uT - b.latFrac * b.latFrac));
@@ -97,5 +113,7 @@
     }
   }
   AX.AIRider = AIRider;
+  // an AI rider on one of your lines gets the bike as you ride it on "Off": a few degrees more lean, a touch more grip at the edge
+  AX.AI_STYLE_ASSIST = Object.assign({}, AX.ASSISTS.ai, { id: 'ai', leanX: 5, gripL: 1.05, trailX: 1.3 });
   if (typeof module !== 'undefined' && module.exports) module.exports = AX;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
