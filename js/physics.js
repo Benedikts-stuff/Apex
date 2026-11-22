@@ -19,6 +19,7 @@
   const SLIDE_LEAN = 2.0;               // lean that goes with a slide on the brakes: this many times its angle, at least
   const SLIDE_LEAN_RATE = 40;           // ... plus this many degrees per second while the steering key is held into the slide
   const SLIDE_LEAN_MAX = [58, 38];      // ... up to this many degrees at 54 km/h and below / at 150 km/h and up (never past what the tyres carry)
+  const MARK_COAST = 0.17;             // off the throttle and the brakes the rear leaves a line only past this slide angle [rad] (on them: 0.07)
   const SLIDE_UP_THR = 0.2;             // how far a throttle slide stands the bike up (keys, no traction control; otherwise, and for the AI: 0.42)
   const THR_LEAN = 1.2;                 // deep in a corner full throttle pushes the rear out this much further (keys, no traction control)
   const THR_SPARE = [0.35, 0.7];       // share of the grip the engine can turn into drive in this gear: below the first little slide, above the second the full slide
@@ -464,9 +465,13 @@
       if (!as.leanLimit && vf > 8 && Math.abs(Math.tan(this.lean)) * G > GrL * (this.slideHold ? 1.45 : kbPro ? 1.3 : 1.18) * (1 + (cX - 1) * 0.6) && sa > (this.slideHold ? 0.4 : kbPro ? (as.tc > 0 ? 0.28 : 0.45) : 0.2) * cX) return this.crash('lowside');   // keys without TC: a throttle slide goes down by the time it is held (below)
 
       // ---- marks, squeal: only real wheelspin, a sliding rear or a locked tyre leave rubber
-      const brakeSkid = aBrk > 0.4 ? clamp((sa - 0.05) * 6, 0, 1) : 0;
+      const braked = aBrkF > 0.4 || this.rearBrake > 0.1;      // the brakes, not engine braking on its own (that leaves a line only once it locks the rear: rearLock)
+      const brakeSkid = braked ? clamp((sa - 0.05) * 6, 0, 1) : 0;
       f.rearSkid = rearUp ? 0 : clamp(Math.max(this.spin, brakeSkid, this.rearLock, sa * 4.5 - 0.2), 0, 1) * (vf > 3 ? 1 : this.spin);
-      const markT = rearUp ? 0 : clamp(Math.max(this.spin * 1.3, (sa - 0.07) * 7, this.rearLock * 1.3, brakeSkid), 0, 1);
+      // Black lines from the rear tyre: when it spins, locks or is braked sideways, and when it slides. Rolling through a corner off the
+      // throttle the rear already runs a few degrees out of line without working hard - that leaves no line; only a real slide does.
+      const loaded = this.throttle > 0.25 || braked || this.rearLock > 0.05;
+      const markT = rearUp ? 0 : clamp(Math.max(this.spin * 1.3, (sa - (loaded ? 0.07 : MARK_COAST)) * 7, this.rearLock * 1.3, brakeSkid), 0, 1);
       this.mark = damp(this.mark, markT, markT > this.mark ? 30 : 8, dt);
       if (frontUp) f.frontSkid = 0;
       f.squeal = clamp(Math.max(f.rearSkid * 0.8, f.frontSkid, (this.util - 0.97) * 3, this.overWarn > 0.05 ? 0.5 + 0.5 * this.overWarn : 0), 0, 1) *      // the tyre howls louder the closer a held throttle slide gets to the lowside
