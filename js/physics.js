@@ -52,6 +52,7 @@
   const RISK_GRACE = 0.7;               // after a save nothing else throws you off for this long - letting go of the throttle is the rescue, not a highside
   const FR_PUSH = 0.35, FR_SLIP = 0.2, FR_DOWN = 0.8;    // front: pushing this hard (0-1) this long, it slips (twitch); this long and it folds
   const HS = [15 * DEG, 30 * DEG];       // throttle snapped shut leaned over in a slide this big (no slip under way): a jolt / a highside
+  const ABS_HZ = 12;                    // ABS: how often a second it lets the brake go and grabs again
   const TC_FLOOR = 0.3;                  // traction control never cuts the drive below this share of the rear's grip
   const ABS_LIFT = 0.12;                // ABS: the rear may come up this far [rad] under full braking (rear-lift mitigation), unless the level holds it lower
   const SAVE_LEAN = 4 * DEG;            // front slip: how far the bike drops in while the rider holds it up on knee and elbow
@@ -142,7 +143,7 @@
     }
     _clearFx() {
       const f = this.fx;
-      f.rearSkid = 0; f.frontSkid = 0; f.squeal = 0; f.slip = 0; f.landing = 0; f.scrape = 0; f.shift = 0;
+      f.rearSkid = 0; f.frontSkid = 0; f.squeal = 0; f.slip = 0; f.absF = -1; f.absR = -1; f.landing = 0; f.scrape = 0; f.shift = 0;
       f.backfire = 0; f.kerb = 0; f.wallHit = 0; f.crashStart = false; f.respawn = false;
     }
 
@@ -356,7 +357,8 @@
         // (only a slide the drive is making: one from the brakes, or the bike just running wide, it leaves alone)
         if (as.tcSa && sa0 > as.tcSa && this.util > 1) { const k = Math.max(0.2, 1 - (sa0 - as.tcSa) * 8); aDem *= k; aDemP *= k; tcCut = Math.max(tcCut, 1 - k); }
       }
-      this.tcAct = approach(this.tcAct || 0, clamp(tcCut * 2.5, 0, 1), 20, 4, dt);      // for the dash, the light and the stutter
+      this.tcAct = approach(this.tcAct || 0, clamp(tcCut * 2.5, 0, 1), 20, 4, dt);      // for the dash and the light
+      this.tcCut = approach(this.tcCut || 0, clamp(tcCut, 0, 1), 40, 15, dt);          // the share of the drive it takes: as many sparks are left out (audio.js)
       const rearUp = this.pitch < -0.02 || this.airR;
       // with the front in the air the whole bike sits on the rear tyre: more drive grip before it spins
       const KxR = Kx * (1 + 0.3 * frontLight);
@@ -384,7 +386,7 @@
         if (aBrkF > lim) { heldDown = sitBack * clamp((aBrkF - lim) / (0.03 * spec.brake), 0, 1); aBrkF = lerp(aBrkF, Math.max(0, lim), sitBack); }
         aBrkLight = Math.max(aBrkF, lerp(aBrkF, aBrkLight, heldDown));   // the rear would lift here
       }
-      let absOn = 0;
+      let absOn = 0, absR = 0;
       if (as.abs) {
         const cq = Math.cos(q), sq = Math.sin(q);
         const bf = (spec.wheelbase - cgB) * cq - spec.cgH * sq, hf = spec.cgH * cq + (spec.wheelbase - cgB) * sq;
@@ -405,8 +407,13 @@
       const rearLoad = clamp(1 - cgB / spec.wheelbase - decel0 * spec.cgH / (G * spec.wheelbase), 0.08, 1);
       const capRear = rearUp ? 0 : Gr * 1.9 * rearLoad * Math.sqrt(Math.max(0.05, 1 - latFrac * latFrac));
       let rearDem = rearUp ? 0 : this.rearBrake * G * 0.6 * bi.rear + engBrake;
-      if (as.rearAbs && rearDem > capRear) { if (this.rearBrake > 0.3 && !rearUp) absOn = 1; rearDem = capRear; }
-      this.absAct = approach(this.absAct || 0, absOn, 20, 4, dt);
+      if (as.rearAbs && rearDem > capRear) { if (this.rearBrake > 0.3 && !rearUp) absR = 1; rearDem = capRear; }
+      this.absAct = approach(this.absAct || 0, Math.max(absOn, absR), 20, 4, dt);
+      // ABS works in pulses: it lets the brake go and grabs again ABS_HZ times a second. The tyre bites in the grab and leaves a short dash
+      // of rubber, not a line (game.js); the light on the dash flickers with it. -1: that wheel's ABS is not working.
+      if (absOn || absR) this.absPh = ((this.absPh || 0) + ABS_HZ * dt) % 1; else this.absPh = 0;
+      const grab = this.absPh < 0.55 ? 1 : 0; this.absPulse = absOn || absR ? grab : 0;
+      f.absF = absOn && vf > 4 ? grab : -1; f.absR = absR && vf > 4 ? grab : -1;
       const lockT = capRear > 0 ? clamp((rearDem - capRear) / (Gr * 0.25), 0, 1) : 0;
       this.rearLock = damp(this.rearLock, lockT, lockT > this.rearLock ? 20 : 7, dt);
       const aRear = rearDem > capRear ? capRear * 0.82 : rearDem;

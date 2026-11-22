@@ -311,8 +311,11 @@
       const lo = -Math.sin(b.lean) * 0.11 * sc;   // contact patch moves onto the tyre's shoulder with lean
       // the harder the tyre is pressed down (drive, braking, the corner, a dip), the wider and blacker the line it leaves
       const ldR = AX.clamp((b.loadR || 1) - 1, -0.5, 1), ldF = AX.clamp((b.loadF || 1) - 1, -0.5, 1);
-      G.skid.mark(i * 2, b.x - cx * hx - sz * lo, b.z - sz * hx + cx * lo, 0.075 * sc * (0.8 + b.mark * 0.45) * (1 + 0.3 * ldR), b.crashed || offroad || b.mark < 0.08 ? 0 : Math.min(1, (0.35 + 0.6 * b.mark) * (0.85 + 0.3 * ldR)), (b.y || 0) + 0.031);
-      G.skid.mark(i * 2 + 1, b.x + cx * hx - sz * lo, b.z + sz * hx + cx * lo, 0.06 * sc * (1 + 0.3 * ldF), b.crashed || offroad ? 0 : Math.min(1, f.frontSkid * 0.55 * (0.85 + 0.3 * ldF)), (b.y || 0) + 0.031);
+      // ABS at work: the wheel bites and lets go in turn - a dashed line, lighter than a locked one (f.absF / f.absR: 1 bite, 0 let go, -1 not working)
+      const aR = b.crashed || offroad ? 0 : f.absR >= 0 ? f.absR * 0.45 * (0.85 + 0.3 * ldR) : b.mark < 0.08 ? 0 : Math.min(1, (0.35 + 0.6 * b.mark) * (0.85 + 0.3 * ldR));
+      const aF = b.crashed || offroad ? 0 : f.absF >= 0 ? f.absF * 0.4 * (0.85 + 0.3 * ldF) : Math.min(1, f.frontSkid * 0.55 * (0.85 + 0.3 * ldF));
+      G.skid.mark(i * 2, b.x - cx * hx - sz * lo, b.z - sz * hx + cx * lo, 0.075 * sc * (0.8 + b.mark * 0.45) * (1 + 0.3 * ldR), aR, (b.y || 0) + 0.031);
+      G.skid.mark(i * 2 + 1, b.x + cx * hx - sz * lo, b.z + sz * hx + cx * lo, 0.06 * sc * (1 + 0.3 * ldF), aF, (b.y || 0) + 0.031);
       if (me) {
         if (f.shift) sound.shift(f.shift > 0);
         if (f.landing > 0.15) sound.land(f.landing);
@@ -404,7 +407,7 @@
     v.susG.add(g); v.dash = g; v.dashCtx = c.getContext('2d'); v.dashCtx.setTransform(4, 0, 0, 4, 0, 0); v.dashTex = tx; v.dashT = 0;
   }
   function drawDash(v, p, dt) {
-    if (!v.dash) return; v.dashT -= dt; if (v.dashT > 0) return; v.dashT = 1 / 20;
+    if (!v.dash) return; v.dashT -= dt; if (v.dashT > 0) return; v.dashT = 1 / 30;      // (often enough for the ABS light to flicker with its pulses)
     const g = v.dashCtx, W = 256, H = 128, n = clamp((p.rpm - p.spec.idle) / (p.spec.redline - p.spec.idle), 0, 1);
     g.fillStyle = '#05070a'; g.fillRect(0, 0, W, H);
     for (let k = 0; k < 20; k++) { const on = k / 20 < n; g.fillStyle = on ? (k > 16 ? '#ff3b30' : k > 12 ? '#ffb000' : '#4cd964') : '#1a1d22'; g.fillRect(10 + k * 11.8, 10, 9, 18); }
@@ -416,7 +419,7 @@
     const e = p.assist && p.assist.elec;
     if (e) {
       g.font = '700 13px "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'left';
-      const row = [['TC', e.tc ? String(e.tc) : '-', p.tcAct], ['ABS', e.abs === 0 ? '-' : absAbbr(e.abs), p.absAct], ['WC', e.wc ? String(e.wc) : '-', p.wcAct], ['EB', String(e.eb), 0]];
+      const row = [['TC', e.tc ? String(e.tc) : '-', p.tcAct], ['ABS', e.abs === 0 ? '-' : absAbbr(e.abs), p.absAct > 0.3 && p.absPulse ? 1 : 0], ['WC', e.wc ? String(e.wc) : '-', p.wcAct], ['EB', String(e.eb), 0]];
       for (let k = 0; k < 4; k++) { const [n, v, a] = row[k], x = 12 + k * 60, on = a > 0.3 && !p.crashed, fl = G.elecFlash && ['tc', 'abs', 'wc', 'eb'][k] === G.elecFlash.k && (G.time * 6 | 0) % 2;
         g.fillStyle = on ? '#ffb000' : fl ? '#3aa0ff' : '#14181d'; g.fillRect(x, 34, 54, 18);
         g.fillStyle = on ? '#05070a' : v === '-' ? '#59616b' : '#d6dbe0'; g.fillText(n + ' ' + v, x + 5, 48); }
@@ -531,7 +534,7 @@
   function updateElecHud(p, dt) {
     const box = $('hElec'); if (!box || !p.assist || !p.assist.elec) return; const e = p.assist.elec, fl = G.elecFlash;
     if (fl) { fl.t -= dt; if (fl.t <= 0) G.elecFlash = null; }
-    const act = { tc: p.tcAct || 0, abs: p.absAct || 0, wc: p.wcAct || 0, eb: 0 };
+    const act = { tc: p.tcAct || 0, abs: p.absAct > 0.3 && p.absPulse ? 1 : 0, wc: p.wcAct || 0, eb: 0 };      // (ABS: flickers with its pulses)
     for (const el of box.children) {
       const k = el.dataset.k, v = e[k], txt = (k === 'abs' ? 'ABS ' : k === 'eb' ? 'EB ' : k.toUpperCase() + ' ') + (k === 'abs' ? (v === 0 ? '–' : absAbbr(v)) : v === 0 ? '–' : v);
       if (el.textContent !== txt) el.textContent = txt;
@@ -891,7 +894,8 @@
     for (let i = 1; i < G.bikes.length; i++) { const b = G.bikes[i], dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz); if (d < 90) others.push({ rpm: b.rpm, thr: b.crashed ? 0 : b.throttle, cut: b.limiter || b.shiftT > 0, spec: b.spec, dist: d, pan: clamp((dx * rx + dz * rz) / 30, -0.85, 0.85), doppler: 1 + clamp(((p.vx - b.vx) * dx + (p.vz - b.vz) * dz) / (d + 0.5) / 343, -0.12, 0.12) }); }
     others.sort((a, b) => a.dist - b.dist); others.length = Math.min(others.length, 3);
     const f = p.fx, t = G.track; const nearPit = p.idx > t.pitFrom || p.idx < t.pitTo ? 1 : 0.25;
-    sound.update(dt, { player: { rpm: p.rpm, thr: p.crashed ? 0 : p.throttle, cut: p.limiter || (p.shiftT > 0 && p.shiftDir > 0) || (!p.crashed && (p.tcAct || 0) > 0.35 && (G.time * 22 | 0) % 3 === 0), pop: G.pop || 0, spec: p.spec, vol: 0.8 }, others, speed: p.speed, vmax: p.spec.dragTop,
+    // traction control in the sound: a light cut only takes the load off the engine (ignition retard), a hard one leaves single sparks out (tc)
+    sound.update(dt, { player: { rpm: p.rpm, thr: p.crashed ? 0 : p.throttle * (1 - 0.4 * (p.tcCut || 0)), cut: p.limiter || (p.shiftT > 0 && p.shiftDir > 0), tc: p.crashed ? 0 : clamp((p.tcCut || 0) - 0.25, 0, 0.55), pop: G.pop || 0, spec: p.spec, vol: 0.8 }, others, speed: p.speed, vmax: p.spec.dragTop,
       squeal: p.crashed ? 0 : f.squeal, skid: p.crashed ? 0 : Math.max(f.rearSkid, f.frontSkid), kerb: p.crashed ? 0 : f.kerb, surf: p.surf, scrape: f.scrape ? clamp(p.speed / 15, 0.2, 1) : clamp((G.kneeOn || 0) * 0.35, 0, 0.35), crowd: t.open ? passCrowd(p) : nearPit, ...(t.open ? passEnv(p) : {}) });
     G.pop = 0;
   }

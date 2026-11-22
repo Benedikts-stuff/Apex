@@ -11,6 +11,7 @@
 
   /* This function is stringified into the worklet, so it must stay self-contained. */
   function makeEngineSynthClass() {
+    const TC_SKIP = 1;         // traction control leaves out, at random, the share of sparks it is given (game.js: what it cuts past a light cut): a rough, crackling engine, not a limiter's rhythm
     class Voice {
       constructor(sr) {
         this.sr = sr; this.ph = 0; this.rpm = 1500; this.rpmT = 1500; this.thr = 0; this.thrT = 0; this.vol = 0; this.volT = 0; this.pan = 0; this.panT = 0;
@@ -35,6 +36,7 @@
             let a = 1 + (this.rnd() - 0.5) * 2 * this.rough;
             if (overrun && this.rnd() < 0.3) a *= 0.3;                    // lean misfires off the throttle
             if (this.cut > 0.5 && ((this.cycle + k) & 1)) a = 0;            // limiter / quick-shifter ignition cut
+            else if (this.tc > 0 && this.rnd() < this.tc * TC_SKIP) a = 0;  // traction control: single sparks left out, the more the harder it works
             amp[k] = a;
           }
           if (overrun && this.sinceOff < 1.1 && this.rnd() < 0.05 + rn * 0.09) this.popE = 0.35 + this.rnd() * 0.45;   // burble
@@ -114,7 +116,7 @@
         let im = 1 - (this.rpm - this.idle) / (this.idle * 0.7); im = this.thr > 0.1 || im < 0 ? 0 : im > 1 ? 1 : im;
         this.wv = this.wv * 0.75 + (this.rnd() - 0.5) * 0.06 * this.lump * im;                                    // idle hunts a little
         let A = 0;
-        if (this.cut > 0.5 && (this.cycle & 1) === 0) this.unburnt = Math.min(2, this.unburnt + 0.4 + fill);      // limiter / quick-shifter kills the spark
+        if ((this.cut > 0.5 && (this.cycle & 1) === 0) || (this.tc > 0 && this.rnd() < this.tc * TC_SKIP)) this.unburnt = Math.min(2, this.unburnt + 0.4 + fill);      // limiter / quick-shifter kills the spark; traction control leaves single ones out
         else if (fill >= 0.12 || this.rnd() * 0.035 < fill - 0.085) {
           A = (0.3 + 0.7 * Math.pow(fill, 0.8)) * (1 + (this.rnd() - 0.5) * 2 * this.rough * (1.5 - fill));
           if (im > 0.5 && this.rnd() < 0.07 * this.lump) A *= 0.55;                                               // the odd weak beat at idle
@@ -265,7 +267,7 @@
         if (k === 0) { let im = 1 - (this.rpm - this.idle) / (this.idle * 0.7); im = this.thr > 0.1 || im < 0 ? 0 : im > 1 ? 1 : im; this.im = im; this.wv = this.wv * 0.75 + (this.rnd() - 0.5) * 0.06 * this.lump * im; }
         if (this.lope > 0) { this.wl = this.lope * this.im * Math.sin(6.2832 * this.lph); }
         let A = 0; const lim = this.rpmT >= this.redline * 0.985;
-        if (this.cut > 0.5 && (!lim || ((this.cycle + k) & 1) === 0)) this.unburnt = Math.min(2, this.unburnt + (0.4 + fill) * this.sq);
+        if ((this.cut > 0.5 && (!lim || ((this.cycle + k) & 1) === 0)) || (this.tc > 0 && this.rnd() < this.tc * TC_SKIP)) this.unburnt = Math.min(2, this.unburnt + (0.4 + fill) * this.sq);
         else if (fill >= 0.12 || this.rnd() * 0.035 < fill - 0.085) {
           A = (0.3 + 0.7 * Math.pow(fill, 0.8)) * (1 + (this.rnd() - 0.5) * 2 * this.rough * (1.5 - fill)) * (this.cgLoad ? 1 - (1 - this.cg[k]) * Math.min(1, fill * 1.3) * this.rw : this.cg[k]);
           if (this.lope > 0) A *= 1 + 4 * this.wl;
@@ -287,7 +289,7 @@
         this.m1[k] = Math.exp(-idec / sr); this.m2[k] = Math.exp(-(idec + irise) / sr);
         this.te[k] = te; if (te >= 0) this.fireUp(k, te, idec, irise);   // a later start (scatter, longer header) is picked up in sample()
         if (A0 === 0 && this.unburnt > 0.3 && this.popT < 0 && this.popE < 0.05) {
-          const hot = Math.exp(-this.sinceOff / 0.7), b = (rn - 0.2) / 0.22, band = (b < 0 ? 0 : b > 1 ? 1 : b) * this.pops * this.sq * (this.cut > 0.5 ? (this.rpmT >= this.redline * 0.985 ? this.limPop : this.cutPop) : 1), r = this.rnd();
+          const hot = Math.exp(-this.sinceOff / 0.7), b = (rn - 0.2) / 0.22, band = (b < 0 ? 0 : b > 1 ? 1 : b) * this.pops * this.sq * (this.cut > 0.5 || this.tc > 0.2 ? (this.rpmT >= this.redline * 0.985 ? this.limPop : this.cutPop) : 1), r = this.rnd();
           if (r < (0.012 + 0.07 * hot) * band * this.bigP) { this.popA = (0.7 + this.rnd() * 0.7) * this.popBig; this.popT = this.rnd() * 0.004; this.unburnt = 0; }
           else if (r < ((0.012 + 0.07 * hot) * this.bigP + (0.088 + 0.15 * hot) * this.smallP) * band) { this.popA = 0.1 + this.rnd() * 0.28; this.popT = this.rnd() * 0.004; this.unburnt *= 0.3; }
         }
@@ -392,7 +394,7 @@
           this.v[m.i].config(m);
         }
         else if (m.t === 'set') {
-          for (let i = 0; i < this.v.length && i < m.v.length; i++) { const s = m.v[i], v = this.v[i]; v.rpmT = s[0]; v.thrT = s[1]; v.volT = s[2]; v.panT = s[3]; v.cut = s[4]; if (s[5] > 0) v.pop = s[5]; }
+          for (let i = 0; i < this.v.length && i < m.v.length; i++) { const s = m.v[i], v = this.v[i]; v.rpmT = s[0]; v.thrT = s[1]; v.volT = s[2]; v.panT = s[3]; v.cut = s[4]; if (s[5] > 0) v.pop = s[5]; v.tc = s[6] || 0; }
         }
       }
       render(L, R, n) {
@@ -472,7 +474,7 @@
     update(dt, s) {
       if (!this.ctx || !this.ready) return; const t = this.ctx.currentTime, set = (p, v, k) => p.setTargetAtTime(v, t, k || 0.05);
       const v = [];
-      if (s.player) { this.configVoice(0, s.player.spec); v.push([s.player.rpm, s.player.thr, s.player.vol == null ? 0.8 : s.player.vol, 0, s.player.cut ? 1 : 0, s.player.pop || 0]); } else v.push([1500, 0, 0, 0, 0, 0]);
+      if (s.player) { this.configVoice(0, s.player.spec); v.push([s.player.rpm, s.player.thr, s.player.vol == null ? 0.8 : s.player.vol, 0, s.player.cut ? 1 : 0, s.player.pop || 0, s.player.tc || 0]); } else v.push([1500, 0, 0, 0, 0, 0]);
       for (let k = 0; k < 3; k++) {
         const o = s.others && s.others[k];
         if (o) { this.configVoice(k + 1, o.spec); const vol = 0.62 / (1 + (o.dist / 11) * (o.dist / 11)); v.push([o.rpm * (o.doppler || 1), o.thr, vol, o.pan || 0, o.cut ? 1 : 0, 0]); }
