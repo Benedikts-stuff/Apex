@@ -385,8 +385,10 @@
       // ABS at work: the wheel bites and lets go in turn - a dashed line, lighter than a locked one (f.absF / f.absR: 1 bite, 0 let go, -1 not working)
       const aR = b.crashed || offroad ? 0 : f.absR >= 0 ? f.absR * 0.45 * (0.85 + 0.3 * ldR) : b.mark < 0.08 ? 0 : Math.min(1, (0.35 + 0.6 * b.mark) * (0.85 + 0.3 * ldR));
       const aF = b.crashed || offroad ? 0 : f.absF >= 0 ? f.absF * 0.4 * (0.85 + 0.3 * ldF) : Math.min(1, f.frontSkid * 0.55 * (0.85 + 0.3 * ldF));
-      G.skid.mark(i * 2, b.x - cx * hx - sz * lo, b.z - sz * hx + cx * lo, 0.075 * sc * (0.8 + b.mark * 0.45) * (1 + 0.3 * ldR), aR, (b.y || 0) + 0.031);
-      G.skid.mark(i * 2 + 1, b.x + cx * hx - sz * lo, b.z + sz * hx + cx * lo, 0.06 * sc * (1 + 0.3 * ldF), aF, (b.y || 0) + 0.031);
+      const mY = (x, z) => (b.track.roadY ? b.track.roadY(x, z, b.idx) : b.y || 0) + 0.031;      // on the road surface right there, not at the centre line's height
+      const mRx = b.x - cx * hx - sz * lo, mRz = b.z - sz * hx + cx * lo, mFx = b.x + cx * hx - sz * lo, mFz = b.z + sz * hx + cx * lo;
+      G.skid.mark(i * 2, mRx, mRz, 0.075 * sc * (0.8 + b.mark * 0.45) * (1 + 0.3 * ldR), aR, mY(mRx, mRz));
+      G.skid.mark(i * 2 + 1, mFx, mFz, 0.06 * sc * (1 + 0.3 * ldF), aF, mY(mFx, mFz));
       // on dirt every wheel on the ground leaves its line - deeper and wider when it spins, slides or lands - and lines on lines become ruts (js/passstyle.js, dirtWear)
       if (b.surf === SURF.DIRT && G.world.dirtFx && !b.crashed) {
         const dg = AX.clamp(Math.max(b.mark || 0, f.rearSkid || 0), 0, 1), ln = AX.clamp(f.landing || 0, 0, 1);
@@ -1347,10 +1349,10 @@
       const rig = G.vis[i].rider, near = b === p || distToPlayer(b) < 70;
       for (let s = 0; s < 2; s++) {
         const kd = near && !b.crashed && rig.kneeDown[s], ed = near && !b.crashed && rig.elbowDown[s];
-        if (kd) { rig.parts.legs[s].kn.getWorldPosition(_kv); G.skid.mark(5000 + i * 4 + s, _kv.x, _kv.z, 0.022, 0.5, (b.y || 0) + 0.033); } else G.skid.mark(5000 + i * 4 + s, 0, 0, 0, 0);
-        if (ed) { rig.parts.arms[s].el.getWorldPosition(_kv); G.skid.mark(5002 + i * 4 + s, _kv.x, _kv.z, 0.02, 0.45, (b.y || 0) + 0.033); } else G.skid.mark(5002 + i * 4 + s, 0, 0, 0, 0);
+        if (kd) { rig.parts.legs[s].kn.getWorldPosition(_kv); G.skid.mark(5000 + i * 4 + s, _kv.x, _kv.z, 0.022, 0.5, (b.track.roadY ? b.track.roadY(_kv.x, _kv.z, b.idx) : b.y || 0) + 0.033); } else G.skid.mark(5000 + i * 4 + s, 0, 0, 0, 0);
+        if (ed) { rig.parts.arms[s].el.getWorldPosition(_kv); G.skid.mark(5002 + i * 4 + s, _kv.x, _kv.z, 0.02, 0.45, (b.track.roadY ? b.track.roadY(_kv.x, _kv.z, b.idx) : b.y || 0) + 0.033); } else G.skid.mark(5002 + i * 4 + s, 0, 0, 0, 0);
         const fd = near && !b.crashed && rig.footDown[s];
-        if (fd) { rig.parts.legs[s].foot.getWorldPosition(_kv); G.skid.mark(6000 + i * 2 + s, _kv.x, _kv.z, 0.03, 0.5, (b.y || 0) + 0.033); } else G.skid.mark(6000 + i * 2 + s, 0, 0, 0, 0);
+        if (fd) { rig.parts.legs[s].foot.getWorldPosition(_kv); G.skid.mark(6000 + i * 2 + s, _kv.x, _kv.z, 0.03, 0.5, (b.track.roadY ? b.track.roadY(_kv.x, _kv.z, b.idx) : b.y || 0) + 0.033); } else G.skid.mark(6000 + i * 2 + s, 0, 0, 0, 0);
         if (b === p) { G.kneeOn = (G.kneeOn || 0) * 0.9 + (kd ? 0.1 : 0) + (ed ? 0.1 : 0) + (fd ? 0.08 : 0); }
       }
     }

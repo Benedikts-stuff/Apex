@@ -229,7 +229,13 @@ ${DIRT_COL}` : `
       // clods and grit fade out with distance before they can shimmer)
       if (dirt) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
-          float hh = dHgt(vR, dFine) * dAmt; vec2 dHd = vec2(dFdx(hh), dFdy(hh));
+          // the slope of the surface from samples either side (in road metres), then carried to the screen: smooth across the
+          // wear map's texels (the slope of the filtered map itself, taken per pixel block, showed every texel as a step)
+          const float E = 0.03;
+          float h0 = dHgt(vR, dFine);
+          vec2 g = vec2(dHgt(vR + vec2(E, 0.0), dFine) - dHgt(vR - vec2(E, 0.0), dFine), dHgt(vR + vec2(0.0, E), dFine) - dHgt(vR - vec2(0.0, E), dFine)) / (2.0 * E);
+          vec2 rx = dFdx(vR), ry = dFdy(vR);
+          vec2 dHd = dAmt * vec2(dot(g, rx), dot(g, ry)) + h0 * vec2(dFdx(dAmt), dFdy(dAmt));
           vec3 sp = -vViewPosition, sx = dFdx(sp), sy = dFdy(sp), r1 = cross(sy, normal), r2 = cross(normal, sx);
           float det = dot(sx, r1) * (float(gl_FrontFacing) * 2.0 - 1.0);
           normal = normalize(abs(det) * normal - sign(det) * (dHd.x * r1 + dHd.y * r2));
@@ -434,7 +440,7 @@ ${DIRT_COL}` : `
   function dirtWear(tr, Wd) {
     const S = new Float32Array(tr.n); for (let i = 1; i < tr.n; i++) S[i] = S[i - 1] + Math.hypot(tr.px[i] - tr.px[i - 1], tr.pz[i] - tr.pz[i - 1]);
     const ix = (m) => Math.max(0, Math.min(tr.n - 1, Math.round(m / tr.ds)));
-    const D = [S[ix(tr.def.dirt[0])], S[ix(tr.def.dirt[1])]], TW = 2048, TH = 256, du = (D[1] - D[0]) / TW, dv = Wd / TH;      // along the ribbon's own distance (aRd.y)
+    const D = [S[ix(tr.def.dirt[0])], S[ix(tr.def.dirt[1])]], TW = 4096, TH = 512, du = (D[1] - D[0]) / TW, dv = Wd / TH;      // 2 cm a texel      // along the ribbon's own distance (aRd.y)
     let w = WEAR[tr.id];
     if (!w) {
       const data = new Uint8Array(TW * TH);
@@ -660,7 +666,7 @@ ${DIRT_COL}` : `
     {
       const S = 1500, st = 20, n = Math.round(S * 2 / st), g = new THREE.PlaneGeometry(S * 2, S * 2, n, n); g.rotateX(-Math.PI / 2); g.translate(cx, 0, cz);
       const p = g.attributes.position, rd = new Float32Array(p.count).fill(99);
-      for (let k = 0; k < p.count; k++) { const x = p.getX(k), z = p.getZ(k), inside = x > gx0 + 4 && x < gx1 - 4 && z > gz0 + 4 && z < gz1 - 4; p.setY(k, natAt(x, z) - (inside ? 8 : 0)); }
+      for (let k = 0; k < p.count; k++) { const x = p.getX(k), z = p.getZ(k), inside = x > gx0 + 4 && x < gx1 - 4 && z > gz0 + 4 && z < gz1 - 4; let y = natAt(x, z); if (inside) { y -= 8; for (const [ox, oz] of [[0, 0], [10, 0], [-10, 0], [0, 10], [0, -10]]) y = Math.min(y, surf(x + ox, z + oz).y - 3); } p.setY(k, y); }
       g.setAttribute('aRoad', new THREE.BufferAttribute(rd, 1)); g.setAttribute('aGrav', new THREE.BufferAttribute(new Float32Array(p.count).fill(-9), 1)); g.computeVertexNormals();
       const m = new THREE.Mesh(g, tm); m.receiveShadow = true; m.name = 'psCoarse'; sc.add(m);
     }
@@ -1228,10 +1234,10 @@ ${DIRT_COL}` : `
         // b: bike, (rx, rz): its rear contact point, y: road height there. Called once per physics step
         ride(b, rx, rz, y) {
           const d = zs[clamp(b.idx | 0, 0, N - 1)]; if (d < 1 || b.speed < 6 || b.crashed) return;
-          if (Math.random() > clamp(d / 14, 0.15, 1) * clamp(b.speed / 32, 0.25, 1) * 0.42) return;
+          if (Math.random() > clamp(d / 14, 0.15, 1) * clamp(b.speed / 32, 0.25, 1) * (LOOP ? 0.14 : 0.42)) return;
           const k = wc; wc = (wc + 1) % NW; const o = k * 12, c = Math.cos(b.yaw), sn = Math.sin(b.yaw), side = (Math.random() - 0.5) * 2, sp = 1.6 + b.speed * 0.07;
           W8[o] = rx - sn * side * 0.45; W8[o + 1] = y + 0.06; W8[o + 2] = rz + c * side * 0.45;
-          W8[o + 3] = c * b.speed * 0.2 - sn * side * sp; W8[o + 4] = 1.1 + Math.random() * 2.4; W8[o + 5] = sn * b.speed * 0.2 + c * side * sp;
+          W8[o + 3] = c * b.speed * 0.2 - sn * side * sp; W8[o + 4] = LOOP ? 0.7 + Math.random() * 1.3 : 1.1 + Math.random() * 2.4; W8[o + 5] = sn * b.speed * 0.2 + c * side * sp;
           W8[o + 6] = W8[o + 7] = 2.0 + Math.random() * 1.4; W8[o + 8] = Math.random() * 6.283; W8[o + 9] = (Math.random() - 0.5) * 22; W8[o + 10] = y + 0.04; W8[o + 11] = Math.random() * 6.283;
           wm.setColorAt(k, wcol.copy(both[Math.floor(Math.random() * both.length)]).lerp(P.trunk, 0.15));
           wm.instanceColor.needsUpdate = true;
