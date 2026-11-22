@@ -41,6 +41,15 @@
     const st = []; for (let j = 0; j * 4 < n; j += 3) for (let f = 0; f < 8; f++) st.push(Math.round(t.st[j * 15 + f] * 1000) / 1000);
     return { n, snap: t.snap, ch, ev: t.ev.filter((e) => e.type === 'respawn' || e.type === 'elec'), st, stEvery: 12, level: t.level, elec0: t.elec0, flying: t.flying ? 1 : 0, push: t.push || 0 };      // flying / push: how a lap on a circuit began
   };
+  /* steps [a, b) of a live tape, packed: one lap of a circuit session for the server (api/_verify.js verifyLap). a is a checkpoint
+     (a multiple of 12), so the positions to check against line up with the piece's own steps */
+  AX.packTapeRange = function (t, a, b) {
+    const n = b - a, ch = [[], [], [], [], [], [], []];
+    for (let k = 0; k < 7; k++) { let last = NaN; for (let i = a; i < b; i++) { const v = k < 6 ? t.inp[i * 6 + k] : t.fl[i]; if (v !== last) { ch[k].push(i - a, v); last = v; } } }
+    const st = []; for (let s = a; s < b; s += 12) for (let f = 0; f < 8; f++) st.push(Math.round(t.st[(s / 4) * 15 + f] * 1000) / 1000);
+    const ev = t.ev.filter((e) => (e.type === 'respawn' || e.type === 'elec') && e.n >= a && e.n < b).map((e) => Object.assign({}, e, { n: e.n - a }));
+    return { n, snap: a === 0 ? t.snap : null, ch, ev, st, stEvery: 12, level: t.level, elec0: t.elec0, flying: t.flying ? 1 : 0, push: t.push || 0, from: a };
+  };
   AX.unpackTape = function (p) {
     const n = p.n, inp = new Array(n * 6), fl = new Array(n);
     for (let k = 0; k < 7; k++) { const c = p.ch[k]; let j = 0, v = 0; for (let i = 0; i < n; i++) { while (j < c.length && c[j] <= i) { v = c[j + 1]; j += 2; } if (k < 6) inp[i * 6 + k] = v; else fl[i] = v; } }

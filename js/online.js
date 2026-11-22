@@ -31,8 +31,19 @@
       return O.me;
     },
     // a finished time trial: the server rides its tape again and keeps your best per track and bike
-    // on a circuit: lap = which lap of the tape the time is (the server rides the tape up to the end of that lap)
-    submit(track, bike, time, tape, lap) { const pk = AX.packTape(tape); if (lap) pk.lap = lap; return O.api('run', { player: { id: O.me.id, secret: O.me.secret }, track, bike, time, tape: pk }); },
+    // a tape goes compressed where the browser can (gzip, base64): about a tenth of the size
+    async withTape(body, tape) {
+      if (typeof CompressionStream === 'undefined') return Object.assign(body, { tape });
+      try {
+        const st = new Blob([JSON.stringify(tape)]).stream().pipeThrough(new CompressionStream('gzip')), u8 = new Uint8Array(await new Response(st).arrayBuffer());
+        let bin = ''; for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+        return Object.assign(body, { tz: btoa(bin) });
+      } catch (e) { return Object.assign(body, { tape }); }
+    },
+    // the pass: a whole run
+    submit(track, bike, time, tape) { const pk = AX.packTape(tape); return O.withTape({ player: { id: O.me.id, secret: O.me.secret }, track, bike, time }, pk).then((b) => O.api('run', b)); },
+    // a circuit: one lap of a session, its piece of tape, the chain's last link (null for the first lap), whether it is a best
+    lap(track, bike, time, lap, chain, piece, best) { return O.withTape({ player: { id: O.me.id, secret: O.me.secret }, track, bike, time, lap, chain, best: !!best }, piece).then((b) => O.api('run', b)); },
     board(track, bike) { return O.api('board?track=' + encodeURIComponent(track) + '&bike=' + encodeURIComponent(bike || 'all') + (O.me && O.me.id ? '&player=' + O.me.id : '')); },
     ghost(runId) { return O.api('ghost?run=' + runId); }
   };

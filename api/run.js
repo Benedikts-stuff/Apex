@@ -1,28 +1,53 @@
-/* POST /api/run { player: { id, secret }, track, bike, time, tape } - a finished time trial for the leaderboard.
-   The server rides the tape again (api/_verify.js); the time it gets is the one that counts. Only a player's best per track and bike
-   is kept, with its tape (the ghost); an older best of his is replaced. Answers with the time, whether it is a new best, and the place. */
+/* POST /api/run - a time for the leaderboard. The server rides the tape again (api/_verify.js); the time it gets is the one that counts.
+   The pass: { player: { id, secret }, track, bike, time, tape } - one run, bottom to top.
+   A circuit: { player, track, bike, time, lap, chain, tape, best } - one lap of a session of free laps, each lap in turn (the chain:
+   api/_chain.js). Every lap is checked, so the next can start where the server's bike was; only the ones the browser marks as its best
+   are written down. The answer carries the chain's next link.
+   The tape may come compressed (tz: gzip, base64). Only a player's best per track and bike is kept, with its tape (the ghost). */
 'use strict';
+const zlib = require('zlib');
 const { route, send, db, player, track, httpErr, PHYSICS } = require('./_lib.js');
-const { verify } = require('./_verify.js');
+const { verify, verifyLap } = require('./_verify.js');
+const chain = require('./_chain.js');
+
+const unzip = (tz) => { try { return JSON.parse(zlib.gunzipSync(Buffer.from(String(tz), 'base64'), { maxOutputLength: 32 << 20 }).toString('utf8')); } catch (e) { return null; } };
+const zip = (o) => 'gz:' + zlib.gzipSync(JSON.stringify(o)).toString('base64');
 
 module.exports = route(['POST'], async (req, res, body) => {
   const p = await player(body.player);
   const tr = track(String(body.track || '')), bike = String(body.bike || '');
-  // one run every few seconds is plenty
-  const last = await db('runs?select=created_at&player_id=eq.' + p.id + '&order=created_at.desc&limit=1');
-  if (last && last.length && Date.now() - Date.parse(last[0].created_at) < 4000) throw httpErr(429, 'slow down');
+  const tape = body.tz ? unzip(body.tz) : body.tape;
+  if (!tape || typeof tape !== 'object') throw httpErr(400, 'tape');
+  const claimed = typeof body.time === 'number' ? body.time : null;
+  const recent = async () => { const last = await db('runs?select=created_at&player_id=eq.' + p.id + '&order=created_at.desc&limit=1'); return last && last.length && Date.now() - Date.parse(last[0].created_at) < 4000; };
 
-  const v = verify(tr, bike, body.tape, typeof body.time === 'number' ? body.time : null);
-  if (!v.ok) return send(res, 200, { ok: false, reason: v.reason });
-  const timeMs = Math.round(v.time * 1000), tape = body.tape;
+  let v, keep, out = {};
+  if (tr.t.open) {
+    if (await recent()) throw httpErr(429, 'slow down');      // one run every few seconds is plenty
+    v = verify(tr, bike, tape, claimed);
+    if (!v.ok) return send(res, 200, { ok: false, reason: v.reason });
+    keep = tape;
+  } else {
+    if (!chain.ok) throw httpErr(503, 'chain');
+    const who = { pid: p.id, track: tr.t.id, hash: tr.hash, bike };
+    const from = body.chain ? chain.read(body.chain, who) : null;
+    if (body.chain && !from) return send(res, 200, { ok: false, reason: 'chain' });
+    v = verifyLap(tr, bike, tape, claimed, body.lap, from);
+    if (!v.ok) return send(res, 200, { ok: false, reason: v.reason });
+    out.chain = chain.make(who, v.next); out.at = v.next.at;      // the next lap's piece of tape starts at this step
+    if (!body.best) return send(res, 200, Object.assign({ ok: true, time: v.time, kept: false }, out));      // checked, the chain goes on; not a best
+    // the lap as a ghost: its piece of tape, starting from the server's own bike at the checkpoint, and where the line is in it
+    keep = Object.assign({}, tape, { snap: v.ghost.snap, elec0: v.ghost.elec0, lead: v.ghost.lead, lap: v.lap });
+  }
+  const timeMs = Math.round(v.time * 1000);
 
   // kept only if it beats this player's best here (supabase/schema.sql apex_submit: run, tape and the old one in one go)
-  const [k] = await db('rpc/apex_submit', { method: 'POST', body: { p_player: p.id, p_track: tr.t.id, p_hash: tr.hash, p_bike: bike, p_level: String(tape.level || 'pro'),
-    p_elec: tape.elec0 || null, p_time_ms: timeMs, p_physics: PHYSICS, p_snaps: v.snaps, p_tape: JSON.stringify(tape) } }) || [];
+  const [k] = await db('rpc/apex_submit', { method: 'POST', body: { p_player: p.id, p_track: tr.t.id, p_hash: tr.hash, p_bike: bike, p_level: String(keep.level || 'pro'),
+    p_elec: keep.elec0 || null, p_time_ms: timeMs, p_physics: PHYSICS, p_snaps: v.snaps, p_tape: zip(keep) } }) || [];
   if (!k) throw httpErr(502, 'database');
   const improved = k.o_improved, best = k.o_best_ms, runId = k.o_run_id;
   const [rb] = await db('rpc/apex_rank', { method: 'POST', body: { p_track: tr.t.id, p_hash: tr.hash, p_bike: bike, p_player: p.id } }) || [];
   const [ra] = await db('rpc/apex_rank', { method: 'POST', body: { p_track: tr.t.id, p_hash: tr.hash, p_bike: null, p_player: p.id } }) || [];
-  send(res, 200, { ok: true, time: v.time, improved, best, runId, snaps: v.snaps,
-    rank: rb ? { place: rb.rank, of: rb.total } : null, rankAll: ra ? { place: ra.rank, of: ra.total } : null });
+  send(res, 200, Object.assign({ ok: true, time: v.time, kept: true, improved, best, runId, snaps: v.snaps,
+    rank: rb ? { place: rb.rank, of: rb.total } : null, rankAll: ra ? { place: ra.rank, of: ra.total } : null }, out));
 });
