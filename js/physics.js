@@ -20,6 +20,10 @@
   const SLIDE_LEAN_RATE = 40;           // ... plus this many degrees per second while the steering key is held into the slide
   const SLIDE_LEAN_MAX = [58, 38];      // ... up to this many degrees at 54 km/h and below / at 150 km/h and up (never past what the tyres carry)
   const SLIDE_SOFT = 0.15, SLIDE_SOFT_OFF = 0.06;   // how long the push that steps the rear out takes to build up / to ease off on the throttle [s] (the AI: at once)
+  const WOB = [0.022, 0.022];            // the rear's swing [rad]: at the grip limit on the throttle / light under hard braking
+  const WOB_HZ = 3, WOB_DAMP = 0.3;     // ... its frequency and damping
+  const WOB_STAMP = 0.6;                // the kick of a hard downshift on the brakes [rad/s]
+  const HEAD_SHAKE_LEAN = 70;           // how hard a shaking front (wheelie landing) rocks the lean
   const MARK_COAST = 0.17;             // off the throttle and the brakes the rear leaves a line only past this slide angle [rad] (on them: 0.07)
   const SLIDE_UP_THR = 0.2;             // how far a throttle slide stands the bike up (keys, no traction control; otherwise, and for the AI: 0.42)
   const THR_LEAN = 1.2;                 // deep in a corner full throttle pushes the rear out this much further (keys, no traction control)
@@ -77,7 +81,7 @@
       this.sPrev = this.idx * this.track.ds + this.track.along(this.idx, x, z);
       this.prog = 0; this.lap = 0; this.lapStartT = 0; this.time = 0; this.lastLap = 0; this.bestLap = 0;
       this.crashed = false; this.crashT = 0; this.crashType = ''; this.ghostT = 0;
-      this.wheelieT = 0; this.wheelieAir = 0; this.wheelieKey = false; this.aFull = 0; this.latFrac = 0; this.Gr = 15; this.slope = 0; this.hang = 0; this.fb = 0; this.hangIn = 0; this.mark = 0; this.offT = 0; this.thrHist = 0; this.tuckT = 0; this.brkLean0 = 0; this.overT = 0; this.overWarn = 0; this.slideLean = 0; this.soA = 0; this.soB = 0; this.soC = 0; this.soD = 0;
+      this.wheelieT = 0; this.wheelieAir = 0; this.wheelieKey = false; this.aFull = 0; this.latFrac = 0; this.Gr = 15; this.slope = 0; this.hang = 0; this.fb = 0; this.hangIn = 0; this.mark = 0; this.offT = 0; this.thrHist = 0; this.tuckT = 0; this.brkLean0 = 0; this.overT = 0; this.overWarn = 0; this.slideLean = 0; this.soA = 0; this.soB = 0; this.soC = 0; this.soD = 0; this.wob = 0; this.wobV = 0; this.wobT = 0; this.stempT = 0; this.stempSign = 1;
       this.finished = false; this.finishTime = 0;
       this.rd = { x, z, vx: 0, vz: 0, rot: 0, rotV: 0, h: 0, vh: 0 };
       this._clearFx();
@@ -413,6 +417,27 @@
       if (as.saSoft && Math.abs(this.slipAngle) > as.saSoft) omega -= Math.sign(this.slipAngle) * (Math.abs(this.slipAngle) - as.saSoft) * 9;
       if (as.saMax && Math.abs(this.slipAngle) > as.saMax * 0.8) omega -= Math.sign(this.slipAngle) * (Math.abs(this.slipAngle) - as.saMax * 0.8) * 22;
 
+      // ---- the rear's own life (player only, not the AI): at the grip limit on the throttle it smears and rocks, and when it goes
+      //      light under hard braking it wanders - a small, damped swing of the heading (1-3 degrees, about 3 Hz) driven by an
+      //      irregular but fixed pattern, so replays and ghosts stay exact. It never throws the rider off by itself.
+      //      Changing down hard on the brakes kicks it once (the rear hops: stamping), and a power wheelie landing at speed shakes the bars.
+      if (as.id !== 'ai') {
+        this.wobT += dt;
+        const nz = Math.sin(this.wobT * 17.9) + 0.6 * Math.sin(this.wobT * 29.3 + 1.3) + 0.45 * Math.sin(this.wobT * 8.1 + 2.1);
+        const atLimit = this.throttle > 0.4 && !rearUp ? smoothstep(0.98, 1.3, uRear) * smoothstep(0.4, 0.8, this.throttle) * spare * calm : 0;
+        const light = this.throttle < 0.2 && !rearUp && vf > 6 ? smoothstep(0.55, 0.95, aBrkF / Gr) * smoothstep(8, 16, vf) : 0;
+        const amp = WOB[0] * atLimit + WOB[1] * light * (1 + 0.5 * clamp(engBrake / 2, 0, 1));
+        if (f.shift === -1 && this.throttle < 0.15 && aBrkF > 0.3 * Gr && vf > 10 && !rearUp) {
+          this.stempSign = -(this.stempSign || 1); this.wobV += this.stempSign * WOB_STAMP * smoothstep(10, 30, vf); this.stempT = 0.18;
+        }
+        const w = WOB_HZ * 2 * Math.PI;
+        this.wobV += (w * w * (amp * nz * 0.5 - this.wob) - 2 * WOB_DAMP * w * this.wobV) * dt;
+        this.wob += this.wobV * dt;
+        omega += this.wobV;
+        if (this.headShake > 0.03) this.leanVel += Math.sin(this.wobT * 50) * this.headShake * HEAD_SHAKE_LEAN * dt;
+      }
+      if (this.stempT > 0) this.stempT -= dt;
+
       // ---- integrate
       const tau = 0.075;
       const aT = clamp(-vl / tau, -capY, capY);
@@ -477,11 +502,11 @@
       // ---- marks, squeal: only real wheelspin, a sliding rear or a locked tyre leave rubber
       const braked = aBrkF > 0.4 || this.rearBrake > 0.1;      // the brakes, not engine braking on its own (that leaves a line only once it locks the rear: rearLock)
       const brakeSkid = braked ? clamp((sa - 0.05) * 6, 0, 1) : 0;
-      f.rearSkid = rearUp ? 0 : clamp(Math.max(this.spin, brakeSkid, this.rearLock, sa * 4.5 - 0.2), 0, 1) * (vf > 3 ? 1 : this.spin);
+      f.rearSkid = rearUp ? 0 : clamp(Math.max(this.spin, brakeSkid, this.rearLock, sa * 4.5 - 0.2, this.stempT > 0 ? 0.6 : 0), 0, 1) * (vf > 3 ? 1 : this.spin);
       // Black lines from the rear tyre: when it spins, locks or is braked sideways, and when it slides. Rolling through a corner off the
       // throttle the rear already runs a few degrees out of line without working hard - that leaves no line; only a real slide does.
       const loaded = this.throttle > 0.25 || braked || this.rearLock > 0.05;
-      const markT = rearUp ? 0 : clamp(Math.max(this.spin * 1.3, (sa - (loaded ? 0.07 : MARK_COAST)) * 7, this.rearLock * 1.3, brakeSkid), 0, 1);
+      const markT = rearUp ? 0 : clamp(Math.max(this.spin * 1.3, (sa - (loaded ? 0.07 : MARK_COAST)) * 7, this.rearLock * 1.3, brakeSkid, this.stempT > 0 ? 0.7 : 0), 0, 1);
       this.mark = damp(this.mark, markT, markT > this.mark ? 30 : 8, dt);
       if (frontUp) f.frontSkid = 0;
       f.squeal = clamp(Math.max(f.rearSkid * 0.8, f.frontSkid, (this.util - 0.97) * 3, this.overWarn > 0.05 ? 0.5 + 0.5 * this.overWarn : 0), 0, 1) *      // the tyre howls louder the closer a held throttle slide gets to the lowside
