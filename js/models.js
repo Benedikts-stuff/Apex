@@ -1007,10 +1007,11 @@
     }
     vis.rider.bikeLean = phi;
     vis.shadow.position.z = Math.sin(phi) * 0.3; vis.shadow.scale.y = 1 + Math.abs(Math.sin(phi)) * 0.6; vis.shadow.visible = !p.crashed;
-    // pitch about the wheel that stays on the ground
+    // pitch about the axle of the wheel that stays on the ground: a round wheel turned about its axle stays on the road
+    // (turned about its contact patch it would sink in - 3 cm at 25 degrees of wheelie, 7 cm at 40)
     const hx = vis.hx;
-    if (p.pitch >= 0) { vis.pitchG.position.set(-hx, 0, 0); vis.bodyG.position.set(hx, 0, 0); }
-    else { vis.pitchG.position.set(hx, 0, 0); vis.bodyG.position.set(-hx, 0, 0); }
+    if (p.pitch >= 0) { vis.pitchG.position.set(-hx, vis.Rr, 0); vis.bodyG.position.set(hx, -vis.Rr, 0); }
+    else { vis.pitchG.position.set(hx, vis.Rf, 0); vis.bodyG.position.set(-hx, -vis.Rf, 0); }
     const S = vis.susp;
     vis.pitchG.rotation.z = p.pitch - (S && p.pitch >= 0 ? dFront / (2 * hx) : 0);   // the narrower front tyre lets the nose down a touch when leaned over
     // sprung body: dive under braking, squat under power

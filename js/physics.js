@@ -16,9 +16,13 @@
      A bike can bring its own (spec.backIn). */
   const SLIDE_UP_HOLD = 0.25;
   const SO_LEAN_FAST = 0.5;
-  const SLIDE_LEAN = 2.0, SLIDE_LEAN_MAX = 40;
+  const SLIDE_LEAN = 2.0;               // lean that goes with a slide on the brakes: this many times its angle, at least
+  const SLIDE_LEAN_RATE = 40;           // ... plus this many degrees per second while the steering key is held into the slide
+  const SLIDE_LEAN_MAX = [58, 38];      // ... up to this many degrees at 54 km/h and below / at 150 km/h and up (never past what the tyres carry)
   const SLIDE_UP_THR = 0.2;             // how far a throttle slide stands the bike up (keys, no traction control; otherwise, and for the AI: 0.42)
   const THR_LEAN = 1.2;                 // deep in a corner full throttle pushes the rear out this much further (keys, no traction control)
+  const THR_SPARE = [0.35, 0.7];       // share of the grip the engine can turn into drive in this gear: below the first little slide, above the second the full slide
+  const THR_CALM = 0.7;                 // how much steadier a throttle slide gets between 110 and 170 km/h
   const THR_OVER = [0.3, 0.9];          // a throttle slide past this angle [rad], held on the throttle for this long [s] ends in a lowside   // lean that goes with a slide on the brakes: this many times its angle, at most this many degrees            // ... and at speed it steps out less readily (at 162 km/h and up: by this share)           // how far a held backing-in slide stands the bike up (share of the lean, at a full slide)
   const BACKIN = { k: 1, v: [9, 16], hold: 0.3, rear: 1, eng: 1, stoppie: 1, lock: 1, rb: 0, lean: 1.6 };
 
@@ -71,7 +75,7 @@
       this.sPrev = this.idx * this.track.ds + this.track.along(this.idx, x, z);
       this.prog = 0; this.lap = 0; this.lapStartT = 0; this.time = 0; this.lastLap = 0; this.bestLap = 0;
       this.crashed = false; this.crashT = 0; this.crashType = ''; this.ghostT = 0;
-      this.wheelieT = 0; this.wheelieAir = 0; this.wheelieKey = false; this.aFull = 0; this.latFrac = 0; this.Gr = 15; this.slope = 0; this.hang = 0; this.fb = 0; this.hangIn = 0; this.mark = 0; this.offT = 0; this.thrHist = 0; this.tuckT = 0; this.brkLean0 = 0; this.overT = 0; this.overWarn = 0;
+      this.wheelieT = 0; this.wheelieAir = 0; this.wheelieKey = false; this.aFull = 0; this.latFrac = 0; this.Gr = 15; this.slope = 0; this.hang = 0; this.fb = 0; this.hangIn = 0; this.mark = 0; this.offT = 0; this.thrHist = 0; this.tuckT = 0; this.brkLean0 = 0; this.overT = 0; this.overWarn = 0; this.slideLean = 0;
       this.finished = false; this.finishTime = 0;
       this.rd = { x, z, vx: 0, vz: 0, rot: 0, rotV: 0, h: 0, vh: 0 };
       this._clearFx();
@@ -176,11 +180,24 @@
       let leanT = this.steer * lm * (1 - 0.3 * smoothstep(0.65, 1.0, bf0) * (1 - trail)) * (1 - upK * slideUp);
       // sliding leaned on the keys he does not lay it down past what the tyres carry (that would be the lowside of the next lines)
       if (upK === SLIDE_UP_THR && slideUp > 0) { const lMax = Math.atan(0.95 * GrL * 1.3 / G); if (Math.abs(leanT) > lMax) leanT = lerp(leanT, Math.sign(leanT) * lMax, slideUp); }
-      // sliding in on the brakes (keys, steer assist): the further the rear has stepped out, the further the bike is laid into the
-      // corner with it - it slides in leaned, not upright and sideways. Never against the steering key.
-      if (this.slideHold && this.steer * this.slipAngle >= 0) {
-        const sl = Math.sign(this.slipAngle) * Math.min(SLIDE_LEAN_MAX * DEG, SLIDE_LEAN * Math.abs(this.slipAngle)) * smoothstep(0.04, 0.12, Math.abs(this.slipAngle));
-        if (Math.abs(sl) > Math.abs(leanT)) leanT = sl;
+      // Sliding in on the brakes (keys, steer assist): the bike is laid into the corner with the slide, and further the longer the
+      // steering key is held into it and the slower it gets - it slides in leaned, not upright and sideways. Off the brakes the lean
+      // stays while the key is held, so the throttle can come straight out of the slide; it eases off once the key is let go.
+      {
+        const key = inp.analog || inp.steerAnalog ? this.steer : inp.steer || 0, sg = Math.sign(this.slipAngle), saA = Math.abs(this.slipAngle);
+        const cap = Math.min(lerp(SLIDE_LEAN_MAX[0], SLIDE_LEAN_MAX[1], smoothstep(15, 42, vf)) * DEG, Math.atan(0.95 * GrL * 1.3 / G)) * smoothstep(0.8, 8.5, vf);   // and none at walking pace
+        if (this.slideHold && saA > 0.04 && key * sg >= 0) {
+          const base = SLIDE_LEAN * saA * smoothstep(0.04, 0.12, saA);
+          let l = Math.max(Math.abs(this.slideLean) * (Math.sign(this.slideLean) === sg ? 1 : 0), base);
+          if (key * sg > 0.1) l += SLIDE_LEAN_RATE * DEG * Math.abs(key) * dt;            // holding the key into the slide lays it down further
+          this.slideLean = sg * Math.min(l, cap);
+        } else if (this.slideLean) {
+          // off the brakes, or steering out of it: held into the slide it stays, otherwise it eases back to what the key asks for
+          const held = key * this.slideLean > 0.1, rate = key * this.slideLean < -0.1 ? 4 : held ? 0.35 : 1.6;
+          const l = Math.max(0, Math.min(Math.abs(this.slideLean), cap) - rate * dt);
+          this.slideLean = l < 0.01 ? 0 : Math.sign(this.slideLean) * l;
+        }
+        if (this.slideLean && Math.abs(this.slideLean) > Math.abs(leanT) && leanT * this.slideLean >= 0) leanT = this.slideLean;
       }
       let wn = spec.leanRate * lerp(1, 0.72, smoothstep(25, 72, vf));
       wn *= (1 - 0.55 * frontLight) * (1 + 0.45 * trail * (as.trailX || 1)) * (1 + 0.7 * slideUp);
@@ -337,8 +354,14 @@
       //      or with a locked rear. The chassis' own stability (and the assist) pull it back straight.
       const turnSign = Math.abs(ayDem) > 0.5 ? Math.sign(ayDem) : (Math.abs(this.steer) > 0.05 ? Math.sign(this.steer) : 0);
       // on the throttle; without traction control, deep in a corner a handful of throttle pushes the rear out much further
-      const deepThr = as.tc > 0 || as.id === 'ai' || inp.analog ? 0 : THR_LEAN * smoothstep(0.4, 0.85, latFrac) * smoothstep(0.5, 1, this.throttle);
-      const soT = 2.2 * Math.max(0, Math.min(uRear, 1.9) - 1) * (this.throttle > 0.2 ? 1 : 0) * (1 + deepThr);
+      // How readily the rear steps out on the throttle (keys, no TC) goes with how much the engine has to spare in this gear, compared
+      // with the grip: plenty in the low gears out of a slow corner, little in a high gear through a fast sweeper. Above 110 km/h the
+      // spinning wheels steady the bike as well, so a constant handful of throttle at 160 does not suddenly let the rear go.
+      const kbThr = !(as.tc > 0 || as.id === 'ai' || inp.analog);
+      const spare = smoothstep(THR_SPARE[0], THR_SPARE[1], this.aFull / Gr), calm = 1 - THR_CALM * smoothstep(28, 44, vf);
+      const thrK = kbThr ? lerp(0.25, 1, spare) * calm : 1;
+      const deepThr = kbThr ? THR_LEAN * smoothstep(0.4, 0.85, latFrac) * smoothstep(0.5, 1, this.throttle) * spare * calm : 0;
+      const soT = 2.2 * Math.max(0, Math.min(uRear, 1.9) - 1) * (this.throttle > 0.2 ? 1 : 0) * (1 + deepThr) * thrK;
       let stepOut = soT;
       if (aBrk > 0.4) {
         const soB = 0.55 * bi.k * (as.brakeSlide || 1) * (aBrkLight / spec.brake) * latFrac * (1 + 0.35 * fwd) * (1 - 0.5 * back) * (rearUp ? 1.2 : 1 + 0.2 * heldDown) + this.rearLock * (1.2 + 1.6 * latFrac) * bi.lock * (rearUp ? 0 : 1);
