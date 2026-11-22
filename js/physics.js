@@ -57,9 +57,10 @@
       this.powerScale = opts.powerScale || 1;
       let pk = 0; for (let n = 0.3; n <= 1.0; n += 0.01) pk = Math.max(pk, AX.torqueAt(spec, n) * n);
       this.thrustK = spec.power * 1000 / (spec.mass * pk);
-      const top = Math.min(spec.dragTop, spec.gears[5] * 0.985);
-      const nTop = top / spec.gears[5];
-      this.kDrag = (this.thrustK * AX.torqueAt(spec, nTop) / spec.gears[5] - 0.25) / (top * top);
+      const gTop = spec.gears[spec.gears.length - 1];      // the top gear, whatever the number of gears
+      const top = Math.min(spec.dragTop, gTop * 0.985);
+      const nTop = top / gTop;
+      this.kDrag = (this.thrustK * AX.torqueAt(spec, nTop) / gTop - 0.25) / (top * top);
       this.aWheelie0 = G * spec.cgB / spec.cgH;
       this.aStoppie0 = G * (spec.wheelbase - spec.cgB) / spec.cgH;
       this.fx = {};
@@ -221,7 +222,7 @@
       if (this.shiftT > 0) this.shiftT -= dt;
       let n = vr / gears[this.gear];
       if (this.shiftT <= 0) {
-        if (n > 0.972 && this.gear < 5 && this.throttle > 0.15) { this.gear++; this.shiftT = 0.06; this.shiftDir = 1; f.shift = 1; n = vr / gears[this.gear]; }
+        if (n > 0.972 && this.gear < gears.length - 1 && this.throttle > 0.15) { this.gear++; this.shiftT = 0.06; this.shiftDir = 1; f.shift = 1; n = vr / gears[this.gear]; }
         else if (this.gear > 0) {
           const nDown = vr / gears[this.gear - 1];
           const thr = this.brake > 0.2 ? 0.88 : (this.throttle > 0.6 ? 0.66 : 0.74);

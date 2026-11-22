@@ -41,7 +41,9 @@
 
   /* ------------------------------------------------------------------ bikes
      mass incl. rider [kg], power [kW], redline [rpm]
-     gears: speed [m/s] reached at redline in each gear
+     gears: speed [m/s] reached at redline in each gear. Where a bike brings its gearbox (the real gear ratios of the bike it is
+       modelled on, PHYSIK_PLAN.md), the list is worked out from it below: top = the top gear's speed at the redline, kept where it was,
+       so the chain is the one that gives this top speed; the gears below follow the real ratios. Real primary and chain are noted.
      cgB: CoM distance ahead of rear contact, cgH: CoM height  -> wheelie threshold = g*cgB/cgH
      leanRate: natural frequency of roll response [rad/s]
      What sets the bikes apart:
@@ -60,6 +62,8 @@
       blurb: { de: 'Leicht, drehfreudig, messerscharf am Kurveneingang.', en: 'Light, rev-happy and razor sharp on turn-in.' },
       mass: 248, power: 96, redline: 15600, idle: 1350,
       gears: [26.5, 35.5, 43.5, 51, 58, 66],
+      gearbox: { ratios: [31 / 12, 32 / 16, 30 / 18, 26 / 18, 27 / 21, 23 / 20], top: 66, primary: 85 / 41, chain: 45 / 16, from: 'Yamaha YZF-R6 2008, Werkstatthandbuch' },
+      gearTq: [1.09],   // engine map per gear: the pull at each speed stays what it was before the real gearbox (worked out, PHYSIK_PLAN.md)
       torqueShape: [[0, 0.42], [0.2, 0.5], [0.4, 0.66], [0.55, 0.8], [0.7, 0.93], [0.82, 1.0], [0.92, 0.97], [1.0, 0.86]],
       wheelbase: 1.38, cgB: 0.66, cgH: 0.58, mu: 1.64, maxLean: 60, leanRate: 10.6, brake: 13.4, dragTop: 68,
       stats: { speed: 0.78, accel: 0.7, torque: 0.45, agility: 0.86, lean: 0.9, brake: 0.92 },
@@ -72,14 +76,15 @@
       livery: ['#1d52d6', '#f3f4f6', '#0c1428']
     },
     strada: {
-      id: 'strada', name: 'STRADA V4', cls: 'Superbike', engineLabel: '1103 cm³ · V4',
+      id: 'strada', name: 'STRADA V4', cls: 'Superbike', engineLabel: '998 cm³ · V4',
       blurb: { de: 'Brachiale Leistung. Das Vorderrad will ständig in die Luft.', en: 'Brutal power. The front wheel keeps reaching for the sky.' },
-      mass: 276, power: 158, redline: 14200, idle: 1400,
+      mass: 276, power: 158, redline: 16000, idle: 1400,
       gears: [29, 39, 48, 56.5, 65, 75],
+      gearbox: { ratios: [36 / 15, 34 / 17, 33 / 19, 32 / 21, 30 / 22, 27 / 22], top: 75, primary: 1.80, chain: 42 / 15, from: 'Ducati Panigale V4 R 2023, Datenblatt' },
       torqueShape: [[0, 0.5], [0.2, 0.62], [0.4, 0.8], [0.55, 0.93], [0.7, 1.0], [0.82, 0.99], [0.92, 0.94], [1.0, 0.84]],
       wheelbase: 1.45, cgB: 0.68, cgH: 0.60, mu: 1.62, maxLean: 56, leanRate: 8.0, brake: 13.0, dragTop: 77,
       stats: { speed: 0.98, accel: 0.98, torque: 0.8, agility: 0.6, lean: 0.78, brake: 0.86 },
-      gearTq: [0.72, 0.82, 0.93],   // torque map trims 1st-3rd: the 200-section rear can put it down
+      gearTq: [0.92, 0.91, 0.97],   // engine map per gear: the 200-section rear can put it down - the pull at each speed stays what it was
       engine: { cyl: 4, fire: [0, 0.125, 0.5, 0.625], rough: 0.09, pipe: 0.0034, bright: 1.0, body: 1.15,
         // 90° V4 with the twin-pulse firing order (0-90-290-380°), two banks with slightly different headers
         multi: { fire: [0, 0.125, 0.4028, 0.5278], rough: 0.09,
@@ -89,8 +94,10 @@
     duetto: {
       id: 'duetto', name: 'DUETTO 1200', cls: 'Naked Twin', engineLabel: '1198 cm³ · V2',
       blurb: { de: 'Drehmoment aus dem Keller, breiter Lenker, Wheelie-Maschine.', en: 'Torque from idle, wide bars, a wheelie machine.' },
-      mass: 262, power: 92, redline: 10400, idle: 1250,
+      mass: 262, power: 92, redline: 10200, idle: 1250,
       gears: [24.5, 33, 41, 48.5, 55.5, 62],
+      gearbox: { ratios: [37 / 15, 30 / 17, 27 / 20, 24 / 22, 23 / 24, 22 / 25], top: 62, primary: 61 / 33, chain: 41 / 15, from: 'Ducati Monster 1200 R, Bedienungsanleitung' },
+      gearTq: [0.92],   // engine map per gear: the pull at each speed stays what it was before the real gearbox
       torqueShape: [[0, 0.66], [0.2, 0.82], [0.38, 0.97], [0.5, 1.0], [0.65, 0.98], [0.8, 0.92], [0.92, 0.84], [1.0, 0.72]],
       wheelbase: 1.42, cgB: 0.62, cgH: 0.62, mu: 1.52, maxLean: 52, leanRate: 9.0, brake: 12.4, dragTop: 63,
       stats: { speed: 0.68, accel: 0.72, torque: 0.95, agility: 0.7, lean: 0.66, brake: 0.8 },
@@ -119,6 +126,8 @@
     blurb: { de: 'Federleicht und wendig. Wenig Topspeed, aber quer durch jede Kehre.', en: 'Featherweight and nimble. Not much top speed, but sideways through every hairpin.' },
     mass: 190, power: 46, redline: 11500, idle: 1900,
     gears: [17.5, 23.5, 29.5, 35.5, 41, 47],
+    gearbox: { ratios: [31 / 18, 29 / 20, 27 / 22, 25 / 24, 23 / 26], top: 47, primary: 74 / 29, chain: 52 / 14, from: 'KTM 450 SMR, Bedienungsanleitung' },
+    gearTq: [1.22],   // engine map per gear: the long first gear of the five pulls as the old first did
     torqueShape: [[0, 0.74], [0.2, 0.92], [0.4, 1.0], [0.55, 1.0], [0.7, 0.94], [0.82, 0.86], [0.92, 0.78], [1.0, 0.68]],
     wheelbase: 1.47, cgB: 0.64, cgH: 0.60, mu: 1.62, maxLean: 61, leanRate: 11.2, brake: 13.2, dragTop: 45,
     backIn: { k: 1.1, v: [5, 10], hold: 0.36, rear: 1.0, eng: 1.2, stoppie: 0.15, lock: 0.3, rb: 2.6 },   // made for backing in: the rear stays down on the brakes and comes round early, at low speed too
@@ -127,6 +136,13 @@
     style: { fairing: 'naked', model: 'supermoto', tail: 'slim', exhaust: 'side', bars: 'wide', winglets: false, scale: 1.0, dash: false }
   };
   AX.BIKE_ORDER.push('supermoto');
+
+  /* the speed at the redline in each gear, from the real gearbox (see `gears` above) */
+  for (const id in AX.BIKES) {
+    const b = AX.BIKES[id], gb = b.gearbox; if (!gb) continue;
+    const last = gb.ratios[gb.ratios.length - 1];
+    b.gears = gb.ratios.map((r) => Math.round(gb.top * last / r * 100) / 100);
+  }
 
   AX.torqueAt = (spec, n) => {
     const c = spec.torqueShape;

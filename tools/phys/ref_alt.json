@@ -1,25 +1,25 @@
 {
  "accel": {
   "corsa": {
-   "t100": 2.3,
-   "t200": 7.21,
+   "t100": 2.23,
+   "t200": 7.22,
    "v10": 61.2,
    "crash": null
   },
   "strada": {
    "t100": 2.1,
-   "t200": 5.39,
-   "v10": 70.8,
+   "t200": 5.24,
+   "v10": 70.9,
    "crash": null
   },
   "duetto": {
-   "t100": 2.15,
-   "t200": 8.18,
-   "v10": 58.7,
+   "t100": 2.17,
+   "t200": 8.26,
+   "v10": 58.6,
    "crash": null
   },
   "supermoto": {
-   "t100": 2.52,
+   "t100": 2.46,
    "t200": null,
    "v10": 44.9,
    "crash": null
@@ -55,7 +55,7 @@
    "sport": {
     "decel": null,
     "stop": null,
-    "pitchMin": -58.8,
+    "pitchMin": -58.7,
     "crash": {
      "type": "stoppie",
      "t": 1.358
@@ -83,7 +83,7 @@
   "supermoto": {
    "v0": 38.3,
    "easy": {
-    "decel": 14.97,
+    "decel": 14.96,
     "stop": 2.79,
     "pitchMin": -0.6,
     "crash": null
@@ -91,10 +91,10 @@
    "sport": {
     "decel": null,
     "stop": null,
-    "pitchMin": -58.1,
+    "pitchMin": -57.8,
     "crash": {
      "type": "stoppie",
-     "t": 1.517
+     "t": 1.508
     }
    }
   }
@@ -195,7 +195,7 @@
    "lean": 30,
    "latG": 0.55,
    "slip": 0.8,
-   "v": 25,
+   "v": 24.9,
    "crash": null
   },
   "strada": {
@@ -223,62 +223,62 @@
  "exit": {
   "corsa": {
    "sport": {
-    "slipPk": 7.7,
-    "tPk": 0.88,
+    "slipPk": 7.4,
+    "tPk": 1.1,
     "pitchPk": 0,
     "crash": null
    },
    "pro": {
-    "slipPk": 10.4,
-    "tPk": 0.89,
+    "slipPk": 9.8,
+    "tPk": 1.09,
     "pitchPk": 0,
     "crash": null
    }
   },
   "strada": {
    "sport": {
-    "slipPk": 8,
-    "tPk": 0.93,
-    "pitchPk": 4.6,
+    "slipPk": 7.1,
+    "tPk": 1.38,
+    "pitchPk": 0,
     "crash": null
    },
    "pro": {
-    "slipPk": 10.4,
-    "tPk": 0.88,
+    "slipPk": 9.1,
+    "tPk": 1.26,
     "pitchPk": 0,
     "crash": null
    }
   },
   "duetto": {
    "sport": {
-    "slipPk": 8.1,
-    "tPk": 0.53,
-    "pitchPk": 70.5,
+    "slipPk": 7.2,
+    "tPk": 0.5,
+    "pitchPk": 71.2,
     "crash": {
      "type": "loop",
-     "t": 3.025
+     "t": 3.1
     }
    },
    "pro": {
-    "slipPk": 11.7,
-    "tPk": 0.58,
-    "pitchPk": 71.5,
+    "slipPk": 10.1,
+    "tPk": 0.53,
+    "pitchPk": 71.6,
     "crash": {
      "type": "loop",
-     "t": 3.167
+     "t": 3.308
     }
    }
   },
   "supermoto": {
    "sport": {
-    "slipPk": 2.8,
-    "tPk": -0.01,
-    "pitchPk": 0,
+    "slipPk": 6.2,
+    "tPk": 0.6,
+    "pitchPk": 1.5,
     "crash": null
    },
    "pro": {
-    "slipPk": 3.7,
-    "tPk": 0.53,
+    "slipPk": 8.7,
+    "tPk": 0.57,
     "pitchPk": 0,
     "crash": null
    }
@@ -286,25 +286,25 @@
  },
  "exitShut": {
   "corsa": {
-   "slipAtShut": 4.9,
+   "slipAtShut": 2.8,
    "swings": 0,
    "leanSwings": 0,
    "crash": null
   },
   "strada": {
-   "slipAtShut": 5.7,
+   "slipAtShut": 2.9,
    "swings": 0,
    "leanSwings": 0,
    "crash": null
   },
   "duetto": {
-   "slipAtShut": 7.5,
+   "slipAtShut": 5.4,
    "swings": 0,
    "leanSwings": 0,
    "crash": null
   },
   "supermoto": {
-   "slipAtShut": 2.1,
+   "slipAtShut": 6.1,
    "swings": 0,
    "leanSwings": 0,
    "crash": null
@@ -312,7 +312,7 @@
  },
  "backIn": {
   "corsa": {
-   "slipPk": 35.8,
+   "slipPk": 35.6,
    "leanPk": 16,
    "crash": {
     "type": "lowside",
@@ -321,23 +321,23 @@
   },
   "strada": {
    "slipPk": 35.6,
-   "leanPk": 13.9,
+   "leanPk": 14,
    "crash": {
     "type": "lowside",
-    "t": 1.225
+    "t": 1.217
    }
   },
   "duetto": {
-   "slipPk": 35.7,
+   "slipPk": 36,
    "leanPk": 13.4,
    "crash": {
     "type": "lowside",
-    "t": 1.192
+    "t": 1.2
    }
   },
   "supermoto": {
-   "slipPk": 36.3,
-   "leanPk": 15.8,
+   "slipPk": 36.2,
+   "leanPk": 15.7,
    "crash": {
     "type": "lowside",
     "t": 1.033
@@ -346,14 +346,14 @@
  },
  "kick": {
   "corsa": {
-   "slipPk": 4.99,
+   "slipPk": 5,
    "leanPk": 0,
    "tGone": 0.28,
    "swings": 0,
    "crash": null
   },
   "strada": {
-   "slipPk": 4.95,
+   "slipPk": 4.96,
    "leanPk": 0,
    "tGone": 0.28,
    "swings": 0,
@@ -377,26 +377,29 @@
  "wheelie": {
   "corsa": {
    "lifts": true,
-   "atG": 0.98,
-   "atThrottle": 1.17,
-   "crash": null
-  },
-  "strada": {
-   "lifts": true,
-   "atG": 1.17,
+   "atG": 1.29,
    "atThrottle": 0.91,
    "crash": {
     "type": "loop",
-    "t": 4.233
+    "t": 3.65
+   }
+  },
+  "strada": {
+   "lifts": true,
+   "atG": 1.34,
+   "atThrottle": 0.93,
+   "crash": {
+    "type": "loop",
+    "t": 3.45
    }
   },
   "duetto": {
    "lifts": true,
-   "atG": 1.02,
-   "atThrottle": 0.99,
+   "atG": 1.03,
+   "atThrottle": 0.94,
    "crash": {
     "type": "loop",
-    "t": 4.075
+    "t": 3.892
    }
   },
   "supermoto": {
@@ -409,28 +412,28 @@
  "aiLap": {
   "corsa": {
    "kiefern": {
-    "time": 58.269,
+    "time": 58.219,
     "vmax": 56.1,
     "crashes": 0
    }
   },
   "strada": {
    "kiefern": {
-    "time": 59.696,
-    "vmax": 61.8,
+    "time": 59.647,
+    "vmax": 61.4,
     "crashes": 0
    }
   },
   "duetto": {
    "kiefern": {
-    "time": 64.02,
-    "vmax": 53.5,
+    "time": 64.033,
+    "vmax": 53.6,
     "crashes": 0
    }
   },
   "supermoto": {
    "kiefern": {
-    "time": 61.73,
+    "time": 61.677,
     "vmax": 43.6,
     "crashes": 0
    }
@@ -439,28 +442,28 @@
  "keys": {
   "corsa": {
    "v15_15": {
-    "lean": 8.6,
-    "tLean": 0.35,
-    "turn": 0.7,
-    "tUp": 0.62,
-    "wrong": 0,
-    "other": 0.9,
-    "crash": null
-   },
-   "v15_35": {
-    "lean": 23.5,
-    "tLean": 0.52,
-    "turn": 2.2,
-    "tUp": 0.82,
+    "lean": 15.3,
+    "tLean": 0.32,
+    "turn": 1.3,
+    "tUp": 0.73,
     "wrong": 0,
     "other": 1.2,
     "crash": null
    },
+   "v15_35": {
+    "lean": 29.3,
+    "tLean": 0.51,
+    "turn": 3,
+    "tUp": 0.85,
+    "wrong": 0,
+    "other": 0.1,
+    "crash": null
+   },
    "v15_100": {
-    "lean": 66.4,
-    "tLean": 1.07,
-    "turn": 16.5,
-    "tUp": 0.61,
+    "lean": 66.7,
+    "tLean": 1.08,
+    "turn": 16.2,
+    "tUp": 0.62,
     "wrong": 0,
     "other": 0.1,
     "crash": null
@@ -476,8 +479,8 @@
    },
    "v30_35": {
     "lean": 36.5,
-    "tLean": 0.45,
-    "turn": 4.2,
+    "tLean": 0.46,
+    "turn": 4.1,
     "tUp": 0.53,
     "wrong": 0,
     "other": 0.1,
@@ -486,14 +489,14 @@
    "v30_100": {
     "lean": 73.2,
     "tLean": 1.02,
-    "turn": 26.1,
+    "turn": 25.9,
     "tUp": 0.71,
     "wrong": 0,
     "other": 0.1,
     "crash": null
    },
    "v45_15": {
-    "lean": 13.9,
+    "lean": 14,
     "tLean": 0.29,
     "turn": 0.9,
     "tUp": 0.43,
@@ -502,7 +505,7 @@
     "crash": null
    },
    "v45_35": {
-    "lean": 35,
+    "lean": 35.1,
     "tLean": 0.48,
     "turn": 3.3,
     "tUp": 0.58,
@@ -512,7 +515,7 @@
    },
    "v45_100": {
     "lean": 72.9,
-    "tLean": 1.03,
+    "tLean": 1.02,
     "turn": 20.7,
     "tUp": 0.74,
     "wrong": 0,
@@ -522,34 +525,34 @@
   },
   "strada": {
    "v15_15": {
-    "lean": 6.2,
-    "tLean": 0.43,
-    "turn": 0.6,
-    "tUp": 0.64,
+    "lean": 6.8,
+    "tLean": 0.42,
+    "turn": 0.7,
+    "tUp": 0.75,
     "wrong": 0,
-    "other": 0.2,
+    "other": 0.7,
     "crash": null
    },
    "v15_35": {
-    "lean": 17.6,
-    "tLean": 0.58,
+    "lean": 18.3,
+    "tLean": 0.59,
     "turn": 1.9,
-    "tUp": 0.67,
+    "tUp": 0.84,
     "wrong": 0,
-    "other": 0,
+    "other": 0.6,
     "crash": null
    },
    "v15_100": {
-    "lean": 66.4,
-    "tLean": 1.08,
-    "turn": 21.8,
-    "tUp": 0.74,
+    "lean": 62.7,
+    "tLean": 1.1,
+    "turn": 15.9,
+    "tUp": 0.77,
     "wrong": 0,
     "other": 0.2,
     "crash": null
    },
    "v30_15": {
-    "lean": 13.3,
+    "lean": 13,
     "tLean": 0.32,
     "turn": 1.1,
     "tUp": 0.52,
@@ -558,10 +561,10 @@
     "crash": null
    },
    "v30_35": {
-    "lean": 30.7,
+    "lean": 30.5,
     "tLean": 0.51,
-    "turn": 3.6,
-    "tUp": 0.66,
+    "turn": 3.5,
+    "tUp": 0.67,
     "wrong": 0,
     "other": 0.1,
     "crash": null
@@ -569,14 +572,14 @@
    "v30_100": {
     "lean": 67.8,
     "tLean": 1.06,
-    "turn": 21.7,
+    "turn": 21.8,
     "tUp": 0.85,
     "wrong": 0,
     "other": 0.2,
     "crash": null
    },
    "v45_15": {
-    "lean": 9.8,
+    "lean": 9.9,
     "tLean": 0.32,
     "turn": 0.7,
     "tUp": 0.51,
@@ -585,7 +588,7 @@
     "crash": null
    },
    "v45_35": {
-    "lean": 28.4,
+    "lean": 28.5,
     "tLean": 0.53,
     "turn": 2.7,
     "tUp": 0.72,
@@ -596,7 +599,7 @@
    "v45_100": {
     "lean": 67,
     "tLean": 1.08,
-    "turn": 17.4,
+    "turn": 17.5,
     "tUp": 0.9,
     "wrong": 0,
     "other": 0.2,
@@ -605,10 +608,10 @@
   },
   "duetto": {
    "v15_15": {
-    "lean": 6.3,
+    "lean": 6.4,
     "tLean": 0.39,
     "turn": 0.6,
-    "tUp": 0.64,
+    "tUp": 0.62,
     "wrong": 0.2,
     "other": 0,
     "crash": null
@@ -616,17 +619,17 @@
    "v15_35": {
     "lean": 18,
     "tLean": 0.56,
-    "turn": 1.7,
-    "tUp": 0.88,
+    "turn": 1.9,
+    "tUp": 0.62,
     "wrong": 0.2,
-    "other": 1.5,
+    "other": 0,
     "crash": null
    },
    "v15_100": {
-    "lean": 56.5,
-    "tLean": 1.1,
-    "turn": 11.3,
-    "tUp": 0.67,
+    "lean": 61.4,
+    "tLean": 1.08,
+    "turn": 18.7,
+    "tUp": 0.64,
     "wrong": 0.2,
     "other": 0.1,
     "crash": null
@@ -644,7 +647,7 @@
     "lean": 30.3,
     "tLean": 0.48,
     "turn": 3.5,
-    "tUp": 0.58,
+    "tUp": 0.57,
     "wrong": 0,
     "other": 0.1,
     "crash": null
@@ -659,7 +662,7 @@
     "crash": null
    },
    "v45_15": {
-    "lean": 11.1,
+    "lean": 11,
     "tLean": 0.31,
     "turn": 0.8,
     "tUp": 0.46,
@@ -668,7 +671,7 @@
     "crash": null
    },
    "v45_35": {
-    "lean": 29,
+    "lean": 28.9,
     "tLean": 0.5,
     "turn": 2.8,
     "tUp": 0.62,
@@ -679,8 +682,8 @@
    "v45_100": {
     "lean": 64.3,
     "tLean": 1.05,
-    "turn": 16.4,
-    "tUp": 0.79,
+    "turn": 16.3,
+    "tUp": 0.8,
     "wrong": 0,
     "other": 0.1,
     "crash": null
@@ -688,28 +691,28 @@
   },
   "supermoto": {
    "v15_15": {
-    "lean": 17,
-    "tLean": 0.23,
-    "turn": 1.6,
-    "tUp": 0.33,
+    "lean": 8.9,
+    "tLean": 0.34,
+    "turn": 0.9,
+    "tUp": 0.6,
     "wrong": 0,
     "other": 0,
     "crash": null
    },
    "v15_35": {
-    "lean": 37.4,
-    "tLean": 0.42,
-    "turn": 5.5,
-    "tUp": 0.41,
+    "lean": 24.4,
+    "tLean": 0.51,
+    "turn": 2.6,
+    "tUp": 0.66,
     "wrong": 0,
-    "other": 0.1,
+    "other": 0,
     "crash": null
    },
    "v15_100": {
-    "lean": 74.2,
-    "tLean": 0.99,
-    "turn": 38.4,
-    "tUp": 0.48,
+    "lean": 70.7,
+    "tLean": 1.05,
+    "turn": 23.8,
+    "tUp": 0.52,
     "wrong": 0,
     "other": 0.1,
     "crash": null
@@ -735,7 +738,7 @@
    "v30_100": {
     "lean": 74.5,
     "tLean": 1.01,
-    "turn": 29.4,
+    "turn": 29.3,
     "tUp": 0.61,
     "wrong": 0,
     "other": 0.1,
@@ -753,16 +756,16 @@
     "crash": null
    },
    "held30": {
-    "decel": 16.5,
+    "decel": 16.4,
     "slide": 35,
     "lean": 58,
     "lift": 0,
     "crash": null
    },
    "taps30": {
-    "decel": 16,
+    "decel": 16.1,
     "slide": 16,
-    "lean": 44,
+    "lean": 45,
     "lift": 0,
     "crash": null
    },
@@ -774,7 +777,7 @@
     "crash": null
    },
    "held50": {
-    "decel": 18.1,
+    "decel": 18,
     "slide": 34,
     "lean": 58,
     "lift": 0,
@@ -782,7 +785,7 @@
    },
    "taps50": {
     "decel": 17.9,
-    "slide": 21,
+    "slide": 22,
     "lean": 57,
     "lift": 0,
     "crash": null
@@ -790,51 +793,51 @@
   },
   "strada": {
    "straight30": {
-    "decel": 14.5,
+    "decel": 14.6,
     "slide": 0,
-    "lean": 0,
+    "lean": 1,
     "lift": 0,
     "crash": null
    },
    "held30": {
-    "decel": 16.6,
-    "slide": 37,
+    "decel": 16.7,
+    "slide": 36,
     "lean": 58,
     "lift": 0,
     "crash": null
    },
    "taps30": {
-    "decel": 16.4,
-    "slide": 16,
+    "decel": 16.6,
+    "slide": 18,
     "lean": 46,
     "lift": 0,
     "crash": null
    },
    "straight50": {
     "decel": 15.9,
-    "slide": 1,
+    "slide": 0,
     "lean": 0,
     "lift": 0,
     "crash": null
    },
    "held50": {
-    "decel": 18.3,
+    "decel": 18.2,
     "slide": 35,
     "lean": 58,
     "lift": 0,
     "crash": null
    },
    "taps50": {
-    "decel": 18.2,
-    "slide": 27,
-    "lean": 58,
+    "decel": 17.8,
+    "slide": 19,
+    "lean": 50,
     "lift": 0,
     "crash": null
    }
   },
   "duetto": {
    "straight30": {
-    "decel": 14.4,
+    "decel": 14.5,
     "slide": 0,
     "lean": 0,
     "lift": 0,
@@ -848,52 +851,52 @@
     "crash": null
    },
    "taps30": {
-    "decel": 16.1,
-    "slide": 18,
+    "decel": 16.2,
+    "slide": 17,
     "lean": 46,
     "lift": 0,
     "crash": null
    },
    "straight50": {
     "decel": 15.7,
-    "slide": 1,
+    "slide": 0,
     "lean": 0,
     "lift": 0,
     "crash": null
    },
    "held50": {
     "decel": 17.6,
-    "slide": 35,
+    "slide": 36,
     "lean": 58,
     "lift": 0,
     "crash": null
    },
    "taps50": {
-    "decel": 17.8,
-    "slide": 25,
-    "lean": 57,
+    "decel": 17.4,
+    "slide": 20,
+    "lean": 50,
     "lift": 0,
     "crash": null
    }
   },
   "supermoto": {
    "straight30": {
-    "decel": 15.9,
+    "decel": 15.8,
     "slide": 0,
     "lean": 0,
     "lift": 0,
     "crash": null
    },
    "held30": {
-    "decel": 17.7,
+    "decel": 17.6,
     "slide": 38,
-    "lean": 56,
+    "lean": 57,
     "lift": 0,
     "crash": null
    },
    "taps30": {
-    "decel": 17.8,
-    "slide": 23,
+    "decel": 17.7,
+    "slide": 24,
     "lean": 44,
     "lift": 0,
     "crash": null
@@ -903,69 +906,69 @@
  "keysLap": {
   "corsa": {
    "pass": {
-    "time": 132.9,
-    "vmax": 37.5,
-    "crashes": 14,
-    "types": "wall 14"
+    "time": 133.6,
+    "vmax": 39.8,
+    "crashes": 15,
+    "types": "wall 15"
    },
    "kiefern": {
-    "time": 108.9,
-    "vmax": 43.4,
-    "crashes": 3,
-    "types": "wall 3"
+    "time": 101.9,
+    "vmax": 42.5,
+    "crashes": 1,
+    "types": "wall 1"
    }
   },
   "strada": {
    "pass": {
-    "time": 152.4,
-    "vmax": 41.1,
-    "crashes": 23,
-    "types": "wall 23"
+    "time": 141,
+    "vmax": 42.2,
+    "crashes": 17,
+    "types": "wall 17"
    },
    "kiefern": {
-    "time": 126.3,
-    "vmax": 36.4,
-    "crashes": 4,
-    "types": "wall 4"
+    "time": 123.9,
+    "vmax": 42.9,
+    "crashes": 1,
+    "types": "wall 1"
    }
   },
   "duetto": {
    "pass": {
-    "time": 179,
-    "vmax": 31.2,
-    "crashes": 23,
-    "types": "wall 23"
+    "time": 167.7,
+    "vmax": 39.4,
+    "crashes": 18,
+    "types": "wall 18"
    },
    "kiefern": {
-    "time": 130.9,
-    "vmax": 42.5,
+    "time": 126.5,
+    "vmax": 34.8,
     "crashes": 0,
     "types": ""
    }
   },
   "supermoto": {
    "pass": {
-    "time": 168.4,
-    "vmax": 34.7,
-    "crashes": 26,
-    "types": "wall 26"
+    "time": 165.9,
+    "vmax": 34.1,
+    "crashes": 24,
+    "types": "wall 24"
    },
    "kiefern": {
-    "time": 110.1,
-    "vmax": 37,
-    "crashes": 2,
-    "types": "wall 2"
+    "time": 125.1,
+    "vmax": 30,
+    "crashes": 0,
+    "types": ""
    }
   }
  },
  "keysHash": {
-  "corsa_easy": "c77d99709daae8ae wall@3.483",
-  "corsa_pro": "9606bad481fde5b2 wall@3.95",
-  "strada_easy": "e23cf53fbe06cf93 wall@3.575",
-  "strada_pro": "c4c9b84b6c229305 wall@3.917",
-  "duetto_easy": "724b9caea247cc19 wall@3.625",
-  "duetto_pro": "2e5081ead740ebea wall@4.017",
-  "supermoto_easy": "3c9eb47e62cb4eb0 wall@3.542",
-  "supermoto_pro": "601da8ec1749aafd wall@3.342"
+  "corsa_easy": "205f165702a19724 wall@3.467",
+  "corsa_pro": "2179a906769a3d11 wall@3.958",
+  "strada_easy": "45afabd8ff5a3bcc wall@3.567",
+  "strada_pro": "6981fac217409fce wall@4.008",
+  "duetto_easy": "c1986822eace4b0e wall@3.617",
+  "duetto_pro": "9afb163f00424f61 wall@4.05",
+  "supermoto_easy": "9befd922a8333583 wall@3.575",
+  "supermoto_pro": "d678dfbfe87841ca wall@3.925"
  }
 }

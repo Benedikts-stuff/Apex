@@ -26,7 +26,9 @@ for (const f of files) {
     for (const eng of ['alt']) {
       const b = L.ENGINES[eng].make(j.bike, trk, j.assist), v = st[r + F.speed];
       b.reset(st[r + F.x], st[r + F.z], st[r + F.yaw], trk.nearest(st[r + F.x], st[r + F.z]));
-      b.vx = Math.cos(b.yaw) * v; b.vz = Math.sin(b.yaw) * v; b.speed = v; b.vf = v; b.gear = st[r + F.gear];
+      // the gear that fits the speed (the recording's gear number need not exist any more, or sit elsewhere, once the gearbox changes)
+      const gs = b.spec.gears; let g = 0; while (g < gs.length - 1 && v > gs[g] * 0.9) g++;
+      b.vx = Math.cos(b.yaw) * v; b.vz = Math.sin(b.yaw) * v; b.speed = v; b.vf = v; b.gear = g;
       b.fb = st[r + F.fb]; b.hang = st[r + F.hang]; b.steer = st[r + F.steerOut]; b.throttle = st[r + F.throttleOut]; b.brake = st[r + F.brakeOut];
       let crash = null, saMax = 0, leanMax = 0;
       for (let i = i0; i < i1; i++) {
