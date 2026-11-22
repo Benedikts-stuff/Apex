@@ -628,6 +628,8 @@ ${DIRT_COL}` : `
       return surfE;
     };
     this.surf = surf; this.heightAt = (x, z) => surf(x, z).y;
+    // off the asphalt of a circuit the bikes are drawn standing on this ground, not on the road's plane carried out sideways (js/models.js)
+    if (LOOP) t.groundY = this.heightAt;
     const tm = terrainMat(new THREE.Vector4(gx0, gz0, gx1, gz1)); this.terrainMat = tm;
     {   // one set of normals for the whole grid, then tiles of 64 x 64 cells (culled one by one, no seams in the shading)
       const pos = new Float32Array(NV * 3), idx = new Uint32Array((gnx - 1) * (gnz - 1) * 6); let k = 0;

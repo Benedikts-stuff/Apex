@@ -981,7 +981,11 @@
     // each wheel stands on the road where it actually is: height and pitch come from the surface under the two contact patches
     let gy = p.y || 0, gs = Math.atan(p.slope || 0); const trk = p.track;
     if (trk && trk.py && trk.roadY && !p.crashed) {
-      const hw = vis.hx * vis.scale, cx = Math.cos(p.yaw) * hw, cz = Math.sin(p.yaw) * hw, yF = trk.roadY(p.x + cx, p.z + cz, p.idx), yR = trk.roadY(p.x - cx, p.z - cz, p.idx);
+      const hw = vis.hx * vis.scale, cx = Math.cos(p.yaw) * hw, cz = Math.sin(p.yaw) * hw;
+      // the physics rides on the road's plane, carried on sideways past its edge. Off the asphalt of a circuit (trk.groundY) the
+      // wheels stand on the ground you see instead - in the infield it can lie well above or below that plane. Looks only
+      const at = (x, z) => { const y = trk.roadY(x, z, p.idx); if (!trk.groundY) return y; const o = Math.abs(trk.lateral(p.idx, x, z)) - trk.hw - trk.kerbW; return o > 0.2 ? lerp(y, trk.groundY(x, z), smoothstep(0.2, 1.4, o)) : y; };
+      const yF = at(p.x + cx, p.z + cz), yR = at(p.x - cx, p.z - cz);
       gy = (yF + yR) / 2; gs = Math.atan2(yF - yR, 2 * hw);
     }
     // the suspension as the physics has it (p.suspF / p.suspR: how far each end is in [m]; below 0 that wheel is off the road, and the bike with it)

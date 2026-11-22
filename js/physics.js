@@ -643,7 +643,7 @@
 
       // ---- barriers
       const side = this.d < 0 ? 0 : 1, sg = side ? 1 : -1;
-      const lim = t.bar[side][this.idx] - 0.6;
+      const lim = (t.wall || t.bar)[side][this.idx] - 0.6;      // wall: the barriers, and the bales across a partner circuit's road
       if (Math.abs(this.d) > lim) {
         const nx = t.nx[this.idx] * sg, nz = t.nz[this.idx] * sg;
         const pen = Math.abs(this.d) - lim; this.x -= nx * pen; this.z -= nz * pen;
@@ -752,7 +752,7 @@
     }
     _contain(o, r) {
       const t = this.track; const i = t.nearest(o.x, o.z, this.idx); const d = t.lateral(i, o.x, o.z);
-      const side = d < 0 ? 0 : 1, sg = side ? 1 : -1, lim = t.bar[side][i] - r;
+      const side = d < 0 ? 0 : 1, sg = side ? 1 : -1, lim = (t.wall || t.bar)[side][i] - r;
       if (Math.abs(d) > lim) {
         const nx = t.nx[i] * sg, nz = t.nz[i] * sg, pen = Math.abs(d) - lim;
         o.x -= nx * pen; o.z -= nz * pen; const vn = o.vx * nx + o.vz * nz;

@@ -184,6 +184,7 @@
         else if (this.def.elev) { this._heightsLoop(); this._terrainSetup(); }
         else if (this.def.heightsFrom) { this._heightsFrom(); this._terrainSetup(); }
         this._zones();
+        this._closeJunctions();
         if (this.def.dirt) for (let i = 0; i < this.n; i++) if (this.dirtAt(i)) this.kerb[0][i] = this.kerb[1][i] = 0;
         this._racingLine();
         this._corners();
@@ -395,6 +396,36 @@
       return this.py[i] + (this.py[j] - this.py[i]) * f;
     }
     heightAt(i, along) { if (!this.py) return 0; i = this.wr(i); const j = this.open ? Math.min(i + 1, this.n - 1) : this.wr(i + 1), k = this.open ? Math.max(i - 1, 0) : this.wr(i - 1), t = clamp((along || 0) / this.ds, -1, 1); return t >= 0 ? this.py[i] + (this.py[j] - this.py[i]) * t : this.py[i] + (this.py[i] - this.py[k]) * t; }
+
+    /* where a partner circuit's road leaves this one, a wall of bales closes it off (js/passstyle.js puts it there, WALL out from
+       this circuit's centre line, right across the partner's road). It stops a bike like any barrier. wall[s][i] is how far out a
+       bike can go: the barrier (bar), or nearer, where the line out from the centre first meets the partner's road behind the bales.
+       Physics only; the barriers you see stay where bar has them. A partner copy (AX.trackOf) is never ridden and keeps bar */
+    _closeJunctions() {
+      const N = this.n; this.wall = [Float32Array.from(this.bar[0]), Float32Array.from(this.bar[1])];
+      if (PAIRING || !this.def.pair || !AX.TRACKS[this.def.pair]) return;
+      const P = AX.trackOf(this.def.pair), M = P.n, WALL = this.hw + this.kerbW + 3, half = P.hw + 0.9;
+      const on = new Uint8Array(M);
+      for (let k = 0; k < M; k++) { const j = this.nearest(P.px[k], P.pz[k], -1); on[k] = Math.abs(this.along(j, P.px[k], P.pz[k])) < 2.5 && Math.abs(this.lateral(j, P.px[k], P.pz[k])) < WALL ? 1 : 0; }
+      // behind the bales: the partner's road for 60 m on from each wall (further on it is just some other road beyond the barriers)
+      const behind = new Uint8Array(M), mw = (k) => ((k % M) + M) % M;
+      for (let k = 0; k < M; k++) {
+        if (on[mw(k - 1)] && !on[k]) for (let q = 0; q < 60 && !on[mw(k + q)]; q++) behind[mw(k + q)] = 1;
+        if (!on[mw(k - 1)] && on[k]) for (let q = 1; q <= 60 && !on[mw(k - q)]; q++) behind[mw(k - q)] = 1;
+      }
+      const near = new Uint8Array(N);
+      for (let k = 0; k < M; k++) if (behind[k]) { const j = this.nearest(P.px[k], P.pz[k], -1); if (Math.hypot(this.px[j] - P.px[k], this.pz[j] - P.pz[k]) < 45) for (let o = -45; o <= 45; o++) near[this.wr(j + o)] = 1; }
+      for (let i = 0; i < N; i++) {
+        if (!near[i]) continue;
+        for (let s = 0; s < 2; s++) {
+          const sg = s ? 1 : -1; let hint = -1;
+          for (let L = this.hw + this.kerbW; L < this.bar[s][i]; L += 0.25) {
+            const x = this.px[i] + this.nx[i] * sg * L, z = this.pz[i] + this.nz[i] * sg * L, k = P.nearest(x, z, hint); hint = k;
+            if (behind[k] && Math.abs(P.along(k, x, z)) < 2.5 && Math.abs(P.lateral(k, x, z)) < half) { this.wall[s][i] = L; break; }
+          }
+        }
+      }
+    }
 
     /* ---------- terrain around the road: best-fit plane + inverse-distance blend of the road heights + noise */
     _terrainSetup() {
@@ -700,7 +731,9 @@
   }
 
   AX.Track = Track;
-  const TRK = {}; AX.trackOf = (id) => TRK[id] || (TRK[id] = new Track(id));      // shared, read-only copies (a variant's partner circuit)
+  // shared, read-only copies (a variant's partner circuit). While one is built it does not look for its own partner (no endless pair)
+  const TRK = {}; let PAIRING = 0;
+  AX.trackOf = (id) => { if (!TRK[id]) { PAIRING++; try { TRK[id] = new Track(id); } finally { PAIRING--; } } return TRK[id]; };
   AX.trackUtil = { smoothLoop, minLoop, maxLoop, curv3, vnoise2, ridge };
   if (typeof module !== 'undefined' && module.exports) module.exports = AX;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
