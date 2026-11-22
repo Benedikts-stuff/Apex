@@ -595,12 +595,12 @@ ${DIRT_COL}` : `
     return [GA, GB]; };
     const corridor = (t, X) => { const N = t.n, [GA, GB] = bands(t);
     for (let i = 0; i < N; i++) {
-      const px = t.px[i], pz = t.pz[i], nx = t.nx[i], nz = t.nz[i], y0 = t.py[i], nearStream = !X && Math.abs(i - sIdx) < 30, nearT = X && XN.d[i] < FOOT + EASE + R + 2;
+      const px = t.px[i], pz = t.pz[i], nx = t.nx[i], nz = t.nz[i], y0 = t.py[i], nearStream = !X && Math.abs(i - sIdx) < 30, nearT = X && XN.d[i] < FOOT + EASE + R + 2, Ri = LOOP ? Math.min(50, Math.max(R, t.bar[0][i] + 14.5, t.bar[1][i] + 14.5)) : R;
       if (X && onRoadT(px, pz)) continue;      // the partner's road where it runs on the ridden one: that one shapes the ground
-      const ix0 = Math.max(0, Math.floor((px - R - gx0) / GSTEP)), ix1 = Math.min(gnx - 1, Math.ceil((px + R - gx0) / GSTEP));
-      const iz0 = Math.max(0, Math.floor((pz - R - gz0) / GSTEP)), iz1 = Math.min(gnz - 1, Math.ceil((pz + R - gz0) / GSTEP));
+      const ix0 = Math.max(0, Math.floor((px - Ri - gx0) / GSTEP)), ix1 = Math.min(gnx - 1, Math.ceil((px + Ri - gx0) / GSTEP));
+      const iz0 = Math.max(0, Math.floor((pz - Ri - gz0) / GSTEP)), iz1 = Math.min(gnz - 1, Math.ceil((pz + Ri - gz0) / GSTEP));
       for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) {
-        const dx = gx0 + ix * GSTEP - px, dz = gz0 + iz * GSTEP - pz, d2 = dx * dx + dz * dz; if (d2 > R * R) continue;
+        const dx = gx0 + ix * GSTEP - px, dz = gz0 + iz * GSTEP - pz, d2 = dx * dx + dz * dz; if (d2 > Ri * Ri) continue;
         const d = Math.sqrt(d2), lat = dx * nx + dz * nz, s = lat >= 0 ? 1 : 0, e = Math.abs(lat), bar = t.bar[s][i], wall = !LOOP && t.barType[s][i] === 2, v = iz * gnx + ix, nat = NAT[v];
         const y = nearT && e < bar + 14 ? xY(i, px + dx, pz + dz) : y0;
         let F;
@@ -798,7 +798,7 @@ ${DIRT_COL}` : `
         const KP = new Uint8Array(XT.n);
         for (let i = 0; i < XT.n; i++) {
           const j = t.nearest(XT.px[i], XT.pz[i], -1), lat = t.lateral(j, XT.px[i], XT.pz[i]), al = t.along(j, XT.px[i], XT.pz[i]);
-          KP[i] = Math.abs(al) < 2.5 && Math.abs(lat) < 1.2 && Math.abs(XT.tx[i] * t.tx[j] + XT.tz[i] * t.tz[j]) > 0.995 ? 0 : 1;
+          KP[i] = Math.abs(al) < 2.5 && Math.abs(lat) < 0.15 && Math.abs(XT.tx[i] * t.tx[j] + XT.tz[i] * t.tz[j]) > 0.995 ? 0 : 1;      // only where the two lines are one: where they part, the partner's edge tapers out from under the ridden one's (cut at 1.2 m it stood out as a step)
         }
         const KEEP = new Uint8Array(XT.n); for (let i = 0; i < XT.n; i++) for (let o = -3; o <= 3; o++) if (KP[(i + o + XT.n) % XT.n]) KEEP[i] = 1;
         for (let i = 0; i < XT.n; i++) {
@@ -954,7 +954,7 @@ ${DIRT_COL}` : `
           const on = near && (LOOP || (i > 6 && i < N - 6 && Math.abs(i - sIdx) > 10)) && !(X && onT(t.px[i] + t.nx[i] * sg * t.bar[sd][i], t.pz[i] + t.nz[i] * sg * t.bar[sd][i], 0.6)), inWall = !LOOP && t.barType[sd][i] === 2;
           if (on) {
             const base = pos.length / 3;
-            const bx = t.px[i] + t.nx[i] * sg * t.bar[sd][i], bz = t.pz[i] + t.nz[i] * sg * t.bar[sd][i], by = X ? xY(i, bx, bz) : t.py[i];
+            const bx = t.px[i] + t.nx[i] * sg * t.bar[sd][i], bz = t.pz[i] + t.nz[i] * sg * t.bar[sd][i], by = LOOP ? surf(bx, bz).y + 0.12 : X ? xY(i, bx, bz) : t.py[i];
             for (const [dl, h] of profile) { const L = t.bar[sd][i] - (inWall ? 0.14 : 0.1) - dl; pos.push(t.px[i] + t.nx[i] * sg * L, by + h, t.pz[i] + t.nz[i] * sg * L); }
             if (prev) for (let k = 0; k < NPf - 1; k++) { const a = base - NPf + k, bb = base + k; if (sd) idx.push(a, a + 1, bb, a + 1, bb + 1, bb); else idx.push(a, bb, a + 1, a + 1, bb, bb + 1); }
             if (i % 4 === 0 && !inWall && ii < N) posts.push([bx, by, bz, -t.yaw[i] + Math.PI / 2 + (sd ? Math.PI : 0)]);

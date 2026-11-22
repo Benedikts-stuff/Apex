@@ -425,20 +425,22 @@
   /* ------------------------------------------------------------------ particles */
   const _v = new THREE.Vector3(), _kv = new THREE.Vector3();
   function emit(b, vis, f) {
-    const ys = b.y || 0;
+    const circ = !!G.world.styled && !!b.track && !b.track.open;      // a circuit (Waldring): turf and gravel, not the pass's stone shoulder
+    const ys = b.track && b.track.roadY ? AX.Models.standY(b.track, b.idx, b.x, b.z) : b.y || 0;      // the ground you see under the bike
     const sm = G.smoke, sc = vis.scale, cx = Math.cos(b.yaw), sz = Math.sin(b.yaw), rx = b.x - cx * vis.hx * sc, rz = b.z - sz * vis.hx * sc, r = Math.random;
     if (b.crashed) {
       if (b.speed > 3) {
         if (b.surf <= SURF.KERB && r() < 0.6) G.sparks.spawn(b.x + (r() - 0.5), 0.1 + ys, b.z + (r() - 0.5), -b.vx * 0.3 + (r() - 0.5) * 6, 1 + r() * 3, -b.vz * 0.3 + (r() - 0.5) * 6, 0.25 + r() * 0.3, 0.12, 1, 0.75, 0.3, 1, 0, 1, 12);
-        if (b.surf >= SURF.GRASS && r() < 0.5) { const g = b.surf === SURF.GRAVEL; sm.spawn(b.x, 0.3 + ys, b.z, (r() - 0.5) * 3, 1.5 + r() * 2, (r() - 0.5) * 3, 0.9, 0.9, g ? 0.72 : 0.36, g ? 0.64 : 0.42, g ? 0.46 : 0.22, 0.55, 2.4, 1.5, 0); }
+        if (b.surf >= SURF.GRASS && r() < 0.5) { const g = b.surf === SURF.GRAVEL; sm.spawn(b.x, 0.3 + ys, b.z, (r() - 0.5) * 3, (circ ? 0.6 : 1.5) + r() * (circ ? 0.8 : 2), (r() - 0.5) * 3, 0.9, circ ? 0.5 : 0.9, g ? 0.72 : 0.36, g ? 0.64 : 0.42, g ? 0.46 : 0.22, 0.55, 2.4, 1.5, 0); }
       }
       return;
     }
     if (G.world.leafFx) G.world.leafFx.ride(b, rx, rz, ys);       // leaves lying on the road whirl up behind the rear wheel
     if ((b.surf === SURF.GRASS || b.surf === SURF.GRAVEL) && b.speed > 5 && r() < 0.7) {
       // on the styled pass the strip beside the lane is a grey gravel shoulder, not turf: pale stone dust and grit, not green
-      const g = b.surf === SURF.GRAVEL || !!G.world.styled, st = G.world.styled ? 0.92 : 1;
-      sm.spawn(rx, 0.2 + ys, rz, b.vx * 0.3 + (r() - 0.5) * 3, 0.8 + r() * 1.8, b.vz * 0.3 + (r() - 0.5) * 3, 0.8 + r() * 0.6, 0.6, g ? 0.74 * st : 0.42, g ? 0.66 * st : 0.5, g ? 0.48 * (2 - st) : 0.26, g ? 0.5 : 0.32, 2.6, 1.4, 0);
+      // on a circuit grass is turf: a low spray, no cloud; gravel kicks up dust that stays low (it rose over the rider's head)
+      const g = b.surf === SURF.GRAVEL || (!!G.world.styled && !circ), st = G.world.styled ? 0.92 : 1, turf = circ && !g;
+      sm.spawn(rx, 0.2 + ys, rz, b.vx * 0.3 + (r() - 0.5) * 3, (circ ? 0.25 : 0.8) + r() * (circ ? 0.7 : 1.8), b.vz * 0.3 + (r() - 0.5) * 3, circ ? 0.6 + r() * 0.4 : 0.8 + r() * 0.6, turf ? 0.3 : circ ? 0.45 : 0.6, g ? 0.74 * st : 0.42, g ? 0.66 * st : 0.5, g ? 0.48 * (2 - st) : 0.26, turf ? 0.22 : g ? (circ ? 0.38 : 0.5) : 0.32, circ ? 1.1 : 2.6, 1.4, 0);
       if (r() < 0.5) sm.spawn(rx, 0.15 + ys, rz, b.vx * 0.5 + (r() - 0.5) * 5, 2 + r() * 3, b.vz * 0.5 + (r() - 0.5) * 5, 0.5, 0.11, g ? 0.6 * st : 0.3, g ? 0.54 * st : 0.44, g ? 0.4 * (2 - st) : 0.18, 0.95, 0, 0.6, 14);
     }
     if (b.surf === SURF.DIRT && b.speed > 4 && !b.airR) {
@@ -456,7 +458,7 @@
     }
   }
   function burst(b) {
-    const ys = b.y || 0;
+    const ys = b.track && b.track.roadY ? AX.Models.standY(b.track, b.idx, b.x, b.z) : b.y || 0;
     const r = Math.random, g = b.surf === SURF.GRAVEL;
     for (let k = 0; k < 14; k++) G.smoke.spawn(b.x, 0.3 + ys, b.z, b.vx * 0.3 + (r() - 0.5) * 7, 1 + r() * 3, b.vz * 0.3 + (r() - 0.5) * 7, 0.9 + r() * 0.5, 0.7, g ? 0.74 : 0.8, g ? 0.66 : 0.8, g ? 0.5 : 0.8, 0.35, 3, 1.6, 0);
     if (b.surf <= SURF.KERB) for (let k = 0; k < 22; k++) G.sparks.spawn(b.x, 0.3 + ys, b.z, b.vx * 0.5 + (r() - 0.5) * 12, 1 + r() * 5, b.vz * 0.5 + (r() - 0.5) * 12, 0.3 + r() * 0.4, 0.13, 1, 0.78, 0.3, 1, 0, 0.8, 12);
@@ -1337,7 +1339,7 @@
         r.x = lerp(b._px, b.x, a); r.z = lerp(b._pz, b.z, a); r.yaw = b._pyaw + AX.wrapAngle(b.yaw - b._pyaw) * a;
         r.lean = lerp(b._plean, b.lean, a); r.pitch = lerp(b._ppitch, b.pitch, a); r.y = lerp(b._py || 0, b.y || 0, a);
       }
-      AX.Models.syncBike(G.vis[i], r, dt, G.time);
+      AX.Models.syncBike(G.vis[i], r, running ? dt : 0, G.time);      // paused: the wheels stand still too
       // knee sliders and elbows that touch the asphalt draw a hair-thin line
       const rig = G.vis[i].rider, near = b === p || distToPlayer(b) < 70;
       for (let s = 0; s < 2; s++) {

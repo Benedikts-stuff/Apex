@@ -698,9 +698,11 @@
   let _csMat = null;
   function contactShadowMat() {
     if (_csMat) return _csMat;
-    const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d');
-    const gr = g.createRadialGradient(64, 32, 2, 64, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,0.75)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    g.setTransform(2, 0, 0, 1, -64, 0); g.fillStyle = gr; g.fillRect(0, 0, 128, 64);
+    // the plane is (wheelbase + 0.9) x 0.62 m: the tyres touch at about 0.5 -/+ 0.31 of its length
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
+    const blob = (cx, rx, ry, a0, a1) => { const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, 'rgba(0,0,0,' + a0 + ')'); gr.addColorStop(0.5, 'rgba(0,0,0,' + a1 + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.setTransform(rx, 0, 0, ry, cx, 32); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, 6.2832); g.fill(); };
+    blob(128, 110, 26, 0.16, 0.07);                    // the bike over the road: just a breath of shade
+    for (const u of [0.19, 0.81]) blob(256 * u, 24, 11, 0.62, 0.3);    // where the tyres touch: dark and small
     _csMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
     return _csMat;
   }
@@ -976,22 +978,26 @@
   /* ---------------------------------------------------------------- per-frame sync from physics */
   const _mw = new THREE.Matrix4(), _fw = new THREE.Vector3();
   const _pin = new Float32Array(220), _m1 = new THREE.Matrix4();
+  /* what a bike stands on at (x, z), the way you see it. The physics rides on the road's plane, carried on sideways past its edge;
+     off the asphalt of a circuit (trk.groundY) that is the ground you see instead - in the infield it can lie well above or below
+     that plane. Looks only: the bike, its dust and its sparks */
+  function standY(trk, idx, x, z) {
+    const y = trk.roadY(x, z, idx); if (!trk.groundY) return y;
+    const o = Math.abs(trk.lateral(idx, x, z)) - trk.hw - trk.kerbW; return o > 0.2 ? lerp(y, trk.groundY(x, z), smoothstep(0.2, 1.4, o)) : y;
+  }
   function syncBike(vis, p, dt, time) {
     const spec = vis.spec, maxLean = spec.maxLean * Math.PI / 180;
     // each wheel stands on the road where it actually is: height and pitch come from the surface under the two contact patches
     let gy = p.y || 0, gs = Math.atan(p.slope || 0); const trk = p.track;
     if (trk && trk.py && trk.roadY && !p.crashed) {
       const hw = vis.hx * vis.scale, cx = Math.cos(p.yaw) * hw, cz = Math.sin(p.yaw) * hw;
-      // the physics rides on the road's plane, carried on sideways past its edge. Off the asphalt of a circuit (trk.groundY) the
-      // wheels stand on the ground you see instead - in the infield it can lie well above or below that plane. Looks only
-      const at = (x, z) => { const y = trk.roadY(x, z, p.idx); if (!trk.groundY) return y; const o = Math.abs(trk.lateral(p.idx, x, z)) - trk.hw - trk.kerbW; return o > 0.2 ? lerp(y, trk.groundY(x, z), smoothstep(0.2, 1.4, o)) : y; };
-      const yF = at(p.x + cx, p.z + cz), yR = at(p.x - cx, p.z - cz);
+      const yF = standY(trk, p.idx, p.x + cx, p.z + cz), yR = standY(trk, p.idx, p.x - cx, p.z - cz);
       gy = (yF + yR) / 2; gs = Math.atan2(yF - yR, 2 * hw);
     }
     // the suspension as the physics has it (p.suspF / p.suspR: how far each end is in [m]; below 0 that wheel is off the road, and the bike with it)
     const SU = p.suspF != null && p.spec && !p.crashed ? p.spec.susp || AX.SUSP : null;
     if (SU) { const gF = Math.max(0, -p.suspF), gR = Math.max(0, -p.suspR); gy += (gF + gR) / 2; gs += Math.atan2(gF - gR, 2 * vis.hx * vis.scale); }
-    vis.root.position.set(p.x, gy + (p.surf === AX.SURF.KERB ? 0.075 : p.surf === AX.SURF.GRAVEL ? 0.012 : 0.02), p.z);   // sit on the surface, not in it
+    vis.root.position.set(p.x, gy + (p.surf === AX.SURF.KERB ? 0.075 : p.surf === AX.SURF.GRAVEL ? 0.012 : 0.006), p.z);   // sit on the surface, not in it
     vis.root.rotation.set(0, -p.yaw, gs, 'YZX');   // yaw, then the road's slope
     // kerb rattle / off-road shake
     const rough = p.surf === AX.SURF.KERB ? 0.022 : (p.surf === AX.SURF.GRASS || p.surf === AX.SURF.GRAVEL) ? 0.03 : p.surf === AX.SURF.DIRT ? 0.012 : 0;
@@ -1169,5 +1175,5 @@
     vis.root.traverse(f); vis.rider.group.traverse(f); vis.brakeMat = new THREE.MeshBasicMaterial(); return vis;
   }
 
-  AX.Models = { buildBike, syncBike, disposeBike, ghostify, GeoBuilder, loft, roundedBox, capsule, tubeBetween, arcShell, M, lin, numberTexture };
+  AX.Models = { buildBike, syncBike, standY, disposeBike, ghostify, GeoBuilder, loft, roundedBox, capsule, tubeBetween, arcShell, M, lin, numberTexture };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
