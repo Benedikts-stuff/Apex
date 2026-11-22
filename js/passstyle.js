@@ -151,8 +151,8 @@
           {
             float gm = smoothstep(-0.35, 0.35, vGrav + (nA(vW.xz * 0.45) - 0.5) * 0.5);
             // the fine stone grain fades out with distance before it can shimmer
-            float fw2 = length(fwidth(vW.xz)), fine = 1.0 - smoothstep(0.08, 0.3, fw2);
-            float pb = nA(vW.xz * 1.6) * 0.55 + nA(vW.xz * 7.0) * 0.45 * fine + 0.225 * (1.0 - fine);
+            float fw2 = max(length(dFdx(vW.xz)), length(dFdy(vW.xz)));      // how much ground one pixel covers, along its longer side [m]
+            float pb = mix(0.5, nA(vW.xz * 1.6), 1.0 - smoothstep(0.12, 0.31, fw2)) * 0.55 + mix(0.5, nA(vW.xz * 7.0), 1.0 - smoothstep(0.028, 0.07, fw2)) * 0.45;
             vec3 gc = mix(${v3(P.gravelDark)}, ${v3(P.gravel)}, smoothstep(0.2, 0.85, pb));
             g = mix(g, gc, gm);
           }
@@ -178,20 +178,21 @@
         float dVn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(dH21(i), dH21(i + vec2(1.0, 0.0)), f.x), mix(dH21(i + vec2(0.0, 1.0)), dH21(i + vec2(1.0, 1.0)), f.x), f.y); }
         float dWear(vec2 r){ return texture2D(uDirt, vec2((r.y - uDirtR.x) / (uDirtR.y - uDirtR.x), r.x / uDirtR.z + 0.5)).r; }
         vec2 dRot(vec2 r){ return vec2(0.8 * r.y - 0.6 * r.x, 0.6 * r.y + 0.8 * r.x); }      // the noise's grid lies askew to the road: no rows of clods
-        float dHgt(vec2 r, float fine){ vec2 q = dRot(r); return -0.11 * dWear(r) + 0.035 * dVn(q * 0.9) + (0.014 * dVn(q * 4.5) + 0.006 * dVn(q * 17.0)) * fine; }
+        float dBl(float f, float fw){ return 1.0 - smoothstep(0.2 / f, 0.5 / f, fw); }      // a pattern of f per metre, seen with fw metres a pixel: 1 sharp ... 0 gone (before it can alias)
+        float dHgt(vec2 r, float fw){ vec2 q = dRot(r); return -0.11 * dWear(r) + 0.035 * mix(0.5, dVn(q * 0.9), dBl(0.9, fw)) + 0.014 * mix(0.5, dVn(q * 4.5), dBl(4.5, fw)) + 0.006 * mix(0.5, dVn(q * 17.0), dBl(17.0, fw)); }
 `;
       const DIRT_COL = !dirt ? '' : `
           // packed dirt (Motard loop). The asphalt runs out into it along a ragged edge. Where tyres have gone the earth is pressed
           // and damp (darker), beside a rut lie the crumbs it threw up (lighter); clods and small stones show up close
           float dAmt = smoothstep(0.3, 0.7, vKb.z + (dVn(dRot(vR) * 1.1) - 0.5) * 0.55);
-          float dFine = 1.0 - smoothstep(0.05, 0.22, length(fwidth(vR)));
+          float dFw = max(length(dFdx(vR)), length(dFdy(vR)));
           {
             float w = dWear(vR), wn = 0.5 * (dWear(vR + vec2(0.13, 0.0)) + dWear(vR - vec2(0.13, 0.0)));
             vec2 dq = dRot(vR);
             float tone = dVn(dq * 0.22) * 0.6 + dVn(dq * 0.9) * 0.4;
             vec3 dc = mix(${v3(P.dirtDark)}, ${v3(P.dirt)}, smoothstep(0.2, 0.8, tone));
-            dc *= 0.9 + 0.2 * mix(0.5, dVn(dq * 4.5), dFine);
-            dc *= 1.0 - 0.16 * dFine * smoothstep(0.7, 0.86, dVn(dq * 11.0 + 3.7));
+            dc *= 0.9 + 0.2 * mix(0.5, dVn(dq * 4.5), dBl(4.5, dFw));
+            dc *= 1.0 - 0.16 * dBl(11.0, dFw) * smoothstep(0.7, 0.86, dVn(dq * 11.0 + 3.7));
             dc = mix(dc, ${v3(P.dirtMoist)}, smoothstep(0.04, 0.85, w) * 0.72);
             dc = mix(dc, ${v3(P.dirtCrumb)}, clamp((wn - w) * 2.2, 0.0, 0.5));
             c = mix(c, dc, dAmt);
@@ -232,8 +233,8 @@ ${DIRT_COL}` : `
           // the slope of the surface from samples either side (in road metres), then carried to the screen: smooth across the
           // wear map's texels (the slope of the filtered map itself, taken per pixel block, showed every texel as a step)
           const float E = 0.03;
-          float h0 = dHgt(vR, dFine);
-          vec2 g = vec2(dHgt(vR + vec2(E, 0.0), dFine) - dHgt(vR - vec2(E, 0.0), dFine), dHgt(vR + vec2(0.0, E), dFine) - dHgt(vR - vec2(0.0, E), dFine)) / (2.0 * E);
+          float h0 = dHgt(vR, dFw);
+          vec2 g = vec2(dHgt(vR + vec2(E, 0.0), dFw) - dHgt(vR - vec2(E, 0.0), dFw), dHgt(vR + vec2(0.0, E), dFw) - dHgt(vR - vec2(0.0, E), dFw)) / (2.0 * E);
           vec2 rx = dFdx(vR), ry = dFdy(vR);
           vec2 dHd = dAmt * vec2(dot(g, rx), dot(g, ry)) + h0 * vec2(dFdx(dAmt), dFdy(dAmt));
           vec3 sp = -vViewPosition, sx = dFdx(sp), sy = dFdy(sp), r1 = cross(sy, normal), r2 = cross(normal, sx);
