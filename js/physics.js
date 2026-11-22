@@ -39,6 +39,17 @@
   const SUSP_ANTISQUAT = 0.5;           // the chain pull holds the rear up: under power the shock feels only half of the load moved onto it
   const SUSP_GRIP = 0.35;               // how much of the change in load over a rise or a crest the tyres feel for drive and braking
   const SUSP_GRIP_MIN = 0.85;           // ... but never less than this share of their grip (the side grip is left alone)
+  /* the limit, with warning. A tyre worked past its grip for too long lets go for a moment - a slip: the rear snaps a few degrees
+     further out, or the front washes and twitches, and the tyre howls (it howls louder already while it builds up). Then there is a
+     short window to save it - roll off a little, let go of the brake, stand the bike up; ride on through it and it goes down.
+     Shutting the throttle in a big slide makes the rear bite all at once: a jolt through the bike, past the second angle a highside.
+     How much of this each assist level gets: RISK (Off all of it, Sport less: the times and angles stretch; Easy and the AI none). */
+  const RISK = { pro: 1, sport: 0.75 };
+  const RUT_U = 1.2, RUT_A = 0.12;      // rear: past this use of its grip on the throttle (1 = all of it), this much of it (use over the line x seconds) and it lets go
+  const RUT_KICK = 5 * DEG, RUT_KICK_T = 0.12;   // ... the snap: this much more slide, over this long
+  const RUT_WIN = 0.6, RUT_SAVE = 0.25;  // ... seconds to save it: roll off this much of the throttle, or stand it up 6 degrees
+  const FR_PUSH = 0.35, FR_SLIP = 0.15, FR_DOWN = 0.5;   // front: pushing this hard (0-1) this long, it slips (twitch); this long and it folds
+  const HS = [14 * DEG, 24 * DEG];       // throttle snapped shut leaned over in a slide this big: a jolt / a highside
   const SUSP_LIFT = 0.3;                // ... and how much of it goes into how easily the front comes up
 
   /* tc: traction-control slip ceiling (0 = off) · wcBase / wcBack: wheelie height the assist allows with neutral / weight-back body
@@ -91,14 +102,14 @@
       this.sPrev = this.idx * this.track.ds + this.track.along(this.idx, x, z);
       this.prog = 0; this.lap = 0; this.lapStartT = 0; this.time = 0; this.lastLap = 0; this.bestLap = 0;
       this.crashed = false; this.crashT = 0; this.crashType = ''; this.ghostT = 0;
-      this.wheelieT = 0; this.wheelieAir = 0; this.wheelieKey = false; this.aFull = 0; this.latFrac = 0; this.Gr = 15; this.slope = 0; this.hang = 0; this.fb = 0; this.hangIn = 0; this.mark = 0; this.offT = 0; this.thrHist = 0; this.tuckT = 0; this.brkLean0 = 0; this.overT = 0; this.overWarn = 0; this.slideLean = 0; this.soA = 0; this.soB = 0; this.soC = 0; this.soD = 0; this.wob = 0; this.wobV = 0; this.wobT = 0; this.stempT = 0; this.stempSign = 1; this.sus = null; this.gLoad = 1; this.airF = false; this.airR = false; this.suspF = 0; this.suspR = 0; this.landF = 0; this.landR = 0;
+      this.wheelieT = 0; this.wheelieAir = 0; this.wheelieKey = false; this.aFull = 0; this.latFrac = 0; this.Gr = 15; this.slope = 0; this.hang = 0; this.fb = 0; this.hangIn = 0; this.mark = 0; this.offT = 0; this.thrHist = 0; this.tuckT = 0; this.brkLean0 = 0; this.overT = 0; this.overWarn = 0; this.slideLean = 0; this.soA = 0; this.soB = 0; this.soC = 0; this.soD = 0; this.wob = 0; this.wobV = 0; this.wobT = 0; this.stempT = 0; this.stempSign = 1; this.sus = null; this.gLoad = 1; this.airF = false; this.airR = false; this.suspF = 0; this.suspR = 0; this.landF = 0; this.landR = 0; this.rutA = 0; this.rutT = 0; this.rutThr0 = 0; this.rutLean0 = 0; this.rutKickT = 0; this.rutSign = 1; this.rutCool = 0; this.frT = 0; this.thrPk = 0; this.hsDone = false; this.riskWarn = 0;
       this.finished = false; this.finishTime = 0;
       this.rd = { x, z, vx: 0, vz: 0, rot: 0, rotV: 0, h: 0, vh: 0 };
       this._clearFx();
     }
     _clearFx() {
       const f = this.fx;
-      f.rearSkid = 0; f.frontSkid = 0; f.squeal = 0; f.landing = 0; f.scrape = 0; f.shift = 0;
+      f.rearSkid = 0; f.frontSkid = 0; f.squeal = 0; f.slip = 0; f.landing = 0; f.scrape = 0; f.shift = 0;
       f.backfire = 0; f.kerb = 0; f.wallHit = 0; f.crashStart = false; f.respawn = false;
     }
 
@@ -138,7 +149,7 @@
       this.lean = 0; this.leanVel = 0; this.pitch = 0; this.pitchVel = 0; this.steer = 0;
       this.gear = 0; this.rpm = this.spec.idle * 2; this.shiftT = 0;
       this.crashed = false; this.ghostT = 2.2; this.offT = 0;
-      this.fx.respawn = true; this.sus = null; this.gLoad = 1; this.airF = this.airR = false;
+      this.fx.respawn = true; this.rutA = this.rutT = this.rutKickT = this.frT = this.riskWarn = 0; this.sus = null; this.gLoad = 1; this.airF = this.airR = false;
     }
 
 
@@ -422,6 +433,7 @@
         stepOut = this.soB + this.soD;
       }
       omega += turnSign * stepOut * as.slide * smoothstep(5, 12, vf) - restore * this.slipAngle * smoothstep(3, 8, vf) * yawShare;
+      if (this.rutKickT > 0) { omega += this.rutSign * RUT_KICK / RUT_KICK_T; this.rutKickT -= dt; }      // the rear letting go (see the limit, below)
       // keyboard steer assist on the brakes: the rider holds a backing-in slide at around 15-20 degrees -
       // it neither dies straight away nor keeps swinging round until it throws him off
       const holdS = inp.leanAssist && vf > 8 && (this.brake > 0.3 || this.rearBrake > 0.3) && this.throttle < 0.3;
@@ -510,8 +522,43 @@
       this.overT = Math.max(0, (this.overT || 0) + (overS > 0 ? dt * (0.6 + overS) : -2 * dt));
       this.overWarn = clamp(this.overT / (THR_OVER[1] * cX), 0, 1);
       if (this.overT > THR_OVER[1] * cX) return this.crash('lowside');
+      // ---- the limit, with warning (RISK)
+      const risk = as.id === 'ai' ? 0 : RISK[as.id] || 0;
+      this.thrPk = Math.max(this.throttle, (this.thrPk || 0) - dt / 0.6);       // how far open the throttle was a moment ago
+      this.riskWarn = 0;
+      if (risk > 0 && vf > 8) {
+        const leanA = Math.abs(this.lean);
+        // rear, on the throttle: worked past its grip it builds up (the howl rises), then lets go
+        if (this.rutT > 0) {
+          this.rutT -= dt; this.riskWarn = 1;
+          if (this.throttle < this.rutThr0 - RUT_SAVE || leanA < this.rutLean0 - 6 * DEG || this.util < 1) { this.rutT = 0; this.rutA = 0; this.rutCool = 0.8; }   // saved
+          else if (this.rutT <= 0) return this.crash('lowside');
+        } else {
+          if (this.rutCool > 0) this.rutCool -= dt;
+          const over = this.throttle > 0.4 && leanA > 0.45 && !rearUp ? this.util - RUT_U : -1;
+          this.rutA = Math.max(0, this.rutA + (over > 0 ? over : -0.3) * dt);
+          this.riskWarn = Math.min(1, this.rutA * risk / RUT_A);
+          if (this.rutA > RUT_A / risk && this.rutCool <= 0) {
+            this.rutT = RUT_WIN / risk; this.rutThr0 = this.throttle; this.rutLean0 = leanA; this.rutKickT = RUT_KICK_T; this.rutSign = turnSign || Math.sign(this.slipAngle) || 1; f.slip = 1;
+          }
+        }
+        // front: pushing wide on the brakes leaned over it slips and twitches, then folds - unless the brake comes off or the bike stands up.
+        // (Leaned over past what the front holds without the brakes it only runs wide, as before: on the keys that is just the key held.)
+        if ((f.frontSkid || 0) > FR_PUSH && aBrkF > 0.4 && leanA > 0.35 && sa < 0.1 && !frontUp) {     // (with the rear out in a slide on the brakes it is the slide that turns the bike, not the front)
+          this.frT += dt; this.riskWarn = Math.max(this.riskWarn, Math.min(1, this.frT / FR_SLIP));
+          if (this.frT > FR_SLIP && this.frT - dt <= FR_SLIP) { this.leanVel += Math.sign(this.lean) * 0.5; f.slip = Math.max(f.slip, 0.8); }
+          if (this.frT > FR_DOWN / risk) return this.crash('lowside');
+        } else this.frT = Math.max(0, this.frT - 3 * dt);
+        // throttle snapped shut leaned over in a slide: the rear bites at once
+        if (vf > 14 && leanA > 0.5 && this.thrPk > 0.6 && this.throttle < 0.1 && !this.hsDone) {
+          this.hsDone = true;
+          if (sa > HS[1] / risk) return this.crash('highside');
+          if (sa > HS[0] / risk) { const k = (sa - HS[0] / risk) / ((HS[1] - HS[0]) / risk); this.leanVel -= Math.sign(this.lean) * (1.2 + 2 * k); this.headShake = Math.max(this.headShake || 0, 0.5 + 0.4 * k); f.slip = 1; }
+        }
+        if (this.throttle > 0.3) this.hsDone = false;
+      }
       // highside: a big slide and the throttle snapped shut, the rear finds grip all at once
-      if (as.highside && vf > 14 && sa > (kbPro ? 0.38 : 0.3) * cX && Math.abs(this.lean) > 0.35 && this.thrPrev2 > 0.6 && this.throttle < 0.1) return this.crash('highside');
+      if (!risk && as.highside && vf > 14 && sa > (kbPro ? 0.38 : 0.3) * cX && Math.abs(this.lean) > 0.35 && this.thrPrev2 > 0.6 && this.throttle < 0.1) return this.crash('highside');
       if (!as.leanLimit && vf > 8 && Math.abs(Math.tan(this.lean)) * G > GrL * (this.slideHold ? 1.45 : kbPro ? 1.3 : 1.18) * (1 + (cX - 1) * 0.6) && sa > (this.slideHold ? 0.4 : kbPro ? (as.tc > 0 ? 0.28 : 0.45) : 0.2) * cX) return this.crash('lowside');   // keys without TC: a throttle slide goes down by the time it is held (below)
 
       // ---- marks, squeal: only real wheelspin, a sliding rear or a locked tyre leave rubber
@@ -524,7 +571,7 @@
       const markT = rearUp ? 0 : clamp(Math.max(this.spin * 1.3, (sa - (loaded ? 0.07 : MARK_COAST)) * 7, this.rearLock * 1.3, brakeSkid, this.stempT > 0 ? 0.7 : 0), 0, 1);
       this.mark = damp(this.mark, markT, markT > this.mark ? 30 : 8, dt);
       if (frontUp) f.frontSkid = 0;
-      f.squeal = clamp(Math.max(f.rearSkid * 0.8, f.frontSkid, (this.util - 0.97) * 3, this.overWarn > 0.05 ? 0.5 + 0.5 * this.overWarn : 0), 0, 1) *      // the tyre howls louder the closer a held throttle slide gets to the lowside
+      f.squeal = clamp(Math.max(f.rearSkid * 0.8, f.frontSkid, (this.util - 0.97) * 3, this.overWarn > 0.05 ? 0.5 + 0.5 * this.overWarn : 0, this.riskWarn > 0.3 ? 0.4 + 0.6 * this.riskWarn : 0), 0, 1) *      // the tyre howls louder the closer a held throttle slide gets to the lowside
         (this.surf <= SURF.KERB || this.surf === SURF.RUNOFF ? 1 : 0);
 
       // ---- barriers

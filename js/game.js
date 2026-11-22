@@ -282,6 +282,7 @@
       if (me) {
         if (f.shift) sound.shift(f.shift > 0);
         if (f.landing > 0.15) sound.land(f.landing);
+        if (f.slip > 0) { sound.slip(f.slip); G.shake = Math.max(G.shake || 0, 0.1 * f.slip); }      // a tyre let go: you hear it and feel it
         if (f.wallHit && !f.crashStart) sound.wall(f.wallHit);
         if (b.pitch > 0.06) G.wheelieDist += b.speed * H; else { if (G.wheelieDist > 25) toast(T.wheelie + ' ' + Math.round(G.wheelieDist) + ' m'); G.wheelieDist = 0; }
         // record the lap for the ghost and the live delta

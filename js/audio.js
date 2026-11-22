@@ -542,6 +542,7 @@
       g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.02);
     }
     crash(k) { k = clamp(k || 0.7, 0.2, 1); this.burst(0.5, 2400, 300, 0.55 * k, 0.6); this.thump(120, 38, 0.32, 0.7 * k); this.burst(0.12, 5200, 2500, 0.3 * k, 1.2); }
+    slip(k) { k = clamp(k, 0.2, 1); this.burst(0.16, 2600, 1500, 0.16 * k, 2.5); this.thump(110, 60, 0.1, 0.25 * k); }      // a tyre letting go for a moment
     wall(k) { this.thump(150, 50, 0.16, 0.45 * clamp(k, 0.2, 1)); this.burst(0.18, 1800, 500, 0.3 * clamp(k, 0.2, 1), 0.7); }
     shift(up) { this.burst(0.03, up ? 2600 : 1800, 900, 0.07, 1.5); }
     land(k) { this.thump(95, 45, 0.14, 0.4 * k); this.burst(0.07, 1500, 700, 0.12 * k, 1); }
