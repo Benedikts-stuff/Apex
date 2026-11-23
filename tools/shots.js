@@ -18,7 +18,7 @@ const save = (name, url) => fs.writeFileSync(path.join(OUT, name + '.png'), Buff
   let errs = 0;
   p.on('pageerror', e => { errs++; console.log('[pageerror]', e.message.slice(0, 500)); });
   p.on('console', m => { const t = m.text(); if (/GPU stall|ScriptProcessor|AudioContext/.test(t)) return; if (m.type() === 'error' || m.type() === 'warning' || t.startsWith('cap:')) { if (m.type() === 'error') errs++; console.log('[' + m.type() + ']', t.slice(0, 700)); } });
-  const set = Object.assign({ lang: 'de', quality: 'high', bike: 'duetto', cam: 'chase', assist: 'sport', mode: SPEC.mode || 'tt', look: 'on', track: SPEC.track || 'pass' }, SPEC.set || {});
+  const set = Object.assign({ lang: 'de', quality: 'high', bike: 'duetto', cam: 'chase', assist: 'sport', mode: SPEC.mode || 'tt', track: SPEC.track || 'pass' }, SPEC.set || {});
   if (SPEC.nostore) await p.addInitScript(() => localStorage.removeItem('apex3_settings')); else await p.addInitScript((s) => localStorage.setItem('apex3_settings', JSON.stringify(s)), set);
   const t0 = Date.now();
   await p.goto('file://' + path.resolve(GAME, 'index.html'), { waitUntil: 'commit', timeout: 600000 });

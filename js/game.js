@@ -17,7 +17,7 @@
       keys: '<kbd>A</kbd><kbd>D</kbd> Lenken · <kbd>W</kbd> Gas · <kbd>S</kbd> Vorderradbremse · <kbd>Leertaste</kbd> Hinterradbremse<br><kbd>←</kbd><kbd>→</kbd> Körper zur Kurveninnenseite (mehr Grip, mehr Schräglage) · <kbd>↑</kbd> Gewicht nach vorn (besser beschleunigen, weniger Wheelie, Windschatten) · <kbd>↓</kbd> Gewicht nach hinten / aufrichten (besser bremsen, kein Stoppie, Wheelie mit Gas)<br>Leicht bremsen in Schräglage (Trail-Braking) lenkt schärfer ein · Hinterradbremse oder Gewicht nach vorn beim Bremsen stellt das Heck quer<br><kbd>Shift</kbd> halten: sanft Gas geben und bremsen · ohne Körper-Taste hängt sich der Fahrer selbst in die Kurve<br><kbd>C</kbd> Kamera · <kbd>R</kbd> Zurücksetzen · <kbd>Esc</kbd> Pause · <kbd>M</kbd> Ton<br>Gamepad: linker Stick lenken · rechter Stick Körper · RT Gas · LT Vorderradbremse · LB Hinterradbremse',
       cam_chase: 'VERFOLGER', cam_pov: 'FAHRERSICHT', cam_chest: 'BRUSTKAMERA', cam_tv: 'TOP-DOWN', cam_follow: 'MITDREHEND', toSummit: 'BIS ZUM GIPFEL', alt: 'HÖHE', hillclimb: 'Bergrennen', summit: 'GIPFEL',
       hint: [['W', 'GAS'], ['S', 'BREMSE'], ['Leertaste', 'HINTERRAD'], ['A D', 'LENKEN'], ['← → ↑ ↓', 'KÖRPER'], ['C', 'KAMERA']],
-      settings: 'EINSTELLUNGEN', setNext: 'Gilt ab dem nächsten Start (Neustart oder nächstes Rennen). Die Auflösung ändert sich sofort.', setNextS: 'Gilt ab dem nächsten Start (Neustart oder nächstes Rennen).', lookL: 'GRAFIKSTIL', lookOn: 'ABENDSTIMMUNG', lookOff: 'KLASSISCH', lookNoteOn: 'Der neue Look: tiefe Abendsonne, Dunst, echtes Gras, Lärchen und Tannen. Braucht eine starke Grafikkarte.', lookNoteOff: 'Der bisherige Look mit Zuschauern und Deko.', skyL: 'HIMMEL', sky0: 'VIOLETT', sky1: 'BLAU', skyNote0: 'Tiefe Abenddämmerung: violetter Himmel, goldenes Licht, warmer Dunst. Wirkt am Schwarzhornpass im Abendstil.', skyNote1: 'Später Nachmittag: klares Blau, helles Licht, zarter Dunst. Wirkt am Schwarzhornpass im Abendstil.', controls: 'STEUERUNG', back: 'ZURÜCK', mainHead: 'HAUPTMENÜ', subTT: 'Allein gegen die Uhr', subRace: 'Gegen die KI zum Gipfel',
+      settings: 'EINSTELLUNGEN', setNext: 'Gilt ab dem nächsten Start (Neustart oder nächstes Rennen). Die Auflösung ändert sich sofort.', setNextS: 'Gilt ab dem nächsten Start (Neustart oder nächstes Rennen).', skyL: 'HIMMEL', sky0: 'VIOLETT', sky1: 'BLAU', skyNote0: 'Tiefe Abenddämmerung: violetter Himmel, goldenes Licht, warmer Dunst.', skyNote1: 'Später Nachmittag: klares Blau, helles Licht, zarter Dunst.', controls: 'STEUERUNG', back: 'ZURÜCK', mainHead: 'HAUPTMENÜ', subTT: 'Allein gegen die Uhr', subRace: 'Gegen die KI zum Gipfel',
       noteTT: 'Du gegen die Uhr, vom Dorf bis auf den Pass. Deine Bestfahrt fährt als Ghost mit, Zwischenzeiten zeigen dir, wo du Zeit gewinnst oder verlierst.',
       noteRace: 'Massenstart auf der Passstraße gegen KI-Fahrer. Wer zuerst oben ist, gewinnt.', noteSettings: 'Grafik, Lenkhilfe, Lautstärke und Sprache.', noteControls: 'Alle Tasten und ein paar Fahrtipps.',
       nav: [['↑ ↓', 'WÄHLEN'], ['← →', 'ÄNDERN'], ['Enter', 'OK'], ['Esc', 'ZURÜCK']], noteStart: 'Los geht’s.',
@@ -39,7 +39,7 @@
       keys: '<kbd>A</kbd><kbd>D</kbd> steer · <kbd>W</kbd> throttle · <kbd>S</kbd> front brake · <kbd>Space</kbd> rear brake<br><kbd>←</kbd><kbd>→</kbd> hang off to the inside (more grip, more lean) · <kbd>↑</kbd> weight forward (better drive, fewer wheelies, tucks in) · <kbd>↓</kbd> weight back / sit up (better braking, no stoppie, wheelie with throttle)<br>Light braking while leaned (trail braking) turns in sharper · rear brake or weight forward under braking backs the rear in<br>Hold <kbd>Shift</kbd> for gentle throttle and brakes · with no body key held the rider hangs off into the corner by himself<br><kbd>C</kbd> camera · <kbd>R</kbd> reset · <kbd>Esc</kbd> pause · <kbd>M</kbd> mute<br>Gamepad: left stick steer · right stick body · RT throttle · LT front brake · LB rear brake',
       cam_chase: 'CHASE', cam_pov: 'HELMET CAM', cam_chest: 'CHEST CAM', cam_tv: 'TOP-DOWN', cam_follow: 'ROTATING', toSummit: 'TO SUMMIT', alt: 'ALTITUDE', hillclimb: 'Hill climb', summit: 'SUMMIT',
       hint: [['W', 'THROTTLE'], ['S', 'BRAKE'], ['Space', 'REAR'], ['A D', 'STEER'], ['← → ↑ ↓', 'BODY'], ['C', 'CAMERA']],
-      settings: 'SETTINGS', setNext: 'Takes effect from the next start (restart or next race). The resolution changes at once.', setNextS: 'Takes effect from the next start (restart or next race).', lookL: 'ART STYLE', lookOn: 'GOLDEN HOUR', lookOff: 'CLASSIC', lookNoteOn: 'The new look: low evening sun, haze, real grass, larches and firs. Needs a strong graphics card.', lookNoteOff: 'The previous look with spectators and dressing.', skyL: 'SKY', sky0: 'VIOLET', sky1: 'BLUE', skyNote0: 'Deep dusk: violet sky, golden light, warm haze. Applies to the Schwarzhornpass in the golden-hour style.', skyNote1: 'Late afternoon: clear blue, bright light, a thin haze. Applies to the Schwarzhornpass in the golden-hour style.', controls: 'CONTROLS', back: 'BACK', mainHead: 'MAIN MENU', subTT: 'Alone against the clock', subRace: 'Race the AI to the summit',
+      settings: 'SETTINGS', setNext: 'Takes effect from the next start (restart or next race). The resolution changes at once.', setNextS: 'Takes effect from the next start (restart or next race).', skyL: 'SKY', sky0: 'VIOLET', sky1: 'BLUE', skyNote0: 'Deep dusk: violet sky, golden light, warm haze.', skyNote1: 'Late afternoon: clear blue, bright light, a thin haze.', controls: 'CONTROLS', back: 'BACK', mainHead: 'MAIN MENU', subTT: 'Alone against the clock', subRace: 'Race the AI to the summit',
       noteTT: 'You against the clock, from the village to the top of the pass. Your best run rides along as a ghost, split times show where you gain or lose.',
       noteRace: 'Mass start on the pass road against AI riders. First to the top wins.', noteSettings: 'Graphics, steer assist, volume and language.', noteControls: 'Every key and a few riding tips.',
       nav: [['↑ ↓', 'SELECT'], ['← →', 'CHANGE'], ['Enter', 'OK'], ['Esc', 'BACK']], noteStart: 'Let’s go.',
@@ -91,7 +91,7 @@
     lbFull: 'Die Lobby ist voll (4 Fahrer).', lbAlone: 'Schick den Link an deine Freunde. Du kannst auch allein starten.', lbNotReady: 'Noch nicht alle bereit.', lbAllReady: 'Alle bereit. Der Gastgeber startet.',
     lbHostStart: 'Alle bereit. Du startest mit START.', lbHostWait: 'Du bist Gastgeber. Sobald alle bereit sind, startest du.', lbRacing: 'Gerade läuft ein Rennen. Danach geht es zusammen weiter.', lbReadyNote: 'Zeig, dass du startklar bist.',
     lbStartNote: 'Startet das Rennen für alle in der Lobby. Die Ampel geht bei allen gleichzeitig aus.', lbLeaveNote: 'Zurück zur Strecke.', lbKeys: [['← →', 'WÄHLEN'], ['Enter', 'OK'], ['Esc', 'VERLASSEN']],
-    lbCols: ['', 'FAHRER', 'BIKE', 'HILFEN', ''], netRiding: 'fährt noch', netGone: 'raus', toLobby: 'ZUR LOBBY', netHead: 'MULTIPLAYER-RENNEN', netNotCounted: 'nicht gewertet',
+    lbCols: ['', 'FAHRER', 'BIKE', 'HILFEN', ''], netRiding: 'fährt noch', netGone: 'raus', toLobby: 'ZUR LOBBY', netMenuNote: 'Das Rennen läuft weiter, auch mit offenem Menü.', netHead: 'MULTIPLAYER-RENNEN', netNotCounted: 'nicht gewertet',
     welcome: 'WILLKOMMEN BEI APEX', nameWhy: 'Unter diesem Namen stehen deine Zeiten in der Bestenliste. Deine Freunde sehen ihn dort.', nameLater: 'Enter: OK · Esc: später',
     raceNext: 'GEGEN PLATZ %n FAHREN', raceNextNote: 'Die Zeit direkt vor dir fährt als Geist mit. Schlag sie, und du rückst einen Platz vor.',
     boardSub: 'Die schnellsten Zeiten aller Spieler. Du fährst im Zeitfahren mit, jede Zielankunft zählt.', setNameHint: 'Noch ohne Namen: deine Zeiten zählen erst mit Namen.', topL: 'BESTENLISTE #1',
@@ -116,16 +116,17 @@
     lbFull: 'The lobby is full (4 riders).', lbAlone: 'Send the link to your friends. You can also start alone.', lbNotReady: 'Not everyone is ready yet.', lbAllReady: 'Everyone is ready. The host starts.',
     lbHostStart: 'Everyone is ready. Press START.', lbHostWait: 'You are the host. Once everyone is ready, you start.', lbRacing: 'A race is on. You go on together after it.', lbReadyNote: 'Show that you are set to go.',
     lbStartNote: 'Starts the race for everyone in the lobby. The lights go out for all at the same moment.', lbLeaveNote: 'Back to the track.', lbKeys: [['← →', 'SELECT'], ['Enter', 'OK'], ['Esc', 'LEAVE']],
-    lbCols: ['', 'RIDER', 'BIKE', 'ASSISTS', ''], netRiding: 'riding', netGone: 'left', toLobby: 'TO THE LOBBY', netHead: 'MULTIPLAYER RACE', netNotCounted: 'not counted',
+    lbCols: ['', 'RIDER', 'BIKE', 'ASSISTS', ''], netRiding: 'riding', netGone: 'left', toLobby: 'TO THE LOBBY', netMenuNote: 'The race goes on, menu or not.', netHead: 'MULTIPLAYER RACE', netNotCounted: 'not counted',
     welcome: 'WELCOME TO APEX', nameWhy: 'Your times go on the leaderboard under this name. Your friends see it there.', nameLater: 'Enter: OK · Esc: later',
     raceNext: 'RACE PLACE %n', raceNextNote: 'The time just ahead of you rides along as a ghost. Beat it and you move up a place.',
     boardSub: 'The fastest times of all players. Every time trial you finish counts.', setNameHint: 'No name yet: your times count once you have one.', topL: 'LEADERBOARD #1',
     why: { time: 'time does not match', drift: 'run drifts off', 'no finish': 'did not finish', tape: 'recording broken', level: 'assists', elec: 'electronics', events: 'recording broken', track: 'track', bike: 'bike' } });
   STR.de.ctlM.splice(2, 0, ['1 2 3 4', 'Traktion · ABS · Wheelie · Motorbremse umschalten']); STR.en.ctlM.splice(2, 0, ['1 2 3 4', 'Traction · ABS · wheelie · engine brake']);
-  const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', look: 'on', sky: 'violet', rec: 'off', pick: 'tt' },
+  const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', sky: 'violet', rec: 'off', pick: 'tt' },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
   const MENU_TRACKS = ['pass', 'waldring', 'waldmoto'];      // the tracks you can choose (the old circuits are out); a new track goes in here
   if (!MENU_TRACKS.includes(S.track)) S.track = MENU_TRACKS[0];
+  delete S.look;      // (the classic art style is gone: one look for everyone)
   for (const k of ['tc', 'abs', 'wc', 'eb']) if (S[k] == null) S[k] = (AX.ELEC_PRESET[S.assist] || AX.ELEC_PRESET.pro)[k];      // electronics: the level's values until set
   const elecOf = () => ({ tc: S.tc, abs: S.abs, wc: S.wc, eb: S.eb });
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
@@ -159,7 +160,7 @@
     const budget = S.quality === 'high' ? 5.2e6 : S.quality === 'medium' ? 3.2e6 : 1.7e6;
     const pr = Math.max(0.5, Math.min(window.devicePixelRatio || 1, cap, Math.sqrt(budget / Math.max(1, w * h))) * G.dyn); renderer.setPixelRatio(pr); renderer.setSize(w, h, false);
     camera.aspect = w / h; camera.updateProjectionMatrix(); G.pr = pr;
-    post.aoOn = S.quality === 'high' && !AX.LOOK; post.aoFar = 140;
+    post.aoOn = false; post.aoFar = 140;      // (the golden-hour look never used the screen-space AO)
     post.enabled = true; post.setSize(Math.round(w * pr), Math.round(h * pr), S.quality === 'low' || pr >= 1.75 ? 2 : 4);
   }
   // the menus' panels grow with a tall screen (an ultrawide or a 1440p screen), so their text never looks lost in the middle
@@ -175,7 +176,7 @@
     if (e.repeat) { if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault(); return; }
     keys[e.code] = true; sound.init();
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
-    if (G.state === 'menu' || G.state === 'paused' || G.state === 'results') { if (navKey(e.code)) { e.preventDefault(); return; } }
+    if (G.state === 'menu' || G.state === 'paused' || G.state === 'results' || G.netMenu) { if (navKey(e.code)) { e.preventDefault(); return; } }
     if (G.state === 'replay' && (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'Enter')) { endReplay(); return; }
     if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
     if (e.code === 'KeyC' && G.state !== 'menu') cycleCam();
@@ -191,10 +192,11 @@
     G.player.respawn(); if (G.tape) G.tape.ev.push({ n: G.tape.n, t: r3(G.tape.n * H), type: 'respawn' });
   }
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
-  window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (G.state === 'race' || G.state === 'countdown') togglePause(); });
+  window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (!G.net && (G.state === 'race' || G.state === 'countdown')) togglePause(); });      // (a lobby race goes on without you)
   window.addEventListener('pointerdown', () => sound.init());
   window.addEventListener('wheel', (e) => { if (G.state !== 'menu') G.zoom = clamp(G.zoom * (e.deltaY > 0 ? 1.08 : 0.925), 0.6, 1.7); }, { passive: true });
   function readInput() {
+    if (G.netMenu) for (const k in keys) keys[k] = false;      // the menu over a lobby race takes the keys; the bike rolls on by itself
     let st = 0, th = 0, br = 0, rb = 0, wh = false, analog = false, bx = 0, by = 0;
     if (keys.KeyA) st -= 1; if (keys.KeyD) st += 1;                       // steer
     if (keys.KeyW) th = 1; if (keys.KeyS) br = 1;                         // throttle / front brake
@@ -219,14 +221,10 @@
   }
 
   /* ------------------------------------------------------------------ building a session */
-  // the classic look (look off, or a circuit not made for the styled one) needs its textures and props: loaded only then
-  const classicFor = (trackId) => !(S.look === 'on' && (trackId === 'pass' || !!(AX.TRACKS[trackId] && AX.TRACKS[trackId].styled)));
-  const worldReady = (trackId) => !classicFor(trackId) || AX.Assets.classicReady();
   function buildWorld(trackId) {
-    if (G.world && G.track.id === trackId && G.quality === S.quality && G.look === S.look && G.sky === S.sky) return;
+    if (G.world && G.track.id === trackId && G.quality === S.quality && G.sky === S.sky) return;
     clearBikes(); if (G.world) G.world.dispose();
-    AX.LOOK = S.look === 'on' && (trackId === 'pass' || !!(AX.TRACKS[trackId] && AX.TRACKS[trackId].styled));
-    G.track = new AX.Track(trackId); G.world = new AX.World(renderer, G.track, { quality: S.quality, sky: S.sky }); AX.Models.contactGround(G.world.scene); G.quality = S.quality; G.look = S.look; G.sky = S.sky;
+    G.track = new AX.Track(trackId); G.world = new AX.World(renderer, G.track, { quality: S.quality, sky: S.sky }); AX.Models.contactGround(G.world.scene); G.quality = S.quality; G.sky = S.sky;
     if (AX.PassStyle) AX.PassStyle.applyRenderer(renderer, post, !!G.world.styled);
     if (G.world.styled) console.log('style', JSON.stringify(G.world.styleInfo));
     G.skid = new AX.SkidMarks(G.world.scene, 9000); G.smoke = new AX.Particles(G.world.scene, 1600, false); G.sparks = new AX.Particles(G.world.scene, 500, true);
@@ -785,12 +783,12 @@
   function startFromMenu() {
     sound.init(); sound.click();
     const need = [S.bike].concat(G.boardGhost && G.boardGhost.run ? [G.boardGhost.run.bike] : []).filter((id) => AX.BIKES[id]);
-    const waits = need.map((id) => AX.Assets.ensureBike(id)).concat(classicFor(S.track) ? [AX.Assets.ensureClassic()] : []);
+    const waits = need.map((id) => AX.Assets.ensureBike(id));
     loading(true, () => Promise.all(waits).then(() => { beginSession(); loading(false); }));      // (a bike not yet loaded behind the menu)
   }
   function beginSession() {
     if (G.nameOpen) closeName();      // (the welcome box may have opened just as you pressed START)
-    setupSession(); show('menu', false); show('results', false); show('pause', false); show('hud', true); document.body.classList.add('playing'); $('banner').classList.add('hidden');
+    setupSession(); G.netMenu = false; show('menu', false); show('results', false); show('pause', false); show('hud', true); document.body.classList.add('playing'); $('banner').classList.add('hidden');
     $('hint').innerHTML = keyList(T.hint); $('hint').style.opacity = 1; G.hintT = 9; G.camInit = false; G.zoom = 1; G.towerT = 0; sound.setDuck(1);
     if (S.mode === 'race' || G.track.open || G.net) { G.state = 'countdown'; G.lightsT = 0; G.lightsN = 0; G.goT = G.net ? 7 : 5.6 + 0.5 + Math.random() * 1.3; G.revRpm = G.player.spec.idle; G.world.setStartLights(0); setLights(0); }
     else { G.state = 'race'; show('lights', false); G.world.setStartLights(0); G.player.vx = Math.cos(G.player.yaw) * 8; G.player.vz = Math.sin(G.player.yaw) * 8; }
@@ -989,7 +987,7 @@
   function createLobby() { needName(() => joinLobby(LB().newCode(), true)); }
   function joinLobby(code) {
     MS.lobbyMsg = T.lbJoining; MS.lobbyNote = ''; if (G.state !== 'menu') toMenu('lobby'); else goScr('lobby');
-    LB().join(code, { name: AX.Online.me.name, bike: S.bike, level: S.assist, track: S.track, laps: S.laps || 3 }).then(() => {
+    LB().join(code, { name: AX.Online.me.name, bike: S.bike, level: S.assist, track: S.track, laps: S.laps || 3, sky: S.sky }).then(() => {
       MS.lobbyMsg = ''; try { history.replaceState(null, '', location.pathname + '?lobby=' + code); } catch (e) { /* file:// */ }
       if (G.state === 'menu' && MS.scr === 'lobby') goScr('lobby');
     }, () => { MS.lobbyMsg = LB().full ? T.lbFull : T.lbFail; if (G.state === 'menu') renderMenu(); });
@@ -1014,8 +1012,8 @@
     const L = LB(), others = L.list().filter((q) => q.id !== L.meta.id);
     if (others.some((q) => q.st !== 'lobby')) { MS.lobbyNote = T.lbRacing; renderMenu(); return; }
     if (others.some((q) => !q.ready)) { MS.lobbyNote = T.lbNotReady; renderMenu(); return; }
-    const race = Math.max(0, ...L.list().map((q) => q.race || 0)) + 1, at = AX.Online.now() + 8000, track = L.track() || S.track, laps = lobbyLaps();
-    L.send({ k: 'start', race, at, track, laps }); startNetRace({ race, at, track, laps });
+    const race = Math.max(0, ...L.list().map((q) => q.race || 0)) + 1, at = AX.Online.now() + 8000, track = L.track() || S.track, laps = lobbyLaps(), sky = S.sky;
+    L.send({ k: 'start', race, at, track, laps, sky }); startNetRace({ race, at, track, laps, sky });
   }
   function startNetRace(m) {
     const L = LB(); if (!L.meta || L.meta.st !== 'lobby' || G.state !== 'menu') return;
@@ -1025,32 +1023,44 @@
     // everyone on his own grid slot: the lobby's order (the same in every browser), turned by one place each race so pole goes round
     { const ids = L.list().map((q) => q.id), me = ids.indexOf(L.meta.id); G.net.slot = me < 0 ? 0 : (me + m.race) % Math.max(1, ids.length); }
     L.update({ st: 'race', race: m.race, ready: false, res: null, bike: S.bike, level: S.assist });
-    S.track = AX.TRACKS[m.track] ? m.track : L.track() || S.track;      // the host's track (followLobbyTrack has it built already)
+    S.track = AX.TRACKS[m.track] ? m.track : L.track() || S.track;      // the host's track and sky (followLobby has them built already)
+    if (SKIES.includes(m.sky)) S.sky = m.sky;
     for (const q of L.list()) if (AX.BIKES[q.bike]) AX.Assets.ensureBike(q.bike);      // the others' bikes, in case one is still loading
     S.mode = 'tt'; G.boardGhost = null; save(); startFromMenu();
   }
   function backToLobby() {
-    tapeSave(false); LB().update({ st: 'lobby', ready: false });
-    const id = lobbyTrackFor(); if (id) { S.track = id; save(); }      // the host may have changed the track meanwhile: the lobby's world is built once, from it
+    tapeSave(false); LB().update(Object.assign({ st: 'lobby', ready: false }, LB().isHost() ? { sky: S.sky } : {}));      // (the host may have changed the sky in the race's menu)
+    takeLobby();      // the host may have changed the track meanwhile: the lobby's world is built once, from it
     toMenu('lobby');
   }
   function lobbyChanged() {
     const L = LB(), h = L.peers[L.host()];
-    // the lobby's track and laps are the host's; a new host (the old one left) carries them on
-    if (h && L.meta && h.id !== L.meta.id && h.track && (h.track !== L.meta.track || (h.laps || 3) !== (L.meta.laps || 3))) { L.update({ track: h.track, laps: h.laps || 3 }); return; }
-    followLobbyTrack();
+    // the lobby's track, laps and sky are the host's; a new host (the old one left) carries them on
+    if (h && L.meta && h.id !== L.meta.id && h.track && (h.track !== L.meta.track || (h.laps || 3) !== (L.meta.laps || 3) || (h.sky || 'violet') !== (L.meta.sky || 'violet'))) { L.update({ track: h.track, laps: h.laps || 3, sky: h.sky || 'violet' }); return; }
+    followLobby();
     if (L.full) { L.full = false; MS.lobbyMsg = T.lbFull; }
     if (G.state === 'menu' && (MS.scr === 'lobby' || (MS.scr === 'bike' && MS.bikeFrom === 'lobby'))) renderMenu();
     else if (G.state === 'results' && G.net) showResults();
   }
-  // a guest rides the host's track: it becomes his own setting as soon as the lobby says so, and the world behind the lobby is
-  // built now, not in the 8 s before the start (a styled track takes 10 s and more). The host's own choice is hostTrack.
-  function followLobbyTrack() {
-    const id = lobbyTrackFor(); if (!id || id === S.track || G.state !== 'menu') return;      // (in a race or its results your records go under S.track: backToLobby takes it over then)
-    S.track = id; save();
-    if (!MS.lobbyBuild) { MS.lobbyBuild = true; loading(true, () => { menuPreview(); loading(false); MS.lobbyBuild = false; renderMenu(); followLobbyTrack(); }); }
+  // a guest rides the host's track under the host's sky: both become his own settings as soon as the lobby says so, and the
+  // world behind the lobby is built now, not in the 8 s before the start (a track takes 10 s and more). The quality stays his
+  // own: it is his machine's. The host's own choices are hostTrack and the settings.
+  const SKIES = ['violet', 'blue'];
+  function lobbyWants() {
+    const L = LB(); if (L.status !== 'in' || !L.meta || L.isHost()) return null;
+    const h = L.peers[L.host()] || {}, id = L.track();
+    return { track: id && AX.TRACKS[id] ? id : null, sky: SKIES.includes(h.sky) ? h.sky : null };
   }
-  function lobbyTrackFor() { const L = LB(), id = L.status === 'in' && L.meta && !L.isHost() ? L.track() : null; return id && AX.TRACKS[id] ? id : null; }
+  function takeLobby() {
+    const w = lobbyWants(); if (!w) return false; let changed = false;
+    if (w.track && w.track !== S.track) { S.track = w.track; changed = true; }
+    if (w.sky && w.sky !== S.sky) { S.sky = w.sky; changed = true; }
+    if (changed) save(); return changed;
+  }
+  function followLobby() {
+    if (G.state !== 'menu' || !takeLobby()) return;      // (in a race or its results your records go under S.track: backToLobby takes it over then)
+    if (!MS.lobbyBuild) { MS.lobbyBuild = true; loading(true, () => { menuPreview(); loading(false); MS.lobbyBuild = false; renderMenu(); followLobby(); }); }
+  }
   function lobbyMsg(m) {
     if (m.k === 'start') startNetRace(m);
     else if (m.k === 's' && G.net && m.r === G.net.race && m.f && Array.isArray(m.d)) { const r = remoteFor(m.f), st = AX.unpackState(m.d); if (!r.buf.length || st.ts > r.buf[r.buf.length - 1].ts) { r.buf.push(st); if (r.buf.length > 40) r.buf.shift(); } }
@@ -1168,6 +1178,11 @@
   function endReplay() { if (G.state !== 'replay') return; G.replay = null; G.replayEnd = 0; G.player.finished = true; G.ai[0] = new AX.AIRider(G.player, G.track, 0.82, 5); G.ai[0].react = 0; G.player.assist = AX.ASSISTS.easy; showResults(); }      // (the bike rolls on behind the results as after the run)
   function kicker() { return (S.mode === 'race' ? T.modeRace : T.modeTT) + ' · ' + (G.track ? G.track.name : '') + ' · ' + AX.BIKES[S.bike].name; }
   function togglePause() {
+    if (G.net && (G.netMenu || G.state === 'race' || G.state === 'countdown' || G.state === 'finished')) {      // a lobby race never stops: the menu lies over it, the race goes on
+      G.netMenu = !G.netMenu; show('pause', G.netMenu); sound.setDuck(G.netMenu ? 0.4 : 1);
+      if (G.netMenu) pauseMain(0); else G.pauseScr = null;
+      return;
+    }
     if (G.state === 'race' || G.state === 'countdown') {
       G.prevState = G.state; G.state = 'paused'; show('pause', true); sound.setDuck(0.15); $('pauseSub').textContent = kicker();
       pauseMain(0);
@@ -1175,7 +1190,7 @@
   }
   // the pause: resume, the settings (as in the menu), restart / back to the menu
   function pauseMain(sel) {
-    G.pauseScr = null; $('pauseH').textContent = T.paused; $('pNote').textContent = '';
+    G.pauseScr = null; $('pauseH').textContent = G.netMenu ? T.toMenu : T.paused; $('pNote').textContent = ''; $('pauseSub').textContent = kicker() + (G.netMenu ? ' · ' + T.netMenuNote : '');
     LISTS.p.items = [{ label: T.resume, run: togglePause }, { label: T.settings, run: () => pauseSettings(0) }].concat(G.net ? [{ label: T.toLobby, run: backToLobby }] : [{ label: T.restart, run: restart }, { label: T.toMenu, run: toMenu }]);
     LISTS.p.sel = sel || 0; renderList(LISTS.p);
   }
@@ -1186,18 +1201,18 @@
   }
   function toMenu(scr) {
     tapeSave(false); G.boardGhost = null; G.net = null; clearRemotes();
-    G.state = 'menu'; show('pause', false); show('results', false); show('hud', false); show('menu', true); document.body.classList.remove('playing');
+    G.state = 'menu'; G.netMenu = false; show('pause', false); show('results', false); show('hud', false); show('menu', true); document.body.classList.remove('playing');
     sound.setDuck(0.5); MS.scr = typeof scr === 'string' ? scr : 'main'; MS.row = 4; LISTS.m.sel = 0;
     for (const k in BOARD) if (k.startsWith(S.track + '|')) BOARD[k].t = 0;      // a new time may stand there now
     menuPreview(); renderMenu();
   }
   function menuPreview(keepWorld) {
     const tr = keepWorld && G.track ? G.track.id : S.track;
-    if (!AX.Assets.bikeReady(S.bike) || !worldReady(tr)) {      // still loading: what is on show stays until it is in
-      const id = S.bike; Promise.all([AX.Assets.ensureBike(id), classicFor(tr) ? AX.Assets.ensureClassic() : null]).then(() => { if (G.state === 'menu' && S.bike === id) menuPreview(keepWorld); });
+    if (!AX.Assets.bikeReady(S.bike)) {      // still loading: what is on show stays until it is in
+      const id = S.bike; AX.Assets.ensureBike(id).then(() => { if (G.state === 'menu' && S.bike === id) menuPreview(keepWorld); });
       if (G.player) return;
     }
-    buildWorld(keepWorld && G.track ? G.track.id : S.track); clearBikes(); G.skid.clear(); G.smoke.clear(); G.sparks.clear();
+    buildWorld(tr); clearBikes(); G.skid.clear(); G.smoke.clear(); G.sparks.clear();
     const p = addBike(AX.BIKES[S.bike], AX.RIDERS[0], { isPlayer: true }); p.placeOnGrid(0); G.player = p; G.ai.push(null); G.order = [0]; G.camInit = false;
     AX.Models.syncBike(G.vis[0], p, 0.016, 0); G.world.setStartLights(0);
   }
@@ -1207,6 +1222,7 @@
   function medalTimes(bike) { const p = PAR[bike] || 75; return [['g', T.gold, p + 1.5], ['s', T.silver, p + 6], ['b', T.bronze, p + 14]]; }
 
   function showResults() {
+    if (G.netMenu) { G.netMenu = false; G.pauseScr = null; show('pause', false); sound.setDuck(1); }      // (the race's menu was open as you came in)
     const race = S.mode === 'race'; const ord = standings(); const me = ord.indexOf(0);
     $('resSub').textContent = kicker();
     const dl = $('resDelta'); dl.className = 'res-delta'; dl.textContent = ''; $('resMedals').innerHTML = ''; $('resTable').innerHTML = '';
@@ -1242,7 +1258,7 @@
   const MS = { scr: 'main', row: 4, corner: 0, chip: 0 };      // the main screen: rows 0 track, 1 bike, 2 setup chips, 3 mode, 4 START, 5 the corner (settings, controls, name)
   const LISTS = { m: { el: 'mList', note: 'mNote', items: [], sel: 0 }, p: { el: 'pList', note: 'pNote', items: [], sel: 0 }, r: { el: 'rList', items: [], sel: 0 } };
   const keyList = (arr) => arr.map(([k, l]) => '<span>' + k.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('') + ' ' + l + '</span>').join('');
-  function activeList() { return G.state === 'menu' ? LISTS.m : G.state === 'paused' ? LISTS.p : LISTS.r; }
+  function activeList() { return G.state === 'menu' ? LISTS.m : G.state === 'paused' || G.netMenu ? LISTS.p : LISTS.r; }
   function curOpt(it) { return it.opts.find((o) => String(o[0]) === String(S[it.k])) || it.opts[0]; }
   function renderList(L) {
     const el = $(L.el); el.innerHTML = '';
@@ -1262,7 +1278,7 @@
   function changeOpt(it, d) {
     const i = it.opts.indexOf(curOpt(it)), o = it.opts[(i + d + it.opts.length) % it.opts.length];
     S[it.k] = o[0]; save(); sound.click(); if (it.after) it.after();
-    if (G.state === 'paused') { if (G.pauseScr === 'settings') pauseSettings(LISTS.p.sel); } else renderMenu();
+    if (G.state === 'paused' || G.netMenu) { if (G.pauseScr === 'settings') pauseSettings(LISTS.p.sel); } else renderMenu();
   }
   function activate(it) { sound.click(); it.run(); }
   function navKey(code) {
@@ -1280,7 +1296,7 @@
         if (MS.scr === 'main') return false;
         sound.click(); goBack(); return true;
       }
-      if (G.state === 'paused') { if (G.pauseScr === 'settings') { sound.click(); pauseMain(1); } else togglePause(); return true; }
+      if (G.state === 'paused' || G.netMenu) { if (G.pauseScr === 'settings') { sound.click(); pauseMain(1); } else togglePause(); return true; }
       if (G.state === 'results') { if (G.net) backToLobby(); else toMenu(); return true; }
     }
     return false;
@@ -1560,12 +1576,11 @@
     if (scr === 'settings') return settingsRows(false).concat([{ label: T.back, cls: 'small', run: () => goScr('main') }]);
     return [{ label: T.back, cls: 'small', run: () => goScr('main') }];
   }
-  /* the settings, in the menu and in the pause (inGame): there what rebuilds the world (quality, style, sky) waits for the next start -
+  /* the settings, in the menu and in the pause (inGame): there what rebuilds the world (quality, sky) waits for the next start -
      a race is not torn down under you - and the rest (volume, language, steering assist, recording) takes effect at once */
   function settingsRows(inGame) {
     const rows = [
       { k: 'quality', label: T.quality, opts: [['low', T.q0], ['medium', T.q1], ['high', T.q2]], note: () => T.qNote[S.quality], after: () => loading(true, () => { resize(); menuPreview(); loading(false); }) },
-      { k: 'look', label: T.lookL, opts: [['on', T.lookOn], ['off', T.lookOff]], note: () => (S.look === 'on' ? T.lookNoteOn : T.lookNoteOff), after: () => loading(true, () => { menuPreview(); loading(false); }) },
       { k: 'sky', label: T.skyL, opts: [['violet', T.sky0], ['blue', T.sky1]], note: () => (S.sky === 'blue' ? T.skyNote1 : T.skyNote0), after: () => loading(true, () => { menuPreview(); loading(false); }) },
       { k: 'kbAssist', label: T.kbAssist, opts: [['on', T.on], ['off', T.off]], note: () => (S.kbAssist === 'on' ? T.noteKbA : T.noteKbOff) },
       { k: 'rec', label: S.lang === 'de' ? 'AUFZEICHNUNG' : 'RECORD RUNS', opts: [['off', T.off], ['on', T.on]], note: () => (S.lang === 'de' ? 'Speichert jeden Lauf als Datei (Eingaben und Fahrwerte). Die Dateien gehören in den Ordner aufnahmen/.' : 'Saves every run as a file (inputs and ride data). Put the files into the aufnahmen/ folder.') },
@@ -1575,7 +1590,7 @@
     if (!inGame) return rows;
     return rows.map((it) => {
       if (it.k === 'quality') return Object.assign({}, it, { note: () => T.setNext, after: () => resize() });
-      if (it.k === 'look' || it.k === 'sky') return Object.assign({}, it, { note: () => T.setNextS, after: null });
+      if (it.k === 'sky') return Object.assign({}, it, { note: () => T.setNextS, after: null });
       if (it.k === 'rec') return Object.assign({}, it, { after: () => { if (G.tape) G.tape.keep = S.rec === 'on'; } });
       if (it.k === 'lang') return Object.assign({}, it, { after: () => applyLang() });
       return it;
@@ -1778,7 +1793,7 @@
   function boot() {
     initUI(); applyLang(); resize(); $('loadText').textContent = T.loading; show('loading', true);
     setTimeout(async () => {
-      try { await AX.Assets.ensureBike(S.bike); if (classicFor(S.track)) await AX.Assets.ensureClassic(); await AX.Assets.loadAll((f) => { $('loadText').textContent = T.loading + ' ' + Math.round(f * 100) + '%'; }); } catch (e) { console.warn('assets', e); }
+      try { await AX.Assets.ensureBike(S.bike); await AX.Assets.loadAll((f) => { $('loadText').textContent = T.loading + ' ' + Math.round(f * 100) + '%'; }); } catch (e) { console.warn('assets', e); }
       toMenu();
       // the other bikes behind the menu, one by one: each one in, its card gets its picture
       AX.Assets.loadOtherBikes(() => { if (!MS.profT) MS.profT = setTimeout(makeProfiles, 60); }); show('loading', false); requestAnimationFrame(frame); setTimeout(welcomeName, 700); AX.Online.check().then(() => { if (G.state === 'menu') renderMenu(); });

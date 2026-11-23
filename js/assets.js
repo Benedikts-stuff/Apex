@@ -160,14 +160,6 @@
       }
       return keys.length;
     },
-    /* ---- the classic (textured) look: its baked textures and stone walls (assets/pack_pass.js) and the alp huts and barns
-       (assets/pack_props.js). The styled look uses none of it, so they come only when a world is built in the classic look */
-    classicReady: () => classic === true,
-    ensureClassic() {
-      if (classic === true) return Promise.resolve();
-      return classic || (classic = Promise.all(['assets/pack_pass.js', 'assets/pack_props.js'].map(script))
-        .then(() => AX.Assets.loadAll()).catch((e) => console.warn('[assets] classic look', e)).then(() => { classic = true; }));
-    },
     /* ---- bikes, one file each */
     variantOf: (spec) => (spec && spec.style ? spec.style.model || (spec.style.fairing === 'naked' ? 'duetto' : null) : null),
     bikeReady(id) { const v = AX.Assets.variantOf(AX.BIKES[id]); return !v || bikes[v] === true; },
@@ -187,7 +179,6 @@
     }
   };
   const bikes = {};      // variant -> true (loaded) or the promise of it
-  let classic = root.APEX_PASS ? true : null;      // (a page that still loads pack_pass.js itself has it already)
   function script(src) {
     return new Promise((res, rej) => {
       const s = root.document.createElement('script'); s.src = src + (VER ? '?v=' + VER : ''); s.async = true;

@@ -84,6 +84,14 @@
     }
     float forestM(vec2 w){ return nA(w * 0.016 + vec2(11.0, -4.0)) * 0.7 + nA(w * 0.05) * 0.3; }`;
 
+  /* the fogged point's place in the world (vFogWP): a varying the haze below reads, declared once into three.js' fog chunks
+     (it came with the classic pass's height fog until v=155; the haze is all that is left of it) */
+  {
+    const C = THREE.ShaderChunk;
+    C.fog_pars_vertex = C.fog_pars_vertex + '\n#ifdef USE_FOG\n\tvarying vec3 vFogWP;\n#endif';
+    C.fog_vertex = C.fog_vertex + '\n#ifdef USE_FOG\n\tvFogWP = cameraPosition + (vec4(mvPosition.xyz, 0.0) * viewMatrix).xyz;\n#endif';
+    C.fog_pars_fragment = C.fog_pars_fragment + '\n#ifdef USE_FOG\n\tvarying vec3 vFogWP;\n#endif';
+  }
   /* ------------------------------------------------------------------ haze: golden toward the sun, lavender away from it.
      Switched on by the style's fog (near = 44.5); every other world keeps its own fog. */
   {

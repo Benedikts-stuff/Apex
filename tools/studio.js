@@ -6,7 +6,7 @@ const OUT = process.argv[2] || 'st', BIKE = process.argv[3] || 'strada', VIEWS =
   const p = await b.newPage({ viewport: { width: Wd, height: Ht } });
   p.on('pageerror', e => console.log('[pageerror]', e.message)); p.on('console', m => { if (m.type() === 'error') console.log('[c]', m.text().slice(0, 300)); });
   await p.addInitScript((h) => { window.HEAT = h; }, +(process.env.HEAT || 0));
-  await p.addInitScript(() => localStorage.setItem('apex3_settings', JSON.stringify({ quality: 'high', mode: 'tt', look: 'on' })));
+  await p.addInitScript(() => localStorage.setItem('apex3_settings', JSON.stringify({ quality: 'high', mode: 'tt' })));
   await p.goto('file://' + path.resolve(__dirname, '../apex/index.html'), { waitUntil: 'commit', timeout: 600000 });
   await p.waitForFunction(() => window.APEX && window.APEX.state === 'menu' && window.APEX.world, null, { timeout: 600000 });
   await p.evaluate(([id, norider, seq, flameK]) => {
