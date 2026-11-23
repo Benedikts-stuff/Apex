@@ -415,3 +415,68 @@ table.bigboard.lobby-t th.c4 { text-align: right; }
 .mm-setup.focus .chip.on b { color: var(--accent); }
 .mm-setup .chip b::after { content: " ›"; color: var(--paper-faint, var(--paper-dim)); font-weight: 400; }
 .m-main { gap: 1.6vh; }
+
+/* option cards: a setting with every option shown, the chosen one lit (main screen and race page) */
+.mm-setup, .pg-row { gap: 8px; flex-wrap: wrap; max-width: min(1200px, 94vw); }
+.scard { flex: 1 1 0; min-width: 130px; max-width: 220px; padding: 9px 12px 10px; border-radius: 6px; cursor: pointer; background: rgba(20, 21, 24, 0.55);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(243, 239, 230, 0.12); transition: border-color 0.15s, background 0.15s; }
+.scard:hover { border-color: rgba(243, 239, 230, 0.3); }
+.scard .lab { font-size: 9px; font-weight: 600; letter-spacing: 0.22em; color: var(--paper-dim); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scard .segs { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 3px; }
+.scard .seg { padding: 3px 7px; border-radius: 3px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; color: var(--paper-dim); background: rgba(243, 239, 230, 0.06); white-space: nowrap; transition: background 0.12s, color 0.12s; }
+.scard .seg:hover { color: var(--paper); background: rgba(243, 239, 230, 0.14); }
+.scard .seg.on { color: #141518; background: var(--paper); }
+.mm-row.focus .scard.on { border-color: var(--accent); }
+.mm-row.focus .scard.on .seg.on { background: var(--accent); }
+/* the carousels' moving strip */
+.mm-strip { display: flex; gap: 18px; align-items: stretch; will-change: transform; }
+/* a mode's page: centred like the main screen */
+.pg-wrap { display: flex; flex-direction: column; align-items: center; gap: 2.2vh; width: 100%; margin-top: 9vh; }
+.pg-board { width: min(900px, 86vw); height: calc(100vh - 9vh - 4vh - 6vh - 4.2vh - 60px - 7vh); display: flex; align-items: flex-start; justify-content: center; }
+.pg-board .card { width: 100%; max-height: 100%; overflow: hidden; padding: clamp(14px, 2.4vh, 30px) clamp(18px, 2.6vw, 40px); border-radius: 6px; background: rgba(20, 21, 24, 0.55);
+  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-top: 1px solid var(--rule); }
+.pg-board .k { font-size: clamp(11px, 1.3vh, 14px); font-weight: 600; letter-spacing: 0.34em; color: var(--accent); }
+.pg-board h2 { margin-top: 0.4vh; font-size: clamp(26px, 4.2vh, 50px); font-weight: 400; letter-spacing: 0.14em; line-height: 1.05; }
+.pg-board .bb-head { display: flex; justify-content: space-between; align-items: flex-end; }
+.pg-board .bb-cnt { white-space: nowrap; margin-left: 16px; font-size: clamp(12px, 1.4vh, 15px); letter-spacing: 0.2em; color: var(--paper-dim); text-transform: uppercase; }
+.pg-board .bb-tabs { display: flex; flex-wrap: wrap; gap: 6px 26px; margin: clamp(10px, 1.6vh, 20px) 0 clamp(8px, 1.6vh, 18px); font-size: clamp(11px, 1.35vh, 15px); font-weight: 600; letter-spacing: 0.22em; }
+.pg-board .bb-tabs span { color: var(--paper-faint, var(--paper-dim)); cursor: pointer; padding-bottom: 5px; border-bottom: 2px solid transparent; }
+.pg-board .bb-tabs span:hover { color: var(--paper); } .pg-board .bb-tabs span.on { color: var(--paper); border-bottom-color: var(--accent); }
+.pg-board .bb-msg { margin-top: 10px; font-size: clamp(14px, 1.9vh, 20px); color: var(--paper-dim); } .pg-board .bb-msg.hint { font-size: clamp(12px, 1.5vh, 15px); color: var(--accent); }
+.pg-board .bb-me { margin-top: 12px; display: flex; justify-content: space-between; font-size: clamp(13px, 1.6vh, 17px); letter-spacing: 0.14em; color: var(--accent); }
+.pg-row .scard { max-width: 280px; min-width: 200px; padding: 12px 16px 14px; }
+.pg-row .scard .lab { font-size: 10px; } .pg-row .scard .seg { font-size: 12px; padding: 5px 10px; }
+.pbtn { padding: 12px 22px; border-radius: 6px; cursor: pointer; font-size: clamp(13px, 1.7vh, 16px); font-weight: 600; letter-spacing: 0.16em; color: var(--paper);
+  background: rgba(20, 21, 24, 0.55); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(243, 239, 230, 0.15); }
+.pbtn:hover { border-color: rgba(243, 239, 230, 0.4); }
+.mm-row.focus .pbtn.on { border-color: var(--accent); color: var(--accent); }
+#menu.page-mode::before { background: radial-gradient(ellipse 80% 75% at 50% 45%, rgba(12, 13, 16, 0.62), rgba(12, 13, 16, 0.3) 75%, rgba(12, 13, 16, 0.15)); }
+/* the back arrow, top left, with the page's name */
+.m-back { position: absolute; left: 2.4vw; top: 3.2vh; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 8px; border-radius: 6px; cursor: pointer;
+  font-size: 13px; font-weight: 600; letter-spacing: 0.24em; color: var(--paper); text-shadow: var(--shadow); transition: background 0.15s, color 0.15s; }
+.m-back:hover { background: rgba(20, 21, 24, 0.45); color: var(--accent); }
+.m-back svg { filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5)); }
+#menu:not(.main-mode) .m-col { padding-top: 6vh; }
+/* fitting it all on a 720 px screen: smaller cards, the setup strip on one or two lines */
+.m-main { gap: 1.1vh; padding-top: 2.6vh; }
+.mm-card.track-card, .mm-card.bike-card { height: clamp(168px, 24.5vh, 290px); }
+.track-card .tc-head canvas { width: clamp(34px, 5.4vh, 76px); }
+.track-card .tb > div { min-height: clamp(17px, 2.5vh, 26px); }
+.mm-setup { align-items: flex-start; gap: 6px; }
+.mm-setup .scard { flex: 1 1 auto; min-width: 0; max-width: none; padding: 6px 10px 7px; }
+.mm-setup .scard:last-child { flex-grow: 1.6; }
+.mm-setup .scard .segs { margin-top: 4px; gap: 3px; }
+.mm-setup .scard .seg { font-size: 10px; padding: 2px 6px; }
+.pg-wrap.mid { margin-top: 24vh; }
+.pg-row { align-items: flex-start; }
+.mm-setup { flex-wrap: nowrap; }
+.mm-setup .scard { flex: 1 1 0; }
+.mm-setup .scard:last-child { flex-grow: 1.25; }
+.mm-setup .scard .segs { flex-wrap: wrap; }
+.mm-setup { align-items: stretch; }
+/* results: the secondary actions sit beside NOCHMAL as outline buttons of the same height, no dash */
+#rList.horiz { align-items: stretch; }
+#rList .m-item:not(.big) { align-items: center; justify-content: center; padding: 1.6vh 2.4vw; border: 1px solid rgba(243, 239, 230, 0.22); border-radius: 6px; transform: none; }
+#rList .m-item:not(.big)::before { display: none; }
+#rList .m-item:not(.big).sel, #rList .m-item:not(.big):hover { color: var(--paper); border-color: var(--accent); }
+#rList .m-item.big { display: flex; align-items: center; justify-content: center; }
