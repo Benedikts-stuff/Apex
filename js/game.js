@@ -1025,21 +1025,32 @@
     // everyone on his own grid slot: the lobby's order (the same in every browser), turned by one place each race so pole goes round
     { const ids = L.list().map((q) => q.id), me = ids.indexOf(L.meta.id); G.net.slot = me < 0 ? 0 : (me + m.race) % Math.max(1, ids.length); }
     L.update({ st: 'race', race: m.race, ready: false, res: null, bike: S.bike, level: S.assist });
-    if (MENU_TRACKS.includes(m.track) || AX.TRACKS[m.track]) S.track = m.track;
+    S.track = AX.TRACKS[m.track] ? m.track : L.track() || S.track;      // the host's track (followLobbyTrack has it built already)
     for (const q of L.list()) if (AX.BIKES[q.bike]) AX.Assets.ensureBike(q.bike);      // the others' bikes, in case one is still loading
     S.mode = 'tt'; G.boardGhost = null; save(); startFromMenu();
   }
   function backToLobby() {
-    tapeSave(false); LB().update({ st: 'lobby', ready: false }); toMenu('lobby');
+    tapeSave(false); LB().update({ st: 'lobby', ready: false });
+    const id = lobbyTrackFor(); if (id) { S.track = id; save(); }      // the host may have changed the track meanwhile: the lobby's world is built once, from it
+    toMenu('lobby');
   }
   function lobbyChanged() {
     const L = LB(), h = L.peers[L.host()];
     // the lobby's track and laps are the host's; a new host (the old one left) carries them on
     if (h && L.meta && h.id !== L.meta.id && h.track && (h.track !== L.meta.track || (h.laps || 3) !== (L.meta.laps || 3))) { L.update({ track: h.track, laps: h.laps || 3 }); return; }
+    followLobbyTrack();
     if (L.full) { L.full = false; MS.lobbyMsg = T.lbFull; }
     if (G.state === 'menu' && (MS.scr === 'lobby' || (MS.scr === 'bike' && MS.bikeFrom === 'lobby'))) renderMenu();
     else if (G.state === 'results' && G.net) showResults();
   }
+  // a guest rides the host's track: it becomes his own setting as soon as the lobby says so, and the world behind the lobby is
+  // built now, not in the 8 s before the start (a styled track takes 10 s and more). The host's own choice is hostTrack.
+  function followLobbyTrack() {
+    const id = lobbyTrackFor(); if (!id || id === S.track || G.state !== 'menu') return;      // (in a race or its results your records go under S.track: backToLobby takes it over then)
+    S.track = id; save();
+    if (!MS.lobbyBuild) { MS.lobbyBuild = true; loading(true, () => { menuPreview(); loading(false); MS.lobbyBuild = false; renderMenu(); followLobbyTrack(); }); }
+  }
+  function lobbyTrackFor() { const L = LB(), id = L.status === 'in' && L.meta && !L.isHost() ? L.track() : null; return id && AX.TRACKS[id] ? id : null; }
   function lobbyMsg(m) {
     if (m.k === 'start') startNetRace(m);
     else if (m.k === 's' && G.net && m.r === G.net.race && m.f && Array.isArray(m.d)) { const r = remoteFor(m.f), st = AX.unpackState(m.d); if (!r.buf.length || st.ts > r.buf[r.buf.length - 1].ts) { r.buf.push(st); if (r.buf.length > 40) r.buf.shift(); } }
