@@ -65,6 +65,14 @@
   const GLSL_NOISE = 'float nA(vec2 p){ return sin(p.x + sin(p.y * 0.73) * 1.7) * cos(p.y * 0.87 - sin(p.x * 0.55) * 1.3); }';
   const patchJS = (x, z) => nA(x * 0.021, z * 0.021) * 0.65 + nA(x * 0.057 + 3.1, z * 0.057 - 1.7) * 0.35;
   const dryJS = (x, z) => nA(x * 0.043 - 7.0, z * 0.043 + 2.0);
+  // groundCol() of GLSL_GROUND in JS, with the very numbers the shader is given (v3 rounds them to 4 places): the grass takes its
+  // meadow colour from here, once per tuft, instead of working it out in the shader
+  const r4 = (c) => [+c.r.toFixed(4), +c.g.toFixed(4), +c.b.toFixed(4)];
+  const groundColJS = (x, z, out) => {
+    const D = r4(P.gDeep), W = r4(P.gWarm), Y = r4(P.gDry), a = smoothstep(-0.55, 0.75, patchJS(x, z)), b = smoothstep(0.45, 0.95, dryJS(x, z)) * 0.55;
+    for (let k = 0; k < 3; k++) { const c = D[k] + (W[k] - D[k]) * a; out[k] = c + (Y[k] - c) * b; }
+    return out;
+  };
   const forestJS = (x, z) => nA(x * 0.016 + 11, z * 0.016 - 4) * 0.7 + nA(x * 0.05, z * 0.05) * 0.3;
   const GLSL_GROUND = `${GLSL_NOISE}
     vec3 groundCol(vec2 w){
@@ -304,12 +312,12 @@ ${DIRT_COL}` : `
     const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide });
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uT = AX.windT;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aT; attribute vec3 aGN; attribute float aRk; varying float vT; varying vec3 vGC; uniform float uT;\n' + GLSL_GROUND)
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aT; attribute vec3 aGN; attribute float aRk; attribute vec3 aGC; varying float vT; varying vec3 vGC; uniform float uT;')
         .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalMatrix * aGN;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           vT = aT;
           vec3 ip = instanceMatrix[3].xyz;
-          vGC = groundCol(ip.xz);      // the meadow's colour where the tuft stands: the same for all of it, so worked out once per vertex, not per pixel
+          vGC = aGC;      // the meadow's colour where the tuft stands: worked out once per tuft when the world is built (groundColJS)
           float cd = distance(ip, cameraPosition);
           transformed.y *= 1.0 - smoothstep(130.0, 220.0, cd);
           // far meadows carry fewer tufts (see update). A tuft does not pop in when its turn comes: it grows out of the ground
@@ -325,7 +333,7 @@ ${DIRT_COL}` : `
           vec3 g = vGC * diffuseColor.rgb;
           diffuseColor.rgb = g * mix(0.94, 1.24, vT * vT) + vec3(0.012, 0.01, 0.0) * vT;`);
     };
-    m.customProgramCacheKey = () => 'ps-grass4';
+    m.customProgramCacheKey = () => 'ps-grass5';
     return m;
   }
 
@@ -346,8 +354,8 @@ ${DIRT_COL}` : `
     const g = new THREE.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aT', new THREE.Float32BufferAttribute(tt, 1));
     return g;
   }
-  function pineGeometry(rng, h, r0, tiers, n) {
-    const pos = [], col = [], dark = P.trunk, tc = P.pine[Math.floor(rng() * P.pine.length)], base = new THREE.Color();
+  function pineGeometry(rng, h, r0, tiers, n, tcFix) {
+    const pos = [], col = [], dark = P.trunk, tc = tcFix || P.pine[Math.floor(rng() * P.pine.length)], base = new THREE.Color();
     const tri = (a, b, c, cl) => { pos.push(...a, ...b, ...c); for (let k = 0; k < 3; k++) col.push(cl.r, cl.g, cl.b); };
     const tr = h * 0.02 + 0.08;
     for (let s = 0; s < 5; s++) { const a0 = (s / 5) * 6.283, a1 = ((s + 1) / 5) * 6.283; const p0 = [Math.cos(a0) * tr, -0.8, Math.sin(a0) * tr], p1 = [Math.cos(a1) * tr, -0.8, Math.sin(a1) * tr], q0 = [Math.cos(a0) * tr * 0.5, h * 0.45, Math.sin(a0) * tr * 0.5], q1 = [Math.cos(a1) * tr * 0.5, h * 0.45, Math.sin(a1) * tr * 0.5]; tri(p0, q0, p1, dark); tri(p1, q0, q1, dark); }
@@ -359,6 +367,7 @@ ${DIRT_COL}` : `
       for (let s = 0; s < n; s++) { const p = rim[s], q = rim[(s + 1) % n]; tri(p, tip, q, base); tri(q, [0, y0 + 0.2, 0], p, base.clone().multiplyScalar(0.55)); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+    g.userData.pine = { h, r0, tc };
     return g;
   }
   // deciduous tree as Art of Rally draws them: a slim trunk and a crown of soft, rounded clumps
@@ -1093,7 +1102,7 @@ ${DIRT_COL}` : `
 
     /* ---- vegetation and rocks, all standing on surf() */
     const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), sv = new THREE.Vector3(), pv = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color(), eu = new THREE.Euler();
-    const instChunks = (geo, mat, list, cell, cast, hMax, tintOn, receive) => {
+    const instChunks = (geo, mat, list, cell, cast, hMax, tintOn, receive, far) => {
       const groups = new Map();
       for (const it of list) { const k = Math.floor(it[0] / cell) + ',' + Math.floor(it[2] / cell); (groups.get(k) || groups.set(k, []).get(k)).push(it); }
       let n = 0;
@@ -1104,6 +1113,11 @@ ${DIRT_COL}` : `
         const im = new THREE.InstancedMesh(shareGeo(geo, (x0 + x1) / 2, (y0 + y1) / 2 + hMax * 0.4, (z0 + z1) / 2, r), mat, L.length);
         L.forEach(([x, y, z, ry, s], k) => { qq.setFromAxisAngle(up, ry); sv.set(s, s, s); pv.set(x, y, z); m4.compose(pv, qq, sv); im.setMatrixAt(k, m4); if (tintOn) im.setColorAt(k, tint.setHSL(0, 0, 0.86 + rng() * 0.26)); });
         im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.castShadow = cast; im.receiveShadow = receive !== false; im.frustumCulled = true; sc.add(im); n += L.length;
+        if (far) {      // the same trees in a simpler shape, for when the whole cell is far away (update() switches): same places, same tints
+          const fm = new THREE.InstancedMesh(shareGeo(far.geo, (x0 + x1) / 2, (y0 + y1) / 2 + hMax * 0.4, (z0 + z1) / 2, r), mat, L.length);
+          fm.instanceMatrix = im.instanceMatrix; fm.instanceColor = im.instanceColor; fm.castShadow = false; fm.receiveShadow = im.receiveShadow; fm.frustumCulled = true; fm.visible = false; sc.add(fm);
+          (this.treeLod || (this.treeLod = [])).push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, hd: Math.hypot(x1 - x0, z1 - z0) / 2, near: im, far: fm, d: far.d });
+        }
       }
       return n;
     };
@@ -1176,7 +1190,12 @@ ${DIRT_COL}` : `
     let nP = 0, nL = 0;
     // trees throw shadows but take none: a crown is lit by the sun on its own facets alone. Shadow-map shadows on such small, angled
     // faces came out as jagged patches that changed with every step of the map; this way a tree looks the same from any distance
-    pineG.forEach((g, k) => { nP += instChunks(g, pm, pines[k], 130, true, 24, true, false); });
+    /* far away a pine is a few dozen pixels high: there it is drawn with 4 tiers of 6 sides (58 triangles) instead of 7 of 9 (136).
+       Same height, width, colours and tint; its own random numbers, so nothing else in the world moves. A cell switches once all of
+       it is beyond PINE_FAR, far outside the near shadow map, and the far shadow map was drawn with the full trees */
+    const PINE_FAR = 450;
+    const pineFar = pineG.map((g, k) => { const q = g.userData.pine; return pineGeometry(AX.RNG(7100 + k), q.h, q.r0, 4, 6, q.tc); });
+    pineG.forEach((g, k) => { nP += instChunks(g, pm, pines[k], 130, true, 24, true, false, { geo: pineFar[k], d: PINE_FAR }); });
     leafG.forEach((g, k) => { nL += instChunks(g, lm, leafs[k], 130, true, 14, true, false); });
     /* ---- leaves of the golden trees near the road: falling, lying underneath, whirled up by passing bikes.
        Medium has fewer, Low none. Counts are fixed per level; the camera's distance plays no part */
@@ -1359,10 +1378,10 @@ ${DIRT_COL}` : `
     for (const [, g] of groups) {
       g.t.sort((a, b) => a[0] - b[0]);
       const n = g.t.length, cx = (g.x0 + g.x1) / 2, cz = (g.z0 + g.z1) / 2, hx = (g.x1 - g.x0) / 2, hz = (g.z1 - g.z0) / 2, rr = Math.hypot(hx, hz, (g.y1 - g.y0) / 2) + 2;
-      const tg = shareGeo(tuft, cx, (g.y0 + g.y1) / 2, cz, rr), gnA = new Float32Array(n * 3), rk = new Float32Array(n);
+      const tg = shareGeo(tuft, cx, (g.y0 + g.y1) / 2, cz, rr), gnA = new Float32Array(n * 3), rk = new Float32Array(n), gcA = new Float32Array(n * 3), gc = [0, 0, 0];
       const im = new THREE.InstancedMesh(tg, gm, n); im.receiveShadow = true; im.frustumCulled = true;
-      g.t.forEach(([r, mm, a, b, c], k) => { rk[k] = r; gnA[k * 3] = a; gnA[k * 3 + 1] = b; gnA[k * 3 + 2] = c; im.setMatrixAt(k, mm); });
-      tg.setAttribute('aGN', new THREE.InstancedBufferAttribute(gnA, 3)); tg.setAttribute('aRk', new THREE.InstancedBufferAttribute(rk, 1));
+      g.t.forEach(([r, mm, a, b, c], k) => { rk[k] = r; gnA[k * 3] = a; gnA[k * 3 + 1] = b; gnA[k * 3 + 2] = c; im.setMatrixAt(k, mm); groundColJS(mm.elements[12], mm.elements[14], gc); gcA.set(gc, k * 3); });
+      tg.setAttribute('aGN', new THREE.InstancedBufferAttribute(gnA, 3)); tg.setAttribute('aRk', new THREE.InstancedBufferAttribute(rk, 1)); tg.setAttribute('aGC', new THREE.InstancedBufferAttribute(gcA, 3));
       im.instanceMatrix.needsUpdate = true; sc.add(im);
       let fim = null; if (g.f.length) { fim = new THREE.InstancedMesh(shareGeo(flGeo, cx, (g.y0 + g.y1) / 2, cz, rr), flMat, g.f.length); fim.frustumCulled = true; g.f.forEach(([mm, col], k) => { fim.setMatrixAt(k, mm); fim.setColorAt(k, col); }); fim.instanceMatrix.needsUpdate = true; fim.instanceColor.needsUpdate = true; sc.add(fim); }
       chunks.push({ x: cx, z: cz, hd: Math.hypot(hx, hz), im, cap: n, fim, fcap: g.f.length });
@@ -1402,6 +1421,8 @@ ${DIRT_COL}` : `
       world.placeNear(f.x + dx * k, f.y, f.z + dz * k);
     }
     const rb = AX.RiderBatch && AX.RiderBatch.mat; if (rb && !rb.userData.psTame) { rb.userData.psTame = true; rb.roughness = 0.92; rb.envMapIntensity = 0.1; rimLight(rb); rb.needsUpdate = true; }
+    const TL = world.treeLod;
+    if (TL) for (let k = 0; k < TL.length; k++) { const c = TL[k], far = Math.hypot(c.x - cam.x, c.z - cam.z) - c.hd > c.d; c.near.visible = !far; c.far.visible = far; }
     const L = world.styleChunks; if (!L) return;
     for (let k = 0; k < L.length; k++) {
       const c = L[k], d = Math.max(0, Math.hypot(c.x - cam.x, c.z - cam.z) - (c.hd || 17));      // from the cell's nearest corner: every tuft the shader lets grow is within the count

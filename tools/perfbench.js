@@ -27,8 +27,29 @@
     const sc = G.world.scene; sc.traverse((o) => { if (/^psLeaves(Falling|Wake)/.test(o.name || '')) o.visible = false; });      // falling leaves are random
     return G.state;
   };
+  /* a fixed spot instead of the grid: a time trial, the player held at track sample idx, d metres across the road, standing.
+     await APEXBENCH.setupAt('waldring', 330, 2)  - the hairpin at T1, looking into the sun (the slowest view found so far) */
+  B.setupAt = async function (track, idx, d) {
+    const G = window.APEX;
+    await until(() => G.state === 'menu', 60000);
+    Object.assign(G._settings, { track, mode: 'tt', cam: 'chase', quality: 'high', vol: 0 });
+    G._manual = false;
+    for (let k = 0; k < 20 && G.state === 'menu'; k++) { G._ui.startFromMenu(); await until(() => G.state !== 'menu', 4000); }
+    await until(() => G.state === 'race', 60000); await wait(500);
+    G._manual = true; await wait(200); G.dyn = 1; G.dynLocked = true;
+    const t = G.track, p = G.player;
+    B.pin = () => {
+      const x = t.px[idx] + t.nx[idx] * d, z = t.pz[idx] + t.nz[idx] * d, y = t.heightAt ? t.heightAt(idx, 0) : 0, yaw = t.yaw[idx];
+      Object.assign(p, { x, z, y, yaw, idx, d, vx: Math.cos(yaw) * 0.01, vz: Math.sin(yaw) * 0.01, speed: 0, lean: 0, crashed: false, _px: x, _pz: z, _py: y, _pyaw: yaw, _plean: 0 });
+    };
+    // the clock from here (a frame from the clock's old reading would run with a negative step: the camera's easing blows up)
+    now = performance.now(); G._r.resetClock();
+    AX.windT.value = 10; G.camInit = false; for (let i = 0; i < 60; i++) frame();
+    G.world.scene.traverse((o) => { if (/^psLeaves(Falling|Wake)/.test(o.name || '')) o.visible = false; });
+    return G.state;
+  };
   let now = 0;
-  const frame = () => { const G = window.APEX; now += 1000 / 144; G._r.frame(now); AX.windT.value = 10; };
+  const frame = () => { const G = window.APEX; if (B.pin) B.pin(); now += 1000 / 144; G._r.frame(now); AX.windT.value = 10; };
   B.measure = async function (n) {
     const G = window.APEX, r = G._r.renderer, gl = r.getContext(), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'); n = n || 40;
     now = performance.now(); G._r.resetClock(); for (let i = 0; i < 5; i++) frame(); gl.finish();
