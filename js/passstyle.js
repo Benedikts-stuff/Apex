@@ -116,10 +116,23 @@
 				vec3 psC = vDirectionalShadowCoord[ 0 ].xyz / vDirectionalShadowCoord[ 0 ].w;
 				float psE = max( abs( psC.x - 0.5 ), abs( psC.y - 0.5 ) ) * 2.0;
 				float psW = ( psC.z < 0.0 || psC.z > 1.0 ) ? 1.0 : smoothstep( 0.55, 0.95, psE );
+				// ... and wherever one pixel spans many texels of the near map (far down the road, the ground seen almost edge-on) the
+				// near map cannot be read without aliasing: hand over to the far map there too, read over the footprint (below)
+				vec2 psNp = max( abs( dFdx( psC.xy ) ), abs( dFdy( psC.xy ) ) ) * directionalLightShadows[ 0 ].shadowMapSize;
+				psW = max( psW, smoothstep( 3.0, 7.0, max( psNp.x, psNp.y ) ) );
 				float psN = 1.0, psF = 1.0;
+				// the far map seen from afar: one screen pixel can cover several of its texels. Read it over the pixel's whole footprint
+				// (four taps spread across it), or the gaps between the tiers of a fir blink in and out of the shadow as you ride
+				vec2 psFc = vDirectionalShadowCoord[ 1 ].xy / vDirectionalShadowCoord[ 1 ].w;
+				vec2 psFp = max( abs( dFdx( psFc ) ), abs( dFdy( psFc ) ) ), psFo = max( psFp * 0.5 - 1.0 / directionalLightShadows[ 1 ].shadowMapSize, vec2( 0.0 ) ) * vDirectionalShadowCoord[ 1 ].w;
 				if ( psW < 1.0 ) psN = getShadow( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, vDirectionalShadowCoord[ 0 ] );
-				if ( psW > 0.0 ) psF = getShadow( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize, directionalLightShadows[ 1 ].shadowBias, directionalLightShadows[ 1 ].shadowRadius, vDirectionalShadowCoord[ 1 ] );
-				directLight.color *= mix( psN, psF, psW );
+				if ( psW > 0.0 ) {
+					vec2 sz = directionalLightShadows[ 1 ].shadowMapSize; float bi = directionalLightShadows[ 1 ].shadowBias, ra = directionalLightShadows[ 1 ].shadowRadius; vec4 c1 = vDirectionalShadowCoord[ 1 ];
+					psF = 0.25 * ( getShadow( directionalShadowMap[ 1 ], sz, bi, ra, c1 + vec4( -psFo.x, -psFo.y, 0.0, 0.0 ) ) + getShadow( directionalShadowMap[ 1 ], sz, bi, ra, c1 + vec4( psFo.x, -psFo.y, 0.0, 0.0 ) )
+					             + getShadow( directionalShadowMap[ 1 ], sz, bi, ra, c1 + vec4( -psFo.x, psFo.y, 0.0, 0.0 ) ) + getShadow( directionalShadowMap[ 1 ], sz, bi, ra, c1 + vec4( psFo.x, psFo.y, 0.0, 0.0 ) ) );
+				}
+				// across the hand-over the darker of the two wins: a gap one map shows and the other does not fades as the ground comes nearer, it does not blink
+				directLight.color *= mix( psN, min( psN, psF ), psW );
 			}
 			#endif
 		#else
