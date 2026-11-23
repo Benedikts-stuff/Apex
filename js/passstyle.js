@@ -472,7 +472,7 @@ ${DIRT_COL}` : `
      One byte per 4 x 4.6 cm of its surface: how far the tyres have pressed and dug in there (0 untouched ... 255 a full rut).
      Every wheel that rolls over it leaves its line, a spinning, sliding or landing one a deeper and wider one; lines on lines
      become ruts. The road shader reads it for colour (pressed, damp earth is darker, the crumbs thrown up beside a rut lighter)
-     and for relief. It lives as long as the page does: the ruts you ride in are there again on the next run. */
+     and for relief. Every race starts on fresh dirt (reset, from game.js setupSession): the ruts are the ones ridden in this race. */
   const WEAR = {};
   function dirtWear(tr, Wd) {
     const S = new Float32Array(tr.n); for (let i = 1; i < tr.n; i++) S[i] = S[i - 1] + Math.hypot(tr.px[i] - tr.px[i - 1], tr.pz[i] - tr.pz[i - 1]);
@@ -483,7 +483,7 @@ ${DIRT_COL}` : `
       const data = new Uint8Array(TW * TH);
       // a little life before the first wheel: the middle of the lane is faintly pressed by whoever rode here before
       for (let v = 0; v < TH; v++) for (let u = 0; u < TW; u++) { const l = (v / TH - 0.5) * Wd, sm = u * du; data[v * TW + u] = Math.max(0, 24 * Math.exp(-l * l / 5) * (0.55 + 0.45 * nA(sm * 0.35, l * 0.8))) | 0; }
-      w = WEAR[tr.id] = { data };
+      w = WEAR[tr.id] = { data, base: data.slice() };
     }
     const data = w.data, last = {}, tex = new THREE.DataTexture(data, TW, TH, THREE.LuminanceFormat);
     tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.anisotropy = 8; tex.needsUpdate = true;
@@ -516,7 +516,9 @@ ${DIRT_COL}` : `
       if (tex.version > 0 && renderer.copyTextureToTexture) renderer.copyTextureToTexture(P0, st, tex); else tex.needsUpdate = true;
       dirty[0] = dirty[1] = 1e9; dirty[2] = dirty[3] = -1;
     };
-    return { tex, roll, flush, range: new THREE.Vector4(D[0], D[1], Wd, 0), data };
+    // a new race: the dirt as it was before the first wheel (the whole texture goes up again, once, at the start)
+    const reset = () => { data.set(w.base); for (const k in last) delete last[k]; dirty[0] = dirty[1] = 1e9; dirty[2] = dirty[3] = -1; tex.needsUpdate = true; };
+    return { tex, roll, flush, reset, range: new THREE.Vector4(D[0], D[1], Wd, 0), data };
   }
 
   /* ================================================================== the world */
@@ -834,7 +836,7 @@ ${DIRT_COL}` : `
     const yaw = (i) => t.yaw[i];
     // the dirt's wear map belongs to the circuit that has the dirt; only the ridden one's wheels write to it
     const DT = LOOP ? (t.def.dirt ? t : XT && XT.def.dirt ? XT : null) : null, DW = DT ? dirtWear(DT, 2 * (hw + 0.4)) : null;
-    this.dirtFx = DW && DT === t ? DW : null;
+    this.dirtFx = DW && DT === t ? DW : null; this.dirtWear = DW;      // (dirtWear: also when the dirt is the partner's road, seen but not ridden - it is reset with every race all the same)
     // how much of the road is dirt at a sample: the asphalt runs out into it over three metres at either end
     const dirtF = (tt, i) => { const D = tt.def.dirt; if (!D) return 0; const sm = i * tt.ds; return smoothstep(D[0] - 1.5, D[0] + 1.5, sm) * (1 - smoothstep(D[1] - 1.5, D[1] + 1.5, sm)); };
     {

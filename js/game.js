@@ -243,6 +243,8 @@
   }
   function setupSession() {
     buildWorld(S.track); clearBikes(); G.skid.clear(); G.smoke.clear(); G.sparks.clear();
+    if (G.world.dirtWear) G.world.dirtWear.reset();      // fresh dirt and a fresh photo for every race (the world itself stays when the track does)
+    if (AX.Photo) AX.Photo.reset();
     const spec = AX.BIKES[S.bike], t = G.track; const race = S.mode === 'race';
     const n = race ? S.opp + 1 : 1; const d = DIFF[S.diff]; const rng = AX.RNG((Date.now() & 0xffff) + 7);
     const slotP = G.net ? G.net.slot || 0 : race ? Math.min(n - 1, Math.floor(n * 0.6)) : 0;
@@ -721,7 +723,7 @@
       el.classList.toggle('off', v === 0); el.classList.toggle('act', act[k] > 0.3 && !p.crashed); el.classList.toggle('flash', !!(fl && fl.k === k));
     }
   }
-  const hud = { pos: $('hPos'), posOf: $('hPosOf'), posBox: $('hPosBox'), rem: $('hRem'), time: $('hTime'), delta: $('hDelta'), best: $('hBest'), gear: $('hGear'), speed: $('hSpeed'), rev: $('hRev'), thr: $('hThr'), brk: $('hBrk'), tower: $('tower'), body: $('hBodyDot'), bodyBox: $('hBody'), tyre: $('hTyre'), tyreF: $('hTyreF'), tyreC: $('hTyreC'), tyreCF: $('hTyreCF') };
+  const hud = { pos: $('hPos'), posOf: $('hPosOf'), posBox: $('hPosBox'), rem: $('hRem'), time: $('hTime'), delta: $('hDelta'), best: $('hBest'), gear: $('hGear'), speed: $('hSpeed'), rev: $('hRev'), thr: $('hThr'), brk: $('hBrk'), tower: $('tower'), body: $('hBodyDot'), bodyBox: $('hBody'), tyreC: $('hTyreC'), tyreCF: $('hTyreCF') };
   let toastTimer = 0;
   function toast(text, cls) { const e = $('toast'); e.textContent = text; e.className = 'show ' + (cls || ''); clearTimeout(toastTimer); toastTimer = setTimeout(() => { e.className = ''; }, 2300); }
   function banner(text, cls, sec) { const e = $('banner'); e.textContent = text; e.className = cls || ''; G.bannerT = sec || 1.4; }
@@ -741,13 +743,9 @@
      at once (a warning must not lag) and falls back over a moment, so it does not flicker */
   function tyreShown(p, dt) { G.tyreShow = clamp(AX.approach(G.tyreShow || 0, p.crashed ? 0 : clamp(p.tyreG || 0, 0, 2), 12, 2.5, Math.max(0, dt)), 0, 2); return G.tyreShow; }
   function updateTyreGauge(p, dt) {
-    const g = tyreShown(p, dt), h = (g * 50).toFixed(1) + '%', cls = g >= 1 ? 'over' : g > 0.75 ? 'warn' : '', near = S.cam === 'chase' || S.cam === 'pov' || S.cam === 'chest';
-    if (h !== G.tyreH) { G.tyreH = h; hud.tyreF.style.setProperty('--h', h); hud.tyreCF.style.setProperty('--h', h); }
-    const k = cls + '|' + near;
-    if (k !== G.tyreCls) {
-      G.tyreCls = k; hud.tyre.className = 'tyre-g' + (cls ? ' ' + cls : ''); hud.tyre.style.display = near ? 'none' : '';
-      hud.tyreC.className = 'tyre-c' + (near ? ' on' : '') + (cls ? ' ' + cls : '');      // the riding cameras: bottom centre (in the cockpit ones as well as on the dash)
-    }
+    const g = tyreShown(p, dt), h = (g * 50).toFixed(1) + '%', cls = g >= 1 ? 'over' : g > 0.75 ? 'warn' : '';
+    if (h !== G.tyreH) { G.tyreH = h; hud.tyreCF.style.setProperty('--h', h); }
+    if (cls !== G.tyreCls) { G.tyreCls = cls; hud.tyreC.className = 'tyre-c on' + (cls ? ' ' + cls : ''); }      // bottom centre in every camera (the cockpit ones have it on the dash as well)
   }
   function updateHUD(dt) {
     const p = G.player; if (!p) return; const race = S.mode === 'race';
@@ -803,6 +801,12 @@
   }
   function drawMinimap() {
     const cv = $('minimap'), c = cv.getContext('2d'); c.clearRect(0, 0, 220, 220); c.drawImage(mapBase, 0, 0);
+    // riders online (G.remote, not in G.bikes): where drawRemotes has put them, in their colour; under the local bikes, so yours stays on top
+    for (const id in (G.remote || {})) {
+      const r = G.remote[id], b = r.b; if (!r.buf.length || !r.vis.root.visible) continue;
+      const x = b.x * mapT.sc + mapT.ox, y = b.z * mapT.sc + mapT.oz;
+      c.beginPath(); c.arc(x, y, 3.6, 0, 7); c.fillStyle = (b.rider && b.rider.c1) || '#f3efe6'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = 'rgba(0,0,0,0.45)'; c.stroke();
+    }
     for (let i = G.bikes.length - 1; i >= 0; i--) {
       const b = G.bikes[i], x = b.x * mapT.sc + mapT.ox, y = b.z * mapT.sc + mapT.oz;
       c.beginPath(); c.arc(x, y, i === 0 ? 5.5 : 3.6, 0, 7); c.fillStyle = i === 0 ? '#e9a23b' : b.rider.c1; c.fill(); c.lineWidth = 1.5; c.strokeStyle = 'rgba(0,0,0,0.45)'; c.stroke();

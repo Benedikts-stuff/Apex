@@ -485,9 +485,12 @@
       if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
       const AC = root.AudioContext || root.webkitAudioContext; if (!AC) return;
       const ctx = this.ctx = new AC({ latencyHint: 'interactive' });
-      this.master = ctx.createGain(); this.master.gain.value = this.muted ? 0 : this.volume;
+      // everything meets in master, goes through the compressor, and only then through the volume (out): the setting turns the
+      // finished mix down as it is, instead of feeding the compressor less. The setting is squared, the way loudness is heard:
+      // 10 % is -40 dB, 50 % -12 dB, 80 % -4 dB
+      this.master = ctx.createGain(); this.master.gain.value = 1; this.out = ctx.createGain(); this.out.gain.value = this._gain();
       const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.18;
-      this.master.connect(comp); comp.connect(ctx.destination);
+      this.master.connect(comp); comp.connect(this.out); this.out.connect(ctx.destination);
       // short outdoor reverb
       const len = Math.floor(ctx.sampleRate * 0.9), ir = ctx.createBuffer(2, len, ctx.sampleRate);
       for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) { const t = i / len; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 3.2) * (i < 600 ? i / 600 : 1); } }
@@ -521,7 +524,8 @@
       } catch (e) { fallback(); }
     }
     post(m) { if (!this.ready) { if (m.t === 'cfg') this.pending.push(m); return; } this.eng.port.postMessage(m); }
-    setVolume(v) { this.volume = v; if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : v * this.duck, this.ctx.currentTime, 0.05); }
+    _gain() { const v = Math.max(0, Math.min(1, this.volume || 0)); return this.muted ? 0 : v * v * (this.duck == null ? 1 : this.duck); }
+    setVolume(v) { this.volume = v; if (this.out) this.out.gain.setTargetAtTime(this._gain(), this.ctx.currentTime, 0.05); }
     setMuted(m) { this.muted = m; this.setVolume(this.volume); }
     setDuck(d) { this.duck = d; this.setVolume(this.volume); }
     configVoice(i, spec) {

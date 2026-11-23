@@ -60,10 +60,15 @@
     const tx = p.x + Math.cos(p.yaw) * 0.9, tz = p.z + Math.sin(p.yaw) * 0.9, dist = Math.hypot(tx - spot.x, tz - spot.z);
     cam.fov = AX.clamp(2 * Math.atan(3.4 / Math.max(dist, 1)) * 180 / Math.PI, 7, 34); cam.lookAt(tx, (p.y || 0) + 0.7, tz);
     const dc = renderer.domElement, ar = dc.width / dc.height; cam.aspect = ar; cam.updateProjectionMatrix();
+    // riding in the helmet or chest cam the game hides your own torso and helmet (and the arms and legs the camera would look
+    // through): the tripod sees all of you, so for its picture the whole rider is back, and hidden again for yours after it
+    const v = G.vis && G.vis[0], rig = v && v.rider, pov = rig && rig.pov;
+    if (pov) { rig.pov = false; rig.torso.visible = true; rig.helmet.visible = true; if (v.dash) v.dash.visible = false; AX.RiderBatch.flush(G.world.scene); }
     post.render(G.world.scene, cam);      // (this draws the frame's shadow map; the game's own picture right after reuses it: see game.js)
     const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
     const sw = Math.min(dc.width, dc.height * W / H), sh = sw * H / W;
     g.drawImage(dc, (dc.width - sw) / 2, (dc.height - sh) / 2, sw, sh, 0, 0, W, H);
+    if (pov) { rig.pov = pov; rig.torso.visible = false; rig.helmet.visible = false; if (v.dash) v.dash.visible = true; AX.RiderBatch.flush(G.world.scene); }
     held = { t: G.time, canvas: c, lean: p.lean, kmh: Math.round(p.speed * 3.6), crash: false, bike: p.spec.name, track: G.track.name, corner: spot.name };
     return true;
   }
