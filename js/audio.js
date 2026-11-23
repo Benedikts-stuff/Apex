@@ -418,6 +418,66 @@
     'class ApexEngine extends AudioWorkletProcessor { constructor(){ super(); this.s = new EngineSynth(sampleRate, 4); this.port.onmessage = (e) => this.s.message(e.data); }\n' +
     ' process(i, o){ const out = o[0]; this.s.render(out[0], out[1] || out[0], out[0].length); return true; } }\nregisterProcessor("apex-engine", ApexEngine);';
 
+  /* Wind: what a rider hears at speed. Four parts, each on noise of its own (pink and brown, a different take in each ear, six seconds
+     long: wide, and it never repeats within a breath):
+       body    the rush of air - soft, low-passed pink noise; it grows with the speed squared and opens up (brighter) as it does
+       air     the fine hiss over the helmet, quiet and high
+       buffet  the low thump of turbulent air on helmet and shoulders: sitting up it grows, tucked in behind the screen it all but goes
+       tone    a faint whistle over the screen that wanders slowly, only fast
+     All of it breathes with slow gusts - sums of slow sines, smooth, never random from one frame to the next.
+     update(t, set, w): w = { speed [m/s], fb (-1 back .. 1 forward), hang (-1 .. 1), lean [rad], brake (0 .. 1), inside (helmet or chest
+     cam: the rider's own ears, more buffeting) } */
+  function makeWind(ctx, dest) {
+    const sr = ctx.sampleRate, n = Math.floor(sr * 6), xf = Math.floor(sr * 0.3), len = n - xf;
+    const pinkB = ctx.createBuffer(2, len, sr), brownB = ctx.createBuffer(2, len, sr);
+    for (let c = 0; c < 2; c++) {
+      const P = new Float32Array(n), B = new Float32Array(n);
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, br = 0, pk = 1e-9, bk = 1e-9;
+      for (let i = 0; i < n; i++) {
+        const w = Math.random() * 2 - 1;      // pink: Paul Kellet's filter; brown: leaky integral
+        b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852; b3 = 0.8665 * b3 + w * 0.3104856;
+        b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898; const v = b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362; b6 = w * 0.115926;
+        br = (br + 0.02 * w) / 1.02; P[i] = v; B[i] = br; if (Math.abs(v) > pk) pk = Math.abs(v); if (Math.abs(br) > bk) bk = Math.abs(br);
+      }
+      // a seamless loop: the tail is laid over the start, so the last sample runs straight on into the first
+      const p = pinkB.getChannelData(c), b = brownB.getChannelData(c);
+      for (let i = 0; i < len; i++) { const k = i < xf ? i / xf : 1, j = n - xf + i; p[i] = (i < xf ? P[i] * k + P[j] * (1 - k) : P[i]) / pk; b[i] = (i < xf ? B[i] * k + B[j] * (1 - k) : B[i]) / bk; }
+    }
+    const out = ctx.createGain(); out.gain.value = 1; const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    if (pan) { out.connect(pan); pan.connect(dest); } else out.connect(dest);
+    const src = (buf, rate) => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate; s.start(0, Math.random() * buf.duration * 0.9); return s; };
+    const filt = (type, f, q) => { const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; return fl; };
+    const chain = (s, ...nodes) => { let a = s; for (const nd of nodes) { a.connect(nd); a = nd; } const g = ctx.createGain(); g.gain.value = 0; a.connect(g); g.connect(out); return g; };
+    const body = { lp: filt('lowpass', 600, 0.55), hp: filt('highpass', 70, 0.7) }; body.g = chain(src(pinkB, 1), body.hp, body.lp);
+    const air = { bp: filt('bandpass', 4200, 0.6) }; air.g = chain(src(pinkB, 1.13), air.bp);
+    // buffeting: a soft, irregular thump (3 - 7 Hz) - three slow oscillators on the level, in the audio itself (smooth at any frame rate)
+    const buf = { lp: filt('lowpass', 150, 0.9), fl: ctx.createGain() }; buf.fl.gain.value = 1; buf.g = chain(src(brownB, 1), buf.lp, buf.fl);
+    for (const [hz, d] of [[3.1, 0.16], [4.7, 0.1], [6.9, 0.06]]) { const o = ctx.createOscillator(), og = ctx.createGain(); o.frequency.value = hz; og.gain.value = d; o.connect(og); og.connect(buf.fl.gain); o.start(ctx.currentTime + Math.random()); }
+    const tone = { bp: filt('bandpass', 1400, 11) }; tone.g = chain(src(pinkB, 0.91), tone.bp);
+    const sm = AX.smoothstep;
+    return {
+      update(t, set, w) {
+        const v = Math.max(0, w.speed || 0), sp = Math.min(1.3, v / 70), v2 = sp * sp, lean = Math.abs(w.lean || 0), fb = w.fb || 0;
+        const tuck = sm(0.15, 0.8, fb) * (1 - sm(0.12, 0.45, lean)), up = sm(0.15, 0.8, -fb), head = Math.abs(w.hang || 0) * sm(0.2, 0.6, lean), ins = w.inside ? 1 : 0;
+        // gusts: a slow swell and ebb (periods of 3 to 20 s), a few per cent of level and of brightness
+        const gust = 1 + 0.09 * Math.sin(t * 0.31 + 0.4) * Math.sin(t * 0.137 + 1.1) + 0.05 * Math.sin(t * 0.83 + 2.2) + 0.03 * Math.sin(t * 1.37 + 0.7);
+        set(body.g.gain, 0.3 * v2 * (1 - 0.35 * tuck + 0.3 * up + 0.12 * head) * gust * (ins ? 1 : 0.85), 0.09);
+        set(body.lp.frequency, (330 + 1350 * sp) * (1 - 0.38 * tuck + 0.14 * up) * (1 + 0.6 * (gust - 1)), 0.12);
+        set(air.g.gain, 0.05 * v2 * Math.min(1, sp) * (1 - 0.6 * tuck + 0.35 * up + 0.3 * head) * gust, 0.12);
+        // buffeting: strongest sitting up - and most of all sitting up on the brakes
+        const bAmt = (0.3 + 0.9 * up * (1 + 0.6 * (w.brake || 0)) + 0.5 * head) * (1 - 0.7 * tuck) * (ins ? 1 : 0.5);
+        set(buf.g.gain, 0.34 * v2 * bAmt, 0.08);
+        // the whistle over the screen: only fast, faint, slowly wandering in pitch - a little stronger tucked right in behind it
+        set(tone.g.gain, 0.05 * sm(0.5, 1.05, sp) * (0.55 + 0.45 * Math.sin(t * 0.11 + 0.5)) * (1 + 0.5 * tuck) * (ins ? 1 : 0.7), 0.25);
+        set(tone.bp.frequency, 1150 + 260 * sp + 180 * Math.sin(t * 0.071 + 1.9), 0.3);
+        // hanging off, the head comes out of the bubble on that side: that ear hears a little more
+        if (pan) set(pan.pan, AX.clamp((w.hang || 0) * 0.28 * sm(0.1, 0.5, lean), -0.3, 0.3), 0.2);
+      },
+      out
+    };
+  }
+  AX.makeWind = makeWind;
+
   class Sound {
     constructor() { this.ctx = null; this.ready = false; this.muted = false; this.classic = false; this.volume = 0.8; this.voiceSpec = [null, null, null, null]; this.pending = []; this.popCool = 0; this.duck = 1; }
 
@@ -437,10 +497,10 @@
       // looping noise source shared by all noise layers
       const nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
       const layer = (type, f, q, dest) => { const s = ctx.createBufferSource(); s.buffer = nb; s.loop = true; s.playbackRate.value = 0.9 + Math.random() * 0.2; const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = ctx.createGain(); g.gain.value = 0; s.connect(fl); fl.connect(g); g.connect(dest || this.fxBus); s.start(); return { f: fl, g }; };
-      this.wind = layer('bandpass', 700, 0.6); this.squeal = layer('bandpass', 1900, 7); this.squeal2 = layer('bandpass', 2850, 9); this.scrub = layer('lowpass', 520, 0.7);
+      this.wind = makeWind(ctx, this.fxBus); this.squeal = layer('bandpass', 1900, 7); this.squeal2 = layer('bandpass', 2850, 9); this.scrub = layer('lowpass', 520, 0.7);
       this.dirt = layer('bandpass', 900, 0.8); this.scrape = layer('bandpass', 2600, 1.6); this.crowd = layer('bandpass', 800, 0.5);
-      // tyre roar on asphalt, a soft mountain wind bed, and an echo send for rock walls / retaining walls
-      this.roll = layer('lowpass', 260, 0.9); this.amb = layer('lowpass', 420, 0.5); this.amb2 = layer('bandpass', 1400, 0.4);
+      // tyre roar on asphalt and an echo send for rock walls / retaining walls
+      this.roll = layer('lowpass', 260, 0.9);      // (the old steady mountain-wind bed is gone: standing still there is no wind to hear; the wind itself comes with the speed, makeWind)
       this.crowd2 = layer('bandpass', 1900, 0.9); this.water = layer('bandpass', 1100, 0.35); this.water2 = layer('lowpass', 380, 0.6);
       this.echo = ctx.createDelay(0.5); this.echo.delayTime.value = 0.075; this.echoFb = ctx.createGain(); this.echoFb.gain.value = 0.28; this.echoWet = ctx.createGain(); this.echoWet.gain.value = 0;
       const echoLp = ctx.createBiquadFilter(); echoLp.type = 'lowpass'; echoLp.frequency.value = 2400;
@@ -482,7 +542,7 @@
       }
       this.post({ t: 'set', v });
       const sp = clamp((s.speed || 0) / (s.vmax || 70), 0, 1.2);
-      set(this.wind.g.gain, sp * sp * 0.2); set(this.wind.f.frequency, 500 + sp * 1300);
+      this.wind.update(t, set, Object.assign({ speed: s.speed || 0 }, s.wind));
       const sq = clamp(s.squeal || 0, 0, 1);
       set(this.squeal.g.gain, sq * sq * 0.085, 0.04); set(this.squeal2.g.gain, sq * sq * 0.04, 0.04); set(this.squeal.f.frequency, 1700 + sq * 500 + sp * 300); set(this.squeal2.f.frequency, 2600 + sq * 700);
       set(this.scrub.g.gain, clamp(s.skid || 0, 0, 1) * 0.3, 0.04);
@@ -492,10 +552,10 @@
       const kb = clamp(s.kerb || 0, 0, 1); set(this.kerbChop.gain, kb * 0.35, 0.02); set(this.kerbDepth.gain, kb * 0.35, 0.02); this.kerbOsc.frequency.setTargetAtTime(clamp((s.speed || 0) / 2.2, 4, 60), t, 0.03);
       const cr = clamp(s.crowd || 0, 0, 1);
       set(this.crowd.g.gain, cr * 0.07 + cr * sp * 0.08, 0.4); set(this.crowd2.g.gain, cr * cr * sp * 0.05, 0.3);
-      // rolling tyres, mountain air, echo off nearby walls
+      // rolling tyres, echo off nearby walls
       set(this.roll.g.gain, clamp(sp * 1.4, 0, 1) * 0.11 * (s.surf ? 0.4 : 1)); set(this.roll.f.frequency, 160 + sp * 380);
       const wv = clamp(s.water || 0, 0, 1); set(this.water.g.gain, wv * wv * 0.09, 0.3); set(this.water2.g.gain, wv * wv * 0.07, 0.3); set(this.water.f.frequency, 900 + 300 * Math.sin(t * 2.3) * Math.sin(t * 0.7), 0.1);
-      const env = s.ambient == null ? 0 : s.ambient; set(this.amb.g.gain, env * (0.035 + 0.02 * Math.sin(t * 0.37) * Math.sin(t * 0.13)), 0.8); set(this.amb2.g.gain, env * 0.008 * (1 + Math.sin(t * 0.21)), 0.8);
+      const env = s.ambient == null ? 0 : s.ambient;
       set(this.echoWet.gain, clamp(s.wall || 0, 0, 1) * 0.42, 0.12); set(this.echo.delayTime, 0.045 + (1 - clamp(s.wall || 0, 0, 1)) * 0.06, 0.2);
       // occasional birds (in the forest) and cowbells (on the meadows), quiet so the engine stays in front
       if (env > 0) {

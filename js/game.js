@@ -228,6 +228,7 @@
     if (AX.PassStyle) AX.PassStyle.applyRenderer(renderer, post, !!G.world.styled);
     if (G.world.styled) console.log('style', JSON.stringify(G.world.styleInfo));
     G.skid = new AX.SkidMarks(G.world.scene, 9000); G.smoke = new AX.Particles(G.world.scene, 1600, false); G.sparks = new AX.Particles(G.world.scene, 500, true);
+    if (G.speedLines) G.speedLines.dispose(); G.speedLines = new AX.SpeedLines(G.world.scene, 40);
     buildMinimap(); G.camInit = false; resize();
   }
   function clearBikes() {
@@ -503,6 +504,19 @@
   function cycleCam() { const o = ['chase', 'pov', 'chest', 'tv']; S.cam = o[(o.indexOf(S.cam) + 1) % o.length]; save(); toast(T['cam_' + S.cam]); }
   /* helmet camera: sits in the rider's head, rolls with the bike but less (riders keep their eyes level) */
   const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _hp = new THREE.Vector3();
+  /* wind on the camera: at speed the view sways the least bit - a slow roll and nod (about 1 - 2.6 Hz, sums of sines, never random),
+     a tenth of a degree or so at the most. Only the camera turns: the bike and the rider do not move. More sitting up, less tucked in */
+  const _wq = new THREE.Quaternion(), _we = new THREE.Euler();
+  function windCam(p, dt) {
+    const fb = p.crashed ? 0 : p.fb || 0, lean = Math.abs(p.lean || 0);
+    const tuck = smoothstep(0.15, 0.8, fb) * (1 - smoothstep(0.12, 0.45, lean)), up = smoothstep(0.15, 0.8, -fb);
+    G.windK = damp(G.windK || 0, p.crashed || G.state === 'menu' ? 0 : smoothstep(30, 70, p.speed) * (1 + 0.8 * up - 0.6 * tuck), 1.5, dt);
+    if (G.windK < 0.002) return;
+    const t = G.time, k = G.windK;
+    const roll = k * 0.0022 * (0.6 * Math.sin(t * 6.9 + 0.3) + 0.3 * Math.sin(t * 10.7 + 1.7) + 0.1 * Math.sin(t * 16.3 + 2.9));
+    const nod = k * 0.0012 * (0.6 * Math.sin(t * 8.2 + 2.1) + 0.4 * Math.sin(t * 13.1 + 0.6));
+    _we.set(nod, 0, roll, 'XYZ'); _wq.setFromEuler(_we); camera.quaternion.multiply(_wq);
+  }
   let povOn = false;
   function setPov(on) {
     const v = G.vis[0]; if (!v) return; const rig = v.rider;
@@ -568,7 +582,7 @@
     _q2.setFromAxisAngle(V3Y, -Math.PI / 2 - G.povLook); _q.multiply(_q2);
     _q2.setFromAxisAngle(V3Z, -G.povRoll); _q.multiply(_q2);
     drawDash(v, p, dt);
-    camera.position.copy(_hp); camera.quaternion.copy(_q);
+    camera.position.copy(_hp); camera.quaternion.copy(_q); windCam(p, dt);
     const fov = 80 + clamp(p.speed / 68, 0, 1) * 6; if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = damp(camera.fov, fov, 2, dt); camera.updateProjectionMatrix(); }
     G.camLook.set(p.x, p.y || 0, p.z); G.camPos.copy(camera.position); post.tilt = 0;
   }
@@ -603,7 +617,7 @@
     _q2.setFromAxisAngle(V3Z, -G.povRoll); _q.multiply(_q2);
     if (p.surf === AX.SURF.KERB) _hp.y += Math.sin(G.time * 53) * 0.001;      // just a whisper of the kerbs
     drawDash(v, p, dt);
-    camera.position.copy(_hp); camera.quaternion.copy(_q);
+    camera.position.copy(_hp); camera.quaternion.copy(_q); windCam(p, dt);
     const fov = 74 + clamp(p.speed / 68, 0, 1) * 6; if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = damp(camera.fov, fov, 2, dt); camera.updateProjectionMatrix(); }
     G.camLook.set(p.x, py, p.z); G.camPos.copy(camera.position); post.tilt = 0;
   }
@@ -681,7 +695,7 @@
     G.camLook.lerp(_look, k); G.camPos.lerp(_pos, k);
     camera.position.copy(G.camPos);
     if (G.shake > 0.01) { camera.position.x += (Math.random() - 0.5) * G.shake * 0.9; camera.position.y += (Math.random() - 0.5) * G.shake * 0.5; camera.position.z += (Math.random() - 0.5) * G.shake * 0.9; G.shake *= Math.exp(-7 * dt); }
-    camera.up.set(0, 1, 0); camera.lookAt(G.camLook);
+    camera.up.set(0, 1, 0); camera.lookAt(G.camLook); if (mode === 'chase') windCam(p, dt);
     if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = damp(camera.fov, fov, 6, dt); camera.updateProjectionMatrix(); }
     post.tilt = mode === 'chase' ? 0 : mode === 'pov' || mode === 'chest' ? 0 : mode === 'menu' ? 0.7 : 1; post.focusY = mode === 'menu' ? 0.45 : 0.5;
   }
@@ -725,14 +739,14 @@
   }
   /* the tyre gauge (physics.js tyreG): up to the line the tyre works up to letting go, past it the way to the ground. It follows a rise
      at once (a warning must not lag) and falls back over a moment, so it does not flicker */
-  function tyreShown(p, dt) { G.tyreShow = AX.approach(G.tyreShow || 0, p.crashed ? 0 : clamp(p.tyreG || 0, 0, 2), 12, 2.5, dt); return G.tyreShow; }
+  function tyreShown(p, dt) { G.tyreShow = clamp(AX.approach(G.tyreShow || 0, p.crashed ? 0 : clamp(p.tyreG || 0, 0, 2), 12, 2.5, Math.max(0, dt)), 0, 2); return G.tyreShow; }
   function updateTyreGauge(p, dt) {
-    const g = tyreShown(p, dt), h = (g * 50).toFixed(1) + '%', cls = g >= 1 ? 'over' : g > 0.75 ? 'warn' : '', near = S.cam === 'chase';
+    const g = tyreShown(p, dt), h = (g * 50).toFixed(1) + '%', cls = g >= 1 ? 'over' : g > 0.75 ? 'warn' : '', near = S.cam === 'chase' || S.cam === 'pov' || S.cam === 'chest';
     if (h !== G.tyreH) { G.tyreH = h; hud.tyreF.style.setProperty('--h', h); hud.tyreCF.style.setProperty('--h', h); }
     const k = cls + '|' + near;
     if (k !== G.tyreCls) {
       G.tyreCls = k; hud.tyre.className = 'tyre-g' + (cls ? ' ' + cls : ''); hud.tyre.style.display = near ? 'none' : '';
-      hud.tyreC.className = 'tyre-c' + (near ? ' on' : '') + (cls ? ' ' + cls : '');      // chase cam: under the rider
+      hud.tyreC.className = 'tyre-c' + (near ? ' on' : '') + (cls ? ' ' + cls : '');      // the riding cameras: bottom centre (in the cockpit ones as well as on the dash)
     }
   }
   function updateHUD(dt) {
@@ -1105,6 +1119,28 @@
   const NET_DELAY = 140, NET_LERP = ['x', 'y', 'z', 'lean', 'pitch', 'speed', 'steer', 'throttle', 'brake', 'rearBrake', 'rpm', 'suspF', 'suspR', 'slipAngle', 'crashT', 'hang', 'hangIn', 'aLong', 'slope', 'sPrev', 'saveK', 'prog'];
   const _tagV = new THREE.Vector3(), _tagC = new THREE.Vector3();
   const hashId = (id) => { let h = 7; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+  /* riding through each other online (there is no contact between players): while you overlap he fades to a ghost, and once you are
+     apart he comes back. Each remote bike gets its own see-through copies of its materials (the originals are shared with every other
+     bike); they stand in only while he is faded. Glows and flames, which set their own opacity every frame, are left as they are. */
+  const FADE_IN = 2.4, FADE_OUT = 3.4, FADE_MIN = 0.28;
+  function fadeRemote(vis, a) {
+    const on = a < 0.995; let F = vis._fade;
+    if (!F) {
+      if (!on) return;
+      F = vis._fade = { on: false, list: [], mats: [] }; const made = new Map();
+      const copy = (m) => {
+        if (!m || m.blending === THREE.AdditiveBlending || !(m.isMeshStandardMaterial || m.isMeshBasicMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) return m;
+        if (made.has(m)) return made.get(m);
+        const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.transparent = true;
+        made.set(m, c); F.mats.push([c, m.opacity == null ? 1 : m.opacity]); return c;
+      };
+      const take = (o) => { if (!o.isMesh || o.isInstancedMesh) return; const fm = Array.isArray(o.material) ? o.material.map(copy) : copy(o.material); if (fm !== o.material) F.list.push([o, o.material, fm]); };
+      vis.root.traverse(take); vis.rider.group.traverse(take);
+    }
+    if (on !== F.on) { F.on = on; for (const [o, orig, fm] of F.list) o.material = on ? fm : orig; }
+    if (on) for (const [c, op] of F.mats) c.opacity = op * a;
+  }
+  G._fadeRemote = fadeRemote;      // (for tests in the console)
   function remoteFor(id) {
     G.remote = G.remote || {}; let r = G.remote[id]; if (r) return r;
     const peer = LB().peers[id] || {}, spec = AX.BIKES[peer.bike] || AX.BIKES[S.bike], k = 1 + (hashId(id) % (AX.RIDERS.length - 1));
@@ -1116,7 +1152,7 @@
     if (!AX.Assets.bikeReady(spec.id)) AX.Assets.ensureBike(spec.id).then(() => {      // his bike still loading: drawn again with its model once it is in
       if (!G.remote || G.remote[id] !== r || !G.world) return;
       const nv = AX.Models.buildBike(spec, rider, { env: G.world.env, batch: false }); G.world.scene.add(nv.root); if (G.world.styled) AX.PassStyle.tameBike(nv.root);
-      nv.root.visible = r.vis.root.visible; nv.rider.group.visible = r.vis.rider.group.visible; AX.Models.disposeBike(r.vis); r.vis = nv;
+      nv.root.visible = r.vis.root.visible; nv.rider.group.visible = r.vis.rider.group.visible; AX.Models.disposeBike(r.vis); r.vis = nv; r.fadeShown = null;
     });
     return r;
   }
@@ -1147,6 +1183,10 @@
       const near = G.state === 'countdown' && p && Math.hypot(b.x - p.x, b.z - p.z) < 1.6;      // (a browser from before the grid slots puts everyone on pole)
       r.vis.root.visible = !near; r.vis.rider.group.visible = !near;
       if (!near) AX.Models.syncBike(r.vis, b, dt, G.time);
+      { const dOv = p && !near && !b.crashed && !p.crashed ? Math.hypot(b.x - p.x, b.z - p.z) : 99;
+        r.fadeT = dOv < FADE_IN ? FADE_MIN : dOv > FADE_OUT ? 1 : r.fadeT == null ? 1 : r.fadeT;      // (between the two: as it was, so it does not flicker at the edge)
+        r.fade = AX.approach(r.fade == null ? 1 : r.fade, r.fadeT, 2.2, 6, dt);      // out in about a tenth of a second, back over half a second
+        if (r.fade !== r.fadeShown) { r.fadeShown = r.fade; fadeRemote(r.vis, r.fade); r.tag.style.opacity = r.fade < 0.995 ? (0.35 + 0.65 * r.fade).toFixed(2) : ''; } }
       _tagV.set(b.x, (b.y || 0) + 2.1, b.z); _tagC.copy(_tagV).applyMatrix4(camera.matrixWorldInverse); _tagV.project(camera);      // (camera space: is he in front of us at all)
       const vis = !near && _tagC.z < -1 && _tagC.z > -160 && Math.abs(_tagV.x) < 1.1 && Math.abs(_tagV.y) < 1.1;
       r.tag.style.display = vis ? '' : 'none';
@@ -1748,7 +1788,10 @@
       const sc = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
       G.smoke.update(dt, sc); G.sparks.update(dt, sc);
     }
-    G.skid.flush(); updateCamera(dt); G.world.update(G.camLook, G.time); if (G.world.styled) AX.PassStyle.update(G.world, camera.position);
+    G.skid.flush(); updateCamera(dt);
+    // speed lines: from about 70 km/h, fully there from about 160; not in the TV camera, looking back, or lying on the road
+    if (G.speedLines) { const on = p && !p.crashed && !G.camBack && S.cam !== 'tv' && (G.state === 'race' || G.state === 'finished' || G.state === 'countdown' || G.state === 'replay' || G.state === 'paused');
+      G.speedLines.update(G.state === 'paused' ? 0 : dt, on ? smoothstep(20, 45, p.speed) : 0, p ? p.speed : 0, camera, renderer.domElement.height); } G.world.update(G.camLook, G.time); if (G.world.styled) AX.PassStyle.update(G.world, camera.position);
     if (G.state !== 'menu') { updateHUD(dt); updateRadar(dt); }
     updateAudio(dt);
     G.world.scene.updateMatrixWorld(); AX.RiderBatch.flush(G.world.scene);
@@ -1802,7 +1845,7 @@
     others.sort((a, b) => a.dist - b.dist); others.length = Math.min(others.length, 3);
     const f = p.fx, t = G.track; const nearPit = p.idx > t.pitFrom || p.idx < t.pitTo ? 1 : 0.25;
     // traction control in the sound: a light cut only takes the load off the engine (ignition retard), a hard one leaves single sparks out (tc)
-    sound.update(dt, { player: { rpm: p.rpm, thr: p.crashed ? 0 : p.throttle * (1 - 0.4 * (p.tcCut || 0)), cut: p.limiter || (p.shiftT > 0 && p.shiftDir > 0), tc: p.crashed ? 0 : clamp((p.tcCut || 0) - 0.25, 0, 0.55), pop: G.pop || 0, spec: p.spec, vol: 0.8 }, others, speed: p.speed, vmax: p.spec.dragTop,
+    sound.update(dt, { player: { rpm: p.rpm, thr: p.crashed ? 0 : p.throttle * (1 - 0.4 * (p.tcCut || 0)), cut: p.limiter || (p.shiftT > 0 && p.shiftDir > 0), tc: p.crashed ? 0 : clamp((p.tcCut || 0) - 0.25, 0, 0.55), pop: G.pop || 0, spec: p.spec, vol: 0.8 }, others, speed: p.speed, vmax: p.spec.dragTop, wind: { fb: p.crashed ? 0 : p.fb, hang: p.crashed ? 0 : p.hang, lean: p.crashed ? 0 : p.lean, brake: p.crashed ? 0 : p.brake, inside: S.cam === 'pov' || S.cam === 'chest' },
       squeal: p.crashed ? 0 : f.squeal, skid: p.crashed ? 0 : Math.max(f.rearSkid, f.frontSkid), kerb: p.crashed ? 0 : f.kerb, surf: p.surf, scrape: f.scrape ? clamp(p.speed / 15, 0.2, 1) : clamp((G.kneeOn || 0) * 0.35, 0, 0.35), crowd: t.open ? passCrowd(p) : nearPit, ...(t.open ? passEnv(p) : {}) });
     G.pop = 0;
   }

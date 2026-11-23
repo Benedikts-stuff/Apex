@@ -205,5 +205,64 @@
     }
   }
 
-  AX.SkidMarks = SkidMarks; AX.Particles = Particles; AX.PostFX = PostFX;
+  /* Speed lines: a few faint streaks of air past the edges of the view, only fast. They are real streaks in front of the camera, at a
+     fixed place off its axis, flying at the bike's speed towards it - so they come from the middle distance and slide out past the
+     edges, longer the faster you go, and never in the middle of the picture. One draw call, a few dozen lines. */
+  class SpeedLines {
+    constructor(scene, n) {
+      this.n = n = n || 40;
+      const g = new THREE.BufferGeometry();
+      // each streak a slim strip: two corners at its near end (the bright one), two at its tail, drawn as two triangles
+      this.pos = new Float32Array(n * 12); this.al = new Float32Array(n * 4); const idx = new Uint16Array(n * 6);
+      for (let i = 0; i < n; i++) { const v = i * 4, o = i * 6; idx[o] = v; idx[o + 1] = v + 1; idx[o + 2] = v + 2; idx[o + 3] = v + 2; idx[o + 4] = v + 1; idx[o + 5] = v + 3; }
+      g.setIndex(new THREE.BufferAttribute(idx, 1));
+      g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
+      g.setAttribute('alpha', new THREE.BufferAttribute(this.al, 1).setUsage(THREE.DynamicDrawUsage));
+      this.mat = new THREE.ShaderMaterial({
+        uniforms: { uOp: { value: 0 }, uCol: { value: new THREE.Color(0xf6f1e6) } },
+        vertexShader: 'attribute float alpha; varying float vA; void main(){ vA = alpha; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'uniform float uOp; uniform vec3 uCol; varying float vA; void main(){ gl_FragColor = vec4(uCol, vA * uOp); }',
+        transparent: true, depthWrite: false, depthTest: false, toneMapped: false, fog: false, side: THREE.DoubleSide      // (air in front of the lens: over the scenery, as streaks would be)
+      });
+      this.obj = new THREE.Mesh(g, this.mat); this.obj.frustumCulled = false; this.obj.matrixAutoUpdate = false; this.obj.renderOrder = 5; this.obj.visible = false;
+      scene.add(this.obj);
+      this.s = []; for (let i = 0; i < n; i++) this.s.push({ x: 0, y: 0, z: 0, life: 0 });
+      this.rng = AX.RNG(97); this.k = 0; this.th = Math.tan(30 * Math.PI / 180);
+      for (const q of this.s) this._spawn(q, 1, true);
+    }
+    /* a new streak ahead, first seen between 25 % and 70 % of the way out from the middle of the picture. It then slides outwards and
+       fades before the edge. The bottom middle - where the bike and rider are - is left clear: there it starts further out */
+    _spawn(q, aspect, any) {
+      const r = this.rng, a = r() * Math.PI * 2, low = Math.max(0, -Math.sin(a)) * (1 - Math.abs(Math.cos(a)));
+      const rr = Math.max(0.25 + 0.45 * r(), 0.62 * Math.min(1, low * 2.2)), z = -(any ? 4 + r() * 14 : 14 + r() * 6);
+      q.x = Math.cos(a) * rr * -z * this.th * aspect; q.y = Math.sin(a) * rr * -z * this.th; q.z = z; q.life = 0; q.w = 0.6 + 0.4 * r(); q.rr = rr; q.z0 = z;
+      const l = Math.hypot(q.x, q.y) || 1; q.px = -q.y / l; q.py = q.x / l;      // across the streak, in the picture
+    }
+    /* k: how strong (0 .. 1); speed [m/s]; camera: the one that draws them; hPx: the drawing buffer's height in pixels */
+    update(dt, k, speed, camera, hPx) {
+      this.k = AX.damp(this.k, k, k > this.k ? 2.5 : 4, dt);
+      const on = this.k > 0.01; this.obj.visible = on; if (!on) return;
+      this.th = Math.tan(camera.fov * Math.PI / 360); const asp = camera.aspect, len = Math.min(9, 0.07 * speed + 0.6);
+      const px = 2 * this.th / Math.max(200, hPx || 900), wHead = 1.6 * Math.max(1, (hPx || 900) / 1100);      // one pixel at one metre; the head about 1.6 px wide (more on tall screens)
+      for (let i = 0; i < this.n; i++) {
+        const q = this.s[i];
+        q.z += speed * dt; q.life += dt;
+        if (q.z > -0.9 || q.rr * q.z0 / Math.min(-0.5, q.z) > 1.1) this._spawn(q, asp, false);
+        const zh = q.z, zt = q.z - len, hh = wHead * 0.5 * px * -zh, ht = 0.15 * px * -zt, o = i * 12;
+        this.pos[o] = q.x + q.px * hh; this.pos[o + 1] = q.y + q.py * hh; this.pos[o + 2] = zh;
+        this.pos[o + 3] = q.x - q.px * hh; this.pos[o + 4] = q.y - q.py * hh; this.pos[o + 5] = zh;
+        this.pos[o + 6] = q.x + q.px * ht; this.pos[o + 7] = q.y + q.py * ht; this.pos[o + 8] = zt;
+        this.pos[o + 9] = q.x - q.px * ht; this.pos[o + 10] = q.y - q.py * ht; this.pos[o + 11] = zt;
+        // the near end is the bright one, the tail fades into the air; each one fades in as it comes and out before the edge
+        const rNow = q.rr * q.z0 / Math.min(-0.5, q.z), a = q.w * Math.min(1, q.life / 0.25) * (1 - AX.smoothstep(0.75, 1.05, rNow));
+        this.al[i * 4] = this.al[i * 4 + 1] = a; this.al[i * 4 + 2] = this.al[i * 4 + 3] = 0;
+      }
+      this.obj.geometry.attributes.position.needsUpdate = true; this.obj.geometry.attributes.alpha.needsUpdate = true;
+      this.mat.uniforms.uOp.value = 0.32 * this.k;
+      camera.updateMatrixWorld(); this.obj.matrix.copy(camera.matrixWorld); this.obj.matrixWorld.copy(camera.matrixWorld);
+    }
+    dispose() { if (this.obj.parent) this.obj.parent.remove(this.obj); this.obj.geometry.dispose(); this.mat.dispose(); }
+  }
+
+  AX.SkidMarks = SkidMarks; AX.Particles = Particles; AX.PostFX = PostFX; AX.SpeedLines = SpeedLines;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
