@@ -187,6 +187,24 @@
       if (track.open || (track.def.styled && AX.LOOK && this._buildStyled)) { if (AX.LOOK && this._buildStyled) this._buildStyled(); else { this._sky(); this._buildPass(); } }
       else { this._sky(); this._ground(); this._surfaces(); this._barriers(); this._startArea(); this._stands(); this._props(); if (this.kits) this._nature(); this._trees(); this._backdrop(); }
       for (const k in this._ms) this._ms[k].build();
+      this._freezeStatic();
+    }
+    /* Everything built so far stands still: trees, grass, rocks, walls, ground, buildings. Their matrices are worked out once here
+       and never again - otherwise every updateMatrixWorld() goes through some 6000 objects each frame (about 0.8 ms each time).
+       Left moving: the lights and their targets (the shadow follows the camera), the sky dome (it follows the camera) and the
+       clouds (they turn). Whatever is added later (bikes, ghost, marks, particles) keeps updating as usual. The scene's own
+       matrix is frozen too, so it does not force a recalculation down the whole tree; and the renderer no longer updates the
+       scene by itself (scene.autoUpdate): the game does it once per frame before drawing (game.js frame). */
+    _freezeStatic() {
+      const sc = this.scene, moving = new Set([this.sky, this.clouds, this.cloudBanks].filter(Boolean));
+      sc.traverse((o) => { if (o.isLight && o.target) moving.add(o.target); });
+      sc.updateMatrixWorld(true);
+      const walk = (o) => {
+        if (moving.has(o) || o.isLight || o.isCamera) return;
+        o.matrixAutoUpdate = false;
+        for (let i = 0; i < o.children.length; i++) walk(o.children[i]);
+      };
+      walk(sc); sc.autoUpdate = false;
     }
     std(color, rough, metal, extra) { return new THREE.MeshStandardMaterial(Object.assign({ color: lin(color), roughness: rough == null ? 0.85 : rough, metalness: metal || 0 }, extra || {})); }
     vcol(rough, metal, extra) { return new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: rough == null ? 0.85 : rough, metalness: metal || 0 }, extra || {})); }

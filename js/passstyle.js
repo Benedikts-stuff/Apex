@@ -125,6 +125,15 @@
 		#else
 		${line}
 		#endif`);
+    // The second sun is there only to carry the far map (its light is 0, and sun 0 above already reads its shadow). Lit like any
+    // other light it would cost a whole BRDF in every pixel that adds exactly nothing: it is left out.
+    const lit = '\t\t#endif\n\t\t#endif\n\t\tRE_Direct( directLight, geometry, material, reflectedLight );';
+    if (ch.lights_fragment_begin.split(lit).length !== 2) console.warn('passstyle: directional light loop not found, the far sun stays lit');
+    else ch.lights_fragment_begin = ch.lights_fragment_begin.replace(lit, `\t\t#endif\n\t\t#endif
+		#if NUM_DIR_LIGHT_SHADOWS == 2 && UNROLLED_LOOP_INDEX == 1
+		#else
+		RE_Direct( directLight, geometry, material, reflectedLight );
+		#endif`);
   }
 
   // matt surfaces (meadow, grass, rock): no mirror glare. Looking into the low sun, the standard material would lay a pale sheen
@@ -295,11 +304,12 @@ ${DIRT_COL}` : `
     const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide });
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uT = AX.windT;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aT; attribute vec3 aGN; attribute float aRk; varying float vT; varying vec3 vGW; uniform float uT;')
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aT; attribute vec3 aGN; attribute float aRk; varying float vT; varying vec3 vGC; uniform float uT;\n' + GLSL_GROUND)
         .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalMatrix * aGN;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           vT = aT;
-          vec3 ip = instanceMatrix[3].xyz; vGW = ip;
+          vec3 ip = instanceMatrix[3].xyz;
+          vGC = groundCol(ip.xz);      // the meadow's colour where the tuft stands: the same for all of it, so worked out once per vertex, not per pixel
           float cd = distance(ip, cameraPosition);
           transformed.y *= 1.0 - smoothstep(130.0, 220.0, cd);
           // far meadows carry fewer tufts (see update). A tuft does not pop in when its turn comes: it grows out of the ground
@@ -310,12 +320,12 @@ ${DIRT_COL}` : `
           float w = sin(uT * 1.6 + ip.x * 0.19 + ip.z * 0.13) * 0.6 + sin(uT * 2.9 + ip.x * 0.6) * 0.25;
           transformed.x += w * aT * aT * 0.11; transformed.z += w * aT * aT * 0.06;`);
       sh.fragmentShader = MATTE(sh.fragmentShader).replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace(/normal = normal \* faceDirection;/g, ''))
-        .replace('#include <common>', '#include <common>\nvarying float vT; varying vec3 vGW;\n' + GLSL_GROUND)
+        .replace('#include <common>', '#include <common>\nvarying float vT; varying vec3 vGC;\n')
         .replace('#include <color_fragment>', `#include <color_fragment>
-          vec3 g = groundCol(vGW.xz) * diffuseColor.rgb;
+          vec3 g = vGC * diffuseColor.rgb;
           diffuseColor.rgb = g * mix(0.94, 1.24, vT * vT) + vec3(0.012, 0.01, 0.0) * vT;`);
     };
-    m.customProgramCacheKey = () => 'ps-grass3';
+    m.customProgramCacheKey = () => 'ps-grass4';
     return m;
   }
 
@@ -1294,13 +1304,15 @@ ${DIRT_COL}` : `
     const rm = new THREE.MeshStandardMaterial({ color: P.rock, roughness: 1 });
     let nR = 0; rockG.forEach((g, k) => { nR += instChunks(g, rm, rocks[k], 200, true, 3, true); });
 
-    // grass in 24 m cells near the road, each cell thinned with distance at run time (see update)
-    const tuft = tuftGeometry(), gm = grassMat(), CELL = 24, chunks = [], grng = AX.RNG(555);
+    // grass in 24 m cells near the road, each cell thinned with distance at run time (see update). The cells are made exactly as
+    // they always were; then 2 x 2 of them are drawn as one (see below): a quarter of the draw calls for the very same tufts
+    const tuft = tuftGeometry(), gm = grassMat(), CELL = 24, GROUP = 2, chunks = [], grng = AX.RNG(555);
     const flGeo = new THREE.PlaneGeometry(0.06, 0.06), flMat = new THREE.MeshStandardMaterial({ roughness: 1, side: THREE.DoubleSide, emissive: new THREE.Color(0x2a2016) });
     // a flower is a few centimetres across: far away it would be a single bright pixel that twinkles as you move. Like the grass it is
     // drawn wider with distance, and it shrinks to nothing between 70 and 105 m, so flowers neither sparkle nor pop in
     flMat.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat fcd = distance(instanceMatrix[3].xyz, cameraPosition); transformed *= (1.0 + fcd / 45.0) * (1.0 - smoothstep(70.0, 105.0, fcd));'); };
     flMat.customProgramCacheKey = () => 'ps-flower';
+    const groups = new Map();
     const cellOf = new Map(); for (const g of stripGrass) { const k = Math.floor((g[0] - gx0) / CELL) + ',' + Math.floor((g[2] - gz0) / CELL); (cellOf.get(k) || cellOf.set(k, []).get(k)).push(g); }
     let total = 0;
     for (let x0 = gx0; x0 < gx1; x0 += CELL) for (let z0 = gz0; z0 < gz1; z0 += CELL) {
@@ -1329,18 +1341,31 @@ ${DIRT_COL}` : `
       }
       if (sg) for (const [x, y, z] of sg) put(x, y, z, tall(x, z) * 0.9, 0, 1, 0);
       if (!mats.length) continue;
-      const cxm = x0 + CELL / 2, czm = z0 + CELL / 2, rr = Math.hypot(CELL / 2, CELL / 2, (y1 - y0) / 2) + 2;
       {   // shuffle the tufts of the cell (the wall-top ones came last and so always appeared last), then number them: the queue for growing in
         const n = mats.length, ord = Array.from({ length: n }, (_, k) => k); for (let k = n - 1; k > 0; k--) { const j = Math.floor(grng() * (k + 1)), q = ord[k]; ord[k] = ord[j]; ord[j] = q; }
         const m2 = ord.map((k) => mats[k]), g2 = new Float32Array(n * 3); ord.forEach((k, o) => { g2[o * 3] = gn[k * 3]; g2[o * 3 + 1] = gn[k * 3 + 1]; g2[o * 3 + 2] = gn[k * 3 + 2]; });
         mats.length = 0; for (const mm of m2) mats.push(mm); gn.length = 0; for (let k = 0; k < g2.length; k++) gn.push(g2[k]);
       }
-      const tg = shareGeo(tuft, cxm, (y0 + y1) / 2, czm, rr); tg.setAttribute('aGN', new THREE.InstancedBufferAttribute(new Float32Array(gn), 3));
-      { const n = mats.length, rk = new Float32Array(n); for (let k = 0; k < n; k++) rk[k] = (k + 0.5) / n; tg.setAttribute('aRk', new THREE.InstancedBufferAttribute(rk, 1)); }
-      const im = new THREE.InstancedMesh(tg, gm, mats.length); im.receiveShadow = true; im.frustumCulled = true;
-      mats.forEach((mm, k) => im.setMatrixAt(k, mm)); im.instanceMatrix.needsUpdate = true; sc.add(im);
-      let fim = null; if (fl.length) { fim = new THREE.InstancedMesh(shareGeo(flGeo, cxm, (y0 + y1) / 2, czm, rr), flMat, fl.length); fim.frustumCulled = true; fl.forEach((mm, k) => { fim.setMatrixAt(k, mm); fim.setColorAt(k, fc[k]); }); fim.instanceMatrix.needsUpdate = true; fim.instanceColor.needsUpdate = true; sc.add(fim); }
-      chunks.push({ x: cxm, z: czm, im, cap: mats.length, fim, fcap: fl.length }); total += mats.length;
+      // the cell's tufts with their place in its queue (aRk), kept for its group
+      const ix = Math.round((x0 - gx0) / CELL), iz = Math.round((z0 - gz0) / CELL), gk = Math.floor(ix / GROUP) + ',' + Math.floor(iz / GROUP);
+      const grp = groups.get(gk) || groups.set(gk, { t: [], f: [], x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9, y0: 1e9, y1: -1e9 }).get(gk);
+      { const n = mats.length; for (let k = 0; k < n; k++) grp.t.push([(k + 0.5) / n, mats[k], gn[k * 3], gn[k * 3 + 1], gn[k * 3 + 2]]); }
+      for (let k = 0; k < fl.length; k++) grp.f.push([fl[k], fc[k]]);
+      grp.x0 = Math.min(grp.x0, x0); grp.x1 = Math.max(grp.x1, x0 + CELL); grp.z0 = Math.min(grp.z0, z0); grp.z1 = Math.max(grp.z1, z0 + CELL); grp.y0 = Math.min(grp.y0, y0); grp.y1 = Math.max(grp.y1, y1);
+      total += mats.length;
+    }
+    /* each group drawn at once. Its tufts in the order of their queue places, so the first n of them (the count update() sets)
+       hold every tuft the shader lets grow (aRk below the growth of the nearest corner) - the cells' own queues, unchanged */
+    for (const [, g] of groups) {
+      g.t.sort((a, b) => a[0] - b[0]);
+      const n = g.t.length, cx = (g.x0 + g.x1) / 2, cz = (g.z0 + g.z1) / 2, hx = (g.x1 - g.x0) / 2, hz = (g.z1 - g.z0) / 2, rr = Math.hypot(hx, hz, (g.y1 - g.y0) / 2) + 2;
+      const tg = shareGeo(tuft, cx, (g.y0 + g.y1) / 2, cz, rr), gnA = new Float32Array(n * 3), rk = new Float32Array(n);
+      const im = new THREE.InstancedMesh(tg, gm, n); im.receiveShadow = true; im.frustumCulled = true;
+      g.t.forEach(([r, mm, a, b, c], k) => { rk[k] = r; gnA[k * 3] = a; gnA[k * 3 + 1] = b; gnA[k * 3 + 2] = c; im.setMatrixAt(k, mm); });
+      tg.setAttribute('aGN', new THREE.InstancedBufferAttribute(gnA, 3)); tg.setAttribute('aRk', new THREE.InstancedBufferAttribute(rk, 1));
+      im.instanceMatrix.needsUpdate = true; sc.add(im);
+      let fim = null; if (g.f.length) { fim = new THREE.InstancedMesh(shareGeo(flGeo, cx, (g.y0 + g.y1) / 2, cz, rr), flMat, g.f.length); fim.frustumCulled = true; g.f.forEach(([mm, col], k) => { fim.setMatrixAt(k, mm); fim.setColorAt(k, col); }); fim.instanceMatrix.needsUpdate = true; fim.instanceColor.needsUpdate = true; sc.add(fim); }
+      chunks.push({ x: cx, z: cz, hd: Math.hypot(hx, hz), im, cap: n, fim, fcap: g.f.length });
     }
     this.styleChunks = chunks;
     this.styleInfo = { ms: Math.round(performance.now() - T0), grid: [gnx, gnz], grass: total, chunks: chunks.length, pines: nP, leafs: nL, far: nF, rocks: nR, shadows: this.shadowInfo, leaves: this.leafFx ? [this.leafFx.trees, this.leafFx.falling, this.leafFx.lying] : 0 };
@@ -1379,7 +1404,7 @@ ${DIRT_COL}` : `
     const rb = AX.RiderBatch && AX.RiderBatch.mat; if (rb && !rb.userData.psTame) { rb.userData.psTame = true; rb.roughness = 0.92; rb.envMapIntensity = 0.1; rimLight(rb); rb.needsUpdate = true; }
     const L = world.styleChunks; if (!L) return;
     for (let k = 0; k < L.length; k++) {
-      const c = L[k], d = Math.max(0, Math.hypot(c.x - cam.x, c.z - cam.z) - 17);
+      const c = L[k], d = Math.max(0, Math.hypot(c.x - cam.x, c.z - cam.z) - (c.hd || 17));      // from the cell's nearest corner: every tuft the shader lets grow is within the count
       const f = d > 235 ? 0 : clamp((45 / Math.max(45, d)) ** 1.6, 0.1, 1);
       c.im.visible = f > 0; c.im.count = Math.max(1, Math.min(c.cap, Math.ceil(c.cap * (f + 0.09))));      // a few more than are up: the shader lets each one grow in
       if (c.fim) c.fim.visible = d < 125;      // all of a cell's flowers or none; the shader has shrunk them away long before

@@ -689,11 +689,67 @@
       pop(k) { if (flame.meshes[0].parent) { flame.I = Math.max(flame.I, k); flame.len = (0.13 + 0.12 * Math.random()) * (0.7 + 0.5 * k); } },      // afterfire: k = how hard (0..1)
       exhaustPos(out) { return (MD && BMOD ? out.set(EX[0].x, EX[0].y, EX[0].z) : CORSA ? out.set(-0.87 * wb / 1.42, 0.876, 0) : SUP ? out.set(-0.73 * wb / 1.42, 0.55, 0.205) : st.exhaust === 'under' ? out.set(-0.78, 0.82, 0) : out.set(-0.5, 0.6, 0.16)).applyMatrix4(susG.matrixWorld); }
     };
+    shadowProxies(rootG, bike);
     if (batched) riderRig.group.traverse((o) => { if (o.isMesh && o.userData.rb) RB.add(o, bike); });
     else riderRig.group.traverse((o) => {   // stand-alone rider (ghost): give each limb its own coloured geometry back
       if (!o.isMesh || !o.userData.rb) return; const d = o.userData.rb, g = o.geometry.clone(); if (d.scale) g.applyMatrix4(d.scale);
       const c = d.col.isColor ? d.col : lin(d.col), col = g.attributes.color.array; for (let i = 0; i < col.length; i += 3) { col[i] = c.r; col[i + 1] = c.g; col[i + 2] = c.b; } o.geometry = g; });
     return bike;
+  }
+  /* Shadows of a bike with few draw calls. The shadow map does not care about materials, so all parts that cast a shadow and stand
+     still within one moving group (the sprung body, the steering, a wheel, the swingarm ...) are drawn into it as one mesh: a copy
+     of their shapes. It is hidden, and shown only while the shadow maps are drawn (hookShadows: the renderer's shadow pass is
+     wrapped; three.js has made its list of what the camera draws before that, so it never shows in the picture). (A layer of its
+     own would not do: r128 checks layers against the viewing camera in the shadow pass too.)
+     The parts themselves then cast no shadow of their own. Same shapes, same places: the very same shadow, in a fraction of the
+     draw calls (about 40 per bike before).
+     Left out, and so still casting as before: the whole rider (arms and legs take a new pose every frame), whatever the bike's own
+     object holds on to (those are changed at run time - the springs, levers ...), anything hidden when built, groups with only one
+     part. */
+  const PROXIES = new Set();
+  function shadowProxies(rootG, bike) {
+    const held = new Set(), seen = new Set();
+    const hold = (v, depth) => {
+      if (!v || typeof v !== 'object' || seen.has(v) || depth > 5) return; seen.add(v);
+      if (v.isObject3D) { if (v.isMesh) held.add(v); return; }      // (not into the scene graph itself)
+      if (Array.isArray(v)) { for (const x of v) hold(x, depth + 1); return; }
+      if (Object.getPrototypeOf(v) !== Object.prototype) return;      // plain objects only: not into materials, vectors, textures
+      for (const k in v) hold(v[k], depth + 1);
+    };
+    hold(bike, 0);
+    if (bike.rider && bike.rider.group) bike.rider.group.traverse((o) => { if (o.isMesh) held.add(o); });
+    const groups = new Map();
+    rootG.traverse((o) => {
+      if (!o.isMesh || !o.castShadow || held.has(o) || o.children.length || o.isInstancedMesh || o.isSkinnedMesh || !o.visible || !o.parent) return;
+      let p = o.parent, ok = true; while (p) { if (!p.visible) { ok = false; break; } p = p.parent; } if (!ok) return;
+      const g = o.geometry, mt = o.material; if (!g || !g.attributes.position || Array.isArray(mt) || mt.alphaTest > 0 || (g.morphAttributes && g.morphAttributes.position)) return;
+      // the faces a part draws into the shadow map follow its material (shadowSide, else the side): kept apart by that
+      const k = o.parent.uuid + '|' + mt.side + '|' + mt.shadowSide;
+      (groups.get(k) || groups.set(k, { parent: o.parent, side: mt.side, shadowSide: mt.shadowSide, list: [] }).get(k)).list.push(o);
+    });
+    const mats = {};
+    groups.forEach(({ parent, side, shadowSide, list }) => {
+      if (list.length < 2) return;
+      const mk = side + '|' + shadowSide, mat = mats[mk] || (mats[mk] = new THREE.MeshBasicMaterial({ side, shadowSide }));
+      let n = 0, ni = 0; for (const m of list) { const g = m.geometry; n += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+      const P = new Float32Array(n * 3), I = n > 65535 ? new Uint32Array(ni) : new Uint16Array(ni), v = new THREE.Vector3(); let o = 0, oi = 0;
+      for (const m of list) {
+        const g = m.geometry, pa = g.attributes.position, c = pa.count; m.updateMatrix();
+        for (let k = 0; k < c; k++) { v.fromBufferAttribute(pa, k).applyMatrix4(m.matrix); P[(o + k) * 3] = v.x; P[(o + k) * 3 + 1] = v.y; P[(o + k) * 3 + 2] = v.z; }
+        if (g.index) { const ix = g.index.array; for (let k = 0; k < ix.length; k++) I[oi + k] = ix[k] + o; oi += ix.length; } else { for (let k = 0; k < c; k++) I[oi + k] = o + k; oi += c; }
+        o += c; m.castShadow = false;
+      }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setIndex(new THREE.BufferAttribute(I, 1)); geo.computeBoundingSphere();
+      const proxy = new THREE.Mesh(geo, mat); proxy.castShadow = true; proxy.receiveShadow = false; proxy.visible = false; proxy.userData.shadowProxy = true; parent.add(proxy); PROXIES.add(proxy);
+    });
+  }
+  // shown for the shadow pass only (see shadowProxies); called once for each renderer that draws bikes
+  function hookShadows(renderer) {
+    const sm = renderer.shadowMap, draw = sm.render.bind(sm);
+    sm.render = function (lights, scene, camera) {
+      for (const p of PROXIES) p.visible = true;
+      try { draw(lights, scene, camera); } finally { for (const p of PROXIES) p.visible = false; }
+    };
   }
   AX.BIKE_SCALE = 1.28;
   /* ---------------------------------------------------------------- contact shade
@@ -1245,7 +1301,7 @@ float axContact( vec3 vp ) {
     RB.remove(vis);
     const rg = vis.rider.group; if (rg.parent) rg.parent.remove(rg);
     if (vis.root.parent) vis.root.parent.remove(vis.root);
-    const kill = (o) => { if (o.isMesh && !o.userData.rb) { o.geometry.dispose(); } };
+    const kill = (o) => { if (o.isMesh && !o.userData.rb) { o.geometry.dispose(); } if (o.userData.shadowProxy) PROXIES.delete(o); };
     vis.root.traverse(kill); rg.traverse(kill); vis.paint.dispose();
   }
   /* translucent ghost copy used in time trial */
@@ -1257,5 +1313,5 @@ float axContact( vec3 vp ) {
     vis.root.traverse(f); vis.rider.group.traverse(f); vis.brakeMat = new THREE.MeshBasicMaterial(); vis.noShade = true; return vis;
   }
 
-  AX.Models = { contactGround, contactUpdate, buildBike, syncBike, standY, disposeBike, ghostify, GeoBuilder, loft, roundedBox, capsule, tubeBetween, arcShell, M, lin, numberTexture };
+  AX.Models = { hookShadows, contactGround, contactUpdate, buildBike, syncBike, standY, disposeBike, ghostify, GeoBuilder, loft, roundedBox, capsule, tubeBetween, arcShell, M, lin, numberTexture };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
