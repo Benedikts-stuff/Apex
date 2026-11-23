@@ -110,6 +110,7 @@
   /* ------------------------------------------------------------------ renderer, scene, light */
   const canvas = document.getElementById('scene');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  AX.Models.hookShadows(renderer);      // the bikes' shadow shapes (models.js shadowProxies)
   renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.VSMShadowMap;
   const scene = new THREE.Scene();

@@ -58,9 +58,11 @@
   };
 
   class Replayer {
-    /* tape: { n, snap, inp[6n], fl[n], ev[{n, type}], st[15 per sample], stEvery, level, elec0 } · bike: the AX.Bike that rides it */
-    constructor(tape, bike) {
-      this.t = tape; this.b = bike; this.i = 0; this.e = 0; this.inp = {}; this.snaps = 0; this.maxDrift = 0;
+    /* tape: { n, snap, inp[6n], fl[n], ev[{n, type}], st[15 per sample], stEvery, level, elec0 } · bike: the AX.Bike that rides it
+       opts.strict (the server, api/_verify.js): a correction puts the bike back where the tape has it and nothing more - its speed, heading,
+       lean and pitch stay the bike's own, so a tape cannot hand it a state it did not ride into (a few metres per second at a checkpoint) */
+    constructor(tape, bike, opts) {
+      this.t = tape; this.b = bike; this.i = 0; this.e = 0; this.inp = {}; this.snaps = 0; this.maxDrift = 0; this.strict = !!(opts && opts.strict);
       this.evs = (tape.ev || []).filter((e) => e.n != null).sort((a, b) => a.n - b.n);
       AX.restoreBike(bike, tape.snap);
       if (tape.level) bike.assist = AX.makeAssist(tape.level, tape.elec0);
@@ -86,6 +88,7 @@
           const dr = Math.hypot(b.x - x, b.z - z);
           if (dr > DRIFT) {
             this.maxDrift = Math.max(this.maxDrift, dr);
+            if (this.strict) { b.x = x; b.z = z; b.idx = b.track.nearest(x, z, b.idx); this.snaps++; this.i++; return true; }
             const yaw = t.st[k + 3], sp = t.st[k + 4], sa = t.st[k + 7], hd = yaw - sa;
             b.x = x; b.z = z; b.yaw = yaw; b.lean = t.st[k + 5]; b.pitch = t.st[k + 6]; b.slipAngle = sa; b.vx = Math.cos(hd) * sp; b.vz = Math.sin(hd) * sp; b.speed = sp;
             b.idx = b.track.nearest(x, z, b.idx); this.snaps++;

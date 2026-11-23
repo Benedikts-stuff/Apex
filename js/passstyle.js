@@ -65,6 +65,14 @@
   const GLSL_NOISE = 'float nA(vec2 p){ return sin(p.x + sin(p.y * 0.73) * 1.7) * cos(p.y * 0.87 - sin(p.x * 0.55) * 1.3); }';
   const patchJS = (x, z) => nA(x * 0.021, z * 0.021) * 0.65 + nA(x * 0.057 + 3.1, z * 0.057 - 1.7) * 0.35;
   const dryJS = (x, z) => nA(x * 0.043 - 7.0, z * 0.043 + 2.0);
+  // groundCol() of GLSL_GROUND in JS, with the very numbers the shader is given (v3 rounds them to 4 places): the grass takes its
+  // meadow colour from here, once per tuft, instead of working it out in the shader
+  const r4 = (c) => [+c.r.toFixed(4), +c.g.toFixed(4), +c.b.toFixed(4)];
+  const groundColJS = (x, z, out) => {
+    const D = r4(P.gDeep), W = r4(P.gWarm), Y = r4(P.gDry), a = smoothstep(-0.55, 0.75, patchJS(x, z)), b = smoothstep(0.45, 0.95, dryJS(x, z)) * 0.55;
+    for (let k = 0; k < 3; k++) { const c = D[k] + (W[k] - D[k]) * a; out[k] = c + (Y[k] - c) * b; }
+    return out;
+  };
   const forestJS = (x, z) => nA(x * 0.016 + 11, z * 0.016 - 4) * 0.7 + nA(x * 0.05, z * 0.05) * 0.3;
   const GLSL_GROUND = `${GLSL_NOISE}
     vec3 groundCol(vec2 w){
@@ -76,6 +84,14 @@
     }
     float forestM(vec2 w){ return nA(w * 0.016 + vec2(11.0, -4.0)) * 0.7 + nA(w * 0.05) * 0.3; }`;
 
+  /* the fogged point's place in the world (vFogWP): a varying the haze below reads, declared once into three.js' fog chunks
+     (it came with the classic pass's height fog until v=155; the haze is all that is left of it) */
+  {
+    const C = THREE.ShaderChunk;
+    C.fog_pars_vertex = C.fog_pars_vertex + '\n#ifdef USE_FOG\n\tvarying vec3 vFogWP;\n#endif';
+    C.fog_vertex = C.fog_vertex + '\n#ifdef USE_FOG\n\tvFogWP = cameraPosition + (vec4(mvPosition.xyz, 0.0) * viewMatrix).xyz;\n#endif';
+    C.fog_pars_fragment = C.fog_pars_fragment + '\n#ifdef USE_FOG\n\tvarying vec3 vFogWP;\n#endif';
+  }
   /* ------------------------------------------------------------------ haze: golden toward the sun, lavender away from it.
      Switched on by the style's fog (near = 44.5); every other world keeps its own fog. */
   {
@@ -125,6 +141,15 @@
 		#else
 		${line}
 		#endif`);
+    // The second sun is there only to carry the far map (its light is 0, and sun 0 above already reads its shadow). Lit like any
+    // other light it would cost a whole BRDF in every pixel that adds exactly nothing: it is left out.
+    const lit = '\t\t#endif\n\t\t#endif\n\t\tRE_Direct( directLight, geometry, material, reflectedLight );';
+    if (ch.lights_fragment_begin.split(lit).length !== 2) console.warn('passstyle: directional light loop not found, the far sun stays lit');
+    else ch.lights_fragment_begin = ch.lights_fragment_begin.replace(lit, `\t\t#endif\n\t\t#endif
+		#if NUM_DIR_LIGHT_SHADOWS == 2 && UNROLLED_LOOP_INDEX == 1
+		#else
+		RE_Direct( directLight, geometry, material, reflectedLight );
+		#endif`);
   }
 
   // matt surfaces (meadow, grass, rock): no mirror glare. Looking into the low sun, the standard material would lay a pale sheen
@@ -135,36 +160,44 @@
     const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uT = AX.windT; sh.uniforms.uBox = { value: box };
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vWN; attribute float aRoad; varying float vRoad; attribute float aGrav; varying float vGrav;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * normal); vRoad = aRoad; vGrav = aGrav;');
-      sh.fragmentShader = MATTE(sh.fragmentShader).replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vWN; varying float vRoad; varying float vGrav; uniform float uT; uniform vec4 uBox;\n' + GLSL_GROUND)
+      // what changes only over hundreds of metres is worked out per vertex (the outer ground's vertices are 20 m apart): the cloud
+      // shadows (kilometres; and nothing inside the modelled ground) and the wobble of the dry-grass line on the high slopes
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vWN; attribute float aRoad; varying float vRoad; attribute float aGrav; varying float vGrav; varying float vCld; varying float vAltN; uniform float uT; uniform vec4 uBox;\n' + GLSL_NOISE)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          vW = (modelMatrix * vec4(position, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * normal); vRoad = aRoad; vGrav = aGrav;
+          {
+            // cloud shadows wander over the mountain sides beyond the valley floor: big soft patches, a few metres a second.
+            // Where they lie depends on the place alone (outside the finely modelled ground around the road)
+            vec2 cb = max(uBox.xy - vW.xz, 0.0) + max(vW.xz - uBox.zw, 0.0);
+            vec2 cw = vW.xz + vec2(uT * 4.2, uT * 2.4);
+            float cl = smoothstep(0.05, 0.6, nA(cw * 0.0034) * 0.65 + nA(cw * 0.0012 + vec2(7.0, 3.0)) * 0.35);
+            vCld = 0.2 * cl * smoothstep(30.0, 240.0, length(cb));
+            vAltN = nA(vW.xz * 0.01) * 40.0;
+          }`);
+      sh.fragmentShader = MATTE(sh.fragmentShader).replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vWN; varying float vRoad; varying float vGrav; varying float vCld; varying float vAltN; uniform float uT; uniform vec4 uBox;\n' + GLSL_GROUND)
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec3 g = groundCol(vW.xz);
           // the floor under the forest is darker; the high slopes turn to dry autumn grass
           g = mix(g, ${v3(P.forestFloor)}, smoothstep(0.22, 0.5, forestM(vW.xz)) * smoothstep(8.0, 16.0, vRoad) * 0.55);
-          g = mix(g, ${v3(P.gDry)} * 0.95, smoothstep(230.0, 360.0, vW.y + nA(vW.xz * 0.01) * 40.0) * 0.55);
+          g = mix(g, ${v3(P.gDry)} * 0.95, smoothstep(230.0, 360.0, vW.y + vAltN) * 0.55);
           float steep = smoothstep(0.5, 0.82, 1.0 - vWN.y);
           float rk = nA(vW.xz * 0.09);
           g = mix(g, mix(${v3(P.rock)}, ${v3(P.rockLight)}, 0.5 + 0.5 * rk), steep);
           g = mix(g, ${v3(P.earth)}, smoothstep(0.5, 0.0, vRoad) * 0.45);
-          // gravel traps on the circuit: fine grey-beige stones, a soft raked edge into the grass
-          {
+          // gravel traps on the circuit: fine grey-beige stones, a soft raked edge into the grass. Only worked out where there can be
+          // any: below vGrav -0.61 the edge noise cannot lift it above -0.35, so gm is exactly 0 there and the colour stays as it is
+          // the fine stone grain fades out with distance before it can shimmer (taken outside the branch: derivatives need all pixels)
+          float fw2 = max(length(dFdx(vW.xz)), length(dFdy(vW.xz)));      // how much ground one pixel covers, along its longer side [m]
+          if (vGrav > -0.61) {
             float gm = smoothstep(-0.35, 0.35, vGrav + (nA(vW.xz * 0.45) - 0.5) * 0.5);
-            // the fine stone grain fades out with distance before it can shimmer
-            float fw2 = max(length(dFdx(vW.xz)), length(dFdy(vW.xz)));      // how much ground one pixel covers, along its longer side [m]
             float pb = mix(0.5, nA(vW.xz * 1.6), 1.0 - smoothstep(0.12, 0.31, fw2)) * 0.55 + mix(0.5, nA(vW.xz * 7.0), 1.0 - smoothstep(0.028, 0.07, fw2)) * 0.45;
             vec3 gc = mix(${v3(P.gravelDark)}, ${v3(P.gravel)}, smoothstep(0.2, 0.85, pb));
             g = mix(g, gc, gm);
           }
-          // cloud shadows wander over the mountain sides beyond the valley floor: big soft patches, a few metres a second.
-          // Where they lie depends on the place alone (outside the finely modelled ground around the road)
-          vec2 cb = max(uBox.xy - vW.xz, 0.0) + max(vW.xz - uBox.zw, 0.0);
-          vec2 cw = vW.xz + vec2(uT * 4.2, uT * 2.4);
-          float cl = smoothstep(0.05, 0.6, nA(cw * 0.0034) * 0.65 + nA(cw * 0.0012 + vec2(7.0, 3.0)) * 0.35);
-          g *= 1.0 - 0.2 * cl * smoothstep(30.0, 240.0, length(cb));
+          g *= 1.0 - vCld;      // the cloud shadows (vertex shader)
           diffuseColor.rgb = g;`);
     };
-    m.customProgramCacheKey = () => 'ps-terrain4';
+    m.customProgramCacheKey = () => 'ps-terrain5';
     return m;
   }
   function roadMat(hw, loop, kw, lapLen, dirt) {
@@ -291,17 +324,19 @@ ${DIRT_COL}` : `
     m.customProgramCacheKey = () => 'ps-stone4';
     return m;
   }
-  function grassMat() {
+  function grassMat(fade) {      // fade: where the meadow fades out, [from, to] in metres (130-220 m, less on Ultra low and Trash)
+    const fd = fade || [130, 220];
     const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide });
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uT = AX.windT;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aT; attribute vec3 aGN; attribute float aRk; varying float vT; varying vec3 vGW; uniform float uT;')
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aT; attribute vec3 aGN; attribute float aRk; attribute vec3 aGC; varying float vT; varying vec3 vGC; uniform float uT;')
         .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalMatrix * aGN;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           vT = aT;
-          vec3 ip = instanceMatrix[3].xyz; vGW = ip;
+          vec3 ip = instanceMatrix[3].xyz;
+          vGC = aGC;      // the meadow's colour where the tuft stands: worked out once per tuft when the world is built (groundColJS)
           float cd = distance(ip, cameraPosition);
-          transformed.y *= 1.0 - smoothstep(130.0, 220.0, cd);
+          transformed.y *= 1.0 - smoothstep(${fd[0].toFixed(1)}, ${fd[1].toFixed(1)}, cd);
           // far meadows carry fewer tufts (see update). A tuft does not pop in when its turn comes: it grows out of the ground
           // over the last stretch, each one at its own distance (aRk is its place in the queue)
           float gf = clamp(pow(45.0 / max(45.0, cd), 1.6), 0.1, 1.0);
@@ -310,12 +345,12 @@ ${DIRT_COL}` : `
           float w = sin(uT * 1.6 + ip.x * 0.19 + ip.z * 0.13) * 0.6 + sin(uT * 2.9 + ip.x * 0.6) * 0.25;
           transformed.x += w * aT * aT * 0.11; transformed.z += w * aT * aT * 0.06;`);
       sh.fragmentShader = MATTE(sh.fragmentShader).replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace(/normal = normal \* faceDirection;/g, ''))
-        .replace('#include <common>', '#include <common>\nvarying float vT; varying vec3 vGW;\n' + GLSL_GROUND)
+        .replace('#include <common>', '#include <common>\nvarying float vT; varying vec3 vGC;\n')
         .replace('#include <color_fragment>', `#include <color_fragment>
-          vec3 g = groundCol(vGW.xz) * diffuseColor.rgb;
+          vec3 g = vGC * diffuseColor.rgb;
           diffuseColor.rgb = g * mix(0.94, 1.24, vT * vT) + vec3(0.012, 0.01, 0.0) * vT;`);
     };
-    m.customProgramCacheKey = () => 'ps-grass3';
+    m.customProgramCacheKey = () => 'ps-grass5|' + fd.join(',');
     return m;
   }
 
@@ -336,8 +371,8 @@ ${DIRT_COL}` : `
     const g = new THREE.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aT', new THREE.Float32BufferAttribute(tt, 1));
     return g;
   }
-  function pineGeometry(rng, h, r0, tiers, n) {
-    const pos = [], col = [], dark = P.trunk, tc = P.pine[Math.floor(rng() * P.pine.length)], base = new THREE.Color();
+  function pineGeometry(rng, h, r0, tiers, n, tcFix) {
+    const pos = [], col = [], dark = P.trunk, tc = tcFix || P.pine[Math.floor(rng() * P.pine.length)], base = new THREE.Color();
     const tri = (a, b, c, cl) => { pos.push(...a, ...b, ...c); for (let k = 0; k < 3; k++) col.push(cl.r, cl.g, cl.b); };
     const tr = h * 0.02 + 0.08;
     for (let s = 0; s < 5; s++) { const a0 = (s / 5) * 6.283, a1 = ((s + 1) / 5) * 6.283; const p0 = [Math.cos(a0) * tr, -0.8, Math.sin(a0) * tr], p1 = [Math.cos(a1) * tr, -0.8, Math.sin(a1) * tr], q0 = [Math.cos(a0) * tr * 0.5, h * 0.45, Math.sin(a0) * tr * 0.5], q1 = [Math.cos(a1) * tr * 0.5, h * 0.45, Math.sin(a1) * tr * 0.5]; tri(p0, q0, p1, dark); tri(p1, q0, q1, dark); }
@@ -349,6 +384,7 @@ ${DIRT_COL}` : `
       for (let s = 0; s < n; s++) { const p = rim[s], q = rim[(s + 1) % n]; tri(p, tip, q, base); tri(q, [0, y0 + 0.2, 0], p, base.clone().multiplyScalar(0.55)); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+    g.userData.pine = { h, r0, tc };
     return g;
   }
   // deciduous tree as Art of Rally draws them: a slim trunk and a crown of soft, rounded clumps
@@ -536,8 +572,11 @@ ${DIRT_COL}` : `
     this.hemi = new THREE.HemisphereLight(K.hemiSky, K.hemiGround, K.hemiI); sc.add(this.hemi);
     const sun = this.sun = new THREE.DirectionalLight(K.sun, K.sunI); this.sunDir = SUN.clone();
     const QL = this.q === 'low' ? 0 : this.q === 'medium' ? 1 : 2;       // the graphics level: shadow map and grass density here, resolution in game.js
+    const UL = !!this.ultra;      // Ultra low (QL 0 too): a smaller near shadow map, half of Low's grass, fewer trees
+    const TR = !!this.trash;      // Trash (UL too): shadows only from the far map, drawn once (none of the bike); little grass, few trees
     // near shadow map: 170 m square round a point ahead of the camera, PCF-soft (edges about two texels wide, so shadows read as shapes)
-    const SM = QL === 0 ? 2048 : 4096, NR = 85;
+    // Ultra low: 1024 texels over 130 m. Fewer casters drawn every frame; still snapped to whole texels, so nothing shimmers
+    const SM = UL ? 1024 : QL === 0 ? 2048 : 4096, NR = UL ? 65 : 85;
     sun.castShadow = true; sun.shadow.mapSize.set(SM, SM); this.shadowR = NR;
     Object.assign(sun.shadow.camera, { left: -NR, right: NR, top: NR, bottom: -NR, near: 40, far: 540 });
     sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.045; sc.add(sun); sc.add(sun.target);
@@ -720,8 +759,11 @@ ${DIRT_COL}` : `
       let yLo = 1e9, yHi = -1e9; for (let k = 0; k < NV; k++) { if (GH[k] < yLo) yLo = GH[k]; if (GH[k] > yHi) yHi = GH[k]; }
       let r0 = 1e9, r1 = -1e9, u0 = 1e9, u1 = -1e9, z0 = 1e9, z1 = -1e9;
       for (const x of [gx0, gx1]) for (const zz of [gz0, gz1]) for (const y of [yLo - 4, yHi + 34]) { v.set(x, y, zz); const a = v.dot(r), b = v.dot(u), d = v.dot(z); r0 = Math.min(r0, a); r1 = Math.max(r1, a); u0 = Math.min(u0, b); u1 = Math.max(u1, b); z0 = Math.min(z0, d); z1 = Math.max(z1, d); }
-      const maxT = this.renderer.capabilities.maxTextureSize || 4096, fw = Math.min(maxT, QL === 2 ? 8192 : 4096), fh = fw / 2;
-      const far = new THREE.DirectionalLight(0xffffff, 0); far.castShadow = true; far.shadow.mapSize.set(fw, fh);
+      const maxT = this.renderer.capabilities.maxTextureSize || 4096, fw = Math.min(maxT, TR ? 2048 : QL === 2 ? 8192 : 4096), fh = fw / 2;
+      /* Trash: no near map at all. The sun itself carries this map: one shadow lookup per pixel and no shadow pass while riding
+         (it never moves, so it never shimmers). The bikes throw none; the contact shade under the tyres stays */
+      const far = TR ? sun : new THREE.DirectionalLight(0xffffff, 0); far.castShadow = true; far.shadow.mapSize.set(fw, fh);
+      if (TR) { this.placeNear = null; this.shadowR = Math.max(r1 - r0, u1 - u0) / 2; }
       const hw2 = (r1 - r0) / 2, hh2 = (u1 - u0) / 2, cr = (r0 + r1) / 2, cu = (u0 + u1) / 2;
       Object.assign(far.shadow.camera, { left: -hw2, right: hw2, top: hh2, bottom: -hh2, near: 20, far: z1 - z0 + 60 });
       far.target.position.set(r.x * cr + u.x * cu + z.x * z0, r.y * cr + u.y * cu + z.y * z0, r.z * cr + u.z * cu + z.z * z0);
@@ -1083,7 +1125,7 @@ ${DIRT_COL}` : `
 
     /* ---- vegetation and rocks, all standing on surf() */
     const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), sv = new THREE.Vector3(), pv = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color(), eu = new THREE.Euler();
-    const instChunks = (geo, mat, list, cell, cast, hMax, tintOn, receive) => {
+    const instChunks = (geo, mat, list, cell, cast, hMax, tintOn, receive, far) => {
       const groups = new Map();
       for (const it of list) { const k = Math.floor(it[0] / cell) + ',' + Math.floor(it[2] / cell); (groups.get(k) || groups.set(k, []).get(k)).push(it); }
       let n = 0;
@@ -1094,6 +1136,11 @@ ${DIRT_COL}` : `
         const im = new THREE.InstancedMesh(shareGeo(geo, (x0 + x1) / 2, (y0 + y1) / 2 + hMax * 0.4, (z0 + z1) / 2, r), mat, L.length);
         L.forEach(([x, y, z, ry, s], k) => { qq.setFromAxisAngle(up, ry); sv.set(s, s, s); pv.set(x, y, z); m4.compose(pv, qq, sv); im.setMatrixAt(k, m4); if (tintOn) im.setColorAt(k, tint.setHSL(0, 0, 0.86 + rng() * 0.26)); });
         im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.castShadow = cast; im.receiveShadow = receive !== false; im.frustumCulled = true; sc.add(im); n += L.length;
+        if (far) {      // the same trees in a simpler shape, for when the whole cell is far away (update() switches): same places, same tints
+          const fm = new THREE.InstancedMesh(shareGeo(far.geo, (x0 + x1) / 2, (y0 + y1) / 2 + hMax * 0.4, (z0 + z1) / 2, r), mat, L.length);
+          fm.instanceMatrix = im.instanceMatrix; fm.instanceColor = im.instanceColor; fm.castShadow = false; fm.receiveShadow = im.receiveShadow; fm.frustumCulled = true; fm.visible = false; sc.add(fm);
+          (this.treeLod || (this.treeLod = [])).push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, hd: Math.hypot(x1 - x0, z1 - z0) / 2, near: im, far: fm, d: far.d });
+        }
       }
       return n;
     };
@@ -1149,6 +1196,9 @@ ${DIRT_COL}` : `
     const pineG = [0, 1, 2, 3, 4].map((k) => pineGeometry(rng, 12 + k * 1.9, 2.6 + (k % 3) * 0.3, 7, 9));
     const leafG = [0, 1, 2, 3].map((k) => leafTreeGeometry(rng, 7.5 + k * 1.3, k % 2 ? P.maple : P.gold));
     const pines = pineG.map(() => []), leafs = leafG.map(() => []);
+    // Ultra low drops just over half of the trees beyond 40 m from the road (fewer from 18 m on), none closer: the road keeps its
+    // trees, the forest stays a forest. The choice has random numbers of its own (thin)
+    const thin = AX.RNG(6161);
     for (let x = gx0 + 6; x < gx1 - 6; x += 5.2) for (let z = gz0 + 6; z < gz1 - 6; z += 5.2) {
       const px = x + (rng() - 0.5) * 4.4, pz = z + (rng() - 0.5) * 4.4, f = forestJS(px, pz), s = 0.78 + rng() * 0.5;
       const g = clearAt(px, pz, 2.4 * s + 1.2); if (!g || nearStream(px, pz)) continue;
@@ -1158,15 +1208,24 @@ ${DIRT_COL}` : `
       if (f < thr && !lone) continue;
       const gx = surf(px + 1.5, pz).y - y, gz = surf(px, pz + 1.5).y - y; if (Math.hypot(gx, gz) / 1.5 > 1.3) continue;
       const leaf = lone || rng() < (e < 30 ? 0.25 : e < 70 ? 0.1 : 0.03);
-      if (leaf && e < 110) leafs[Math.floor(rng() * leafs.length)].push([px, y - 0.15, pz, rng() * 6.283, s * 0.95]);
-      else pines[Math.floor(rng() * pines.length)].push([px, y - 0.2, pz, rng() * 6.283, s]);
+      const into = leaf && e < 110 ? leafs[Math.floor(rng() * leafs.length)] : pines[Math.floor(rng() * pines.length)];
+      const tree = leaf && e < 110 ? [px, y - 0.15, pz, rng() * 6.283, s * 0.95] : [px, y - 0.2, pz, rng() * 6.283, s];
+      if (!UL || (TR ? e < 10 || thin() > 0.75 * smoothstep(10, 30, e) : e < 18 || thin() > 0.55 * smoothstep(18, 40, e))) into.push(tree);      // Trash: three in four gone beyond 30 m
     }
+    // Ultra low: three kinds of pine instead of five and two leaf trees instead of four (each joins its neighbour of the same
+    // width or colour), so every cell draws them in fewer calls
+    if (UL) for (const [L, a, b] of [[pines, 0, 1], [pines, 2, 3], [leafs, 0, 2], [leafs, 1, 3]]) { for (const it of L[b]) L[a].push(it); L[b].length = 0; }
     const pm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true });
     const lm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
     let nP = 0, nL = 0;
     // trees throw shadows but take none: a crown is lit by the sun on its own facets alone. Shadow-map shadows on such small, angled
     // faces came out as jagged patches that changed with every step of the map; this way a tree looks the same from any distance
-    pineG.forEach((g, k) => { nP += instChunks(g, pm, pines[k], 130, true, 24, true, false); });
+    /* far away a pine is a few dozen pixels high: there it is drawn with 4 tiers of 6 sides (58 triangles) instead of 7 of 9 (136).
+       Same height, width, colours and tint; its own random numbers, so nothing else in the world moves. A cell switches once all of
+       it is beyond PINE_FAR, far outside the near shadow map, and the far shadow map was drawn with the full trees */
+    const PINE_FAR = TR ? 230 : UL ? 320 : 450;
+    const pineFar = pineG.map((g, k) => { const q = g.userData.pine; return pineGeometry(AX.RNG(7100 + k), q.h, q.r0, 4, 6, q.tc); });
+    pineG.forEach((g, k) => { nP += instChunks(g, pm, pines[k], 130, true, 24, true, false, { geo: pineFar[k], d: PINE_FAR }); });
     leafG.forEach((g, k) => { nL += instChunks(g, lm, leafs[k], 130, true, 14, true, false); });
     /* ---- leaves of the golden trees near the road: falling, lying underneath, whirled up by passing bikes.
        Medium has fewer, Low none. Counts are fixed per level; the camera's distance plays no part */
@@ -1279,7 +1338,8 @@ ${DIRT_COL}` : `
       const px = x + (rng() - 0.5) * 8, pz = z + (rng() - 0.5) * 8, d = dRoad(px, pz); if (d > 1100) continue;
       const f = forestJS(px, pz), y = natAt(px, pz); if (f < 0.05 + 0.4 * smoothstep(500, 1100, d)) continue;
       const gy = natAt(px + 6, pz) - y, gz = natAt(px, pz + 6) - y; if (Math.hypot(gy, gz) / 6 > 0.9) continue;
-      far[Math.floor(rng() * far.length)].push([px, y - 0.6, pz, rng() * 6.283, 0.85 + rng() * 0.5]);
+      const into = far[Math.floor(rng() * far.length)], tree = [px, y - 0.6, pz, rng() * 6.283, 0.85 + rng() * 0.5];
+      if (!UL || thin() > (TR ? 0.7 : 0.45)) into.push(tree);      // Ultra low: about half of the far firs, Trash: under a third
     }
     let nF = 0; farG.forEach((g, k) => { nF += instChunks(g, pm, far[k], 320, false, 26, true, false); });
     // rocks: groups in the meadows, half sunk into the ground; bigger ones on the steep bits
@@ -1294,25 +1354,27 @@ ${DIRT_COL}` : `
     const rm = new THREE.MeshStandardMaterial({ color: P.rock, roughness: 1 });
     let nR = 0; rockG.forEach((g, k) => { nR += instChunks(g, rm, rocks[k], 200, true, 3, true); });
 
-    // grass in 24 m cells near the road, each cell thinned with distance at run time (see update)
-    const tuft = tuftGeometry(), gm = grassMat(), CELL = 24, chunks = [], grng = AX.RNG(555);
+    // grass in 24 m cells near the road, each cell thinned with distance at run time (see update). The cells are made exactly as
+    // they always were; then 2 x 2 of them are drawn as one (see below): a quarter of the draw calls for the very same tufts
+    const tuft = tuftGeometry(), gm = grassMat(TR ? [55, 95] : UL ? [85, 140] : null), CELL = 24, GROUP = 2, chunks = [], grng = AX.RNG(555);
     const flGeo = new THREE.PlaneGeometry(0.06, 0.06), flMat = new THREE.MeshStandardMaterial({ roughness: 1, side: THREE.DoubleSide, emissive: new THREE.Color(0x2a2016) });
     // a flower is a few centimetres across: far away it would be a single bright pixel that twinkles as you move. Like the grass it is
     // drawn wider with distance, and it shrinks to nothing between 70 and 105 m, so flowers neither sparkle nor pop in
     flMat.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat fcd = distance(instanceMatrix[3].xyz, cameraPosition); transformed *= (1.0 + fcd / 45.0) * (1.0 - smoothstep(70.0, 105.0, fcd));'); };
     flMat.customProgramCacheKey = () => 'ps-flower';
+    const groups = new Map();
     const cellOf = new Map(); for (const g of stripGrass) { const k = Math.floor((g[0] - gx0) / CELL) + ',' + Math.floor((g[2] - gz0) / CELL); (cellOf.get(k) || cellOf.set(k, []).get(k)).push(g); }
     let total = 0;
     for (let x0 = gx0; x0 < gx1; x0 += CELL) for (let z0 = gz0; z0 < gz1; z0 += CELL) {
       const mid = surf(x0 + CELL / 2, z0 + CELL / 2), sg = cellOf.get(Math.round((x0 - gx0) / CELL) + ',' + Math.round((z0 - gz0) / CELL));
       if (mid.e > 130 + CELL && !sg) continue;
       const mats = [], fl = [], fc = [], gn = []; let y0 = 1e9, y1 = -1e9;
-      const cnt = Math.round(CELL * CELL * 9 * (QL === 0 ? 0.5 : QL === 1 ? 0.75 : 1));   // a fixed share per graphics level, the same at every distance
+      const cnt = Math.round(CELL * CELL * 9 * (TR ? 0.1 : UL ? 0.25 : QL === 0 ? 0.5 : QL === 1 ? 0.75 : 1));   // a fixed share per graphics level, the same at every distance
       const put = (x, y, z, hgt, nx, ny, nz) => {
         gn.push(nx, ny, nz);
         eu.set((rng() - 0.5) * 0.2, rng() * 6.283, (rng() - 0.5) * 0.2); qq.setFromEuler(eu); const wd = 0.9 + rng() * 0.35; sv.set(wd, hgt, wd); pv.set(x, y, z); m4.compose(pv, qq, sv); mats.push(m4.clone());
         y0 = Math.min(y0, y); y1 = Math.max(y1, y);
-        if (rng() < Math.pow(clamp((nA(x * 0.07 + 40, z * 0.07 - 13) - 0.2) * 1.6, 0, 1), 2) * 0.12) {
+        if (rng() < Math.pow(clamp((nA(x * 0.07 + 40, z * 0.07 - 13) - 0.2) * 1.6, 0, 1), 2) * 0.12 && !TR) {      // (Trash: no flowers)
           eu.set(-Math.PI / 2 + (rng() - 0.5) * 0.5, rng() * 6.283, 0); qq.setFromEuler(eu); const fs = 0.8 + rng() * 0.7; sv.set(fs, fs, fs); pv.set(x, y + hgt * 0.75 + 0.05, z); m4.compose(pv, qq, sv);
           fl.push(m4.clone()); fc.push(P.flowers[Math.floor(Math.pow(rng(), 1.5) * P.flowers.length)]);
         }
@@ -1329,20 +1391,33 @@ ${DIRT_COL}` : `
       }
       if (sg) for (const [x, y, z] of sg) put(x, y, z, tall(x, z) * 0.9, 0, 1, 0);
       if (!mats.length) continue;
-      const cxm = x0 + CELL / 2, czm = z0 + CELL / 2, rr = Math.hypot(CELL / 2, CELL / 2, (y1 - y0) / 2) + 2;
       {   // shuffle the tufts of the cell (the wall-top ones came last and so always appeared last), then number them: the queue for growing in
         const n = mats.length, ord = Array.from({ length: n }, (_, k) => k); for (let k = n - 1; k > 0; k--) { const j = Math.floor(grng() * (k + 1)), q = ord[k]; ord[k] = ord[j]; ord[j] = q; }
         const m2 = ord.map((k) => mats[k]), g2 = new Float32Array(n * 3); ord.forEach((k, o) => { g2[o * 3] = gn[k * 3]; g2[o * 3 + 1] = gn[k * 3 + 1]; g2[o * 3 + 2] = gn[k * 3 + 2]; });
         mats.length = 0; for (const mm of m2) mats.push(mm); gn.length = 0; for (let k = 0; k < g2.length; k++) gn.push(g2[k]);
       }
-      const tg = shareGeo(tuft, cxm, (y0 + y1) / 2, czm, rr); tg.setAttribute('aGN', new THREE.InstancedBufferAttribute(new Float32Array(gn), 3));
-      { const n = mats.length, rk = new Float32Array(n); for (let k = 0; k < n; k++) rk[k] = (k + 0.5) / n; tg.setAttribute('aRk', new THREE.InstancedBufferAttribute(rk, 1)); }
-      const im = new THREE.InstancedMesh(tg, gm, mats.length); im.receiveShadow = true; im.frustumCulled = true;
-      mats.forEach((mm, k) => im.setMatrixAt(k, mm)); im.instanceMatrix.needsUpdate = true; sc.add(im);
-      let fim = null; if (fl.length) { fim = new THREE.InstancedMesh(shareGeo(flGeo, cxm, (y0 + y1) / 2, czm, rr), flMat, fl.length); fim.frustumCulled = true; fl.forEach((mm, k) => { fim.setMatrixAt(k, mm); fim.setColorAt(k, fc[k]); }); fim.instanceMatrix.needsUpdate = true; fim.instanceColor.needsUpdate = true; sc.add(fim); }
-      chunks.push({ x: cxm, z: czm, im, cap: mats.length, fim, fcap: fl.length }); total += mats.length;
+      // the cell's tufts with their place in its queue (aRk), kept for its group
+      const ix = Math.round((x0 - gx0) / CELL), iz = Math.round((z0 - gz0) / CELL), gk = Math.floor(ix / GROUP) + ',' + Math.floor(iz / GROUP);
+      const grp = groups.get(gk) || groups.set(gk, { t: [], f: [], x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9, y0: 1e9, y1: -1e9 }).get(gk);
+      { const n = mats.length; for (let k = 0; k < n; k++) grp.t.push([(k + 0.5) / n, mats[k], gn[k * 3], gn[k * 3 + 1], gn[k * 3 + 2]]); }
+      for (let k = 0; k < fl.length; k++) grp.f.push([fl[k], fc[k]]);
+      grp.x0 = Math.min(grp.x0, x0); grp.x1 = Math.max(grp.x1, x0 + CELL); grp.z0 = Math.min(grp.z0, z0); grp.z1 = Math.max(grp.z1, z0 + CELL); grp.y0 = Math.min(grp.y0, y0); grp.y1 = Math.max(grp.y1, y1);
+      total += mats.length;
     }
-    this.styleChunks = chunks;
+    /* each group drawn at once. Its tufts in the order of their queue places, so the first n of them (the count update() sets)
+       hold every tuft the shader lets grow (aRk below the growth of the nearest corner) - the cells' own queues, unchanged */
+    for (const [, g] of groups) {
+      g.t.sort((a, b) => a[0] - b[0]);
+      const n = g.t.length, cx = (g.x0 + g.x1) / 2, cz = (g.z0 + g.z1) / 2, hx = (g.x1 - g.x0) / 2, hz = (g.z1 - g.z0) / 2, rr = Math.hypot(hx, hz, (g.y1 - g.y0) / 2) + 2;
+      const tg = shareGeo(tuft, cx, (g.y0 + g.y1) / 2, cz, rr), gnA = new Float32Array(n * 3), rk = new Float32Array(n), gcA = new Float32Array(n * 3), gc = [0, 0, 0];
+      const im = new THREE.InstancedMesh(tg, gm, n); im.receiveShadow = true; im.frustumCulled = true;
+      g.t.forEach(([r, mm, a, b, c], k) => { rk[k] = r; gnA[k * 3] = a; gnA[k * 3 + 1] = b; gnA[k * 3 + 2] = c; im.setMatrixAt(k, mm); groundColJS(mm.elements[12], mm.elements[14], gc); gcA.set(gc, k * 3); });
+      tg.setAttribute('aGN', new THREE.InstancedBufferAttribute(gnA, 3)); tg.setAttribute('aRk', new THREE.InstancedBufferAttribute(rk, 1)); tg.setAttribute('aGC', new THREE.InstancedBufferAttribute(gcA, 3));
+      im.instanceMatrix.needsUpdate = true; sc.add(im);
+      let fim = null; if (g.f.length) { fim = new THREE.InstancedMesh(shareGeo(flGeo, cx, (g.y0 + g.y1) / 2, cz, rr), flMat, g.f.length); fim.frustumCulled = true; g.f.forEach(([mm, col], k) => { fim.setMatrixAt(k, mm); fim.setColorAt(k, col); }); fim.instanceMatrix.needsUpdate = true; fim.instanceColor.needsUpdate = true; sc.add(fim); }
+      chunks.push({ x: cx, z: cz, hd: Math.hypot(hx, hz), im, cap: n, fim, fcap: g.f.length });
+    }
+    this.styleChunks = chunks; this.grassCut = TR ? 100 : UL ? 145 : 235;      // where a group stops being drawn (the shader has flattened it by then)
     this.styleInfo = { ms: Math.round(performance.now() - T0), grid: [gnx, gnz], grass: total, chunks: chunks.length, pines: nP, leafs: nL, far: nF, rocks: nR, shadows: this.shadowInfo, leaves: this.leafFx ? [this.leafFx.trees, this.leafFx.falling, this.leafFx.lying] : 0 };
     {   // draw the far shadow map now, while only the landscape is in the scene: no bike's shadow gets fixed into it
       const rd = this.renderer, rt = new THREE.WebGLRenderTarget(4, 4), c0 = new THREE.PerspectiveCamera(10, 1, 0.1, 1), prev = rd.getRenderTarget();
@@ -1377,10 +1452,12 @@ ${DIRT_COL}` : `
       world.placeNear(f.x + dx * k, f.y, f.z + dz * k);
     }
     const rb = AX.RiderBatch && AX.RiderBatch.mat; if (rb && !rb.userData.psTame) { rb.userData.psTame = true; rb.roughness = 0.92; rb.envMapIntensity = 0.1; rimLight(rb); rb.needsUpdate = true; }
+    const TL = world.treeLod;
+    if (TL) for (let k = 0; k < TL.length; k++) { const c = TL[k], far = Math.hypot(c.x - cam.x, c.z - cam.z) - c.hd > c.d; c.near.visible = !far; c.far.visible = far; }
     const L = world.styleChunks; if (!L) return;
     for (let k = 0; k < L.length; k++) {
-      const c = L[k], d = Math.max(0, Math.hypot(c.x - cam.x, c.z - cam.z) - 17);
-      const f = d > 235 ? 0 : clamp((45 / Math.max(45, d)) ** 1.6, 0.1, 1);
+      const c = L[k], d = Math.max(0, Math.hypot(c.x - cam.x, c.z - cam.z) - (c.hd || 17));      // from the cell's nearest corner: every tuft the shader lets grow is within the count
+      const f = d > (world.grassCut || 235) ? 0 : clamp((45 / Math.max(45, d)) ** 1.6, 0.1, 1);
       c.im.visible = f > 0; c.im.count = Math.max(1, Math.min(c.cap, Math.ceil(c.cap * (f + 0.09))));      // a few more than are up: the shader lets each one grow in
       if (c.fim) c.fim.visible = d < 125;      // all of a cell's flowers or none; the shader has shrunk them away long before
     }

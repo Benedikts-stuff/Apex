@@ -689,11 +689,67 @@
       pop(k) { if (flame.meshes[0].parent) { flame.I = Math.max(flame.I, k); flame.len = (0.13 + 0.12 * Math.random()) * (0.7 + 0.5 * k); } },      // afterfire: k = how hard (0..1)
       exhaustPos(out) { return (MD && BMOD ? out.set(EX[0].x, EX[0].y, EX[0].z) : CORSA ? out.set(-0.87 * wb / 1.42, 0.876, 0) : SUP ? out.set(-0.73 * wb / 1.42, 0.55, 0.205) : st.exhaust === 'under' ? out.set(-0.78, 0.82, 0) : out.set(-0.5, 0.6, 0.16)).applyMatrix4(susG.matrixWorld); }
     };
+    shadowProxies(rootG, bike);
     if (batched) riderRig.group.traverse((o) => { if (o.isMesh && o.userData.rb) RB.add(o, bike); });
     else riderRig.group.traverse((o) => {   // stand-alone rider (ghost): give each limb its own coloured geometry back
       if (!o.isMesh || !o.userData.rb) return; const d = o.userData.rb, g = o.geometry.clone(); if (d.scale) g.applyMatrix4(d.scale);
       const c = d.col.isColor ? d.col : lin(d.col), col = g.attributes.color.array; for (let i = 0; i < col.length; i += 3) { col[i] = c.r; col[i + 1] = c.g; col[i + 2] = c.b; } o.geometry = g; });
     return bike;
+  }
+  /* Shadows of a bike with few draw calls. The shadow map does not care about materials, so all parts that cast a shadow and stand
+     still within one moving group (the sprung body, the steering, a wheel, the swingarm ...) are drawn into it as one mesh: a copy
+     of their shapes. It is hidden, and shown only while the shadow maps are drawn (hookShadows: the renderer's shadow pass is
+     wrapped; three.js has made its list of what the camera draws before that, so it never shows in the picture). (A layer of its
+     own would not do: r128 checks layers against the viewing camera in the shadow pass too.)
+     The parts themselves then cast no shadow of their own. Same shapes, same places: the very same shadow, in a fraction of the
+     draw calls (about 40 per bike before).
+     Left out, and so still casting as before: the whole rider (arms and legs take a new pose every frame), whatever the bike's own
+     object holds on to (those are changed at run time - the springs, levers ...), anything hidden when built, groups with only one
+     part. */
+  const PROXIES = new Set();
+  function shadowProxies(rootG, bike) {
+    const held = new Set(), seen = new Set();
+    const hold = (v, depth) => {
+      if (!v || typeof v !== 'object' || seen.has(v) || depth > 5) return; seen.add(v);
+      if (v.isObject3D) { if (v.isMesh) held.add(v); return; }      // (not into the scene graph itself)
+      if (Array.isArray(v)) { for (const x of v) hold(x, depth + 1); return; }
+      if (Object.getPrototypeOf(v) !== Object.prototype) return;      // plain objects only: not into materials, vectors, textures
+      for (const k in v) hold(v[k], depth + 1);
+    };
+    hold(bike, 0);
+    if (bike.rider && bike.rider.group) bike.rider.group.traverse((o) => { if (o.isMesh) held.add(o); });
+    const groups = new Map();
+    rootG.traverse((o) => {
+      if (!o.isMesh || !o.castShadow || held.has(o) || o.children.length || o.isInstancedMesh || o.isSkinnedMesh || !o.visible || !o.parent) return;
+      let p = o.parent, ok = true; while (p) { if (!p.visible) { ok = false; break; } p = p.parent; } if (!ok) return;
+      const g = o.geometry, mt = o.material; if (!g || !g.attributes.position || Array.isArray(mt) || mt.alphaTest > 0 || (g.morphAttributes && g.morphAttributes.position)) return;
+      // the faces a part draws into the shadow map follow its material (shadowSide, else the side): kept apart by that
+      const k = o.parent.uuid + '|' + mt.side + '|' + mt.shadowSide;
+      (groups.get(k) || groups.set(k, { parent: o.parent, side: mt.side, shadowSide: mt.shadowSide, list: [] }).get(k)).list.push(o);
+    });
+    const mats = {};
+    groups.forEach(({ parent, side, shadowSide, list }) => {
+      if (list.length < 2) return;
+      const mk = side + '|' + shadowSide, mat = mats[mk] || (mats[mk] = new THREE.MeshBasicMaterial({ side, shadowSide }));
+      let n = 0, ni = 0; for (const m of list) { const g = m.geometry; n += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+      const P = new Float32Array(n * 3), I = n > 65535 ? new Uint32Array(ni) : new Uint16Array(ni), v = new THREE.Vector3(); let o = 0, oi = 0;
+      for (const m of list) {
+        const g = m.geometry, pa = g.attributes.position, c = pa.count; m.updateMatrix();
+        for (let k = 0; k < c; k++) { v.fromBufferAttribute(pa, k).applyMatrix4(m.matrix); P[(o + k) * 3] = v.x; P[(o + k) * 3 + 1] = v.y; P[(o + k) * 3 + 2] = v.z; }
+        if (g.index) { const ix = g.index.array; for (let k = 0; k < ix.length; k++) I[oi + k] = ix[k] + o; oi += ix.length; } else { for (let k = 0; k < c; k++) I[oi + k] = o + k; oi += c; }
+        o += c; m.castShadow = false;
+      }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setIndex(new THREE.BufferAttribute(I, 1)); geo.computeBoundingSphere();
+      const proxy = new THREE.Mesh(geo, mat); proxy.castShadow = true; proxy.receiveShadow = false; proxy.visible = false; proxy.userData.shadowProxy = true; parent.add(proxy); PROXIES.add(proxy);
+    });
+  }
+  // shown for the shadow pass only (see shadowProxies); called once for each renderer that draws bikes
+  function hookShadows(renderer) {
+    const sm = renderer.shadowMap, draw = sm.render.bind(sm);
+    sm.render = function (lights, scene, camera) {
+      for (const p of PROXIES) p.visible = true;
+      try { draw(lights, scene, camera); } finally { for (const p of PROXIES) p.visible = false; }
+    };
   }
   AX.BIKE_SCALE = 1.28;
   /* ---------------------------------------------------------------- contact shade
@@ -936,21 +992,24 @@ float axContact( vec3 vp ) {
   function poseRider(rig, st, k) {
     rig.twist = lerp(rig.twist, st.throttle || 0, Math.min(1, k * 1.6)); rig.pull[1] = lerp(rig.pull[1], st.brake || 0, Math.min(1, k * 2)); rig.pull[0] = lerp(rig.pull[0], st.clutch || 0, Math.min(1, k * 2.4));
     rig.hang = lerp(rig.hang, st.lean, k); rig.tuck = lerp(rig.tuck, st.tuck, k); rig.sit = lerp(rig.sit, st.sit, k); rig.dangle = lerp(rig.dangle || 0, st.dangle || 0, k * 0.6); rig.save = lerp(rig.save || 0, st.save || 0, k * 1.5);
+    rig.sway = lerp(rig.sway || 0, st.sway || 0, Math.min(1, k * 0.7));      // the rear wandering under him (syncBike): his upper body stays on the line, a moment late
     if (rig.dangle * rig.hang < 0 && Math.abs(rig.hang) > 0.15) rig.dangle *= 0.7;      // his weight has gone to the other side: the loose leg is pulled in at once, before it ends up across the bike
     const h = rig.hang, ah = Math.abs(h), tk = rig.tuck, si = rig.sit, J = rig.J, nk = rig.naked, bars = rig.bars, F = rig.fit, mt = !!F && F.style === 'motard';
     // hips slide to the inside, torso follows further, head leads into the corner
     if (mt) J.H.set(F.hip[0] + ah * 0.03, F.hip[1] - ah * 0.01, -h * 0.055);      // supermoto: he slides to the outer edge of the seat instead of hanging off
     else J.H.set(F ? F.hip[0] : -0.3, (F ? F.hip[1] : 0.86) - ah * 0.02, h * 0.17);
+    const sw = rig.sway; J.H.z += sw * 0.6;
     const sx = F ? lerp(F.sh[0], F.sh[2], tk) - si * 0.04 : nk ? lerp(-0.03, 0.07, tk) - si * 0.04 : lerp(0.14, 0.24, tk) - si * 0.1;      // hips to shoulders is 0.52 m, as on a real rider
     const sy = F ? lerp(F.sh[1], F.sh[3], tk) + si * 0.03 : nk ? lerp(1.30, 1.21, tk) + si * 0.03 : lerp(1.15, 1.04, tk) + si * 0.1 - ah * 0.03;
     if (mt) J.S.set(sx + ah * 0.03, sy - ah * 0.015, -h * 0.2); else J.S.set(sx + ah * 0.02, sy - ah * 0.04, h * 0.27);
+    J.S.z += sw * 1.6;
     // torso basis: Y along spine, Z to rider's right (rolled a little into the corner)
     _y.subVectors(J.S, J.H).normalize(); _z.set(0, mt ? h * 0.1 : -h * 0.25, 1).normalize(); _x.crossVectors(_y, _z).normalize(); _z.crossVectors(_x, _y).normalize();
     _m4.makeBasis(_x, _y, _z); rig.torso.quaternion.setFromRotationMatrix(_m4); rig.torso.position.copy(J.H);
     rig.torso.scale.set(1, J.S.distanceTo(J.H) / 0.52, 1);
     // the helmet sits on the neck: its socket (a point inside the bottom opening, a little behind the middle) is put on the top of the neck,
     // whichever way the head is turned - so the neck always runs up into the helmet and never stands beside it
-    rig.helmet.rotation.set(-h * (mt ? 0.28 : 0.45), -h * 0.3, lerp(nk ? -0.13 : -0.2, -0.42, tk) + si * 0.15, 'YXZ');
+    rig.helmet.rotation.set(-h * (mt ? 0.28 : 0.45) + sw * 0.8, -h * 0.3 + sw * 1.4, lerp(nk ? -0.13 : -0.2, -0.42, tk) + si * 0.15, 'YXZ');
     J.head.set(-0.022, -0.092, 0).applyQuaternion(rig.helmet.quaternion).negate().add(J.H).addScaledVector(_x, 0.048).addScaledVector(_y, 0.615 * J.S.distanceTo(J.H) / 0.52);
     J.head.z += h * 0.03; rig.helmet.position.copy(J.head);
     for (let s = 0; s < 2; s++) {
@@ -1053,8 +1112,24 @@ float axContact( vec3 vp ) {
     // the suspension as the physics has it (p.suspF / p.suspR: how far each end is in [m]; below 0 that wheel is off the road, and the bike with it)
     const SU = p.suspF != null && p.spec && !p.crashed ? p.spec.susp || AX.SUSP : null;
     if (SU) { const gF = Math.max(0, -p.suspF), gR = Math.max(0, -p.suspR); gy += (gF + gR) / 2; gs += Math.atan2(gF - gR, 2 * vis.hx * vis.scale); }
-    vis.root.position.set(p.x, gy + (p.surf === AX.SURF.KERB ? 0.075 : p.surf === AX.SURF.GRAVEL ? 0.012 : 0.006), p.z);   // sit on the surface, not in it
-    vis.root.rotation.set(0, -p.yaw, gs, 'YZX');   // yaw, then the road's slope
+    // the rear going light under hard braking (not a slide: that is the physics' own): it wanders a little left and right
+    // round the front tyre, which keeps its line - a soft, irregular swing of 1-3 degrees, one and a half a second; a hard
+    // downshift on the brakes kicks it once (the rear hops). Looks only - the line, the camera and the replays stay as they are.
+    const W = vis.wob || (vis.wob = { a: 0, v: 0, t: 0, r: 0, amp: 0, g: p.gear, sg: 1 });
+    const wdt = Math.min(dt, 0.05), decel = p.aLong != null ? -p.aLong : (p.brake || 0) * 9, sa0 = Math.abs(p.slipAngle || 0);
+    const lightT = p.crashed || (p.throttle || 0) > 0.25 || p.pitch < -0.1 || p.airR ? 0
+      : smoothstep(0.3, 0.8, p.brake || 0) * smoothstep(4, 9.5, decel) * smoothstep(7, 18, p.speed) * (1 - smoothstep(0.07, 0.16, sa0)) * (1 - smoothstep(0.45, 0.85, Math.abs(p.lean)));
+    W.amp = damp(W.amp, lightT, lightT > W.amp ? 3 : 2, wdt);      // it grows in as the weight comes forward, and settles as the lever is let off
+    W.t += wdt;
+    const wn = 1.5 * 2 * Math.PI, nz = (Math.sin(W.t * 6.9) + 0.6 * Math.sin(W.t * 10.7 + 1.3) + 0.3 * Math.sin(W.t * 18.3 + 2.1)) / 1.9;
+    if (p.gear !== undefined && W.g !== undefined && p.gear < W.g && decel > 4 && p.speed > 10 && !p.crashed) { W.sg = -W.sg; W.v += W.sg * 0.022 * wn * smoothstep(10, 30, p.speed); }
+    W.g = p.gear;
+    W.v += (wn * wn * (0.04 * W.amp * nz - W.a) - 2 * 0.32 * wn * W.v) * wdt; W.a += W.v * wdt;
+    if (p.crashed) { W.a = 0; W.v = 0; }
+    const psi = W.a, hwb = vis.hx * vis.scale, yawV = p.yaw + psi;
+    W.r = damp(W.r, psi, 7, wdt);      // the bike rolls a touch after it, the rider a moment later still
+    vis.root.position.set(p.x + (Math.cos(p.yaw) - Math.cos(yawV)) * hwb, gy + (p.surf === AX.SURF.KERB ? 0.075 : p.surf === AX.SURF.GRAVEL ? 0.012 : 0.006), p.z + (Math.sin(p.yaw) - Math.sin(yawV)) * hwb);   // sit on the surface, not in it (turned round the front contact)
+    vis.root.rotation.set(0, -yawV, gs, 'YZX');   // yaw, then the road's slope
     // kerb rattle / off-road shake
     const rough = p.surf === AX.SURF.KERB ? 0.022 : (p.surf === AX.SURF.GRASS || p.surf === AX.SURF.GRAVEL) ? 0.03 : p.surf === AX.SURF.DIRT ? 0.004 : 0;
     const sh = rough * clamp(p.speed / 20, 0, 1) * (p.crashed ? 0 : 1);
@@ -1062,7 +1137,7 @@ float axContact( vec3 vp ) {
     const jit = vis.shake ? Math.sin(time * 61.3 + p.x) * vis.shake : 0;
     const hangIn = p.crashed ? 0 : Math.max(0, p.hangIn || 0);
     const mfit = vis.rider.fit, lv = mfit && mfit.leanVis ? mfit.leanVis : 9;
-    const phi = clamp(p.lean * (1 + (mfit && mfit.style === 'motard' ? 0.06 : -0.13) * hangIn), -lv, lv) + jit * 0.6;     // hanging off lets the bike itself stay more upright; pushed down supermoto-style it leans a little further than its rider - but never so far that the bars reach the road
+    const phi = clamp(p.lean * (1 + (mfit && mfit.style === 'motard' ? 0.06 : -0.13) * hangIn), -lv, lv) + jit * 0.6 + W.r * 0.5;     // hanging off lets the bike itself stay more upright; pushed down supermoto-style it leans a little further than its rider - but never so far that the bars reach the road
     vis.leanG.rotation.x = phi;
     let dFront = 0;
     if (vis.tyre) {   // modelled tyres: roll on the real (elliptical) section of the rear tyre, and let the narrower front one down onto the road too
@@ -1145,9 +1220,9 @@ float axContact( vec3 vp ) {
       S.chain[0].instanceMatrix.needsUpdate = true; S.chain[1].instanceMatrix.needsUpdate = true;
     }
     vis.wheelR.rotation.z -= rollR; vis.wheelF.rotation.z -= p.pitch > 0.06 ? roll * 0.6 : roll;
-    // steering: counter-steers into a slide, turns in at walking pace
+    // steering: counter-steers into a slide, turns in at walking pace; the front wheel keeps its line while the rear wanders (psi)
     const pvw = vis.rider.pov ? 0.6 : 1.1, pvm = Math.min(vis.rider.pov ? 0.32 : 0.55, vis.steerMax || 9);   // seen from the saddle, the bars need far less opposite lock to read as a slide
-    const st = p.crashed && !p.riderOn ? 0.5 * (p.crashSide || 1) : clamp(-p.slipAngle * pvw + p.steer * lerp(0.42, 0.03, smoothstep(2, 14, p.speed)), -pvm, pvm);
+    const st = p.crashed && !p.riderOn ? 0.5 * (p.crashSide || 1) : clamp(-p.slipAngle * pvw - psi + p.steer * lerp(0.42, 0.03, smoothstep(2, 14, p.speed)), -pvm, pvm);
     vis.steerVis = damp(vis.steerVis, st, 16, dt); vis.steerG.rotation.y = -vis.steerVis + (p.headShake ? Math.sin(time * 38) * 0.14 * p.headShake : 0);   // tank-slapper after a fast landing
     // front wheel
     vis.root.updateMatrixWorld(true);
@@ -1210,7 +1285,7 @@ float axContact( vec3 vp ) {
       // the clutch hand: a quick pull at every gear change (a full one going down the box, a dab going up), and the lever held in while the bike stands
       if (vis.gearSeen !== undefined && p.gear !== undefined && p.gear !== vis.gearSeen) { vis.clT = 0.2; vis.clA = p.gear < vis.gearSeen ? 1 : 0.55; } vis.gearSeen = p.gear;
       if (vis.clT > 0) vis.clT -= dt; const clutch = Math.max(vis.clT > 0 ? vis.clA * Math.sin(Math.PI * clamp(1 - vis.clT / 0.2, 0, 1)) : 0, 1 - smoothstep(0.4, 3.5, Math.abs(p.speed || 0)));
-      poseRider(vis.rider, { lean: hang, tuck, sit, steer: p.steer, dangle, legs, throttle: p.throttle || 0, brake: p.brake || 0, clutch, save: p.crashed ? 0 : p.saveK || 0 }, 1 - Math.exp(-9 * dt));
+      poseRider(vis.rider, { lean: hang, tuck, sit, steer: p.steer, dangle, legs, throttle: p.throttle || 0, brake: p.brake || 0, clutch, save: p.crashed ? 0 : p.saveK || 0, sway: W.r }, 1 - Math.exp(-9 * dt));
       if (vis.handLevers) for (const h of vis.handLevers) h.g.quaternion.setFromAxisAngle(h.ax, h.sgn * h.max * vis.rider.pull[h.s]);      // the levers go with the fingers
     } else {
       if (!vis.crashedVis) { vis.crashedVis = true; vis.root.parent.add(rg); rg.scale.setScalar(vis.scale); }
@@ -1226,7 +1301,7 @@ float axContact( vec3 vp ) {
     RB.remove(vis);
     const rg = vis.rider.group; if (rg.parent) rg.parent.remove(rg);
     if (vis.root.parent) vis.root.parent.remove(vis.root);
-    const kill = (o) => { if (o.isMesh && !o.userData.rb) { o.geometry.dispose(); } };
+    const kill = (o) => { if (o.isMesh && !o.userData.rb) { o.geometry.dispose(); } if (o.userData.shadowProxy) PROXIES.delete(o); };
     vis.root.traverse(kill); rg.traverse(kill); vis.paint.dispose();
   }
   /* translucent ghost copy used in time trial */
@@ -1238,5 +1313,5 @@ float axContact( vec3 vp ) {
     vis.root.traverse(f); vis.rider.group.traverse(f); vis.brakeMat = new THREE.MeshBasicMaterial(); vis.noShade = true; return vis;
   }
 
-  AX.Models = { contactGround, contactUpdate, buildBike, syncBike, standY, disposeBike, ghostify, GeoBuilder, loft, roundedBox, capsule, tubeBetween, arcShell, M, lin, numberTexture };
+  AX.Models = { hookShadows, contactGround, contactUpdate, buildBike, syncBike, standY, disposeBike, ghostify, GeoBuilder, loft, roundedBox, capsule, tubeBetween, arcShell, M, lin, numberTexture };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

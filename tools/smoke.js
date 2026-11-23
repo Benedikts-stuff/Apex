@@ -1,11 +1,11 @@
 const { chromium } = require('/opt/npm-tools/node_modules/playwright'); const path=require('path');
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  for (const look of ['on','off']) {
+  { const look = 'styled';
     const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
     p.on('pageerror', e => console.log(look,'[pageerror]', e.message));
     p.on('console', m => { if (m.type()==='error') console.log(look,'[console]', m.text()); });
-    await p.addInitScript(([l, bk]) => localStorage.setItem('apex3_settings', JSON.stringify({ lang: 'de', quality: 'low', look: l, bike: bk })), [look, process.env.BIKE || 'duetto']);
+    await p.addInitScript(([l, bk]) => localStorage.setItem('apex3_settings', JSON.stringify({ lang: 'de', quality: 'low', bike: bk })), [look, process.env.BIKE || 'duetto']);
     await p.goto('file://' + path.resolve(__dirname, '../apex/index.html'), {waitUntil:'commit', timeout:600000});
     await p.waitForFunction(() => window.APEX && window.APEX.state === 'menu' && window.APEX.world, null, {timeout:600000});
     await p.waitForTimeout(8000);
