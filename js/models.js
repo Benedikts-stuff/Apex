@@ -701,7 +701,7 @@
   /* ground shade under the bike, in the colour of the scene's own shadows: where the sun is shut out only the sky's light is left,
      so the ground darkens by sky / (sky + sun) in each channel - bluish-violet under a low orange sun, not black.
      The shade multiplies what is drawn below it by mix(1, tint * AO, alpha); setShadeTint() works the tint out from a world's lights */
-  const SHADE = { value: new THREE.Color(0.45, 0.57, 0.78) }, SHADE_AO = 0.85;      // AO: right under a tyre a touch darker than open shadow
+  const SHADE = { value: new THREE.Color(0.45, 0.57, 0.78) }, SHADE_AO = 1;      // never darker than the open shadow beside it: the same colour as every other shadow on the map
   function shadeMat(map, ao) {
     const AO = (ao == null ? SHADE_AO : ao).toFixed(2);
     // it reads the sun's shadow map itself: where the ground is lit it darkens to the shadow colour; where the bike's own shadow (or a
@@ -771,8 +771,7 @@
     g.putImageData(im, 0, 0);
     return (_tsTex[key] = new THREE.CanvasTexture(c));
   }
-  const TYRE_AO = 0.45;      // right at the patch: well darker than open shadow, as the crease under a real tyre is
-  function tyreShadowMat(R, w, sc) { return shadeMat(tyreShadeTex(R, w, sc), TYRE_AO); }
+  function tyreShadowMat(R, w, sc) { return shadeMat(tyreShadeTex(R, w, sc)); }
 
   /* ---------------------------------------------------------------- rider */
   /* ---------------------------------------------------------------- rider batching */
