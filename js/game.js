@@ -78,7 +78,7 @@
     subFail: 'Nicht gewertet', subNew: 'NEUE BESTZEIT IN DER BESTENLISTE', subOld: 'Keine neue Bestzeit (deine: %t)', place: 'Platz', of: 'von', allB: 'alle Bikes', ghostOf: 'GEIST', youMark: 'DU',
     cols: ['PLATZ', 'FAHRER', 'BIKE', 'HILFEN', 'ZEIT', 'ABSTAND'], riders: 'Fahrer', rider1: 'Fahrer', bbKeys: [['← →', 'WÄHLEN'], ['↑ ↓', 'BIKE-FILTER'], ['Enter', 'OK'], ['Esc', 'STRECKEN']],
     trKeys: [['← →', 'WÄHLEN'], ['Enter', 'OK'], ['Esc', 'ZURÜCK']], tagline: 'MOTORRAD-BERGRENNEN', play: 'LOS', playSub: 'Strecke wählen', playNote: 'Wähle eine Strecke. Dort findest du ihre Bestenliste, das Zeitfahren und die Rennen.',
-    riderL: 'FAHRER', tracksHead: 'STRECKE WÄHLEN', bikeBtn: 'BIKE', bikeNote: 'Bike, Fahrhilfen, Elektronik und Kamera. Gilt fürs Zeitfahren und fürs Rennen.', done: 'FERTIG', toBoard: 'ZUR BESTENLISTE',
+    riderL: 'FAHRER', tracksHead: 'STRECKE WÄHLEN', bikeBtn: 'BIKE', bikeNote: 'Bike, Fahrhilfen, Elektronik und Kamera. Gilt fürs Zeitfahren und fürs Rennen.', done: 'FERTIG', confirm: 'BESTÄTIGEN', confirmNote: 'Lädt die geänderte Grafik auf einmal und geht zurück. ZURÜCK verwirft die Grafik-Änderungen.', confirmNone: 'Zurück zum Menü.', pendNote: 'Wird geladen, sobald du BESTÄTIGEN wählst.', toBoard: 'ZUR BESTENLISTE',
     ttNote: 'Allein gegen die Uhr, vom Dorf bis auf den Pass. Jede Zielankunft geht in die Bestenliste.', raceNote2: 'Gegen die KI zum Gipfel. Gegner und Stärke stellst du gleich ein.',
     noTime: 'Noch keine Zeit', localHead: 'OFFLINE · DEINE BESTZEITEN', localNote: 'Die Bestenliste aller Spieler gibt es nur online.',
     lapNote: 'Freie Runden gegen die Uhr. Jede neue Bestrunde fährt der Server nach und trägt sie in die Bestenliste ein.', bestLap: 'BESTE RUNDE', range: 'HÖHE',
@@ -103,7 +103,7 @@
     subFail: 'Not counted', subNew: 'NEW BEST ON THE LEADERBOARD', subOld: 'No new best (yours: %t)', place: 'Place', of: 'of', allB: 'all bikes', ghostOf: 'GHOST', youMark: 'YOU',
     cols: ['POS', 'RIDER', 'BIKE', 'ASSISTS', 'TIME', 'GAP'], riders: 'riders', rider1: 'rider', bbKeys: [['← →', 'SELECT'], ['↑ ↓', 'BIKE FILTER'], ['Enter', 'OK'], ['Esc', 'TRACKS']],
     trKeys: [['← →', 'SELECT'], ['Enter', 'OK'], ['Esc', 'BACK']], tagline: 'MOTORCYCLE HILL CLIMB', play: 'PLAY', playSub: 'Choose a track', playNote: 'Choose a track. There you find its leaderboard, the time trial and the races.',
-    riderL: 'RIDER', tracksHead: 'CHOOSE A TRACK', bikeBtn: 'BIKE', bikeNote: 'Bike, assists, electronics and camera. For the time trial and the race alike.', done: 'DONE', toBoard: 'TO THE LEADERBOARD',
+    riderL: 'RIDER', tracksHead: 'CHOOSE A TRACK', bikeBtn: 'BIKE', bikeNote: 'Bike, assists, electronics and camera. For the time trial and the race alike.', done: 'DONE', confirm: 'CONFIRM', confirmNote: 'Loads the changed graphics all at once and goes back. BACK drops the graphics changes.', confirmNone: 'Back to the menu.', pendNote: 'Loads once you choose CONFIRM.', toBoard: 'TO THE LEADERBOARD',
     ttNote: 'Alone against the clock, from the village up to the pass. Every finish goes to the leaderboard.', raceNote2: 'Against the AI to the summit. Opponents and strength come next.',
     noTime: 'No time yet', localHead: 'OFFLINE · YOUR BEST TIMES', localNote: 'The leaderboard of all players is online only.',
     lapNote: 'Free laps against the clock. The server rides every new best lap again and puts it on the leaderboard.', bestLap: 'BEST LAP', range: 'ELEVATION',
@@ -1261,7 +1261,7 @@
   function updateNote(L) { L = L || LISTS.m; const it = L.items[L.sel]; const n = it && it.note; $(L.note).textContent = typeof n === 'function' ? n() : (n || ''); }
   function changeOpt(it, d) {
     const i = it.opts.indexOf(curOpt(it)), o = it.opts[(i + d + it.opts.length) % it.opts.length];
-    S[it.k] = o[0]; save(); sound.click(); if (it.after) it.after();
+    if (it.before) it.before(); S[it.k] = o[0]; save(); sound.click(); if (it.after) it.after();
     if (G.state === 'paused') { if (G.pauseScr === 'settings') pauseSettings(LISTS.p.sel); } else renderMenu();
   }
   function activate(it) { sound.click(); it.run(); }
@@ -1290,6 +1290,7 @@
   const UP = { tt: 'main', race: 'main', friends: 'main', settings: 'main', controls: 'main' };
   function goScr(s) {
     const from = MS.scr; MS.scr = s;
+    if (from === 'settings' && s !== 'settings') dropGfx();
     if (from === 'bike' && AX.Online.Lobby.status === 'in') AX.Online.Lobby.update({ bike: S.bike, level: S.assist });      // the lobby sees your new bike
     if (s === 'bike' && from !== 'bike') MS.bikeFrom = from === 'lobby' ? 'lobby' : 'main';
     if (s === 'main') MS.row = UP[from] === 'main' ? (from === 'settings' || from === 'controls' ? 5 : 3) : 4;
@@ -1557,16 +1558,29 @@
       [{ k: 'opp', label: T.opponents, opts: [[3, '3'], [5, '5'], [7, '7'], [9, '9']] }, { k: 'diff', label: T.difficulty, opts: [[0, T.d0], [1, T.d1], [2, T.d2], [3, T.d3]] }, startIt]);
     if (scr === 'friends') return [{ id: 'join', label: T.joinL, run: () => askCode((c) => needName(() => joinLobby(c))) }, startIt];
     if (scr === 'bike') return bikeSet().concat([{ label: T.done, cls: 'act-go', run: () => goScr(MS.bikeFrom || 'main') }]);      // (from the lobby)
-    if (scr === 'settings') return settingsRows(false).concat([{ label: T.back, cls: 'small', run: () => goScr('main') }]);
+    if (scr === 'settings') return settingsRows(false).concat([{ id: 'confirm', label: T.confirm, cls: 'act-go' + (pendingGfx() ? ' pend' : ''), note: () => (pendingGfx() ? T.confirmNote : T.confirmNone), run: confirmSettings },
+      { label: T.back, cls: 'small', run: () => goScr('main') }]);
     return [{ label: T.back, cls: 'small', run: () => goScr('main') }];
   }
   /* the settings, in the menu and in the pause (inGame): there what rebuilds the world (quality, style, sky) waits for the next start -
      a race is not torn down under you - and the rest (volume, language, steering assist, recording) takes effect at once */
+  /* in the menu, graphics, style and sky only change the setting: the world is built once, for all of them, on CONFIRM.
+     MS.gfx0 holds what they were before the first change; BACK (and Esc) puts them back */
+  const GFX = ['quality', 'look', 'sky'];
+  const pendingGfx = () => !!MS.gfx0 && GFX.some((k) => MS.gfx0[k] !== S[k]);
+  const markGfx = () => { if (!MS.gfx0) { MS.gfx0 = {}; for (const k of GFX) MS.gfx0[k] = S[k]; } };
+  const gfxNote = (n) => () => (pendingGfx() ? n() + ' ' + T.pendNote : n());
+  function dropGfx() { if (MS.gfx0) { for (const k of GFX) S[k] = MS.gfx0[k]; MS.gfx0 = null; save(); } }
+  function confirmSettings() {
+    const go = pendingGfx(); MS.gfx0 = null;
+    if (!go) { goScr('main'); return; }
+    loading(true, () => { resize(); menuPreview(); loading(false); goScr('main'); });
+  }
   function settingsRows(inGame) {
     const rows = [
-      { k: 'quality', label: T.quality, opts: [['ultra', T.qU], ['low', T.q0], ['medium', T.q1], ['high', T.q2]], note: () => T.qNote[S.quality], after: () => loading(true, () => { resize(); menuPreview(); loading(false); }) },
-      { k: 'look', label: T.lookL, opts: [['on', T.lookOn], ['off', T.lookOff]], note: () => (S.look === 'on' ? T.lookNoteOn : T.lookNoteOff), after: () => loading(true, () => { menuPreview(); loading(false); }) },
-      { k: 'sky', label: T.skyL, opts: [['violet', T.sky0], ['blue', T.sky1]], note: () => (S.sky === 'blue' ? T.skyNote1 : T.skyNote0), after: () => loading(true, () => { menuPreview(); loading(false); }) },
+      { k: 'quality', label: T.quality, opts: [['ultra', T.qU], ['low', T.q0], ['medium', T.q1], ['high', T.q2]], note: gfxNote(() => T.qNote[S.quality]), before: markGfx },
+      { k: 'look', label: T.lookL, opts: [['on', T.lookOn], ['off', T.lookOff]], note: gfxNote(() => (S.look === 'on' ? T.lookNoteOn : T.lookNoteOff)), before: markGfx },
+      { k: 'sky', label: T.skyL, opts: [['violet', T.sky0], ['blue', T.sky1]], note: gfxNote(() => (S.sky === 'blue' ? T.skyNote1 : T.skyNote0)), before: markGfx },
       { k: 'kbAssist', label: T.kbAssist, opts: [['on', T.on], ['off', T.off]], note: () => (S.kbAssist === 'on' ? T.noteKbA : T.noteKbOff) },
       { k: 'rec', label: S.lang === 'de' ? 'AUFZEICHNUNG' : 'RECORD RUNS', opts: [['off', T.off], ['on', T.on]], note: () => (S.lang === 'de' ? 'Speichert jeden Lauf als Datei (Eingaben und Fahrwerte). Die Dateien gehören in den Ordner aufnahmen/.' : 'Saves every run as a file (inputs and ride data). Put the files into the aufnahmen/ folder.') },
       { k: 'vol', label: T.volume, opts: Array.from({ length: 11 }, (_, i) => [i / 10, i * 10 + ' %']), note: T.volNote, after: () => { sound.init(); sound.setVolume(S.vol); } },
@@ -1574,8 +1588,8 @@
     ];
     if (!inGame) return rows;
     return rows.map((it) => {
-      if (it.k === 'quality') return Object.assign({}, it, { note: () => T.setNext, after: () => resize() });
-      if (it.k === 'look' || it.k === 'sky') return Object.assign({}, it, { note: () => T.setNextS, after: null });
+      if (it.k === 'quality') return Object.assign({}, it, { note: () => T.setNext, before: null, after: () => resize() });
+      if (it.k === 'look' || it.k === 'sky') return Object.assign({}, it, { note: () => T.setNextS, before: null, after: null });
       if (it.k === 'rec') return Object.assign({}, it, { after: () => { if (G.tape) G.tape.keep = S.rec === 'on'; } });
       if (it.k === 'lang') return Object.assign({}, it, { after: () => applyLang() });
       return it;

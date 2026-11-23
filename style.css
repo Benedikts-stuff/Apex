@@ -42,6 +42,7 @@ body.playing #vignette { opacity: 0; }
 .m-item.opt.sel { border-bottom-color: var(--rule); }
 .m-item.act-go { margin-top: 18px; font-size: 24px; font-weight: 500; letter-spacing: 0.26em; }
 .m-item.act-go.sel { color: var(--accent); }
+.m-item.act-go.pend .lab::after { content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 12px; vertical-align: middle; border-radius: 50%; background: var(--accent); }      /* changes waiting to be loaded */
 .m-item.small { font-size: 15px; letter-spacing: 0.22em; margin-top: 6px; }
 .m-item .sub { font-size: 12px; letter-spacing: 0.18em; color: var(--paper-faint); font-weight: 500; }
 .m-item.sel .sub { color: var(--paper-dim); }
