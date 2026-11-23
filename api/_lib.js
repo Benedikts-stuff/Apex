@@ -56,11 +56,40 @@ async function player(p) {
   if (!rows || !rows.length || rows[0].secret_hash !== sha(p.secret)) throw httpErr(401, 'player');
   return rows[0];
 }
-// a name as it may stand on the board: 2-16 printable characters, single spaces
+// a name as it may stand on the board: 2-16 printable characters, single spaces, nothing from the list below
 function cleanName(n) {
   n = String(n || '').normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f<>]/g, '').replace(/\s+/g, ' ').trim();
   if (n.length < 2 || n.length > 16) throw httpErr(400, 'name');
+  if (rude(n)) throw httpErr(400, 'name');
   return n;
+}
+/* names nobody should find on a public leaderboard: slurs, insults, Nazi words (German and English). Looked for inside the
+   name once it is folded - lower case, accents off, digits and signs read as the letters they stand in for, doubled letters
+   single, everything else dropped - so 'N4Z1', 'H.i.t.l.e.r' or 'Fuuuck' do not get through. Kept to words that rarely sit
+   inside an ordinary name. */
+const RUDE = ['nigger', 'niger', 'niga', 'neger', 'faget', 'fagot', 'kike', 'chink', 'retard', 'whore', 'cunt', 'fuck', 'motherfuck',
+  'nazi', 'hitler', 'heilhit', 'siegheil', 'judensau', 'holocaust', 'hurensohn', 'hurenson', 'fotze', 'wichser', 'misgeburt',
+  'spast', 'schwuchtel', 'kanake', 'kanacke', 'bimbo', 'tunte', 'arschloch', 'schlampe', 'penis', 'vagina', 'pussy', 'porn'];
+const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', 8: 'b', 9: 'g', '@': 'a', '$': 's', '!': 'i', '|': 'i', '+': 't' };
+function rude(n) {
+  const f = n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[0-9@$!|+]/g, (c) => LEET[c])
+    .replace(/[^a-z]/g, '').replace(/(.)\1+/g, '$1');
+  return RUDE.some((w) => f.includes(w.replace(/(.)\1+/g, '$1')));
+}
+
+/* how often one player or one address may ask for the expensive things (a run ridden again, a new player): a counter in the
+   database (supabase/schema.sql, apex_hit), since every request may land on another server instance. Should that function not
+   be there yet (the SQL not run again since it came), the limit is skipped and said so once in the log - the game keeps working. */
+const SALT = env('CHAIN_SECRET') || env('SUPABASE_SECRET_KEY') || 'apex';
+const ipOf = (req) => String((req.headers && (req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0].trim())) || (req.socket && req.socket.remoteAddress) || '?');
+const ipKey = (req) => sha('apex-ip:' + SALT + ':' + ipOf(req)).slice(0, 24);      // the address itself is never stored
+let hitMissing = false;
+async function limit(key, windowSec, max) {
+  if (hitMissing) return;
+  let ok;
+  try { ok = await db('rpc/apex_hit', { method: 'POST', body: { p_key: key, p_window: windowSec, p_max: max } }); }
+  catch (e) { if (/database 404/.test(e.message)) { hitMissing = true; console.warn('apex_hit missing: run supabase/schema.sql again to switch on the rate limits'); return; } throw e; }
+  if (ok === false) throw httpErr(429, 'slow down');
 }
 
 const tracks = {};
@@ -70,4 +99,4 @@ function track(id) {
   return tracks[id];
 }
 
-module.exports = { AX, PHYSICS, db, send, route, httpErr, sha, player, cleanName, track, env, SB_URL };
+module.exports = { AX, PHYSICS, db, send, route, httpErr, sha, player, cleanName, rude, limit, ipKey, track, env, SB_URL };

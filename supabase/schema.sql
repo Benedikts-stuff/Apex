@@ -96,3 +96,29 @@ grant execute on function public.apex_board(text, text, text, integer) to servic
 grant execute on function public.apex_rank(text, text, text, uuid) to service_role;
 revoke all on function public.apex_submit(uuid, text, text, text, text, jsonb, integer, text, integer, text) from public, anon, authenticated;
 grant execute on function public.apex_submit(uuid, text, text, text, text, jsonb, integer, text, integer, text) to service_role;
+
+-- rate limits (api/_lib.js limit): one row per request that counts, kept as long as its window lasts.
+-- key: 'run:<player>', 'run-ip:<hash>', 'new:<hash>', 'name:<player>' - an address only ever as a salted hash, never itself.
+create table if not exists public.hits (
+  key  text not null,
+  at   timestamptz not null default now()
+);
+create index if not exists hits_key_at on public.hits (key, at);
+alter table public.hits enable row level security;
+
+-- count this request against its key: true if it is within p_max per p_window seconds (and then it is counted), false if not
+create or replace function public.apex_hit(p_key text, p_window integer, p_max integer)
+returns boolean
+language plpgsql as $$
+declare n integer;
+begin
+  perform pg_advisory_xact_lock(hashtext('hit:' || p_key));
+  delete from public.hits where key = p_key and at < now() - make_interval(secs => p_window);
+  if random() < 0.01 then delete from public.hits where at < now() - interval '1 day'; end if;      -- now and then: keys nobody uses any more
+  select count(*) into n from public.hits where key = p_key;
+  if n >= p_max then return false; end if;
+  insert into public.hits (key) values (p_key);
+  return true;
+end $$;
+revoke all on function public.apex_hit(text, integer, integer) from public, anon, authenticated;
+grant execute on function public.apex_hit(text, integer, integer) to service_role;

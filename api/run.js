@@ -6,7 +6,7 @@
    The tape may come compressed (tz: gzip, base64). Only a player's best per track and bike is kept, with its tape (the ghost). */
 'use strict';
 const zlib = require('zlib');
-const { route, send, db, player, track, httpErr, PHYSICS } = require('./_lib.js');
+const { route, send, db, player, track, httpErr, limit, ipKey, PHYSICS } = require('./_lib.js');
 const { verify, verifyLap } = require('./_verify.js');
 const chain = require('./_chain.js');
 
@@ -19,11 +19,12 @@ module.exports = route(['POST'], async (req, res, body) => {
   const tape = body.tz ? unzip(body.tz) : body.tape;
   if (!tape || typeof tape !== 'object') throw httpErr(400, 'tape');
   const claimed = typeof body.time === 'number' ? body.time : null;
-  const recent = async () => { const last = await db('runs?select=created_at&player_id=eq.' + p.id + '&order=created_at.desc&limit=1'); return last && last.length && Date.now() - Date.parse(last[0].created_at) < 4000; };
+  // riding a tape again costs the server up to ten minutes of physics: a player hands in at most a run every few seconds (a lap of a
+  // circuit takes half a minute at the least), an address at most twice that - before any of it is ridden
+  await limit('run:' + p.id, 60, 20); await limit('run-ip:' + ipKey(req), 60, 40);
 
   let v, keep, out = {};
   if (tr.t.open) {
-    if (await recent()) throw httpErr(429, 'slow down');      // one run every few seconds is plenty
     v = verify(tr, bike, tape, claimed);
     if (!v.ok) return send(res, 200, { ok: false, reason: v.reason });
     keep = tape;

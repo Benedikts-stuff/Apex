@@ -9,7 +9,8 @@
 (function (root) {
   'use strict';
   const AX = root.AX, O = AX.Online;
-  const LIBS = ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js', 'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js'];
+  // a fixed version: what the lobbies were tested with, not whatever 2.x the CDN serves today
+  const SB_VER = '2.119.2', LIBS = ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@' + SB_VER + '/dist/umd/supabase.js', 'https://unpkg.com/@supabase/supabase-js@' + SB_VER + '/dist/umd/supabase.js'];
   const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';      // no O/0, I/1
   const MAX = 4;
   let client = null, offset = 0, synced = false;
