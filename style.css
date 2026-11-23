@@ -153,6 +153,7 @@ body.playing #vignette { opacity: 0; }
 #toast.purple { color: var(--purple); }
 #hint { position: absolute; left: 44px; bottom: 40px; display: flex; flex-wrap: wrap; gap: 6px 16px; max-width: 46vw; font-size: 11px; font-weight: 600; letter-spacing: 0.16em; color: var(--paper-dim); transition: opacity 1.2s; }
 #hint span { display: inline-flex; align-items: center; gap: 6px; }
+#radar { position: absolute; left: 50%; top: calc(50% - 170px); width: 120px; height: 120px; margin-left: -60px; opacity: 0; pointer-events: none; border-radius: 50%; background: radial-gradient(rgba(20, 20, 24, 0.45), rgba(20, 20, 24, 0.15) 70%, transparent 72%); }
 #steerBar { position: absolute; left: 50%; bottom: 30px; width: 160px; height: 1px; margin-left: -80px; background: rgba(243, 239, 230, 0.2); }
 #steerBar i { position: absolute; top: -3px; left: 50%; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: var(--paper); }
 

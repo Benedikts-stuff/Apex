@@ -540,6 +540,7 @@
     const wheelF = new THREE.Mesh(wheelGeometry(Rf, wF, RIMS[spec.id] || 0x222, false), mats.gloss);
     const wfHolder = new THREE.Group(); wfHolder.applyMatrix4(M(hx, Rf, 0).premultiply(inv)); wfHolder.add(wheelF); steerG.add(wfHolder);
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(wb + 0.9, 0.62), contactShadowMat()); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.034; shadow.renderOrder = 3; rootG.add(shadow);
+    const tyreSh = [hx, -hx].map((x) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.62), tyreShadowMat()); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.035, 0); m.renderOrder = 3; m.userData.groundShade = true; rootG.add(m); return m; });      // [front, rear]
     const wheelR = new THREE.Mesh(wheelGeometry(Rr, wR, RIMS[spec.id] || 0x222, true), mats.gloss); wheelR.position.set(-hx, Rr, 0); bodyG.add(wheelR);
 
     // ---- Blender superbike (faired bikes): swap the procedural parts for the modelled ones, keep the rig
@@ -652,7 +653,7 @@
       }
     }
 
-    rootG.traverse((o) => { if (o.isMesh && o !== shadow) { o.castShadow = !o.userData.decal && !o.isInstancedMesh; o.receiveShadow = false; } });
+    rootG.traverse((o) => { if (o.isMesh && o !== shadow && !o.userData.groundShade) { o.castShadow = !o.userData.decal && !o.isInstancedMesh; o.receiveShadow = false; } });
     // signs of heat: a dull glow deep in the exhaust, brake discs that begin to glow after a few hard stops (looks only). heat: true = the Duetto's own places
     let heat = null;
     if (MD && BMOD && MD.heat) {
@@ -681,7 +682,7 @@
 
     const bike = {
       root: rootG, leanG, pitchG, bodyG, susG, steerG, wheelF, wheelR, handLevers, rider: riderRig, paint, brakeMat, spec, scale: sc,
-      Rr, Rf, hx, wfHolder, shadow, rT: 0.105, heat, wear, susp, flame, tyre: MD && BMOD ? MD.tyre : null, povMove: MD && MD.povMove ? MD.povMove : null, steerMax: MD && MD.steerMax ? MD.steerMax : 0, dashAt: MD && BMOD && MD.dash ? [MD.dash[0] * wb / BWB, MD.dash[1], (90 - MD.dash[2]) * Math.PI / 180] : null, dive: 0, diveV: 0, steerVis: 0, shake: 0, crashedVis: false, riderHolder: null,
+      Rr, Rf, hx, wfHolder, shadow, tyreSh, tyreA: [1, 1], rT: 0.105, heat, wear, susp, flame, tyre: MD && BMOD ? MD.tyre : null, povMove: MD && MD.povMove ? MD.povMove : null, steerMax: MD && MD.steerMax ? MD.steerMax : 0, dashAt: MD && BMOD && MD.dash ? [MD.dash[0] * wb / BWB, MD.dash[1], (90 - MD.dash[2]) * Math.PI / 180] : null, dive: 0, diveV: 0, steerVis: 0, shake: 0, crashedVis: false, riderHolder: null,
       /* contact patches in world space (for skid marks / smoke) */
       rearContact(out) { return out.set(-hx, 0.02, 0).applyMatrix4(leanG.matrixWorld); },
       frontContact(out) { return out.set(hx, 0.02, 0).applyMatrix4(leanG.matrixWorld); },
@@ -695,6 +696,32 @@
     return bike;
   }
   AX.BIKE_SCALE = 1.28;
+  /* ground shade under the bike, in the colour of the scene's own shadows: where the sun is shut out only the sky's light is left,
+     so the ground darkens by sky / (sky + sun) in each channel - bluish-violet under a low orange sun, not black.
+     The shade multiplies what is drawn below it by mix(1, tint * AO, alpha); setShadeTint() works the tint out from a world's lights */
+  const SHADE = { value: new THREE.Color(0.45, 0.57, 0.78) }, SHADE_AO = 0.85;      // AO: right under a tyre a touch darker than open shadow
+  function shadeMat(map) {
+    return new THREE.ShaderMaterial({
+      uniforms: { map: { value: map }, tint: SHADE, opacity: { value: 1 } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform sampler2D map; uniform vec3 tint; uniform float opacity; varying vec2 vUv;' +
+        'void main() { float a = texture2D(map, vUv).a * opacity; gl_FragColor = vec4(mix(vec3(1.0), tint * ' + SHADE_AO.toFixed(2) + ', a), 1.0); }',
+      transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4
+    });
+  }
+  function setShadeTint(scene) {
+    let hemi = null, sun = null, amb = new THREE.Color(0, 0, 0);
+    scene.traverse((o) => {
+      if (o.isHemisphereLight && !hemi) hemi = o;
+      else if (o.isDirectionalLight && o.castShadow && o.intensity > 0 && (!sun || o.intensity > sun.intensity)) sun = o;
+      else if (o.isAmbientLight) amb.add(o.color.clone().multiplyScalar(o.intensity));
+    });
+    if (!sun) return;
+    const sky = (hemi ? hemi.color.clone().multiplyScalar(hemi.intensity) : new THREE.Color(0, 0, 0)).add(amb);
+    const nl = Math.max(0.05, sun.position.clone().sub(sun.target.position).normalize().y), lit = sun.color.clone().multiplyScalar(sun.intensity * nl);
+    SHADE.value.setRGB(sky.r / Math.max(1e-3, sky.r + lit.r), sky.g / Math.max(1e-3, sky.g + lit.g), sky.b / Math.max(1e-3, sky.b + lit.b));
+  }
   let _csMat = null;
   function contactShadowMat() {
     if (_csMat) return _csMat;
@@ -702,9 +729,21 @@
     const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
     const blob = (cx, rx, ry, a0, a1) => { const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, 'rgba(0,0,0,' + a0 + ')'); gr.addColorStop(0.5, 'rgba(0,0,0,' + a1 + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.setTransform(rx, 0, 0, ry, cx, 32); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, 6.2832); g.fill(); };
     blob(128, 110, 26, 0.16, 0.07);                    // the bike over the road: just a breath of shade
-    for (const u of [0.19, 0.81]) blob(256 * u, 24, 11, 0.62, 0.3);    // where the tyres touch: dark and small
-    _csMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    // (where the tyres touch: their own planes, tyreShadowMat, so each can fade when its wheel leaves the road)
+    _csMat = shadeMat(new THREE.CanvasTexture(c));
     return _csMat;
+  }
+  /* where a tyre touches: dark, and wider than the tyre (~0.2 m), so it shows on both sides of it and the wheel sits on the road.
+     One texture for all; each wheel its own material, so its patch fades as that wheel lifts (wheelie, stoppie, a jump) */
+  let _tsTex = null;
+  function tyreShadowMat() {
+    if (!_tsTex) {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d');
+      const blob = (rx, ry, a0, a1) => { const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, 'rgba(0,0,0,' + a0 + ')'); gr.addColorStop(0.5, 'rgba(0,0,0,' + a1 + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.setTransform(rx, 0, 0, ry, 64, 32); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, 6.2832); g.fill(); };
+      blob(60, 27, 0.72, 0.42); blob(31, 14, 0.9, 0.6);      // a soft halo round the patch, and a dark core right under it
+      _tsTex = new THREE.CanvasTexture(c);
+    }
+    return shadeMat(_tsTex);
   }
 
   /* ---------------------------------------------------------------- rider */
@@ -1021,7 +1060,17 @@
       vis.wear[0].u.uTy.value.z = vis.wear[1].u.uTy.value.z = blur;      // a spinning tyre shows the band, not the single grains
     }
     vis.rider.bikeLean = phi;
-    vis.shadow.position.z = Math.sin(phi) * 0.3; vis.shadow.scale.y = 1 + Math.abs(Math.sin(phi)) * 0.6; vis.shadow.visible = !p.crashed;
+    vis.shadow.position.z = Math.sin(phi) * 0.3; vis.shadow.scale.y = 1 + Math.abs(Math.sin(phi)) * 0.6; vis.shadow.visible = !p.crashed && !vis.noShade;
+    if (vis.tyreSh && !vis.noShade) {
+      // how high each wheel is off the road: a wheelie turns the bike about the rear axle, a stoppie about the front one; in the air both go
+      const lift = 2 * vis.hx * Math.sin(Math.abs(p.pitch || 0)), hF = p.pitch > 0 ? lift : 0, hR = p.pitch < 0 ? lift : 0;
+      const hs = [p.airF ? 1 : hF, p.airR ? 1 : hR];
+      for (let k = 0; k < 2; k++) {
+        const m = vis.tyreSh[k], a = vis.tyreA[k] = damp(vis.tyreA[k], 1 - smoothstep(0.02, 0.35, hs[k]), 14, dt);
+        m.material.uniforms.opacity.value = a; m.visible = a > 0.02 && !p.crashed && !vis.noShade; m.position.z = Math.sin(phi) * 0.1;
+        m.scale.set(1 + 0.6 * (1 - a), 1 + 0.4 * (1 - a), 1);      // a lifting wheel's shade spreads out a little as it fades
+      }
+    }
     // pitch about the axle of the wheel that stays on the ground: a round wheel turned about its axle stays on the road
     // (turned about its contact patch it would sink in - 3 cm at 25 degrees of wheelie, 7 cm at 40)
     const hx = vis.hx;
@@ -1172,8 +1221,8 @@
     const f = (o) => { if (o.isMesh) { o.material = m; o.castShadow = false; } };
     if (vis.heat) { const H = vis.heat, kill = []; vis.root.traverse((o) => { if (o.isMesh && (o.material === H.mF || o.material === H.mR || o.material === H.mE)) kill.push(o); }); for (const o of kill) o.parent.remove(o); vis.heat = null; }   // a ghost has no engine to glow
     vis.wear = null; if (vis.flame) { for (const m of vis.flame.meshes) if (m.parent) m.parent.remove(m); vis.flame = null; }
-    vis.root.traverse(f); vis.rider.group.traverse(f); vis.brakeMat = new THREE.MeshBasicMaterial(); return vis;
+    vis.root.traverse(f); vis.rider.group.traverse(f); vis.brakeMat = new THREE.MeshBasicMaterial(); vis.noShade = true; vis.shadow.visible = false; if (vis.tyreSh) vis.tyreSh.forEach((m) => { m.visible = false; }); return vis;
   }
 
-  AX.Models = { buildBike, syncBike, standY, disposeBike, ghostify, GeoBuilder, loft, roundedBox, capsule, tubeBetween, arcShell, M, lin, numberTexture };
+  AX.Models = { setShadeTint, buildBike, syncBike, standY, disposeBike, ghostify, GeoBuilder, loft, roundedBox, capsule, tubeBetween, arcShell, M, lin, numberTexture };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

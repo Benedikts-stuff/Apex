@@ -646,7 +646,10 @@
 
       // ---- barriers
       const side = this.d < 0 ? 0 : 1, sg = side ? 1 : -1;
-      const lim = (t.wall || t.bar)[side][this.idx] - 0.6;      // wall: the barriers, and the bales across a partner circuit's road
+      // the bike is ~0.6 m wide at the bars; leaned towards the barrier the rider reaches further out (shoulder, helmet): positive
+      // lean turns the bike towards +n, the side with d > 0, so a lean with the barrier's sign brings the body to it
+      const inLean = this.lean * sg > 0 ? Math.sin(Math.min(Math.abs(this.lean), 1.2)) : 0;
+      const lim = (t.wall || t.bar)[side][this.idx] - Math.max(0.6, 0.25 + 1.2 * inLean);      // wall: the barriers, and the bales across a partner circuit's road
       if (Math.abs(this.d) > lim) {
         const nx = t.nx[this.idx] * sg, nz = t.nz[this.idx] * sg;
         const pen = Math.abs(this.d) - lim; this.x -= nx * pen; this.z -= nz * pen;

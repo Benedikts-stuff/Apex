@@ -28,7 +28,7 @@
       ctlRide: 'FAHREN', ctlBody: 'KÖRPER', ctlMore: 'SONSTIGES',
       ctl: [['W', 'Gas'], ['S', 'Vorderradbremse'], ['Leertaste', 'Hinterradbremse'], ['A D', 'Lenken'], ['Shift', 'gehalten: sanft Gas und Bremse']],
       ctlB: [['← →', 'Hanging-off zur Seite: mehr Grip, mehr Schräglage'], ['↑', 'Gewicht vorne: Wheelie unterdrücken, Windschatten'], ['↓', 'Gewicht hinten: stabiler bremsen, Wheelie mit Gas']],
-      ctlM: [['C', 'Kamera'], ['R', 'zurück auf die Straße'], ['Esc', 'Pause'], ['M', 'Ton aus'], ['F', 'FPS'], ['Mausrad', 'Kamera-Abstand']],
+      ctlM: [['C', 'Kamera'], ['Q', 'nach hinten schauen (halten)'], ['R', 'zurück auf die Straße'], ['Esc', 'Pause'], ['M', 'Ton aus'], ['F', 'FPS'], ['Mausrad', 'Kamera-Abstand']],
       ctlTip: 'Leicht weiterbremsen beim Einlenken zieht das Motorrad enger in die Kurve. Hart bremsen und kurz lenken, dazu die Hinterradbremse, stellt das Heck quer. Ohne Körper-Taste hängt sich der Fahrer selbst in die Kurve.' },
     en: { lap: 'LAP', best: 'BEST', last: 'LAST', modeRace: 'RACE', modeTT: 'TIME TRIAL', laps: 'LAPS', opponents: 'OPPONENTS', difficulty: 'AI LEVEL', d0: 'EASY', d1: 'MEDIUM', d2: 'HARD', d3: 'EXPERT',
       assists: 'ASSISTS', a0: 'FULL', a1: 'SPORT', a2: 'OFF', camera: 'CAMERA', c0: 'CHASE', c1: 'HELMET', c2: 'TOP-DOWN', c3: 'CHEST CAM', quality: 'GRAPHICS', q0: 'LOW', q1: 'MEDIUM', q2: 'HIGH', volume: 'VOLUME', kbAssist: 'STEER ASSIST', on: 'ON', off: 'OFF', noteKbA: 'Keyboard: holding A/D leans the bike as far as the road ahead needs. Hold longer for more lean.', noteKbOff: 'Keyboard: holding A/D leans the bike all the way, tapping holds a medium lean.',
@@ -50,7 +50,7 @@
       ctlRide: 'RIDING', ctlBody: 'BODY', ctlMore: 'MORE',
       ctl: [['W', 'Throttle'], ['S', 'Front brake'], ['Space', 'Rear brake'], ['A D', 'Steer'], ['Shift', 'held: gentle throttle and brakes']],
       ctlB: [['← →', 'Hang off to the side: more grip, more lean'], ['↑', 'Weight forward: keep the front down, tuck in'], ['↓', 'Weight back: steadier braking, wheelie on the gas']],
-      ctlM: [['C', 'Camera'], ['R', 'Back onto the road'], ['Esc', 'Pause'], ['M', 'Mute'], ['F', 'FPS'], ['Wheel', 'Camera distance']],
+      ctlM: [['C', 'Camera'], ['Q', 'Look back (hold)'], ['R', 'Back onto the road'], ['Esc', 'Pause'], ['M', 'Mute'], ['F', 'FPS'], ['Wheel', 'Camera distance']],
       ctlTip: 'A little brake while turning in pulls the bike tighter. Brake hard, flick the bars and add rear brake to back it in. With no body key held the rider hangs off by himself.' }
   };
   let T = STR.de;
@@ -202,6 +202,7 @@
       const gs = ax + (pr(15) ? 1 : 0) - (pr(14) ? 1 : 0), gt = Math.max(b(7), pr(0) && !p.buttons[7] ? 1 : 0), gb = b(6);
       if (Math.abs(gs) > 0.02 || gt > 0.02 || gb > 0.02) { analog = true; st = clamp(Math.sign(gs) * Math.pow(Math.abs(gs), 1.5), -1, 1); th = Math.max(th, gt); br = Math.max(br, gb); sound.init(); }
       rb = Math.max(rb, b(4), b(5) * 0); const rx = dz(p.axes[2] || 0), ry = dz(p.axes[3] || 0); padBody = true; if (Math.abs(rx) > 0.02) bx = rx; if (Math.abs(ry) > 0.02) by = -ry;
+      G.padBack = pr(2);      // X held: look over the shoulder
       const edge = (i) => pr(i) && !padPrev[i]; if (edge(9)) padStart(); if (edge(3)) cycleCam(); if (edge(1) && G.player && !G.player.crashed && G.state === 'race') G.player.respawn();
       padPrev = {}; for (let i = 0; i < p.buttons.length; i++) padPrev[i] = pr(i); break;
     }
@@ -213,7 +214,7 @@
     if (G.world && G.track.id === trackId && G.quality === S.quality && G.look === S.look && G.sky === S.sky) return;
     clearBikes(); if (G.world) G.world.dispose();
     AX.LOOK = S.look === 'on' && (trackId === 'pass' || !!(AX.TRACKS[trackId] && AX.TRACKS[trackId].styled));
-    G.track = new AX.Track(trackId); G.world = new AX.World(renderer, G.track, { quality: S.quality, sky: S.sky }); G.quality = S.quality; G.look = S.look; G.sky = S.sky;
+    G.track = new AX.Track(trackId); G.world = new AX.World(renderer, G.track, { quality: S.quality, sky: S.sky }); AX.Models.setShadeTint(G.world.scene); G.quality = S.quality; G.look = S.look; G.sky = S.sky;
     if (AX.PassStyle) AX.PassStyle.applyRenderer(renderer, post, !!G.world.styled);
     if (G.world.styled) console.log('style', JSON.stringify(G.world.styleInfo));
     G.skid = new AX.SkidMarks(G.world.scene, 9000); G.smoke = new AX.Particles(G.world.scene, 1600, false); G.sparks = new AX.Particles(G.world.scene, 500, true);
@@ -233,7 +234,7 @@
     buildWorld(S.track); clearBikes(); G.skid.clear(); G.smoke.clear(); G.sparks.clear();
     const spec = AX.BIKES[S.bike], t = G.track; const race = S.mode === 'race';
     const n = race ? S.opp + 1 : 1; const d = DIFF[S.diff]; const rng = AX.RNG((Date.now() & 0xffff) + 7);
-    const slotP = race ? Math.min(n - 1, Math.floor(n * 0.6)) : 0;
+    const slotP = G.net ? G.net.slot || 0 : race ? Math.min(n - 1, Math.floor(n * 0.6)) : 0;
     const riders = AX.RIDERS.slice(1); for (let i = riders.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const q = riders[i]; riders[i] = riders[j]; riders[j] = q; }
     const me = Object.assign({}, AX.RIDERS[0], { name: T.you });
     const p = addBike(spec, me, { assist: AX.makeAssist(S.assist, elecOf()), isPlayer: true }); G.player = p; p.placeOnGrid(slotP); p.flying = !race && !G.track.open && !G.net; G.ai.push(null);
@@ -269,6 +270,11 @@
     sound.configVoice(0, spec);
   }
   function distToPlayer(b) { return Math.hypot(b.x - G.player.x, b.z - G.player.z); }
+  // is the ground under this point (a knee, an elbow, a boot) hard enough to take a line: asphalt, kerb or tarmac runoff
+  function hardAt(b, v) {
+    const t = b.track || G.track, i = t.nearest(v.x, v.z, b.idx != null ? b.idx : -1), sf = t.surfaceAt(i, t.lateral(i, v.x, v.z));
+    return sf === SURF.ROAD || sf === SURF.KERB || sf === SURF.RUNOFF;
+  }
 
   /* ------------------------------------------------------------------ run recorder (setting AUFZEICHNUNG)
      Every run of the player: the raw inputs at 120 Hz, the bike's state at 30 Hz, crashes and the result. Saved as one JSON file
@@ -580,10 +586,52 @@
     G.camLook.set(p.x, py, p.z); G.camPos.copy(camera.position); post.tilt = 0;
   }
   const V3Y = new THREE.Vector3(0, 1, 0), V3Z = new THREE.Vector3(0, 0, 1), _hd = new THREE.Vector3();
+  /* the proximity radar: when another rider is close beside or behind you, a small plan view pops up under the bike with
+     where he is (as in sim racers' 'car left / car right'); it fades once nobody is within reach */
+  const RADAR_R = 10;      // [m] who counts as close
+  function nearRiders(p) {
+    const out = [];
+    for (let i = 1; i < G.bikes.length; i++) { const b = G.bikes[i]; if (!b.finished || G.state !== 'finished') out.push(b); }
+    for (const id in (G.remote || {})) { const r = G.remote[id]; if (r.vis.root.visible) out.push(r.b); }
+    return out.filter((b) => b !== p && Math.hypot(b.x - p.x, b.z - p.z) < RADAR_R + 4);
+  }
+  function updateRadar(dt) {
+    const cv = $('radar'); if (!cv) return; const p = G.player;
+    const on = p && !p.crashed && (G.state === 'race' || G.state === 'finished') && S.cam !== 'tv';
+    const list = on ? nearRiders(p) : [];
+    const fx = p ? Math.cos(p.yaw) : 1, fz = p ? Math.sin(p.yaw) : 0;
+    // only worth showing for someone you cannot see well: beside or behind (not far ahead in plain view)
+    const rel = list.map((b) => { const dx = b.x - p.x, dz = b.z - p.z; return { f: dx * fx + dz * fz, l: dx * -fz + dz * fx, yaw: b.yaw - p.yaw }; })
+      .filter((q) => q.f < 6 && Math.hypot(q.f, q.l) < RADAR_R);
+    G.radarA = damp(G.radarA || 0, rel.length ? 1 : 0, rel.length ? 10 : 3, dt);
+    cv.style.opacity = G.radarA.toFixed(2); if (G.radarA < 0.02) return;
+    const c = cv.getContext('2d'), W = cv.width, Hh = cv.height, k = (W / 2 - 6) / RADAR_R, cx = W / 2, cy = Hh / 2;
+    c.clearRect(0, 0, W, Hh);
+    c.strokeStyle = 'rgba(243,239,230,0.25)'; c.lineWidth = 1; c.beginPath(); c.arc(cx, cy, W / 2 - 2, 0, Math.PI * 2); c.stroke();
+    c.beginPath(); c.moveTo(cx, 6); c.lineTo(cx, Hh - 6); c.moveTo(6, cy); c.lineTo(W - 6, cy); c.strokeStyle = 'rgba(243,239,230,0.1)'; c.stroke();
+    const bike = (x, y, yaw, col) => { c.save(); c.translate(x, y); c.rotate(yaw); c.fillStyle = col; c.beginPath(); const hw = 0.42 * k, hl = 1.05 * k; c.roundRect ? c.roundRect(-hw, -hl, 2 * hw, 2 * hl, hw) : c.rect(-hw, -hl, 2 * hw, 2 * hl); c.fill(); c.restore(); };
+    for (const q of rel) {
+      const d = Math.hypot(q.f, q.l), warn = Math.abs(q.l) < 1.6 && q.f > -4 ? 1 : smoothstep(9, 3, d);      // red when beside you or right behind
+      const col = 'rgba(' + Math.round(lerp(243, 232, warn)) + ',' + Math.round(lerp(196, 72, warn)) + ',' + Math.round(lerp(120, 60, warn)) + ',0.95)';
+      bike(cx + q.l * k, cy - q.f * k, q.yaw, col);
+    }
+    bike(cx, cy, 0, 'rgba(243,239,230,0.95)');
+  }
   function updateCamera(dt) {
     if (!G.player) return; const p = G.rs[0] || G.player;
     const sf = clamp(p.speed / 68, 0, 1), fx = Math.cos(p.yaw), fz = Math.sin(p.yaw);
     const mode = G.state === 'menu' ? 'menu' : S.cam; let fov = 27; const py = p.y || 0, t = G.track;
+    // Q (pad X) held: a look back over the shoulder - from just ahead of the bike, back down the road, in any of the riding cameras
+    const back = (keys.KeyQ || G.padBack) && mode !== 'menu' && mode !== 'tv' && !p.crashed && (G.state === 'race' || G.state === 'countdown' || G.state === 'finished');
+    if (back) {
+      setPov(false);
+      _pos.set(p.x + fx * 3.4, py + 2.5, p.z + fz * 3.4); _look.set(p.x - fx * 16, py + 0.6, p.z - fz * 16);      // high enough to see past your own helmet
+      G.camPos.copy(_pos); G.camLook.copy(_look); G.camBack = true;
+      camera.position.copy(_pos); camera.up.set(0, 1, 0); camera.lookAt(_look);
+      if (Math.abs(camera.fov - 62) > 0.05) { camera.fov = 62; camera.updateProjectionMatrix(); }
+      post.tilt = 0; post.focusY = 0.5; return;
+    }
+    if (G.camBack) { G.camBack = false; G.camInit = false; }      // back to the road ahead at once, not swung round
     setPov((mode === 'pov' || mode === 'chest') && !p.crashed ? mode : false);
     if (mode === 'menu') {
       G.menuAng += dt; const a = p.yaw + 0.62 + (G.mx || 0) * 0.16, R = 8.2;      // a three-quarter view from the front; the mouse sways it a little
@@ -950,6 +998,8 @@
     if (G.nameOpen) closeName();
     G.net = { code: L.code, race: m.race, startAt: m.at, laps: Math.max(1, Math.min(20, m.laps | 0 || 3)), fins: {}, names: {}, lastSend: 0 };
     for (const q of L.list()) G.net.names[q.id] = q.name;
+    // everyone on his own grid slot: the lobby's order (the same in every browser), turned by one place each race so pole goes round
+    { const ids = L.list().map((q) => q.id), me = ids.indexOf(L.meta.id); G.net.slot = me < 0 ? 0 : (me + m.race) % Math.max(1, ids.length); }
     L.update({ st: 'race', race: m.race, ready: false, res: null, bike: S.bike, level: S.assist });
     if (MENU_TRACKS.includes(m.track) || AX.TRACKS[m.track]) S.track = m.track;
     S.mode = 'tt'; G.boardGhost = null; save(); startFromMenu();
@@ -1024,7 +1074,7 @@
       } else if (!c && !a.crashed) {      // nothing newer yet: carry on along the heading for a moment
         const e = Math.min(0.35, Math.max(0, (tNow - a.ts) / 1000)); b.x = a.x + Math.cos(a.yaw) * a.speed * e; b.z = a.z + Math.sin(a.yaw) * a.speed * e;
       }
-      const near = p && Math.hypot(b.x - p.x, b.z - p.z) < 1.6;      // on the grid you all stand on the same spot
+      const near = G.state === 'countdown' && p && Math.hypot(b.x - p.x, b.z - p.z) < 1.6;      // (a browser from before the grid slots puts everyone on pole)
       r.vis.root.visible = !near; r.vis.rider.group.visible = !near;
       if (!near) AX.Models.syncBike(r.vis, b, dt, G.time);
       _tagV.set(b.x, (b.y || 0) + 2.1, b.z); _tagC.copy(_tagV).applyMatrix4(camera.matrixWorldInverse); _tagV.project(camera);      // (camera space: is he in front of us at all)
@@ -1518,11 +1568,14 @@
       // knee sliders and elbows that touch the asphalt draw a hair-thin line
       const rig = G.vis[i].rider, near = b === p || distToPlayer(b) < 70;
       for (let s = 0; s < 2; s++) {
-        const kd = near && !b.crashed && rig.kneeDown[s], ed = near && !b.crashed && rig.elbowDown[s];
-        if (kd) { rig.parts.legs[s].kn.getWorldPosition(_kv); G.skid.mark(5000 + i * 4 + s, _kv.x, _kv.z, 0.022, 0.5, (b.track.roadY ? b.track.roadY(_kv.x, _kv.z, b.idx) : b.y || 0) + 0.033); } else G.skid.mark(5000 + i * 4 + s, 0, 0, 0, 0);
-        if (ed) { rig.parts.arms[s].el.getWorldPosition(_kv); G.skid.mark(5002 + i * 4 + s, _kv.x, _kv.z, 0.02, 0.45, (b.track.roadY ? b.track.roadY(_kv.x, _kv.z, b.idx) : b.y || 0) + 0.033); } else G.skid.mark(5002 + i * 4 + s, 0, 0, 0, 0);
-        const fd = near && !b.crashed && rig.footDown[s];
-        if (fd) { rig.parts.legs[s].foot.getWorldPosition(_kv); G.skid.mark(6000 + i * 2 + s, _kv.x, _kv.z, 0.03, 0.5, (b.track.roadY ? b.track.roadY(_kv.x, _kv.z, b.idx) : b.y || 0) + 0.033); } else G.skid.mark(6000 + i * 2 + s, 0, 0, 0, 0);
+        const kd0 = near && !b.crashed && rig.kneeDown[s], ed0 = near && !b.crashed && rig.elbowDown[s];
+        // only asphalt and kerbs take a line (grass, gravel and dirt do not), and only there do they scrape
+        const kd = kd0 && hardAt(b, rig.parts.legs[s].kn.getWorldPosition(_kv));
+        if (kd) G.skid.mark(5000 + i * 4 + s, _kv.x, _kv.z, 0.022, 0.5, (b.track.roadY ? b.track.roadY(_kv.x, _kv.z, b.idx) : b.y || 0) + 0.033); else G.skid.mark(5000 + i * 4 + s, 0, 0, 0, 0);
+        const ed = ed0 && hardAt(b, rig.parts.arms[s].el.getWorldPosition(_kv));
+        if (ed) G.skid.mark(5002 + i * 4 + s, _kv.x, _kv.z, 0.02, 0.45, (b.track.roadY ? b.track.roadY(_kv.x, _kv.z, b.idx) : b.y || 0) + 0.033); else G.skid.mark(5002 + i * 4 + s, 0, 0, 0, 0);
+        const fd = near && !b.crashed && rig.footDown[s] && hardAt(b, rig.parts.legs[s].foot.getWorldPosition(_kv));
+        if (fd) G.skid.mark(6000 + i * 2 + s, _kv.x, _kv.z, 0.03, 0.5, (b.track.roadY ? b.track.roadY(_kv.x, _kv.z, b.idx) : b.y || 0) + 0.033); else G.skid.mark(6000 + i * 2 + s, 0, 0, 0, 0);
         if (b === p) { G.kneeOn = (G.kneeOn || 0) * 0.9 + (kd ? 0.1 : 0) + (ed ? 0.1 : 0) + (fd ? 0.08 : 0); }
       }
     }
@@ -1542,7 +1595,7 @@
       G.smoke.update(dt, sc); G.sparks.update(dt, sc);
     }
     G.skid.flush(); updateCamera(dt); G.world.update(G.camLook, G.time); if (G.world.styled) AX.PassStyle.update(G.world, camera.position);
-    if (G.state !== 'menu') updateHUD(dt);
+    if (G.state !== 'menu') { updateHUD(dt); updateRadar(dt); }
     updateAudio(dt);
     G.world.scene.updateMatrixWorld(); AX.RiderBatch.flush(G.world.scene);
     updateHaze(dt);
@@ -1559,7 +1612,13 @@
     const racing = G.state === 'race' || G.state === 'countdown';
     if (racing && G.fps < 52) { G.slowT++; G.fastT = 0; } else if (G.fps > 58) { G.fastT++; G.slowT = 0; } else { G.slowT = 0; G.fastT = 0; }
     const now = performance.now();
-    if (G.slowT >= 3 && G.dyn > 0.55) { G.dyn = Math.max(0.55, G.dyn - 0.12); G.slowT = 0; G.lastDown = now; G.downs++; resize(); }
+    // a step down that bought nothing: the frames are held back by the screen or the browser (a 50 Hz monitor, a 30 fps power-saving
+    // cap), not by the GPU - take the step back and leave the resolution alone from here on
+    if (G.dynCheck && now - G.dynCheck.t > 2500) {
+      if (G.fps < G.dynCheck.fps * 1.08) { G.dyn = G.dynCheck.dyn; G.dynLocked = true; G.downs--; resize(); }
+      G.dynCheck = null;
+    }
+    if (G.slowT >= 3 && G.dyn > 0.55 && !G.dynLocked && !G.dynCheck) { G.dynCheck = { t: now, fps: G.fps, dyn: G.dyn }; G.dyn = Math.max(0.55, G.dyn - 0.12); G.slowT = 0; G.lastDown = now; G.downs++; resize(); }
     else if (G.fastT >= 10 && G.dyn < 1 && G.downs < 3 && now - G.lastDown > 45000) { G.dyn = Math.min(1, G.dyn + 0.06); G.fastT = 0; resize(); }
     const el = $('fps'); if (el && !el.classList.contains('hidden')) {
       el.textContent = Math.round(G.fps) + ' FPS · ' + Math.round(renderer.domElement.width) + '×' + Math.round(renderer.domElement.height) + (G.dyn < 1 ? ' (auto ' + Math.round(G.dyn * 100) + '%)' : '');
@@ -1574,6 +1633,13 @@
     if (G.state === 'menu' || G.state === 'paused') { sound.update(dt, { player: { rpm: p.spec.idle, thr: 0, spec: p.spec, vol: G.state === 'menu' ? 0.35 : 0 }, others: [], speed: 0 }); return; }
     others.length = 0; const rx = camera.matrixWorld.elements[0], rz = camera.matrixWorld.elements[2];
     for (let i = 1; i < G.bikes.length; i++) { const b = G.bikes[i], dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz); if (d < 90) others.push({ rpm: b.rpm, thr: b.crashed ? 0 : b.throttle, cut: b.limiter || b.shiftT > 0, spec: b.spec, dist: d, pan: clamp((dx * rx + dz * rz) / 30, -0.85, 0.85), doppler: 1 + clamp(((p.vx - b.vx) * dx + (p.vz - b.vz) * dz) / (d + 0.5) / 343, -0.12, 0.12) }); }
+    // riders online: the same voices, fed with the state they send (drawRemotes blends it); no velocity on the wire, so it is the heading times the speed
+    for (const id in (G.remote || {})) {
+      const r = G.remote[id], b = r.b; if (!r.vis.root.visible) continue;
+      const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz); if (d >= 90) continue;
+      const bvx = Math.cos(b.yaw) * b.speed, bvz = Math.sin(b.yaw) * b.speed;
+      others.push({ rpm: b.rpm || b.spec.idle, thr: b.crashed ? 0 : b.throttle || 0, cut: false, spec: b.spec, dist: d, pan: clamp((dx * rx + dz * rz) / 30, -0.85, 0.85), doppler: 1 + clamp(((p.vx - bvx) * dx + (p.vz - bvz) * dz) / (d + 0.5) / 343, -0.12, 0.12) });
+    }
     others.sort((a, b) => a.dist - b.dist); others.length = Math.min(others.length, 3);
     const f = p.fx, t = G.track; const nearPit = p.idx > t.pitFrom || p.idx < t.pitTo ? 1 : 0.25;
     // traction control in the sound: a light cut only takes the load off the engine (ignition retard), a hard one leaves single sparks out (tc)
