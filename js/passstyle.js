@@ -316,7 +316,8 @@ ${DIRT_COL}` : `
     m.customProgramCacheKey = () => 'ps-stone4';
     return m;
   }
-  function grassMat(ul) {      // ul: Ultra low, the meadow fades out at 85-140 m instead of 130-220 m
+  function grassMat(fade) {      // fade: where the meadow fades out, [from, to] in metres (130-220 m, less on Ultra low and Trash)
+    const fd = fade || [130, 220];
     const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide });
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uT = AX.windT;
@@ -327,7 +328,7 @@ ${DIRT_COL}` : `
           vec3 ip = instanceMatrix[3].xyz;
           vGC = aGC;      // the meadow's colour where the tuft stands: worked out once per tuft when the world is built (groundColJS)
           float cd = distance(ip, cameraPosition);
-          transformed.y *= 1.0 - smoothstep(${ul ? '85.0, 140.0' : '130.0, 220.0'}, cd);
+          transformed.y *= 1.0 - smoothstep(${fd[0].toFixed(1)}, ${fd[1].toFixed(1)}, cd);
           // far meadows carry fewer tufts (see update). A tuft does not pop in when its turn comes: it grows out of the ground
           // over the last stretch, each one at its own distance (aRk is its place in the queue)
           float gf = clamp(pow(45.0 / max(45.0, cd), 1.6), 0.1, 1.0);
@@ -341,7 +342,7 @@ ${DIRT_COL}` : `
           vec3 g = vGC * diffuseColor.rgb;
           diffuseColor.rgb = g * mix(0.94, 1.24, vT * vT) + vec3(0.012, 0.01, 0.0) * vT;`);
     };
-    m.customProgramCacheKey = () => 'ps-grass5' + (ul ? 'u' : '');
+    m.customProgramCacheKey = () => 'ps-grass5|' + fd.join(',');
     return m;
   }
 
@@ -564,6 +565,7 @@ ${DIRT_COL}` : `
     const sun = this.sun = new THREE.DirectionalLight(K.sun, K.sunI); this.sunDir = SUN.clone();
     const QL = this.q === 'low' ? 0 : this.q === 'medium' ? 1 : 2;       // the graphics level: shadow map and grass density here, resolution in game.js
     const UL = !!this.ultra;      // Ultra low (QL 0 too): a smaller near shadow map, half of Low's grass, fewer trees
+    const TR = !!this.trash;      // Trash (UL too): shadows only from the far map, drawn once (none of the bike); little grass, few trees
     // near shadow map: 170 m square round a point ahead of the camera, PCF-soft (edges about two texels wide, so shadows read as shapes)
     // Ultra low: 1024 texels over 130 m. Fewer casters drawn every frame; still snapped to whole texels, so nothing shimmers
     const SM = UL ? 1024 : QL === 0 ? 2048 : 4096, NR = UL ? 65 : 85;
@@ -749,8 +751,11 @@ ${DIRT_COL}` : `
       let yLo = 1e9, yHi = -1e9; for (let k = 0; k < NV; k++) { if (GH[k] < yLo) yLo = GH[k]; if (GH[k] > yHi) yHi = GH[k]; }
       let r0 = 1e9, r1 = -1e9, u0 = 1e9, u1 = -1e9, z0 = 1e9, z1 = -1e9;
       for (const x of [gx0, gx1]) for (const zz of [gz0, gz1]) for (const y of [yLo - 4, yHi + 34]) { v.set(x, y, zz); const a = v.dot(r), b = v.dot(u), d = v.dot(z); r0 = Math.min(r0, a); r1 = Math.max(r1, a); u0 = Math.min(u0, b); u1 = Math.max(u1, b); z0 = Math.min(z0, d); z1 = Math.max(z1, d); }
-      const maxT = this.renderer.capabilities.maxTextureSize || 4096, fw = Math.min(maxT, QL === 2 ? 8192 : 4096), fh = fw / 2;
-      const far = new THREE.DirectionalLight(0xffffff, 0); far.castShadow = true; far.shadow.mapSize.set(fw, fh);
+      const maxT = this.renderer.capabilities.maxTextureSize || 4096, fw = Math.min(maxT, TR ? 2048 : QL === 2 ? 8192 : 4096), fh = fw / 2;
+      /* Trash: no near map at all. The sun itself carries this map: one shadow lookup per pixel and no shadow pass while riding
+         (it never moves, so it never shimmers). The bikes throw none; the contact shade under the tyres stays */
+      const far = TR ? sun : new THREE.DirectionalLight(0xffffff, 0); far.castShadow = true; far.shadow.mapSize.set(fw, fh);
+      if (TR) { this.placeNear = null; this.shadowR = Math.max(r1 - r0, u1 - u0) / 2; }
       const hw2 = (r1 - r0) / 2, hh2 = (u1 - u0) / 2, cr = (r0 + r1) / 2, cu = (u0 + u1) / 2;
       Object.assign(far.shadow.camera, { left: -hw2, right: hw2, top: hh2, bottom: -hh2, near: 20, far: z1 - z0 + 60 });
       far.target.position.set(r.x * cr + u.x * cu + z.x * z0, r.y * cr + u.y * cu + z.y * z0, r.z * cr + u.z * cu + z.z * z0);
@@ -1197,7 +1202,7 @@ ${DIRT_COL}` : `
       const leaf = lone || rng() < (e < 30 ? 0.25 : e < 70 ? 0.1 : 0.03);
       const into = leaf && e < 110 ? leafs[Math.floor(rng() * leafs.length)] : pines[Math.floor(rng() * pines.length)];
       const tree = leaf && e < 110 ? [px, y - 0.15, pz, rng() * 6.283, s * 0.95] : [px, y - 0.2, pz, rng() * 6.283, s];
-      if (!UL || e < 18 || thin() > 0.55 * smoothstep(18, 40, e)) into.push(tree);
+      if (!UL || (TR ? e < 10 || thin() > 0.75 * smoothstep(10, 30, e) : e < 18 || thin() > 0.55 * smoothstep(18, 40, e))) into.push(tree);      // Trash: three in four gone beyond 30 m
     }
     // Ultra low: three kinds of pine instead of five and two leaf trees instead of four (each joins its neighbour of the same
     // width or colour), so every cell draws them in fewer calls
@@ -1210,7 +1215,7 @@ ${DIRT_COL}` : `
     /* far away a pine is a few dozen pixels high: there it is drawn with 4 tiers of 6 sides (58 triangles) instead of 7 of 9 (136).
        Same height, width, colours and tint; its own random numbers, so nothing else in the world moves. A cell switches once all of
        it is beyond PINE_FAR, far outside the near shadow map, and the far shadow map was drawn with the full trees */
-    const PINE_FAR = UL ? 320 : 450;
+    const PINE_FAR = TR ? 230 : UL ? 320 : 450;
     const pineFar = pineG.map((g, k) => { const q = g.userData.pine; return pineGeometry(AX.RNG(7100 + k), q.h, q.r0, 4, 6, q.tc); });
     pineG.forEach((g, k) => { nP += instChunks(g, pm, pines[k], 130, true, 24, true, false, { geo: pineFar[k], d: PINE_FAR }); });
     leafG.forEach((g, k) => { nL += instChunks(g, lm, leafs[k], 130, true, 14, true, false); });
@@ -1326,7 +1331,7 @@ ${DIRT_COL}` : `
       const f = forestJS(px, pz), y = natAt(px, pz); if (f < 0.05 + 0.4 * smoothstep(500, 1100, d)) continue;
       const gy = natAt(px + 6, pz) - y, gz = natAt(px, pz + 6) - y; if (Math.hypot(gy, gz) / 6 > 0.9) continue;
       const into = far[Math.floor(rng() * far.length)], tree = [px, y - 0.6, pz, rng() * 6.283, 0.85 + rng() * 0.5];
-      if (!UL || thin() > 0.45) into.push(tree);      // Ultra low: about half of the far firs
+      if (!UL || thin() > (TR ? 0.7 : 0.45)) into.push(tree);      // Ultra low: about half of the far firs, Trash: under a third
     }
     let nF = 0; farG.forEach((g, k) => { nF += instChunks(g, pm, far[k], 320, false, 26, true, false); });
     // rocks: groups in the meadows, half sunk into the ground; bigger ones on the steep bits
@@ -1343,7 +1348,7 @@ ${DIRT_COL}` : `
 
     // grass in 24 m cells near the road, each cell thinned with distance at run time (see update). The cells are made exactly as
     // they always were; then 2 x 2 of them are drawn as one (see below): a quarter of the draw calls for the very same tufts
-    const tuft = tuftGeometry(), gm = grassMat(UL), CELL = 24, GROUP = 2, chunks = [], grng = AX.RNG(555);
+    const tuft = tuftGeometry(), gm = grassMat(TR ? [55, 95] : UL ? [85, 140] : null), CELL = 24, GROUP = 2, chunks = [], grng = AX.RNG(555);
     const flGeo = new THREE.PlaneGeometry(0.06, 0.06), flMat = new THREE.MeshStandardMaterial({ roughness: 1, side: THREE.DoubleSide, emissive: new THREE.Color(0x2a2016) });
     // a flower is a few centimetres across: far away it would be a single bright pixel that twinkles as you move. Like the grass it is
     // drawn wider with distance, and it shrinks to nothing between 70 and 105 m, so flowers neither sparkle nor pop in
@@ -1356,12 +1361,12 @@ ${DIRT_COL}` : `
       const mid = surf(x0 + CELL / 2, z0 + CELL / 2), sg = cellOf.get(Math.round((x0 - gx0) / CELL) + ',' + Math.round((z0 - gz0) / CELL));
       if (mid.e > 130 + CELL && !sg) continue;
       const mats = [], fl = [], fc = [], gn = []; let y0 = 1e9, y1 = -1e9;
-      const cnt = Math.round(CELL * CELL * 9 * (UL ? 0.25 : QL === 0 ? 0.5 : QL === 1 ? 0.75 : 1));   // a fixed share per graphics level, the same at every distance
+      const cnt = Math.round(CELL * CELL * 9 * (TR ? 0.1 : UL ? 0.25 : QL === 0 ? 0.5 : QL === 1 ? 0.75 : 1));   // a fixed share per graphics level, the same at every distance
       const put = (x, y, z, hgt, nx, ny, nz) => {
         gn.push(nx, ny, nz);
         eu.set((rng() - 0.5) * 0.2, rng() * 6.283, (rng() - 0.5) * 0.2); qq.setFromEuler(eu); const wd = 0.9 + rng() * 0.35; sv.set(wd, hgt, wd); pv.set(x, y, z); m4.compose(pv, qq, sv); mats.push(m4.clone());
         y0 = Math.min(y0, y); y1 = Math.max(y1, y);
-        if (rng() < Math.pow(clamp((nA(x * 0.07 + 40, z * 0.07 - 13) - 0.2) * 1.6, 0, 1), 2) * 0.12) {
+        if (rng() < Math.pow(clamp((nA(x * 0.07 + 40, z * 0.07 - 13) - 0.2) * 1.6, 0, 1), 2) * 0.12 && !TR) {      // (Trash: no flowers)
           eu.set(-Math.PI / 2 + (rng() - 0.5) * 0.5, rng() * 6.283, 0); qq.setFromEuler(eu); const fs = 0.8 + rng() * 0.7; sv.set(fs, fs, fs); pv.set(x, y + hgt * 0.75 + 0.05, z); m4.compose(pv, qq, sv);
           fl.push(m4.clone()); fc.push(P.flowers[Math.floor(Math.pow(rng(), 1.5) * P.flowers.length)]);
         }
@@ -1404,7 +1409,7 @@ ${DIRT_COL}` : `
       let fim = null; if (g.f.length) { fim = new THREE.InstancedMesh(shareGeo(flGeo, cx, (g.y0 + g.y1) / 2, cz, rr), flMat, g.f.length); fim.frustumCulled = true; g.f.forEach(([mm, col], k) => { fim.setMatrixAt(k, mm); fim.setColorAt(k, col); }); fim.instanceMatrix.needsUpdate = true; fim.instanceColor.needsUpdate = true; sc.add(fim); }
       chunks.push({ x: cx, z: cz, hd: Math.hypot(hx, hz), im, cap: n, fim, fcap: g.f.length });
     }
-    this.styleChunks = chunks; this.grassCut = UL ? 145 : 235;      // where a group stops being drawn (the shader has flattened it by then)
+    this.styleChunks = chunks; this.grassCut = TR ? 100 : UL ? 145 : 235;      // where a group stops being drawn (the shader has flattened it by then)
     this.styleInfo = { ms: Math.round(performance.now() - T0), grid: [gnx, gnz], grass: total, chunks: chunks.length, pines: nP, leafs: nL, far: nF, rocks: nR, shadows: this.shadowInfo, leaves: this.leafFx ? [this.leafFx.trees, this.leafFx.falling, this.leafFx.lying] : 0 };
     {   // draw the far shadow map now, while only the landscape is in the scene: no bike's shadow gets fixed into it
       const rd = this.renderer, rt = new THREE.WebGLRenderTarget(4, 4), c0 = new THREE.PerspectiveCamera(10, 1, 0.1, 1), prev = rd.getRenderTarget();
