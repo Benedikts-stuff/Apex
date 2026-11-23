@@ -641,33 +641,39 @@ if 'body' in STAGES:
 
     # ---- navigation tower: a forged bracket off the steering head between the clamps (narrow enough for the fork legs at full lock) carries two
     # black side plates, lightened; between them the road book, tilted to the rider, a trip meter either side; in front a small rounded light
-    # mask with two lights, and above it the tall screen, curved round the tower and rounded at its top
-    TDY = 0.06                                                              # how far the mask, screen and road book stand above the first draft
+    # LED module, all behind a big clear screen wrapped round the tower (after the factory rally bikes)
+    TDY = 0.06                                                              # how far the road book stands above the first draft
     plate('towerbrk', hull(circ(0.43, 1.025, 0.022) + circ(0.63, 1.035, 0.03) + circ(0.60, 1.105, 0.022)), 0.036, X_tdark, 'body', bevel=0.004)
     for sg in (-1, 1):
         cutplate('towerside%d' % sg, hull(circ(0.615, 1.0, 0.03) + circ(0.535, 1.30 + TDY, 0.03) + circ(0.585, 1.32 + TDY, 0.02) + circ(0.66, 1.02, 0.02)),
                  [circ(0.60, 1.08, 0.02, 14), circ(0.585, 1.17, 0.02, 14), circ(0.565, 1.26, 0.018, 14), circ(0.55, 1.33, 0.016, 14)], 0.005, X_tdark, 'body', off=sg * 0.088)
-    MASK = [(y + TDY, xf, w, d) for (y, xf, w, d) in ((0.975, 0.695, 0.06, 0.07), (1.01, 0.718, 0.09, 0.105), (1.07, 0.728, 0.105, 0.12), (1.14, 0.715, 0.105, 0.125), (1.20, 0.685, 0.095, 0.12), (1.235, 0.655, 0.075, 0.10))]
-    def ushape(xf, y, w, d, n=4): return [(xf - d * (1 - math.cos(a)), y, w * math.sin(a)) for a in [math.pi / 2 * k / n for k in range(-n, n + 1)]]
-    panel('mask', tight([ushape(xf, y, w, d) for (y, xf, w, d) in MASK], 0.08), 0.005, G_white, 'body', subsurf=2)
-    panel('mask_back', tight([[(xf - d, y, w * k / 3) for k in range(-3, 4)] for (y, xf, w, d) in MASK], 0.08), 0.004, G_black, 'body', subsurf=1)
-    band([o for o in ASM['body'] if o.name == OBJPRE + 'mask'], 'mask_chin', *off((0.60, 1.035 + TDY), (0.80, 0.985 + TDY), -0.1), 0.1, 0.9, G_black, 'body')
-    # two round lights stacked in the middle of the nose, where it is flattest
-    def mask_xf(y):
-        for (y0, x0, w0, d0), (y1, x1, w1, d1) in zip(MASK, MASK[1:]):
-            if y0 <= y <= y1: return x0 + (x1 - x0) * (y - y0) / (y1 - y0)
-        return MASK[-1][1]
-    for k, y in enumerate((1.028 + TDY, 1.118 + TDY)):
-        P = Vector((mask_xf(y) + 0.004, y)); r = 0.024 if k == 0 else 0.029; z = 0.0
-        def lp(t): return (P.x + t, P.y, z)
-        spin('lampbezel%d' % k, lp(-0.04), lp(0.002), [(0.0, r + 0.005), (1.0, r + 0.005), (1.0, r)], G_black, 'body', seg=24)
-        spin('lampbowl%d' % k, lp(-0.01), lp(-0.001), [(0.0, 0.0), (0.0, r * 0.45), (1.0, r)], C_chrome, 'body', seg=24)
-        spin('lamplens%d' % k, lp(-0.001), lp(0.003), [(0.0, 0.0), (0.0, r), (1.0, r), (1.0, 0.0)], G_lens, 'body', seg=24)
-    SCR = [(y + TDY, xf, w, d, dr) for (y, xf, w, d, dr) in ((1.215, 0.672, 0.10, 0.06, 0.0), (1.30, 0.64, 0.145, 0.085, 0.008), (1.39, 0.605, 0.16, 0.09, 0.02), (1.45, 0.58, 0.15, 0.085, 0.04), (1.49, 0.565, 0.11, 0.06, 0.055))]
-    s75 = math.sin(math.radians(75)); c75 = math.cos(math.radians(75))
-    rows = [[(xf - d * (1 - math.cos(a)), y - dr * (1 - math.cos(a)) / (1 - c75), w * math.sin(a) / s75) for a in [math.radians(75) * k / 3 for k in range(-3, 4)]] for (y, xf, w, d, dr) in SCR]
-    panel('screen', tight(rows, 0.12), 0.004, S_screen, 'body', subsurf=2)
-    for sg in (-1, 1): rod('screenstay%d' % sg, (0.545, 1.30 + TDY, sg * 0.09), (0.568, 1.40 + TDY, sg * 0.128), 0.005, X_tdark, 'body', seg=8)
+    # the tower's spine: a carbon web on the centre line from the bracket up behind the light, and the nav holder's lightened plate on top
+    M_carbon = mat('M_dkcarbon', '24262a')
+    plate('towerspine', hull(circ(0.625, 1.04, 0.03) + circ(0.655, 1.28, 0.025) + circ(0.60, 1.40, 0.025) + circ(0.56, 1.12, 0.03)), 0.034, M_carbon, 'body', bevel=0.006)
+    cutplate('navtop', [(-0.11, -0.055), (0.11, -0.055), (0.12, 0.0), (0.11, 0.055), (-0.11, 0.055), (-0.12, 0.0)],
+             [circ(-0.06, 0.0, 0.025, 6), circ(0.0, 0.0, 0.025, 6), circ(0.06, 0.0, 0.025, 6)], 0.005, X_tdark, 'body', origin=(0.60, 1.47, 0.0), ex=(0, 0, 1), ey=(0.96, 0.28, 0))
+    for sg in (-1, 1): rod('navpost%d' % sg, (0.565, 1.39, sg * 0.088), (0.585, 1.465, sg * 0.1), 0.006, X_tdark, 'body', seg=8)
+    # the light: a narrow, chamfered LED module with two projectors stacked and a daylight bar between them, in a turquoise frame, leaning back
+    # with the screen; it stands on the spine's front edge, inside the screen
+    HLC = Vector((0.69, 1.165)); HEY = Vector((-0.2, 0.98)).normalized(); HN = Vector((HEY.y, -HEY.x))          # centre, up the face, out of the face
+    def hl(v, n, z=0.0): q = HLC + HEY * v + HN * n; return (q.x, q.y, z)
+    OCT = [(-0.034, -0.105), (0.034, -0.105), (0.05, -0.08), (0.05, 0.07), (0.04, 0.105), (-0.04, 0.105), (-0.05, 0.07), (-0.05, -0.08)]
+    plate('headlight_frame', [(u * 1.16, v * 1.1) for (u, v) in OCT], 0.044, G_turq, 'body', origin=hl(0, -0.004), ex=(0, 0, 1), ey=(HEY.x, HEY.y, 0), bevel=0.006)
+    plate('headlight', OCT, 0.05, mat('X_dkhead', '232529'), 'body', origin=hl(0, 0.0), ex=(0, 0, 1), ey=(HEY.x, HEY.y, 0), bevel=0.004)
+    for k, v in enumerate((-0.052, 0.052)):
+        r = 0.025
+        spin('hl_bezel%d' % k, hl(v, 0.018), hl(v, 0.029), [(0.0, r + 0.006), (1.0, r + 0.006), (1.0, r)], G_black, 'body', seg=24)
+        spin('hl_bowl%d' % k, hl(v, 0.016), hl(v, 0.024), [(0.0, 0.0), (0.0, r * 0.4), (1.0, r)], C_chrome, 'body', seg=24)
+        spin('hl_lens%d' % k, hl(v, 0.024), hl(v, 0.029), [(0.0, 0.0), (0.0, r * 0.98), (1.0, r * 0.9), (1.0, 0.0)], G_lens, 'body', seg=24)
+    plate('hl_drl', [(-0.032, -0.0045), (0.032, -0.0045), (0.032, 0.0045), (-0.032, 0.0045)], 0.004, G_lens, 'body', origin=hl(0.0, 0.026), ex=(0, 0, 1), ey=(HEY.x, HEY.y, 0), bevel=0.001)
+    many('hl_bolts', X_steel, 'body', lambda bm: [bm_tube(bm, hl(v, 0.024, u), hl(v, 0.029, u), 0.0035, 6) for (u, v) in ((-0.034, -0.088), (0.034, -0.088), (-0.036, 0.0), (0.036, 0.0), (-0.034, 0.088), (0.034, 0.088))], 30)
+    # the screen: big and clear, from just above the fender up past the road book, wrapped round the tower's front and sides and rounded at the top;
+    # its wings stay ahead of the hand levers' sweep at full lock. Rows: (height, front, half width, how far the sides reach back, droop of the top corners)
+    SCR = [(1.00, 0.765, 0.10, 0.10, 0.0), (1.08, 0.762, 0.14, 0.15, 0.0), (1.20, 0.745, 0.155, 0.16, 0.0), (1.32, 0.715, 0.16, 0.14, 0.0), (1.44, 0.68, 0.16, 0.12, 0.012),
+           (1.54, 0.65, 0.15, 0.10, 0.03), (1.60, 0.63, 0.115, 0.07, 0.05)]
+    rows = [[(xf - d * (1 - math.cos(a)), y - dr * (1 - math.cos(a)), w * math.sin(a)) for a in [math.pi / 2 * k / 4 for k in range(-4, 5)]] for (y, xf, w, d, dr) in SCR]
+    panel('screen', tight(rows, 0.06), 0.004, S_screen, 'body', subsurf=2)
+    for sg in (-1, 1): rod('screenstay%d' % sg, (0.60, 1.33, sg * 0.09), (0.60, 1.33, sg * 0.152), 0.005, X_tdark, 'body', seg=8)
     # road book: a box tilted 30 degrees towards the rider, the paper under its window, the two rollers, the advance knob on the right
     RBK = (0.53, 1.33 + TDY, 0.0); EY = (0.866, 0.5, 0.0); RN = (-0.5, 0.866)
     def rbp(v, n, z=0.0): return (RBK[0] + EY[0] * v + RN[0] * n, RBK[1] + EY[1] * v + RN[1] * n, z)
@@ -675,11 +681,11 @@ if 'body' in STAGES:
     plate('roadbook_paper', [(-0.082, -0.044), (0.082, -0.044), (0.082, 0.044), (-0.082, 0.044)], 0.002, M_paper, 'body', origin=rbp(0, 0.0255), ex=(0, 0, 1), ey=EY, bevel=0.0005)
     for v in (-0.052, 0.052): rod('roadbook_roll%.2f' % v, rbp(v, 0.022, -0.09), rbp(v, 0.022, 0.09), 0.008, X_alu, 'body', seg=10)
     cyl('roadbook_knob', 0.012, 0.016, rbp(-0.03, 0.0, 0.118), M_red if 'controls' in STAGES else G_black, 'body', axis='z', seg=12, bevel=0.002)
+    # trip meter and cap repeater side by side above the road book, inside the screen
     for sg in (-1, 1):
-        q = rbp(-0.01, 0.0, sg * 0.158)
-        plate('trip%d' % sg, [(-0.033, -0.026), (0.033, -0.026), (0.033, 0.026), (-0.033, 0.026)], 0.032, G_black, 'body', origin=q, ex=(0, 0, 1), ey=EY, bevel=0.004)
-        plate('tripglass%d' % sg, [(-0.026, -0.018), (0.026, -0.018), (0.026, 0.018), (-0.026, 0.018)], 0.002, mat('G_dkglass', '2a3b45'), 'body', origin=rbp(-0.01, 0.0165, sg * 0.158), ex=(0, 0, 1), ey=EY, bevel=0.0005)
-        rod('tripstay%d' % sg, rbp(-0.01, -0.02, sg * 0.13), rbp(-0.04, -0.06, sg * 0.092), 0.005, X_tdark, 'body', seg=8)
+        q = rbp(0.098, 0.0, sg * 0.052)
+        plate('trip%d' % sg, [(-0.045, -0.026), (0.045, -0.026), (0.045, 0.026), (-0.045, 0.026)], 0.03, G_black, 'body', origin=q, ex=(0, 0, 1), ey=EY, bevel=0.004)
+        plate('tripglass%d' % sg, [(-0.037, -0.018), (0.037, -0.018), (0.037, 0.018), (-0.037, 0.018)], 0.002, mat('G_dkglass', '2a3b45'), 'body', origin=rbp(0.098, 0.0155, sg * 0.052), ex=(0, 0, 1), ey=EY, bevel=0.0005)
 
     # ---- guards: plastic sleeves over the front of the stanchions (they slide with the fork), hand guards on the bars
     FG = mat('G_dkguard', '1b1c20')
