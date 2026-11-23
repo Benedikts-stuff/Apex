@@ -70,7 +70,7 @@
       wc: 'How high the front may come. 3: barely, 2: a little, 1: a proper wheelie (more sitting back). On the bike: key 3.',
       eb: 'How hard the engine brakes off the throttle. Strong helps backing in, weak keeps the rear calm. On the bike: key 4.' },
     eSet: 'The assist level sets the electronics to its values.' });
-  Object.assign(STR.de, { replay: 'WIEDERHOLUNG', replayHint: [['C', 'Kamera'], ['Esc', 'beenden']] }); Object.assign(STR.en, { replay: 'REPLAY', replayHint: [['C', 'Camera'], ['Esc', 'Stop']] });
+  Object.assign(STR.de, { replay: 'WIEDERHOLUNG', replayHint: [['C', 'Kamera'], ['Esc', 'beenden']], replayHintNet: [['← →', 'Fahrer'], ['C', 'Kamera'], ['Esc', 'beenden']] }); Object.assign(STR.en, { replay: 'REPLAY', replayHint: [['C', 'Camera'], ['Esc', 'Stop']], replayHintNet: [['← →', 'Rider'], ['C', 'Camera'], ['Esc', 'Stop']] });
   Object.assign(STR.de, { board: 'BESTENLISTE', boardNote: 'Die schnellsten Zeiten aller Spieler auf dieser Strecke. Jede Zeit hat der Server aus ihrer Aufzeichnung nachgefahren.', allBikes: 'ALLE BIKES', bikeL: 'BIKE',
     nameL: 'NAME', nameSet: 'NAME FESTLEGEN', nameAsk: 'Dein Name für die Bestenliste', nameHint: '2 bis 16 Zeichen · Enter: OK · Esc: abbrechen', nameErr: 'Das ging nicht. Anderer Name, oder keine Verbindung?',
     raceRec: 'GEGEN #1 FAHREN', raceRecNote: 'Die Bestzeit fährt als Geist mit dir den Pass hoch.', offline: 'Die Bestenliste gibt es nur online, auf der Vercel-Seite des Spiels.', loadingB: 'Lade …', emptyB: 'Noch keine Zeiten. Fahr die erste!',
@@ -413,6 +413,9 @@
           if (me && AX.NetRec.at(me.hist, G.replayT, b) !== 'before') { b.vx = Math.cos(b.yaw) * (b.speed || 0); b.vz = Math.sin(b.yaw) * (b.speed || 0); b.idx = Math.round(b.idx) || 0; }
         }
         if (G.replay.done && !G.replayEnd && (!G.replayNet || G.replayT >= AX.NetRec.end(G.netRec))) G.replayEnd = G.time + 1.6;      // (online: once the last rider is in)
+        // your bike is no longer simulated: what the last physics step left (a shift, a squeal, a sliding rear) must not stand on for the
+        // rest of the replay - it is cleared, and the line comes from your recording, as the others' do
+        if (G.replay.done && G.replayNet) { b._clearFx(); b.mark = 0; b.spin = 0; b.tyreG = 0; marksFrom(b, G.vis[i], i * 2, b.crashed); continue; }
       }
       else {
         const input = ai ? ai.update(H, G.bikes, G.raceTime) : AX.quantInput(inp, QI);
@@ -857,7 +860,7 @@
     const cv = $('minimap'), c = cv.getContext('2d'); c.clearRect(0, 0, 220, 220); c.drawImage(mapBase, 0, 0);
     const dot = (b, r, col) => { const x = b.x * mapT.sc + mapT.ox, y = b.z * mapT.sc + mapT.oz; c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = col; c.fill(); c.lineWidth = 1.5; c.strokeStyle = 'rgba(0,0,0,0.55)'; c.stroke(); };
     // riders online (G.remote, not in G.bikes) where drawRemotes has put them, then the AI riders; each in the colour it was given
-    for (const id in (G.remote || {})) { const r = G.remote[id]; if (r.buf.length && r.vis.root.visible) dot(r.b, 3.8, colOf(r.b)); }
+    for (const id in (G.remote || {})) { const r = G.remote[id]; if ((r.buf.length || r.replay) && r.vis.root.visible) dot(r.b, 3.8, colOf(r.b)); }      // (live, or in the replay)
     for (let i = G.bikes.length - 1; i >= 1; i--) dot(G.bikes[i], 3.8, colOf(G.bikes[i]));
     if (G.bikes[0] && !G.spectate) dot(G.bikes[0], G.watch ? 3.8 : 5.5, colOf(G.bikes[0]));      // you, on top (a spectator has no ride of his own)
     const wr = G.watch && G.remote && G.remote[G.watch];
@@ -1222,8 +1225,10 @@
   }
   /* a rider online leaves his lines on our road too: rear and front, as black as his own game draws them (markR / markF on the wire),
      at the place drawRemotes has put him; on dirt every wheel on the ground presses its rut. Channels of their own (3000 + 2 a rider) */
-  function remoteMarks(r, hide) {
-    const b = r.b, vis = r.vis, k = 3000 + r.slot * 2, t = G.track;
+  function remoteMarks(r, hide) { marksFrom(r.b, r.vis, 3000 + r.slot * 2, hide); }
+  // the lines of a bike drawn from a state (markR / markF as its own game drew them), in channels k and k + 1
+  function marksFrom(b, vis, k, hide) {
+    const t = G.track;
     if (hide || b.crashed || !vis.hx) { G.skid.mark(k, 0, 0, 0, 0); G.skid.mark(k + 1, 0, 0, 0, 0); return; }
     const sc = vis.scale || 1, hx = vis.hx * sc, cx = Math.cos(b.yaw), sz = Math.sin(b.yaw), idx = Math.round(b.idx) || 0;
     const aR = +b.markR > 0 ? Math.min(1, b.markR) : 0, aF = +b.markF > 0 ? Math.min(1, b.markF) : 0;      // (an older browser sends neither: no lines)
@@ -1367,9 +1372,10 @@
     if (G.replayNet) for (const id in G.netRec.riders) {
       const R = G.netRec.riders[id]; if (R.me || !R.hist.length) continue;
       const r = remoteFor(id); r.buf.length = 0; r.replay = R; if (R.bike) remoteBike(r, R.bike); if (R.mapCol) r.b.mapCol = R.mapCol; r.vis.root.visible = false;
+      r.fade = r.fadeT = 1; r.fadeShown = 1; fadeRemote(r.vis, 1); r.tag.style.opacity = '';      // (one faded as the race ended is whole again)
     }
     G.state = 'replay'; show('results', false); show('hud', true); show('lights', false); sound.setDuck(1); G.camInit = false;
-    banner(T.replay, '', 1.6); $('hint').innerHTML = keyList(T.replayHint); $('hint').style.opacity = 1; G.hintT = 4;
+    banner(T.replay, '', 1.6); $('hint').innerHTML = keyList(G.replayNet ? T.replayHintNet : T.replayHint); $('hint').style.opacity = 1; G.hintT = 4;
     if (G.ghostVis) G.ghostVis.root.visible = false;
   }
   function endReplay() { if (G.state !== 'replay') return; for (const id in (G.remote || {})) { const r = G.remote[id]; if (r.replay) { r.replay = null; r.vis.root.visible = false; r.vis.rider.group.visible = false; remoteMarks(r, true); } } G.replayNet = false; G.watch = null; G.replay = null; G.replayEnd = 0; G.player.finished = true; G.ai[0] = new AX.AIRider(G.player, G.track, 0.82, 5); G.ai[0].react = 0; G.player.assist = AX.ASSISTS.easy; showResults(); }      // (the bike rolls on behind the results as after the run)
