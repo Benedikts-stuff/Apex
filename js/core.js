@@ -139,24 +139,6 @@
   };
   AX.BIKE_ORDER.push('supermoto');
 
-  /* The rally bike (tools/blender_rally.py): a 450 enduro single under a factory rally kit - navigation tower, big tank, tall seat, skid plate -
-     on 21/18-inch wheels with knobbly tyres and 300 mm of travel. Built for the Dakar map. Its dash is the roadbook display on the tower. */
-  AX.BIKES.rally = {
-    id: 'rally', name: 'RALLY 450', cls: 'Rally', engineLabel: '450 cm³ · 1 Zyl.',
-    blurb: { de: 'Hoch, leicht und unverwüstlich. Auf Stollenreifen wenig Grip auf Asphalt, dafür fliegt sie über jede Kante.', en: 'Tall, light and unbreakable. Little grip on tarmac from the knobbly tyres, but it flies over every edge.' },
-    mass: 215, power: 46, redline: 10500, idle: 1800,
-    gears: [19.0, 24.2, 29.2, 34.6, 41.2, 48.9],
-    gearbox: { ratios: [29 / 14, 26 / 16, 23 / 17, 24 / 21, 24 / 25, 21 / 26], top: 48.9, primary: 72 / 31, chain: 52 / 13, from: 'KTM 450 EXC, Bedienungsanleitung' },
-    gearTq: [1.15],
-    torqueShape: [[0, 0.72], [0.2, 0.9], [0.4, 1.0], [0.55, 1.0], [0.7, 0.95], [0.82, 0.88], [0.92, 0.8], [1.0, 0.7]],
-    wheelbase: 1.496, cgB: 0.62, cgH: 0.68, mu: 1.36, maxLean: 50, leanRate: 10.0, brake: 12.0, dragTop: 46,
-    susp: { sag: [0.07, 0.08], travel: [0.30, 0.30], hz: [1.45, 1.5], zeta: [0.5, 0.5] },      // 300 mm of travel: soft and long, it sits deep and dives far
-    stats: { speed: 0.42, accel: 0.6, torque: 0.85, agility: 0.8, lean: 0.6, brake: 0.78 },
-    engine: (AX.ENGINES && AX.ENGINES.single450) || { cyl: 1, fire: [0], rough: 0.14, pipe: 0.004, bright: 1, body: 1 },
-    style: { fairing: 'naked', model: 'rally', tail: 'slim', exhaust: 'side', bars: 'wide', winglets: false, scale: 1.0 }
-  };
-  AX.BIKE_ORDER.push('rally');
-
   /* the speed at the redline in each gear, from the real gearbox (see `gears` above) */
   for (const id in AX.BIKES) {
     const b = AX.BIKES[id], gb = b.gearbox; if (!gb) continue;
