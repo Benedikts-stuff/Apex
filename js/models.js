@@ -753,7 +753,7 @@
     if (!_tsTex) {
       const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d');
       const blob = (rx, ry, a0, a1) => { const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, 'rgba(0,0,0,' + a0 + ')'); gr.addColorStop(0.5, 'rgba(0,0,0,' + a1 + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.setTransform(rx, 0, 0, ry, 64, 32); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, 6.2832); g.fill(); };
-      blob(60, 27, 0.72, 0.42); blob(31, 14, 0.9, 0.6);      // a soft halo round the patch, and a dark core right under it
+      blob(26, 13, 0.7, 0.4); blob(15, 9, 0.95, 0.7);      // a narrow hem: ~5 cm out beside the tyre, ~20 cm before and behind the patch, darkest right under it
       _tsTex = new THREE.CanvasTexture(c);
     }
     return shadeMat(_tsTex);
