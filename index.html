@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>APEX — Schwarzhornpass</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23f3efe6'/><path d='M12 48 L32 14 L52 48 h-9 L32 29 L21 48z' fill='%231d1f22'/></svg>">
-<link rel="stylesheet" href="style.css?v=151">
+<link rel="stylesheet" href="style.css?v=152">
 </head>
 <body>
 <canvas id="scene"></canvas>
@@ -70,8 +70,9 @@
 <div id="pause" class="screen overlay hidden">
   <div class="ov">
     <div class="ov-kicker" id="pauseSub"></div>
-    <h2 data-i18n="paused">PAUSE</h2>
+    <h2 id="pauseH" data-i18n="paused">PAUSE</h2>
     <div class="m-list" id="pList"></div>
+    <div class="m-note" id="pNote"></div>
   </div>
 </div>
 <div id="results" class="screen overlay hidden">
@@ -86,30 +87,30 @@
 </div>
 <div id="loading" class="hidden"><div><b>APEX</b><span id="loadText">…</span></div></div>
 
-<script src="three.min.js?v=151"></script>
-<script src="js/core.js?v=151"></script>
-<script src="js/track.js?v=151"></script>
-<script src="js/input.js?v=151"></script>
-<script src="js/race.js?v=151"></script>
-<script src="js/physics.js?v=151"></script>
-<script src="js/replay.js?v=151"></script>
-<script src="js/online.js?v=151"></script>
-<script src="js/net.js?v=151"></script>
-<script src="js/profiles.js?v=151"></script>
-<script src="js/ai.js?v=151"></script>
-<script src="js/vendor/meshopt_decoder.js?v=151"></script>
-<script src="js/assets.js?v=151"></script>
-<script src="assets/pack_nature.js?v=151"></script>
-<script src="assets/pack_kenney.js?v=151"></script>
-<script src="assets/pack_kaykit.js?v=151"></script>
-<script src="assets/pack_rider.js?v=151"></script>
-<script src="js/models.js?v=151"></script>
-<script src="js/world.js?v=151"></script>
-<script src="js/pass.js?v=151"></script>
-<script src="js/passstyle.js?v=151"></script>
-<script src="js/photo.js?v=151"></script>
-<script src="js/fx.js?v=151"></script>
-<script src="js/audio.js?v=151"></script>
-<script src="js/game.js?v=151"></script>
+<script src="three.min.js?v=152"></script>
+<script src="js/core.js?v=152"></script>
+<script src="js/track.js?v=152"></script>
+<script src="js/input.js?v=152"></script>
+<script src="js/race.js?v=152"></script>
+<script src="js/physics.js?v=152"></script>
+<script src="js/replay.js?v=152"></script>
+<script src="js/online.js?v=152"></script>
+<script src="js/net.js?v=152"></script>
+<script src="js/profiles.js?v=152"></script>
+<script src="js/ai.js?v=152"></script>
+<script src="js/vendor/meshopt_decoder.js?v=152"></script>
+<script src="js/assets.js?v=152"></script>
+<script src="assets/pack_nature.js?v=152"></script>
+<script src="assets/pack_kenney.js?v=152"></script>
+<script src="assets/pack_kaykit.js?v=152"></script>
+<script src="assets/pack_rider.js?v=152"></script>
+<script src="js/models.js?v=152"></script>
+<script src="js/world.js?v=152"></script>
+<script src="js/pass.js?v=152"></script>
+<script src="js/passstyle.js?v=152"></script>
+<script src="js/photo.js?v=152"></script>
+<script src="js/fx.js?v=152"></script>
+<script src="js/audio.js?v=152"></script>
+<script src="js/game.js?v=152"></script>
 </body>
 </html>

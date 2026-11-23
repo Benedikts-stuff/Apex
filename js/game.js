@@ -17,7 +17,7 @@
       keys: '<kbd>A</kbd><kbd>D</kbd> Lenken · <kbd>W</kbd> Gas · <kbd>S</kbd> Vorderradbremse · <kbd>Leertaste</kbd> Hinterradbremse<br><kbd>←</kbd><kbd>→</kbd> Körper zur Kurveninnenseite (mehr Grip, mehr Schräglage) · <kbd>↑</kbd> Gewicht nach vorn (besser beschleunigen, weniger Wheelie, Windschatten) · <kbd>↓</kbd> Gewicht nach hinten / aufrichten (besser bremsen, kein Stoppie, Wheelie mit Gas)<br>Leicht bremsen in Schräglage (Trail-Braking) lenkt schärfer ein · Hinterradbremse oder Gewicht nach vorn beim Bremsen stellt das Heck quer<br><kbd>Shift</kbd> halten: sanft Gas geben und bremsen · ohne Körper-Taste hängt sich der Fahrer selbst in die Kurve<br><kbd>C</kbd> Kamera · <kbd>R</kbd> Zurücksetzen · <kbd>Esc</kbd> Pause · <kbd>M</kbd> Ton<br>Gamepad: linker Stick lenken · rechter Stick Körper · RT Gas · LT Vorderradbremse · LB Hinterradbremse',
       cam_chase: 'VERFOLGER', cam_pov: 'FAHRERSICHT', cam_chest: 'BRUSTKAMERA', cam_tv: 'TOP-DOWN', cam_follow: 'MITDREHEND', toSummit: 'BIS ZUM GIPFEL', alt: 'HÖHE', hillclimb: 'Bergrennen', summit: 'GIPFEL',
       hint: [['W', 'GAS'], ['S', 'BREMSE'], ['Leertaste', 'HINTERRAD'], ['A D', 'LENKEN'], ['← → ↑ ↓', 'KÖRPER'], ['C', 'KAMERA']],
-      settings: 'EINSTELLUNGEN', lookL: 'GRAFIKSTIL', lookOn: 'ABENDSTIMMUNG', lookOff: 'KLASSISCH', lookNoteOn: 'Der neue Look: tiefe Abendsonne, Dunst, echtes Gras, Lärchen und Tannen. Braucht eine starke Grafikkarte.', lookNoteOff: 'Der bisherige Look mit Zuschauern und Deko.', skyL: 'HIMMEL', sky0: 'VIOLETT', sky1: 'BLAU', skyNote0: 'Tiefe Abenddämmerung: violetter Himmel, goldenes Licht, warmer Dunst. Wirkt am Schwarzhornpass im Abendstil.', skyNote1: 'Später Nachmittag: klares Blau, helles Licht, zarter Dunst. Wirkt am Schwarzhornpass im Abendstil.', controls: 'STEUERUNG', back: 'ZURÜCK', mainHead: 'HAUPTMENÜ', subTT: 'Allein gegen die Uhr', subRace: 'Gegen die KI zum Gipfel',
+      settings: 'EINSTELLUNGEN', setNext: 'Gilt ab dem nächsten Start (Neustart oder nächstes Rennen). Die Auflösung ändert sich sofort.', setNextS: 'Gilt ab dem nächsten Start (Neustart oder nächstes Rennen).', lookL: 'GRAFIKSTIL', lookOn: 'ABENDSTIMMUNG', lookOff: 'KLASSISCH', lookNoteOn: 'Der neue Look: tiefe Abendsonne, Dunst, echtes Gras, Lärchen und Tannen. Braucht eine starke Grafikkarte.', lookNoteOff: 'Der bisherige Look mit Zuschauern und Deko.', skyL: 'HIMMEL', sky0: 'VIOLETT', sky1: 'BLAU', skyNote0: 'Tiefe Abenddämmerung: violetter Himmel, goldenes Licht, warmer Dunst. Wirkt am Schwarzhornpass im Abendstil.', skyNote1: 'Später Nachmittag: klares Blau, helles Licht, zarter Dunst. Wirkt am Schwarzhornpass im Abendstil.', controls: 'STEUERUNG', back: 'ZURÜCK', mainHead: 'HAUPTMENÜ', subTT: 'Allein gegen die Uhr', subRace: 'Gegen die KI zum Gipfel',
       noteTT: 'Du gegen die Uhr, vom Dorf bis auf den Pass. Deine Bestfahrt fährt als Ghost mit, Zwischenzeiten zeigen dir, wo du Zeit gewinnst oder verlierst.',
       noteRace: 'Massenstart auf der Passstraße gegen KI-Fahrer. Wer zuerst oben ist, gewinnt.', noteSettings: 'Grafik, Lenkhilfe, Lautstärke und Sprache.', noteControls: 'Alle Tasten und ein paar Fahrtipps.',
       nav: [['↑ ↓', 'WÄHLEN'], ['← →', 'ÄNDERN'], ['Enter', 'OK'], ['Esc', 'ZURÜCK']], noteStart: 'Los geht’s.',
@@ -39,7 +39,7 @@
       keys: '<kbd>A</kbd><kbd>D</kbd> steer · <kbd>W</kbd> throttle · <kbd>S</kbd> front brake · <kbd>Space</kbd> rear brake<br><kbd>←</kbd><kbd>→</kbd> hang off to the inside (more grip, more lean) · <kbd>↑</kbd> weight forward (better drive, fewer wheelies, tucks in) · <kbd>↓</kbd> weight back / sit up (better braking, no stoppie, wheelie with throttle)<br>Light braking while leaned (trail braking) turns in sharper · rear brake or weight forward under braking backs the rear in<br>Hold <kbd>Shift</kbd> for gentle throttle and brakes · with no body key held the rider hangs off into the corner by himself<br><kbd>C</kbd> camera · <kbd>R</kbd> reset · <kbd>Esc</kbd> pause · <kbd>M</kbd> mute<br>Gamepad: left stick steer · right stick body · RT throttle · LT front brake · LB rear brake',
       cam_chase: 'CHASE', cam_pov: 'HELMET CAM', cam_chest: 'CHEST CAM', cam_tv: 'TOP-DOWN', cam_follow: 'ROTATING', toSummit: 'TO SUMMIT', alt: 'ALTITUDE', hillclimb: 'Hill climb', summit: 'SUMMIT',
       hint: [['W', 'THROTTLE'], ['S', 'BRAKE'], ['Space', 'REAR'], ['A D', 'STEER'], ['← → ↑ ↓', 'BODY'], ['C', 'CAMERA']],
-      settings: 'SETTINGS', lookL: 'ART STYLE', lookOn: 'GOLDEN HOUR', lookOff: 'CLASSIC', lookNoteOn: 'The new look: low evening sun, haze, real grass, larches and firs. Needs a strong graphics card.', lookNoteOff: 'The previous look with spectators and dressing.', skyL: 'SKY', sky0: 'VIOLET', sky1: 'BLUE', skyNote0: 'Deep dusk: violet sky, golden light, warm haze. Applies to the Schwarzhornpass in the golden-hour style.', skyNote1: 'Late afternoon: clear blue, bright light, a thin haze. Applies to the Schwarzhornpass in the golden-hour style.', controls: 'CONTROLS', back: 'BACK', mainHead: 'MAIN MENU', subTT: 'Alone against the clock', subRace: 'Race the AI to the summit',
+      settings: 'SETTINGS', setNext: 'Takes effect from the next start (restart or next race). The resolution changes at once.', setNextS: 'Takes effect from the next start (restart or next race).', lookL: 'ART STYLE', lookOn: 'GOLDEN HOUR', lookOff: 'CLASSIC', lookNoteOn: 'The new look: low evening sun, haze, real grass, larches and firs. Needs a strong graphics card.', lookNoteOff: 'The previous look with spectators and dressing.', skyL: 'SKY', sky0: 'VIOLET', sky1: 'BLUE', skyNote0: 'Deep dusk: violet sky, golden light, warm haze. Applies to the Schwarzhornpass in the golden-hour style.', skyNote1: 'Late afternoon: clear blue, bright light, a thin haze. Applies to the Schwarzhornpass in the golden-hour style.', controls: 'CONTROLS', back: 'BACK', mainHead: 'MAIN MENU', subTT: 'Alone against the clock', subRace: 'Race the AI to the summit',
       noteTT: 'You against the clock, from the village to the top of the pass. Your best run rides along as a ghost, split times show where you gain or lose.',
       noteRace: 'Mass start on the pass road against AI riders. First to the top wins.', noteSettings: 'Graphics, steer assist, volume and language.', noteControls: 'Every key and a few riding tips.',
       nav: [['↑ ↓', 'SELECT'], ['← →', 'CHANGE'], ['Enter', 'OK'], ['Esc', 'BACK']], noteStart: 'Let’s go.',
@@ -1159,8 +1159,19 @@
   function togglePause() {
     if (G.state === 'race' || G.state === 'countdown') {
       G.prevState = G.state; G.state = 'paused'; show('pause', true); sound.setDuck(0.15); $('pauseSub').textContent = kicker();
-      LISTS.p.items = G.net ? [{ label: T.resume, run: togglePause }, { label: T.toLobby, run: backToLobby }] : [{ label: T.resume, run: togglePause }, { label: T.restart, run: restart }, { label: T.toMenu, run: toMenu }]; LISTS.p.sel = 0; renderList(LISTS.p);
-    } else if (G.state === 'paused') { G.state = G.prevState; show('pause', false); sound.setDuck(1); last = performance.now(); }
+      pauseMain(0);
+    } else if (G.state === 'paused') { G.pauseScr = null; G.state = G.prevState; show('pause', false); sound.setDuck(1); last = performance.now(); }
+  }
+  // the pause: resume, the settings (as in the menu), restart / back to the menu
+  function pauseMain(sel) {
+    G.pauseScr = null; $('pauseH').textContent = T.paused; $('pNote').textContent = '';
+    LISTS.p.items = [{ label: T.resume, run: togglePause }, { label: T.settings, run: () => pauseSettings(0) }].concat(G.net ? [{ label: T.toLobby, run: backToLobby }] : [{ label: T.restart, run: restart }, { label: T.toMenu, run: toMenu }]);
+    LISTS.p.sel = sel || 0; renderList(LISTS.p);
+  }
+  function pauseSettings(sel) {
+    G.pauseScr = 'settings'; $('pauseH').textContent = T.settings; $('pauseSub').textContent = kicker();
+    LISTS.p.items = settingsRows(true).concat([{ label: T.back, cls: 'small', run: () => pauseMain(1) }]);
+    LISTS.p.sel = clamp(sel || 0, 0, LISTS.p.items.length - 1); renderList(LISTS.p);
   }
   function toMenu(scr) {
     tapeSave(false); G.boardGhost = null; G.net = null; clearRemotes();
@@ -1218,7 +1229,7 @@
 
   /* ------------------------------------------------------------------ menu UI: screens are short lists, driven by keys or mouse */
   const MS = { scr: 'main', row: 4, corner: 0, chip: 0 };      // the main screen: rows 0 track, 1 bike, 2 setup chips, 3 mode, 4 START, 5 the corner (settings, controls, name)
-  const LISTS = { m: { el: 'mList', items: [], sel: 0 }, p: { el: 'pList', items: [], sel: 0 }, r: { el: 'rList', items: [], sel: 0 } };
+  const LISTS = { m: { el: 'mList', note: 'mNote', items: [], sel: 0 }, p: { el: 'pList', note: 'pNote', items: [], sel: 0 }, r: { el: 'rList', items: [], sel: 0 } };
   const keyList = (arr) => arr.map(([k, l]) => '<span>' + k.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('') + ' ' + l + '</span>').join('');
   function activeList() { return G.state === 'menu' ? LISTS.m : G.state === 'paused' ? LISTS.p : LISTS.r; }
   function curOpt(it) { return it.opts.find((o) => String(o[0]) === String(S[it.k])) || it.opts[0]; }
@@ -1233,13 +1244,14 @@
       b.onclick = (e) => { sound.init(); L.sel = i; const d = e.target.dataset && e.target.dataset.d; if (it.opts) changeOpt(it, d ? +d : 1); else activate(it); };
       el.appendChild(b);
     });
-    if (L === LISTS.m) updateNote();
+    if (L.note) updateNote(L);
   }
-  function markSel(L) { Array.from($(L.el).children).forEach((c, i) => c.classList.toggle('sel', i === L.sel)); if (L === LISTS.m) updateNote(); }
-  function updateNote() { const it = LISTS.m.items[LISTS.m.sel]; const n = it && it.note; $('mNote').textContent = typeof n === 'function' ? n() : (n || ''); }
+  function markSel(L) { Array.from($(L.el).children).forEach((c, i) => c.classList.toggle('sel', i === L.sel)); if (L.note) updateNote(L); }
+  function updateNote(L) { L = L || LISTS.m; const it = L.items[L.sel]; const n = it && it.note; $(L.note).textContent = typeof n === 'function' ? n() : (n || ''); }
   function changeOpt(it, d) {
     const i = it.opts.indexOf(curOpt(it)), o = it.opts[(i + d + it.opts.length) % it.opts.length];
-    S[it.k] = o[0]; save(); sound.click(); if (it.after) it.after(); renderMenu();
+    S[it.k] = o[0]; save(); sound.click(); if (it.after) it.after();
+    if (G.state === 'paused') { if (G.pauseScr === 'settings') pauseSettings(LISTS.p.sel); } else renderMenu();
   }
   function activate(it) { sound.click(); it.run(); }
   function navKey(code) {
@@ -1257,7 +1269,7 @@
         if (MS.scr === 'main') return false;
         sound.click(); goBack(); return true;
       }
-      if (G.state === 'paused') { togglePause(); return true; }
+      if (G.state === 'paused') { if (G.pauseScr === 'settings') { sound.click(); pauseMain(1); } else togglePause(); return true; }
       if (G.state === 'results') { if (G.net) backToLobby(); else toMenu(); return true; }
     }
     return false;
@@ -1534,16 +1546,29 @@
       [{ k: 'opp', label: T.opponents, opts: [[3, '3'], [5, '5'], [7, '7'], [9, '9']] }, { k: 'diff', label: T.difficulty, opts: [[0, T.d0], [1, T.d1], [2, T.d2], [3, T.d3]] }, startIt]);
     if (scr === 'friends') return [{ id: 'join', label: T.joinL, run: () => askCode((c) => needName(() => joinLobby(c))) }, startIt];
     if (scr === 'bike') return bikeSet().concat([{ label: T.done, cls: 'act-go', run: () => goScr(MS.bikeFrom || 'main') }]);      // (from the lobby)
-    if (scr === 'settings') return [
+    if (scr === 'settings') return settingsRows(false).concat([{ label: T.back, cls: 'small', run: () => goScr('main') }]);
+    return [{ label: T.back, cls: 'small', run: () => goScr('main') }];
+  }
+  /* the settings, in the menu and in the pause (inGame): there what rebuilds the world (quality, style, sky) waits for the next start -
+     a race is not torn down under you - and the rest (volume, language, steering assist, recording) takes effect at once */
+  function settingsRows(inGame) {
+    const rows = [
       { k: 'quality', label: T.quality, opts: [['low', T.q0], ['medium', T.q1], ['high', T.q2]], note: () => T.qNote[S.quality], after: () => loading(true, () => { resize(); menuPreview(); loading(false); }) },
       { k: 'look', label: T.lookL, opts: [['on', T.lookOn], ['off', T.lookOff]], note: () => (S.look === 'on' ? T.lookNoteOn : T.lookNoteOff), after: () => loading(true, () => { menuPreview(); loading(false); }) },
       { k: 'sky', label: T.skyL, opts: [['violet', T.sky0], ['blue', T.sky1]], note: () => (S.sky === 'blue' ? T.skyNote1 : T.skyNote0), after: () => loading(true, () => { menuPreview(); loading(false); }) },
       { k: 'kbAssist', label: T.kbAssist, opts: [['on', T.on], ['off', T.off]], note: () => (S.kbAssist === 'on' ? T.noteKbA : T.noteKbOff) },
       { k: 'rec', label: S.lang === 'de' ? 'AUFZEICHNUNG' : 'RECORD RUNS', opts: [['off', T.off], ['on', T.on]], note: () => (S.lang === 'de' ? 'Speichert jeden Lauf als Datei (Eingaben und Fahrwerte). Die Dateien gehören in den Ordner aufnahmen/.' : 'Saves every run as a file (inputs and ride data). Put the files into the aufnahmen/ folder.') },
       { k: 'vol', label: T.volume, opts: Array.from({ length: 11 }, (_, i) => [i / 10, i * 10 + ' %']), note: T.volNote, after: () => { sound.init(); sound.setVolume(S.vol); } },
-      { k: 'lang', label: S.lang === 'de' ? 'SPRACHE' : 'LANGUAGE', opts: [['de', 'DEUTSCH'], ['en', 'ENGLISH']], note: T.langNote },
-      { label: T.back, cls: 'small', run: () => goScr('main') }];
-    return [{ label: T.back, cls: 'small', run: () => goScr('main') }];
+      { k: 'lang', label: S.lang === 'de' ? 'SPRACHE' : 'LANGUAGE', opts: [['de', 'DEUTSCH'], ['en', 'ENGLISH']], note: T.langNote }
+    ];
+    if (!inGame) return rows;
+    return rows.map((it) => {
+      if (it.k === 'quality') return Object.assign({}, it, { note: () => T.setNext, after: () => resize() });
+      if (it.k === 'look' || it.k === 'sky') return Object.assign({}, it, { note: () => T.setNextS, after: null });
+      if (it.k === 'rec') return Object.assign({}, it, { after: () => { if (G.tape) G.tape.keep = S.rec === 'on'; } });
+      if (it.k === 'lang') return Object.assign({}, it, { after: () => applyLang() });
+      return it;
+    });
   }
   function applyLang() {
     T = STR[S.lang] || STR.de; document.documentElement.lang = S.lang;
