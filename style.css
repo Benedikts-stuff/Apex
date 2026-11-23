@@ -481,3 +481,73 @@ table.bigboard.lobby-t th.c4 { text-align: right; }
 #rList .m-item:not(.big)::before { display: none; }
 #rList .m-item:not(.big).sel, #rList .m-item:not(.big):hover { color: var(--paper); border-color: var(--accent); }
 #rList .m-item.big { display: flex; align-items: center; justify-content: center; }
+/* the carousels as a swipeable strip: three cards in view, the next ones peek in at the faded edges */
+.mm-tracks, .mm-bikes { --cw: clamp(230px, 19vw, 290px); --peek: clamp(40px, 4vw, 90px); }
+.mm-view { position: relative; width: calc(3 * var(--cw) + 2 * 18px + 2 * var(--peek)); padding: 3px 0; overflow: hidden; display: flex; justify-content: center;
+  touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--peek), #000 calc(100% - var(--peek)), transparent);
+          mask-image: linear-gradient(to right, transparent, #000 var(--peek), #000 calc(100% - var(--peek)), transparent); }
+.mm-view:active { cursor: grabbing; }
+.mm-view .mm-strip { flex: 0 0 auto; }
+.mm-card.track-card, .mm-card.bike-card { width: var(--cw); transition: border-color 0.15s; }
+.mm-card[data-off="-2"], .mm-card[data-off="2"] { opacity: 0.25; }
+.mm-card img { -webkit-user-drag: none; pointer-events: none; }
+/* the setup cards grow with the screen's height (an ultrawide is tall enough for bigger cards, and wide enough anyway) */
+.mm-setup { max-width: min(94vw, max(1200px, 138vh)); }
+.mm-setup .scard { padding: clamp(6px, 0.75vh, 11px) clamp(10px, 1.05vh, 16px) clamp(7px, 0.85vh, 12px); }
+.mm-setup .scard .lab { font-size: clamp(9px, 1.15vh, 14px); }
+.mm-setup .scard .segs { margin-top: clamp(4px, 0.5vh, 7px); gap: clamp(3px, 0.35vh, 5px); }
+.mm-setup .scard .seg { font-size: clamp(10px, 1.45vh, 17px); padding: 0.2em 0.6em; }
+.mm-tracks, .mm-bikes { --cw: clamp(230px, min(19vw, 30vh), 340px); }
+.mm-modes span { font-size: clamp(14px, 1.9vh, 22px); }
+.mm-setup .scard, .mm-setup .scard:last-child { flex: 1 1 auto; }
+/* each setting card as wide as its options on one line; the camera card takes the rest and wraps if it must */
+.mm-setup { display: grid; grid-template-columns: repeat(5, minmax(max-content, 1fr)) minmax(min-content, 1.8fr); width: min(94vw, 175vh); max-width: none; }
+.mm-setup .scard .lab { white-space: nowrap; overflow: visible; text-overflow: clip; }
+/* ===== room to breathe: every block gets its own space, gaps grow with the screen ===== */
+.m-main { gap: clamp(14px, 2.4vh, 34px); padding-top: clamp(16px, 3.4vh, 48px); }
+.mm-tracks .mm-strip, .mm-bikes .mm-strip { gap: clamp(18px, 1.6vw, 30px); }
+.mm-tracks, .mm-bikes { --gap: clamp(18px, 1.6vw, 30px); }
+.mm-view { width: calc(3 * var(--cw) + 2 * var(--gap) + 2 * var(--peek)); }
+.mm-card.track-card, .mm-card.bike-card { padding: clamp(14px, 2vh, 24px) clamp(16px, 1.4vw, 24px); }
+.mm-setup { gap: clamp(10px, 1vw, 18px); }
+.mm-setup .scard { padding: clamp(9px, 1.15vh, 15px) clamp(12px, 1.3vh, 20px); }
+.mm-setup .scard .segs { margin-top: clamp(7px, 0.9vh, 11px); gap: clamp(4px, 0.45vh, 7px); }
+.mm-setup .scard .seg { padding: 0.28em 0.7em; }
+.mm-modes { gap: clamp(14px, 1.6vw, 30px); }
+.pg-row { gap: clamp(14px, 1.4vw, 24px); }
+.pg-row .scard { padding: clamp(14px, 1.9vh, 22px) clamp(16px, 1.5vw, 24px); }
+.pg-row .scard .segs { margin-top: 12px; gap: 6px; }
+.pg-wrap { gap: clamp(18px, 3vh, 40px); }
+/* settings and controls: a calm panel in the middle; the back arrow carries the title, so no brand and no heading */
+#menu.sub-mode .brand, #menu.sub-mode .m-head { display: none; }
+#menu.sub-mode .m-col { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, 88vw); padding: clamp(22px, 4vh, 44px) clamp(26px, 3vw, 48px);
+  border-radius: 8px; background: rgba(20, 21, 24, 0.55); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(243, 239, 230, 0.08); }
+#menu.sub-mode .m-item.opt { padding-top: clamp(12px, 1.7vh, 18px); padding-bottom: clamp(12px, 1.7vh, 18px); }
+#menu.sub-mode .m-note { margin-top: clamp(16px, 2.4vh, 28px); min-height: 3em; }
+#menu.sub-mode .m-keys { position: fixed; left: 0; right: 0; bottom: 4vh; justify-content: center; margin: 0; }
+#menu[data-scr="controls"] .m-col { display: none; }
+#menu[data-scr="controls"] .controls { left: 50%; top: 50%; right: auto; bottom: auto; transform: translate(-50%, -50%); width: min(980px, 88vw); padding: clamp(26px, 4vh, 48px) clamp(30px, 3.4vw, 56px); border-radius: 8px; border: 1px solid rgba(243, 239, 230, 0.08); }
+.controls .grp { margin-bottom: clamp(22px, 3.2vh, 36px); }
+.controls h4 { margin-bottom: clamp(12px, 1.6vh, 18px); }
+.controls .rows { gap: clamp(10px, 1.5vh, 16px) clamp(32px, 4vw, 64px); }
+.controls .r { gap: 16px; font-size: clamp(14px, 1.6vh, 17px); line-height: 1.45; }
+.controls .r .ks { min-width: 120px; }
+/* ---- second pass: breathing room ---- */
+:root { --ui: 1; }
+.mm-setup { grid-template-columns: repeat(6, auto); }
+#menu.sub-mode .m-col { left: 0; right: 0; top: 0; bottom: 0; margin: auto; height: fit-content; transform: none; zoom: var(--ui); }
+#menu.sub-mode .m-keys { position: fixed; bottom: 3.4vh; }
+#menu[data-scr="controls"] .controls { zoom: var(--ui); left: 0; right: 0; top: 0; bottom: 0; margin: auto; height: fit-content; transform: none; }
+#pause .ov, #results .ov { zoom: var(--ui); }
+#results .ov { padding-top: 2vh; }
+#results .medals { margin: 2.6vh 0; }
+#results table { margin-bottom: 3vh; }
+#rList.horiz { gap: 22px; }
+.m-back { zoom: var(--ui); }
+.pg-row .scard .lab { font-size: clamp(10px, 1.2vh, 14px); }
+.pg-row .scard .seg { font-size: clamp(11px, 1.5vh, 17px); padding: 0.3em 0.75em; }
+.pg-row .pbtn { font-size: clamp(12px, 1.5vh, 17px); padding: 1.1em 2em; }
+.pg-board { zoom: var(--ui); }
+#menu.sub-mode .m-keys { position: static; justify-content: center; margin-top: clamp(18px, 3vh, 30px); padding-top: clamp(14px, 2.2vh, 22px); border-top: 1px solid rgba(243, 239, 230, 0.08); }
+.pg-row .scard { min-width: clamp(200px, 24vh, 320px); }

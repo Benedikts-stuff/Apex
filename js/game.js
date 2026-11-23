@@ -161,6 +161,9 @@
     post.aoOn = S.quality === 'high' && !AX.LOOK; post.aoFar = 140;
     post.enabled = true; post.setSize(Math.round(w * pr), Math.round(h * pr), S.quality === 'low' || pr >= 1.75 ? 2 : 4);
   }
+  // the menus' panels grow with a tall screen (an ultrawide or a 1440p screen), so their text never looks lost in the middle
+  const uiScale = () => document.documentElement.style.setProperty('--ui', Math.min(1.5, Math.max(1, innerHeight / 800)).toFixed(3));
+  uiScale(); window.addEventListener('resize', uiScale);
   window.addEventListener('resize', resize);
 
   /* ------------------------------------------------------------------ input */
@@ -1268,7 +1271,6 @@
     return it;
   }
   // the list turned so that the chosen one sits in the middle
-  function around(list, cur) { const n = list.length % 2 ? list.length : list.length - 1, i = Math.max(0, list.indexOf(cur)), h = (n - 1) / 2; return Array.from({ length: n }, (_, k) => list[(i - h + k + 2 * list.length) % list.length]); }      // an odd count, so the chosen one is the middle
   function trackCardMain(id) {
     const d = AX.TRACKS[id], tr = thumbTrack(id), len = tr.open ? (tr.finishS - (tr.startS || 0)) : tr.length;
     const span = tr.open ? '+' + Math.round(tr.py[tr.finishIdx] - tr.py[tr.startIdx]) + ' m' : tr.py ? Math.round(Math.max(...tr.py) - Math.min(...tr.py)) + ' m' : '';
@@ -1382,28 +1384,62 @@
     const el = $('mMain'), row = MS.row, cn = cornerItems();
     if (!modesOn().includes(S.pick)) S.pick = 'tt';
     MS.corner = clamp(MS.corner, 0, cn.length - 1);
-    const card = (cls, key, id, html, on) => '<div class="mm-card ' + cls + (on ? ' on' : '') + '" data-' + key + '="' + id + '">' + html + '</div>';
+    const prev = flipFrom(el);
     el.innerHTML =
-      '<div class="mm-row mm-tracks' + (row === 0 ? ' focus' : '') + '">' + CHEV[0] + '<div class="mm-strip">' + around(MENU_TRACKS, S.track).map((id) => card('track-card', 'track', id, trackCardMain(id), id === S.track)).join('') + '</div>' + CHEV[1] + '</div>' +
-      '<div class="mm-row mm-bikes' + (row === 1 ? ' focus' : '') + '">' + CHEV[0] + '<div class="mm-strip">' + around(AX.BIKE_ORDER, S.bike).map((id) => card('bike-card', 'bike', id, bikeCardMain(id), id === S.bike)).join('') + '</div>' + CHEV[1] + '</div>' +
+      '<div class="mm-row mm-tracks' + (row === 0 ? ' focus' : '') + '">' + CHEV[0] + '<div class="mm-view"><div class="mm-strip">' + strip(MENU_TRACKS, S.track, 'track', 'track-card', trackCardMain) + '</div></div>' + CHEV[1] + '</div>' +
+      '<div class="mm-row mm-bikes' + (row === 1 ? ' focus' : '') + '">' + CHEV[0] + '<div class="mm-view"><div class="mm-strip">' + strip(AX.BIKE_ORDER, S.bike, 'bike', 'bike-card', bikeCardMain) + '</div></div>' + CHEV[1] + '</div>' +
       '<div class="mm-row mm-setup' + (row === 2 ? ' focus' : '') + '">' + optCards(SETUP(), 'setup', row === 2, MS.chip || 0) + '</div>' +
       '<div class="mm-row mm-modes' + (row === 3 ? ' focus' : '') + '">' + modesOn().map((m) => '<span data-pick="' + m + '" class="' + (m === S.pick ? 'on' : '') + '">' + modeLabel(m) + '</span>').join('') + '</div>' +
       '<div class="act-start' + (row === 4 ? ' focus' : '') + '" data-start="1">' + T.start + '</div>' +
       '<div class="mm-corner' + (row === 5 ? ' focus' : '') + '">' + cn.map((c, i) => '<span data-corner="' + i + '" class="' + (i === MS.corner ? 'on' : '') + '">' + escH(c[0]) + '</span>').join('') + '</div>';
-    // the carousel that changed slides over by one card; a redraw while it slides (its leaderboard arriving) carries the slide on
-    const now = performance.now();
-    if (MS.slide && now - (MS.slide.t0 || (MS.slide.t0 = now)) < 320) {
-      const st = el.querySelector(MS.slide.row === 'bikes' ? '.mm-bikes .mm-strip' : '.mm-tracks .mm-strip'), cs = st && st.children;
-      if (cs && cs.length > 1 && st.animate) { const dx = cs[1].getBoundingClientRect().left - cs[0].getBoundingClientRect().left;
-        const an = st.animate([{ transform: 'translateX(' + (MS.slide.d * dx) + 'px)' }, { transform: 'translateX(0)' }], { duration: 320, easing: 'cubic-bezier(0.22, 0.8, 0.24, 1)' }); an.currentTime = now - MS.slide.t0; }
-    } else MS.slide = null;
+    flipTo(el, prev);
     el.querySelectorAll('canvas[data-map]').forEach((cv) => { const tr = thumbTrack(cv.dataset.map), c = cv.getContext('2d'); trackPath(c, tr, 192, 14, 7, 'rgba(0,0,0,0.25)'); trackPath(c, tr, 192, 14, 2.5, 'rgba(243,239,230,0.92)'); });
+  }
+  /* the carousels: a running position per row, so each card keeps its slot from one draw to the next and slides
+     from where it was to where it belongs (two cards wait beyond each edge to slide in) */
+  function strip(L, cur, key, cls, html) {
+    const n = L.length, i = Math.max(0, L.indexOf(cur)), K = key + 'Pos'; let p = MS[K] == null ? i : MS[K];
+    const m = ((p % n) + n) % n; if (m !== i) { let d = i - m; if (d > n / 2) d -= n; if (d < -n / 2) d += n; p += d; } MS[K] = p;
+    let h = ''; for (let k = -2; k <= 2; k++) { const id = L[(((p + k) % n) + n) % n];
+      h += '<div class="mm-card ' + cls + (k ? '' : ' on') + '" data-' + key + '="' + id + '" data-slot="' + (p + k) + '" data-off="' + k + '">' + html(id) + '</div>'; }
+    return h;
+  }
+  const cardsOf = (el) => [...el.querySelectorAll('.mm-strip .mm-card')].map((c) => { const r = c.getBoundingClientRect();
+    return { c, k: (c.closest('.mm-bikes') ? 'b' : 't') + c.dataset.slot, x: r.left + r.width / 2, s: c.offsetWidth ? r.width / c.offsetWidth : 1, o: +getComputedStyle(c).opacity }; });
+  function flipFrom(el) { const m = {}; for (const q of cardsOf(el)) m[q.k] = q; return m; }
+  function flipTo(el, prev) {
+    const now = cardsOf(el), sh = {};
+    for (const q of now) if (prev[q.k]) sh[q.k[0]] = prev[q.k].x - q.x;
+    for (const q of now) { const p = prev[q.k], dx = p ? p.x - q.x : sh[q.k[0]] || 0;
+      if (Math.abs(dx) < 0.5 && (!p || (Math.abs(p.o - q.o) < 0.01 && Math.abs(p.s - q.s) < 0.005))) continue;
+      q.c.animate([{ transform: 'translateX(' + dx + 'px) scale(' + (p ? p.s : q.s) + ')', opacity: p ? p.o : 0 }, { transform: 'translateX(0) scale(' + q.s + ')', opacity: q.o }],
+        { duration: 420, easing: 'cubic-bezier(0.22, 0.9, 0.3, 1)' }); }
+  }
+  // swiping the strip: drag it with the mouse or a finger, or a sideways two-finger swipe on a trackpad
+  function initSwipe() {
+    const el = $('mMain'); let dr = null, acc = 0, lastW = 0;
+    const pick = (bikes, d) => { MS.row = bikes ? 1 : 0; if (bikes) pickBike(d); else pickTrack(d); };
+    el.addEventListener('pointerdown', (e) => { const v = e.target.closest('.mm-view'); if (!v || e.button) return;
+      dr = { v, st: v.firstChild, x0: e.clientX, dx: 0, on: false, id: e.pointerId, bikes: !!v.closest('.mm-bikes') }; });
+    el.addEventListener('pointermove', (e) => { if (!dr || e.pointerId !== dr.id) return; dr.dx = e.clientX - dr.x0;
+      if (!dr.on && Math.abs(dr.dx) > 6) { dr.on = true; try { dr.v.setPointerCapture(dr.id); } catch (x) {} }
+      if (dr.on) dr.st.style.transform = 'translateX(' + dr.dx + 'px)'; });
+    const up = () => { if (!dr) return; const d = dr; dr = null; if (!d.on) return; MS.dragT = performance.now();
+      const cs = d.st.children, step = cs.length > 1 ? Math.abs(cs[1].getBoundingClientRect().left - cs[0].getBoundingClientRect().left) : 300;
+      let n = -Math.round(d.dx / step); if (!n && Math.abs(d.dx) > 40) n = -Math.sign(d.dx); n = clamp(n, -2, 2);
+      if (n) { sound.init(); sound.click(); pick(d.bikes, n); }      // the redraw slides the cards on from where the finger left them
+      else { d.st.animate([{ transform: 'translateX(' + d.dx + 'px)' }, { transform: 'translateX(0)' }], { duration: 240, easing: 'cubic-bezier(0.22, 0.9, 0.3, 1)' }); d.st.style.transform = ''; } };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    el.addEventListener('wheel', (e) => { const v = e.target.closest('.mm-view'); if (!v || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; e.preventDefault();
+      const t = performance.now(); if (t - lastW > 400) acc = 0; acc += e.deltaX;
+      if (Math.abs(acc) > 60 && t - (MS.wheelT || 0) > 280) { MS.wheelT = t; pick(!!v.closest('.mm-bikes'), Math.sign(acc)); acc = 0; } lastW = t; }, { passive: false });
   }
   // a new track: the card at once, the 3D world once you stop browsing
   function pickTrack(d) {
-    const L = MENU_TRACKS, i = L.indexOf(S.track); S.track = L[(i + d + L.length) % L.length]; save(); MS.slide = { row: 'tracks', d: Math.sign(d) }; renderMain();      // the 3D world follows at START (building it takes a while)
+    const L = MENU_TRACKS, i = L.indexOf(S.track); S.track = L[(i + d + L.length) % L.length]; MS.trackPos = (MS.trackPos == null ? i : MS.trackPos) + d; save(); renderMain();      // the 3D world follows at START (building it takes a while)
   }
-  function pickBike(d) { const L = AX.BIKE_ORDER, i = L.indexOf(S.bike); S.bike = L[(i + d + L.length) % L.length]; save(); MS.slide = { row: 'bikes', d: Math.sign(d) }; renderMain(); menuPreview(true); }
+  function pickBike(d) { const L = AX.BIKE_ORDER, i = L.indexOf(S.bike); S.bike = L[(i + d + L.length) % L.length]; MS.bikePos = (MS.bikePos == null ? i : MS.bikePos) + d; save(); renderMain();
+    clearTimeout(MS.bikeT); MS.bikeT = setTimeout(() => { if (G.state === 'menu') menuPreview(true); }, 440); }      // the 3D bike once the cards have settled: building it mid-slide would stall the slide
   function pickMode(d) { const L = modesOn(), i = L.indexOf(S.pick); S.pick = L[(i + d + L.length) % L.length]; save(); renderMain(); }
   // the pad's Start button: START on the main screen and the mode pages, nothing in other menus or while the name box is open
   function padStart() {
@@ -1444,10 +1480,11 @@
     const oc = e.target.closest('[data-oc]');
     if (oc) { sound.init(); const i = +oc.dataset.oc.split(':')[1], sg = e.target.closest('[data-ov]'), it = SETUP()[i]; MS.row = 2; MS.chip = i; if (sg) setOpt(it, it.opts[+sg.dataset.ov][0]); else cycleSetup(i, 1); return; }
     const t = e.target.closest('[data-step],[data-track],[data-bike],[data-pick],[data-start],[data-corner]'); if (!t) return;
+    if (t.closest('.mm-view') && performance.now() - (MS.dragT || 0) < 350) return;      // the end of a swipe, not a click
     sound.init(); sound.click(); const ds = t.dataset;
     if (ds.step) { const bikes = !!t.closest('.mm-bikes'); MS.row = bikes ? 1 : 0; if (bikes) pickBike(+ds.step); else pickTrack(+ds.step); return; }
-    if (ds.track) { MS.row = 0; if (ds.track !== S.track) pickTrack(MENU_TRACKS.indexOf(ds.track) - MENU_TRACKS.indexOf(S.track)); }
-    else if (ds.bike) { MS.row = 1; if (ds.bike !== S.bike) pickBike(AX.BIKE_ORDER.indexOf(ds.bike) - AX.BIKE_ORDER.indexOf(S.bike)); }
+    if (ds.track) { MS.row = 0; if (+ds.off) pickTrack(+ds.off); else renderMain(); }
+    else if (ds.bike) { MS.row = 1; if (+ds.off) pickBike(+ds.off); else renderMain(); }
     else if (ds.pick) { MS.row = 3; S.pick = ds.pick; save(); goScr(ds.pick); }
     else if (ds.start) { MS.row = 4; mainStart(); }
     else if (ds.corner) { MS.row = 5; MS.corner = +ds.corner; cornerItems()[MS.corner][1](); }
@@ -1501,6 +1538,7 @@
   }
   function renderMenu() {
     applyLang(); const L = LISTS.m, main = MS.scr === 'main' || !!PAGES[MS.scr];
+    $('menu').dataset.scr = MS.scr; $('menu').classList.toggle('sub-mode', MS.scr === 'settings' || MS.scr === 'controls');
     $('menu').classList.toggle('main-mode', main); $('menu').classList.toggle('page-mode', !!PAGES[MS.scr]); show('mMain', main);
     show('mBack', MS.scr !== 'main'); $('mBack').querySelector('span').textContent = { tt: T.modeTT, race: T.modeRace, friends: T.friends, settings: T.settings, controls: T.controls, lobby: T.lobby, bike: T.chooseBike }[MS.scr] || '';
     if (main) { for (const id of ['mSide', 'mControls', 'mBoard', 'bbKeys']) show(id, false); $('menu').classList.remove('board-mode'); renderMain(); return; }
@@ -1542,7 +1580,7 @@
   function initUI() {
     S.vol = Math.round(S.vol * 10) / 10;
     AX.Online.Lobby.onchange = lobbyChanged; AX.Online.Lobby.onmsg = lobbyMsg;
-    $('mMain').addEventListener('click', mainClick); $('mBack').addEventListener('click', () => { sound.init(); sound.click(); goBack(); });
+    $('mMain').addEventListener('click', mainClick); initSwipe(); $('mBack').addEventListener('click', () => { sound.init(); sound.click(); goBack(); });
     window.addEventListener('mousemove', (e) => { G.mx = (e.clientX / innerWidth) * 2 - 1; G.my = (e.clientY / innerHeight) * 2 - 1; });
     $('mBoard').addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-bike]'); if (b) { S.bbike = b.dataset.bike; save(); sound.click(); loadBoard(); } });
   }
