@@ -252,7 +252,8 @@
     const slotP = G.net ? G.net.slot || 0 : race ? Math.min(n - 1, Math.floor(n * 0.6)) : 0;
     const riders = AX.RIDERS.slice(1); for (let i = riders.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const q = riders[i]; riders[i] = riders[j]; riders[j] = q; }
     const me = Object.assign({}, AX.RIDERS[0], { name: T.you });
-    const p = addBike(spec, me, { assist: AX.makeAssist(S.assist, elecOf()), isPlayer: true }); G.player = p; p.placeOnGrid(slotP); if (G.spectate) p.ghostT = 1e9; G.watch = null; p.flying = !race && !G.track.open && !G.net; G.ai.push(null);
+    const p = addBike(spec, me, { assist: AX.makeAssist(S.assist, elecOf()), isPlayer: true }); G.player = p; p.placeOnGrid(slotP); if (G.spectate) p.ghostT = 1e9; G.watch = null;
+    G.netRec = G.net ? AX.NetRec.create(G.net.race) : null; G.netRecT = 0;      // (an online race: everyone in it is recorded, for the replay - js/netrec.js) p.flying = !race && !G.track.open && !G.net; G.ai.push(null);
     let slot = 0;
     // your own runs (js/profiles.js, tools/phys/profiles.js): each opponent rides the line and the pace of one of them
     const styles = (AX.PROFILES && AX.PROFILES[S.track] && AX.PROFILES[S.track][S.bike]) || [];
@@ -403,7 +404,14 @@
     for (let i = 0; i < G.bikes.length; i++) {
       const b = G.bikes[i]; const ai = G.ai[i];
       if (b === p && G.spectate) continue;      // a spectator's bike stays parked: no step, no tape, no marks
-      if (b === p && G.replay) { G.replay.step(); if (G.replay.done && !G.replayEnd) G.replayEnd = G.time + 1.6; }
+      if (b === p && G.replay) {
+        if (!G.replay.done) { G.replay.step(); G.replayT = G.replay.time; }      // your run, exact, up to your line
+        else if (G.replayNet) {      // ... then on with the race: your bike as you sent it, the others as they sent theirs
+          G.replayT += H; const me = Object.values(G.netRec.riders).find((x) => x.me);
+          if (me && AX.NetRec.at(me.hist, G.replayT, b) !== 'before') { b.vx = Math.cos(b.yaw) * (b.speed || 0); b.vz = Math.sin(b.yaw) * (b.speed || 0); b.idx = Math.round(b.idx) || 0; }
+        }
+        if (G.replay.done && !G.replayEnd && (!G.replayNet || G.replayT >= AX.NetRec.end(G.netRec))) G.replayEnd = G.time + 1.6;      // (online: once the last rider is in)
+      }
       else {
         const input = ai ? ai.update(H, G.bikes, G.raceTime) : AX.quantInput(inp, QI);
         if (b === p && G.tape && G.tape.n === 0 && !G.tape.snap) G.tape.snap = AX.snapBike(b);      // the bike as the run starts: where a replay starts from
@@ -520,6 +528,7 @@
   function viewed() { const r = G.watch && G.remote && G.remote[G.watch]; return r ? r.b : (G.rs[0] || G.player); }
   function viewedVis() { const r = G.watch && G.remote && G.remote[G.watch]; return r ? r.vis : G.vis[0]; }
   function watchable() {
+    if (G.state === 'replay') return [null].concat(Object.keys(G.remote || {}).filter((id) => G.remote[id].replay && G.remote[id].vis.root.visible));      // (the replay: you and those in it)
     const out = G.spectate ? [] : [null];
     if (G.net) for (const row of netOrder()) { const r = G.remote && G.remote[row.id]; if (!row.me && !row.gone && r && r.buf.length && r.vis.root.visible) out.push(row.id); }
     return out;
@@ -1160,7 +1169,8 @@
   }
   function lobbyMsg(m) {
     if (m.k === 'start') { if (racesIn(m)) startNetRace(m); else startNetWatch(m); }
-    else if (m.k === 's' && G.net && m.r === G.net.race && m.f && Array.isArray(m.d)) { const r = remoteFor(m.f), st = AX.unpackState(m.d); if (!G.net.goAt && st.rt > 0) G.net.goAt = AX.NetRec.goAt(st); if (!r.buf.length || st.ts > r.buf[r.buf.length - 1].ts) { r.buf.push(st); if (r.buf.length > 40) r.buf.shift(); } remoteBike(r, AX.BIKES[m.b] ? m.b : (LB().peers[m.f] || {}).bike); }
+    else if (m.k === 's' && G.net && m.r === G.net.race && m.f && Array.isArray(m.d)) { const r = remoteFor(m.f), st = AX.unpackState(m.d); if (!G.net.goAt && st.rt > 0) G.net.goAt = AX.NetRec.goAt(st);
+      if (G.netRec && G.netRec.race === m.r) AX.NetRec.add(G.netRec, m.f, { name: r.name, bike: AX.BIKES[m.b] ? m.b : r.b.spec.id, mapCol: r.b.mapCol }, st); if (!r.buf.length || st.ts > r.buf[r.buf.length - 1].ts) { r.buf.push(st); if (r.buf.length > 40) r.buf.shift(); } remoteBike(r, AX.BIKES[m.b] ? m.b : (LB().peers[m.f] || {}).bike); }
     else if (m.k === 'fin' && G.net && m.race === G.net.race && m.f) { G.net.fins[m.f] = m.time; if (G.state === 'results') showResults(); }
   }
   // the lobby screen: the code, the riders, who is ready
@@ -1261,6 +1271,21 @@
     const now = AX.Online.now(); if (now - n.lastSend < 1000 / L.hz()) return; n.lastSend = now;
     L.send({ k: 's', r: n.race, d: AX.packState(G.player, now, G.raceTime), b: G.player.spec.id });      // (b: the bike you ride, with every state - the lobby's own list of who rides what can lag behind)
   }
+  function netRecSelf() {
+    const R = G.netRec, p = G.player; if (!R || G.spectate || !p || !(G.state === 'race' || G.state === 'finished' || G.state === 'results')) return;
+    const now = AX.Online.now(); if (now - G.netRecT < 1000 / LB().hz() || (G.state === 'results' && raceOver())) return; G.netRecT = now;
+    AX.NetRec.add(R, LB().meta ? LB().meta.id : 'me', { name: AX.Online.me ? AX.Online.me.name : '', bike: S.bike, mapCol: p.mapCol, me: true }, AX.unpackState(AX.packState(p, now, G.raceTime)));
+  }
+  /* the replay of an online race: every other rider from his recording, at the replay's race time (G.replayT), with his lines */
+  function replayRiders(dt) {
+    for (const id in (G.remote || {})) {
+      const r = G.remote[id], R = r.replay; if (!R) continue;
+      const at = AX.NetRec.at(R.hist, G.replayT, r.b), b = r.b;
+      if (at === 'before') { r.vis.root.visible = false; r.vis.rider.group.visible = false; remoteMarks(r, true); continue; }
+      b.vx = Math.cos(b.yaw) * (b.speed || 0); b.vz = Math.sin(b.yaw) * (b.speed || 0); r.vis.root.visible = true; r.vis.rider.group.visible = true; r.tag.style.display = 'none';
+      AX.Models.syncBike(r.vis, b, dt, G.time); remoteMarks(r, false);
+    }
+  }
   function drawRemotes(dt) {
     const show = G.state === 'countdown' || G.state === 'race' || G.state === 'finished' || G.state === 'results' || G.state === 'paused', p = G.player;
     const tNow = AX.Online.now() - NET_DELAY, W = renderer.domElement.clientWidth, Hh = renderer.domElement.clientHeight;
@@ -1331,12 +1356,17 @@
   function startReplay() {
     const t = G.lastTape; if (!t || !t.snap) return;
     G.skid.clear(); G.smoke.clear(); G.sparks.clear(); G.ai[0] = null; G.replayEnd = 0;
-    G.replay = new AX.Replayer(t, G.player);
+    G.replay = new AX.Replayer(t, G.player); G.replayT = 0; G.watch = null;
+    G.replayNet = !!(G.net && G.netRec);      // an online race: the others too, from the recording
+    if (G.replayNet) for (const id in G.netRec.riders) {
+      const R = G.netRec.riders[id]; if (R.me || !R.hist.length) continue;
+      const r = remoteFor(id); r.buf.length = 0; r.replay = R; if (R.bike) remoteBike(r, R.bike); if (R.mapCol) r.b.mapCol = R.mapCol; r.vis.root.visible = false;
+    }
     G.state = 'replay'; show('results', false); show('hud', true); show('lights', false); sound.setDuck(1); G.camInit = false;
     banner(T.replay, '', 1.6); $('hint').innerHTML = keyList(T.replayHint); $('hint').style.opacity = 1; G.hintT = 4;
     if (G.ghostVis) G.ghostVis.root.visible = false;
   }
-  function endReplay() { if (G.state !== 'replay') return; G.replay = null; G.replayEnd = 0; G.player.finished = true; G.ai[0] = new AX.AIRider(G.player, G.track, 0.82, 5); G.ai[0].react = 0; G.player.assist = AX.ASSISTS.easy; showResults(); }      // (the bike rolls on behind the results as after the run)
+  function endReplay() { if (G.state !== 'replay') return; for (const id in (G.remote || {})) { const r = G.remote[id]; if (r.replay) { r.replay = null; r.vis.root.visible = false; r.vis.rider.group.visible = false; remoteMarks(r, true); } } G.replayNet = false; G.watch = null; G.replay = null; G.replayEnd = 0; G.player.finished = true; G.ai[0] = new AX.AIRider(G.player, G.track, 0.82, 5); G.ai[0].react = 0; G.player.assist = AX.ASSISTS.easy; showResults(); }      // (the bike rolls on behind the results as after the run)
   function kicker() { return (S.mode === 'race' ? T.modeRace : T.modeTT) + ' · ' + (G.track ? G.track.name : '') + ' · ' + AX.BIKES[S.bike].name; }
   function togglePause() {
     if (G.net && (G.netMenu || G.state === 'race' || G.state === 'countdown' || G.state === 'finished')) {      // a lobby race never stops: the menu lies over it, the race goes on
@@ -1409,7 +1439,7 @@
     }
     if (AX.Photo) AX.Photo.show($('results'), S.lang);
     G.watchRest = false;
-    LISTS.r.items = (G.net ? [{ label: T.toLobby, run: backToLobby }].concat(!G.spectate && !raceOver() ? [{ label: T.watchRest, run: watchRest }] : []) : [{ label: T.again, cls: 'big', run: restart }]).concat(!race && G.lastTape && G.lastTape.snap ? [{ label: T.replay, run: startReplay }] : [],
+    LISTS.r.items = (G.net ? [{ label: T.toLobby, run: backToLobby }].concat(!G.spectate && !raceOver() ? [{ label: T.watchRest, run: watchRest }] : []) : [{ label: T.again, cls: 'big', run: restart }]).concat(!race && G.lastTape && G.lastTape.snap && (!G.net || (!G.spectate && raceOver())) ? [{ label: T.replay, run: startReplay }] : [],
       !race && G.sub && G.sub.state === 'noname' ? [{ label: T.subBtn, run: () => askName(() => submitRun()) }] : [], G.net ? [] : [{ label: T.toMenu, run: () => toMenu() }]);
     LISTS.r.sel = G.state === 'results' ? Math.min(LISTS.r.sel || 0, LISTS.r.items.length - 1) : 0; renderList(LISTS.r);
     renderSub();
@@ -1890,7 +1920,7 @@
       } else if (g && p.lap >= 0 && G.state !== 'menu' && G.state !== 'replay') { const f = p.lapTime * 30, i0 = Math.floor(f); const S6 = G.ghost.v === 6 ? 6 : 5; if (i0 * S6 + 2 * S6 - 1 < g.length) { const a = i0 * S6, k = f - i0; on = true; GH.x = lerp(g[a], g[a + S6], k); GH.z = lerp(g[a + 1], g[a + S6 + 1], k); GH.yaw = g[a + 2] + AX.wrapAngle(g[a + S6 + 2] - g[a + 2]) * k; GH.lean = lerp(g[a + 3], g[a + S6 + 3], k); GH.pitch = lerp(g[a + 4], g[a + S6 + 4], k); GH.y = S6 === 6 ? lerp(g[a + 5], g[a + 11], k) : 0; GH.slope = 0; AX.Models.syncBike(vis, GH, dt, G.time); } }
       vis.root.visible = on && Math.hypot(GH.x - p.x, GH.z - p.z) > 2.5; vis.rider.group.visible = vis.root.visible;
     }
-    if (G.net) { netSend(); drawRemotes(dt); }
+    if (G.net) { netSend(); netRecSelf(); if (G.state === 'replay' && G.replayNet) replayRiders(dt); else drawRemotes(dt); }
     if (G.state !== 'paused') {
       const sc = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
       G.smoke.update(dt, sc); G.sparks.update(dt, sc);

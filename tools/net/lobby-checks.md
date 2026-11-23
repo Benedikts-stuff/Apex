@@ -46,3 +46,13 @@ A races, B watches (Task 2's setup). A second racer for B to switch to can be fa
 - **spectator's results**: B watched the whole race; when every racer has finished, B shows the online results: `APEX.state` → `'results'`,
   `document.getElementById('resTitle').textContent` → `'–'`; *To lobby* → `L.meta.st` → `'lobby'`, `L.meta.watch` → `true`.
 - **next start pulls the spectator in**: B still on the results of the last race, `L.meta.st === 'watch'`; A starts again → B: `APEX.net.race` is the new race, `APEX.spectate` → `true`.
+
+## Task 5 - the replay with everyone
+
+- **replay only when over**: A finishes first → A's results have no *Replay* while B rides; once B has finished it appears.
+- **replay shows everyone to the end**: A won clearly; A starts the replay → after 2 s `Object.values(APEX.remote).filter((r) => r.replay && r.vis.root.visible).length` → `1`;
+  at `APEX.replayT` = A's finish + 3 s, A's own bike is still drawn and moving (from A's own recording) and B's is still riding;
+  the replay ends (`APEX.state` → `'results'`) within 2 s after `AX.NetRec.end(APEX.netRec) + 1.6`.
+- **switch in replay**: during the replay ArrowRight → `APEX.watch` → B's id, and the camera follows B.
+- **recording size**: after the race, `JSON.stringify(APEX.netRec).length` stays under 1.5 MB per rider-minute (`< 3e6` for two riders and two minutes).
+- **offline replay unchanged**: a solo time trial's replay plays your run and ends 1.6 s after it (`APEX.netRec` → `null`).

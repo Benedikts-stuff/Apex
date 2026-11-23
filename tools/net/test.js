@@ -18,6 +18,7 @@ const T = {
   'at before the first state leaves out alone': () => { const o = { x: 7 }; assert.strictEqual(NetRec.at([S(1, 0)], 0.5, o), 'before'); assert.strictEqual(o.x, 7); },
   'at after the last state holds it': () => { const o = {}; assert.strictEqual(NetRec.at([S(1, 0), S(2, 4)], 9, o), 'after'); assert.strictEqual(o.x, 4); },
   'end is the latest last rt': () => { const r = NetRec.create(1); NetRec.add(r, 'a', {}, S(5, 0)); NetRec.add(r, 'b', {}, S(7, 0)); assert.strictEqual(NetRec.end(r), 7); assert.strictEqual(NetRec.end(NetRec.create(2)), 0); },
+  'end covers finished, left and own riders': () => { const r = NetRec.create(1); NetRec.add(r, 'a', {}, S(4, 0)); NetRec.add(r, 'b', {}, S(9, 0, { finished: true })); NetRec.add(r, 'me', { me: true }, S(6, 0)); assert.strictEqual(NetRec.end(r), 9); assert(r.riders.me.me); },
   'goAt is ts minus rt': () => assert.strictEqual(NetRec.goAt({ ts: 50000, rt: 12.5 }), 37500)
 };
 let bad = 0; for (const [n, f] of Object.entries(T)) { try { f(); console.log('ok   ' + n); } catch (e) { bad++; console.log('FAIL ' + n + ': ' + e.message); } }
