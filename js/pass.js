@@ -30,12 +30,12 @@
 	#endif`);
   }
   AX.passFog = { h0: FOG_H0, h1: FOG_H1 };
-  const PK = root.APEX_PASS || null;                    // baked texture set + wall stone tile (tools/texgen.py)
+  const PK = () => root.APEX_PASS || null;              // baked texture set + wall stone tile (tools/texgen.py); only the classic look needs it, loaded then (AX.Assets.ensureClassic)
   const texCache = {};
   function ptex(key, kind, aniso, rep) {
-    if (!PK || !PK.tex[key]) return null; const id = key + kind + (rep || '');
+    if (!PK() || !PK().tex[key]) return null; const id = key + kind + (rep || '');
     if (texCache[id]) return texCache[id];
-    const img = new Image(), tx = new THREE.Texture(img); img.onload = () => { tx.needsUpdate = true; }; img.src = PK.tex[key][kind];
+    const img = new Image(), tx = new THREE.Texture(img); img.onload = () => { tx.needsUpdate = true; }; img.src = PK().tex[key][kind];
     tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = aniso || 8; if (kind === 'a') tx.encoding = THREE.sRGBEncoding;
     if (rep) tx.repeat.set(rep[0], rep[1]);
     return (texCache[id] = tx);
@@ -271,7 +271,7 @@
      (stones hidden by the LOD) the wall looks identical, and up close the joints between the stones are dark. */
   AX.World.prototype._passWalls = function () {
     const t = this.track, sc = this.scene, an = this.aniso, N = t.n;
-    const WT = PK.wall, TW = WT.w, TH = WT.h, ST = WT.stones, B = 0.45;      // B: wall foundation below road level
+    const WT = PK().wall, TW = WT.w, TH = WT.h, ST = WT.stones, B = 0.45;      // B: wall foundation below road level
     const q = this.q === 'low' ? 0 : this.q === 'medium' ? 1 : 2;
     const faceMat = new THREE.MeshStandardMaterial({ map: ptex('wall', 'a', an), normalMap: ptex('wall', 'n', an), roughness: 0.95, side: THREE.DoubleSide });
     if (AX.Assets && AX.Assets.has('kaykit/Tree_4_A')) faceMat.color = new THREE.Color(0.72, 0.72, 0.72);
@@ -693,7 +693,7 @@
     const t = this.track, S = t.stream, sc = this.scene, an = this.aniso; if (!S) return;
     const i = S.idx, T = new THREE.Vector3(Math.cos(t.yaw[i]), 0, Math.sin(t.yaw[i])), Nn = new THREE.Vector3(t.nx[i], 0, t.nz[i]), UP = new THREE.Vector3(0, 1, 0);
     const O = new THREE.Vector3(t.px[i], t.py[i], t.pz[i]), drop = S.hRoad - S.b[S.x.length >> 1];
-    const stone = new THREE.MeshStandardMaterial({ map: PK ? ptex('wall', 'a', an, [1 / 3.2, 1 / 1.6]) : null, color: PK ? lin(0xb8b2a8) : lin(0x8f8a82), roughness: 0.95, side: THREE.DoubleSide });
+    const stone = new THREE.MeshStandardMaterial({ map: PK() ? ptex('wall', 'a', an, [1 / 3.2, 1 / 1.6]) : null, color: PK() ? lin(0xb8b2a8) : lin(0x8f8a82), roughness: 0.95, side: THREE.DoubleSide });
     const capM = new THREE.MeshStandardMaterial({ color: lin(0xcdc8be), roughness: 0.95 });
     const R = 3.3, base = -5.6, spring = -4.3;            // arch radius, footing and springing line below the road
     for (const s of [0, 1]) {
@@ -838,7 +838,7 @@
     const self = this, roadSide = (x, z) => { const i = t.nearest(x, z, -1); return [i, t.lateral(i, x, z)]; };
     // terrain right behind a retaining wall sits on the wall top, in front of it at shoulder height
     const hFine = (x, z) => { const h = t.terrainH(x, z); return t.lastRoadD < 8.6 && !t.lastCarve ? h - 5 : h; };
-    const tm = KK ? rallyTerrainMaterial() : PK ? terrainMaterial(ptex('meadow', 'a', an), ptex('rock', 'a', an), ptex('scree', 'a', an), { grass: ptex('meadow', 'n', an), rock: ptex('rock', 'n', an), scree: ptex('scree', 'n', an) })
+    const tm = KK ? rallyTerrainMaterial() : PK() ? terrainMaterial(ptex('meadow', 'a', an), ptex('rock', 'a', an), ptex('scree', 'a', an), { grass: ptex('meadow', 'n', an), rock: ptex('rock', 'n', an), scree: ptex('scree', 'n', an) })
       : terrainMaterial(meadowTex(an), rockTex(an), gravelTex2(an)); this.terrainMat = tm;
     const fine = gridMesh(gx0, gz0, gx1, gz1, fineStep, hFine, mat, tint);
     // baked ambient occlusion: how much of the sky each terrain vertex can see (valleys, gullies and the foot of slopes get darker)
@@ -999,11 +999,11 @@
 
     /* ---- road */
     const roadMat = KK ? new THREE.MeshStandardMaterial({ map: W.pixelTex(256, (u, v) => { const k = (W.fbm(u * 3, v * 3, 3, 3) - 0.5) * 9; return [86 + k, 88 + k, 94 + k]; }, null, an), roughness: 0.82 })
-      : PK ? new THREE.MeshStandardMaterial({ map: ptex('asphalt', 'a', an), normalMap: ptex('asphalt', 'n', an), normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.86 })
+      : PK() ? new THREE.MeshStandardMaterial({ map: ptex('asphalt', 'a', an), normalMap: ptex('asphalt', 'n', an), normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.86 })
       : new THREE.MeshStandardMaterial({ map: W.asphaltTex(th.asphalt, an), roughness: 0.9 });
     sc.add(Object.assign(new THREE.Mesh(rib(t, () => -w, () => w, { yA: () => 0.02, vLen: w * 2 }), roadMat), { receiveShadow: true }));
     const shoulder = KK ? new THREE.MeshStandardMaterial({ map: W.pixelTex(128, (u, v) => { const k = (W.fbm(u * 4, v * 4, 4, 3) - 0.5) * 18; return [176 + k, 164 + k, 138 + k]; }, null, an), roughness: 1 })
-      : PK ? new THREE.MeshStandardMaterial({ map: ptex('gravel', 'a', an), normalMap: ptex('gravel', 'n', an), roughness: 1 })
+      : PK() ? new THREE.MeshStandardMaterial({ map: ptex('gravel', 'a', an), normalMap: ptex('gravel', 'n', an), roughness: 1 })
       : new THREE.MeshStandardMaterial({ map: gravelTex2(an), roughness: 1 });
     for (const sg of [-1, 1]) {
       const s = sg > 0 ? 1 : 0;
@@ -1019,7 +1019,7 @@
     rub.renderOrder = 1; sc.add(rub);
 
     /* ---- dry-stone retaining walls on the hill side */
-    if (PK) this._passWalls(); else {
+    if (PK()) this._passWalls(); else {
       const stone = new THREE.MeshStandardMaterial({ map: stoneTex(an), color: lin(0xd2cdc3), roughness: 0.93, side: THREE.DoubleSide });
       const cap = new THREE.MeshStandardMaterial({ map: W.concreteTex(), color: lin(0xb9b4a9), roughness: 0.9, side: THREE.DoubleSide });
       for (const s of [0, 1]) {
@@ -1269,7 +1269,7 @@
           .add(x, y - 0.2, z, rng() * 6.28, rng.range(1.0, 1.9), null, hsl(0.3 + rng.range(-0.03, 0.04), rng.range(0.2, 0.45), rng.range(0.75, 1.0)));
         nTrees++;
       }
-      const rocks = PK ? [0, 1, 2, 3].map((k) => new W.Scatter(boulderGeo(k + 1), new THREE.MeshStandardMaterial({ map: ptex('rock', 'a', this.aniso), normalMap: ptex('rock', 'n', this.aniso), roughness: 0.92 }), 1e6)) : null;
+      const rocks = PK() ? [0, 1, 2, 3].map((k) => new W.Scatter(boulderGeo(k + 1), new THREE.MeshStandardMaterial({ map: ptex('rock', 'a', this.aniso), normalMap: ptex('rock', 'n', this.aniso), roughness: 0.92 }), 1e6)) : null;
       for (let n = 0; n < 1400 * q; n++) {
         const i = rng.int(20, N - 20), s = rng.int(0, 1), sg = s ? 1 : -1, d = t.bar[s][i] + rng.range(1.5, 14);
         const x = t.px[i] + t.nx[i] * sg * d, z = t.pz[i] + t.nz[i] * sg * d; const y = this.heightAt(x, z);

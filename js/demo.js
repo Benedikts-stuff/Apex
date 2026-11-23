@@ -490,7 +490,7 @@
   };
 
   (async () => {
-    try { await AX.Assets.loadAll(() => {}); } catch (e) { console.warn('assets', e); }
+    try { await AX.Assets.loadOtherBikes(); await AX.Assets.loadAll(() => {}); } catch (e) { console.warn('assets', e); }      // (every bike: each comes in a file of its own)
     resize(); build(); placeBike(0.016); placeCamera(0.016, true);
     document.getElementById('demoLoad').style.display = 'none'; window.DEMO.ready = true;
     requestAnimationFrame(frame);

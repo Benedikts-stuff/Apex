@@ -1,4 +1,4 @@
-# What Vercel does not need to serve the game: everything but index.html, style.css, three.min.js, js/ and assets/pack_*.js
+# What Vercel does not need to serve the game: everything but index.html, style.css, three.min.js, js/, assets/pack_*.js and assets/bike_*.js
 # (the /api functions, once there, load js/ too)
 aufnahmen/
 blender/
@@ -7,6 +7,7 @@ screenshots/
 _alpha_backup/
 assets/*
 !assets/pack_*.js
+!assets/bike_*.js
 *.pdf
 *.mp3
 *.png

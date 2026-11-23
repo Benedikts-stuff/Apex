@@ -539,7 +539,8 @@
     steerG.add(new THREE.Mesh(F1.build(), mats.matte), new THREE.Mesh(F2.build(), mats.metal), new THREE.Mesh(FP.build(), paint));
     const wheelF = new THREE.Mesh(wheelGeometry(Rf, wF, RIMS[spec.id] || 0x222, false), mats.gloss);
     const wfHolder = new THREE.Group(); wfHolder.applyMatrix4(M(hx, Rf, 0).premultiply(inv)); wfHolder.add(wheelF); steerG.add(wfHolder);
-    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(wb + 0.9, 0.62), contactShadowMat()); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.034; shadow.renderOrder = 3; rootG.add(shadow);
+    // where each tyre touches the road the ground shader darkens it (contactGround, contactUpdate): half the tread's width [m], front and rear
+    const tw = spec.id === 'supermoto' ? [0.055, 0.075] : [0.06, 0.095];
     const wheelR = new THREE.Mesh(wheelGeometry(Rr, wR, RIMS[spec.id] || 0x222, true), mats.gloss); wheelR.position.set(-hx, Rr, 0); bodyG.add(wheelR);
 
     // ---- Blender superbike (faired bikes): swap the procedural parts for the modelled ones, keep the rig
@@ -652,7 +653,7 @@
       }
     }
 
-    rootG.traverse((o) => { if (o.isMesh && o !== shadow) { o.castShadow = !o.userData.decal && !o.isInstancedMesh; o.receiveShadow = false; } });
+    rootG.traverse((o) => { if (o.isMesh) { o.castShadow = !o.userData.decal && !o.isInstancedMesh; o.receiveShadow = false; } });
     // signs of heat: a dull glow deep in the exhaust, brake discs that begin to glow after a few hard stops (looks only). heat: true = the Duetto's own places
     let heat = null;
     if (MD && BMOD && MD.heat) {
@@ -681,7 +682,7 @@
 
     const bike = {
       root: rootG, leanG, pitchG, bodyG, susG, steerG, wheelF, wheelR, handLevers, rider: riderRig, paint, brakeMat, spec, scale: sc,
-      Rr, Rf, hx, wfHolder, shadow, rT: 0.105, heat, wear, susp, flame, tyre: MD && BMOD ? MD.tyre : null, povMove: MD && MD.povMove ? MD.povMove : null, steerMax: MD && MD.steerMax ? MD.steerMax : 0, dashAt: MD && BMOD && MD.dash ? [MD.dash[0] * wb / BWB, MD.dash[1], (90 - MD.dash[2]) * Math.PI / 180] : null, dive: 0, diveV: 0, steerVis: 0, shake: 0, crashedVis: false, riderHolder: null,
+      Rr, Rf, hx, wfHolder, tw, tyreA: [1, 1], rT: 0.105, heat, wear, susp, flame, tyre: MD && BMOD ? MD.tyre : null, povMove: MD && MD.povMove ? MD.povMove : null, steerMax: MD && MD.steerMax ? MD.steerMax : 0, dashAt: MD && BMOD && MD.dash ? [MD.dash[0] * wb / BWB, MD.dash[1], (90 - MD.dash[2]) * Math.PI / 180] : null, dive: 0, diveV: 0, steerVis: 0, shake: 0, crashedVis: false, riderHolder: null,
       /* contact patches in world space (for skid marks / smoke) */
       rearContact(out) { return out.set(-hx, 0.02, 0).applyMatrix4(leanG.matrixWorld); },
       frontContact(out) { return out.set(hx, 0.02, 0).applyMatrix4(leanG.matrixWorld); },
@@ -695,16 +696,69 @@
     return bike;
   }
   AX.BIKE_SCALE = 1.28;
-  let _csMat = null;
-  function contactShadowMat() {
-    if (_csMat) return _csMat;
-    // the plane is (wheelbase + 0.9) x 0.62 m: the tyres touch at about 0.5 -/+ 0.31 of its length
-    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
-    const blob = (cx, rx, ry, a0, a1) => { const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, 'rgba(0,0,0,' + a0 + ')'); gr.addColorStop(0.5, 'rgba(0,0,0,' + a1 + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.setTransform(rx, 0, 0, ry, cx, 32); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, 6.2832); g.fill(); };
-    blob(128, 110, 26, 0.16, 0.07);                    // the bike over the road: just a breath of shade
-    for (const u of [0.19, 0.81]) blob(256 * u, 24, 11, 0.62, 0.3);    // where the tyres touch: dark and small
-    _csMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-    return _csMat;
+  /* ---------------------------------------------------------------- contact shade
+     Where a tyre touches the road the ground gets less light: the wheel itself keeps part of the sky and sun off it. This is done in
+     the ground's own shader, on the sun's light only - like any shadow - so it has the colour every other shadow has on that
+     surface (asphalt, painted line, kerb, grass), and where a cast shadow already lies it adds nothing.
+     Its shape: fore and aft the tread lifts off slowly (R - sqrt(R^2 - s^2)), so the shade runs out long behind and ahead of the
+     wheel; to the side it ends a couple of cm past the tread. Leaned, the inner sidewall comes down: it widens to that side.
+     contactGround(scene) switches it on for a world's ground; contactUpdate(list) feeds it the wheels each frame. */
+  const CS_N = 16, CS_A = { value: new Float32Array(CS_N * 4) }, CS_B = { value: new Float32Array(CS_N * 4) };      // x y z yaw · R w fade lean
+  {
+    const ch = THREE.ShaderChunk, line = 'directLight.color *= all( bvec2( directLight.visible, receiveShadow ) ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;';
+    if (ch.lights_fragment_begin.indexOf(line) < 0) console.warn('models: shadow line not found, no contact shade');
+    ch.lights_fragment_begin = ch.lights_fragment_begin.replace(line, line + '\n\t\t#if defined( AX_CONTACT ) && UNROLLED_LOOP_INDEX == 0\n\t\tdirectLight.color *= axContact( geometry.position );\n\t\t#endif');
+    ch.lights_pars_begin += `
+#ifdef AX_CONTACT
+uniform vec4 axCSa[ ${CS_N} ]; uniform vec4 axCSb[ ${CS_N} ];
+float axContact( vec3 vp ) {
+	vec3 wp = cameraPosition + vec3( dot( viewMatrix[ 0 ].xyz, vp ), dot( viewMatrix[ 1 ].xyz, vp ), dot( viewMatrix[ 2 ].xyz, vp ) );
+	float k = 1.0;
+	for ( int i = 0; i < ${CS_N}; i ++ ) {
+		vec4 a = axCSa[ i ], b = axCSb[ i ];
+		if ( b.z <= 0.0 ) continue;
+		vec2 d = wp.xz - a.xz;
+		if ( dot( d, d ) > 1.0 || abs( wp.y - a.y ) > 0.6 ) continue;
+		vec2 f = vec2( cos( a.w ), sin( a.w ) );
+		float sl = sin( b.w ), s = dot( d, f ), l = dot( d, vec2( -f.y, f.x ) ) - sl * 0.045, R = b.x, w = b.y * ( 1.0 + 0.9 * abs( sl ) );
+		float gl = abs( s ) < R ? R - sqrt( R * R - s * s ) : R;
+		// an oval, not a strip: widest at the patch, narrowing towards both ends as the tread rises off the road
+		float e = clamp( abs( s ) / 0.6, 0.0, 1.0 ), we = 0.85 * w * sqrt( 1.0 - e * e );
+		float c = 1.0 / ( 1.0 + pow( gl / 0.2, 1.5 ) ) * exp( -max( 0.0, abs( l ) - we ) / 0.02 ) * ( 1.0 - smoothstep( 0.45, 0.6, abs( s ) ) );
+		k *= 1.0 - c * b.z;
+	}
+	return k;
+}
+#endif
+`;
+  }
+  /* the ground of a world: everything that takes shadows and is not a bike gets the contact shade */
+  function contactGround(scene) {
+    scene.traverse((o) => {
+      if (!o.isMesh || !o.receiveShadow || o.isInstancedMesh) return;      // (trees, rocks, grass blades: not the ground a tyre stands on)
+      for (const m of [].concat(o.material)) {
+        if (!m || m.userData.axContact || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) continue;
+        m.userData.axContact = true; m.defines = Object.assign({}, m.defines, { AX_CONTACT: '' });
+        const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
+        m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); sh.uniforms.axCSa = CS_A; sh.uniforms.axCSb = CS_B; };
+        m.customProgramCacheKey = () => key + '|axContact'; m.needsUpdate = true;
+      }
+    });
+  }
+  /* once a frame, after the world matrices: where every wheel of these bikes touches the road (up to 8 bikes, nearest first) */
+  const _cp = new THREE.Vector3(), _cf = new THREE.Vector3(), _co = new THREE.Vector3();
+  function contactUpdate(list) {
+    const A = CS_A.value, B = CS_B.value; B.fill(0); let n = 0;
+    for (const vis of list) {
+      if (!vis || vis.noShade || !vis.root.visible || !vis.tw || vis.crashed) continue;
+      vis.root.getWorldPosition(_co); _cf.set(1, 0, 0).applyQuaternion(vis.root.quaternion); const yaw = Math.atan2(_cf.z, _cf.x);
+      for (let k = 0; k < 2 && n < CS_N; k++) {
+        if (vis.tyreA[k] < 0.02) continue;
+        _cp.set(k ? -vis.hx : vis.hx, 0, 0); vis.root.localToWorld(_cp);
+        A[n * 4] = _cp.x; A[n * 4 + 1] = _co.y; A[n * 4 + 2] = _cp.z; A[n * 4 + 3] = yaw;
+        B[n * 4] = (k ? vis.Rr : vis.Rf) * vis.scale; B[n * 4 + 1] = vis.tw[k]; B[n * 4 + 2] = vis.tyreA[k]; B[n * 4 + 3] = vis.rider.bikeLean || 0; n++;
+      }
+    }
   }
 
   /* ---------------------------------------------------------------- rider */
@@ -1023,7 +1077,14 @@
       vis.wear[0].u.uTy.value.z = vis.wear[1].u.uTy.value.z = blur;      // a spinning tyre shows the band, not the single grains
     }
     vis.rider.bikeLean = phi;
-    vis.shadow.position.z = Math.sin(phi) * 0.3; vis.shadow.scale.y = 1 + Math.abs(Math.sin(phi)) * 0.6; vis.shadow.visible = !p.crashed || !!p.riderOn;
+    vis.crashed = !!p.crashed && !p.riderOn;      // (a lowside with the rider still on: the bike is still on its wheels, shade and all)
+    if (!vis.noShade) {
+      // how high each wheel is off the road: a wheelie turns the bike about the rear axle, a stoppie about the front one; in the air both go.
+      // The contact shade under a lifting wheel fades (contactUpdate)
+      const lift = 2 * vis.hx * Math.sin(Math.abs(p.pitch || 0)), hF = p.pitch > 0 ? lift : 0, hR = p.pitch < 0 ? lift : 0;
+      const hs = [p.airF ? 1 : hF, p.airR ? 1 : hR];
+      for (let k = 0; k < 2; k++) vis.tyreA[k] = damp(vis.tyreA[k], 1 - smoothstep(0.02, 0.35, hs[k]), 14, dt);
+    }
     // pitch about the axle of the wheel that stays on the ground: a round wheel turned about its axle stays on the road
     // (turned about its contact patch it would sink in - 3 cm at 25 degrees of wheelie, 7 cm at 40)
     const hx = vis.hx;
@@ -1174,8 +1235,8 @@
     const f = (o) => { if (o.isMesh) { o.material = m; o.castShadow = false; } };
     if (vis.heat) { const H = vis.heat, kill = []; vis.root.traverse((o) => { if (o.isMesh && (o.material === H.mF || o.material === H.mR || o.material === H.mE)) kill.push(o); }); for (const o of kill) o.parent.remove(o); vis.heat = null; }   // a ghost has no engine to glow
     vis.wear = null; if (vis.flame) { for (const m of vis.flame.meshes) if (m.parent) m.parent.remove(m); vis.flame = null; }
-    vis.root.traverse(f); vis.rider.group.traverse(f); vis.brakeMat = new THREE.MeshBasicMaterial(); return vis;
+    vis.root.traverse(f); vis.rider.group.traverse(f); vis.brakeMat = new THREE.MeshBasicMaterial(); vis.noShade = true; return vis;
   }
 
-  AX.Models = { buildBike, syncBike, standY, disposeBike, ghostify, GeoBuilder, loft, roundedBox, capsule, tubeBetween, arcShell, M, lin, numberTexture };
+  AX.Models = { contactGround, contactUpdate, buildBike, syncBike, standY, disposeBike, ghostify, GeoBuilder, loft, roundedBox, capsule, tubeBetween, arcShell, M, lin, numberTexture };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

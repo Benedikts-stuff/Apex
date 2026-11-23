@@ -63,6 +63,8 @@ The pass uses a baked texture set (rock, meadow, scree, gravel, asphalt, granite
 
     python3 tools/texgen.py
 
+Only the classic look uses this pack and the props below: the game loads `pack_pass.js` and `pack_props.js` when a world is built in it (look off, or a circuit not made for the styled look; `AX.Assets.ensureClassic`), so the styled look starts without them.
+
 The retaining walls are built from real 3D stones taken from that layout. Up close you see the stones, and further away (beyond about 95 m on Medium) a flat wall with the same pattern painted on takes over. On Low there are no 3D stones.
 
 The alp huts and hay barns are modelled in Blender by `tools/blender_props.py`. `tools/bake_props.py` bakes their colour and ambient occlusion into one texture each and exports `blender/prop_hut.glb` and `blender/prop_barn.glb`. Those are packed into `assets/pack_props.js`. The Blender file is `blender/props.blend`.
@@ -73,6 +75,8 @@ Both are built by `tools/blender_sport.py` in Blender (`VARIANT` 'strada' or 'co
 Duetto 1200 and Motard 450 carry the same bought-in lever assembly on their one-piece handlebars: `tools/blender_parts.py` (`lever_set`) takes master cylinder, lever and reservoir from `assets/amaturen/Left_Clip_On_Assem1.stl`, leaves out the clip-on's fork clamp and bar stub and puts the master cylinder's clamp round the bar, on its axis - so the bar has to run straight there. The hydraulic lines start in the master cylinder's port (`LEVER_PORT`), which looks along the bar towards the middle of the bike. (The part's own bar droops 6°: its axis is not level - grips and switch housings of the sport bikes follow it, `BZ` in `tools/blender_sport.py`.) The Motard's goes without the tall remote reservoir (`resv=False`), which would stand in the chest camera's view.
 
     python3 tools/pack_bikes.py stradav4 corsa600
+
+Each bike goes into a file of its own, `assets/bike_<variant>.js` (corsa600, stradav4, duetto, supermoto). The game loads only the bike you ride before the menu and the others behind it (`AX.Assets.loadBike` in `js/assets.js`). Bikes and rider (`tools/pack_rider.py`) are meshopt-compressed by `tools/meshopt_glb.py`: positions, normals and the baked AO as small integers plus `EXT_meshopt_compression`, about a third of the size, geometry within 0.01 mm. That step needs Node.js (it runs a pinned glTF Transform through `npx`); the game decodes it with `js/vendor/meshopt_decoder.js` (meshoptimizer, MIT). A new bike variant has to be added to `VARIANTS` in `tools/pack_bikes.py`.
 
 Everything the game's rig needs to know about them (pivots, linkage, chain, pipes, discs, dash, where the rider sits, helmet and chest camera) is in `SPRUNG.stradav4` / `SPRUNG.corsa600` in `js/models.js`; the export also writes those numbers to `blender/renders/sport_<variant>_export.json`. The livery is the model's own, the same for every rider.
 
