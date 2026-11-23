@@ -152,36 +152,44 @@
     const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uT = AX.windT; sh.uniforms.uBox = { value: box };
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vWN; attribute float aRoad; varying float vRoad; attribute float aGrav; varying float vGrav;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * normal); vRoad = aRoad; vGrav = aGrav;');
-      sh.fragmentShader = MATTE(sh.fragmentShader).replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vWN; varying float vRoad; varying float vGrav; uniform float uT; uniform vec4 uBox;\n' + GLSL_GROUND)
+      // what changes only over hundreds of metres is worked out per vertex (the outer ground's vertices are 20 m apart): the cloud
+      // shadows (kilometres; and nothing inside the modelled ground) and the wobble of the dry-grass line on the high slopes
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vWN; attribute float aRoad; varying float vRoad; attribute float aGrav; varying float vGrav; varying float vCld; varying float vAltN; uniform float uT; uniform vec4 uBox;\n' + GLSL_NOISE)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          vW = (modelMatrix * vec4(position, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * normal); vRoad = aRoad; vGrav = aGrav;
+          {
+            // cloud shadows wander over the mountain sides beyond the valley floor: big soft patches, a few metres a second.
+            // Where they lie depends on the place alone (outside the finely modelled ground around the road)
+            vec2 cb = max(uBox.xy - vW.xz, 0.0) + max(vW.xz - uBox.zw, 0.0);
+            vec2 cw = vW.xz + vec2(uT * 4.2, uT * 2.4);
+            float cl = smoothstep(0.05, 0.6, nA(cw * 0.0034) * 0.65 + nA(cw * 0.0012 + vec2(7.0, 3.0)) * 0.35);
+            vCld = 0.2 * cl * smoothstep(30.0, 240.0, length(cb));
+            vAltN = nA(vW.xz * 0.01) * 40.0;
+          }`);
+      sh.fragmentShader = MATTE(sh.fragmentShader).replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vWN; varying float vRoad; varying float vGrav; varying float vCld; varying float vAltN; uniform float uT; uniform vec4 uBox;\n' + GLSL_GROUND)
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec3 g = groundCol(vW.xz);
           // the floor under the forest is darker; the high slopes turn to dry autumn grass
           g = mix(g, ${v3(P.forestFloor)}, smoothstep(0.22, 0.5, forestM(vW.xz)) * smoothstep(8.0, 16.0, vRoad) * 0.55);
-          g = mix(g, ${v3(P.gDry)} * 0.95, smoothstep(230.0, 360.0, vW.y + nA(vW.xz * 0.01) * 40.0) * 0.55);
+          g = mix(g, ${v3(P.gDry)} * 0.95, smoothstep(230.0, 360.0, vW.y + vAltN) * 0.55);
           float steep = smoothstep(0.5, 0.82, 1.0 - vWN.y);
           float rk = nA(vW.xz * 0.09);
           g = mix(g, mix(${v3(P.rock)}, ${v3(P.rockLight)}, 0.5 + 0.5 * rk), steep);
           g = mix(g, ${v3(P.earth)}, smoothstep(0.5, 0.0, vRoad) * 0.45);
-          // gravel traps on the circuit: fine grey-beige stones, a soft raked edge into the grass
-          {
+          // gravel traps on the circuit: fine grey-beige stones, a soft raked edge into the grass. Only worked out where there can be
+          // any: below vGrav -0.61 the edge noise cannot lift it above -0.35, so gm is exactly 0 there and the colour stays as it is
+          // the fine stone grain fades out with distance before it can shimmer (taken outside the branch: derivatives need all pixels)
+          float fw2 = max(length(dFdx(vW.xz)), length(dFdy(vW.xz)));      // how much ground one pixel covers, along its longer side [m]
+          if (vGrav > -0.61) {
             float gm = smoothstep(-0.35, 0.35, vGrav + (nA(vW.xz * 0.45) - 0.5) * 0.5);
-            // the fine stone grain fades out with distance before it can shimmer
-            float fw2 = max(length(dFdx(vW.xz)), length(dFdy(vW.xz)));      // how much ground one pixel covers, along its longer side [m]
             float pb = mix(0.5, nA(vW.xz * 1.6), 1.0 - smoothstep(0.12, 0.31, fw2)) * 0.55 + mix(0.5, nA(vW.xz * 7.0), 1.0 - smoothstep(0.028, 0.07, fw2)) * 0.45;
             vec3 gc = mix(${v3(P.gravelDark)}, ${v3(P.gravel)}, smoothstep(0.2, 0.85, pb));
             g = mix(g, gc, gm);
           }
-          // cloud shadows wander over the mountain sides beyond the valley floor: big soft patches, a few metres a second.
-          // Where they lie depends on the place alone (outside the finely modelled ground around the road)
-          vec2 cb = max(uBox.xy - vW.xz, 0.0) + max(vW.xz - uBox.zw, 0.0);
-          vec2 cw = vW.xz + vec2(uT * 4.2, uT * 2.4);
-          float cl = smoothstep(0.05, 0.6, nA(cw * 0.0034) * 0.65 + nA(cw * 0.0012 + vec2(7.0, 3.0)) * 0.35);
-          g *= 1.0 - 0.2 * cl * smoothstep(30.0, 240.0, length(cb));
+          g *= 1.0 - vCld;      // the cloud shadows (vertex shader)
           diffuseColor.rgb = g;`);
     };
-    m.customProgramCacheKey = () => 'ps-terrain4';
+    m.customProgramCacheKey = () => 'ps-terrain5';
     return m;
   }
   function roadMat(hw, loop, kw, lapLen, dirt) {
