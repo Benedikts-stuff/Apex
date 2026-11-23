@@ -259,6 +259,8 @@
       const pace = d.base + d.spread * (1 - 2 * (slot / Math.max(1, n - 1))) + rng.range(-0.006, 0.006), style = styles.length ? styles[k % styles.length] : null;
       const b = addBike(spec, riders[k % riders.length], { assist: style ? AX.AI_STYLE_ASSIST : AX.ASSISTS.ai }); b.placeOnGrid(slot); G.ai.push(new AX.AIRider(b, t, pace, 100 + k * 31 + (Date.now() & 255), style)); slot++;
     }
+    for (let i = 1; i < G.bikes.length; i++) G.bikes[i].mapCol = MAP_COL[(i - 1) % MAP_COL.length];      // one colour each (minimap, standings); you are amber
+    G.player.mapCol = '#e9a23b';
     for (const b of G.bikes) {
       b.onLap = onLap; b.onCrash = (bk, type) => { if (bk === G.player) { banner(T['crash_' + type] || type, '', 1.5); sound.crash(clamp(bk.speed / 40, 0.4, 1)); G.shake = 0.35; } else if (distToPlayer(bk) < 60) sound.crash(0.35); burst(bk); };
     }
@@ -776,7 +778,7 @@
         for (let r = 0; r < ord.length; r++) {
           const b = G.bikes[ord[r]]; let gap = '';
           if (r > 0) { const dp = lead.prog - b.prog; gap = b.finished && lead.finished && (b.finishLap | 0) < (lead.finishLap | 0) ? '+' + ((lead.finishLap | 0) - (b.finishLap | 0)) + ' L' : b.finished && lead.finished ? '+' + (b.finishTime - lead.finishTime).toFixed(1) : dp > G.track.length ? '+' + Math.floor(dp / G.track.length) + ' L' : '+' + (dp / Math.max(18, b.speed, lead.speed * 0.7)).toFixed(1); }
-          html += '<div class="r' + (ord[r] === 0 ? ' me' : '') + (b.crashed ? ' out' : '') + '"><span class="p">' + (r + 1) + '</span><span class="c" style="background:' + b.rider.c1 + '"></span><span class="n">' + b.rider.name + '</span><span class="g">' + gap + '</span></div>';
+          html += '<div class="r' + (ord[r] === 0 ? ' me' : '') + (b.crashed ? ' out' : '') + '"><span class="p">' + (r + 1) + '</span><span class="c" style="background:' + colOf(b) + '"></span><span class="n">' + b.rider.name + '</span><span class="g">' + gap + '</span></div>';
         }
         hud.tower.innerHTML = html;
       } else hud.tower.innerHTML = '';
@@ -799,19 +801,19 @@
     trackPath(c, G.track, 220, 22, 8, 'rgba(0,0,0,0.28)'); mapT = trackPath(c, G.track, 220, 22, 2.5, 'rgba(243,239,230,0.9)');
     const t = G.track; for (const [i, col] of t.open ? [[t.startIdx, '#8fd6a2'], [t.finishIdx, '#e9a23b']] : [[0, '#e9a23b']]) { c.fillStyle = col; c.save(); c.translate(t.px[i] * mapT.sc + mapT.ox, t.pz[i] * mapT.sc + mapT.oz); c.rotate(t.yaw[i]); c.fillRect(-1.5, -7, 3, 14); c.restore(); }
   }
+  // the others on the minimap: one colour each, clearly apart from each other and from you (amber), and readable on the dark map and
+  // the white road - not the riders' own colours, two of which look like yours and two of which vanish (white, near black)
+  const MAP_COL = ['#3b8bff', '#2fd06f', '#ff4d4d', '#b86bff', '#18d0e0', '#ff6fb5', '#a6e22e', '#ff2bd6', '#8f9bff', '#0fb39a'];      // (no orange or yellow: those read as you)
+  const colOf = (b) => b.mapCol || b.rider.c1;      // the same colour on the map, in the standings and on the results
   function drawMinimap() {
     const cv = $('minimap'), c = cv.getContext('2d'); c.clearRect(0, 0, 220, 220); c.drawImage(mapBase, 0, 0);
-    // riders online (G.remote, not in G.bikes): where drawRemotes has put them, in their colour; under the local bikes, so yours stays on top
-    for (const id in (G.remote || {})) {
-      const r = G.remote[id], b = r.b; if (!r.buf.length || !r.vis.root.visible) continue;
-      const x = b.x * mapT.sc + mapT.ox, y = b.z * mapT.sc + mapT.oz;
-      c.beginPath(); c.arc(x, y, 3.6, 0, 7); c.fillStyle = (b.rider && b.rider.c1) || '#f3efe6'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = 'rgba(0,0,0,0.45)'; c.stroke();
-    }
-    for (let i = G.bikes.length - 1; i >= 0; i--) {
-      const b = G.bikes[i], x = b.x * mapT.sc + mapT.ox, y = b.z * mapT.sc + mapT.oz;
-      c.beginPath(); c.arc(x, y, i === 0 ? 5.5 : 3.6, 0, 7); c.fillStyle = i === 0 ? '#e9a23b' : b.rider.c1; c.fill(); c.lineWidth = 1.5; c.strokeStyle = 'rgba(0,0,0,0.45)'; c.stroke();
-    }
+    const dot = (b, r, col) => { const x = b.x * mapT.sc + mapT.ox, y = b.z * mapT.sc + mapT.oz; c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = col; c.fill(); c.lineWidth = 1.5; c.strokeStyle = 'rgba(0,0,0,0.55)'; c.stroke(); };
+    // riders online (G.remote, not in G.bikes) where drawRemotes has put them, then the AI riders; each in the colour it was given
+    for (const id in (G.remote || {})) { const r = G.remote[id]; if (r.buf.length && r.vis.root.visible) dot(r.b, 3.8, colOf(r.b)); }
+    for (let i = G.bikes.length - 1; i >= 1; i--) dot(G.bikes[i], 3.8, colOf(G.bikes[i]));
+    if (G.bikes[0]) dot(G.bikes[0], 5.5, colOf(G.bikes[0]));      // you, on top
   }
+
 
   /* ------------------------------------------------------------------ state changes */
   function show(id, on) { $(id).classList.toggle('hidden', !on); }
@@ -1152,6 +1154,7 @@
     const b = new AX.Bike(spec, G.track, { assist: AX.ASSISTS.ai, isPlayer: false }); b.rider = rider;
     const vis = AX.Models.buildBike(spec, rider, { env: G.world.env, batch: false }); G.world.scene.add(vis.root); if (G.world.styled) AX.PassStyle.tameBike(vis.root); vis.root.visible = false; vis.rider.group.visible = false;
     const tag = document.createElement('div'); tag.className = 'net-tag'; tag.textContent = rider.name; $('hud').appendChild(tag);
+    b.mapCol = MAP_COL[Object.keys(G.remote).length % MAP_COL.length];      // one colour each, in the order they turn up (it stays all race)
     r = G.remote[id] = { id, b, vis, buf: [], tag, name: rider.name };
     if (!AX.Assets.bikeReady(spec.id)) AX.Assets.ensureBike(spec.id).then(() => {      // his bike still loading: drawn again with its model once it is in
       if (!G.remote || G.remote[id] !== r || !G.world) return;
@@ -1304,7 +1307,7 @@
       ord.forEach((bi, r) => {
         const b = G.bikes[bi]; let tm;
         if (r === 0) tm = b.finished ? AX.formatTime(b.finishTime) : '–'; else if (b.finished && lead.finished && (b.finishLap | 0) < (lead.finishLap | 0)) tm = '+' + ((lead.finishLap | 0) - (b.finishLap | 0)) + ' L'; else if (b.finished && lead.finished) tm = '+' + (b.finishTime - lead.finishTime).toFixed(3); else { const dp = lead.prog - b.prog; tm = '+' + (dp / Math.max(20, b.speed)).toFixed(1); }
-        html += '<tr class="' + (bi === 0 ? 'me' : '') + '"><td>' + (r + 1) + '</td><td><span class="chip" style="background:' + b.rider.c1 + '"></span>' + b.rider.name + '</td><td class="t">' + tm + '</td></tr>';
+        html += '<tr class="' + (bi === 0 ? 'me' : '') + '"><td>' + (r + 1) + '</td><td><span class="chip" style="background:' + colOf(b) + '"></span>' + b.rider.name + '</td><td class="t">' + tm + '</td></tr>';
       });
       $('resTable').innerHTML = html;
     }

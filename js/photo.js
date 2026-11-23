@@ -25,6 +25,7 @@
   function place(world, t, surf) {
     spot = spotFor(t); best = null; pending = null; held = null; lastIdx = -1;
     if (!spot) return;
+    spot.track = t.id;
     const { GeoBuilder, roundedBox, M } = AX.Models, gb = new GeoBuilder(), y = surf(spot.x, spot.z).y;
     spot.y = y;
     for (let k = 0; k < 3; k++) {     // three legs from the head down to the ground
@@ -46,7 +47,7 @@
 
   /* every frame, before the picture is drawn: is the player at the shutter? Then this frame is drawn once more from the tripod */
   function frame(G, camera, post, renderer) {
-    if (!spot || !G.player || G.state !== 'race') return;
+    if (!spot || !G.player || G.state !== 'race' || spot.track !== G.track.id) return;      // (only on the track it was placed for)
     const p = G.player, i = p.idx, n = G.track.n;
     if (held && G.time - held.t > 1.0) { if (!held.crash && (!best || Math.abs(held.lean) > Math.abs(best.lean))) best = held; held = null; }
     if (held && p.crashed) held.crash = true;

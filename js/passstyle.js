@@ -1089,7 +1089,7 @@ ${DIRT_COL}` : `
       sc.add(f);
     };
     if (LOOP) gate(t.startIdx, true, 'START · ZIEL'); else { gate(t.startIdx, true); gate(t.finishIdx, false); }
-    if (LOOP && AX.Photo) AX.Photo.place(this, t, surf);      // the photographer's tripod (js/photo.js)
+    if (AX.Photo) AX.Photo.place(this, t, surf);      // the photographer's tripod (js/photo.js) - on every world: one with no photo point clears the last one's
 
     /* ---- the stone bridge over the stream, and the water */
     if (t.stream) {
