@@ -563,7 +563,7 @@ if 'body' in STAGES:
     # ---- seat: long, flat at the back, climbing onto the tank all the way to the filler
     SEATS = [dict(x=0.215, y=1.03, w=0.035, ht=0.008, hb=0.01, e=2.4), dict(x=0.15, y=1.022, w=0.065, ht=0.014, hb=0.016, e=2.8), dict(x=0.06, y=0.99, w=0.09, ht=0.02, hb=0.025, e=3.2),
              dict(x=-0.05, y=0.955, w=0.11, ht=0.022, hb=0.035, e=3.6), dict(x=-0.18, y=0.928, w=0.12, ht=0.022, hb=0.03, e=3.8), dict(x=-0.35, y=0.915, w=0.122, ht=0.02, hb=0.018, e=3.8),
-             dict(x=-0.52, y=0.918, w=0.11, ht=0.02, hb=0.018, e=3.6), dict(x=-0.63, y=0.93, w=0.085, ht=0.014, hb=0.008, e=3.0)]
+             dict(x=-0.52, y=0.922, w=0.11, ht=0.02, hb=0.018, e=3.6), dict(x=-0.62, y=0.945, w=0.09, ht=0.016, hb=0.012, e=3.2), dict(x=-0.70, y=0.972, w=0.062, ht=0.011, hb=0.01, e=2.8)]
     loft('seat', SEATS, M_seat, 'body', ring=18, subsurf=2)
     def seat_top(x):
         S = SEATS
@@ -588,9 +588,9 @@ if 'body' in STAGES:
     # ---- side skin: one moulded part each side from the pointed nose beside the fork over the front of the tank, under the seat, down over the
     # rear tank behind the engine and up into the tail's tip - it flows in one piece as on the factory bikes; its edges roll in under the seat and
     # the tail deck. Columns run from the tail's tip to the nose; the dip in its bottom edge at the frame is where the black side cover shows.
-    SK_top = [(-1.05, 1.025, 0.02), (-0.98, 1.018, 0.045), (-0.88, 1.003, 0.065), (-0.75, 0.975, 0.085), (-0.63, 0.935, 0.10), (-0.50, 0.922, 0.112), (-0.35, 0.918, 0.117),
+    SK_top = [(-1.0, 1.025, 0.02), (-0.935, 1.018, 0.045), (-0.86, 1.003, 0.065), (-0.75, 0.975, 0.085), (-0.63, 0.935, 0.10), (-0.50, 0.922, 0.112), (-0.35, 0.918, 0.117),
               (-0.20, 0.917, 0.12), (-0.08, 0.925, 0.13), (0.05, 0.937, 0.138), (0.18, 0.95, 0.15), (0.33, 0.955, 0.167), (0.51, 0.93, 0.176)]
-    SK_bot = [(-1.05, 1.017, 0.024), (-0.98, 1.0, 0.07), (-0.88, 0.975, 0.1), (-0.75, 0.94, 0.125), (-0.63, 0.83, 0.124), (-0.53, 0.71, 0.13), (-0.40, 0.625, 0.133),
+    SK_bot = [(-1.0, 1.017, 0.024), (-0.935, 1.0, 0.07), (-0.86, 0.975, 0.1), (-0.75, 0.94, 0.125), (-0.63, 0.83, 0.124), (-0.53, 0.71, 0.13), (-0.40, 0.625, 0.133),
               (-0.27, 0.586, 0.134), (-0.16, 0.58, 0.132), (-0.06, 0.80, 0.14), (0.10, 0.795, 0.16), (0.26, 0.77, 0.175), (0.36, 0.73, 0.179)]
     SK_nose = [(0.51, 0.93, 0.176), (0.47, 0.88, 0.179), (0.43, 0.83, 0.181), (0.39, 0.775, 0.181), (0.36, 0.73, 0.179)]
     SA, SB = (0.10, 0.79), (0.52, 0.905)                   # the front slash: black below it
@@ -618,16 +618,16 @@ if 'body' in STAGES:
         # ---- side cover: black, over the frame and the cylinder's flank, closing the bodywork between the front and the rear tanks
         top = lerp((-0.14, 0.83, 0.122), (0.03, 0.785, 0.146)); bot = lerp((-0.17, 0.60, 0.125), (0.03, 0.578, 0.146))
         moulded('sidecover%d' % sg, coons(top, bot, lerp(top[0], bot[0]), lerp(top[-1], bot[-1]), 0.006), G_black, 'body', sg, 0.004, bot=(0.02, 0.004))
-        tube('grab%d' % sg, [(-0.625, 0.93, sg * 0.104), (-0.645, 0.965, sg * 0.104), (-0.76, 1.006, sg * 0.09), (-0.79, 0.985, sg * 0.084)], 0.0075, X_tdark, 'body', seg=10, smooth=4)
+        tube('grab%d' % sg, [(-0.70, 0.955, sg * 0.094), (-0.715, 0.99, sg * 0.094), (-0.80, 1.012, sg * 0.083), (-0.825, 0.995, sg * 0.078)], 0.0075, X_tdark, 'body', seg=10, smooth=4)
     cyl('fillerR', 0.022, 0.012, (-0.57, 0.936, -0.098), G_black, 'body', axis='y', seg=18, bevel=0.003)
 
     # ---- tail: its deck, crowned, meets the skin's top edge, so tail and tank are one shape; black underneath; tail light under the tip, the plate below
-    TD = [(-0.56, 0.926, 0.106), (-0.63, 0.935, 0.10), (-0.75, 0.975, 0.085), (-0.88, 1.003, 0.065), (-0.98, 1.018, 0.045), (-1.05, 1.025, 0.02)]
+    TD = [(-0.56, 0.926, 0.106), (-0.63, 0.935, 0.10), (-0.75, 0.975, 0.085), (-0.86, 1.003, 0.065), (-0.935, 1.018, 0.045), (-1.0, 1.025, 0.02)]
     panel('taildeck', [[(x, y + 0.016 * (1 - (k / 3) ** 2), w * k / 3) for k in range(-3, 4)] for (x, y, w) in TD], 0.005, G_turq, 'body', subsurf=2)
-    across('tailunder', [(-0.66, 0.94, 0.122), (-0.75, 0.958, 0.122), (-0.85, 0.982, 0.105), (-0.95, 1.0, 0.075), (-1.04, 1.017, 0.026)], G_black, 'body', 0.004, 0.008)
-    box('taillight', (0.03, 0.016, 0.06), (-1.0, 0.993, 0.0), L_tail, 'body', rot=(0, 0, 0.15), bevel=0.004)
-    plate('plateholder', [(-0.03, -0.09), (0.03, -0.09), (0.03, 0.0), (-0.03, 0.0)], 0.004, G_black, 'body', origin=(-1.0, 0.99, 0.0), ex=(0, 0, 1), ey=(0.25, 0.97, 0), bevel=0.001)
-    plate('numberplate', [(-0.08, -0.05), (0.08, -0.05), (0.08, 0.05), (-0.08, 0.05)], 0.003, G_white, 'body', origin=(-1.012, 0.885, 0.0), ex=(0, 0, 1), ey=(0.25, 0.97, 0), bevel=0.0015)
+    across('tailunder', [(-0.66, 0.94, 0.122), (-0.75, 0.958, 0.122), (-0.83, 0.982, 0.105), (-0.91, 1.0, 0.075), (-0.99, 1.017, 0.026)], G_black, 'body', 0.004, 0.008)
+    box('taillight', (0.03, 0.016, 0.06), (-0.955, 0.993, 0.0), L_tail, 'body', rot=(0, 0, 0.15), bevel=0.004)
+    plate('plateholder', [(-0.03, -0.06), (0.03, -0.06), (0.03, 0.0), (-0.03, 0.0)], 0.004, G_black, 'body', origin=(-0.955, 0.99, 0.0), ex=(0, 0, 1), ey=(0.45, 0.89, 0), bevel=0.001)
+    plate('numberplate', [(-0.08, -0.045), (0.08, -0.045), (0.08, 0.045), (-0.08, 0.045)], 0.003, G_white, 'body', origin=(-0.968, 0.935, 0.0), ex=(0, 0, 1), ey=(0.45, 0.89, 0), bevel=0.0015)          # (high and leaning back: clear of the tyre at full travel)
 
     # ---- skid plate: a shell under the engine, up its sides and over the front of the frame; a tool box let into its front
     across('skid_bottom', [(0.27, 0.284, 0.112), (0.12, 0.282, 0.118), (-0.02, 0.282, 0.118), (-0.14, 0.29, 0.105)], M_skid, 'body', 0.006, -0.004)
