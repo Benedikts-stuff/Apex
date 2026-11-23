@@ -139,6 +139,27 @@
   };
   AX.BIKE_ORDER.push('supermoto');
 
+  /* The adventure bike: a Ténéré 700 (tools/blender_tenere.py) - a 689 cm³ parallel twin on a 21-inch front wheel and knobbly tyres, long-travel
+     suspension, a rally tower with four lights and a tall screen; its dash sits in the tower (models.js SPRUNG.tenere.dash). Built for the Dakar map. */
+  AX.BIKES.tenere = {
+    id: 'tenere', name: 'TÉNÉRÉ 700', cls: 'Adventure', engineLabel: '689 cm³ · 2 Zyl.',
+    blurb: { de: 'Hoch, lang und unerschütterlich. Auf Stollenreifen wenig Grip auf Asphalt, dafür geht sie überall.', en: 'Tall, long and unflappable. Little grip on tarmac from the knobbly tyres, but it goes anywhere.' },
+    mass: 285, power: 54, redline: 10000, idle: 1350,
+    gears: [20.8, 27.9, 36.3, 45.6, 54.3, 61.5],
+    gearbox: { ratios: [37 / 13, 34 / 16, 31 / 19, 26 / 20, 24 / 22, 27 / 28], top: 61.5, primary: 77 / 40, chain: 46 / 15, from: 'Yamaha Ténéré 700, Bedienungsanleitung' },
+    gearTq: [1.0],
+    torqueShape: [[0, 0.72], [0.2, 0.86], [0.4, 0.97], [0.55, 1.0], [0.7, 0.98], [0.82, 0.93], [0.92, 0.84], [1.0, 0.72]],
+    wheelbase: 1.59, cgB: 0.62, cgH: 0.68, mu: 1.32, maxLean: 47, leanRate: 7.6, brake: 11.0, dragTop: 53,
+    susp: { sag: [0.06, 0.07], travel: [0.21, 0.20], hz: [1.45, 1.5], zeta: [0.5, 0.5] },      // 210 / 200 mm of travel: soft and long, it sits deep and dives far
+    stats: { speed: 0.5, accel: 0.56, torque: 0.9, agility: 0.55, lean: 0.5, brake: 0.7 },
+    engine: { cyl: 2, fire: [0, 0.375], rough: 0.1, pipe: 0.005, bright: 0.6, body: 1.4,
+      // 270° crank parallel twin: the beat of a 90° V-twin, softer and more muffled through the long pipe
+      multi: { fire: [0, 0.375], rough: 0.1,
+        tune: { cg: [1, 0.9], hd: [0, 0.0003], pulse: 0.001, header: 0.0014, silencer: 0.0014, boom: 1.2, bark: 1.0, barkHz: 560, crack: 1.0, rasp: 0.08, low: 0.6, intake: 0.9, boxHz: 200, runnerHz: 440, mech: 0.3, pops: 0.8, lump: 1.2, jitter: 0.00003, tail: 0.6, valve: 0.6, fill: 2.0, step: 0.2, gain: 0.58, vnoise: 0.04, inoise: 0.15, hiss: 0.02, top: 10000, pack: 0.25, tickQ: 1.5, edge: 1.8, popNoise: 0.35, ceil: 1 } } },
+    style: { fairing: 'naked', model: 'tenere', tail: 'slim', exhaust: 'side', bars: 'wide', winglets: false, scale: 1.0 }
+  };
+  AX.BIKE_ORDER.push('tenere');
+
   /* the speed at the redline in each gear, from the real gearbox (see `gears` above) */
   for (const id in AX.BIKES) {
     const b = AX.BIKES[id], gb = b.gearbox; if (!gb) continue;

@@ -540,7 +540,7 @@
     const g = new THREE.Group(); g.add(frame); m.position.z = 0.016; g.add(m);
     g.position.set(naked ? 0.462 : 0.45, naked ? 1.005 : 1.035, 0); /* Duetto: tucked behind the top of the number plate */ g.scale.setScalar(0.8); g.rotation.set(0, -Math.PI / 2, 0); g.rotateX(-0.55);
     const da = v.dashAt;      // the model has a dash of its own: the live display lies on its glass, no housing of ours round it
-    if (da) { frame.visible = false; m.position.z = 0; g.scale.setScalar(0.7); g.rotation.set(0, -Math.PI / 2, 0); g.rotateX(-da[2]);
+    if (da) { frame.visible = false; m.position.z = 0; g.scale.setScalar(da[3] || 0.7); g.rotation.set(0, -Math.PI / 2, 0); g.rotateX(-da[2]);      // da[3]: a smaller picture for a narrow display
       g.position.set(da[0] - 0.0025 * Math.sin(da[2]) - 0.003 * Math.cos(da[2]), da[1] - 0.0025 * Math.cos(da[2]) + 0.003 * Math.sin(da[2]), 0); }
     v.susG.add(g); v.dash = g; v.dashCtx = c.getContext('2d'); v.dashCtx.setTransform(4, 0, 0, 4, 0, 0); v.dashTex = tx; v.dashT = 0;
   }
@@ -1314,7 +1314,7 @@
   }
 
   // medal times per bike, set from what a quick, clean AI run manages on the pass
-  const PAR = { corsa: 72.5, strada: 74.0, duetto: 78.5, supermoto: 76.0 };
+  const PAR = { corsa: 72.5, strada: 74.0, duetto: 78.5, supermoto: 76.0, tenere: 84.0 };
   function medalTimes(bike) { const p = PAR[bike] || 75; return [['g', T.gold, p + 1.5], ['s', T.silver, p + 6], ['b', T.bronze, p + 14]]; }
 
   function showResults() {
