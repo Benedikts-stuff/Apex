@@ -35,3 +35,14 @@ A races, B watches (Task 2's setup). A second racer for B to switch to can be fa
 - **own bike hidden and still**: in B, `APEX.vis[0].root.visible` → `false`; `APEX.player.x` unchanged over 2 s.
 - **spectator menu**: Esc in B opens the race menu (`APEX.netMenu` → `true`), the race goes on (`APEX.state` → `'race'`); its *To lobby* → `AX.Online.Lobby.meta.st` → `'lobby'`.
 - **rider leaves while watched**: B watches the fake racer; stop its states → within 6 s `APEX.watch` is A's id; no console errors.
+
+## Task 4 - joining a race in progress, watching after your finish
+
+- **join mid-race**: A races alone (B in the lobby, not watching); after GO in B: the lobby menu has `watchrace` (`APEX._ui.menuItem('watchrace')` → `true`);
+  within 2 s `APEX.spectate` → `true`, `APEX.state` → `'race'` (no countdown), `APEX.watch` → A's id, and `APEX.raceTime` is within 0.5 s of A's `APEX.raceTime`.
+- **watch after finish**: A and B race; when A has finished (results shown): A's results list has `T.watchRest` while B races; it shows the race with
+  `APEX.watch` → B's id; Escape brings the results back; once B has finished the item is gone. (A quick finish: in A, `APEX._r` frames with the
+  AI riding; or set B to finish by `APEX._lobbyMsg({ k: 'fin', race: APEX.net.race, time: 99, f: <B's id> })` in A.)
+- **spectator's results**: B watched the whole race; when every racer has finished, B shows the online results: `APEX.state` → `'results'`,
+  `document.getElementById('resTitle').textContent` → `'–'`; *To lobby* → `L.meta.st` → `'lobby'`, `L.meta.watch` → `true`.
+- **next start pulls the spectator in**: B still on the results of the last race, `L.meta.st === 'watch'`; A starts again → B: `APEX.net.race` is the new race, `APEX.spectate` → `true`.
