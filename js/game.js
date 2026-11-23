@@ -87,7 +87,7 @@
     friends: 'MULTIPLAYER', friendsNote: 'Eine private Lobby für bis zu 4 Fahrer. Schick den Link an deine Freunde, ihr startet gemeinsam und fahrt gleichzeitig. Zusammenstöße gibt es keine. Die Zeiten zählen nur unter euch, die Bestenliste ist fürs Zeitfahren.',
     joinL: 'LOBBY BEITRETEN', joinNote: 'Mit dem Code, den dir ein Freund geschickt hat.', codeAsk: 'Code der Lobby', codeWhy: 'Fünf Zeichen, zum Beispiel KXQ7R. Mit dem Link deines Freundes geht es auch direkt.',
     codeHint: 'Enter: OK · Esc: abbrechen', codeErr: 'Das ist kein gültiger Code.', lobby: 'LOBBY', lbReady: 'BEREIT', lbUnready: 'DOCH NICHT BEREIT', lbStart: 'START', lbCopy: 'LINK KOPIEREN', lbCopied: 'Link kopiert.',
-    lbLeave: 'VERLASSEN', lbTrack: 'STRECKE', lbHost: 'GASTGEBER', lbWait: 'wartet', lbIsReady: 'bereit', lbInRace: 'im Rennen', watching: 'ZUSCHAUEN', lbWatchRace: 'RENNEN ANSEHEN', watchRest: 'DEN ANDEREN ZUSEHEN', lbWatch: 'ZUSCHAUEN', lbUnwatch: 'DOCH MITFAHREN', lbWatches: 'schaut zu', lbWatchNote: 'Dieses Rennen nicht mitfahren, sondern zusehen.', lbNoRiders: 'Niemand fährt mit: mindestens einer muss bereit sein.', lbJoining: 'Verbinde …', lbFail: 'Keine Verbindung zur Lobby. Später noch mal versuchen.',
+    lbLeave: 'VERLASSEN', lbTrack: 'STRECKE', lbHost: 'GASTGEBER', lbWait: 'wartet', lbIsReady: 'bereit', lbInRace: 'im Rennen', watching: 'ZUSCHAUEN', viewers1: '1 SCHAUT ZU', viewersN: '%n SCHAUEN ZU', lbWatchRace: 'RENNEN ANSEHEN', watchRest: 'DEN ANDEREN ZUSEHEN', lbWatch: 'ZUSCHAUEN', lbUnwatch: 'DOCH MITFAHREN', lbWatches: 'schaut zu', lbWatchNote: 'Dieses Rennen nicht mitfahren, sondern zusehen.', lbNoRiders: 'Niemand fährt mit: mindestens einer muss bereit sein.', lbJoining: 'Verbinde …', lbFail: 'Keine Verbindung zur Lobby. Später noch mal versuchen.',
     lbFull: 'Die Lobby ist voll (4 Fahrer).', lbAlone: 'Schick den Link an deine Freunde. Du kannst auch allein starten.', lbNotReady: 'Noch nicht alle bereit.', lbAllReady: 'Alle bereit. Der Gastgeber startet.',
     lbHostStart: 'Alle bereit. Du startest mit START.', lbHostWait: 'Du bist Gastgeber. Sobald alle bereit sind, startest du.', lbRacing: 'Gerade läuft ein Rennen. Danach geht es zusammen weiter.', lbReadyNote: 'Zeig, dass du startklar bist.',
     lbStartNote: 'Startet das Rennen für alle in der Lobby. Die Ampel geht bei allen gleichzeitig aus.', lbLeaveNote: 'Zurück zur Strecke.', lbKeys: [['← →', 'WÄHLEN'], ['Enter', 'OK'], ['Esc', 'VERLASSEN']],
@@ -112,7 +112,7 @@
     friends: 'MULTIPLAYER', friendsNote: 'A private lobby for up to 4 riders. Send the link to your friends; you start together and ride at the same time. Nobody collides. The times count among you; the leaderboard is the time trial’s.',
     joinL: 'JOIN A LOBBY', joinNote: 'With the code a friend sent you.', codeAsk: 'Lobby code', codeWhy: 'Five characters, like KXQ7R. Your friend’s link takes you straight in as well.',
     codeHint: 'Enter: OK · Esc: cancel', codeErr: 'That is not a valid code.', lobby: 'LOBBY', lbReady: 'READY', lbUnready: 'NOT READY', lbStart: 'START', lbCopy: 'COPY LINK', lbCopied: 'Link copied.',
-    lbLeave: 'LEAVE', lbTrack: 'TRACK', lbHost: 'HOST', lbWait: 'waiting', lbIsReady: 'ready', lbInRace: 'racing', watching: 'WATCHING', lbWatchRace: 'WATCH RACE', watchRest: 'WATCH THE OTHERS', lbWatch: 'WATCH', lbUnwatch: 'RACE INSTEAD', lbWatches: 'watching', lbWatchNote: 'Sit this race out and watch it.', lbNoRiders: 'Nobody is racing: at least one rider must be ready.', lbJoining: 'Connecting …', lbFail: 'No connection to the lobby. Try again later.',
+    lbLeave: 'LEAVE', lbTrack: 'TRACK', lbHost: 'HOST', lbWait: 'waiting', lbIsReady: 'ready', lbInRace: 'racing', watching: 'WATCHING', viewers1: '1 WATCHING', viewersN: '%n WATCHING', lbWatchRace: 'WATCH RACE', watchRest: 'WATCH THE OTHERS', lbWatch: 'WATCH', lbUnwatch: 'RACE INSTEAD', lbWatches: 'watching', lbWatchNote: 'Sit this race out and watch it.', lbNoRiders: 'Nobody is racing: at least one rider must be ready.', lbJoining: 'Connecting …', lbFail: 'No connection to the lobby. Try again later.',
     lbFull: 'The lobby is full (4 riders).', lbAlone: 'Send the link to your friends. You can also start alone.', lbNotReady: 'Not everyone is ready yet.', lbAllReady: 'Everyone is ready. The host starts.',
     lbHostStart: 'Everyone is ready. Press START.', lbHostWait: 'You are the host. Once everyone is ready, you start.', lbRacing: 'A race is on. You go on together after it.', lbReadyNote: 'Show that you are set to go.',
     lbStartNote: 'Starts the race for everyone in the lobby. The lights go out for all at the same moment.', lbLeaveNote: 'Back to the track.', lbKeys: [['← →', 'SELECT'], ['Enter', 'OK'], ['Esc', 'LEAVE']],
@@ -552,6 +552,21 @@
     if (G.spectate && !G.watch) { const l = watchable(); if (l.length) { G.watch = l[0]; G.camInit = false; G.povReset = true; } }
     const tag = $('watchTag'), r = G.watch && G.remote && G.remote[G.watch], txt = r ? T.watching + ' · ' + (r.name || '') : '';
     if (tag && tag.textContent !== txt) { tag.textContent = txt; tag.classList.toggle('hidden', !txt); }
+    // who is watching you: everyone in the lobby whose status names you (syncWatching, on their side). Shown while you ride and look at
+    // yourself; it fades in and out (style.css .viewers), the number stays readable while it fades
+    const L = LB(), me = L && L.status === 'in' && L.meta ? L.meta.id : null;
+    const n = me && G.net && !G.spectate && !G.watch && (G.state === 'race' || G.state === 'countdown' || G.state === 'finished' || G.state === 'paused') ? L.list().filter((q) => q.id !== me && q.watching === me).length : 0;
+    const vk = n + '|' + S.lang;
+    if (vk !== G.viewersK) { G.viewersK = vk; const el = $('viewers'); if (n) el.querySelector('span').textContent = n === 1 ? T.viewers1 : T.viewersN.replace('%n', n); el.classList.toggle('show', n > 0); }
+  }
+  /* whom you are watching, for the lobby (so that rider sees it): in your status, only when it changes and at most every 0.4 s
+     (switching through the riders fast is one update at the end, not one per rider). Not in the menu, the results or a replay */
+  function syncWatching(dt) {
+    const L = LB(); if (!L || L.status !== 'in' || !L.meta) return;
+    const live = G.state === 'race' || G.state === 'countdown' || G.state === 'finished' || G.state === 'paused';
+    const w = G.net && G.watch && live ? G.watch : null;
+    G.watchSyncT = Math.max(0, (G.watchSyncT || 0) - dt);
+    if (w !== (L.meta.watching || null) && G.watchSyncT <= 0) { L.update({ watching: w }); G.watchSyncT = 0.4; }
   }
   /* wind on the camera: at speed the view sways the least bit - a slow roll and nod (about 1 - 2.6 Hz, sums of sines, never random),
      a tenth of a degree or so at the most. Only the camera turns: the bike and the rider do not move. More sitting up, less tucked in */
@@ -1932,6 +1947,7 @@
       } else if (g && p.lap >= 0 && G.state !== 'menu' && G.state !== 'replay') { const f = p.lapTime * 30, i0 = Math.floor(f); const S6 = G.ghost.v === 6 ? 6 : 5; if (i0 * S6 + 2 * S6 - 1 < g.length) { const a = i0 * S6, k = f - i0; on = true; GH.x = lerp(g[a], g[a + S6], k); GH.z = lerp(g[a + 1], g[a + S6 + 1], k); GH.yaw = g[a + 2] + AX.wrapAngle(g[a + S6 + 2] - g[a + 2]) * k; GH.lean = lerp(g[a + 3], g[a + S6 + 3], k); GH.pitch = lerp(g[a + 4], g[a + S6 + 4], k); GH.y = S6 === 6 ? lerp(g[a + 5], g[a + 11], k) : 0; GH.slope = 0; AX.Models.syncBike(vis, GH, dt, G.time); } }
       vis.root.visible = on && Math.hypot(GH.x - p.x, GH.z - p.z) > 2.5; vis.rider.group.visible = vis.root.visible;
     }
+    syncWatching(dt);
     if (G.net) { netSend(); netRecSelf(); if (G.state === 'replay' && G.replayNet) replayRiders(dt); else drawRemotes(dt); }
     if (G.state !== 'paused') {
       const sc = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
