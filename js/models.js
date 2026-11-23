@@ -540,7 +540,9 @@
     const wheelF = new THREE.Mesh(wheelGeometry(Rf, wF, RIMS[spec.id] || 0x222, false), mats.gloss);
     const wfHolder = new THREE.Group(); wfHolder.applyMatrix4(M(hx, Rf, 0).premultiply(inv)); wfHolder.add(wheelF); steerG.add(wfHolder);
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(wb + 0.9, 0.62), contactShadowMat()); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.034; shadow.renderOrder = 3; shadow.receiveShadow = true; rootG.add(shadow);
-    const tyreSh = [hx, -hx].map((x) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.62), tyreShadowMat()); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.035, 0); m.renderOrder = 3; m.receiveShadow = true; m.userData.groundShade = true; rootG.add(m); return m; });      // [front, rear]
+    const SC0 = (st.scale || 1) * AX.BIKE_SCALE;      // (the bike's scale, set on rootG further down)
+    const tw = spec.id === 'supermoto' ? [0.055, 0.075] : [0.06, 0.095];      // half the tread's width [m]: front, rear
+    const tyreSh = [[hx, Rf, tw[0]], [-hx, Rr, tw[1]]].map(([x, R, w]) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(TS_L, TS_W), tyreShadowMat(R * SC0, w, SC0)); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.035, 0); m.renderOrder = 3; m.receiveShadow = true; m.userData.groundShade = true; rootG.add(m); return m; });      // [front, rear]
     const wheelR = new THREE.Mesh(wheelGeometry(Rr, wR, RIMS[spec.id] || 0x222, true), mats.gloss); wheelR.position.set(-hx, Rr, 0); bodyG.add(wheelR);
 
     // ---- Blender superbike (faired bikes): swap the procedural parts for the modelled ones, keep the rig
@@ -700,7 +702,8 @@
      so the ground darkens by sky / (sky + sun) in each channel - bluish-violet under a low orange sun, not black.
      The shade multiplies what is drawn below it by mix(1, tint * AO, alpha); setShadeTint() works the tint out from a world's lights */
   const SHADE = { value: new THREE.Color(0.45, 0.57, 0.78) }, SHADE_AO = 0.85;      // AO: right under a tyre a touch darker than open shadow
-  function shadeMat(map) {
+  function shadeMat(map, ao) {
+    const AO = (ao == null ? SHADE_AO : ao).toFixed(2);
     // it reads the sun's shadow map itself: where the ground is lit it darkens to the shadow colour; where the bike's own shadow (or a
     // tree's) already lies it adds only the touch of contact darkness - so the two run into each other with no darker patch, no seam
     const vs = THREE.ShaderLib.shadow.vertexShader.replace('void main() {', 'varying vec2 vUv;\nvoid main() {\n\tvUv = uv;');
@@ -712,7 +715,7 @@
       '    DirectionalLightShadow sl = directionalLightShadows[0];',      // the near sun (the first shadow light): the far map is drawn into the terrain itself
       '    lit = getShadow(directionalShadowMap[0], sl.shadowMapSize, sl.shadowBias, sl.shadowRadius, vDirectionalShadowCoord[0]);',
       '  #endif',
-      '  vec3 k = mix(vec3(' + SHADE_AO.toFixed(2) + '), tint * ' + SHADE_AO.toFixed(2) + ', lit);',
+      '  vec3 k = mix(vec3(' + AO + '), tint * ' + AO + ', lit);',
       '  gl_FragColor = vec4(mix(vec3(1.0), k, a), 1.0);',
       '}'].join('\n');
     const u = THREE.UniformsUtils.merge([THREE.UniformsLib.lights, { map: { value: null }, opacity: { value: 1 } }]);
@@ -748,16 +751,28 @@
   }
   /* where a tyre touches: dark, and wider than the tyre (~0.2 m), so it shows on both sides of it and the wheel sits on the road.
      One texture for all; each wheel its own material, so its patch fades as that wheel lifts (wheelie, stoppie, a jump) */
-  let _tsTex = null;
-  function tyreShadowMat() {
-    if (!_tsTex) {
-      const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d');
-      const blob = (rx, ry, a0, a1) => { const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, 'rgba(0,0,0,' + a0 + ')'); gr.addColorStop(0.5, 'rgba(0,0,0,' + a1 + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.setTransform(rx, 0, 0, ry, 64, 32); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, 6.2832); g.fill(); };
-      blob(26, 13, 0.7, 0.4); blob(15, 9, 0.95, 0.7);      // a narrow hem: ~5 cm out beside the tyre, ~20 cm before and behind the patch, darkest right under it
-      _tsTex = new THREE.CanvasTexture(c);
+  /* where a tyre touches the road: how much of the sky the wheel itself keeps off the ground there. Fore and aft the tread lifts
+     off slowly (R - sqrt(R^2 - s^2): 3 cm at 15 cm, 8 cm at 25 cm), beside it the sidewall stands tall right next to the ground.
+     Darkest in the crease under the patch, a few cm wide to the sides, running out along the wheel. One texture per wheel size.
+     The plane is TS_L x TS_W in the bike's own units; sc turns them into metres. */
+  const TS_L = 0.62, TS_W = 0.34, _tsTex = {};
+  function tyreShadeTex(R, w, sc) {
+    const key = R.toFixed(3) + '|' + w.toFixed(3) + '|' + sc.toFixed(3); if (_tsTex[key]) return _tsTex[key];
+    const NX = 192, NY = 96, c = document.createElement('canvas'); c.width = NX; c.height = NY; const g = c.getContext('2d'), im = g.createImageData(NX, NY);
+    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+      const s = ((i + 0.5) / NX - 0.5) * TS_L * sc, l = Math.abs(((j + 0.5) / NY - 0.5) * TS_W * sc);
+      // two things keep the sky off the ground here: the tread right above it (the gap under the wheel, growing as R - sqrt(R^2 - s^2)
+      // fore and aft), and beside the wheel the tall sidewall standing next to it (falling off with the distance from it)
+      const gl = Math.abs(s) < R ? R - Math.sqrt(R * R - s * s) : R;
+      let a = 1 / (1 + Math.pow(gl / 0.05, 1.5)) * Math.exp(-Math.max(0, l - w) / 0.05);
+      a *= 1 - Math.pow(Math.max(Math.abs(2 * (i + 0.5) / NX - 1), Math.abs(2 * (j + 0.5) / NY - 1)), 8);      // nothing at the plane's edges
+      const k = (j * NX + i) * 4; im.data[k] = im.data[k + 1] = im.data[k + 2] = 0; im.data[k + 3] = Math.round(255 * a);
     }
-    return shadeMat(_tsTex);
+    g.putImageData(im, 0, 0);
+    return (_tsTex[key] = new THREE.CanvasTexture(c));
   }
+  const TYRE_AO = 0.45;      // right at the patch: well darker than open shadow, as the crease under a real tyre is
+  function tyreShadowMat(R, w, sc) { return shadeMat(tyreShadeTex(R, w, sc), TYRE_AO); }
 
   /* ---------------------------------------------------------------- rider */
   /* ---------------------------------------------------------------- rider batching */
@@ -1080,8 +1095,10 @@
       const hs = [p.airF ? 1 : hF, p.airR ? 1 : hR];
       for (let k = 0; k < 2; k++) {
         const m = vis.tyreSh[k], a = vis.tyreA[k] = damp(vis.tyreA[k], 1 - smoothstep(0.02, 0.35, hs[k]), 14, dt);
-        m.material.uniforms.opacity.value = a; m.visible = a > 0.02 && !p.crashed && !vis.noShade; m.position.z = Math.sin(phi) * 0.1;
-        m.scale.set(1 + 0.6 * (1 - a), 1 + 0.4 * (1 - a), 1);      // a lifting wheel's shade spreads out a little as it fades
+        m.material.uniforms.opacity.value = a; m.visible = a > 0.02 && !p.crashed && !vis.noShade; 
+        // leaned, the tyre still touches right under the bike, but its inner sidewall comes down close to the road: the line widens to that side
+        const sl = Math.abs(Math.sin(phi)); m.position.z = Math.sin(phi) * 0.035;
+        m.scale.set(1 + 0.6 * (1 - a), (1 + 0.9 * sl) * (1 + 0.4 * (1 - a)), 1);      // a lifting wheel's shade spreads out a little as it fades
       }
     }
     // pitch about the axle of the wheel that stays on the ground: a round wheel turned about its axle stays on the road
