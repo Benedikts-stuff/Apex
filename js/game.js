@@ -1123,7 +1123,7 @@
     return h + '<p class="bb-msg hint">' + escH(msg) + '</p></div>';
   }
   // the others on the road: each one a whole bike, fed with the states he sends, drawn 140 ms behind so there is always a pair to blend
-  const NET_DELAY = 140, NET_LERP = ['x', 'y', 'z', 'lean', 'pitch', 'speed', 'steer', 'throttle', 'brake', 'rearBrake', 'rpm', 'suspF', 'suspR', 'slipAngle', 'crashT', 'hang', 'hangIn', 'aLong', 'slope', 'sPrev', 'saveK', 'prog', 'markR', 'markF'];
+  const NET_DELAY = 140, NET_LERP = AX.NET_LERP;      // (the fields blended between two states: js/netrec.js)
   const _tagV = new THREE.Vector3(), _tagC = new THREE.Vector3();
   const hashId = (id) => { let h = 7; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
   /* riding through each other online (there is no contact between players): while you overlap he fades to a ghost, and once you are

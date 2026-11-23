@@ -91,7 +91,8 @@
       if (L.onchange) L.onchange();
     },
     // how many states a second each rider sends: the free plan carries about 100 messages a second, each one counted per receiver
-    hz() { const n = Math.max(2, Object.keys(L.peers).length); return Math.max(3, Math.min(10, Math.floor(90 / (n * (n - 1))))); }
+    // the send rate: racers send, everyone else in the lobby (spectators too) only receives (js/netrec.js)
+    hz() { const ps = Object.values(L.peers), n = Math.max(2, ps.length), racers = Math.max(1, ps.filter((p) => p.st === 'race').length); return AX.NetRec ? AX.NetRec.hz(racers, n) : Math.max(3, Math.min(10, Math.floor(90 / (n * (n - 1))))); }
   };
 
   /* a rider's state, as it goes over the wire: numbers rounded, one flat array */
