@@ -96,7 +96,8 @@
 
   /* a rider's state, as it goes over the wire: numbers rounded, one flat array */
   const F = ['x', 'y', 'z', 'yaw', 'lean', 'pitch', 'speed', 'steer', 'throttle', 'brake', 'rearBrake', 'gear', 'rpm', 'suspF', 'suspR', 'slipAngle',
-    'crashSide', 'crashT', 'hang', 'hangIn', 'spin', 'headShake', 'aLong', 'surf', 'idx', 'slope', 'sPrev', 'saveK', 'prog'];
+    'crashSide', 'crashT', 'hang', 'hangIn', 'spin', 'headShake', 'aLong', 'surf', 'idx', 'slope', 'sPrev', 'saveK', 'prog',
+    'markR', 'markF'];      // (how black a line each tyre leaves right now, as the rider's own game draws it - so the others draw it too; last, so older browsers still read the rest)
   AX.NET_FIELDS = F;
   AX.packState = (b, ts, raceTime) => {
     const d = [Math.round(ts), Math.round(raceTime * 1000) / 1000, (b.crashed ? 1 : 0) | (b.finished ? 2 : 0)];

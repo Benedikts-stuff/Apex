@@ -421,6 +421,7 @@
       const aF = b.crashed || offroad ? 0 : f.absF >= 0 ? f.absF * 0.4 * (0.85 + 0.3 * ldF) : Math.min(1, f.frontSkid * 0.55 * (0.85 + 0.3 * ldF));
       const mY = (x, z) => (b.track.roadY ? b.track.roadY(x, z, b.idx) : b.y || 0) + 0.031;      // on the road surface right there, not at the centre line's height
       const mRx = b.x - cx * hx - sz * lo, mRz = b.z - sz * hx + cx * lo, mFx = b.x + cx * hx - sz * lo, mFz = b.z + sz * hx + cx * lo;
+      b.markR = aR; b.markF = aF;      // (sent online: the others draw your lines from them, drawRemotes)
       G.skid.mark(i * 2, mRx, mRz, 0.05 * sc * (0.9 + b.mark * 0.3) * (1 + 0.2 * ldR), aR, mY(mRx, mRz));
       G.skid.mark(i * 2 + 1, mFx, mFz, 0.04 * sc * (1 + 0.2 * ldF), aF, mY(mFx, mFz));
       // on dirt every wheel on the ground leaves its line - deeper and wider when it spins, slides or lands - and lines on lines become ruts (js/passstyle.js, dirtWear)
@@ -1122,7 +1123,7 @@
     return h + '<p class="bb-msg hint">' + escH(msg) + '</p></div>';
   }
   // the others on the road: each one a whole bike, fed with the states he sends, drawn 140 ms behind so there is always a pair to blend
-  const NET_DELAY = 140, NET_LERP = ['x', 'y', 'z', 'lean', 'pitch', 'speed', 'steer', 'throttle', 'brake', 'rearBrake', 'rpm', 'suspF', 'suspR', 'slipAngle', 'crashT', 'hang', 'hangIn', 'aLong', 'slope', 'sPrev', 'saveK', 'prog'];
+  const NET_DELAY = 140, NET_LERP = ['x', 'y', 'z', 'lean', 'pitch', 'speed', 'steer', 'throttle', 'brake', 'rearBrake', 'rpm', 'suspF', 'suspR', 'slipAngle', 'crashT', 'hang', 'hangIn', 'aLong', 'slope', 'sPrev', 'saveK', 'prog', 'markR', 'markF'];
   const _tagV = new THREE.Vector3(), _tagC = new THREE.Vector3();
   const hashId = (id) => { let h = 7; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
   /* riding through each other online (there is no contact between players): while you overlap he fades to a ghost, and once you are
@@ -1146,7 +1147,22 @@
     if (on !== F.on) { F.on = on; for (const [o, orig, fm] of F.list) o.material = on ? fm : orig; }
     if (on) for (const [c, op] of F.mats) c.opacity = op * a;
   }
-  G._fadeRemote = fadeRemote;      // (for tests in the console)
+  /* a rider online leaves his lines on our road too: rear and front, as black as his own game draws them (markR / markF on the wire),
+     at the place drawRemotes has put him; on dirt every wheel on the ground presses its rut. Channels of their own (3000 + 2 a rider) */
+  function remoteMarks(r, hide) {
+    const b = r.b, vis = r.vis, k = 3000 + r.slot * 2, t = G.track;
+    if (hide || b.crashed || !vis.hx) { G.skid.mark(k, 0, 0, 0, 0); G.skid.mark(k + 1, 0, 0, 0, 0); return; }
+    const sc = vis.scale || 1, hx = vis.hx * sc, cx = Math.cos(b.yaw), sz = Math.sin(b.yaw), idx = Math.round(b.idx) || 0;
+    const aR = +b.markR > 0 ? Math.min(1, b.markR) : 0, aF = +b.markF > 0 ? Math.min(1, b.markF) : 0;      // (an older browser sends neither: no lines)
+    const mY = (x, z) => (t.roadY ? t.roadY(x, z, idx) : b.y || 0) + 0.031, rx = b.x - cx * hx, rz = b.z - sz * hx, fx = b.x + cx * hx, fz = b.z + sz * hx;
+    G.skid.mark(k, rx, rz, 0.05 * sc * (0.9 + 0.3 * aR), aR, mY(rx, rz)); G.skid.mark(k + 1, fx, fz, 0.04 * sc, aF, mY(fx, fz));
+    if (b.surf === SURF.DIRT && G.world.dirtFx) {
+      const dg = AX.clamp(+b.spin || 0, 0, 1);
+      G.world.dirtFx.roll(k, rx, rz, idx, (+b.suspR || 0) < -0.01 ? 0 : 0.26 + 0.5 * dg, 0.07 + 0.035 * dg);
+      G.world.dirtFx.roll(k + 1, fx, fz, idx, (+b.suspF || 0) < -0.01 ? 0 : 0.2, 0.06);
+    }
+  }
+  G._fadeRemote = fadeRemote; G._remoteMarks = remoteMarks;      // (for tests in the console)
   function remoteFor(id) {
     G.remote = G.remote || {}; let r = G.remote[id]; if (r) return r;
     const peer = LB().peers[id] || {}, spec = AX.BIKES[peer.bike] || AX.BIKES[S.bike], k = 1 + (hashId(id) % (AX.RIDERS.length - 1));
@@ -1155,7 +1171,7 @@
     const vis = AX.Models.buildBike(spec, rider, { env: G.world.env, batch: false }); G.world.scene.add(vis.root); if (G.world.styled) AX.PassStyle.tameBike(vis.root); vis.root.visible = false; vis.rider.group.visible = false;
     const tag = document.createElement('div'); tag.className = 'net-tag'; tag.textContent = rider.name; $('hud').appendChild(tag);
     b.mapCol = MAP_COL[Object.keys(G.remote).length % MAP_COL.length];      // one colour each, in the order they turn up (it stays all race)
-    r = G.remote[id] = { id, b, vis, buf: [], tag, name: rider.name };
+    r = G.remote[id] = { id, b, vis, buf: [], tag, name: rider.name, slot: Object.keys(G.remote).length };
     if (!AX.Assets.bikeReady(spec.id)) AX.Assets.ensureBike(spec.id).then(() => {      // his bike still loading: drawn again with its model once it is in
       if (!G.remote || G.remote[id] !== r || !G.world) return;
       const nv = AX.Models.buildBike(spec, rider, { env: G.world.env, batch: false }); G.world.scene.add(nv.root); if (G.world.styled) AX.PassStyle.tameBike(nv.root);
@@ -1178,7 +1194,7 @@
     const tNow = AX.Online.now() - NET_DELAY, W = renderer.domElement.clientWidth, Hh = renderer.domElement.clientHeight;
     for (const id in (G.remote || {})) {
       const r = G.remote[id], q = r.buf, b = r.b;
-      if (!show || !q.length || tNow - q[q.length - 1].ts > 5000) { r.vis.root.visible = false; r.vis.rider.group.visible = false; r.tag.style.display = 'none'; continue; }
+      if (!show || !q.length || tNow - q[q.length - 1].ts > 5000) { r.vis.root.visible = false; r.vis.rider.group.visible = false; r.tag.style.display = 'none'; remoteMarks(r, true); continue; }
       let i = q.length - 1; while (i > 0 && q[i].ts > tNow) i--;
       const a = q[i], c = q[i + 1]; Object.assign(b, a);
       if (c && c.ts > a.ts && tNow >= a.ts) {
@@ -1190,6 +1206,7 @@
       const near = G.state === 'countdown' && p && Math.hypot(b.x - p.x, b.z - p.z) < 1.6;      // (a browser from before the grid slots puts everyone on pole)
       r.vis.root.visible = !near; r.vis.rider.group.visible = !near;
       if (!near) AX.Models.syncBike(r.vis, b, dt, G.time);
+      remoteMarks(r, near);
       { const dOv = p && !near && !b.crashed && !p.crashed ? Math.hypot(b.x - p.x, b.z - p.z) : 99;
         r.fadeT = dOv < FADE_IN ? FADE_MIN : dOv > FADE_OUT ? 1 : r.fadeT == null ? 1 : r.fadeT;      // (between the two: as it was, so it does not flicker at the edge)
         r.fade = AX.approach(r.fade == null ? 1 : r.fade, r.fadeT, 2.2, 6, dt);      // out in about a tenth of a second, back over half a second
