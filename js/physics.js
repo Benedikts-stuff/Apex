@@ -19,7 +19,7 @@
   const SLIDE_LEAN = 2.0;               // lean that goes with a slide on the brakes: this many times its angle, at least
   const SLIDE_LEAN_RATE = 40;           // ... plus this many degrees per second while the steering key is held into the slide
   const SLIDE_LEAN_MAX = [58, 38];      // ... up to this many degrees at 54 km/h and below / at 150 km/h and up (never past what the tyres carry)
-  const SLIDE_SOFT = 0.15, SLIDE_SOFT_OFF = 0.06;   // how long the push that steps the rear out takes to build up / to ease off on the throttle [s] (the AI: at once)
+  const SLIDE_SOFT = 0.15, SLIDE_SOFT_OFF = 0.06, SLIDE_SOFT_BRK_OFF = 0.3;   // how long the push that steps the rear out takes to build up / to ease off on the throttle [s] (the AI: at once)
   const WOB = [0.035, 0.025];            // the rear's swing [rad]: at the grip limit on the throttle / light under hard braking
   const WOB_HZ = 0.8, WOB_DAMP = 0.3;   // ... its frequency (left ... right ... left, one swing a second or so) and damping
   const WOB_STAMP = 0.02;               // the kick of a hard downshift on the brakes: about this swing [rad]
@@ -45,10 +45,15 @@
      Shutting the throttle in a big slide makes the rear bite all at once: a jolt through the bike, past the second angle a highside.
      How much of this each assist level gets: RISK (Off all of it, Sport less: the times and angles stretch; Easy and the AI none). */
   const RISK = { pro: 1, sport: 0.75 };
-  const RUT_U = 1.2, RUT_A = 0.12;      // rear: past this use of its grip on the throttle (1 = all of it), this much of it (use over the line x seconds) and it lets go
+  const RUT_FAST = 1.5, RUT_FAST_V = [25, 50];   // ... at speed this much more of it (from the first speed [m/s], all of it from the second)
+  const RUT_U = 1.2, RUT_A = 0.052;      // rear: past this use of its grip on the throttle (1 = all of it), this much of it (use over the line x seconds) and it lets go
   const RUT_OVER = 0.7;                  // ... or a big slide held open on the throttle (THR_OVER) for this share of the time that used to throw you off
-  const RUT_KICK = 3 * DEG, RUT_KICK_T = 0.15;   // ... the snap: this much more slide, over this long
-  const RUT_WIN = 1.0, RUT_SAVE = 0.25;  // ... seconds to save it (time to hear it, then react): roll off this much of the throttle, or stand it up 6 degrees
+  const RUT_KICK = 3 * DEG, RUT_KICK_T = 0.4;
+  const RUT_GROW_LEAN = 25 * DEG, RUT_GROW_YAW = 0.9, RUT_LEAN_MAX = 78 * DEG, RUT_ADD_OFF = 40 * DEG, OM_CAP_OFF = 4, RUT_YAW_OFF = 2.5;   // ... and the limit on its turning (see below) opens up at this rate [rad/s per s]   // ... and after a save that extra lean goes at this rate [rad/s]   // ... then, unsaved, it falls in further (this much more lean by the end of the window) and the rear swings out (this much more turning [rad/s] by then)   // ... the snap: this much more slide, over this long
+  const RUT_WIN = 1.05, RUT_SAVE = 0.25, RUT_UP = 0.5;  // ... seconds to save it (time to hear it, then react - and only the rider saves it): roll off this much of the throttle, or have the bike really up (its lean down to this share of the lean the slip began at)
+  const LOWSIDE_T = 0.55, LOWSIDE_YAW = 2.6, LOWSIDE_LEAN = 1.25;   // lowside: how long the bike takes to go down with the rider on it [s] (at 90 km/h), how fast the rear swings round [rad/s], the lean where he comes off
+  const SLIDE_REALIGN = 3.5;              // how fast the tail swings back in line once a slide is no longer driven [1/s]
+  const SOFT_LEAN = 20 * DEG, SOFT_SLIDE = 8 * DEG;   // on grass or gravel, past this lean a slide past this angle is a fall
   const RISK_GRACE = 0.7;               // after a save nothing else throws you off for this long - letting go of the throttle is the rescue, not a highside
   const FR_PUSH = 0.35, FR_SLIP = 0.2, FR_DOWN = 0.8;    // front: pushing this hard (0-1) this long, it slips (twitch); this long and it folds
   const HS = [15 * DEG, 30 * DEG];       // throttle snapped shut leaned over in a slide this big (no slip under way): a jolt / a highside
@@ -161,17 +166,26 @@
       this.crashed = true; this.crashT = 0; this.crashType = type;
       const side = this.lean !== 0 ? Math.sign(this.lean) : (Math.floor(this.time * 997) & 1 ? -1 : 1);      // (no dice: a replay must fall the same way)
       this.crashSide = type === 'highside' ? -side : side;
-      const fxv = Math.cos(this.yaw), fzv = Math.sin(this.yaw);
-      const rd = this.rd; rd.x = this.x; rd.z = this.z;
-      const kick = type === 'highside' ? 4.5 : type === 'loop' ? -3 : 1.2;
-      rd.vx = this.vx * 0.98 + (-fzv) * this.crashSide * kick + fxv * (type === 'stoppie' ? 3 : 0);
-      rd.vz = this.vz * 0.98 + (fxv) * this.crashSide * kick + fzv * (type === 'stoppie' ? 3 : 0);
-      rd.rot = 0; rd.rotV = (4 + this.speed * 0.12) * this.crashSide; rd.h = 0.4;
-      rd.vh = type === 'highside' ? 5.5 : type === 'stoppie' ? 4 : 1.2;
-      this.crashYawV = clamp(this.omega * 1.6 + this.crashSide * 0.8, -5, 5);
+      this._release(type);
+      // a lowside at speed is not over at once: the rear keeps sliding round past the front, the bike lies down further and further,
+      // the rider still on it - only once it is down does he come off and slide on by himself (LOWSIDE_T)
+      const ls = type === 'lowside' && this.speed > 6;
+      this.riderOn = ls; this.lean0 = this.lean; this.lsLean = Math.min(1.42, Math.max(LOWSIDE_LEAN, Math.abs(this.lean) + 5 * DEG)); this.lsT = ls ? LOWSIDE_T * clamp(this.speed / 25, 0.7, 1.1) : 0;
+      this.crashYawV = ls ? clamp(this.omega + this.crashSide * LOWSIDE_YAW, -6, 6) : clamp(this.omega * 1.6 + this.crashSide * 0.8, -5, 5);
       this.throttle = 0; this.brake = 0; this.spin = 0;
       this.fx.crashStart = true;
       if (this.onCrash) this.onCrash(this, type);
+    }
+
+    /* the rider leaves the bike: with its speed, a little thrown out to its side */
+    _release(type) {
+      const fxv = Math.cos(this.yaw), fzv = Math.sin(this.yaw);
+      const rd = this.rd; rd.x = this.x; rd.z = this.z;
+      const kick = type === 'highside' ? 4.5 : type === 'loop' ? -3 : type === 'lowside' ? 2.2 : 1.2;      // (a lowside: he goes down to the inside, the bike slides on wide)
+      rd.vx = this.vx * 0.98 + (-fzv) * this.crashSide * kick + fxv * (type === 'stoppie' ? 3 : 0);
+      rd.vz = this.vz * 0.98 + (fxv) * this.crashSide * kick + fzv * (type === 'stoppie' ? 3 : 0);
+      rd.rot = 0; rd.rotV = (4 + this.speed * 0.12) * this.crashSide; rd.h = type === 'lowside' ? 0.15 : 0.4;
+      rd.vh = type === 'highside' ? 5.5 : type === 'stoppie' ? 4 : type === 'lowside' ? 0.4 : 1.2;
     }
 
     respawn() {
@@ -183,8 +197,8 @@
       this.yaw = t.yaw[this.idx]; this.vx = Math.cos(this.yaw) * 3; this.vz = Math.sin(this.yaw) * 3;
       this.lean = 0; this.leanVel = 0; this.pitch = 0; this.pitchVel = 0; this.steer = 0;
       this.gear = 0; this.rpm = this.spec.idle * 2; this.shiftT = 0;
-      this.crashed = false; this.ghostT = 2.2; this.offT = 0;
-      this.fx.respawn = true; this.rutA = this.rutT = this.rutKickT = this.frT = this.riskWarn = 0; this.sus = null; this.gLoad = 1; this.airF = this.airR = false;
+      this.crashed = false; this.riderOn = false; this.ghostT = 2.2; this.offT = 0;
+      this.fx.respawn = true; this.omCap = null; this.rutYaw = 0; this.rutA = this.rutT = this.rutKickT = this.rutAdd = this.frT = this.riskWarn = 0; this.sus = null; this.gLoad = 1; this.airF = this.airR = false;
     }
 
 
@@ -245,11 +259,19 @@
       const slideUp = smoothstep(0.06, 0.45, sOut) * smoothstep(6, 12, vf);
       // backing it in on the keys (the slide held on the brakes) he keeps more of the lean: the bike slides into the corner, not upright past it
       const upK = this.slideHold ? SLIDE_UP_HOLD : (as.tc > 0 && !as.tcSlide) || as.id === 'ai' || inp.analog ? 0.42 : SLIDE_UP_THR;      // ... and on the throttle (keys, no traction control): it slides out leaned
-      let leanT = this.steer * lm * (1 - 0.3 * smoothstep(0.65, 1.0, bf0) * (1 - trail)) * (1 - upK * slideUp);
+      const inRut = this.rutT > 0 && this.rutW0 > 0;      // the rear has let go and nobody saves it: the slide no longer stands the bike up (below)
+      let leanT = this.steer * lm * (1 - 0.3 * smoothstep(0.65, 1.0, bf0) * (1 - trail)) * (1 - upK * slideUp * (inRut ? 0 : 1));
       // a front slipping away (see the limit): the bike drops in a few degrees and the rider holds it up on his knee and elbow
       if (this.saveK > 0.01 && Math.abs(this.lean) > 0.3) leanT += Math.sign(this.lean) * SAVE_LEAN * this.saveK;
       // sliding leaned on the keys he does not lay it down past what the tyres carry (that would be the lowside of the next lines)
-      if (upK === SLIDE_UP_THR && slideUp > 0) { const lMax = Math.atan(0.95 * GrL * 1.3 / G); if (Math.abs(leanT) > lMax) leanT = lerp(leanT, Math.sign(leanT) * lMax, slideUp); }
+      if (upK === SLIDE_UP_THR && slideUp > 0 && !inRut) { const lMax = Math.atan(0.95 * GrL * 1.3 / G); if (Math.abs(leanT) > lMax) leanT = lerp(leanT, Math.sign(leanT) * lMax, slideUp); }
+      // the rear let go and nobody saves it (see the limit): the longer it goes on, the further the bike falls into the corner -
+      // you see it coming, and the lowside at the end of the window is where it was heading
+      const rutQ = this.rutT > 0 && this.rutW0 ? 1 - this.rutT / this.rutW0 : 0;
+      // (the extra lean is kept as its own amount: once the slip is saved it eases away over a moment instead of vanishing at once)
+      const addT = rutQ > 0 && Math.abs(this.lean) > 0.2 ? RUT_GROW_LEAN * (0.5 * rutQ + 0.5 * rutQ * rutQ) : 0;
+      this.rutAdd = addT >= (this.rutAdd || 0) ? addT : approach(this.rutAdd, addT, 0, RUT_ADD_OFF, dt);
+      if (this.rutAdd > 0.001) { leanT += Math.sign(this.lean) * this.rutAdd; if (Math.abs(leanT) > RUT_LEAN_MAX) leanT = Math.sign(leanT) * RUT_LEAN_MAX; }
       // Sliding in on the brakes (keys, steer assist): the bike is laid into the corner with the slide, and further the longer the
       // steering key is held into it and the slower it gets - it slides in leaned, not upright and sideways. Off the brakes the lean
       // stays while the key is held, so the throttle can come straight out of the slide; it eases off once the key is let go.
@@ -277,9 +299,11 @@
       const omLean = G * Math.tan(this.lean) / Math.max(vf, 6);
       const omLow = this.steer * 2.3 * clamp(vf / 3, 0, 1);
       let omega = lerp(omLow, omLean, smoothstep(2.5, 8.5, vf));
-      omega *= (1 - 0.5 * frontOff) * (1 + 0.18 * trail * (as.trailX || 1));
+      this.trailOm = approach(this.trailOm || 0, trail, 20, 4, dt);      // (the pull of trail braking on the line comes at once and lets go over a quarter second)
+      omega *= (1 - 0.5 * frontOff) * (1 + 0.18 * this.trailOm * (as.trailX || 1));
       // a touch of rear brake mid-corner settles the bike and pulls the line in (until the wheel locks: then it is the slide's job)
-      omega *= 1 + RB_TIGHT * this.rearBrake * smoothstep(0.2, 0.6, leanFrac) * (1 - this.rearLock) * smoothstep(6, 12, vf);
+      this.rbTight = approach(this.rbTight || 0, this.rearBrake, 10, 3, dt);      // (let go of the pedal, the pull eases off over a moment)
+      omega *= 1 + RB_TIGHT * this.rbTight * smoothstep(0.2, 0.6, leanFrac) * (1 - this.rearLock) * smoothstep(6, 12, vf);
       if (this.airF && this.airR) omega *= 0.4;      // both wheels off the road: the bike flies on as it took off
       let ayDem = vf * omega;
 
@@ -480,32 +504,55 @@
         capY *= 1 - clamp(soB * 0.2, 0, 0.25);   // the sliding rear still drags sideways and the front still bites
         // keyboard steer assist: the rider lets the rear step out only as far as the slide he holds (backIn.hold) - the push
         // fades as the slide gets there, so a slide on the brakes builds up to that angle and does not overshoot it
-        if (inp.leanAssist && this.throttle < 0.3) {
+        if (inp.leanAssist && this.throttle < 0.4) {      // (faded out as the throttle comes in, not switched off at a point)
           const brakeSo = stepOut - soT, sa1 = Math.abs(this.slipAngle) * Math.sign(this.slipAngle * turnSign || 1);
-          stepOut = soT + brakeSo * (1 - smoothstep(0.7 * bi.hold, 1.1 * bi.hold, sa1));
+          stepOut = soT + brakeSo * (1 - (1 - smoothstep(0.2, 0.4, this.throttle)) * smoothstep(0.7 * bi.hold, 1.1 * bi.hold, sa1));
         }
       }
       const restore = 2.0 + catchK + 0.8 * back * (aBrk > 0.4 ? 1 : 0);
       // while something keeps the rear stepping out, the chassis' stability holds the slide angle in check. Once that
       // stops (throttle rolled off, brake released) the slide closes up mostly by the tyres swinging the direction of
       // travel round to where the bike points: the rotation gained in the slide is kept and the bike comes out tighter.
-      const yawShare = lerp(0.4, 1, smoothstep(0.05, 0.4, stepOut * as.slide));
+      this.yawSh = approach(this.yawSh == null ? 0.4 : this.yawSh, lerp(0.4, 1, smoothstep(0.05, 0.4, stepOut * as.slide)), 3, 3, dt);      // (it shifts over a third of a second: a slide changing hands - brakes to throttle - does not jolt)
+      const yawShare = this.yawSh;
       // The push that steps the rear out builds up smoothly (two lags in a row: it starts gently, speeds up and settles) instead of
       // snapping on - the slide comes to the same angle a little later. On the throttle it eases off quickly, so catching a slide stays
       // direct; on the brakes it eases off as gently as it came, so a short push (a tap on the key) still does its full work.
       if (as.id !== 'ai' && SLIDE_SOFT > 0) {
         const soBr = Math.max(0, stepOut - soT), ku = Math.min(1, dt / (SLIDE_SOFT / 2)), kd = Math.min(1, dt / (SLIDE_SOFT_OFF / 2));
         this.soA += (soT - this.soA) * (soT > this.soA ? ku : kd); this.soB += (this.soA - this.soB) * (this.soA > this.soB ? ku : kd);
-        this.soC += (soBr - this.soC) * ku; this.soD += (this.soC - this.soD) * ku;
+        const kb = Math.min(1, dt / (SLIDE_SOFT_BRK_OFF / 2));      // off the brakes the push lets go more gently still: the slide comes out of the corner, it does not snap shut
+        this.soC += (soBr - this.soC) * (soBr > this.soC ? ku : kb); this.soD += (this.soC - this.soD) * (this.soC > this.soD ? ku : kb);
         stepOut = this.soB + this.soD;
       }
       omega += turnSign * stepOut * as.slide * smoothstep(5, 12, vf) - restore * this.slipAngle * smoothstep(3, 8, vf) * yawShare;
-      if (this.rutKickT > 0) { omega += this.rutSign * RUT_KICK / RUT_KICK_T; this.rutKickT -= dt; }      // the rear letting go (see the limit, below)
+      // ... and once nothing drives the slide any more (the throttle eased, the bike stood up) the rear tyre bites and swings the
+      // tail back in line behind the front, which has been pointing down the road on opposite lock all along: the bike carries
+      // on the way it was travelling instead of shooting off where its nose pointed
+      if (as.id !== 'ai') {
+        // only a slide that came from the throttle: a slide on the brakes (backing it in) is held by its own rules and left alone
+        const braking = this.slideHold || this.brake > 0.05 || (this.rearBrake || 0) > 0.05 || (this.rearLock || 0) > 0.05;
+        if (braking || Math.abs(this.slipAngle) < 0.04) this.thrSlide = false; else if (this.throttle > 0.6 && Math.abs(this.slipAngle) > 0.07) this.thrSlide = true;      // a throttle slide, until it is over
+        const thrSlide = this.thrSlide && !braking;
+        const eased = thrSlide ? Math.max(1 - smoothstep(0.5, 0.85, this.throttle), 1 - smoothstep(0.15, 0.5, Math.abs(inp.steer || 0))) : 0;      // the rider's doing: throttle eased, or the bars let go of the corner (key released, stick centred)
+        this.realK = approach(this.realK || 0, eased, 2.5, 6, dt);      // it comes in over a good half second, not at once
+        omega -= SLIDE_REALIGN * this.realK * smoothstep(0.07, 0.16, Math.abs(this.slipAngle)) * this.slipAngle * smoothstep(3, 8, vf);      // (only a real slide, not the few degrees of a tyre at work)
+      }
+      // falling in deeper while the rear is gone does not turn the bike tighter: the tyres are past turning it at all
+      // (saved, the limit opens up again over a moment rather than at once)
+      if (this.rutT > 0 && this.rutOm0 != null) this.omCap = this.rutOm0 * 1.1; else if (this.omCap != null) { this.omCap += OM_CAP_OFF * dt; if (this.omCap > 6) this.omCap = null; }
+      if (this.omCap != null && Math.abs(omega) > this.omCap) omega = Math.sign(omega) * this.omCap;
+      if (this.rutKickT > 0) { const u = 1 - this.rutKickT / RUT_KICK_T; omega += this.rutSign * RUT_KICK * Math.PI / (2 * RUT_KICK_T) * Math.sin(Math.PI * u); this.rutKickT -= dt; }      // a swell, not a step: it rises and dies away
+      const growT = this.rutT > 0 && this.rutW0 ? RUT_GROW_YAW * smoothstep(0, 0.6, 1 - this.rutT / this.rutW0) * (1 - smoothstep(0.6, 0.78, Math.abs(this.slipAngle))) : 0;      // (up to a slide of about 40 degrees, not round into a spin)
+      this.rutYaw = approach(this.rutYaw || 0, growT, 9, RUT_YAW_OFF, dt);      // saved, it dies away rather than stopping dead
+      if (this.rutYaw > 0.001) omega += (this.rutSign || 1) * this.rutYaw;      // ... and the rear comes further round with it      // the rear letting go (see the limit, below)
       // keyboard steer assist on the brakes: the rider holds a backing-in slide at around 15-20 degrees -
       // it neither dies straight away nor keeps swinging round until it throws him off
       const holdS = inp.leanAssist && vf > 8 && (this.brake > 0.3 || this.rearBrake > 0.3) && this.throttle < 0.3;
       this.slideHold = holdS;
-      if (holdS && Math.abs(this.slipAngle) > 0.02) { const s0 = Math.abs(this.slipAngle); omega += Math.sign(this.slipAngle) * (bi.hold - s0) * (s0 < bi.hold ? 1.6 : 7) * smoothstep(0.02, 0.09, s0); }   // he takes the slide over gently, from about 1 degree
+      // (it takes hold and lets go over a moment - when the brake comes off or the speed runs out - instead of switching)
+      this.holdW = approach(this.holdW || 0, holdS ? smoothstep(8, 10.5, vf) : 0, 6, 4, dt);
+      if (this.holdW > 0.001 && Math.abs(this.slipAngle) > 0.02) { const s0 = Math.abs(this.slipAngle); omega += this.holdW * Math.sign(this.slipAngle) * (bi.hold - s0) * lerp(1.6, 7, smoothstep(bi.hold - 0.06, bi.hold + 0.06, s0)) * smoothstep(0.02, 0.09, s0); }   // he takes the slide over gently, from about 1 degree
       // Off: past ~30 degrees the rider fights a slide that keeps opening (counter-steer, off the brake) - it can still go,
       // but it takes a lot more than a moment too long on the lever
       if (as.saSoft && Math.abs(this.slipAngle) > as.saSoft) omega -= Math.sign(this.slipAngle) * (Math.abs(this.slipAngle) - as.saSoft) * 9;
@@ -582,7 +629,7 @@
 
       // ---- slide limits
       const sa = Math.abs(this.slipAngle);
-      if (vf > 7 && sa > (this.slideHold ? 0.9 : kbPro ? 0.74 : 0.62) * cX) return this.crash('lowside');
+      if (vf > 7 && sa > (this.slideHold ? 0.9 : kbPro ? 0.74 : 0.62) * cX && !(this.rutT > 0) && !(this.riskGrace > 0)) return this.crash('lowside');      // (while a slip is under way its window decides: the slide grows on purpose there; just saved, it gets the moment to close up)
       // too much throttle for too long: a big slide held open on the throttle in a lean runs out of rear tyre and the bike goes down.
       // The time counts faster the bigger the slide, and runs back off the throttle or once the slide is small again.
       const overS = !as.leanLimit && as.id !== 'ai' && this.throttle > 0.6 && Math.abs(this.lean) > 0.5 && vf > 6 ? (sa - THR_OVER[0] * cX) / (0.12 * cX) : -1;
@@ -593,21 +640,28 @@
       // ---- the limit, with warning (RISK)
       this.thrPk = Math.max(this.throttle, (this.thrPk || 0) - dt / 0.6);       // how far open the throttle was a moment ago
       this.riskWarn = 0;
-      if (risk > 0 && vf > 8) {
+      if (risk > 0 && (vf > 8 || this.rutT > 0)) {      // (a slip under way runs its course even if the slide has scrubbed the speed off)
         const leanA = Math.abs(this.lean);
+        // grass and gravel: there is nothing to catch a slide with - leaned over, once the bike starts to slide it goes down at once
+        if ((this.surf === SURF.GRASS || this.surf === SURF.GRAVEL) && leanA > SOFT_LEAN && Math.abs(this.slipAngle) > SOFT_SLIDE) { if (AX.onRisk && this.isPlayer) AX.onRisk('down', this, 'grass'); return this.crash('lowside'); }
         // rear, on the throttle: worked past its grip it builds up (the howl rises), then lets go
-        if (this.rutT > 0) {
+        if (this.rutT > 0) {      // only the rider saves it (throttle rolled off, bike stood up): the tyre easing off by itself does not
           this.rutT -= dt; this.riskWarn = 1;
-          if (this.throttle < this.rutThr0 - RUT_SAVE || leanA < this.rutLean0 - 6 * DEG || this.util < 1) { this.rutT = 0; this.rutA = 0; this.overT = 0; this.rutCool = 0.8; this.riskGrace = RISK_GRACE; }   // saved
-          else if (this.rutT <= 0) return this.crash('lowside');
+          // saved by the throttle rolled off, or by the bike really out of the lean (half of it gone): not by a steering input - the
+          // corner ending moves the bars anyway - and not by the few degrees a slide stands the bike up by itself
+          const byThr = this.throttle < this.rutThr0 - RUT_SAVE, byUp = leanA < this.rutLean0 * RUT_UP;
+          if (byThr || byUp) { this.rutT = 0; this.rutA = 0; this.overT = 0; this.rutCool = 0.8; this.riskGrace = RISK_GRACE; if (AX.onRisk && this.isPlayer) AX.onRisk('save', this, byThr ? 'throttle' : 'upright'); }   // saved
+          else if (this.rutT <= 0) { if (AX.onRisk && this.isPlayer) AX.onRisk('down', this); return this.crash('lowside'); }
         } else {
           if (this.rutCool > 0) this.rutCool -= dt;
           const over = this.throttle > 0.4 && leanA > 0.45 && !rearUp ? this.util - RUT_U : -1;
           this.rutA = Math.max(0, this.rutA + (over > 0 ? over : -0.3) * dt);
           const overLim = RUT_OVER * THR_OVER[1] * cX / risk;
-          this.riskWarn = Math.min(1, Math.max(this.rutA * risk / RUT_A, this.overT / overLim));
-          if ((this.rutA > RUT_A / risk || this.overT > overLim) && this.rutCool <= 0) {
-            this.rutT = RUT_WIN / risk; this.rutThr0 = this.throttle; this.rutLean0 = leanA; this.rutKickT = RUT_KICK_T; this.rutSign = turnSign || Math.sign(this.slipAngle) || 1; f.slip = 1;
+          // fast, in a tall gear, the engine has far less to give at the wheel: there is more room before the rear lets go
+          const rutLim = RUT_A * (1 + RUT_FAST * smoothstep(RUT_FAST_V[0], RUT_FAST_V[1], vf)) / risk;
+          this.riskWarn = Math.min(1, Math.max(this.rutA / rutLim, this.overT / overLim));
+          if ((this.rutA > rutLim || this.overT > overLim) && this.rutCool <= 0) {
+            this.rutT = this.rutW0 = RUT_WIN / risk; this.rutOm0 = Math.abs(this.omega); this.rutThr0 = this.throttle; this.rutLean0 = leanA; if (AX.onRisk && this.isPlayer) AX.onRisk('slip', this); this.rutKickT = RUT_KICK_T; this.rutSign = turnSign || Math.sign(this.slipAngle) || 1; f.slip = 1;
           }
         }
         // front: pushing wide on the brakes leaned over it slips and twitches, then folds - unless the brake comes off or the bike stands up.
@@ -743,10 +797,19 @@
       if (sp > 0.01) { const ns = Math.max(0, sp - dec * dt); this.vx *= ns / sp; this.vz *= ns / sp; sp = ns; }
       this.x += this.vx * dt; this.z += this.vz * dt;
       this.yaw += this.crashYawV * dt * clamp(sp / 8, 0, 1);
-      this.lean = damp(this.lean, this.crashSide * 1.42, 12, dt); this.pitch = damp(this.pitch, 0, 8, dt); this.pitchVel = 0;
-      this.speed = sp; this.vf = sp; this.vl = 0; this.rpm = damp(this.rpm, this.spec.idle, 3, dt); this.spin = 0; this.slipAngle = 0;
+      if (this.riderOn) {
+        // falling over: slow at first, then faster (gravity has more and more of a lever); the rear swings on round
+        const k = clamp(this.crashT / this.lsT, 0, 1);
+        this.lean = this.lean0 + (this.crashSide * (this.lsLean || LOWSIDE_LEAN) - this.lean0) * (0.35 * k + 0.65 * k * k);
+        this.crashYawV = damp(this.crashYawV, this.crashSide * LOWSIDE_YAW * 0.6, 3, dt);
+        if (k >= 1) { this.riderOn = false; this._release('lowside'); }
+      } else { this.lean = damp(this.lean, this.crashSide * 1.42, 12, dt); if (this.crashType === 'lowside') this.crashYawV = damp(this.crashYawV, 0, 1.6, dt); }      // lying on its side the bike slows its turning
+      this.pitch = damp(this.pitch, 0, 8, dt); this.pitchVel = 0;
+      this.speed = sp; this.vf = sp; this.vl = 0; this.rpm = damp(this.rpm, this.spec.idle, 3, dt); this.spin = 0;
+      this.slipAngle = this.riderOn && sp > 1 ? AX.wrapAngle(this.yaw - Math.atan2(this.vz, this.vx)) : 0;      // (the rear out past the front: it shows on the bars and in the tyre's line)
       f.scrape = this.surf <= SURF.KERB ? clamp(sp / 14, 0, 1) : 0;
       const rd = this.rd; const rdec = this.surf === SURF.GRAVEL ? 13 : 6.4;
+      if (this.riderOn) { rd.x = this.x; rd.z = this.z; rd.vx = this.vx; rd.vz = this.vz; rd.h = 0.15; rd.vh = 0; }
       let rs = Math.hypot(rd.vx, rd.vz);
       rd.vh -= 18 * dt; rd.h += rd.vh * dt; if (rd.h < 0) { rd.h = 0; rd.vh = rd.vh < -3 ? -rd.vh * 0.3 : 0; }
       if (rs > 0.01 && rd.h <= 0.02) { const ns = Math.max(0, rs - rdec * dt); rd.vx *= ns / rs; rd.vz *= ns / rs; rs = ns; }

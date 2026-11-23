@@ -401,7 +401,7 @@
       const sa = Math.abs(b.slipAngle || 0), cause = b.throttle > 0.1 || b.brake > 0.1 || b.rearBrake > 0.1 || sa > 0.17 || (b.rearLock || 0) > 0.05;
       // at speed there is little drive to spare: a leaned tyre that spins a little leaves a faint trace, not a black line (from 130 km/h)
       const spinOnly = !(b.brake > 0.1 || b.rearBrake > 0.1 || sa > 0.12 || (b.rearLock || 0) > 0.05), hiS = spinOnly ? AX.smoothstep(36, 55, b.speed) : 0;
-      const aR = b.crashed || offroad ? 0 : f.absR >= 0 ? f.absR * 0.45 * (0.85 + 0.3 * ldR) : !cause || b.mark < 0.08 + 0.35 * hiS ? 0 : Math.min(1, (0.35 + 0.6 * b.mark) * (0.85 + 0.3 * ldR)) * (1 - 0.6 * hiS);
+      const aR = b.riderOn && !offroad ? 0.9 : b.crashed || offroad ? 0 : f.absR >= 0 ? f.absR * 0.45 * (0.85 + 0.3 * ldR) : !cause || b.mark < 0.08 + 0.35 * hiS ? 0 : Math.min(1, (0.35 + 0.6 * b.mark) * (0.85 + 0.3 * ldR)) * (1 - 0.6 * hiS);
       const aF = b.crashed || offroad ? 0 : f.absF >= 0 ? f.absF * 0.4 * (0.85 + 0.3 * ldF) : Math.min(1, f.frontSkid * 0.55 * (0.85 + 0.3 * ldF));
       const mY = (x, z) => (b.track.roadY ? b.track.roadY(x, z, b.idx) : b.y || 0) + 0.031;      // on the road surface right there, not at the centre line's height
       const mRx = b.x - cx * hx - sz * lo, mRz = b.z - sz * hx + cx * lo, mFx = b.x + cx * hx - sz * lo, mFz = b.z + sz * hx + cx * lo;
