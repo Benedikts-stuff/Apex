@@ -763,7 +763,11 @@
   /* ------------------------------------------------------------------ state changes */
   function show(id, on) { $(id).classList.toggle('hidden', !on); }
   function loading(on, then) { $('loadText').textContent = T.loading; show('loading', on); if (then) requestAnimationFrame(() => setTimeout(then, 30)); }
-  function startFromMenu() { sound.init(); sound.click(); loading(true, () => { beginSession(); loading(false); }); }
+  function startFromMenu() {
+    sound.init(); sound.click();
+    const need = [S.bike].concat(G.boardGhost && G.boardGhost.run ? [G.boardGhost.run.bike] : []).filter((id) => AX.BIKES[id]);
+    loading(true, () => Promise.all(need.map((id) => AX.Assets.ensureBike(id))).then(() => { beginSession(); loading(false); }));      // (a bike not yet loaded behind the menu)
+  }
   function beginSession() {
     if (G.nameOpen) closeName();      // (the welcome box may have opened just as you pressed START)
     setupSession(); show('menu', false); show('results', false); show('pause', false); show('hud', true); document.body.classList.add('playing'); $('banner').classList.add('hidden');
@@ -1002,6 +1006,7 @@
     { const ids = L.list().map((q) => q.id), me = ids.indexOf(L.meta.id); G.net.slot = me < 0 ? 0 : (me + m.race) % Math.max(1, ids.length); }
     L.update({ st: 'race', race: m.race, ready: false, res: null, bike: S.bike, level: S.assist });
     if (MENU_TRACKS.includes(m.track) || AX.TRACKS[m.track]) S.track = m.track;
+    for (const q of L.list()) if (AX.BIKES[q.bike]) AX.Assets.ensureBike(q.bike);      // the others' bikes, in case one is still loading
     S.mode = 'tt'; G.boardGhost = null; save(); startFromMenu();
   }
   function backToLobby() {
@@ -1048,7 +1053,13 @@
     const b = new AX.Bike(spec, G.track, { assist: AX.ASSISTS.ai, isPlayer: false }); b.rider = rider;
     const vis = AX.Models.buildBike(spec, rider, { env: G.world.env, batch: false }); G.world.scene.add(vis.root); if (G.world.styled) AX.PassStyle.tameBike(vis.root); vis.root.visible = false; vis.rider.group.visible = false;
     const tag = document.createElement('div'); tag.className = 'net-tag'; tag.textContent = rider.name; $('hud').appendChild(tag);
-    r = G.remote[id] = { id, b, vis, buf: [], tag, name: rider.name }; return r;
+    r = G.remote[id] = { id, b, vis, buf: [], tag, name: rider.name };
+    if (!AX.Assets.bikeReady(spec.id)) AX.Assets.ensureBike(spec.id).then(() => {      // his bike still loading: drawn again with its model once it is in
+      if (!G.remote || G.remote[id] !== r || !G.world) return;
+      const nv = AX.Models.buildBike(spec, rider, { env: G.world.env, batch: false }); G.world.scene.add(nv.root); if (G.world.styled) AX.PassStyle.tameBike(nv.root);
+      nv.root.visible = r.vis.root.visible; nv.rider.group.visible = r.vis.rider.group.visible; AX.Models.disposeBike(r.vis); r.vis = nv;
+    });
+    return r;
   }
   function clearRemotes() {
     if (!G.remote) return;
@@ -1139,6 +1150,10 @@
     menuPreview(); renderMenu();
   }
   function menuPreview(keepWorld) {
+    if (!AX.Assets.bikeReady(S.bike)) {      // still loading: the one on show stays until it is in
+      const id = S.bike; AX.Assets.ensureBike(id).then(() => { if (G.state === 'menu' && S.bike === id) menuPreview(keepWorld); });
+      if (G.player) return;
+    }
     buildWorld(keepWorld && G.track ? G.track.id : S.track); clearBikes(); G.skid.clear(); G.smoke.clear(); G.sparks.clear();
     const p = addBike(AX.BIKES[S.bike], AX.RIDERS[0], { isPlayer: true }); p.placeOnGrid(0); G.player = p; G.ai.push(null); G.order = [0]; G.camInit = false;
     AX.Models.syncBike(G.vis[0], p, 0.016, 0); G.world.setStartLights(0);
@@ -1284,7 +1299,7 @@
       const key = new THREE.DirectionalLight(0xffffff, 1.7); key.position.set(3, 5, 7); scene.add(key);
       const rim = new THREE.DirectionalLight(0xffd29a, 0.9); rim.position.set(-5, 3, -4); scene.add(rim);
       for (const id of AX.BIKE_ORDER) {
-        if (PROFILES[id]) continue;
+        if (PROFILES[id] || !AX.Assets.bikeReady(id)) continue;      // (a bike still loading gets its picture when it is in)
         const vis = AX.Models.buildBike(AX.BIKES[id], AX.RIDERS[0], { env: null, batch: false });
         const rg = vis.rider.group; if (rg.parent) rg.parent.remove(rg);      // the bike alone
         scene.add(vis.root); vis.root.updateMatrixWorld(true);
@@ -1667,8 +1682,10 @@
   function boot() {
     initUI(); applyLang(); resize(); $('loadText').textContent = T.loading; show('loading', true);
     setTimeout(async () => {
-      try { await AX.Assets.loadAll((f) => { $('loadText').textContent = T.loading + ' ' + Math.round(f * 100) + '%'; }); } catch (e) { console.warn('assets', e); }
-      toMenu(); show('loading', false); requestAnimationFrame(frame); setTimeout(welcomeName, 700); AX.Online.check().then(() => { if (G.state === 'menu') renderMenu(); });
+      try { await AX.Assets.ensureBike(S.bike); await AX.Assets.loadAll((f) => { $('loadText').textContent = T.loading + ' ' + Math.round(f * 100) + '%'; }); } catch (e) { console.warn('assets', e); }
+      toMenu();
+      // the other bikes behind the menu, one by one: each one in, its card gets its picture
+      AX.Assets.loadOtherBikes(() => { if (!MS.profT) MS.profT = setTimeout(makeProfiles, 60); }); show('loading', false); requestAnimationFrame(frame); setTimeout(welcomeName, 700); AX.Online.check().then(() => { if (G.state === 'menu') renderMenu(); });
       const lc = AX.Online.Lobby.cleanCode(new URLSearchParams(location.search).get('lobby'));
       if (lc) { G.linkLobby = lc; AX.Online.check().then((up) => { if (up) needName(() => joinLobby(lc)); }); }
     }, 40);

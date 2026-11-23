@@ -1,10 +1,14 @@
 /* APEX — asset loader. Reads the models packed into assets/pack_*.js by tools/build_assets.py
    (glTF JSON + binary, or whole GLB files) and turns each into a few merged meshes, one per material,
-   with node transforms baked in. That keeps instancing and shadows cheap. */
+   with node transforms baked in. That keeps instancing and shadows cheap.
+   The bikes come one file each (assets/bike_<variant>.js, tools/pack_bikes.py): only the one you ride is loaded before the menu,
+   the others behind it (loadBike, ensureBike). Bikes and rider are meshopt-compressed (EXT_meshopt_compression, decoded by
+   js/vendor/meshopt_decoder.js); their positions, normals and colours come as small integers (KHR_mesh_quantization). */
 (function (root) {
   'use strict';
   const AX = root.AX, THREE = root.THREE;
   const PACK = () => root.APEX_PACK || { tex: {}, models: {} };
+  const VER = (() => { const s = root.document && root.document.currentScript; const m = s && /[?&]v=([^&]+)/.exec(s.src); return m ? m[1] : ''; })();
 
   function b64ToBuf(b64) {
     const bin = atob(b64), n = bin.length, u = new Uint8Array(n);
@@ -21,6 +25,22 @@
       off += 8 + len;
     }
     return { json, bin };
+  }
+  /* EXT_meshopt_compression: every compressed bufferView is decoded and appended to the binary, and the view pointed at its
+     decoded bytes (the fallback buffer it names has no data in the file). Then the accessors read it like any other view. */
+  function unpackMeshopt(j, bin) {
+    const views = (j.bufferViews || []).filter((v) => v.extensions && v.extensions.EXT_meshopt_compression);
+    if (!views.length) return bin;
+    const D = root.MeshoptDecoder; if (!D) throw new Error('meshopt decoder missing');
+    const out = []; let len = bin.byteLength;
+    for (const v of views) {
+      const e = v.extensions.EXT_meshopt_compression, src = new Uint8Array(bin, e.byteOffset || 0, e.byteLength), dst = new Uint8Array(e.count * e.byteStride);
+      D.decodeGltfBuffer(dst, e.count, e.byteStride, src, e.mode, e.filter || 'NONE');
+      len = (len + 3) & ~3; out.push([len, dst]); v.buffer = 0; v.byteOffset = len; v.byteLength = dst.byteLength; if (e.mode === 'ATTRIBUTES') v.byteStride = e.byteStride; delete v.extensions;
+      len += dst.byteLength;
+    }
+    const all = new Uint8Array(len); all.set(new Uint8Array(bin), 0); for (const [o, d] of out) all.set(d, o);
+    return all.buffer;
   }
   const COMP = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
   const NCOMP = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
@@ -75,6 +95,7 @@
     let j, bin;
     if (entry.glb) ({ json: j, bin } = parseGLB(b64ToBuf(entry.glb)));
     else { j = entry.json; bin = b64ToBuf(entry.bin); }
+    bin = unpackMeshopt(j, bin);
     const groups = new Map(); const mtx = new THREE.Matrix4(), nm = new THREE.Matrix3();
     const visit = (ni, parent) => {
       const n = j.nodes[ni], local = new THREE.Matrix4();
@@ -130,6 +151,7 @@
       return g;
     },
     async loadAll(onProgress) {
+      if (root.MeshoptDecoder) await root.MeshoptDecoder.ready;
       const P = PACK(), keys = Object.keys(P.models); let n = 0;
       for (const k of keys) {
         if (models[k]) { n++; continue; }
@@ -137,6 +159,27 @@
         n++; if (onProgress) onProgress(n / keys.length);
       }
       return keys.length;
+    },
+    /* ---- bikes, one file each */
+    variantOf: (spec) => (spec && spec.style ? spec.style.model || (spec.style.fairing === 'naked' ? 'duetto' : null) : null),
+    bikeReady(id) { const v = AX.Assets.variantOf(AX.BIKES[id]); return !v || bikes[v] === true; },
+    /* load the bike's file (once) and build its models; resolves when they are ready (or the file could not be had) */
+    loadBike(v) {
+      if (!v) return Promise.resolve();
+      if (bikes[v] === true) return Promise.resolve();
+      if (bikes[v]) return bikes[v];
+      return (bikes[v] = new Promise((res) => {
+        const s = root.document.createElement('script'); s.src = 'assets/bike_' + v + '.js' + (VER ? '?v=' + VER : ''); s.async = true;
+        s.onload = async () => { try { await AX.Assets.loadAll(); } catch (e) { console.warn('[assets] bike', v, e); } bikes[v] = true; res(); };
+        s.onerror = () => { console.warn('[assets] no bike file', v); bikes[v] = true; res(); };      // (it rides with the procedural model)
+        root.document.head.appendChild(s);
+      }));
+    },
+    ensureBike(id) { return AX.Assets.loadBike(AX.Assets.variantOf(AX.BIKES[id])); },
+    /* every other bike, one after another, behind the menu; each one done is reported (its card picture can be drawn) */
+    async loadOtherBikes(onBike) {
+      for (const id of AX.BIKE_ORDER || Object.keys(AX.BIKES)) { if (AX.Assets.bikeReady(id)) continue; await AX.Assets.ensureBike(id); if (onBike) onBike(id); }
     }
   };
+  const bikes = {};      // variant -> true (loaded) or the promise of it
 })(typeof globalThis !== 'undefined' ? globalThis : window);

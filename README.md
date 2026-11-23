@@ -74,6 +74,8 @@ Duetto 1200 and Motard 450 carry the same bought-in lever assembly on their one-
 
     python3 tools/pack_bikes.py stradav4 corsa600
 
+Each bike goes into a file of its own, `assets/bike_<variant>.js` (corsa600, stradav4, duetto, supermoto). The game loads only the bike you ride before the menu and the others behind it (`AX.Assets.loadBike` in `js/assets.js`). Bikes and rider (`tools/pack_rider.py`) are meshopt-compressed by `tools/meshopt_glb.py`: positions, normals and the baked AO as small integers plus `EXT_meshopt_compression`, about a third of the size, geometry within 0.01 mm. That step needs Node.js (it runs a pinned glTF Transform through `npx`); the game decodes it with `js/vendor/meshopt_decoder.js` (meshoptimizer, MIT). A new bike variant has to be added to `VARIANTS` in `tools/pack_bikes.py`.
+
 Everything the game's rig needs to know about them (pivots, linkage, chain, pipes, discs, dash, where the rider sits, helmet and chest camera) is in `SPRUNG.stradav4` / `SPRUNG.corsa600` in `js/models.js`; the export also writes those numbers to `blender/renders/sport_<variant>_export.json`. The livery is the model's own, the same for every rider.
 
 ## Riding (physics)
