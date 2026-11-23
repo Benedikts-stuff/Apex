@@ -138,6 +138,7 @@
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });   // anti-aliasing happens in the post target
   renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  AX.Models.hookShadows(renderer);      // the bikes' shadow shapes (models.js shadowProxies)
   const camera = new THREE.PerspectiveCamera(27, 1, 0.3, 9000);
   const post = new AX.PostFX(renderer);
   const sound = new AX.Sound(); sound.volume = S.vol;
@@ -1670,9 +1671,13 @@
     G.world.scene.updateMatrixWorld(); AX.RiderBatch.flush(G.world.scene);
     AX.Models.contactUpdate(G.vis.concat(G.remote ? Object.values(G.remote).map((r) => r.vis) : []));      // where the tyres touch: the ground shader darkens it
     updateHaze(dt);
-    if (AX.Photo && !G._noRender) AX.Photo.frame(G, camera, post, renderer);      // the photo point takes its picture from the tripod first
+    const shot = AX.Photo && !G._noRender && AX.Photo.frame(G, camera, post, renderer);      // the photo point takes its picture from the tripod first
     if (G.world.dirtFx) G.world.dirtFx.flush(renderer);      // the ruts pressed since the last frame
+    // a photo was taken this frame: it has just drawn the shadow map, with everything where it is now and the map where it is now -
+    // the game's own picture uses that one instead of drawing it a second time (the frame that takes the photo hitches less)
+    const shAuto = renderer.shadowMap.autoUpdate; if (shot) renderer.shadowMap.autoUpdate = false;
     if (!G._noRender) post.render(G.world.scene, camera);
+    renderer.shadowMap.autoUpdate = shAuto;
   }
   /* frame-rate meter + dynamic resolution */
   function measure(rawDt) {
