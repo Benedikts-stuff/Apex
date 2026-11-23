@@ -101,7 +101,7 @@
       const trac = b.Gr * 0.98 * Math.sqrt(Math.max(0, uT * uT - b.latFrac * b.latFrac));
       inp.throttle = Math.min(inp.throttle, trac / Math.max(b.aFull, 1));
       // keep the front wheel down whenever the bike has to turn
-      const straight = Math.abs(inp.steer) < 0.1 && Math.abs(t.lk[mod(idx + Math.round(v * 0.9), N)]) < 1 / 400;
+      const straight = Math.abs(inp.steer) < 0.1 && Math.abs(t.lk[mod(idx + Math.round(v * 0.9 / t.ds), N)]) < 1 / 400;
       if (!straight) inp.throttle = Math.min(inp.throttle, b.aWheelie0 * 0.97 / Math.max(b.aFull, 1));
       // out of steering lock: stop feeding it
       inp.throttle *= 1 - 0.85 * smoothstep(0.86, 1.0, Math.abs(inp.steer));

@@ -3,7 +3,8 @@
    rides the same run: the time it reaches the top in is the time that counts, not the one the browser claims.
    Only the throttle and the revs at the start come from the tape (the countdown leaves them so); everything else about the bike is the
    server's own - a tape cannot bring a stronger engine or a head start. Should the run drift (a browser whose Math functions differ in
-   the last digit), the replayer puts it back on the recorded line: a few small corrections are fine, big ones are not.
+   the last digit), the replayer puts it back on the recorded line - its position only, never its speed or heading (strict): a few small
+   corrections are fine, big ones are not.
 
    Circuits (verifyLap): a session of free laps is checked lap by lap, as a chain. The first piece of tape starts on the grid; each
    further piece starts from where the server's own bike was at the last checkpoint before the line (api/_chain.js keeps that state,
@@ -63,7 +64,7 @@ function verify(trackObj, bikeId, packed, claimed) {
 
   const { b, snap } = gridBike(t, spec, packed.level, e0, packed, false);
   tape.snap = snap; tape.level = packed.level; tape.elec0 = e0;
-  const R = new AX.Replayer(tape, b);
+  const R = new AX.Replayer(tape, b, { strict: true });
   let time = null;
   while (R.step()) {
     if (b.sPrev >= t.finishS) { const over = b.sPrev - t.finishS; time = b.time - (b.speed > 1 ? over / b.speed : 0); break; }
@@ -93,7 +94,7 @@ function verifyLap(trackObj, bikeId, packed, claimed, lapNo, from) {
   else ({ b, snap } = gridBike(t, spec, level, e0, packed, true));
   const at0 = from ? from.at : 0;
   tape.snap = snap; tape.level = level; tape.elec0 = e0;
-  const R = new AX.Replayer(tape, b);
+  const R = new AX.Replayer(tape, b, { strict: true });
   let time = null, lead = from ? null : null, ck = null;
   b.onLap = (_, lap, lapTime) => {
     if (lap === lapNo - 1 && lead == null) lead = R.i;                              // the line at the lap's start (for a ghost)

@@ -180,10 +180,15 @@
     if (e.code === 'KeyC' && G.state !== 'menu') cycleCam();
     if (e.code === 'KeyF') { $('fps').classList.toggle('hidden'); }
     if (e.code === 'KeyM') { sound.setMuted(!sound.muted); toast(sound.muted ? '🔇' : '🔊'); }
-    if (e.code === 'KeyR' && G.player && (G.state === 'race' || G.state === 'finished')) { if (!G.player.crashed) { G.player.respawn(); if (G.tape) G.tape.ev.push({ n: G.tape.n, t: r3(G.tape.n * H), type: 'respawn' }); } }
+    if (e.code === 'KeyR') playerRespawn();
     const ek = { Digit1: 'tc', Digit2: 'abs', Digit3: 'wc', Digit4: 'eb', Numpad1: 'tc', Numpad2: 'abs', Numpad3: 'wc', Numpad4: 'eb' }[e.code];
     if (ek && G.player && (G.state === 'race' || G.state === 'countdown' || G.state === 'paused')) setElec(ek);
   });
+  // back onto the road (R, pad B): taped as an event, so the replay, the ghost and the server ride it the same way
+  function playerRespawn() {
+    if (!G.player || G.player.crashed || !(G.state === 'race' || G.state === 'finished')) return;
+    G.player.respawn(); if (G.tape) G.tape.ev.push({ n: G.tape.n, t: r3(G.tape.n * H), type: 'respawn' });
+  }
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (G.state === 'race' || G.state === 'countdown') togglePause(); });
   window.addEventListener('pointerdown', () => sound.init());
@@ -206,7 +211,7 @@
       if (Math.abs(gs) > 0.02 || gt > 0.02 || gb > 0.02) { analog = true; st = clamp(Math.sign(gs) * Math.pow(Math.abs(gs), 1.5), -1, 1); th = Math.max(th, gt); br = Math.max(br, gb); sound.init(); }
       rb = Math.max(rb, b(4), b(5) * 0); const rx = dz(p.axes[2] || 0), ry = dz(p.axes[3] || 0); padBody = true; if (Math.abs(rx) > 0.02) bx = rx; if (Math.abs(ry) > 0.02) by = -ry;
       G.padBack = pr(2);      // X held: look over the shoulder
-      const edge = (i) => pr(i) && !padPrev[i]; if (edge(9)) padStart(); if (edge(3)) cycleCam(); if (edge(1) && G.player && !G.player.crashed && G.state === 'race') G.player.respawn();
+      const edge = (i) => pr(i) && !padPrev[i]; if (edge(9)) padStart(); if (edge(3)) cycleCam(); if (edge(1)) playerRespawn();
       padPrev = {}; for (let i = 0; i < p.buttons.length; i++) padPrev[i] = pr(i); break;
     }
     inp.steer = st; inp.throttle = th; inp.brake = br; inp.rearBrake = rb; inp.wheelie = wh; inp.analog = analog; inp.steerAnalog = analog; inp.leanAssist = !analog && S.kbAssist === 'on'; inp.autoHang = !padBody; inp.bodyX = bx; inp.bodyY = by; return inp;
@@ -316,6 +321,7 @@
 
   /* ------------------------------------------------------------------ race events */
   function onLap(b, lap, lapTime, tCross) {
+    if (b.finished) return;      // past the flag (the player's bike then ridden by the AI, behind the results): no best, no fastest lap
     const race = S.mode === 'race';
     if (lapTime > 0) {
       if (!G.fastest || lapTime < G.fastest) { G.fastest = lapTime; G.fastestBike = b; if (race && b === G.player && lap > 1) toast(T.fastest + ' ' + AX.formatTime(lapTime), 'purple'); }
@@ -332,12 +338,12 @@
     if (b === G.player && G.ghostLap && !race) ghostLapStart();      // a leaderboard ghost on a circuit: it rides its lap from your line
     if (b === G.player) { G.rec = []; G.splits = []; G.recT = 0; }
     if (G.net && !G.track.open && b === G.player && !b.finished) {
-      if (lap >= G.net.laps) { b.finished = true; b.finishTime = tCross; onSummit(tCross); }
+      if (lap >= G.net.laps) { b.finished = true; b.finishTime = tCross; b.finishLap = lap; onSummit(tCross); }
       else if (lap === G.net.laps - 1) { toast(T.lastLap); sound.chime(); }
     }
     if (race) {
       if (lap >= S.laps || (G.winnerDone && lap > 0)) {
-        if (!b.finished) { b.finished = true; b.finishTime = tCross; b.finishPos = ++G.finishCount; G.winnerDone = true; if (b === G.player) { tapeSave(true, tCross); finishRace(); } }
+        if (!b.finished) { b.finished = true; b.finishTime = tCross; b.finishLap = lap; b.finishPos = ++G.finishCount; G.winnerDone = true; if (b === G.player) { tapeSave(true, tCross); finishRace(); } }
       } else if (b === G.player && lap === S.laps - 1) { toast(T.lastLap); sound.chime(); }
     }
   }
@@ -361,13 +367,19 @@
     if (G.track.open) G.ghost = G.best;
     setTimeout(() => { if (G.state === 'finished') showResults(); }, 2600);
   }
+  // at the flag: who finished with more laps first, then in the order they crossed. A bike flagged a lap down is behind every bike
+  // still out on the lead lap (it has done as many laps as the flagged one, and will finish with one more)
+  const rank = (A, B) => {
+    if (A.finished && B.finished) return (B.finishLap | 0) - (A.finishLap | 0) || A.finishPos - B.finishPos;
+    if (A.finished) return B.lap >= (A.finishLap | 0) && A.finishLap != null ? 1 : -1;
+    return null;
+  };
   function standings() {
-    G.order.sort((a, b) => { const A = G.bikes[a], B = G.bikes[b]; if (A.finished || B.finished) { if (A.finished && B.finished) return A.finishPos - B.finishPos; return A.finished ? -1 : 1; } return B.prog - A.prog; });
+    G.order.sort((a, b) => { const A = G.bikes[a], B = G.bikes[b]; if (A.finished || B.finished) { const r = rank(A, B); return r != null ? r : -rank(B, A); } return B.prog - A.prog; });
     return G.order;
   }
 
   /* ------------------------------------------------------------------ simulation */
-  const aiIdle = { steer: 0, throttle: 0, brake: 1, analog: true };
   function stepSim() {
     const p = G.player, t = G.track; G.time += H;
     if (G.state === 'countdown') {
@@ -734,7 +746,7 @@
         const lead = G.bikes[ord[0]]; let html = '';
         for (let r = 0; r < ord.length; r++) {
           const b = G.bikes[ord[r]]; let gap = '';
-          if (r > 0) { const dp = lead.prog - b.prog; gap = b.finished && lead.finished ? '+' + (b.finishTime - lead.finishTime).toFixed(1) : dp > G.track.length ? '+' + Math.floor(dp / G.track.length) + ' L' : '+' + (dp / Math.max(18, b.speed, lead.speed * 0.7)).toFixed(1); }
+          if (r > 0) { const dp = lead.prog - b.prog; gap = b.finished && lead.finished && (b.finishLap | 0) < (lead.finishLap | 0) ? '+' + ((lead.finishLap | 0) - (b.finishLap | 0)) + ' L' : b.finished && lead.finished ? '+' + (b.finishTime - lead.finishTime).toFixed(1) : dp > G.track.length ? '+' + Math.floor(dp / G.track.length) + ' L' : '+' + (dp / Math.max(18, b.speed, lead.speed * 0.7)).toFixed(1); }
           html += '<div class="r' + (ord[r] === 0 ? ' me' : '') + (b.crashed ? ' out' : '') + '"><span class="p">' + (r + 1) + '</span><span class="c" style="background:' + b.rider.c1 + '"></span><span class="n">' + b.rider.name + '</span><span class="g">' + gap + '</span></div>';
         }
         hud.tower.innerHTML = html;
@@ -1190,7 +1202,7 @@
       const lead = G.bikes[ord[0]]; let html = '';
       ord.forEach((bi, r) => {
         const b = G.bikes[bi]; let tm;
-        if (r === 0) tm = b.finished ? AX.formatTime(b.finishTime) : '–'; else if (b.finished && lead.finished) tm = '+' + (b.finishTime - lead.finishTime).toFixed(3); else { const dp = lead.prog - b.prog; tm = '+' + (dp / Math.max(20, b.speed)).toFixed(1); }
+        if (r === 0) tm = b.finished ? AX.formatTime(b.finishTime) : '–'; else if (b.finished && lead.finished && (b.finishLap | 0) < (lead.finishLap | 0)) tm = '+' + ((lead.finishLap | 0) - (b.finishLap | 0)) + ' L'; else if (b.finished && lead.finished) tm = '+' + (b.finishTime - lead.finishTime).toFixed(3); else { const dp = lead.prog - b.prog; tm = '+' + (dp / Math.max(20, b.speed)).toFixed(1); }
         html += '<tr class="' + (bi === 0 ? 'me' : '') + '"><td>' + (r + 1) + '</td><td><span class="chip" style="background:' + b.rider.c1 + '"></span>' + b.rider.name + '</td><td class="t">' + tm + '</td></tr>';
       });
       $('resTable').innerHTML = html;
