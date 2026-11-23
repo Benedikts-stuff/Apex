@@ -253,7 +253,8 @@
     const riders = AX.RIDERS.slice(1); for (let i = riders.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const q = riders[i]; riders[i] = riders[j]; riders[j] = q; }
     const me = Object.assign({}, AX.RIDERS[0], { name: T.you });
     const p = addBike(spec, me, { assist: AX.makeAssist(S.assist, elecOf()), isPlayer: true }); G.player = p; p.placeOnGrid(slotP); if (G.spectate) p.ghostT = 1e9; G.watch = null;
-    G.netRec = G.net ? AX.NetRec.create(G.net.race) : null; G.netRecT = 0;      // (an online race: everyone in it is recorded, for the replay - js/netrec.js) p.flying = !race && !G.track.open && !G.net; G.ai.push(null);
+    p.flying = !race && !G.track.open && !G.net; G.ai.push(null);
+    G.netRec = G.net ? AX.NetRec.create(G.net.race) : null; G.netRecT = 0;      // (an online race: everyone in it is recorded, for the replay - js/netrec.js)
     let slot = 0;
     // your own runs (js/profiles.js, tools/phys/profiles.js): each opponent rides the line and the pace of one of them
     const styles = (AX.PROFILES && AX.PROFILES[S.track] && AX.PROFILES[S.track][S.bike]) || [];
@@ -399,6 +400,7 @@
       return;
     }
     G.raceTime += H;
+    if (G.watchRest && G.state === 'finished' && (G.wrCheck = (G.wrCheck || 0) + H) > 0.5) { G.wrCheck = 0; if (raceOver()) { G.watch = null; showResults(); return; } }      // (watching the others after your finish: back to the results when the last one is in)
     if (G.spectate && G.net) { if (G.net.goAt) G.raceTime = (AX.Online.now() - G.net.goAt) / 1000; if (G.state === 'race' && (G.specCheck = (G.specCheck || 0) + H) > 0.5) { G.specCheck = 0; if (raceOver()) { showResults(); return; } } }      // (a spectator: the race's own clock; it ends for him when every racer is in)
     for (const b of G.bikes) { b._px = b.x; b._pz = b.z; b._py = b.y; b._pyaw = b.yaw; b._plean = b.lean; b._ppitch = b.pitch; }
     for (let i = 0; i < G.bikes.length; i++) {
@@ -800,7 +802,8 @@
     const rn = clamp((vw.rpm || 0) / vw.spec.redline, 0, 1); hud.rev.style.width = (rn * 100).toFixed(1) + '%'; hud.rev.classList.toggle('lim', rn > 0.955);
     hud.body.style.transform = 'translate(' + (p.hang * 14).toFixed(1) + 'px,' + (-p.fb * 14).toFixed(1) + 'px)'; hud.bodyBox.classList.toggle('good', p.hangIn > 0.4); hud.thr.style.setProperty('--v', (p.throttle * 100).toFixed(0) + '%'); hud.brk.style.setProperty('--v', (p.brake * 100).toFixed(0) + '%');
     const started = p.lap >= 0 && G.state !== 'countdown';
-    hud.time.textContent = AX.formatTime(started ? (race ? p.lapTime : p.lapTime) : 0);
+    // looking at a rider online: his race time (rt, in every state he sends), not your own (a spectator's would stand at 0)
+    hud.time.textContent = AX.formatTime(G.watch ? Math.max(0, vw.rt || 0) : started ? p.lapTime : 0);
     hud.best.textContent = (race ? p.bestLap : (G.best && G.best.t)) ? AX.formatTime(race ? p.bestLap : G.best.t) : '–';
     updateSplits(p, started);
     updateElecHud(p, dt);
@@ -813,8 +816,9 @@
     if (G.towerT <= 0) {
       G.towerT = 0.25; const ord = standings();
       const t = G.track;
-      if (t.open) { const rem = Math.max(0, t.finishS - p.sPrev); hud.rem.innerHTML = T.toSummit + '<b>' + (rem >= 1000 ? (rem / 1000).toFixed(2) + ' km' : Math.round(rem) + ' m') + '</b>'; }
-      else hud.rem.innerHTML = T.lap + '<b>' + clamp(p.lap + 1, 1, S.laps) + ' / ' + S.laps + '</b>';
+      const wq = G.watch ? vw : p;      // (the distance or the lap: of the rider looked at)
+      if (t.open) { const rem = Math.max(0, t.finishS - (wq.sPrev || 0)); hud.rem.innerHTML = T.toSummit + '<b>' + (rem >= 1000 ? (rem / 1000).toFixed(2) + ' km' : Math.round(rem) + ' m') + '</b>'; }
+      else { const lp = G.watch ? Math.floor((vw.prog || 0) / t.length) : p.lap, nl = G.net ? G.net.laps : S.laps; hud.rem.innerHTML = T.lap + '<b>' + clamp(lp + 1, 1, nl) + ' / ' + nl + '</b>'; }
       hud.posBox.classList.toggle('hidden', !race);
       if (race) {
         const me = ord.indexOf(0); hud.pos.textContent = me + 1; hud.posOf.textContent = '/' + G.bikes.length;
@@ -1170,6 +1174,7 @@
   function lobbyMsg(m) {
     if (m.k === 'start') { if (racesIn(m)) startNetRace(m); else startNetWatch(m); }
     else if (m.k === 's' && G.net && m.r === G.net.race && m.f && Array.isArray(m.d)) { const r = remoteFor(m.f), st = AX.unpackState(m.d); if (!G.net.goAt && st.rt > 0) G.net.goAt = AX.NetRec.goAt(st);
+      if (G.netRec && !G.netRec.closed && raceOver()) AX.NetRec.close(G.netRec);      // (everyone is in: the recording is done)
       if (G.netRec && G.netRec.race === m.r) AX.NetRec.add(G.netRec, m.f, { name: r.name, bike: AX.BIKES[m.b] ? m.b : r.b.spec.id, mapCol: r.b.mapCol }, st); if (!r.buf.length || st.ts > r.buf[r.buf.length - 1].ts) { r.buf.push(st); if (r.buf.length > 40) r.buf.shift(); } remoteBike(r, AX.BIKES[m.b] ? m.b : (LB().peers[m.f] || {}).bike); }
     else if (m.k === 'fin' && G.net && m.race === G.net.race && m.f) { G.net.fins[m.f] = m.time; if (G.state === 'results') showResults(); }
   }
@@ -1272,8 +1277,9 @@
     L.send({ k: 's', r: n.race, d: AX.packState(G.player, now, G.raceTime), b: G.player.spec.id });      // (b: the bike you ride, with every state - the lobby's own list of who rides what can lag behind)
   }
   function netRecSelf() {
-    const R = G.netRec, p = G.player; if (!R || G.spectate || !p || !(G.state === 'race' || G.state === 'finished' || G.state === 'results')) return;
-    const now = AX.Online.now(); if (now - G.netRecT < 1000 / LB().hz() || (G.state === 'results' && raceOver())) return; G.netRecT = now;
+    const R = G.netRec, p = G.player; if (!R || R.closed || G.spectate || !p || !(G.state === 'race' || G.state === 'finished' || G.state === 'results')) return;
+    const now = AX.Online.now(); if (now - G.netRecT < 1000 / LB().hz()) return; G.netRecT = now;
+    if (G.state !== 'race' && raceOver()) { AX.NetRec.close(R); return; }      // (everyone is in: the recording is done, whatever screen you are on)
     AX.NetRec.add(R, LB().meta ? LB().meta.id : 'me', { name: AX.Online.me ? AX.Online.me.name : '', bike: S.bike, mapCol: p.mapCol, me: true }, AX.unpackState(AX.packState(p, now, G.raceTime)));
   }
   /* the replay of an online race: every other rider from his recording, at the replay's race time (G.replayT), with his lines */
@@ -1305,7 +1311,7 @@
       r.vis.root.visible = !near; r.vis.rider.group.visible = !near;
       if (!near) AX.Models.syncBike(r.vis, b, dt, G.time);
       remoteMarks(r, near);
-      { const dOv = p && !near && !b.crashed && !p.crashed ? Math.hypot(b.x - p.x, b.z - p.z) : 99;
+      { const dOv = p && !near && !b.crashed && !p.crashed && !G.spectate ? Math.hypot(b.x - p.x, b.z - p.z) : 99;      // (a spectator has no bike on the road: nobody rides through him)
         r.fadeT = dOv < FADE_IN ? FADE_MIN : dOv > FADE_OUT ? 1 : r.fadeT == null ? 1 : r.fadeT;      // (between the two: as it was, so it does not flicker at the edge)
         r.fade = AX.approach(r.fade == null ? 1 : r.fade, r.fadeT, 2.2, 6, dt);      // out in about a tenth of a second, back over half a second
         if (r.fade !== r.fadeShown) { r.fadeShown = r.fade; fadeRemote(r.vis, r.fade); r.tag.style.opacity = r.fade < 0.995 ? (0.35 + 0.65 * r.fade).toFixed(2) : ''; } }
@@ -1336,7 +1342,7 @@
     const now = performance.now(); if (G.netTowerT && now - G.netTowerT < 250) return; G.netTowerT = now;
     let el = $('netTower'); if (!el) { el = document.createElement('div'); el.id = 'netTower'; $('hud').appendChild(el); }
     const rows = netOrder(), lead = rows[0];
-    el.innerHTML = rows.map((r, i) => '<div class="' + (r.me ? 'me' : '') + '"><b>' + (i + 1) + '</b><span>' + escH(r.name) + '</span><i>' + (r.fin != null ? AX.formatTime(r.fin) : r.gone ? T.netGone : i === 0 ? '' : Math.round(lead.s - r.s) > 0 ? '−' + Math.round(lead.s - r.s) + ' m' : '') + '</i></div>').join('');
+    el.innerHTML = rows.map((r, i) => '<div class="' + (r.me ? 'me' : '') + (G.watch && r.id === G.watch ? ' watch' : '') + '"><b>' + (i + 1) + '</b><span>' + escH(r.name) + '</span><i>' + (r.fin != null ? AX.formatTime(r.fin) : r.gone ? T.netGone : i === 0 ? '' : Math.round(lead.s - r.s) > 0 ? '−' + Math.round(lead.s - r.s) + ' m' : '') + '</i></div>').join('');
   }
   function netResults() {
     const rows = netOrder(), mine = rows.findIndex((r) => r.me), fin = rows.filter((r) => r.fin != null), lead = fin[0];

@@ -12,6 +12,11 @@ Setup for all checks:
    Shorthands used below: `L = AX.Online.Lobby`, `item(id)` = run the lobby menu item with that id:
    `APEX._ui.menuItem(id)` (exposed for these checks).
 
+## Offline smoke (after any change to the session code)
+
+- **race against the AI**: offline, mode race, 3 opponents → after GO `APEX.ai[0] === null && APEX.ai.length === APEX.bikes.length`; after 3 s every AI bike moves and yours only on your input.
+- **circuit time trial**: offline, mode tt, track waldring → `APEX.player.flying === true`.
+
 ## Task 2 - WATCH, and who races
 
 - **watch lets the host start**: B: `item('watch')`. A: `item('start')`. After 1 s:

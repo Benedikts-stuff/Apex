@@ -13,9 +13,12 @@
     /* how often a racer sends his state: about 90 deliveries a second for the whole lobby - every racer to everyone else
        (spectators receive, but send nothing) - and never under 3 or over 10 a second */
     hz(racers, members) { return Math.max(3, Math.min(10, Math.floor(90 / Math.max(1, racers * Math.max(1, members - 1))))); },
-    create(race) { return { race, riders: {} }; },
+    create(race) { return { race, riders: {}, closed: false }; },
+    // the race is over (everyone in): nothing more is kept, so the replay ends with the last finish, however long anyone lingers
+    close(rec) { rec.closed = true; },
     /* one state of rider id: kept only if it is later than his last (broadcast can bring them out of order, or twice) */
     add(rec, id, info, st) {
+      if (rec.closed) return false;
       let r = rec.riders[id]; if (!r) r = rec.riders[id] = { name: '', bike: '', mapCol: '', me: false, hist: [] };
       if (info) { for (const k of ['name', 'bike', 'mapCol']) if (info[k]) r[k] = info[k]; if (info.me) r.me = true; }
       const h = r.hist; if (h.length && !(st.rt > h[h.length - 1].rt)) return false;

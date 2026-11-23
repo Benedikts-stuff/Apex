@@ -329,6 +329,7 @@ table.bigboard.lobby-t th.c4 { text-align: right; }
 #netTower { position: absolute; left: 44px; top: 130px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; letter-spacing: 0.08em; text-shadow: var(--shadow); }
 #netTower > div { display: flex; align-items: center; gap: 10px; height: 24px; min-width: 230px; color: var(--paper-dim); }
 #netTower > div.me { color: var(--accent); }
+#netTower > div.watch { color: var(--paper); } #netTower > div.watch span::before { content: "▸ "; }      /* the one you look at */
 #netTower b { width: 16px; font-weight: 600; } #netTower span { flex: 1; } #netTower i { font-style: normal; font-variant-numeric: tabular-nums; }
 #resTable td.bk { font-size: 11px; letter-spacing: 0.14em; color: var(--paper-dim); }
 #resTable small { font-size: 11px; color: var(--bad); letter-spacing: 0.08em; }
