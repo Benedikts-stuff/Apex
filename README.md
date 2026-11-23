@@ -63,6 +63,8 @@ The pass uses a baked texture set (rock, meadow, scree, gravel, asphalt, granite
 
     python3 tools/texgen.py
 
+Only the classic look uses this pack and the props below: the game loads `pack_pass.js` and `pack_props.js` when a world is built in it (look off, or a circuit not made for the styled look; `AX.Assets.ensureClassic`), so the styled look starts without them.
+
 The retaining walls are built from real 3D stones taken from that layout. Up close you see the stones, and further away (beyond about 95 m on Medium) a flat wall with the same pattern painted on takes over. On Low there are no 3D stones.
 
 The alp huts and hay barns are modelled in Blender by `tools/blender_props.py`. `tools/bake_props.py` bakes their colour and ambient occlusion into one texture each and exports `blender/prop_hut.glb` and `blender/prop_barn.glb`. Those are packed into `assets/pack_props.js`. The Blender file is `blender/props.blend`.

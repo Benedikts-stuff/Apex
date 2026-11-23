@@ -210,6 +210,9 @@
   }
 
   /* ------------------------------------------------------------------ building a session */
+  // the classic look (look off, or a circuit not made for the styled one) needs its textures and props: loaded only then
+  const classicFor = (trackId) => !(S.look === 'on' && (trackId === 'pass' || !!(AX.TRACKS[trackId] && AX.TRACKS[trackId].styled)));
+  const worldReady = (trackId) => !classicFor(trackId) || AX.Assets.classicReady();
   function buildWorld(trackId) {
     if (G.world && G.track.id === trackId && G.quality === S.quality && G.look === S.look && G.sky === S.sky) return;
     clearBikes(); if (G.world) G.world.dispose();
@@ -766,7 +769,8 @@
   function startFromMenu() {
     sound.init(); sound.click();
     const need = [S.bike].concat(G.boardGhost && G.boardGhost.run ? [G.boardGhost.run.bike] : []).filter((id) => AX.BIKES[id]);
-    loading(true, () => Promise.all(need.map((id) => AX.Assets.ensureBike(id))).then(() => { beginSession(); loading(false); }));      // (a bike not yet loaded behind the menu)
+    const waits = need.map((id) => AX.Assets.ensureBike(id)).concat(classicFor(S.track) ? [AX.Assets.ensureClassic()] : []);
+    loading(true, () => Promise.all(waits).then(() => { beginSession(); loading(false); }));      // (a bike not yet loaded behind the menu)
   }
   function beginSession() {
     if (G.nameOpen) closeName();      // (the welcome box may have opened just as you pressed START)
@@ -1150,8 +1154,9 @@
     menuPreview(); renderMenu();
   }
   function menuPreview(keepWorld) {
-    if (!AX.Assets.bikeReady(S.bike)) {      // still loading: the one on show stays until it is in
-      const id = S.bike; AX.Assets.ensureBike(id).then(() => { if (G.state === 'menu' && S.bike === id) menuPreview(keepWorld); });
+    const tr = keepWorld && G.track ? G.track.id : S.track;
+    if (!AX.Assets.bikeReady(S.bike) || !worldReady(tr)) {      // still loading: what is on show stays until it is in
+      const id = S.bike; Promise.all([AX.Assets.ensureBike(id), classicFor(tr) ? AX.Assets.ensureClassic() : null]).then(() => { if (G.state === 'menu' && S.bike === id) menuPreview(keepWorld); });
       if (G.player) return;
     }
     buildWorld(keepWorld && G.track ? G.track.id : S.track); clearBikes(); G.skid.clear(); G.smoke.clear(); G.sparks.clear();
@@ -1682,7 +1687,7 @@
   function boot() {
     initUI(); applyLang(); resize(); $('loadText').textContent = T.loading; show('loading', true);
     setTimeout(async () => {
-      try { await AX.Assets.ensureBike(S.bike); await AX.Assets.loadAll((f) => { $('loadText').textContent = T.loading + ' ' + Math.round(f * 100) + '%'; }); } catch (e) { console.warn('assets', e); }
+      try { await AX.Assets.ensureBike(S.bike); if (classicFor(S.track)) await AX.Assets.ensureClassic(); await AX.Assets.loadAll((f) => { $('loadText').textContent = T.loading + ' ' + Math.round(f * 100) + '%'; }); } catch (e) { console.warn('assets', e); }
       toMenu();
       // the other bikes behind the menu, one by one: each one in, its card gets its picture
       AX.Assets.loadOtherBikes(() => { if (!MS.profT) MS.profT = setTimeout(makeProfiles, 60); }); show('loading', false); requestAnimationFrame(frame); setTimeout(welcomeName, 700); AX.Online.check().then(() => { if (G.state === 'menu') renderMenu(); });
