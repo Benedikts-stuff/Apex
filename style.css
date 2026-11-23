@@ -321,7 +321,7 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 /* lobbies and races with friends */
 .m-board .lb-link { margin: -4px 0 18px; font-size: clamp(12px, 1.5vh, 15px); letter-spacing: 0.06em; color: var(--paper-dim); user-select: all; }
 table.bigboard.lobby-t td.c4 { text-align: right; font-size: clamp(12px, 1.5vh, 16px); letter-spacing: 0.16em; color: var(--paper-dim); }
-table.bigboard.lobby-t td.c4.ok { color: var(--good); } table.bigboard.lobby-t td.c4.busy { color: var(--accent); }
+table.bigboard.lobby-t td.c4.ok { color: var(--good); } table.bigboard.lobby-t td.c4.busy { color: var(--accent); } table.bigboard.lobby-t td.c4.watch { color: var(--paper-dim); font-style: italic; }
 table.bigboard.lobby-t th.c4 { text-align: right; }
 .net-tag { position: absolute; left: 0; top: 0; padding: 3px 8px; border-radius: 3px; background: rgba(20, 21, 24, 0.55); font-size: 12px; font-weight: 600; letter-spacing: 0.14em;
   color: var(--paper); white-space: nowrap; pointer-events: none; text-shadow: none; will-change: transform; }

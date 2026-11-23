@@ -87,7 +87,7 @@
     friends: 'MULTIPLAYER', friendsNote: 'Eine private Lobby für bis zu 4 Fahrer. Schick den Link an deine Freunde, ihr startet gemeinsam und fahrt gleichzeitig. Zusammenstöße gibt es keine. Die Zeiten zählen nur unter euch, die Bestenliste ist fürs Zeitfahren.',
     joinL: 'LOBBY BEITRETEN', joinNote: 'Mit dem Code, den dir ein Freund geschickt hat.', codeAsk: 'Code der Lobby', codeWhy: 'Fünf Zeichen, zum Beispiel KXQ7R. Mit dem Link deines Freundes geht es auch direkt.',
     codeHint: 'Enter: OK · Esc: abbrechen', codeErr: 'Das ist kein gültiger Code.', lobby: 'LOBBY', lbReady: 'BEREIT', lbUnready: 'DOCH NICHT BEREIT', lbStart: 'START', lbCopy: 'LINK KOPIEREN', lbCopied: 'Link kopiert.',
-    lbLeave: 'VERLASSEN', lbTrack: 'STRECKE', lbHost: 'GASTGEBER', lbWait: 'wartet', lbIsReady: 'bereit', lbInRace: 'im Rennen', lbJoining: 'Verbinde …', lbFail: 'Keine Verbindung zur Lobby. Später noch mal versuchen.',
+    lbLeave: 'VERLASSEN', lbTrack: 'STRECKE', lbHost: 'GASTGEBER', lbWait: 'wartet', lbIsReady: 'bereit', lbInRace: 'im Rennen', lbWatch: 'ZUSCHAUEN', lbUnwatch: 'DOCH MITFAHREN', lbWatches: 'schaut zu', lbWatchNote: 'Dieses Rennen nicht mitfahren, sondern zusehen.', lbNoRiders: 'Niemand fährt mit: mindestens einer muss bereit sein.', lbJoining: 'Verbinde …', lbFail: 'Keine Verbindung zur Lobby. Später noch mal versuchen.',
     lbFull: 'Die Lobby ist voll (4 Fahrer).', lbAlone: 'Schick den Link an deine Freunde. Du kannst auch allein starten.', lbNotReady: 'Noch nicht alle bereit.', lbAllReady: 'Alle bereit. Der Gastgeber startet.',
     lbHostStart: 'Alle bereit. Du startest mit START.', lbHostWait: 'Du bist Gastgeber. Sobald alle bereit sind, startest du.', lbRacing: 'Gerade läuft ein Rennen. Danach geht es zusammen weiter.', lbReadyNote: 'Zeig, dass du startklar bist.',
     lbStartNote: 'Startet das Rennen für alle in der Lobby. Die Ampel geht bei allen gleichzeitig aus.', lbLeaveNote: 'Zurück zur Strecke.', lbKeys: [['← →', 'WÄHLEN'], ['Enter', 'OK'], ['Esc', 'VERLASSEN']],
@@ -112,7 +112,7 @@
     friends: 'MULTIPLAYER', friendsNote: 'A private lobby for up to 4 riders. Send the link to your friends; you start together and ride at the same time. Nobody collides. The times count among you; the leaderboard is the time trial’s.',
     joinL: 'JOIN A LOBBY', joinNote: 'With the code a friend sent you.', codeAsk: 'Lobby code', codeWhy: 'Five characters, like KXQ7R. Your friend’s link takes you straight in as well.',
     codeHint: 'Enter: OK · Esc: cancel', codeErr: 'That is not a valid code.', lobby: 'LOBBY', lbReady: 'READY', lbUnready: 'NOT READY', lbStart: 'START', lbCopy: 'COPY LINK', lbCopied: 'Link copied.',
-    lbLeave: 'LEAVE', lbTrack: 'TRACK', lbHost: 'HOST', lbWait: 'waiting', lbIsReady: 'ready', lbInRace: 'racing', lbJoining: 'Connecting …', lbFail: 'No connection to the lobby. Try again later.',
+    lbLeave: 'LEAVE', lbTrack: 'TRACK', lbHost: 'HOST', lbWait: 'waiting', lbIsReady: 'ready', lbInRace: 'racing', lbWatch: 'WATCH', lbUnwatch: 'RACE INSTEAD', lbWatches: 'watching', lbWatchNote: 'Sit this race out and watch it.', lbNoRiders: 'Nobody is racing: at least one rider must be ready.', lbJoining: 'Connecting …', lbFail: 'No connection to the lobby. Try again later.',
     lbFull: 'The lobby is full (4 riders).', lbAlone: 'Send the link to your friends. You can also start alone.', lbNotReady: 'Not everyone is ready yet.', lbAllReady: 'Everyone is ready. The host starts.',
     lbHostStart: 'Everyone is ready. Press START.', lbHostWait: 'You are the host. Once everyone is ready, you start.', lbRacing: 'A race is on. You go on together after it.', lbReadyNote: 'Show that you are set to go.',
     lbStartNote: 'Starts the race for everyone in the lobby. The lights go out for all at the same moment.', lbLeaveNote: 'Back to the track.', lbKeys: [['← →', 'SELECT'], ['Enter', 'OK'], ['Esc', 'LEAVE']],
@@ -1049,19 +1049,31 @@
   // the host starts: 8 s on the server's clock, time enough for everyone to load the track
   function hostStart() {
     const L = LB(), others = L.list().filter((q) => q.id !== L.meta.id);
-    if (others.some((q) => q.st !== 'lobby')) { MS.lobbyNote = T.lbRacing; renderMenu(); return; }
-    if (others.some((q) => !q.ready)) { MS.lobbyNote = T.lbNotReady; renderMenu(); return; }
+    if (others.some((q) => q.st !== 'lobby' && q.st !== 'watch')) { MS.lobbyNote = T.lbRacing; renderMenu(); return; }      // (a spectator still on the last race never holds the start up)
+    if (others.some((q) => !q.watch && !q.ready)) { MS.lobbyNote = T.lbNotReady; renderMenu(); return; }
+    const riders = L.list().filter((q) => !q.watch).map((q) => q.id);      // who races: everyone who does not watch (the host too, unless he watches)
+    if (!riders.length) { MS.lobbyNote = T.lbNoRiders; renderMenu(); return; }
     const race = Math.max(0, ...L.list().map((q) => q.race || 0)) + 1, at = AX.Online.now() + 8000, track = L.track() || S.track, laps = lobbyLaps(), sky = S.sky;
-    L.send({ k: 'start', race, at, track, laps, sky }); startNetRace({ race, at, track, laps, sky });
+    const m = { k: 'start', race, at, track, laps, sky, riders }; L.send(m); lobbyMsg(m);
   }
-  function startNetRace(m) {
-    const L = LB(); if (!L.meta || L.meta.st !== 'lobby' || G.state !== 'menu') return;
+  // a start: those named in it race, the others watch (a start from an older browser names nobody: everyone races who does not watch)
+  function racesIn(m) { const L = LB(); return Array.isArray(m.riders) ? m.riders.includes(L.meta && L.meta.id) : !(L.meta && L.meta.watch); }
+  function startNetRace(m) { startNet(m, false); }
+  /* watching a race (js/netrec.js, the viewer): the same world and race as the riders, but no run of your own - your bike is parked
+     and hidden, you send nothing, and you are in no standings. A spectator still on the last race is taken into the next one */
+  function startNetWatch(m) { startNet(m, true); }
+  function startNet(m, watch) {
+    const L = LB(); if (!L.meta) return;
+    if (!(L.meta.st === 'lobby' && G.state === 'menu') && !(watch && (G.spectate || G.state === 'results' || L.meta.st === 'watch'))) return;
     if (G.nameOpen) closeName();
+    if (G.state !== 'menu') { tapeSave(false); G.state = 'menu'; show('results', false); show('pause', false); }
+    G.spectate = watch;
     G.net = { code: L.code, race: m.race, startAt: m.at, laps: Math.max(1, Math.min(20, m.laps | 0 || 3)), fins: {}, names: {}, lastSend: 0 };
     for (const q of L.list()) G.net.names[q.id] = q.name;
-    // everyone on his own grid slot: the lobby's order (the same in every browser), turned by one place each race so pole goes round
-    { const ids = L.list().map((q) => q.id), me = ids.indexOf(L.meta.id); G.net.slot = me < 0 ? 0 : (me + m.race) % Math.max(1, ids.length); }
-    L.update({ st: 'race', race: m.race, ready: false, res: null, bike: S.bike, level: S.assist });
+    // everyone on his own grid slot: the riders' order (the same in every browser), turned by one place each race so pole goes round;
+    // a spectator's parked bike behind them all
+    { const ids = Array.isArray(m.riders) ? m.riders : L.list().map((q) => q.id), me = ids.indexOf(L.meta.id); G.net.slot = watch ? ids.length : me < 0 ? 0 : (me + m.race) % Math.max(1, ids.length); }
+    L.update(watch ? { st: 'watch', race: m.race, ready: false, res: null } : { st: 'race', race: m.race, ready: false, res: null, bike: S.bike, level: S.assist });
     S.track = AX.TRACKS[m.track] ? m.track : L.track() || S.track;      // the host's track and sky (followLobby has them built already)
     if (SKIES.includes(m.sky)) S.sky = m.sky;
     for (const q of L.list()) if (AX.BIKES[q.bike]) AX.Assets.ensureBike(q.bike);      // the others' bikes, in case one is still loading
@@ -1101,7 +1113,7 @@
     if (!MS.lobbyBuild) { MS.lobbyBuild = true; loading(true, () => { menuPreview(); loading(false); MS.lobbyBuild = false; renderMenu(); followLobby(); }); }
   }
   function lobbyMsg(m) {
-    if (m.k === 'start') startNetRace(m);
+    if (m.k === 'start') { if (racesIn(m)) startNetRace(m); else startNetWatch(m); }
     else if (m.k === 's' && G.net && m.r === G.net.race && m.f && Array.isArray(m.d)) { const r = remoteFor(m.f), st = AX.unpackState(m.d); if (!r.buf.length || st.ts > r.buf[r.buf.length - 1].ts) { r.buf.push(st); if (r.buf.length > 40) r.buf.shift(); } remoteBike(r, AX.BIKES[m.b] ? m.b : (LB().peers[m.f] || {}).bike); }
     else if (m.k === 'fin' && G.net && m.race === G.net.race && m.f) { G.net.fins[m.f] = m.time; if (G.state === 'results') showResults(); }
   }
@@ -1114,9 +1126,9 @@
     h += '<p class="lb-link">' + escH(L.link()) + '</p>';
     const host = L.host(), list = L.list();
     h += '<table class="bigboard lobby-t"><thead><tr>' + T.lbCols.map((c, i) => '<th class="c' + i + '">' + c + '</th>').join('') + '</tr></thead><tbody>' + list.map((q, i) => {
-      const st = q.st === 'race' ? T.lbInRace : q.id === host ? T.lbHost : q.ready ? '✓ ' + T.lbIsReady : T.lbWait;
+      const st = q.st === 'race' ? T.lbInRace : q.st === 'watch' || q.watch ? T.lbWatches : q.id === host ? T.lbHost : q.ready ? '✓ ' + T.lbIsReady : T.lbWait;
       return '<tr class="' + (q.id === me.id ? 'me' : '') + '"><td class="c0">' + (i + 1) + '</td><td class="c1">' + escH(q.name || '?') + '</td><td class="c2">' + escH((AX.BIKES[q.bike] || { name: '' }).name) + '</td><td class="c3">' + (lv[q.level] || '') +
-        '</td><td class="c4 ' + (q.st === 'race' ? 'busy' : q.ready || q.id === host ? 'ok' : '') + '">' + st + '</td></tr>';
+        '</td><td class="c4 ' + (q.st === 'race' ? 'busy' : q.st === 'watch' || q.watch ? 'watch' : q.ready || q.id === host ? 'ok' : '') + '">' + st + '</td></tr>';
     }).join('') + '</tbody></table>';
     const others = list.filter((q) => q.id !== me.id), racing = list.some((q) => q.st === 'race'), allReady = others.every((q) => q.ready);
     const msg = MS.lobbyNote || (racing ? T.lbRacing : !others.length ? T.lbAlone : L.isHost() ? (allReady ? T.lbHostStart : T.lbHostWait) : allReady ? T.lbAllReady : T.lbNotReady);
@@ -1199,7 +1211,7 @@
     G.remote = {};
   }
   function netSend() {
-    const n = G.net, L = LB(); if (!n || !G.player || L.status !== 'in' || !(G.state === 'countdown' || G.state === 'race' || G.state === 'finished')) return;
+    const n = G.net, L = LB(); if (!n || !G.player || G.spectate || L.status !== 'in' || !(G.state === 'countdown' || G.state === 'race' || G.state === 'finished')) return;      // (a spectator sends nothing)
     const now = AX.Online.now(); if (now - n.lastSend < 1000 / L.hz()) return; n.lastSend = now;
     L.send({ k: 's', r: n.race, d: AX.packState(G.player, now, G.raceTime), b: G.player.spec.id });      // (b: the bike you ride, with every state - the lobby's own list of who rides what can lag behind)
   }
@@ -1236,11 +1248,11 @@
   function netOrder() {
     const L = LB(), n = G.net, meId = L.meta ? L.meta.id : 'me', rows = [];
     const ids = new Set(Object.keys(n.names).concat(Object.keys(G.remote || {}), Object.keys(n.fins)));
-    ids.add(meId);
+    if (!G.spectate) ids.add(meId); else ids.delete(meId);      // (watching, you are in no standings)
     for (const id of ids) {
       const peer = L.peers[id], r = G.remote && G.remote[id], last = r && r.buf.length ? r.buf[r.buf.length - 1] : null;
       const fin = n.fins[id] != null ? n.fins[id] : peer && peer.res && peer.res.race === n.race ? peer.res.time : null;
-      const me = id === meId, s = me ? (G.player ? G.player.prog : 0) : last ? last.prog : 0;
+      const me = id === meId && !G.spectate, s = me ? (G.player ? G.player.prog : 0) : last ? last.prog : 0;
       const gone = !me && !peer, inRace = me || (peer && peer.race === n.race && peer.st === 'race') || fin != null;
       if (!inRace && !gone) continue;
       rows.push({ id, me, name: me ? AX.Online.me.name : (peer && peer.name) || n.names[id] || (r && r.name) || '?', bike: me ? S.bike : (peer && peer.bike), fin, s, gone: gone && fin == null, ok: peer && peer.res && peer.res.race === n.race ? peer.res.ok : undefined });
@@ -1296,7 +1308,7 @@
     LISTS.p.sel = clamp(sel || 0, 0, LISTS.p.items.length - 1); renderList(LISTS.p);
   }
   function toMenu(scr) {
-    tapeSave(false); G.boardGhost = null; G.net = null; clearRemotes();
+    tapeSave(false); G.boardGhost = null; G.net = null; G.spectate = false; clearRemotes();
     G.state = 'menu'; G.netMenu = false; show('pause', false); show('results', false); show('hud', false); show('menu', true); document.body.classList.remove('playing');
     sound.setDuck(0.5); MS.scr = typeof scr === 'string' ? scr : 'main'; MS.row = 4; LISTS.m.sel = 0;
     for (const k in BOARD) if (k.startsWith(S.track + '|')) BOARD[k].t = 0;      // a new time may stand there now
@@ -1644,7 +1656,8 @@
       const L = O.Lobby, me = L.meta, host = L.isHost();
       if (L.status !== 'in' || !me) return [{ id: 'leave', label: T.lbLeave, note: T.lbLeaveNote, run: leaveLobby }];
       const it = [host ? { id: 'start', label: T.lbStart, cls: 'act-go', note: T.lbStartNote, run: hostStart }
-        : { id: 'ready', label: me.ready ? T.lbUnready : T.lbReady, note: T.lbReadyNote, run: () => L.update({ ready: !me.ready }) },
+        : { id: 'ready', label: me.ready ? T.lbUnready : T.lbReady, note: T.lbReadyNote, run: () => L.update({ ready: !me.ready, watch: false }) },
+        { id: 'watch', label: me.watch ? T.lbUnwatch : T.lbWatch, note: T.lbWatchNote, run: () => L.update({ watch: !me.watch, ready: false }) },
         { id: 'bike', label: T.bikeBtn + ' · ' + AX.BIKES[S.bike].name, cls: 'bike-btn', note: T.bikeNote, run: () => goScr('bike') }];
       if (host && MENU_TRACKS.length > 1) it.push({ id: 'track', label: T.lbTrack + ' · ' + AX.TRACKS[L.track() || S.track].name, run: hostTrack });
       if (host && !thumbTrack(L.track() || S.track).open) it.push({ id: 'laps', label: T.laps + ' · ' + lobbyLaps(), note: T.raceLapsNote, run: hostLaps });
@@ -1914,6 +1927,6 @@
       if (lc) { G.linkLobby = lc; AX.Online.check().then((up) => { if (up) needName(() => joinLobby(lc)); }); }
     }, 40);
   }
-  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._camera = camera; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu, padStart, goScr }; G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
+  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._camera = camera; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu, padStart, goScr, menuItem: (id) => { const it = menuItems().find((q) => q.id === id); if (it && it.run) it.run(); return !!it; } }; G._netOrder = () => netOrder(); G._lobbyMsg = (m) => lobbyMsg(m); /* (hooks for tools/net/lobby-checks.md) */ G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
   boot();
 })();
