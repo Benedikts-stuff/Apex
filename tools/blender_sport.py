@@ -156,10 +156,11 @@ if 'chassis' in STAGES:
     plate('headstock', hull(circ(hs[0], hs[1], 0.058, 20) + circ(hs[0] - 0.085, hs[1] - 0.018, 0.05, 16) + circ(hs[0] - 0.05, hs[1] - 0.06, 0.035, 12)), 0.118, X_frame, 'body', bevel=0.014, seg=3)
 
     # ---- main frame: aluminium twin spar. Two deep box beams run from the head round the outside of the cylinder head, straight at the swingarm pivot;
-    # behind the engine each one turns down into a forged upright that carries the pivot, the footrests and the linkage
-    SP = [(0.405, 0.862, 0.052), (0.31, 0.815, 0.122 + FW * 0.6), (0.18, 0.748, 0.168 + FW), (0.04, 0.678, 0.176 + FW), (-0.06, 0.628, 0.168 + FW * 0.4), (-0.118, 0.585, 0.162)]
+    # behind the engine each one turns down into a forged upright that carries the pivot, the footrests and the linkage. Each spar starts inside the head casting
+    # (its first section lies within the headstock's width and height) and grows out of its side, so no open end shows under the slim upper clamp
+    SP = [(0.435, 0.845, 0.036), (0.31, 0.815, 0.122 + FW * 0.6), (0.18, 0.748, 0.168 + FW), (0.04, 0.678, 0.176 + FW), (-0.06, 0.628, 0.168 + FW * 0.4), (-0.118, 0.585, 0.162)]
     for s in (-1, 1):
-        sweep('spar%d' % s, [side(P(*q), s) for q in SP], [0.015, 0.0165, 0.0175, 0.0175, 0.0175, 0.0165], [0.05, 0.053, 0.052, 0.05, 0.05, 0.05], X_frame, 'body', e=5.5, ring=20, smooth=6, sa=50)
+        sweep('spar%d' % s, [side(P(*q), s) for q in SP], [0.014, 0.0165, 0.0175, 0.0175, 0.0175, 0.0165], [0.040, 0.053, 0.052, 0.05, 0.05, 0.05], X_frame, 'body', e=5.5, ring=20, smooth=6, sa=50)
         UP = hull(circ(*P2(-0.092, 0.612), 0.062, 18) + circ(PIV[0], PIV[1], 0.052, 18) + circ(*P2(-0.175, 0.50), 0.03, 12) + circ(*P2(-0.150, 0.312), 0.038, 14) + circ(*P2(-0.085, 0.40), 0.03, 12))
         cutplate('upright%d' % s, UP, [circ(*P2(-0.118, 0.535), 0.022, 16), hull(circ(*P2(-0.122, 0.372), 0.013, 10) + circ(*P2(-0.135, 0.345), 0.011, 10))], 0.03, X_frame, 'body', off=s * 0.158)
         cyl('pivbossF%d' % s, 0.03, 0.014, (PIV[0], PIV[1], s * 0.178), X_frame, 'body', seg=22, bevel=0.003)
