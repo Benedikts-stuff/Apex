@@ -722,7 +722,9 @@ float axContact( vec3 vp ) {
 		vec2 f = vec2( cos( a.w ), sin( a.w ) );
 		float sl = sin( b.w ), s = dot( d, f ), l = dot( d, vec2( -f.y, f.x ) ) - sl * 0.045, R = b.x, w = b.y * ( 1.0 + 0.9 * abs( sl ) );
 		float gl = abs( s ) < R ? R - sqrt( R * R - s * s ) : R;
-		float c = 1.0 / ( 1.0 + pow( gl / 0.2, 1.5 ) ) * exp( -max( 0.0, abs( l ) - 0.8 * w ) / 0.018 ) * ( 1.0 - smoothstep( 0.5, 0.8, abs( s ) ) );
+		// an oval, not a strip: widest at the patch, narrowing towards both ends as the tread rises off the road
+		float e = clamp( abs( s ) / 0.6, 0.0, 1.0 ), we = 0.85 * w * sqrt( 1.0 - e * e );
+		float c = 1.0 / ( 1.0 + pow( gl / 0.2, 1.5 ) ) * exp( -max( 0.0, abs( l ) - we ) / 0.02 ) * ( 1.0 - smoothstep( 0.45, 0.6, abs( s ) ) );
 		k *= 1.0 - c * b.z;
 	}
 	return k;
