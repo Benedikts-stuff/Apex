@@ -126,6 +126,7 @@
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
   const MENU_TRACKS = ['pass', 'waldring', 'waldmoto'];      // the tracks you can choose (the old circuits are out); a new track goes in here
   if (!MENU_TRACKS.includes(S.track)) S.track = MENU_TRACKS[0];
+  if (!AX.BIKES[S.bike]) S.bike = 'strada';      // a bike that is no longer in the game (a saved choice from an old build)
   delete S.look;      // (the classic art style is gone: one look for everyone)
   for (const k of ['tc', 'abs', 'wc', 'eb']) if (S[k] == null) S[k] = (AX.ELEC_PRESET[S.assist] || AX.ELEC_PRESET.pro)[k];      // electronics: the level's values until set
   const elecOf = () => ({ tc: S.tc, abs: S.abs, wc: S.wc, eb: S.eb });
@@ -1314,7 +1315,7 @@
   }
 
   // medal times per bike, set from what a quick, clean AI run manages on the pass
-  const PAR = { corsa: 72.5, strada: 74.0, duetto: 78.5, supermoto: 76.0, tenere: 84.0 };
+  const PAR = { corsa: 72.5, strada: 74.0, duetto: 78.5, supermoto: 76.0, rally: 82.0 };
   function medalTimes(bike) { const p = PAR[bike] || 75; return [['g', T.gold, p + 1.5], ['s', T.silver, p + 6], ['b', T.bronze, p + 14]]; }
 
   function showResults() {

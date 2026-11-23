@@ -388,14 +388,14 @@
       hose: [[0.5206, 0.8468, 0.055], [0.5477, 0.7206, 0.06], [0.5386, 0.6044, 0.084], [0.5993, 0.4558, 0.092], [0.5588, 0.3712, 0.09]], hoseSides: [-1],
       travel: 1.6, forkMax: 0.17, link: 0.36, gripFollow: true, linkage: { F0: [-0.09, 0.31], R0: [-0.34, 0.36], R2: [-0.144, 0.265] }, tyre: { ar: 0.040, br: 0.0885, af: 0.0365, bf: 0.0632 }, plate: [0.5026, 0.9993, 0.125], side: [-0.275, 0.818, 0.1295, 0.082], ex: [[-0.757, 0.8175, 0.188], [-0.886, 0.464, 0.022], 0.0215],
       bar: [0.286, 1.174, 0.367], grip: [0.2853, 1.1939, 0.367, -0.1582, 0.01, 0.9874], lever: [0.050, -0.013], leverPiv: [0.3553, 1.2086, 0.2776, -0.1689, 0.9661, -0.1954], fit: { hip: [-0.15, 0.985], sh: [0.045, 1.467, 0.185, 1.385], foot: [-0.20, 0.40, 0.172], leanVis: 1.14, pov: [-0.15, 1.66, 0.36], chest: [0.125, 0.55, 0.42] } },
-    /* the adventure bike (tools/blender_tenere.py): 21/18-inch wire wheels on knobbly tyres, twin front discs, a rally tower whose dash the game draws on (dash: centre,
-       lean from upright in degrees, and the scale of the picture - the display is a narrow portrait one), its number on the tail covers */
-    tenere: { wb: 1.59, Rr: 0.334, Rf: 0.348, rake: 27, head: [0.4823, 0.8845], PIV: [-0.19, 0.48], S0: [-0.095, 0.83], S1: [-0.21, 0.41], SPR: [-0.105, 0.455], chain: [0.0365, 0.117, -0.106, 116],
-      hose: [[0.5735, 0.8973, 0.012], [0.6084, 0.7804, 0.06], [0.6048, 0.6551, 0.084], [0.6597, 0.5035, 0.09], [0.6306, 0.4079, 0.086]], hoseSides: [-1, 1],
-      travel: 2.0, forkMax: 0.2, link: 0.36, linkage: { F0: [-0.135, 0.345], R0: [-0.385, 0.395], R2: [-0.189, 0.3] }, tyre: { ar: 0.0527, br: 0.076, af: 0.0406, bf: 0.046 }, clear: true, gripFollow: true,
-      ex: [[-0.86, 0.875, 0.19], [-0.9062, 0.4191, -0.0566], 0.0205], heat: { f: [0.112, 0.141, 0.058], r: [0.095, 0.1225, 0.082], glow: [[[-0.8328, 0.8624, 0.1917], [-0.9062, 0.4191, -0.0566], 0.02]] },
-      bar: [0.324, 1.2181, 0.37], grip: [0.3249, 1.2182, 0.3665, -0.2121, 0.0001, 0.9772], lever: [0.05, -0.013], leverPiv: [0.3997, 1.2292, 0.2796, -0.1796, 0.9743, -0.1361], dash: [0.465, 1.29, 70.0, 0.55], side: [0.52, 1.18, 0.146, 0.1, 0],
-      fit: { hip: [-0.22, 1.01], sh: [-0.02, 1.49, 0.12, 1.41], foot: [-0.255, 0.445, 0.18], leanVis: 1.05, pov: [-0.22, 1.68, 0.36], chest: [0.125, 0.55, 0.42] } },
+    /* the rally bike (tools/blender_rally.py): a 450 enduro under a rally kit, 21/18-inch wire wheels on knobbly tyres, one disc each end, a PDS shock straight
+       onto the swingarm (link 0), the roadbook display on the tower as its dash (dash: centre, lean from upright in degrees, scale of the picture), its number on the tower's plates */
+    rally: { wb: 1.496, Rr: 0.3336, Rf: 0.3332, rake: 26.97, head: [0.4509, 0.7349], PIV: [-0.1843, 0.4788], S0: [-0.0831, 0.8357], S1: [-0.3982, 0.4596], SPR: [-0.0948, 0.4785], chain: [0.035, 0.13, -0.1002, 114],
+      hose: [[0.5114, 0.9227, 0.02], [0.5747, 0.8203, 0.07], [0.5847, 0.6683, 0.09], [0.6216, 0.5076, 0.095], [0.6357, 0.4138, 0.085]], hoseSides: [-1],
+      travel: 2.2, forkMax: 0.2, link: 0.0, tyre: { ar: 0.0525, br: 0.07, af: 0.0333, bf: 0.045 }, clear: true, gripFollow: true,
+      ex: [[-0.81, 0.876, 0.107], [-0.93, 0.36, 0.0], 0.03], heat: { f: [0.095, 0.12, 0.05], r: [0.085, 0.11, 0.069], glow: [[[-0.78, 0.864, 0.107], [-0.93, 0.36, 0.0], 0.028]] },
+      bar: [0.2228, 1.2027, 0.3946], grip: [0.2228, 1.2027, 0.3946, -0.17, -0.05, 0.9842], lever: [0.05, -0.013], dash: [0.395, 1.29, 68.0, 0.5], side: [0.42, 1.17, 0.134, 0.1, 0],
+      fit: { hip: [-0.25, 1.05], sh: [-0.02, 1.52, 0.12, 1.44], foot: [-0.162, 0.469, 0.167], leanVis: 1.05, pov: [-0.25, 1.72, 0.36], chest: [0.125, 0.55, 0.42] } },
     /* the two sport bikes (tools/blender_sport.py): faired, clip-ons, a clear screen, a dash of their own (dash: centre of its glass and how far it leans back from upright, in degrees),
        two megaphones on the V4 (ex: under the tail, ex2: low on the right). clear: the screen is clear glass. heat: where the brake discs' friction rings are
        (f / r: inner radius, outer radius, z) and where the glow sits in each pipe ([place, direction, radius]). side: number on the tail's flanks [x, y, z, size, tilt] */
@@ -548,7 +548,7 @@
     const wheelF = new THREE.Mesh(wheelGeometry(Rf, wF, RIMS[spec.id] || 0x222, false), mats.gloss);
     const wfHolder = new THREE.Group(); wfHolder.applyMatrix4(M(hx, Rf, 0).premultiply(inv)); wfHolder.add(wheelF); steerG.add(wfHolder);
     // where each tyre touches the road the ground shader darkens it (contactGround, contactUpdate): half the tread's width [m], front and rear
-    const tw = spec.id === 'supermoto' ? [0.055, 0.075] : spec.id === 'tenere' ? [0.045, 0.075] : [0.06, 0.095];
+    const tw = spec.id === 'supermoto' ? [0.055, 0.075] : spec.id === 'rally' ? [0.045, 0.07] : [0.06, 0.095];
     const wheelR = new THREE.Mesh(wheelGeometry(Rr, wR, RIMS[spec.id] || 0x222, true), mats.gloss); wheelR.position.set(-hx, Rr, 0); bodyG.add(wheelR);
 
     // ---- Blender superbike (faired bikes): swap the procedural parts for the modelled ones, keep the rig
