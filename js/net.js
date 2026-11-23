@@ -1,8 +1,8 @@
 /* APEX — online: private lobbies and races with friends (Supabase Realtime, see ONLINE_PLAN.md).
    One realtime channel per lobby, 'apex-lobby-CODE':
    - presence: who is there, with name, bike, ready, where they are (lobby / race) and their result. The host is whoever came first;
-     if he leaves, the next one is host. The host's presence also carries the lobby's track.
-   - broadcast 'm': { k: 'start', race, at, track } from the host · { k: 's', r, d } a rider's state, several times a second ·
+     if he leaves, the next one is host. The host's presence also carries the lobby's track, laps and sky.
+   - broadcast 'm': { k: 'start', race, at, track, laps, sky } from the host · { k: 's', r, d } a rider's state, several times a second ·
      { k: 'fin', race, time } a rider in the finish.
    Everyone rides his own bike in his own browser; the others are drawn from their states. Nothing collides.
    The realtime library (supabase-js) comes from a CDN the first time a lobby is opened. */
