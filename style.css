@@ -135,6 +135,18 @@ body.playing #vignette { opacity: 0; }
 .body-ind::before, .body-ind::after { content: ""; position: absolute; background: rgba(243, 239, 230, 0.12); }
 .body-ind::before { left: 50%; top: 4px; bottom: 4px; width: 1px; } .body-ind::after { top: 50%; left: 4px; right: 4px; height: 1px; }
 .body-ind i { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--paper); z-index: 1; }
+.tyre-g { position: absolute; right: -26px; bottom: 2px; width: 6px; height: 96px; border-radius: 3px; background: rgba(243, 239, 230, 0.1); }
+.tyre-g i { position: absolute; left: 0; right: 0; bottom: 0; height: var(--h, 0%); border-radius: 3px; background: rgba(243, 239, 230, 0.75); }
+.tyre-g::after { content: ""; position: absolute; left: -4px; right: -4px; top: 50%; height: 2px; margin-top: -1px; background: var(--paper); opacity: 0.85; }      /* the line: there the tyre lets go */
+.tyre-g.warn i { background: var(--accent); }
+/* the chase cam's tyre gauge: under the rider, above the steering bar. Fills from the left; the line in the middle is where the tyre lets go */
+.tyre-c { position: absolute; display: none; left: 50%; bottom: 46px; width: 200px; height: 6px; transform: translateX(-50%); border-radius: 4px; background: rgba(243, 239, 230, 0.14); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.28); pointer-events: none; }
+.tyre-c.on { display: block; }
+.tyre-c i { position: absolute; left: 0; top: 0; bottom: 0; width: var(--h, 0%); border-radius: 4px; background: rgba(243, 239, 230, 0.85); }
+.tyre-c::after { content: ""; position: absolute; top: -5px; bottom: -5px; left: 50%; width: 2px; margin-left: -1px; background: var(--paper); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3); }
+.tyre-c.warn i { background: var(--accent); }
+.tyre-c.over i { background: #ff4a3a; box-shadow: 0 0 10px rgba(255, 74, 58, 0.7); }
+.tyre-g.over i { background: #ff4a3a; box-shadow: 0 0 10px rgba(255, 74, 58, 0.7); }
 .body-ind.good { border-color: var(--good); } .body-ind.good i { background: var(--good); }
 .split { position: absolute; left: 50%; top: 15%; transform: translateX(-50%); text-align: center; opacity: 0; transition: opacity 0.35s; }
 .split.show { opacity: 1; }

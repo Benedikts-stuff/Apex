@@ -543,6 +543,11 @@
         g.fillStyle = on ? '#ffb000' : fl ? '#3aa0ff' : '#14181d'; g.fillRect(x, 34, 54, 18);
         g.fillStyle = on ? '#05070a' : v === '-' ? '#59616b' : '#d6dbe0'; g.fillText(n + ' ' + v, x + 5, 48); }
     }
+    // the tyre gauge, between the speed and the gear: the line across it is where the tyre lets go, the top is the ground
+    { const gv = clamp(G.tyreShow || 0, 0, 2), x = 145, w = 10, y0 = 60, hh = 62, fh = hh * gv / 2;
+      g.fillStyle = '#14181d'; g.fillRect(x, y0, w, hh);
+      if (fh > 0.5) { g.fillStyle = gv >= 1 ? '#ff3b30' : gv > 0.75 ? '#ffb000' : '#d6dbe0'; g.fillRect(x, y0 + hh - fh, w, fh); }
+      g.fillStyle = '#f2f4f6'; g.fillRect(x - 5, y0 + hh / 2 - 1, w + 10, 2); }
     v.dashTex.needsUpdate = true;
   }
   /* chest cam: an action camera strapped to the rider's chest. It goes wherever the upper body goes - hanging off, tucking in, sitting up -
@@ -702,7 +707,7 @@
       el.classList.toggle('off', v === 0); el.classList.toggle('act', act[k] > 0.3 && !p.crashed); el.classList.toggle('flash', !!(fl && fl.k === k));
     }
   }
-  const hud = { pos: $('hPos'), posOf: $('hPosOf'), posBox: $('hPosBox'), rem: $('hRem'), time: $('hTime'), delta: $('hDelta'), best: $('hBest'), gear: $('hGear'), speed: $('hSpeed'), rev: $('hRev'), thr: $('hThr'), brk: $('hBrk'), tower: $('tower'), body: $('hBodyDot'), bodyBox: $('hBody') };
+  const hud = { pos: $('hPos'), posOf: $('hPosOf'), posBox: $('hPosBox'), rem: $('hRem'), time: $('hTime'), delta: $('hDelta'), best: $('hBest'), gear: $('hGear'), speed: $('hSpeed'), rev: $('hRev'), thr: $('hThr'), brk: $('hBrk'), tower: $('tower'), body: $('hBodyDot'), bodyBox: $('hBody'), tyre: $('hTyre'), tyreF: $('hTyreF'), tyreC: $('hTyreC'), tyreCF: $('hTyreCF') };
   let toastTimer = 0;
   function toast(text, cls) { const e = $('toast'); e.textContent = text; e.className = 'show ' + (cls || ''); clearTimeout(toastTimer); toastTimer = setTimeout(() => { e.className = ''; }, 2300); }
   function banner(text, cls, sec) { const e = $('banner'); e.textContent = text; e.className = cls || ''; G.bannerT = sec || 1.4; }
@@ -718,6 +723,18 @@
       clearTimeout(G.splitTimer); G.splitTimer = setTimeout(() => el.classList.remove('show'), 3200);
     }
   }
+  /* the tyre gauge (physics.js tyreG): up to the line the tyre works up to letting go, past it the way to the ground. It follows a rise
+     at once (a warning must not lag) and falls back over a moment, so it does not flicker */
+  function tyreShown(p, dt) { G.tyreShow = AX.approach(G.tyreShow || 0, p.crashed ? 0 : clamp(p.tyreG || 0, 0, 2), 12, 2.5, dt); return G.tyreShow; }
+  function updateTyreGauge(p, dt) {
+    const g = tyreShown(p, dt), h = (g * 50).toFixed(1) + '%', cls = g >= 1 ? 'over' : g > 0.75 ? 'warn' : '', near = S.cam === 'chase';
+    if (h !== G.tyreH) { G.tyreH = h; hud.tyreF.style.setProperty('--h', h); hud.tyreCF.style.setProperty('--h', h); }
+    const k = cls + '|' + near;
+    if (k !== G.tyreCls) {
+      G.tyreCls = k; hud.tyre.className = 'tyre-g' + (cls ? ' ' + cls : ''); hud.tyre.style.display = near ? 'none' : '';
+      hud.tyreC.className = 'tyre-c' + (near ? ' on' : '') + (cls ? ' ' + cls : '');      // chase cam: under the rider
+    }
+  }
   function updateHUD(dt) {
     const p = G.player; if (!p) return; const race = S.mode === 'race';
     { const sb = $('steerBar').firstChild; const s = clamp(p.steer || 0, -1, 1); if (Math.abs(s - (G.sbS || 0)) > 0.004) { G.sbS = s; sb.style.transform = 'translateX(' + (s * 104).toFixed(1) + 'px)'; } }
@@ -729,6 +746,7 @@
     hud.best.textContent = (race ? p.bestLap : (G.best && G.best.t)) ? AX.formatTime(race ? p.bestLap : G.best.t) : '–';
     updateSplits(p, started);
     updateElecHud(p, dt);
+    updateTyreGauge(p, dt);
     // live delta against the stored best lap
     let dl = '';
     if (started && G.best && G.best.sp && !p.finished) { const k = Math.floor(p.trackPos / 10), ref = G.best.sp[k]; if (ref != null && p.lapTime > 1) { const d = p.lapTime - ref; dl = (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(2); hud.delta.className = 'delta ' + (d >= 0 ? 'up' : 'down'); } }

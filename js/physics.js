@@ -49,7 +49,7 @@
   const RUT_OVER = 0.7;                  // ... or a big slide held open on the throttle (THR_OVER) for this share of the time that used to throw you off
   const RUT_KICK = 3 * DEG, RUT_KICK_T = 0.4;
   const RUT_GROW_LEAN = 25 * DEG, RUT_GROW_YAW = 0.9, RUT_LEAN_MAX = 78 * DEG, RUT_ADD_OFF = 40 * DEG, OM_CAP_OFF = 4, RUT_YAW_OFF = 2.5;   // ... and the limit on its turning (see below) opens up at this rate [rad/s per s]   // ... and after a save that extra lean goes at this rate [rad/s]   // ... then, unsaved, it falls in further (this much more lean by the end of the window) and the rear swings out (this much more turning [rad/s] by then)   // ... the snap: this much more slide, over this long
-  const RUT_WIN = 1.05, RUT_SAVE = 0.25, RUT_UP = 0.5;  // ... seconds to save it (time to hear it, then react - and only the rider saves it): roll off this much of the throttle, or have the bike really up (its lean down to this share of the lean the slip began at)
+  const RUT_WIN = 0.7, RUT_SAVE = 0.25, RUT_UP = 0.5;  // ... seconds to save it (time to hear it, then react - and only the rider saves it): roll off this much of the throttle, or have the bike really up (its lean down to this share of the lean the slip began at)
   const LOWSIDE_T = 0.55, LOWSIDE_YAW = 2.6, LOWSIDE_LEAN = 1.25;   // lowside: how long the bike takes to go down with the rider on it [s] (at 90 km/h), how fast the rear swings round [rad/s], the lean where he comes off
   const SLIDE_REALIGN = 3.5;              // how fast the tail swings back in line once a slide is no longer driven [1/s]
   const SOFT_LEAN = 20 * DEG, SOFT_SLIDE = 8 * DEG;   // on grass or gravel, past this lean a slide past this angle is a fall
@@ -63,6 +63,11 @@
   const ABS_FWD = 0.35;                 // ABS, braking upright with the weight thrown forward: the rider asks for the stoppie, it lets the rear up this far [rad] (every bike, the Motard too)
   const ABS_LIFT = 0.12;                // ABS: the rear may come up this far [rad] under full braking (rear-lift mitigation), unless the level holds it lower
   const SAVE_LEAN = 4 * DEG;            // front slip: how far the bike drops in while the rider holds it up on knee and elbow
+  /* the tyre gauge (tyreG, shown on the dash and the HUD): 0 - 1 the tyre working up to the point where it lets go (the line), 1 - 2 the
+     way from there to the ground. Every way of lowsiding runs through it, so the line always means the same thing. Up to the line the
+     plain use of the grip shows too (at most GAUGE_UTIL of the way). The limits that used to put the bike down the instant they were
+     crossed (too much slide, too much lean in a slide, a slide on grass) now give EDGE_GRACE seconds over the line to catch it. */
+  const GAUGE_UTIL = 0.6, EDGE_GRACE = 0.3;
   const TRAIL_FORK = 0.25;              // trail braking: this much less with the fork barely in, this much more with it well down
   const RB_TIGHT = 0.12;                 // ... and leaned over it tightens the line by up to this share
   const RB_WHEELIE = 0.5;                // in a wheelie the rear brake brings the front down harder than its braking alone would (share of g)
@@ -144,7 +149,7 @@
       this.prog = 0; this.lap = 0; this.lapStartT = 0; this.time = 0; this.lastLap = 0; this.bestLap = 0;
       this.crashed = false; this.crashT = 0; this.crashType = ''; this.ghostT = 0;
       this.wheelieT = 0; this.wheelieAir = 0; this.wheelieKey = false; this.aFull = 0; this.latFrac = 0; this.Gr = 15; this.slope = 0; this.hang = 0; this.fb = 0; this.hangIn = 0; this.mark = 0; this.offT = 0; this.thrHist = 0; this.tuckT = 0; this.brkLean0 = 0; this.overT = 0; this.overWarn = 0; this.slideLean = 0; this.soA = 0; this.soB = 0; this.soC = 0; this.soD = 0; this.wob = 0; this.wobV = 0; this.wobT = 0; this.stempT = 0; this.stempSign = 1; this.sus = null; this.gLoad = 1; this.airF = false; this.airR = false; this.suspF = 0; this.suspR = 0; this.landF = 0; this.landR = 0; this.rutA = 0; this.rutT = 0; this.rutThr0 = 0; this.rutLean0 = 0; this.rutKickT = 0; this.rutSign = 1; this.rutCool = 0; this.frT = 0; this.thrPk = 0; this.hsDone = false; this.hsKickT = 0; this.hsKickA = 0; this.rutUpK = 0; this.riskWarn = 0; this.riskGrace = 0; this.saveK = 0; this.tcAct = 0; this.absAct = 0; this.wcAct = 0;
-      this.finished = false; this.finishTime = 0; this.finishLap = null;
+      this.finished = false; this.finishTime = 0; this.tyreG = 0; this.edgeT = 0; this.riskWarnRear = 0; this.finishLap = null;
       this.rd = { x, z, vx: 0, vz: 0, rot: 0, rotV: 0, h: 0, vh: 0 };
       this._clearFx();
     }
@@ -205,7 +210,7 @@
       this.speed = this.vf = 3; this.vl = 0; this.omega = 0; this.slipAngle = 0; this.throttle = this.brake = this.rearBrake = this.rearLock = this.spin = 0;
       this.soA = this.soB = this.soC = this.soD = 0; this.slideLean = 0; this.thrSlide = false; this.realK = 0; this.yawSh = null; this.holdW = 0; this.slideHold = false; this.hsKickT = 0; this.rutUpK = 0;
       this.wob = this.wobV = 0; this.headShake = 0; this.stempT = 0; this.trailOm = 0; this.rbTight = 0; this.trail = 0;
-      this.overT = this.overWarn = 0; this.tuckT = 0; this.saveK = 0; this.hsDone = false; this.thrPk = this.thrHist = this.thrPrev2 = 0; this.rutCool = 0; this.riskGrace = 0;
+      this.overT = this.overWarn = 0; this.tuckT = 0; this.saveK = 0; this.hsDone = false; this.thrPk = this.thrHist = this.thrPrev2 = 0; this.rutCool = 0; this.riskGrace = 0; this.tyreG = this.edgeT = this.riskWarnRear = 0;
       this.wheelieT = this.wheelieAir = 0; this.brkLean0 = 0; this.brkV0 = 0; this.tcAct = this.tcCut = this.absAct = this.wcAct = 0; this.absPh = 0; this.mark = 0;
     }
 
@@ -467,7 +472,7 @@
           const ratio = capY / Math.abs(ayDem);
           omega *= lerp(1, ratio, 0.72); ayDem = vf * omega;
           f.frontSkid = clamp((1 / ratio - 1) * 2.2, 0, 1);
-          if (!as.cornerAbs && (frontLock || ratio < (kbPro ? 0.62 : 0.72)) && Math.abs(this.lean) > (inp.leanAssist ? 0.55 : 0.42) * cX && vf > 9) { this.tuckT += dt; if (this.tuckT > (inp.leanAssist ? 0.75 : kbPro ? 0.4 : 0.22) * cX) return this.crash('lowside'); }
+          if (!as.cornerAbs && (frontLock || ratio < (kbPro ? 0.62 : 0.72)) && Math.abs(this.lean) > (inp.leanAssist ? 0.55 : 0.42) * cX && vf > 9) { this.tuckT += dt; this.tuckLim = (inp.leanAssist ? 0.75 : kbPro ? 0.4 : 0.22) * cX; if (this.tuckT > this.tuckLim) return this.crash('lowside'); }
         } else this.tuckT = 0;
       } else {
         this.tuckT = 0;
@@ -641,7 +646,10 @@
 
       // ---- slide limits
       const sa = Math.abs(this.slipAngle);
-      if (vf > 7 && sa > (this.slideHold ? 0.9 : kbPro ? 0.74 : 0.62) * cX && !(this.rutT > 0) && !(this.riskGrace > 0)) return this.crash('lowside');      // (while a slip is under way its window decides: the slide grows on purpose there; just saved, it gets the moment to close up)
+      const graceOn = as.id !== 'ai';      // (the AI keeps the instant limits: it never rides at them on purpose)
+      let edge = false, gPre = GAUGE_UTIL * clamp(this.util, 0, 1);      // over one of the instant limits this step / the gauge below the line
+      { const lim1 = (this.slideHold ? 0.9 : kbPro ? 0.74 : 0.62) * cX, on1 = vf > 7 && !(this.rutT > 0) && !(this.riskGrace > 0);
+        if (on1) { gPre = Math.max(gPre, sa / lim1); if (sa > lim1) { if (!graceOn) return this.crash('lowside'); edge = true; } } }      // (while a slip is under way its window decides: the slide grows on purpose there; just saved, it gets the moment to close up)
       // too much throttle for too long: a big slide held open on the throttle in a lean runs out of rear tyre and the bike goes down.
       // The time counts faster the bigger the slide, and runs back off the throttle or once the slide is small again.
       const overS = !as.leanLimit && as.id !== 'ai' && this.throttle > 0.6 && Math.abs(this.lean) > 0.5 && vf > 6 ? (sa - THR_OVER[0] * cX) / (0.12 * cX) : -1;
@@ -651,11 +659,14 @@
       if (!risk && this.overT > THR_OVER[1] * cX) return this.crash('lowside');      // (with RISK this is where the rear lets go instead: below)
       // ---- the limit, with warning (RISK)
       this.thrPk = Math.max(this.throttle, (this.thrPk || 0) - dt / 0.6);       // how far open the throttle was a moment ago
-      this.riskWarn = 0;
+      this.riskWarn = 0; this.riskWarnRear = 0;
       if (risk > 0 && (vf > 8 || this.rutT > 0)) {      // (a slip under way runs its course even if the slide has scrubbed the speed off)
         const leanA = Math.abs(this.lean);
         // grass and gravel: there is nothing to catch a slide with - leaned over, once the bike starts to slide it goes down at once
-        if ((this.surf === SURF.GRASS || this.surf === SURF.GRAVEL) && leanA > SOFT_LEAN && Math.abs(this.slipAngle) > SOFT_SLIDE) { if (AX.onRisk && this.isPlayer) AX.onRisk('down', this, 'grass'); return this.crash('lowside'); }
+        if (this.surf === SURF.GRASS || this.surf === SURF.GRAVEL) {
+          gPre = Math.max(gPre, Math.min(leanA / SOFT_LEAN, Math.abs(this.slipAngle) / SOFT_SLIDE));
+          if (leanA > SOFT_LEAN && Math.abs(this.slipAngle) > SOFT_SLIDE) edge = true;
+        }
         // rear, on the throttle: worked past its grip it builds up (the howl rises), then lets go
         if (this.rutT > 0) {      // only the rider saves it (throttle rolled off, bike stood up): the tyre easing off by itself does not
           this.rutT -= dt; this.riskWarn = 1;
@@ -671,7 +682,7 @@
           const overLim = RUT_OVER * THR_OVER[1] * cX / risk;
           // fast, in a tall gear, the engine has far less to give at the wheel: there is more room before the rear lets go
           const rutLim = RUT_A * (1 + RUT_FAST * smoothstep(RUT_FAST_V[0], RUT_FAST_V[1], vf)) / risk;
-          this.riskWarn = Math.min(1, Math.max(this.rutA / rutLim, this.overT / overLim));
+          this.riskWarn = this.riskWarnRear = Math.min(1, Math.max(this.rutA / rutLim, this.overT / overLim));
           if ((this.rutA > rutLim || this.overT > overLim) && this.rutCool <= 0) {
             this.rutT = this.rutW0 = RUT_WIN / risk; this.rutOm0 = Math.abs(this.omega); this.rutThr0 = this.throttle; this.rutLean0 = leanA; if (AX.onRisk && this.isPlayer) AX.onRisk('slip', this); this.rutKickT = RUT_KICK_T; this.rutSign = turnSign || Math.sign(this.slipAngle) || 1; f.slip = 1;
           }
@@ -699,7 +710,27 @@
       }
       // highside: a big slide and the throttle snapped shut, the rear finds grip all at once
       if (!risk && as.highside && vf > 14 && sa > (kbPro ? 0.38 : 0.3) * cX && Math.abs(this.lean) > 0.35 && this.thrPrev2 > 0.6 && this.throttle < 0.1) return this.crash('highside');
-      if (!as.leanLimit && !(risk && (this.rutT > 0 || this.riskGrace > 0)) && vf > 8 && Math.abs(Math.tan(this.lean)) * G > GrL * (this.slideHold ? 1.45 : kbPro ? 1.3 : 1.18) * (1 + (cX - 1) * 0.6) && sa > (this.slideHold ? 0.4 : kbPro ? (as.tc > 0 && !as.tcSlide ? 0.28 : 0.45) : 0.2) * cX) return this.crash('lowside');   // keys without TC: a throttle slide goes down by the time it is held (below)
+      if (!as.leanLimit && !(risk && (this.rutT > 0 || this.riskGrace > 0)) && vf > 8) {
+        const lr = Math.abs(Math.tan(this.lean)) * G / (GrL * (this.slideHold ? 1.45 : kbPro ? 1.3 : 1.18) * (1 + (cX - 1) * 0.6)), sr = sa / ((this.slideHold ? 0.4 : kbPro ? (as.tc > 0 && !as.tcSlide ? 0.28 : 0.45) : 0.2) * cX);
+        gPre = Math.max(gPre, Math.min(lr, sr));
+        if (lr > 1 && sr > 1) { if (!graceOn) return this.crash('lowside'); edge = true; }
+      }
+      // the instant limits: EDGE_GRACE seconds over the line to catch it, then down. Back under, the time runs back off (twice as fast)
+      this.edgeT = edge ? (this.edgeT || 0) + dt : Math.max(0, (this.edgeT || 0) - 2 * dt);
+      if (this.edgeT >= EDGE_GRACE) { if (AX.onRisk && this.isPlayer) AX.onRisk('down', this, this.surf === SURF.GRASS || this.surf === SURF.GRAVEL ? 'grass' : 'edge'); return this.crash('lowside'); }
+      // ---- the gauge: whichever way is closest to the ground
+      {
+        let g = Math.min(1, gPre);
+        if (risk > 0) {
+          if (this.rutT > 0 && this.rutW0) g = Math.max(g, 1 + (1 - this.rutT / this.rutW0));
+          else g = Math.max(g, Math.min(1, this.riskWarnRear || 0));
+          const frDown = FR_DOWN / risk;
+          if (this.frT > 0) g = Math.max(g, this.frT <= FR_SLIP ? this.frT / FR_SLIP : 1 + Math.min(1, (this.frT - FR_SLIP) / (frDown - FR_SLIP)));
+        }
+        if (this.tuckT > 0 && this.tuckLim) g = Math.max(g, 1 + Math.min(1, this.tuckT / this.tuckLim));
+        if (this.edgeT > 0) g = Math.max(g, edge ? 1 + Math.min(1, this.edgeT / EDGE_GRACE) : Math.min(1, gPre));
+        this.tyreG = g;
+      }   // keys without TC: a throttle slide goes down by the time it is held (below)
 
       // ---- marks, squeal: only real wheelspin, a sliding rear or a locked tyre leave rubber
       const braked = aBrkF > 0.4 || this.rearBrake > 0.1;      // the brakes, not engine braking on its own (that leaves a line only once it locks the rear: rearLock)
