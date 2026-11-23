@@ -539,8 +539,8 @@
     steerG.add(new THREE.Mesh(F1.build(), mats.matte), new THREE.Mesh(F2.build(), mats.metal), new THREE.Mesh(FP.build(), paint));
     const wheelF = new THREE.Mesh(wheelGeometry(Rf, wF, RIMS[spec.id] || 0x222, false), mats.gloss);
     const wfHolder = new THREE.Group(); wfHolder.applyMatrix4(M(hx, Rf, 0).premultiply(inv)); wfHolder.add(wheelF); steerG.add(wfHolder);
-    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(wb + 0.9, 0.62), contactShadowMat()); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.034; shadow.renderOrder = 3; rootG.add(shadow);
-    const tyreSh = [hx, -hx].map((x) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.62), tyreShadowMat()); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.035, 0); m.renderOrder = 3; m.userData.groundShade = true; rootG.add(m); return m; });      // [front, rear]
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(wb + 0.9, 0.62), contactShadowMat()); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.034; shadow.renderOrder = 3; shadow.receiveShadow = true; rootG.add(shadow);
+    const tyreSh = [hx, -hx].map((x) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.62), tyreShadowMat()); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.035, 0); m.renderOrder = 3; m.receiveShadow = true; m.userData.groundShade = true; rootG.add(m); return m; });      // [front, rear]
     const wheelR = new THREE.Mesh(wheelGeometry(Rr, wR, RIMS[spec.id] || 0x222, true), mats.gloss); wheelR.position.set(-hx, Rr, 0); bodyG.add(wheelR);
 
     // ---- Blender superbike (faired bikes): swap the procedural parts for the modelled ones, keep the rig
@@ -701,11 +701,24 @@
      The shade multiplies what is drawn below it by mix(1, tint * AO, alpha); setShadeTint() works the tint out from a world's lights */
   const SHADE = { value: new THREE.Color(0.45, 0.57, 0.78) }, SHADE_AO = 0.85;      // AO: right under a tyre a touch darker than open shadow
   function shadeMat(map) {
+    // it reads the sun's shadow map itself: where the ground is lit it darkens to the shadow colour; where the bike's own shadow (or a
+    // tree's) already lies it adds only the touch of contact darkness - so the two run into each other with no darker patch, no seam
+    const vs = THREE.ShaderLib.shadow.vertexShader.replace('void main() {', 'varying vec2 vUv;\nvoid main() {\n\tvUv = uv;');
+    const fs = ['uniform sampler2D map; uniform vec3 tint; uniform float opacity; varying vec2 vUv;',
+      '#include <common>', '#include <packing>', '#include <bsdfs>', '#include <lights_pars_begin>', '#include <shadowmap_pars_fragment>',
+      'void main() {',
+      '  float a = texture2D(map, vUv).a * opacity, lit = 1.0;',
+      '  #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0',
+      '    DirectionalLightShadow sl = directionalLightShadows[0];',      // the near sun (the first shadow light): the far map is drawn into the terrain itself
+      '    lit = getShadow(directionalShadowMap[0], sl.shadowMapSize, sl.shadowBias, sl.shadowRadius, vDirectionalShadowCoord[0]);',
+      '  #endif',
+      '  vec3 k = mix(vec3(' + SHADE_AO.toFixed(2) + '), tint * ' + SHADE_AO.toFixed(2) + ', lit);',
+      '  gl_FragColor = vec4(mix(vec3(1.0), k, a), 1.0);',
+      '}'].join('\n');
+    const u = THREE.UniformsUtils.merge([THREE.UniformsLib.lights, { map: { value: null }, opacity: { value: 1 } }]);
+    u.map.value = map; u.tint = SHADE;      // (the tint is shared by every shade: one change recolours them all)
     return new THREE.ShaderMaterial({
-      uniforms: { map: { value: map }, tint: SHADE, opacity: { value: 1 } },
-      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'uniform sampler2D map; uniform vec3 tint; uniform float opacity; varying vec2 vUv;' +
-        'void main() { float a = texture2D(map, vUv).a * opacity; gl_FragColor = vec4(mix(vec3(1.0), tint * ' + SHADE_AO.toFixed(2) + ', a), 1.0); }',
+      uniforms: u, vertexShader: vs, fragmentShader: fs, lights: true,
       transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
       polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4
     });
