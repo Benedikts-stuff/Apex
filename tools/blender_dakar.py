@@ -35,8 +35,11 @@ U = (-math.sin(RAKE), math.cos(RAKE))        # up along the fork
 N = (math.cos(RAKE), math.sin(RAKE))         # forward, square to the fork
 FZ = 0.104                                   # fork tubes: half spacing
 PIV = (-0.18, 0.50)                          # swingarm pivot
-S0, S1 = (-0.12, 0.80, 0.0), (-0.27, 0.42, 0.0)          # shock: top eye on the frame, bottom eye on the linkage rocker (it passes behind the pivot axle)
-RK0, RK2, LF = (-0.43, 0.395), (-0.255, 0.305), (-0.205, 0.34)    # dog-bone eye on the swingarm, dog-bone eye on the rocker, rocker pivot on the frame
+# rear linkage (rocker on the frame, dog bones to the swingarm), found by a search over the travel (tools/dakar_suspension_check.py checks it):
+# over 300 mm of wheel travel the shock strokes 121 mm, the rate rising smoothly from 0.32 to 0.46; the dog bones never come near their dead
+# point (43..90 degrees to the rocker); the shock's line passes 6 cm behind the pivot axle
+S0, S1 = (-0.1211, 0.7813, 0.0), (-0.294, 0.3854, 0.0)   # shock: top eye on a cross member between the spars, bottom eye on the rocker
+RK0, RK2, LF = (-0.3302, 0.3458), (-0.1865, 0.355), (-0.1909, 0.42)    # dog-bone eye on the swingarm, dog-bone eye on the rocker, rocker pivot on the frame
 # Ground clearance: everything above is drawn for the frame at its base height. LIFT then raises the sprung part (frame, engine, clamps, shock,
 # linkage) along the steering axis - so rake and trail stay as they are, and the fork comes out longer by the same amount - and the swingarm is
 # bent round to the raised pivot (see the end of the build). +5 cm: 33 cm under the frame instead of 29.
@@ -159,16 +162,17 @@ if 'chassis' in STAGES:
     ASM.setdefault('link', []); ASM.setdefault('rod', [])
     for s in (-1, 1):
         plate('rocker%d' % s, hull(circ(LF[0], LF[1], 0.02, 14) + circ(S1[0], S1[1], 0.019, 14) + circ(RK2[0], RK2[1], 0.017, 14)), 0.008, X_cast, 'link', off=s * 0.022, bevel=0.002)
-        rod('dogbone%d' % s, (RK2[0], RK2[1], s * 0.043), (RK0[0], RK0[1], s * 0.043), [0.012, 0.009, 0.009, 0.012], X_alu, 'rod', seg=10)
-        plate('rk_lug%d' % s, hull(circ(RK0[0], RK0[1], 0.018, 12) + circ(RK0[0] + 0.01, RK0[1] + 0.04, 0.022, 12)), 0.006, X_swing, 'swing', off=s * 0.034, bevel=0.0015)
-    for (c, r, w, asm) in ((LF, 0.0095, 0.084, 'link'), (S1[:2], 0.0095, 0.062, 'link'), (RK2, 0.0085, 0.102, 'link'), (RK0, 0.0085, 0.102, 'swing')):
+        rod('dogbone%d' % s, (RK2[0], RK2[1], s * 0.05), (RK0[0], RK0[1], s * 0.05), [0.012, 0.009, 0.009, 0.012], X_alu, 'rod', seg=10)
+        plate('rk_lug%d' % s, hull(circ(RK0[0], RK0[1], 0.018, 12) + circ(-0.35, 0.41, 0.022, 12)), 0.007, X_swing, 'swing', off=s * 0.036, bevel=0.0015)
+    sweep('linkbridge', [(-0.35, 0.412, -0.104), (-0.35, 0.412, 0.104)], 0.016, 0.02, X_swing, 'swing', e=4.0, ring=12)
+    for (c, r, w, asm) in ((LF, 0.0095, 0.084, 'link'), (S1[:2], 0.0095, 0.062, 'link'), (RK2, 0.0085, 0.118, 'link'), (RK0, 0.0085, 0.118, 'swing')):
         cyl('rk_pin%.3f' % c[0], r, w, (c[0], c[1], 0), X_steel, asm, seg=10, bevel=0.0015)
     sd = (S1[0] - S0[0], S1[1] - S0[1])
     def shp(f): return (S0[0] + sd[0] * f, S0[1] + sd[1] * f, 0.0)
     cyl('shk_eyeT', 0.016, 0.038, S0, X_steel, 'body', seg=14, bevel=0.002); cyl('shk_eyeB', 0.015, 0.038, S1, X_steel, 'link', seg=14, bevel=0.002)
     rod('shk_head', shp(0.03), shp(0.1), 0.028, X_shock, 'shockU', seg=18)
-    rod('shk_body', shp(0.1), shp(0.52), 0.0255, X_shock, 'shockU', seg=18)
-    rod('shk_shaft', shp(0.3), shp(0.95), 0.009, C_chrome, 'shockL', seg=14)
+    rod('shk_body', shp(0.1), shp(0.48), 0.0255, X_shock, 'shockU', seg=18)
+    rod('shk_shaft', shp(0.46), shp(0.95), 0.009, C_chrome, 'shockL', seg=14)          # (its top stays inside the body over the whole stroke)
     rod('shk_collarT', shp(0.13), shp(0.165), 0.044, X_dark, 'shockU', seg=22); rod('shk_collarB', shp(0.86), shp(0.895), 0.042, X_dark, 'shockL', seg=22)
     rod('shk_bump', shp(0.8), shp(0.86), 0.015, M_dark, 'shockL', seg=12)
     coil('shk_spring', shp(0.165), shp(0.86), 0.036, 0.0074, 8.5, M_spring, 'spring')
@@ -184,7 +188,7 @@ if 'chassis' in STAGES:
         rod('forkseal%d' % s, fp(0.386, z), fp(0.402, z), 0.0298, M_dark, 'front', seg=22)
         rod('forkcap%d' % s, fp(0.905, z), fp(0.918, z), [0.026, 0.023], X_alu, 'front', seg=18)
         rod('forkadj%d' % s, fp(0.918, z), fp(0.93, z), [0.012, 0.012, 0.010], mat('X_dkadj', '13a8a8'), 'front', seg=10)
-        rod('forkS%d' % s, fp(0.11, z), fp(0.76, z), 0.026, X_gold, 'fork', seg=28)
+        rod('forkS%d' % s, fp(0.11, z), fp(0.64, z), 0.026, X_gold, 'fork', seg=28)          # (its top stays below the cap at full travel)
         tube('forkfoot%d' % s, [fp(-0.05, z), fp(-0.038, z), fp(0.03, z), fp(0.12, z), fp(0.135, z)], [0.023, 0.034, 0.035, 0.031, 0.0275], X_cast, 'fork', seg=20)
         cyl('axleboss%d' % s, 0.035, 0.052, (F[0], F[1], z), X_cast, 'fork', seg=20, bevel=0.004)
         for k, sv in enumerate((-0.022, 0.022)): cyl('lugbolt%d_%d' % (s, k), 0.0055, 0.016, (fp(sv)[0] + N[0] * 0.037, fp(sv)[1] + N[1] * 0.037, z), X_steel, 'fork', axis='z', seg=8, bevel=0)
@@ -370,12 +374,12 @@ if 'engine' in STAGES:
     # low, outside the clutch cover and the pivot, to a titanium silencer climbing along the outside of the right swingarm arm - the space under
     # the seat belongs to the rear tank
     E0 = ept(0.256, 0.09)
-    HDR = [E0, (0.228, 0.665, 0.012), (0.25, 0.59, 0.055), (0.235, 0.52, 0.11), (0.17, 0.47, 0.15), (0.06, 0.445, 0.168), (-0.06, 0.43, 0.172), (-0.18, 0.42, 0.172), (-0.30, 0.418, 0.175), (-0.42, 0.425, 0.18), (-0.48, 0.434, 0.182)]
+    HDR = [E0, (0.228, 0.665, 0.012), (0.25, 0.59, 0.055), (0.235, 0.52, 0.11), (0.17, 0.47, 0.15), (0.06, 0.445, 0.168), (-0.06, 0.43, 0.172), (-0.18, 0.42, 0.174), (-0.30, 0.418, 0.18), (-0.42, 0.425, 0.19), (-0.48, 0.434, 0.197)]
     tube('header', HDR, [0.0205, 0.0205, 0.0205, 0.021, 0.0215, 0.022, 0.0225, 0.0225, 0.0235, 0.0245, 0.0245], X_pipe, 'body', seg=18, smooth=8)
     rod('hdr_flange', E0, (E0[0] + EP[0] * 0.012, E0[1] + EP[1] * 0.012, 0), 0.03, X_steel, 'body', seg=16)
-    C0, C1 = (-0.50, 0.445, 0.185), (-0.99, 0.715, 0.19); cdv = Vector(C1) - Vector(C0); cl = cdv.length; cdv.normalize()
+    C0, C1 = (-0.50, 0.445, 0.2), (-0.99, 0.715, 0.21); cdv = Vector(C1) - Vector(C0); cl = cdv.length; cdv.normalize()
     def cpt(f): return tuple(Vector(C0) + cdv * (cl * f))
-    rod('can_joint', (-0.465, 0.432, 0.182), cpt(0.05), [0.0255, 0.027, 0.03], X_ti, 'body', seg=18)
+    rod('can_joint', (-0.465, 0.432, 0.195), cpt(0.05), [0.0255, 0.027, 0.03], X_ti, 'body', seg=18)
     sweep('can_cone', [cpt(0.02), cpt(0.12)], [0.03, 0.05], [0.032, 0.064], X_ti, 'body', e=[2.0, 3.6], ring=24)
     sweep('can', [cpt(0.12), cpt(0.88)], 0.05, 0.064, X_ti, 'body', e=3.6, ring=24)
     sweep('can_band0', [cpt(0.125), cpt(0.15)], 0.0515, 0.0655, X_steel, 'body', e=3.6, ring=24); sweep('can_band1', [cpt(0.85), cpt(0.875)], 0.0515, 0.0655, X_steel, 'body', e=3.6, ring=24)
@@ -392,7 +396,7 @@ if 'engine' in STAGES:
     for k in range(13): loop.append(pol(SPR, r1, phi - al + 2 * al * k / 12, CHZ))
     loop.append(loop[0])
     sweep('chain', loop, 0.0085, 0.0062, X_chain, 'swing', e=4.0, ring=8, caps=False)['noexport'] = 1
-    sweep('chainslider', [(-0.165, 0.545, -0.106), (-0.26, 0.53, -0.105), (-0.36, 0.505, -0.104)], 0.013, 0.007, M_dark, 'swing', e=3.0, ring=10, smooth=3)
+    sweep('chainslider', [(-0.24, 0.537, -0.106), (-0.30, 0.523, -0.105), (-0.38, 0.501, -0.104)], 0.013, 0.007, M_dark, 'swing', e=3.0, ring=10, smooth=3)
     plate('chainguide', [(-0.62, 0.285), (-0.55, 0.30), (-0.54, 0.255), (-0.625, 0.235)], 0.03, M_dark, 'swing', off=CHZ - 0.002, bevel=0.005)
     plate('guidemount', [(-0.60, 0.355), (-0.565, 0.36), (-0.56, 0.29), (-0.6, 0.285)], 0.006, X_swing, 'swing', off=-0.106, bevel=0.0015)
     res['engine'] = True
@@ -559,7 +563,7 @@ if 'body' in STAGES:
     # ---- seat: long, flat at the back, climbing onto the tank all the way to the filler
     SEATS = [dict(x=0.215, y=1.03, w=0.035, ht=0.008, hb=0.01, e=2.4), dict(x=0.15, y=1.022, w=0.065, ht=0.014, hb=0.016, e=2.8), dict(x=0.06, y=0.99, w=0.09, ht=0.02, hb=0.025, e=3.2),
              dict(x=-0.05, y=0.955, w=0.11, ht=0.022, hb=0.035, e=3.6), dict(x=-0.18, y=0.928, w=0.12, ht=0.022, hb=0.03, e=3.8), dict(x=-0.35, y=0.915, w=0.122, ht=0.02, hb=0.018, e=3.8),
-             dict(x=-0.52, y=0.918, w=0.11, ht=0.02, hb=0.018, e=3.6), dict(x=-0.63, y=0.93, w=0.085, ht=0.014, hb=0.016, e=3.0)]
+             dict(x=-0.52, y=0.918, w=0.11, ht=0.02, hb=0.018, e=3.6), dict(x=-0.63, y=0.93, w=0.085, ht=0.014, hb=0.008, e=3.0)]
     loft('seat', SEATS, M_seat, 'body', ring=18, subsurf=2)
     def seat_top(x):
         S = SEATS
@@ -584,9 +588,9 @@ if 'body' in STAGES:
     # ---- side skin: one moulded part each side from the pointed nose beside the fork over the front of the tank, under the seat, down over the
     # rear tank behind the engine and up into the tail's tip - it flows in one piece as on the factory bikes; its edges roll in under the seat and
     # the tail deck. Columns run from the tail's tip to the nose; the dip in its bottom edge at the frame is where the black side cover shows.
-    SK_top = [(-1.05, 0.966, 0.02), (-0.98, 0.962, 0.045), (-0.88, 0.955, 0.065), (-0.75, 0.945, 0.085), (-0.63, 0.93, 0.10), (-0.50, 0.922, 0.112), (-0.35, 0.918, 0.117),
+    SK_top = [(-1.05, 1.025, 0.02), (-0.98, 1.018, 0.045), (-0.88, 1.003, 0.065), (-0.75, 0.975, 0.085), (-0.63, 0.935, 0.10), (-0.50, 0.922, 0.112), (-0.35, 0.918, 0.117),
               (-0.20, 0.917, 0.12), (-0.08, 0.925, 0.13), (0.05, 0.937, 0.138), (0.18, 0.95, 0.15), (0.33, 0.955, 0.167), (0.51, 0.93, 0.176)]
-    SK_bot = [(-1.05, 0.958, 0.02), (-0.98, 0.948, 0.045), (-0.88, 0.928, 0.07), (-0.75, 0.885, 0.1), (-0.63, 0.81, 0.122), (-0.53, 0.71, 0.13), (-0.40, 0.625, 0.133),
+    SK_bot = [(-1.05, 1.017, 0.024), (-0.98, 1.0, 0.07), (-0.88, 0.975, 0.1), (-0.75, 0.94, 0.125), (-0.63, 0.83, 0.124), (-0.53, 0.71, 0.13), (-0.40, 0.625, 0.133),
               (-0.27, 0.586, 0.134), (-0.16, 0.58, 0.132), (-0.06, 0.80, 0.14), (0.10, 0.795, 0.16), (0.26, 0.77, 0.175), (0.36, 0.73, 0.179)]
     SK_nose = [(0.51, 0.93, 0.176), (0.47, 0.88, 0.179), (0.43, 0.83, 0.181), (0.39, 0.775, 0.181), (0.36, 0.73, 0.179)]
     SA, SB = (0.10, 0.79), (0.52, 0.905)                   # the front slash: black below it
@@ -614,23 +618,23 @@ if 'body' in STAGES:
         # ---- side cover: black, over the frame and the cylinder's flank, closing the bodywork between the front and the rear tanks
         top = lerp((-0.14, 0.83, 0.122), (0.03, 0.785, 0.146)); bot = lerp((-0.17, 0.60, 0.125), (0.03, 0.578, 0.146))
         moulded('sidecover%d' % sg, coons(top, bot, lerp(top[0], bot[0]), lerp(top[-1], bot[-1]), 0.006), G_black, 'body', sg, 0.004, bot=(0.02, 0.004))
-        tube('grab%d' % sg, [(-0.625, 0.928, sg * 0.104), (-0.645, 0.962, sg * 0.104), (-0.76, 0.976, sg * 0.09), (-0.785, 0.95, sg * 0.084)], 0.0075, X_tdark, 'body', seg=10, smooth=4)
+        tube('grab%d' % sg, [(-0.625, 0.93, sg * 0.104), (-0.645, 0.965, sg * 0.104), (-0.76, 1.006, sg * 0.09), (-0.79, 0.985, sg * 0.084)], 0.0075, X_tdark, 'body', seg=10, smooth=4)
     cyl('fillerR', 0.022, 0.012, (-0.57, 0.936, -0.098), G_black, 'body', axis='y', seg=18, bevel=0.003)
 
     # ---- tail: its deck, crowned, meets the skin's top edge, so tail and tank are one shape; black underneath; tail light under the tip, the plate below
-    TD = [(-0.56, 0.926, 0.106), (-0.63, 0.93, 0.10), (-0.75, 0.945, 0.085), (-0.88, 0.955, 0.065), (-0.98, 0.962, 0.045), (-1.05, 0.966, 0.02)]
+    TD = [(-0.56, 0.926, 0.106), (-0.63, 0.935, 0.10), (-0.75, 0.975, 0.085), (-0.88, 1.003, 0.065), (-0.98, 1.018, 0.045), (-1.05, 1.025, 0.02)]
     panel('taildeck', [[(x, y + 0.016 * (1 - (k / 3) ** 2), w * k / 3) for k in range(-3, 4)] for (x, y, w) in TD], 0.005, G_turq, 'body', subsurf=2)
-    across('tailunder', [(-0.62, 0.83, 0.12), (-0.75, 0.885, 0.1), (-0.88, 0.928, 0.07), (-0.98, 0.948, 0.045), (-1.04, 0.956, 0.022)], G_black, 'body', 0.004, 0.01)
-    box('taillight', (0.03, 0.016, 0.06), (-1.0, 0.937, 0.0), L_tail, 'body', rot=(0, 0, 0.15), bevel=0.004)
-    plate('plateholder', [(-0.03, -0.09), (0.03, -0.09), (0.03, 0.0), (-0.03, 0.0)], 0.004, G_black, 'body', origin=(-1.0, 0.935, 0.0), ex=(0, 0, 1), ey=(0.25, 0.97, 0), bevel=0.001)
-    plate('numberplate', [(-0.08, -0.05), (0.08, -0.05), (0.08, 0.05), (-0.08, 0.05)], 0.003, G_white, 'body', origin=(-1.012, 0.83, 0.0), ex=(0, 0, 1), ey=(0.25, 0.97, 0), bevel=0.0015)
+    across('tailunder', [(-0.66, 0.94, 0.122), (-0.75, 0.958, 0.122), (-0.85, 0.982, 0.105), (-0.95, 1.0, 0.075), (-1.04, 1.017, 0.026)], G_black, 'body', 0.004, 0.008)
+    box('taillight', (0.03, 0.016, 0.06), (-1.0, 0.993, 0.0), L_tail, 'body', rot=(0, 0, 0.15), bevel=0.004)
+    plate('plateholder', [(-0.03, -0.09), (0.03, -0.09), (0.03, 0.0), (-0.03, 0.0)], 0.004, G_black, 'body', origin=(-1.0, 0.99, 0.0), ex=(0, 0, 1), ey=(0.25, 0.97, 0), bevel=0.001)
+    plate('numberplate', [(-0.08, -0.05), (0.08, -0.05), (0.08, 0.05), (-0.08, 0.05)], 0.003, G_white, 'body', origin=(-1.012, 0.885, 0.0), ex=(0, 0, 1), ey=(0.25, 0.97, 0), bevel=0.0015)
 
     # ---- skid plate: a shell under the engine, up its sides and over the front of the frame; a tool box let into its front
     across('skid_bottom', [(0.27, 0.284, 0.112), (0.12, 0.282, 0.118), (-0.02, 0.282, 0.118), (-0.14, 0.29, 0.105)], M_skid, 'body', 0.006, -0.004)
-    across('skid_front', [(0.335, 0.465, 0.12), (0.30, 0.37, 0.118), (0.27, 0.284, 0.112)], M_skid, 'body', 0.006, -0.01)
-    for sg in (-1, 1): facet('skid_side%d' % sg, (0.335, 0.465, 0.122), (0.02, 0.435, 0.137), (0.02, 0.29, 0.122), (0.27, 0.284, 0.114), M_skid, 'body', sg, 0.004, 0.006)
-    box('toolbox', (0.05, 0.09, 0.12), (0.315, 0.37, 0.0), G_black, 'body', rot=(0, 0, -0.3), bevel=0.008)
-    many('skidbolts', X_steel, 'body', lambda bm: [bm_tube(bm, (x, y, sg * 0.13), (x, y, sg * 0.142), 0.005, 6) for (x, y) in ((0.30, 0.43), (0.06, 0.41), (0.25, 0.31)) for sg in (-1, 1)], 30)
+    across('skid_front', [(0.30, 0.44, 0.12), (0.285, 0.36, 0.118), (0.27, 0.284, 0.112)], M_skid, 'body', 0.006, -0.01)          # (it stays behind the front tyre at full travel)
+    for sg in (-1, 1): facet('skid_side%d' % sg, (0.30, 0.44, 0.122), (0.02, 0.435, 0.137), (0.02, 0.29, 0.122), (0.27, 0.284, 0.114), M_skid, 'body', sg, 0.004, 0.006)
+    box('toolbox', (0.045, 0.085, 0.12), (0.285, 0.36, 0.0), G_black, 'body', rot=(0, 0, -0.2), bevel=0.008)
+    many('skidbolts', X_steel, 'body', lambda bm: [bm_tube(bm, (x, y, sg * 0.13), (x, y, sg * 0.142), 0.005, 6) for (x, y) in ((0.28, 0.42), (0.06, 0.41), (0.25, 0.31)) for sg in (-1, 1)], 30)
 
     # ---- front fender: high and long under the lower clamp, short behind so it clears the radiators at full lock
     # (domed over the wheel with a raised spine and turned-down edges, as on the supermoto; broadest ahead of the fork, then running to a point)
@@ -691,7 +695,7 @@ if 'body' in STAGES:
     FG = mat('G_dkguard', '1b1c20')
     for sg in (-1, 1):
         rows = []
-        for s in (0.03, 0.12, 0.21, 0.30, 0.335):
+        for s in (0.02, 0.055, 0.09, 0.125):                 # (short: at full travel the outer tube comes down to 0.15 above the axle lug)
             c = Vector(fp(s, sg * FZ)); rows.append([tuple(c + Vector((N[0], N[1], 0)) * (math.cos(a) * 0.037) + Vector((0, 0, sg)) * (math.sin(a) * 0.037)) for a in [math.radians(d) for d in (-115, -70, -25, 20, 65, 110)]])
         panel('forkguard%d' % sg, tight(rows, 0.1), 0.003, FG, 'fork', subsurf=1)
     if 'controls' in STAGES:
@@ -710,7 +714,7 @@ if LIFT:
     def swing_k(x, y):
         """share of the lift a point on the swingarm takes: all of it round the pivot, none round the axle, in between along the arm"""
         d = ((x - PIV[0]) * AL.x + (y - PIV[1]) * AL.y) / ALn
-        return 1.0 - min(1.0, max(0.0, (d - 0.05) / (ALn - 0.11)))
+        return 1.0 - min(1.0, max(0.0, (d - 0.20) / (ALn - 0.26)))
     def bend(o, a, ka, b, kb):
         """a part that joins two things which moved by different shares: each point takes its share by where it lies between a and b"""
         ab = Vector((b[0] - a[0], b[1] - a[1])); L2 = ab.length_squared
