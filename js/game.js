@@ -214,7 +214,7 @@
     if (G.world && G.track.id === trackId && G.quality === S.quality && G.look === S.look && G.sky === S.sky) return;
     clearBikes(); if (G.world) G.world.dispose();
     AX.LOOK = S.look === 'on' && (trackId === 'pass' || !!(AX.TRACKS[trackId] && AX.TRACKS[trackId].styled));
-    G.track = new AX.Track(trackId); G.world = new AX.World(renderer, G.track, { quality: S.quality, sky: S.sky }); AX.Models.setShadeTint(G.world.scene); G.quality = S.quality; G.look = S.look; G.sky = S.sky;
+    G.track = new AX.Track(trackId); G.world = new AX.World(renderer, G.track, { quality: S.quality, sky: S.sky }); AX.Models.contactGround(G.world.scene); G.quality = S.quality; G.look = S.look; G.sky = S.sky;
     if (AX.PassStyle) AX.PassStyle.applyRenderer(renderer, post, !!G.world.styled);
     if (G.world.styled) console.log('style', JSON.stringify(G.world.styleInfo));
     G.skid = new AX.SkidMarks(G.world.scene, 9000); G.smoke = new AX.Particles(G.world.scene, 1600, false); G.sparks = new AX.Particles(G.world.scene, 500, true);
@@ -1598,6 +1598,7 @@
     if (G.state !== 'menu') { updateHUD(dt); updateRadar(dt); }
     updateAudio(dt);
     G.world.scene.updateMatrixWorld(); AX.RiderBatch.flush(G.world.scene);
+    AX.Models.contactUpdate(G.vis.concat(G.remote ? Object.values(G.remote).map((r) => r.vis) : []));      // where the tyres touch: the ground shader darkens it
     updateHaze(dt);
     if (AX.Photo && !G._noRender) AX.Photo.frame(G, camera, post, renderer);      // the photo point takes its picture from the tripod first
     if (G.world.dirtFx) G.world.dirtFx.flush(renderer);      // the ruts pressed since the last frame
