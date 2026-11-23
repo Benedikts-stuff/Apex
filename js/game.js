@@ -840,7 +840,7 @@
   // the leaderboard screen: the table large, in the middle of the free space beside the menu
   function bigBoardHtml(track, bike, max) {
     const e = boardOf(track, bike), B = e.j, lv = { easy: T.a0, sport: T.a1, pro: T.a2 };
-    const n = B ? B.rows.length : 0, cnt = B ? (n >= 50 ? '50+' : n) + ' ' + (n === 1 ? T.rider1 : T.riders) : '';
+    const n = B ? (B.riders != null ? B.riders : B.rows.length) : 0, cnt = B ? (B.rows.length >= 50 ? n + '+' : n) + ' ' + (n === 1 ? T.rider1 : T.riders) : '';      // (all bikes: a rider can stand there once per bike)
     const tabs = ['all'].concat(AX.BIKE_ORDER).map((id) => '<span data-bike="' + id + '" class="' + (id === bike ? 'on' : '') + '">' + (id === 'all' ? T.allBikes : escH(AX.BIKES[id].name)) + '</span>').join('');
     let h = '<div class="card"><div class="bb-head"><div><div class="k">' + T.board + '</div><h2>' + escH(AX.TRACKS[track].name) + '</h2></div><div class="bb-cnt">' + cnt + '</div></div><div class="bb-tabs">' + tabs + '</div>';
     if (!B && e.err === 'offline') return localBoardHtml(track);
