@@ -20,7 +20,7 @@ Coordinates and material prefixes: see tools/blender_kit.py. All positions are w
 import bpy, bmesh, math
 from mathutils import Vector, Matrix
 
-OUT = '/Users/benedikt/Desktop/Apex/blender/'; SRC = '/Users/benedikt/Desktop/Apex/assets/'
+OUT = globals().get('OUT', '/Users/benedikt/Desktop/Apex/blender/'); SRC = globals().get('SRC', '/Users/benedikt/Desktop/Apex/assets/')
 VARIANT = globals().get('VARIANT', 'strada'); STAGES = globals().get('STAGES', ['chassis']); SHOTS = globals().get('SHOTS', []); EXPORT = globals().get('EXPORT', False)
 PREFIX = globals().get('PREFIX', 'sb'); V4 = VARIANT == 'strada'
 SCENE, OBJPRE = 'Sport_' + VARIANT, 'sb%s_' % VARIANT[0]
@@ -260,14 +260,45 @@ if 'chassis' in STAGES:
         rod('calbleed%d' % s, pol(F, 0.166, math.radians(176), s * (DZ + 0.016)), pol(F, 0.18, math.radians(176), s * (DZ + 0.016)), [0.004, 0.004, 0.0025], X_steel, 'fork', seg=6)
     cyl('axleF', 0.0125, 2 * FZ + 0.07, (F[0], F[1], 0), X_steel, 'fork', seg=12, bevel=0)
     cyl('axlenutF', 0.019, 0.012, (F[0], F[1], FZ + 0.03), X_steel, 'fork', seg=6, bevel=0.002)
-    # triple clamps (machined from billet) and stem
+    # triple clamps (machined from billet) and stem. The lower one is the thick working clamp. The upper one is the slim plate a race bike shows the rider:
+    # rings round the fork tubes with a pinch slit and two lugs at the back, a bar across the front with a row of slots cut through it, and the stem boss
+    # standing out behind. Corsa: bright billet, five slots fanned out from behind the stem. Strada: black, four straight slots, a split stem boss with its own pinch bolt.
     yoke = lambda rt, rs: hull(circ(0, 0, rs, 20) + circ(OFFSET, -FZ, rt, 20) + circ(OFFSET, FZ, rt, 20))
     plate('clampL', yoke(0.045, 0.042), 0.036, X_dark, 'front', origin=sp(0.50), ex=(N[0], N[1], 0), ey=(0, 0, 1), bevel=0.006)
-    cutplate('clampU', yoke(0.041, 0.038), [hull(circ(OFFSET + 0.004, sg * 0.05, 0.011, 10) + circ(0.002, sg * 0.047, 0.006, 8) + circ(0.016, sg * 0.064, 0.006, 8)) for sg in (-1, 1)], 0.022, X_dark, 'front', origin=sp(0.714), ex=(N[0], N[1], 0), ey=(0, 0, 1))
-    rod('stem', sp(0.48), sp(0.73), 0.015, X_steel, 'front', seg=12); rod('stemnut', sp(0.725), sp(0.738), [0.021, 0.021, 0.017], X_alu, 'front', seg=6)
+    X_billet = mat('X_sbbillet', 'cdd0d4'); X_clampU = X_dark if V4 else X_billet
+    RT, RS, TU, RB, SLIT = 0.0345, 0.027, 0.015, FRU + 0.0006, 0.0008      # ring and stem boss radius, thickness, the bore round the fork tube, half the width of a slit
+    SB = 0.0156                                                             # the stem's bore (Strada: the boss is split and pinched round it)
+    def arc(c, r, a0, a1, n=12): return [pol(c, r, math.radians(a0 + (a1 - a0) * k / n))[:2] for k in range(n + 1)]
+    def bez(p0, c, p1, n=12): return [mix(mix(p0, c, k / n), mix(c, p1, k / n), k / n) for k in range(n + 1)]
+    def half(sg):
+        """the outline from the front centre round one side to the back centre (u ahead of the stem, v across; sg = +1 right, -1 left)"""
+        C = (OFFSET, sg * FZ); L = C[0] - RT - 0.014                          # the fork ring's centre, the back face of its pinch lugs
+        q = [(0.0612 if V4 else 0.0625, 0.0), (0.0622 if V4 else 0.0630, sg * 0.045)]                    # the front edge: straight on the Corsa, a shade hollow on the Strada
+        q += arc(C, RT, -12 * sg, 150 * sg, 16)[:-1]                                                        # round the ring: front, outside, back
+        q += [(C[0] - RT + 0.002, sg * (FZ + 0.0175)), (L, sg * (FZ + 0.0175)), (L, sg * (FZ + SLIT))]       # the outer lug, the mouth of the slit
+        q += [(C[0] - math.sqrt(RB * RB - SLIT * SLIT), sg * (FZ + SLIT))] + arc(C, RB, 178.2 * sg, -178.2 * sg, 28)[1:-1]      # the slit runs into the bore and round the fork tube
+        q += [(C[0] - math.sqrt(RB * RB - SLIT * SLIT), sg * (FZ - SLIT)), (L, sg * (FZ - SLIT)), (L, sg * (FZ - 0.0165))]    # out again, the inner lug
+        q += bez((C[0] - RT, sg * (FZ - 0.0165)), (0.056 if V4 else 0.050, sg * 0.062), pol((0, 0), RS, math.radians(115 * sg))[:2])[:-1]      # the hollow back edge of the arm into the stem boss
+        if V4: q += arc((0, 0), RS, 115 * sg, 160 * sg, 6) + [(-RS - 0.008, sg * 0.0105), (-RS - 0.008, sg * SLIT), (-math.sqrt(SB * SB - SLIT * SLIT), sg * SLIT)]   # the stem lug and its slit
+        else: q += arc((0, 0), RS, 115 * sg, 180 * sg, 8)[:-1]
+        return q
+    R_, L_ = half(1), half(-1)
+    outline = R_ + (arc((0, 0), SB, 177, -177, 26)[1:-1] if V4 else [(-RS, 0.0)]) + list(reversed(L_[1:]))      # both halves start at the front centre
+    if V4: slots = [hull(circ(0.034, v, 0.0045, 10) + circ(0.053, v, 0.0045, 10)) for v in (-0.054, -0.018, 0.018, 0.054)]
+    else:
+        slots = []
+        for v in (-0.064, -0.032, 0.0, 0.032, 0.064):
+            a = math.atan2(v, 0.207)                                        # fanned out from a point well behind the stem
+            slots.append(hull(circ(0.036, v, 0.0045, 10) + circ(0.036 + 0.0175 * math.cos(a), v + 0.0175 * math.sin(a), 0.0045, 10)))
+    cutplate('clampU', outline, slots, TU, X_clampU, 'front', origin=sp(0.714), ex=(N[0], N[1], 0), ey=(0, 0, 1))
+    rod('stem', sp(0.48), sp(0.73), 0.015, X_steel, 'front', seg=12)
+    # the steering stem nut: polished, a thin washer under a chamfered hex
+    rod('stemwasher', sp(0.714 + TU / 2 - 0.001), sp(0.714 + TU / 2 + 0.0025), 0.0235, C_chrome, 'front', seg=24)
+    rod('stemnut', sp(0.714 + TU / 2 + 0.0025), sp(0.714 + TU / 2 + 0.0135), [0.019, 0.019, 0.019, 0.0165], C_chrome, 'front', seg=6)
     for s in (-1, 1):
         bolts('pinchL%d' % s, [fp(0.50 + dz, s * (FZ + 0.03), 0.04) for dz in (-0.009, 0.009)], 0.0055, 0.014, X_steel, 'front', axis=(N[0], N[1], 0), seg=8)
-        bolts('pinchU%d' % s, [fp(0.714, s * (FZ + 0.028), 0.036)], 0.0055, 0.014, X_steel, 'front', axis=(N[0], N[1], 0), seg=8)
+        bolts('pinchU%d' % s, [sp(0.714, s * FZ, OFFSET - RT - 0.007)], 0.0045, 0.040, X_steel, 'front', axis=(0, 0, 1), seg=6)       # across the lugs behind the ring
+    if V4: bolts('pinchS', [sp(0.714, 0.0, -RS - 0.004)], 0.0038, 0.026, X_steel, 'front', axis=(0, 0, 1), seg=6)
 
     # ---- wheels: forged, five Y-spokes; tyres with a light road tread; the bought-in floating discs
     M_groove = mat('M_sbgroove', '060607')
