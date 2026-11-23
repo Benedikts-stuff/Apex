@@ -49,7 +49,7 @@ def side(q, s): return (q[0], q[1], q[2] * s)
 def fwd(q, d, z=None): return (q[0] + N[0] * d, q[1] + N[1] * d, q[2] if z is None else z)       # q moved d square to the fork, forwards
 
 # ------------------------------------------------------------------ materials
-FRAME = mat('G_dkframe', '1f3561'); X_alu = mat('X_dkalu', 'b9bdc2'); X_steel = mat('X_dksteel', 'd6d8db'); X_cast = mat('X_dkcast', '7d8188'); X_dark = mat('X_dkdark', '2a2c31')
+FRAME = mat('G_dkframe', '1b1c20'); X_alu = mat('X_dkalu', 'b9bdc2'); X_steel = mat('X_dksteel', 'd6d8db'); X_cast = mat('X_dkcast', '7d8188'); X_dark = mat('X_dkdark', '2a2c31')
 X_swing = mat('X_dkswing', 'b8bcc1'); C_chrome = mat('C_dkchrome', 'e4e7ea'); M_dark = mat('M_dkdark', '1c1e22'); M_tyre = mat('M_dktyre', '1b1b1d'); M_tyre.diffuse_color = (0.007, 0.007, 0.008, 1)
 M_disc = mat('M_dkdisc', 'a9adb2'); G_rim = mat('G_dkrim', '16171b'); X_hub = mat('X_dkhub', 'a7abb1'); X_spoke = mat('X_dkspoke', 'c9ccd0'); X_cal = mat('X_dkcaliper', '3a3d42')
 X_forkO = mat('X_dkforkO', '1d1e22'); X_gold = mat('X_dkstanchion', 'b48d3f'); X_shock = mat('X_dkshock', '2e3035'); M_spring = mat('M_dkspring', 'e8e5de'); X_sprocket = mat('X_dksprocket', '3b3e44')
@@ -183,7 +183,7 @@ if 'chassis' in STAGES:
         tube('forkO%d' % s, [fp(0.40, z), fp(0.60, z), fp(0.64, z), fp(0.905, z)], [0.0315, 0.0315, 0.0292, 0.0292], X_forkO, 'front', seg=24)
         rod('forkseal%d' % s, fp(0.386, z), fp(0.402, z), 0.0298, M_dark, 'front', seg=22)
         rod('forkcap%d' % s, fp(0.905, z), fp(0.918, z), [0.026, 0.023], X_alu, 'front', seg=18)
-        rod('forkadj%d' % s, fp(0.918, z), fp(0.93, z), [0.012, 0.012, 0.010], mat('X_dkadj', '2456a8'), 'front', seg=10)
+        rod('forkadj%d' % s, fp(0.918, z), fp(0.93, z), [0.012, 0.012, 0.010], mat('X_dkadj', '13a8a8'), 'front', seg=10)
         rod('forkS%d' % s, fp(0.11, z), fp(0.76, z), 0.026, X_gold, 'fork', seg=28)
         tube('forkfoot%d' % s, [fp(-0.05, z), fp(-0.038, z), fp(0.03, z), fp(0.12, z), fp(0.135, z)], [0.023, 0.034, 0.035, 0.031, 0.0275], X_cast, 'fork', seg=20)
         cyl('axleboss%d' % s, 0.035, 0.052, (F[0], F[1], z), X_cast, 'fork', seg=20, bevel=0.004)
@@ -418,7 +418,7 @@ if 'controls' in STAGES:
     # steering damper: a rotary damper on the top clamp, behind the stem between the risers (its link to the frame sits under it, out of sight)
     SD = fwd(sp(0.913), -0.032)
     box('stdamper', (0.06, 0.026, 0.056), SD, X_alu, 'front', rot=(0, 0, RAKE), bevel=0.008)
-    cyl('stdamper_knob', 0.011, 0.012, (SD[0] - 0.008, SD[1] + 0.018, 0.0), mat('X_dkadj', '2456a8'), 'front', axis='y', seg=12, bevel=0.002)
+    cyl('stdamper_knob', 0.011, 0.012, (SD[0] - 0.008, SD[1] + 0.018, 0.0), mat('X_dkadj', '13a8a8'), 'front', axis='y', seg=12, bevel=0.002)
     LVP = {}
     for s in (-1, 1):
         tube('grip%d' % s, [bar(s * 0.318), bar(s * 0.43)], 0.0168, M_grip, 'front', seg=14)
@@ -517,7 +517,7 @@ if 'controls' in STAGES:
 # Livery: white with a navy blade and a yellow pinstripe, black lower tanks, the frame's blue showing between.
 # Everything here is drawn in the frame's own coordinates (before LIFT).
 if 'body' in STAGES:
-    G_white = mat('G_dkwhite', 'efefea'); G_navy = mat('G_dknavy', '1f2f5c'); G_yel = mat('G_dkyellow', 'f2a900'); M_seat = mat('M_dkseat', '17181b'); M_skid = mat('M_dkskid', '2b2c30')
+    G_white = mat('G_dkwhite', 'efefea'); G_navy = mat('G_dknavy', '1f2f5c'); G_turq = mat('G_dkturq', '13a8a8'); G_yel = mat('G_dkyellow', 'f2a900'); M_seat = mat('M_dkseat', '17181b'); M_skid = mat('M_dkskid', '2b2c30')
     G_black = mat('G_dkblack', '141518'); S_screen = mat('S_dkscreen', 'cfdae2'); S_screen.diffuse_color = (*lin('cfdae2'), 0.25); G_lens = mat('G_dklens', 'e9f1f8'); L_tail = mat('L_dktail', 'ff2a1e')
     M_paper = mat('M_dkpaper', 'ece6d2'); X_tdark = mat('X_dktower', '2a2c31'); G_red = mat('G_dkred', 'd7261e')
     T_white = mat('G_dktxtwhite', 'f4f4f0'); T_navy = mat('G_dktxtnavy', '1f2f5c'); T_black = mat('G_dktxtblack', '101114')
@@ -581,47 +581,46 @@ if 'body' in STAGES:
     def moulded(name, G, m, asm, sg, th=0.005, **rolls):
         return panel(name, [[side(q, sg) for q in row] for row in wrap(G, **rolls)], th, m, asm, subsurf=2)
 
+    # ---- side skin: one moulded part each side from the pointed nose beside the fork over the front of the tank, under the seat, down over the
+    # rear tank behind the engine and up into the tail's tip - it flows in one piece as on the factory bikes; its edges roll in under the seat and
+    # the tail deck. Columns run from the tail's tip to the nose; the dip in its bottom edge at the frame is where the black side cover shows.
+    SK_top = [(-1.05, 0.966, 0.02), (-0.98, 0.962, 0.045), (-0.88, 0.955, 0.065), (-0.75, 0.945, 0.085), (-0.63, 0.93, 0.10), (-0.50, 0.922, 0.112), (-0.35, 0.918, 0.117),
+              (-0.20, 0.917, 0.12), (-0.08, 0.925, 0.13), (0.05, 0.937, 0.138), (0.18, 0.95, 0.15), (0.33, 0.955, 0.167), (0.51, 0.93, 0.176)]
+    SK_bot = [(-1.05, 0.958, 0.02), (-0.98, 0.948, 0.045), (-0.88, 0.928, 0.07), (-0.75, 0.885, 0.1), (-0.63, 0.81, 0.122), (-0.53, 0.71, 0.13), (-0.40, 0.625, 0.133),
+              (-0.27, 0.586, 0.134), (-0.16, 0.58, 0.132), (-0.06, 0.80, 0.14), (0.10, 0.795, 0.16), (0.26, 0.77, 0.175), (0.36, 0.73, 0.179)]
+    SK_nose = [(0.51, 0.93, 0.176), (0.47, 0.88, 0.179), (0.43, 0.83, 0.181), (0.39, 0.775, 0.181), (0.36, 0.73, 0.179)]
+    SA, SB = (0.10, 0.79), (0.52, 0.905)                   # the front slash: black below it
+    PA, PB = (-0.62, 0.79), (-0.15, 0.62)                  # the rear slash: black below it - the two meet in a V over the frame
     for sg in (-1, 1):
-        # ---- shroud: a slim motocross-style panel, its nose pointed and high beside the fork, its edges rolled in; white, the lower front a navy
-        # blade under a yellow pinstripe
-        top = [(-0.15, 0.915, 0.13), (0.0, 0.935, 0.137), (0.16, 0.95, 0.15), (0.33, 0.955, 0.167), (0.51, 0.93, 0.176)]
-        bot = [(-0.10, 0.80, 0.135), (0.04, 0.80, 0.152), (0.17, 0.79, 0.168), (0.28, 0.765, 0.177), (0.36, 0.73, 0.179)]
-        rgt = [(0.51, 0.93, 0.176), (0.47, 0.88, 0.179), (0.43, 0.83, 0.181), (0.39, 0.775, 0.181), (0.36, 0.73, 0.179)]
-        shr = moulded('shroud%d' % sg, coons(top, bot, lerp(top[0], bot[0]), rgt, 0.02), G_white, 'body', sg, top=(0.035, 0.008), bot=(0.022, 0.006), last=(0.028, 0.008))
-        SA, SB = (0.10, 0.79), (0.52, 0.905)
-        # rally livery: the brand big on the white, the model on the navy blade; over the blade a red stripe and a yellow pinstripe (all names made up)
-        label('ad_apex%d' % sg, 'APEX', shr, (0.21, 0.888), 0.052, sg, T_navy, 'body', tilt=0.04 * sg)
-        label('ad_model%d' % sg, 'RALLY 450', shr, (0.31, 0.787), 0.019, sg, T_white, 'body', tilt=0.267 * sg)
-        band([shr], 'shroud_blade%d' % sg, *off(SA, SB, -0.1), 0.1, 0.9, G_navy, 'body')
-        band([shr], 'shroud_red%d' % sg, *off(SA, SB, 0.024), 0.0085, 0.9, G_red, 'body')
-        band([shr], 'shroud_pin%d' % sg, *off(SA, SB, 0.007), 0.0038, 0.9, G_yel, 'body')
+        sk = moulded('skin%d' % sg, coons(SK_top, SK_bot, lerp(SK_top[0], SK_bot[0]), SK_nose, 0.02), G_turq, 'body', sg, 0.005, top=(0.02, 0.006), bot=(0.03, 0.005), last=(0.028, 0.008))
+        # livery: turquoise, black below a V of two slashes, each edged by a white stripe and a thin black pin; the start number on a white field,
+        # the brand big on the front (all names made up). Lettering first, while the skin is whole.
+        label('ad_apex%d' % sg, 'APEX', sk, (0.21, 0.888), 0.052, sg, T_white, 'body', tilt=0.04 * sg)
+        label('ad_model%d' % sg, 'RALLY 450', sk, (0.31, 0.787), 0.019, sg, T_white, 'body', tilt=0.267 * sg)
+        label('ad_num%d' % sg, '17', sk, (-0.40, 0.83), 0.075, sg, T_black, 'body', tilt=0.0, shear=0.2, bold=0.0, track=1.1)
+        label('ad_korvex%d' % sg, 'KORVEX', sk, (-0.47, 0.703), 0.02, sg, T_white, 'body', tilt=-0.347 * sg)
+        label('ad_oktan%d' % sg, 'OKTAN 98', sk, (-0.235, 0.85), 0.016, sg, T_white, 'body', tilt=0.0)
+        for nm, (a, b) in (('F', (SA, SB)), ('R', (PA, PB))): band([sk], 'skin_black%s%d' % (nm, sg), *off(a, b, -0.1), 0.1, 0.9, G_black, 'body')
+        for nm, (a, b) in (('F', (SA, SB)), ('R', (PA, PB))):
+            band([sk], 'skin_white%s%d' % (nm, sg), *off(a, b, 0.014), 0.007, 0.9, G_white, 'body')
+            band([sk], 'skin_pin%s%d' % (nm, sg), *off(a, b, 0.029), 0.0024, 0.9, G_black, 'body')
+        fld = band([sk], 'skin_field%d' % sg, (-0.75, 0.83), (0.0, 0.83), 0.055, -0.325, G_white, 'body')
+        band([fld], 'skin_fieldback%d' % sg, (-0.75, 0.83), (0.0, 0.83), 0.06, -0.475, G_turq, 'body')
+
         # ---- lower front tank: black, low beside the engine's front, outside the radiators' foot and above the header, rolled under all round
         top = lerp((-0.02, 0.75, 0.163), (0.38, 0.73, 0.176)); bot = lerp((0.03, 0.575, 0.158), (0.27, 0.55, 0.168))
         moulded('tankL%d' % sg, coons(top, bot, lerp(top[0], bot[0]), lerp(top[-1], bot[-1]), 0.016), G_black, 'body', sg, top=(0.02, 0.006), bot=(0.04, 0.006), first=(0.035, 0.008), last=(0.04, 0.006))
-        cyl('tankL_cap%d' % sg, 0.018, 0.01, (0.2, 0.66, sg * 0.186), mat('X_dkadj', '2456a8'), 'body', axis='z', seg=14, bevel=0.002)
+        cyl('tankL_cap%d' % sg, 0.018, 0.01, (0.2, 0.66, sg * 0.186), mat('X_dkadj', '13a8a8'), 'body', axis='z', seg=14, bevel=0.002)
         # ---- side cover: black, over the frame and the cylinder's flank, closing the bodywork between the front and the rear tanks
         top = lerp((-0.14, 0.83, 0.122), (0.03, 0.785, 0.146)); bot = lerp((-0.17, 0.60, 0.125), (0.03, 0.578, 0.146))
         moulded('sidecover%d' % sg, coons(top, bot, lerp(top[0], bot[0]), lerp(top[-1], bot[-1]), 0.006), G_black, 'body', sg, 0.004, bot=(0.02, 0.004))
-        # ---- rear tank: white, big, from under the shroud's tail back under the seat and down behind the engine; its bottom edge sweeps round
-        # into the back edge, clear of the swingarm's arc, and every edge rolls in
-        RT_top = [(-0.02, 0.92, 0.118), (-0.17, 0.918, 0.12), (-0.32, 0.918, 0.118), (-0.47, 0.92, 0.115), (-0.62, 0.925, 0.112)]
-        RT_bot = [(-0.16, 0.58, 0.132), (-0.27, 0.586, 0.134), (-0.40, 0.625, 0.133), (-0.52, 0.70, 0.13), (-0.60, 0.79, 0.127)]
-        RT_back = [(-0.62, 0.925, 0.112), (-0.627, 0.887, 0.118), (-0.624, 0.85, 0.122), (-0.614, 0.818, 0.125), (-0.60, 0.79, 0.127)]
-        rt = moulded('tankR%d' % sg, coons(RT_top, RT_bot, lerp(RT_top[0], RT_bot[0]), RT_back, 0.02), G_white, 'body', sg, 0.006, top=(0.03, 0.006), bot=(0.035, 0.004), first=(0.012, 0.004), last=(0.035, 0.008))
-        PA, PB = (-0.62, 0.79), (-0.15, 0.62)
-        # the start number big on the rear tank's white, a sponsor on its blade; the same stripes as the shroud
-        label('ad_num%d' % sg, '17', rt, (-0.40, 0.83), 0.085, sg, T_black, 'body', tilt=0.0, shear=0.2, bold=0.0, track=1.1)
-        label('ad_korvex%d' % sg, 'KORVEX', rt, (-0.47, 0.703), 0.02, sg, T_white, 'body', tilt=-0.347 * sg)
-        label('ad_oktan%d' % sg, 'OKTAN 98', rt, (-0.235, 0.85), 0.016, sg, T_navy, 'body', tilt=0.0)
-        band([rt], 'tankR_blade%d' % sg, *off(PA, PB, -0.1), 0.1, 0.9, G_navy, 'body')
-        band([rt], 'tankR_red%d' % sg, *off(PA, PB, 0.024), 0.0085, 0.9, G_red, 'body')
-        band([rt], 'tankR_pin%d' % sg, *off(PA, PB, 0.007), 0.0038, 0.9, G_yel, 'body')
-        tube('grab%d' % sg, [(-0.60, 0.875, sg * 0.126), (-0.64, 0.93, sg * 0.124), (-0.76, 0.945, sg * 0.105), (-0.79, 0.915, sg * 0.092)], 0.0075, X_tdark, 'body', seg=10, smooth=4)
+        tube('grab%d' % sg, [(-0.625, 0.928, sg * 0.104), (-0.645, 0.962, sg * 0.104), (-0.76, 0.976, sg * 0.09), (-0.785, 0.95, sg * 0.084)], 0.0075, X_tdark, 'body', seg=10, smooth=4)
     cyl('fillerR', 0.022, 0.012, (-0.57, 0.936, -0.098), G_black, 'body', axis='y', seg=18, bevel=0.003)
 
-    # ---- tail: a long thin fender from under the seat out past the wheel, white; tail light under its tip, the plate hanging below
-    TF = [(-0.48, 0.885, 0.10, 0.012), (-0.66, 0.905, 0.09, 0.015), (-0.84, 0.93, 0.07, 0.013), (-0.98, 0.95, 0.05, 0.01), (-1.05, 0.958, 0.03, 0.006)]
-    panel('tail', tight([[(x, y - 0.03 * w / 0.1, -w), (x, y, -w * 0.9), (x, y + c, 0.0), (x, y, w * 0.9), (x, y - 0.03 * w / 0.1, w)] for (x, y, w, c) in TF], 0.2), 0.005, G_white, 'body')
+    # ---- tail: its deck, crowned, meets the skin's top edge, so tail and tank are one shape; black underneath; tail light under the tip, the plate below
+    TD = [(-0.56, 0.926, 0.106), (-0.63, 0.93, 0.10), (-0.75, 0.945, 0.085), (-0.88, 0.955, 0.065), (-0.98, 0.962, 0.045), (-1.05, 0.966, 0.02)]
+    panel('taildeck', [[(x, y + 0.016 * (1 - (k / 3) ** 2), w * k / 3) for k in range(-3, 4)] for (x, y, w) in TD], 0.005, G_turq, 'body', subsurf=2)
+    across('tailunder', [(-0.62, 0.83, 0.12), (-0.75, 0.885, 0.1), (-0.88, 0.928, 0.07), (-0.98, 0.948, 0.045), (-1.04, 0.956, 0.022)], G_black, 'body', 0.004, 0.01)
     box('taillight', (0.03, 0.016, 0.06), (-1.0, 0.937, 0.0), L_tail, 'body', rot=(0, 0, 0.15), bevel=0.004)
     plate('plateholder', [(-0.03, -0.09), (0.03, -0.09), (0.03, 0.0), (-0.03, 0.0)], 0.004, G_black, 'body', origin=(-1.0, 0.935, 0.0), ex=(0, 0, 1), ey=(0.25, 0.97, 0), bevel=0.001)
     plate('numberplate', [(-0.08, -0.05), (0.08, -0.05), (0.08, 0.05), (-0.08, 0.05)], 0.003, G_white, 'body', origin=(-1.012, 0.83, 0.0), ex=(0, 0, 1), ey=(0.25, 0.97, 0), bevel=0.0015)
@@ -652,7 +651,7 @@ if 'body' in STAGES:
     def ushape(xf, y, w, d, n=4): return [(xf - d * (1 - math.cos(a)), y, w * math.sin(a)) for a in [math.pi / 2 * k / n for k in range(-n, n + 1)]]
     panel('mask', tight([ushape(xf, y, w, d) for (y, xf, w, d) in MASK], 0.08), 0.005, G_white, 'body', subsurf=2)
     panel('mask_back', tight([[(xf - d, y, w * k / 3) for k in range(-3, 4)] for (y, xf, w, d) in MASK], 0.08), 0.004, G_black, 'body', subsurf=1)
-    band([o for o in ASM['body'] if o.name == OBJPRE + 'mask'], 'mask_chin', *off((0.60, 1.035 + TDY), (0.80, 0.985 + TDY), -0.1), 0.1, 0.9, G_navy, 'body')
+    band([o for o in ASM['body'] if o.name == OBJPRE + 'mask'], 'mask_chin', *off((0.60, 1.035 + TDY), (0.80, 0.985 + TDY), -0.1), 0.1, 0.9, G_black, 'body')
     # two round lights stacked in the middle of the nose, where it is flattest
     def mask_xf(y):
         for (y0, x0, w0, d0), (y1, x1, w1, d1) in zip(MASK, MASK[1:]):
