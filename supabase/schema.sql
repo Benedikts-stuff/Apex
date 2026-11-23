@@ -37,15 +37,15 @@ alter table public.players enable row level security;
 alter table public.runs    enable row level security;
 alter table public.tapes   enable row level security;
 
--- the leaderboard: each player's best time on a track (one bike, or p_bike null for all bikes), fastest first
+-- the leaderboard: each player's best time on a track and bike (one bike, or p_bike null for all bikes: his best on each of them), fastest first
 create or replace function public.apex_board(p_track text, p_hash text, p_bike text, p_limit integer default 50)
 returns table (rank bigint, run_id bigint, player_id uuid, name text, bike text, level text, elec jsonb, time_ms integer, created_at timestamptz)
 language sql stable as $$
   with best as (
-    select distinct on (r.player_id) r.*
+    select distinct on (r.player_id, r.bike) r.*      -- each player's best on each bike: on 'all bikes' a player stands there once per bike
     from public.runs r
     where r.track = p_track and r.track_hash = p_hash and (p_bike is null or r.bike = p_bike)
-    order by r.player_id, r.time_ms, r.created_at
+    order by r.player_id, r.bike, r.time_ms, r.created_at
   )
   select row_number() over (order by b.time_ms, b.created_at) as rank, b.id, b.player_id, p.name, b.bike, b.level, b.elec, b.time_ms, b.created_at
   from best b join public.players p on p.id = b.player_id
@@ -58,14 +58,14 @@ create or replace function public.apex_rank(p_track text, p_hash text, p_bike te
 returns table (rank bigint, total bigint, run_id bigint, time_ms integer)
 language sql stable as $$
   with best as (
-    select distinct on (r.player_id) r.player_id, r.id, r.time_ms, r.created_at
+    select distinct on (r.player_id, r.bike) r.player_id, r.id, r.time_ms, r.created_at
     from public.runs r
     where r.track = p_track and r.track_hash = p_hash and (p_bike is null or r.bike = p_bike)
-    order by r.player_id, r.time_ms, r.created_at
+    order by r.player_id, r.bike, r.time_ms, r.created_at
   ), ranked as (
     select b.*, row_number() over (order by b.time_ms, b.created_at) as rank, count(*) over () as total from best b
   )
-  select rank, total, id, time_ms from ranked where player_id = p_player;
+  select rank, total, id, time_ms from ranked where player_id = p_player order by rank limit 1;      -- (on 'all bikes': his best place)
 $$;
 
 -- hand in a checked run, all in one go: if it beats the player's best on this track and bike it is kept with its tape,
