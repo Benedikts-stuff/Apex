@@ -1102,7 +1102,7 @@
   }
   function lobbyMsg(m) {
     if (m.k === 'start') startNetRace(m);
-    else if (m.k === 's' && G.net && m.r === G.net.race && m.f && Array.isArray(m.d)) { const r = remoteFor(m.f), st = AX.unpackState(m.d); if (!r.buf.length || st.ts > r.buf[r.buf.length - 1].ts) { r.buf.push(st); if (r.buf.length > 40) r.buf.shift(); } }
+    else if (m.k === 's' && G.net && m.r === G.net.race && m.f && Array.isArray(m.d)) { const r = remoteFor(m.f), st = AX.unpackState(m.d); if (!r.buf.length || st.ts > r.buf[r.buf.length - 1].ts) { r.buf.push(st); if (r.buf.length > 40) r.buf.shift(); } remoteBike(r, AX.BIKES[m.b] ? m.b : (LB().peers[m.f] || {}).bike); }
     else if (m.k === 'fin' && G.net && m.race === G.net.race && m.f) { G.net.fins[m.f] = m.time; if (G.state === 'results') showResults(); }
   }
   // the lobby screen: the code, the riders, who is ready
@@ -1163,6 +1163,20 @@
     }
   }
   G._fadeRemote = fadeRemote; G._remoteMarks = remoteMarks;      // (for tests in the console)
+  /* the bike a rider online is drawn on: the one he says he rides (with every state he sends; an older browser that does not say,
+     the lobby's list). It is chosen when he turns up - but that list can still have his last bike then - so it is checked with every
+     state, and on a change his model is built anew (once that bike is loaded) */
+  function remoteBike(r, id) {
+    const spec = AX.BIKES[id]; if (!spec || r.b.spec === spec || r.wantBike === id) return; r.wantBike = id;
+    AX.Assets.ensureBike(id).then(() => {
+      if (!G.remote || G.remote[r.id] !== r || !G.world || r.wantBike !== id) return;
+      const old = r.b, b = new AX.Bike(spec, G.track, { assist: AX.ASSISTS.ai, isPlayer: false }); b.rider = old.rider; b.mapCol = old.mapCol;
+      const nv = AX.Models.buildBike(spec, old.rider, { env: G.world.env, batch: false }); G.world.scene.add(nv.root); if (G.world.styled) AX.PassStyle.tameBike(nv.root);
+      nv.root.visible = r.vis.root.visible; nv.rider.group.visible = r.vis.rider.group.visible; AX.Models.disposeBike(r.vis);
+      r.vis = nv; r.b = b; r.fadeShown = null; r.wantBike = null;
+    });
+  }
+  G._remoteBike = remoteBike;      // (for tests in the console)
   function remoteFor(id) {
     G.remote = G.remote || {}; let r = G.remote[id]; if (r) return r;
     const peer = LB().peers[id] || {}, spec = AX.BIKES[peer.bike] || AX.BIKES[S.bike], k = 1 + (hashId(id) % (AX.RIDERS.length - 1));
@@ -1173,7 +1187,7 @@
     b.mapCol = MAP_COL[Object.keys(G.remote).length % MAP_COL.length];      // one colour each, in the order they turn up (it stays all race)
     r = G.remote[id] = { id, b, vis, buf: [], tag, name: rider.name, slot: Object.keys(G.remote).length };
     if (!AX.Assets.bikeReady(spec.id)) AX.Assets.ensureBike(spec.id).then(() => {      // his bike still loading: drawn again with its model once it is in
-      if (!G.remote || G.remote[id] !== r || !G.world) return;
+      if (!G.remote || G.remote[id] !== r || !G.world || r.b.spec !== spec) return;      // (gone, or on another bike by now: remoteBike)
       const nv = AX.Models.buildBike(spec, rider, { env: G.world.env, batch: false }); G.world.scene.add(nv.root); if (G.world.styled) AX.PassStyle.tameBike(nv.root);
       nv.root.visible = r.vis.root.visible; nv.rider.group.visible = r.vis.rider.group.visible; AX.Models.disposeBike(r.vis); r.vis = nv; r.fadeShown = null;
     });
@@ -1187,7 +1201,7 @@
   function netSend() {
     const n = G.net, L = LB(); if (!n || !G.player || L.status !== 'in' || !(G.state === 'countdown' || G.state === 'race' || G.state === 'finished')) return;
     const now = AX.Online.now(); if (now - n.lastSend < 1000 / L.hz()) return; n.lastSend = now;
-    L.send({ k: 's', r: n.race, d: AX.packState(G.player, now, G.raceTime) });
+    L.send({ k: 's', r: n.race, d: AX.packState(G.player, now, G.raceTime), b: G.player.spec.id });      // (b: the bike you ride, with every state - the lobby's own list of who rides what can lag behind)
   }
   function drawRemotes(dt) {
     const show = G.state === 'countdown' || G.state === 'race' || G.state === 'finished' || G.state === 'results' || G.state === 'paused', p = G.player;
