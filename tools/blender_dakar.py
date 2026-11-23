@@ -67,6 +67,25 @@ def wave(c2, ro, depth, n, pts=240):
     """outline of a wave disc: the rim is scalloped n times"""
     return [pol(c2, ro - depth * (0.5 + 0.5 * math.cos(n * k / pts * 6.2832)), k / pts * 6.2832)[:2] for k in range(pts)]
 
+def label(name, text, target, c, h, sd, m, asm, tilt=0.0, shear=0.26, bold=0.012, lift=0.0016, track=1.02):
+    """sponsor lettering and start numbers as real geometry (the supermoto's helper): the word is set in Blender's own typeface, slanted and
+    emboldened, then every point of it is dropped onto `target` from the side `sd` (+1 right, -1 left) and lifted a hair. c = centre in the side
+    view, h = letter height, tilt = angle of the base line."""
+    cu = bpy.data.curves.new(OBJPRE + 'txt', 'FONT'); cu.body = text; cu.size = 1.0; cu.shear = shear; cu.align_x = 'CENTER'; cu.align_y = 'CENTER'; cu.resolution_u = 3; cu.offset = bold; cu.space_character = track
+    ob = bpy.data.objects.new(OBJPRE + 'txt', cu); scene.collection.objects.link(ob)
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(ob); bpy.data.curves.remove(cu)
+    bm = bmesh.new(); bm.from_mesh(me); bpy.data.meshes.remove(me); ct, st = math.cos(tilt), math.sin(tilt); bad = []; k = h / 0.72
+    for v in bm.verts:
+        u, w = v.co.x * k * sd, v.co.y * k
+        ok, loc, nrm, idx = target.ray_cast(V(c[0] + u * ct - w * st * sd, c[1] + u * st * sd + w * ct, sd * 0.8), Vector((0, sd, 0)))
+        if ok: v.co = loc + nrm * lift
+        else: bad.append(v)
+    if bad: bmesh.ops.delete(bm, geom=bad, context='VERTS')
+    out = V(0, 0, sd); bm.normal_update()
+    for f in bm.faces:
+        if f.normal.dot(out) < 0: f.normal_flip()
+    return obj_from_bm(bm, name, m, asm, 80)
+
 # ================================================================== STAGE 1: rolling chassis
 if 'chassis' in STAGES:
     # ---- steering head
@@ -500,7 +519,8 @@ if 'controls' in STAGES:
 if 'body' in STAGES:
     G_white = mat('G_dkwhite', 'efefea'); G_navy = mat('G_dknavy', '1f2f5c'); G_yel = mat('G_dkyellow', 'f2a900'); M_seat = mat('M_dkseat', '17181b'); M_skid = mat('M_dkskid', '2b2c30')
     G_black = mat('G_dkblack', '141518'); S_screen = mat('S_dkscreen', 'cfdae2'); S_screen.diffuse_color = (*lin('cfdae2'), 0.25); G_lens = mat('G_dklens', 'e9f1f8'); L_tail = mat('L_dktail', 'ff2a1e')
-    M_paper = mat('M_dkpaper', 'ece6d2'); X_tdark = mat('X_dktower', '2a2c31')
+    M_paper = mat('M_dkpaper', 'ece6d2'); X_tdark = mat('X_dktower', '2a2c31'); G_red = mat('G_dkred', 'd7261e')
+    T_white = mat('G_dktxtwhite', 'f4f4f0'); T_navy = mat('G_dktxtnavy', '1f2f5c'); T_black = mat('G_dktxtblack', '101114')
     def lerp(a, b, n=5): return [tuple(a[k] + (b[k] - a[k]) * i / (n - 1) for k in range(3)) for i in range(n)]
     def tight(G, f=0.16):
         """repeat a control grid's outer rows and columns a little way in: after smoothing, edges and corners stay crisp"""
@@ -569,8 +589,12 @@ if 'body' in STAGES:
         rgt = [(0.51, 0.93, 0.176), (0.47, 0.88, 0.179), (0.43, 0.83, 0.181), (0.39, 0.775, 0.181), (0.36, 0.73, 0.179)]
         shr = moulded('shroud%d' % sg, coons(top, bot, lerp(top[0], bot[0]), rgt, 0.02), G_white, 'body', sg, top=(0.035, 0.008), bot=(0.022, 0.006), last=(0.028, 0.008))
         SA, SB = (0.10, 0.79), (0.52, 0.905)
+        # rally livery: the brand big on the white, the model on the navy blade; over the blade a red stripe and a yellow pinstripe (all names made up)
+        label('ad_apex%d' % sg, 'APEX', shr, (0.21, 0.888), 0.052, sg, T_navy, 'body', tilt=0.04 * sg)
+        label('ad_model%d' % sg, 'RALLY 450', shr, (0.31, 0.787), 0.019, sg, T_white, 'body', tilt=0.267 * sg)
         band([shr], 'shroud_blade%d' % sg, *off(SA, SB, -0.1), 0.1, 0.9, G_navy, 'body')
-        band([shr], 'shroud_pin%d' % sg, *off(SA, SB, 0.008), 0.0042, 0.9, G_yel, 'body')
+        band([shr], 'shroud_red%d' % sg, *off(SA, SB, 0.024), 0.0085, 0.9, G_red, 'body')
+        band([shr], 'shroud_pin%d' % sg, *off(SA, SB, 0.007), 0.0038, 0.9, G_yel, 'body')
         # ---- lower front tank: black, low beside the engine's front, outside the radiators' foot and above the header, rolled under all round
         top = lerp((-0.02, 0.75, 0.163), (0.38, 0.73, 0.176)); bot = lerp((0.03, 0.575, 0.158), (0.27, 0.55, 0.168))
         moulded('tankL%d' % sg, coons(top, bot, lerp(top[0], bot[0]), lerp(top[-1], bot[-1]), 0.016), G_black, 'body', sg, top=(0.02, 0.006), bot=(0.04, 0.006), first=(0.035, 0.008), last=(0.04, 0.006))
@@ -585,8 +609,13 @@ if 'body' in STAGES:
         RT_back = [(-0.62, 0.925, 0.112), (-0.627, 0.887, 0.118), (-0.624, 0.85, 0.122), (-0.614, 0.818, 0.125), (-0.60, 0.79, 0.127)]
         rt = moulded('tankR%d' % sg, coons(RT_top, RT_bot, lerp(RT_top[0], RT_bot[0]), RT_back, 0.02), G_white, 'body', sg, 0.006, top=(0.03, 0.006), bot=(0.035, 0.004), first=(0.012, 0.004), last=(0.035, 0.008))
         PA, PB = (-0.62, 0.79), (-0.15, 0.62)
+        # the start number big on the rear tank's white, a sponsor on its blade; the same stripes as the shroud
+        label('ad_num%d' % sg, '17', rt, (-0.40, 0.83), 0.085, sg, T_black, 'body', tilt=0.0, shear=0.2, bold=0.0, track=1.1)
+        label('ad_korvex%d' % sg, 'KORVEX', rt, (-0.47, 0.703), 0.02, sg, T_white, 'body', tilt=-0.347 * sg)
+        label('ad_oktan%d' % sg, 'OKTAN 98', rt, (-0.235, 0.85), 0.016, sg, T_navy, 'body', tilt=0.0)
         band([rt], 'tankR_blade%d' % sg, *off(PA, PB, -0.1), 0.1, 0.9, G_navy, 'body')
-        band([rt], 'tankR_pin%d' % sg, *off(PA, PB, 0.008), 0.0042, 0.9, G_yel, 'body')
+        band([rt], 'tankR_red%d' % sg, *off(PA, PB, 0.024), 0.0085, 0.9, G_red, 'body')
+        band([rt], 'tankR_pin%d' % sg, *off(PA, PB, 0.007), 0.0038, 0.9, G_yel, 'body')
         tube('grab%d' % sg, [(-0.60, 0.875, sg * 0.126), (-0.64, 0.93, sg * 0.124), (-0.76, 0.945, sg * 0.105), (-0.79, 0.915, sg * 0.092)], 0.0075, X_tdark, 'body', seg=10, smooth=4)
     cyl('fillerR', 0.022, 0.012, (-0.57, 0.936, -0.098), G_black, 'body', axis='y', seg=18, bevel=0.003)
 
@@ -605,38 +634,43 @@ if 'body' in STAGES:
     many('skidbolts', X_steel, 'body', lambda bm: [bm_tube(bm, (x, y, sg * 0.13), (x, y, sg * 0.142), 0.005, 6) for (x, y) in ((0.30, 0.43), (0.06, 0.41), (0.25, 0.31)) for sg in (-1, 1)], 30)
 
     # ---- front fender: high and long under the lower clamp, short behind so it clears the radiators at full lock
-    across('fenderF', [(0.425, 0.875, 0.045), (0.50, 0.905, 0.06), (0.60, 0.915, 0.068), (0.72, 0.90, 0.068), (0.83, 0.875, 0.062), (0.93, 0.85, 0.05)], G_white, 'front', 0.004, -0.032)
+    # (domed over the wheel with a raised spine and turned-down edges, as on the supermoto; broadest ahead of the fork, then running to a point)
+    FF = [(0.43, 0.87, 0.045, 0.004, 0.0), (0.50, 0.90, 0.06, 0.012, 0.006), (0.60, 0.912, 0.08, 0.022, 0.016), (0.71, 0.905, 0.092, 0.027, 0.022), (0.81, 0.885, 0.09, 0.026, 0.022),
+          (0.89, 0.862, 0.066, 0.02, 0.016), (0.95, 0.842, 0.032, 0.01, 0.008), (0.975, 0.835, 0.008, 0.003, 0.002)]
+    panel('fenderF', tight([[(x, y - d, -w), (x, y, -w * 0.86), (x, y + c * 0.62, -w * 0.4), (x, y + c, 0.0), (x, y + c * 0.62, w * 0.4), (x, y, w * 0.86), (x, y - d, w)] for (x, y, w, c, d) in FF], 0.2), 0.0045, G_white, 'front')
+    for sg in (-1, 1): rod('fender_stay%d' % sg, (0.47, 0.895, sg * 0.042), (sp(0.655)[0] + N[0] * 0.03, sp(0.655)[1] + N[1] * 0.03 - 0.014, sg * 0.05), 0.007, M_dark, 'front', seg=8)
 
     # ---- navigation tower: a forged bracket off the steering head between the clamps (narrow enough for the fork legs at full lock) carries two
     # black side plates, lightened; between them the road book, tilted to the rider, a trip meter either side; in front a small rounded light
     # mask with two lights, and above it the tall screen, curved round the tower and rounded at its top
+    TDY = 0.06                                                              # how far the mask, screen and road book stand above the first draft
     plate('towerbrk', hull(circ(0.43, 1.025, 0.022) + circ(0.63, 1.035, 0.03) + circ(0.60, 1.105, 0.022)), 0.036, X_tdark, 'body', bevel=0.004)
     for sg in (-1, 1):
-        cutplate('towerside%d' % sg, hull(circ(0.615, 1.0, 0.03) + circ(0.535, 1.30, 0.03) + circ(0.585, 1.32, 0.02) + circ(0.66, 1.02, 0.02)),
-                 [circ(0.60, 1.08, 0.02, 14), circ(0.585, 1.16, 0.02, 14), circ(0.565, 1.24, 0.018, 14)], 0.005, X_tdark, 'body', off=sg * 0.088)
-    MASK = [(0.975, 0.695, 0.06, 0.07), (1.01, 0.718, 0.09, 0.105), (1.07, 0.728, 0.105, 0.12), (1.14, 0.715, 0.105, 0.125), (1.20, 0.685, 0.095, 0.12), (1.235, 0.655, 0.075, 0.10)]
+        cutplate('towerside%d' % sg, hull(circ(0.615, 1.0, 0.03) + circ(0.535, 1.30 + TDY, 0.03) + circ(0.585, 1.32 + TDY, 0.02) + circ(0.66, 1.02, 0.02)),
+                 [circ(0.60, 1.08, 0.02, 14), circ(0.585, 1.17, 0.02, 14), circ(0.565, 1.26, 0.018, 14), circ(0.55, 1.33, 0.016, 14)], 0.005, X_tdark, 'body', off=sg * 0.088)
+    MASK = [(y + TDY, xf, w, d) for (y, xf, w, d) in ((0.975, 0.695, 0.06, 0.07), (1.01, 0.718, 0.09, 0.105), (1.07, 0.728, 0.105, 0.12), (1.14, 0.715, 0.105, 0.125), (1.20, 0.685, 0.095, 0.12), (1.235, 0.655, 0.075, 0.10))]
     def ushape(xf, y, w, d, n=4): return [(xf - d * (1 - math.cos(a)), y, w * math.sin(a)) for a in [math.pi / 2 * k / n for k in range(-n, n + 1)]]
     panel('mask', tight([ushape(xf, y, w, d) for (y, xf, w, d) in MASK], 0.08), 0.005, G_white, 'body', subsurf=2)
     panel('mask_back', tight([[(xf - d, y, w * k / 3) for k in range(-3, 4)] for (y, xf, w, d) in MASK], 0.08), 0.004, G_black, 'body', subsurf=1)
-    band([o for o in ASM['body'] if o.name == OBJPRE + 'mask'], 'mask_chin', *off((0.60, 1.035), (0.80, 0.985), -0.1), 0.1, 0.9, G_navy, 'body')
+    band([o for o in ASM['body'] if o.name == OBJPRE + 'mask'], 'mask_chin', *off((0.60, 1.035 + TDY), (0.80, 0.985 + TDY), -0.1), 0.1, 0.9, G_navy, 'body')
     # two round lights stacked in the middle of the nose, where it is flattest
     def mask_xf(y):
         for (y0, x0, w0, d0), (y1, x1, w1, d1) in zip(MASK, MASK[1:]):
             if y0 <= y <= y1: return x0 + (x1 - x0) * (y - y0) / (y1 - y0)
         return MASK[-1][1]
-    for k, y in enumerate((1.028, 1.118)):
+    for k, y in enumerate((1.028 + TDY, 1.118 + TDY)):
         P = Vector((mask_xf(y) + 0.004, y)); r = 0.024 if k == 0 else 0.029; z = 0.0
         def lp(t): return (P.x + t, P.y, z)
         spin('lampbezel%d' % k, lp(-0.04), lp(0.002), [(0.0, r + 0.005), (1.0, r + 0.005), (1.0, r)], G_black, 'body', seg=24)
         spin('lampbowl%d' % k, lp(-0.01), lp(-0.001), [(0.0, 0.0), (0.0, r * 0.45), (1.0, r)], C_chrome, 'body', seg=24)
         spin('lamplens%d' % k, lp(-0.001), lp(0.003), [(0.0, 0.0), (0.0, r), (1.0, r), (1.0, 0.0)], G_lens, 'body', seg=24)
-    SCR = [(1.215, 0.672, 0.10, 0.06, 0.0), (1.30, 0.64, 0.145, 0.085, 0.008), (1.39, 0.605, 0.16, 0.09, 0.02), (1.45, 0.58, 0.15, 0.085, 0.04), (1.49, 0.565, 0.11, 0.06, 0.055)]
+    SCR = [(y + TDY, xf, w, d, dr) for (y, xf, w, d, dr) in ((1.215, 0.672, 0.10, 0.06, 0.0), (1.30, 0.64, 0.145, 0.085, 0.008), (1.39, 0.605, 0.16, 0.09, 0.02), (1.45, 0.58, 0.15, 0.085, 0.04), (1.49, 0.565, 0.11, 0.06, 0.055))]
     s75 = math.sin(math.radians(75)); c75 = math.cos(math.radians(75))
     rows = [[(xf - d * (1 - math.cos(a)), y - dr * (1 - math.cos(a)) / (1 - c75), w * math.sin(a) / s75) for a in [math.radians(75) * k / 3 for k in range(-3, 4)]] for (y, xf, w, d, dr) in SCR]
     panel('screen', tight(rows, 0.12), 0.004, S_screen, 'body', subsurf=2)
-    for sg in (-1, 1): rod('screenstay%d' % sg, (0.545, 1.30, sg * 0.09), (0.568, 1.40, sg * 0.128), 0.005, X_tdark, 'body', seg=8)
+    for sg in (-1, 1): rod('screenstay%d' % sg, (0.545, 1.30 + TDY, sg * 0.09), (0.568, 1.40 + TDY, sg * 0.128), 0.005, X_tdark, 'body', seg=8)
     # road book: a box tilted 30 degrees towards the rider, the paper under its window, the two rollers, the advance knob on the right
-    RBK = (0.53, 1.33, 0.0); EY = (0.866, 0.5, 0.0); RN = (-0.5, 0.866)
+    RBK = (0.53, 1.33 + TDY, 0.0); EY = (0.866, 0.5, 0.0); RN = (-0.5, 0.866)
     def rbp(v, n, z=0.0): return (RBK[0] + EY[0] * v + RN[0] * n, RBK[1] + EY[1] * v + RN[1] * n, z)
     plate('roadbook', [(-0.105, -0.065), (0.105, -0.065), (0.105, 0.065), (-0.105, 0.065)], 0.05, G_black, 'body', origin=RBK, ex=(0, 0, 1), ey=EY, bevel=0.006)
     plate('roadbook_paper', [(-0.082, -0.044), (0.082, -0.044), (0.082, 0.044), (-0.082, 0.044)], 0.002, M_paper, 'body', origin=rbp(0, 0.0255), ex=(0, 0, 1), ey=EY, bevel=0.0005)
