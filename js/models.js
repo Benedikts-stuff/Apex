@@ -841,12 +841,14 @@
   const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _m4 = new THREE.Matrix4(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3();
   /* keep a joint above the asphalt once the bike is leaned: y·cosφ − z·sinφ ≥ margin (knee slider just touches) */
   // how far the elbow may be pulled out to the asphalt: hung right off and leaned far over - or holding up a front that slips away (save)
-  const elbowReach = (inside, inLean, save) => (inside > 0.8 && inLean > 1.0) || (save > 0.3 && inside > 0.4 && inLean > 0.7) ? 0.62 + 0.3 * save : 0;
+  // how far the elbow may reach for the road: it comes in by degrees with the lean and the hang-off (a switch here made the arm jump)
+  const elbowReach = (inside, inLean, save) => (0.62 + 0.3 * save) * Math.max(smoothstep(0.7, 0.9, inside) * smoothstep(0.92, 1.08, inLean), smoothstep(0.2, 0.4, save) * smoothstep(0.3, 0.5, inside) * smoothstep(0.62, 0.78, inLean));
   function clearGround(p, phi, margin, reach) {
     if (Math.abs(phi) < 0.05) return false; const c = Math.cos(phi), s = Math.sin(phi);
     const h = p.y * c - p.z * s;
     // reach: the rider puts the knee (or elbow) down, so pull the joint out until it just touches
-    if (reach && h > margin) { const z = (p.y * c - margin) / s; if (Math.abs(z) <= reach) { p.z = z; return true; } return false; }
+    // (the limb goes out gradually as the lean comes, the last bit of the way only once it is nearly there - never in one jump)
+    if (reach && h > margin) { const z = (p.y * c - margin) / s, w = 1 - smoothstep(reach * 0.55, reach, Math.abs(z)); if (w > 0) { p.z = lerp(p.z, z, w); return w > 0.97; } return false; }
     if (h >= margin + 0.012) return false;
     if (h < margin) p.z = (p.y * c - margin) / s;
     return true;                          // the slider / elbow is on the asphalt
@@ -954,7 +956,7 @@
         rig.footDown[s] = clearGround(_b, ph, 0.03, !mt && w > 0.7 && sg * ph > 0 ? 0.62 : 0) && w > 0.5;      // (only towards its own side: leaned the other way, the road here is out of reach; in the motard style the boot is never reached out)
       }
       J.pole.set(0.9 - dg * 0.5, 0.5 - inside * 0.5 + dg * 0.5, sg * (0.25 + inside * 1.6 + dg * 1.1));
-      ik(_a, _b, 0.44, 0.44, J.pole, J.c); rig.kneeDown[s] = clearGround(J.c, ph, Lg.puck ? 0.084 : 0.075, dg < 0.15 && inside > 0.5 && inLean > 0.7 - 0.2 * rig.save ? 0.7 + 0.2 * rig.save : 0) && inside > 0.3;      // the slider, not the knee, is what touches
+      ik(_a, _b, 0.44, 0.44, J.pole, J.c); rig.kneeDown[s] = clearGround(J.c, ph, Lg.puck ? 0.084 : 0.075, (0.7 + 0.2 * rig.save) * (1 - smoothstep(0.1, 0.2, dg)) * smoothstep(0.4, 0.6, inside) * smoothstep(0.62, 0.78, inLean + 0.2 * rig.save)) && inside > 0.3;      // (the reach comes in by degrees, like the elbow's)      // the slider, not the knee, is what touches
       setLimb(Lg.up, _a, J.c); setLimb(Lg.lo, J.c, _b); setKnee(Lg, _a, J.c, _b, sg); Lg.hip.position.copy(_a); Lg.kn.position.copy(J.c); Lg.foot.position.set(_b.x + 0.03, _b.y - 0.01, _b.z);
       Lg.foot.rotation.set(0, 0, (mt ? 0.1 : -0.75) * Math.min(1, dg));     // toe down when the leg is out (supermoto: the sole skims the road, toe up)
     }
@@ -1021,7 +1023,7 @@
       vis.wear[0].u.uTy.value.z = vis.wear[1].u.uTy.value.z = blur;      // a spinning tyre shows the band, not the single grains
     }
     vis.rider.bikeLean = phi;
-    vis.shadow.position.z = Math.sin(phi) * 0.3; vis.shadow.scale.y = 1 + Math.abs(Math.sin(phi)) * 0.6; vis.shadow.visible = !p.crashed;
+    vis.shadow.position.z = Math.sin(phi) * 0.3; vis.shadow.scale.y = 1 + Math.abs(Math.sin(phi)) * 0.6; vis.shadow.visible = !p.crashed || !!p.riderOn;
     // pitch about the axle of the wheel that stays on the ground: a round wheel turned about its axle stays on the road
     // (turned about its contact patch it would sink in - 3 cm at 25 degrees of wheelie, 7 cm at 40)
     const hx = vis.hx;
@@ -1084,7 +1086,7 @@
     vis.wheelR.rotation.z -= rollR; vis.wheelF.rotation.z -= p.pitch > 0.06 ? roll * 0.6 : roll;
     // steering: counter-steers into a slide, turns in at walking pace
     const pvw = vis.rider.pov ? 0.6 : 1.1, pvm = Math.min(vis.rider.pov ? 0.32 : 0.55, vis.steerMax || 9);   // seen from the saddle, the bars need far less opposite lock to read as a slide
-    const st = p.crashed ? 0.5 * (p.crashSide || 1) : clamp(-p.slipAngle * pvw + p.steer * lerp(0.42, 0.03, smoothstep(2, 14, p.speed)), -pvm, pvm);
+    const st = p.crashed && !p.riderOn ? 0.5 * (p.crashSide || 1) : clamp(-p.slipAngle * pvw + p.steer * lerp(0.42, 0.03, smoothstep(2, 14, p.speed)), -pvm, pvm);
     vis.steerVis = damp(vis.steerVis, st, 16, dt); vis.steerG.rotation.y = -vis.steerVis + (p.headShake ? Math.sin(time * 38) * 0.14 * p.headShake : 0);   // tank-slapper after a fast landing
     // front wheel
     vis.root.updateMatrixWorld(true);
@@ -1119,7 +1121,7 @@
     }
     // rider
     const rg = vis.rider.group;
-    if (!p.crashed) {
+    if (!p.crashed || p.riderOn) {      // (a lowside: he stays on while the bike goes down)
       if (vis.crashedVis) { vis.crashedVis = false; vis.susG.add(rg); rg.position.set(0, 0, 0); rg.rotation.set(0, 0, 0); rg.scale.setScalar(1); vis.rider.hang = 0; }
       const hang = p.hang != null ? p.hang : clamp(p.lean / maxLean, -1, 1) * smoothstep(4, 14, p.speed);
       const fwd = p.fb || 0;
