@@ -2,7 +2,9 @@
 built step by step so that every stage can be judged on its own. No real make's bodywork, colours or lettering are copied.
 
   STAGES   list of stages to build: 'chassis' (frame, subframe, swingarm with linkage, shock, fork, spoked wheels on desert tyres, brakes)
-           -> later: 'engine' (engine, wiring, lines, bars, brake controls) -> 'body' (bodywork, seat, rally tower)
+           -> 'engine' (engine, cooling, exhaust, final drive) -> 'controls' (bars, levers and master cylinders, wiring, lines, pegs, pedals)
+           -> later: 'body' (bodywork, seat, rally tower)
+  LIFT     how far the sprung part is raised along the steering axis for ground clearance (default 0.05)
   SHOTS    list of preview views to render into blender/renders/<PREFIX>_<view>.png
   ROOT     the checkout to read the kit from and write into (default: the main checkout)
 
@@ -35,10 +37,16 @@ FZ = 0.104                                   # fork tubes: half spacing
 PIV = (-0.18, 0.50)                          # swingarm pivot
 S0, S1 = (-0.12, 0.80, 0.0), (-0.27, 0.42, 0.0)          # shock: top eye on the frame, bottom eye on the linkage rocker (it passes behind the pivot axle)
 RK0, RK2, LF = (-0.43, 0.395), (-0.255, 0.305), (-0.205, 0.34)    # dog-bone eye on the swingarm, dog-bone eye on the rocker, rocker pivot on the frame
+# Ground clearance: everything above is drawn for the frame at its base height. LIFT then raises the sprung part (frame, engine, clamps, shock,
+# linkage) along the steering axis - so rake and trail stay as they are, and the fork comes out longer by the same amount - and the swingarm is
+# bent round to the raised pivot (see the end of the build). +5 cm: 33 cm under the frame instead of 29.
+LIFT = globals().get('LIFT', 0.05); D = (U[0] * LIFT, U[1] * LIFT)
+def up(q): return (q[0] + D[0], q[1] + D[1]) + tuple(q[2:])                                          # a frame point where it ends up after the lift
 def fp(s, z=0.0): return (F[0] + U[0] * s, F[1] + U[1] * s, z)                                    # point on the fork tube line, s metres above the axle
 def sp(s, z=0.0): return (F[0] - N[0] * OFFSET + U[0] * s, F[1] - N[1] * OFFSET + U[1] * s, z)    # same on the steering axis
 def pol(c, r, a, z=0.0): return (c[0] + r * math.cos(a), c[1] + r * math.sin(a), z)
 def side(q, s): return (q[0], q[1], q[2] * s)
+def fwd(q, d, z=None): return (q[0] + N[0] * d, q[1] + N[1] * d, q[2] if z is None else z)       # q moved d square to the fork, forwards
 
 # ------------------------------------------------------------------ materials
 FRAME = mat('G_dkframe', '1f3561'); X_alu = mat('X_dkalu', 'b9bdc2'); X_steel = mat('X_dksteel', 'd6d8db'); X_cast = mat('X_dkcast', '7d8188'); X_dark = mat('X_dkdark', '2a2c31')
@@ -240,6 +248,246 @@ if 'chassis' in STAGES:
     wheel('wheelF', F, RF, WF, KF, RIMF, 0.021, 0.042, 0.033, 46, PF, disc=(0.15, -0.062, 6))
     wheel('wheelR', A, RR, WR, KR, RIMR, 0.0275, 0.052, 0.041, 40, PR, disc=(0.12, 0.068, 6), sprocket=(CHZ, 50, 0.1264))
     res['chassis'] = len([o for L in ASM.values() for o in L])
+
+# ================================================================== STAGE 2a: engine, cooling, exhaust, final drive
+# Liquid-cooled 450 four-stroke single, cylinder leaning 8 degrees forward, between the cradle rails. The output shaft sits level with the
+# swingarm pivot and just ahead of it, so the chain's top run clears the pivot axle.
+EC = (0.06, 0.455); TILT = math.radians(8); ED = (math.sin(TILT), math.cos(TILT)); EP = (math.cos(TILT), -math.sin(TILT))      # crank centre, cylinder axis, forward normal
+def ept(u, v=0.0, z=0.0): return (EC[0] + ED[0] * u + EP[0] * v, EC[1] + ED[1] * u + EP[1] * v, z)
+SPR = (-0.10, 0.50); CL = (-0.03, 0.447); WP = (0.127, 0.407)                    # output sprocket, clutch centre, water pump
+RZ = -0.35; crz, srz = math.cos(RZ), math.sin(RZ)                               # the radiators lean forward with the down tube
+def rpt(o, lx, ly, dz=0.0): return (o[0] + lx * crz - ly * srz, o[1] + lx * srz + ly * crz, o[2] + dz)
+RADO = (0.305, 0.77)                                                             # radiator centre (side view); they stand at z +-0.108
+M_rubber = mat('M_dkrubber', '121214'); M_line = mat('M_dkline', '131417'); X_chain = mat('X_dkchain', '55585e')
+if 'engine' in STAGES:
+    X_case = mat('X_dkcase', '9a9ea5'); X_case2 = mat('X_dkcase2', '82868d'); G_cover = mat('G_dkcover', '1a1b1e'); X_cyl = mat('X_dkcyl', 'aeb2b8'); M_seam = mat('M_dkseam', '0c0c0d')
+    X_pipe = mat('X_dkpipe', 'a49a8a'); X_can = mat('M_dkcarbon', '24262a'); X_ti = mat('X_dkti', '8f9298'); M_core = mat('M_dkcore', '101113'); M_bore = mat('M_dkbore', '050506')
+    M_plug = mat('M_dkplug', 'c8331d')
+    CASE = hull(circ(EC[0], EC[1], 0.104) + circ(-0.085, 0.485, 0.07) + circ(-0.03, 0.385, 0.052) + circ(0.165, 0.39, 0.046))
+    plate('crankcase', CASE, 0.168, X_case, 'body', bevel=0.012, seg=3)
+    plate('caseseam', hull(circ(EC[0], EC[1], 0.1052) + circ(-0.085, 0.485, 0.0712) + circ(-0.03, 0.385, 0.0532) + circ(0.165, 0.39, 0.0472)), 0.0028, M_seam, 'body', bevel=0)
+    # right: clutch under a big round cover, water pump ahead of it, oil filter cap below. Left: generator cover on the crank, sprocket behind it
+    plate('coverR', hull(circ(CL[0], CL[1], 0.107) + circ(WP[0], WP[1], 0.052) + circ(0.07, 0.37, 0.04)), 0.013, X_case2, 'body', off=0.0885, bevel=0.004)
+    plate('coverR_seam', hull(circ(CL[0], CL[1], 0.1082) + circ(WP[0], WP[1], 0.0532) + circ(0.07, 0.37, 0.0412)), 0.002, M_seam, 'body', off=0.083, bevel=0)
+    plate('coverL', hull(circ(EC[0], EC[1], 0.093) + circ(-0.01, 0.39, 0.042)), 0.013, X_case2, 'body', off=-0.0885, bevel=0.004)
+    plate('coverL_seam', hull(circ(EC[0], EC[1], 0.0942) + circ(-0.01, 0.39, 0.0432)), 0.002, M_seam, 'body', off=-0.083, bevel=0)
+    many('coverbolts', X_steel, 'body', lambda bm: [bm_tube(bm, (x, y, sg * 0.093), (x, y, sg * 0.099), 0.0048, 6) for (sg, pts) in
+          ((1, [pol(CL, 0.1, math.radians(a))[:2] for a in (95, 140, 185, 230, 275)] + [pol(WP, 0.046, math.radians(a))[:2] for a in (-60, 10, 70)] + [(0.07, 0.335)]),
+           (-1, [pol(EC, 0.0865, math.radians(a))[:2] for a in (10, 60, 110, 160, 215)] + [(-0.03, 0.36)])) for (x, y) in pts], 40)
+    lathe('clutchcover', [(0.09, 0.093), (0.09, 0.103), (0.083, 0.107), (0.076, 0.123), (0.047, 0.131), (0.0, 0.132)], G_cover, 'body', 36, (CL[0], CL[1], 0), 40)
+    lathe('clutchrim', [(0.094, 0.093), (0.094, 0.0995), (0.09, 0.103)], X_alu, 'body', 36, (CL[0], CL[1], 0), 40)
+    many('clutchbolts', X_steel, 'body', lambda bm: [bm_tube(bm, pol(CL, 0.085, (k + 0.5) / 7 * 6.2832, 0.103), pol(CL, 0.085, (k + 0.5) / 7 * 6.2832, 0.111), 0.0046, 6) for k in range(7)], 40)
+    lathe('waterpump', [(0.041, 0.093), (0.041, 0.112), (0.033, 0.12), (0.0, 0.121)], X_case, 'body', 24, (WP[0], WP[1], 0), 40)
+    lathe('oilfilter', [(0.026, 0.093), (0.026, 0.104), (0.02, 0.108), (0.0, 0.108)], X_alu, 'body', 18, (0.06, 0.362, 0), 40)
+    lathe('gencover', [(0.076, -0.093), (0.076, -0.104), (0.065, -0.12), (0.032, -0.127), (0.0, -0.127)], G_cover, 'body', 32, (EC[0], EC[1], 0), 40)
+    lathe('genrim', [(0.08, -0.093), (0.08, -0.0995), (0.076, -0.103)], X_alu, 'body', 32, (EC[0], EC[1], 0), 40)
+    many('genbolts', X_steel, 'body', lambda bm: [bm_tube(bm, pol(EC, 0.07, k / 5 * 6.2832, -0.103), pol(EC, 0.07, k / 5 * 6.2832, -0.111), 0.0045, 6) for k in range(5)], 40)
+    lathe('sprocketF', [(0.012, CHZ - 0.0055), (0.0335, CHZ - 0.0045), (0.0335, CHZ + 0.0035), (0.012, CHZ + 0.0045)], X_steel, 'body', 20, (SPR[0], SPR[1], 0), 30)
+    plate('sprocketguard', hull(circ(SPR[0], SPR[1], 0.055) + circ(SPR[0] + 0.05, SPR[1] - 0.02, 0.035)), 0.008, G_cover, 'body', off=CHZ - 0.018, bevel=0.003)
+    # cylinder, head and cam cover stacked up the cylinder axis; joint lines between them; the cam chain tunnel on the left
+    sweep('cylinder', [ept(0.085), ept(0.20)], 0.064, 0.063, X_cyl, 'body', e=4.5, ring=20)
+    for (u, w, h) in ((0.0925, 0.0738, 0.0718), (0.2, 0.0672, 0.0672), (0.297, 0.0705, 0.0745)): sweep('joint%.3f' % u, [ept(u - 0.0014), ept(u + 0.0014)], w, h, M_seam, 'body', e=4.6, ring=20)
+    sweep('cylbase', [ept(0.078), ept(0.092)], 0.073, 0.071, X_case, 'body', e=5.0, ring=20)
+    sweep('head', [ept(0.20), ept(0.214), ept(0.285), ept(0.297)], [0.066, 0.074, 0.074, 0.068], [0.066, 0.079, 0.079, 0.072], X_cyl, 'body', e=4.5, ring=20)
+    sweep('camcover', [ept(0.297), ept(0.305), ept(0.332), ept(0.342)], [0.064, 0.066, 0.063, 0.05], [0.07, 0.073, 0.068, 0.05], G_cover, 'body', e=4.0, ring=20)
+    sweep('camtunnel', [ept(0.06, 0.0, -0.072), ept(0.29, 0.0, -0.079)], 0.012, 0.03, X_cyl, 'body', e=5.0, ring=12)
+    many('headbolts', X_steel, 'body', lambda bm: [bm_tube(bm, ept(0.297, v, z), ept(0.306, v, z), 0.006, 6) for v in (-0.062, 0.062) for z in (-0.05, 0.05)], 40)
+    # starter motor across the top of the gearbox
+    cyl('starter', 0.031, 0.105, (-0.057, 0.573, -0.012), X_alu, 'body', axis='z', seg=18, bevel=0.004); cyl('starter_end', 0.027, 0.02, (-0.057, 0.573, -0.07), G_cover, 'body', axis='z', seg=18, bevel=0.004)
+    # intake: the throttle body points up and back from the head, a rubber boot on up to where the airbox will sit, clear over the shock's top eye
+    TB0, TB1, TB2 = ept(0.268, -0.07), (-0.005, 0.80, 0.0), (-0.06, 0.875, 0.0)
+    rod('throttlebody', TB0, TB1, [0.03, 0.028, 0.028, 0.03], X_alu, 'body', seg=18)
+    rod('intakeboot', TB1, TB2, [0.033, 0.036, 0.038, 0.041], M_rubber, 'body', seg=18)
+    box('injector', (0.022, 0.045, 0.022), (0.03, 0.79, 0.0), X_dark, 'body', rot=(0, 0, 0.7), bevel=0.005)
+    rod('exhport', ept(0.25, 0.066), ept(0.256, 0.09), 0.03, X_cyl, 'body', seg=16)
+    # engine mounts: head stays to the spars, a plate pair from the down tube to the front of the case, one under it to the cradle, one at the back to the pivot plates
+    HS = ept(0.30, -0.058)
+    for sg in (-1, 1):
+        cutplate('headstay%d' % sg, hull(circ(HS[0], HS[1], 0.016, 12) + circ(0.03, 0.895, 0.016, 12) + circ(-0.03, 0.862, 0.014, 12)), [circ(0.012, 0.86, 0.011, 10)], 0.006, FRAME, 'body', off=sg * 0.085)
+        plate('mountF%d' % sg, hull(circ(0.262, 0.565, 0.017, 12) + circ(0.19, 0.42, 0.015, 12)), 0.006, FRAME, 'body', off=sg * 0.03, bevel=0.0015)
+        plate('mountB%d' % sg, hull(circ(0.02, 0.31, 0.014, 12) + circ(0.0, 0.352, 0.013, 12)), 0.006, FRAME, 'body', off=sg * 0.09, bevel=0.0015)
+        plate('mountR%d' % sg, hull(circ(-0.12, 0.535, 0.015, 12) + circ(-0.19, 0.56, 0.016, 12)), 0.006, FRAME, 'body', off=sg * 0.087, bevel=0.0015)
+    for (x, y, w) in ((0.19, 0.42, 0.075), (0.0, 0.352, 0.192), (-0.12, 0.535, 0.186), (HS[0], HS[1], 0.183)): cyl('mountpin%.2f' % x, 0.0065, w, (x, y, 0), X_steel, 'body', seg=8, bevel=0)
+
+    # ---- cooling: a big radiator either side of the down tube, leaning with it; hoses from the pump, from the head, and across under the tube
+    for sg in (-1, 1):
+        o = (RADO[0], RADO[1], sg * 0.108)
+        box('rad_core%d' % sg, (0.028, 0.23, 0.104), o, M_core, 'body', rot=(0, 0, RZ), bevel=0.002)
+        for k, ly in enumerate((0.127, -0.127)): box('rad_tank%d_%d' % (sg, k), (0.036, 0.026, 0.112), rpt(o, 0, ly), X_alu, 'body', rot=(0, 0, RZ), bevel=0.006)
+        many('rad_fins%d' % sg, X_alu, 'body', lambda bm: [bm_tube(bm, rpt(o, fx, -0.1 + 0.0182 * k, -0.05), rpt(o, fx, -0.1 + 0.0182 * k, 0.05), 0.0016, 4) for fx in (0.0155, -0.0155) for k in range(12)], 80)
+        for k, ly in enumerate((0.07, -0.07)): plate('rad_brk%d_%d' % (sg, k), hull(circ(*rpt(o, -0.016, ly)[:2], 0.012, 10) + circ(*rpt(o, -0.035, ly)[:2], 0.01, 10)), 0.005, FRAME, 'body', off=sg * 0.058, bevel=0.0015)
+    RC = rpt((RADO[0], RADO[1], 0.108), 0.0, 0.155)
+    cyl('rad_cap', 0.016, 0.018, RC, X_alu, 'body', axis='y', seg=14, bevel=0.003)
+    RBR, RBL, RTL = rpt((RADO[0], RADO[1], 0.108), -0.01, -0.14), rpt((RADO[0], RADO[1], -0.108), -0.01, -0.14), rpt((RADO[0], RADO[1], -0.108), -0.01, 0.14)
+    tube('hose_pump', [(WP[0] + 0.025, WP[1] + 0.02, 0.105), (0.19, 0.47, 0.11), (0.235, 0.55, 0.11), RBR], 0.0125, M_rubber, 'body', seg=10, smooth=6)
+    tube('hose_cross', [RBR, (RBR[0] - 0.02, RBR[1] - 0.06, 0.06), (RBR[0] - 0.025, RBR[1] - 0.075, 0.0), (RBL[0] - 0.02, RBL[1] - 0.06, -0.06), RBL], 0.011, M_rubber, 'body', seg=10, smooth=6)
+    tube('hose_head', [ept(0.275, 0.035, -0.074), (0.19, 0.76, -0.088), (0.27, 0.86, -0.1), RTL], 0.0125, M_rubber, 'body', seg=10, smooth=6)
+
+    # ---- exhaust: the header leaves the front of the head, curls down round the right of the cylinder, runs back over the clutch cover and
+    # climbs past the pivot to a high silencer under the tail, where it is out of the water and the sand
+    E0 = ept(0.256, 0.09)
+    HDR = [E0, (0.228, 0.665, 0.012), (0.248, 0.585, 0.058), (0.225, 0.535, 0.104), (0.14, 0.525, 0.13), (0.03, 0.545, 0.142), (-0.09, 0.575, 0.15), (-0.21, 0.605, 0.158), (-0.30, 0.628, 0.168), (-0.355, 0.648, 0.176)]
+    tube('header', HDR, [0.0205, 0.0205, 0.0205, 0.021, 0.0215, 0.022, 0.0225, 0.0235, 0.0245, 0.0245], X_pipe, 'body', seg=18, smooth=8)
+    rod('hdr_flange', E0, (E0[0] + EP[0] * 0.012, E0[1] + EP[1] * 0.012, 0), 0.03, X_steel, 'body', seg=16)
+    C0, C1 = (-0.365, 0.653, 0.178), (-0.79, 0.878, 0.19); cdv = Vector(C1) - Vector(C0); cl = cdv.length; cdv.normalize()
+    def cpt(f): return tuple(Vector(C0) + cdv * (cl * f))
+    rod('can_joint', (-0.33, 0.636, 0.172), cpt(0.05), [0.0255, 0.027, 0.03], X_ti, 'body', seg=18)
+    sweep('can_cone', [cpt(0.02), cpt(0.1)], [0.03, 0.05], [0.032, 0.066], X_ti, 'body', e=[2.0, 3.0], ring=24)
+    sweep('can', [cpt(0.1), cpt(0.9)], 0.05, 0.066, X_can, 'body', e=3.0, ring=24)
+    sweep('can_band0', [cpt(0.105), cpt(0.13)], 0.0515, 0.0675, X_ti, 'body', e=3.0, ring=24); sweep('can_band1', [cpt(0.85), cpt(0.875)], 0.0515, 0.0675, X_ti, 'body', e=3.0, ring=24)
+    sweep('can_end', [cpt(0.9), cpt(0.955), cpt(1.0)], [0.051, 0.047, 0.036], [0.067, 0.062, 0.046], X_ti, 'body', e=[3.0, 2.8, 2.4], ring=24, caps=False)
+    spin('can_outlet', cpt(0.93), cpt(1.012), [(0.0, 0.0), (0.0, 0.021), (1.0, 0.021), (1.0, 0.0245), (0.86, 0.0245)], M_bore, 'body', seg=18)
+    spin('can_tip', cpt(0.985), cpt(1.015), [(0.0, 0.03), (1.0, 0.027), (1.0, 0.0215), (0.0, 0.0215)], X_ti, 'body', seg=18)
+    for k, (fx, sx, sy) in enumerate(((0.38, -0.36, 0.76), (0.72, -0.62, 0.925))):
+        q = cpt(fx); plate('can_bracket%d' % k, hull(circ(sx, sy, 0.013, 10) + circ(q[0], q[1], 0.014, 10)), 0.005, FRAME, 'body', off=0.11, bevel=0.0015)
+        rod('can_stud%d' % k, (q[0], q[1], 0.108), (q[0], q[1], 0.14), 0.007, X_steel, 'body', seg=8)
+
+    # ---- final drive: chain round both sprockets (a stand-in, the game draws it link by link), slider on the left arm, guide at the back
+    r1, r2 = 0.0335, 0.1264; dx, dy = SPR[0] - A[0], SPR[1] - A[1]; Dc = math.hypot(dx, dy); phi = math.atan2(dy, dx); al = math.acos((r2 - r1) / Dc); loop = []
+    for k in range(21): loop.append(pol(A, r2, phi + al + (2 * math.pi - 2 * al) * k / 20, CHZ))
+    for k in range(13): loop.append(pol(SPR, r1, phi - al + 2 * al * k / 12, CHZ))
+    loop.append(loop[0])
+    sweep('chain', loop, 0.0085, 0.0062, X_chain, 'swing', e=4.0, ring=8, caps=False)['noexport'] = 1
+    sweep('chainslider', [(-0.165, 0.545, -0.106), (-0.26, 0.53, -0.105), (-0.36, 0.505, -0.104)], 0.013, 0.007, M_dark, 'swing', e=3.0, ring=10, smooth=3)
+    plate('chainguide', [(-0.62, 0.285), (-0.55, 0.30), (-0.54, 0.255), (-0.625, 0.235)], 0.03, M_dark, 'swing', off=CHZ - 0.002, bevel=0.005)
+    plate('guidemount', [(-0.60, 0.355), (-0.565, 0.36), (-0.56, 0.29), (-0.6, 0.285)], 0.006, X_swing, 'swing', off=-0.106, bevel=0.0015)
+    res['engine'] = True
+
+# ================================================================== STAGE 2b: bars, controls, wiring and lines
+if 'controls' in STAGES:
+    PARTS = globals().get('PARTS', ROOT + 'tools/blender_parts.py'); exec(compile(open(PARTS).read(), PARTS, 'exec'), globals())
+    M_grip = mat('M_dkgrip', '3a3d44'); M_red = mat('G_dkred', 'c2141a'); M_wire = mat('M_dkwire', '1d1e21'); M_wred = mat('M_dkwirered', 'a3201b'); X_sw = mat('M_dkswitch', '2a2c31')
+    # ---- handlebar: a wide, tall rally bend on high risers (the rider stands most of the day), a damper on the top clamp under it
+    BC = fwd(sp(0.965), 0.02)
+    HB = [(0.0, 0.0, 0.0), (0.0, 0.0, 0.07), (-0.004, 0.042, 0.15), (-0.012, 0.07, 0.235), (-0.026, 0.078, 0.335), (-0.042, 0.078, 0.43)]      # one half, relative to the centre
+    def bar(z, dx=0.0, dy=0.0):
+        a = min(abs(z), HB[-1][2])
+        for k in range(len(HB) - 1):
+            if HB[k][2] <= a <= HB[k + 1][2] + 1e-9:
+                f = (a - HB[k][2]) / (HB[k + 1][2] - HB[k][2]); return (BC[0] + HB[k][0] + (HB[k + 1][0] - HB[k][0]) * f + dx, BC[1] + HB[k][1] + (HB[k + 1][1] - HB[k][1]) * f + dy, z)
+    half = [(BC[0] + q[0], BC[1] + q[1], q[2]) for q in HB]
+    tube('handlebar', [(q[0], q[1], -q[2]) for q in reversed(half[1:])] + half, [0.011, 0.011, 0.0115, 0.013, 0.0143, 0.0143, 0.0143, 0.013, 0.0115, 0.011, 0.011], X_dark, 'front', seg=12, smooth=5)
+    for s in (-1, 1):
+        rod('riser%d' % s, fwd(sp(0.899, s * 0.045), 0.012), (BC[0], BC[1] - 0.008, s * 0.045), [0.019, 0.0165, 0.017], X_dark, 'front', seg=14)
+        cyl('barclamp%d' % s, 0.025, 0.036, (BC[0], BC[1], s * 0.045), X_dark, 'front', seg=20, bevel=0.004)
+    sweep('barpad', [(BC[0] - 0.002, BC[1] + 0.017, -0.072), (BC[0] - 0.002, BC[1] + 0.017, 0.072)], 0.034, 0.03, M_dark, 'front', e=4.0, ring=16)
+    # steering damper: a rotary damper on the top clamp, behind the stem between the risers (its link to the frame sits under it, out of sight)
+    SD = fwd(sp(0.913), -0.032)
+    box('stdamper', (0.06, 0.026, 0.056), SD, X_alu, 'front', rot=(0, 0, RAKE), bevel=0.008)
+    cyl('stdamper_knob', 0.011, 0.012, (SD[0] - 0.008, SD[1] + 0.018, 0.0), mat('X_dkadj', '2456a8'), 'front', axis='y', seg=12, bevel=0.002)
+    LVP = {}
+    for s in (-1, 1):
+        tube('grip%d' % s, [bar(s * 0.318), bar(s * 0.43)], 0.0168, M_grip, 'front', seg=14)
+        tube('gripflange%d' % s, [bar(s * 0.311), bar(s * 0.318)], 0.0215, M_grip, 'front', seg=14)
+        tube('barend%d' % s, [bar(s * 0.43), (bar(s * 0.43)[0] - 0.003, bar(s * 0.43)[1], s * 0.438)], 0.0155, M_dark, 'front', seg=12)
+        # master cylinder and lever: the bought-in CAD part (tools/blender_parts.py), clamped round the bar inboard of the grip - brake on the right, clutch (hydraulic) on the left
+        LVP[s] = lever_set('ctl%d' % s, s, bar(s * 0.255), tuple(Vector(bar(s * 0.295)) - Vector(bar(s * 0.24))), (X_cast, X_alu, mat('M_dkresv', 'c9c6b4'), M_dark), 'front', yaw=0.06, roll=-0.2, resv=False)
+    for sg in (-1, 1):
+        rv = LVP[sg](0.029, -0.028, 0.03)
+        box('resv%d' % sg, (0.036, 0.024, 0.04), rv, X_cast, 'front', bevel=0.005)
+        box('resvcap%d' % sg, (0.039, 0.007, 0.043), (rv[0], rv[1] + 0.0145, rv[2]), M_dark, 'front', bevel=0.002)
+    # right: throttle housing with the starter button. Left: switch block, and the road-book remote - three big buttons the rider finds with a glove on
+    tube('throttle', [bar(0.29), bar(0.31)], 0.021, M_dark, 'front', seg=12)
+    rod('throttle_out', (bar(0.298)[0] + 0.012, bar(0.298)[1] - 0.016, 0.298), (bar(0.298)[0] + 0.042, bar(0.298)[1] - 0.03, 0.29), 0.0065, M_dark, 'front', seg=8)
+    cyl('startbtn', 0.0065, 0.008, (bar(0.3)[0] - 0.014, bar(0.3)[1] + 0.016, 0.3), M_red, 'front', axis='y', seg=10, bevel=0.002)
+    tube('switchL', [bar(-0.29), bar(-0.307)], 0.02, M_dark, 'front', seg=12)
+    RB = bar(-0.205, 0.004, 0.028)
+    box('rbremote', (0.05, 0.03, 0.05), RB, X_sw, 'front', bevel=0.006)
+    tube('rbclamp', [bar(-0.185), bar(-0.225)], 0.0165, X_sw, 'front', seg=12)
+    for k, (dx, dz) in enumerate(((-0.012, -0.012), (-0.012, 0.012), (0.012, 0.0))):
+        cyl('rbbtn%d' % k, 0.0072, 0.008, (RB[0] + dx, RB[1] + 0.017, RB[2] + dz), mat('M_dkbtn', '2d6fd1') if k < 2 else M_red, 'front', axis='y', seg=10, bevel=0.002)
+
+    # ---- lines on the bars. Brake: braided line from the right master cylinder in a bow over the clamp to a guide on the lower clamp, then down
+    # the back of the left leg to the caliper (that last piece flexes with the fork: a stand-in here). Clutch: a hydraulic line the same way on the left.
+    G0 = fwd(fp(0.62), 0.05, -0.056)
+    hose('brakeline', [LVP[1](*q) for q in LEVER_PORT] + [(BC[0] + 0.12, BC[1] - 0.03, 0.12), fwd(fp(0.84), 0.04, 0.03), fwd(fp(0.72), 0.045, -0.04), G0], 0.0046, X_chain, 'front', fit=X_alu)
+    box('brakeguide', (0.014, 0.022, 0.018), G0, M_dark, 'front', rot=(0, 0, RAKE), bevel=0.003)
+    HP = [G0, fwd(fp(0.50), 0.02, -0.06), fwd(fp(0.38), -0.042, -0.084), fwd(fp(0.2), -0.054, -0.09), pol(F, 0.165, math.radians(158), -0.074)]
+    tube('brakeleg', HP, 0.0045, X_chain, 'front', seg=8, smooth=6)['noexport'] = 1
+    d = Vector(HP[-2]) - Vector(HP[-1]); d.normalize(); rod('brakeleg_fit', tuple(Vector(HP[-1]) - d * 0.004), tuple(Vector(HP[-1]) + d * 0.018), 0.0078, X_alu, 'fork', seg=8)
+    JL, JR = fwd(sp(0.72), 0.05, -0.034), fwd(sp(0.72), 0.05, 0.036)
+    hose('clutchline_a', [LVP[-1](*q) for q in LEVER_PORT] + [(BC[0] + 0.13, BC[1] - 0.02, -0.1), fwd(fp(0.85), 0.04, -0.05), JL], 0.0044, X_chain, 'front', fit=X_alu)
+    hose('throttlecable_a', [(bar(0.298)[0] + 0.042, bar(0.298)[1] - 0.03, 0.29), (BC[0] + 0.12, BC[1] - 0.05, 0.15), fwd(fp(0.83), 0.04, 0.06), JR], 0.0036, M_line, 'front')
+    # the switch looms from both bar ends, bundled in the middle and down past the head into the frame
+    JW = fwd(sp(0.74), 0.06, 0.0)
+    tube('barloomR', [(bar(0.29)[0] + 0.01, bar(0.29)[1] - 0.02, 0.28), (BC[0] + 0.07, BC[1] - 0.05, 0.12), (BC[0] + 0.08, BC[1] - 0.07, 0.03), JW], 0.0042, M_wire, 'front', seg=6, smooth=5)
+    tube('barloomL', [(RB[0] + 0.02, RB[1] - 0.02, RB[2] + 0.02), (BC[0] + 0.07, BC[1] - 0.05, -0.12), (BC[0] + 0.08, BC[1] - 0.07, -0.03), JW], 0.0048, M_wire, 'front', seg=6, smooth=5)
+    if 'engine' in STAGES:
+        # ---- lines round the engine: clutch line down the left of the frame to the slave cylinder on the case; throttle cables to the throttle body
+        SL = (-0.06, 0.53, -0.098)
+        cyl('clutchslave', 0.017, 0.022, SL, X_cast, 'body', seg=14, bevel=0.003)
+        hose('clutchline_b', [(0.405, 0.905, -0.04), (0.31, 0.94, -0.08), (0.16, 0.885, -0.098), (0.02, 0.80, -0.104), (-0.05, 0.68, -0.1), (SL[0] + 0.004, SL[1] + 0.04, -0.1), (SL[0], SL[1] + 0.012, -0.1)], 0.0044, X_chain, 'body', fit=X_alu)
+        tb = (TB0[0] - 0.005, TB0[1] + 0.03, 0.034)
+        hose('throttlecable_b', [(0.40, 0.915, 0.035), (0.30, 0.88, 0.06), (0.15, 0.84, 0.05), (tb[0] + 0.02, tb[1] + 0.04, 0.045), tb], 0.0036, M_line, 'body')
+        cyl('throttlepulley', 0.017, 0.012, tb, X_dark, 'body', seg=14, bevel=0.002)
+        # ---- wiring: the main loom runs along the left spar from the head (where the tower's instruments will plug in) back to the ECU and the
+        # battery under the seat; branches to the generator, the ignition coil on the plug, the injector, the starter. Starter cable in red.
+        BAT, ECU = (-0.33, 0.775, 0.0), (-0.28, 0.865, -0.03)
+        box('battery', (0.075, 0.095, 0.13), BAT, M_dark, 'body', bevel=0.006)
+        box('battery_top', (0.077, 0.012, 0.132), (BAT[0], BAT[1] + 0.05, 0.0), X_sw, 'body', bevel=0.003)
+        box('ecu', (0.1, 0.022, 0.07), ECU, X_alu, 'body', bevel=0.004)
+        for sg in (-1, 1): plate('batstrap%d' % sg, [(BAT[0] - 0.04, BAT[1] + 0.06), (BAT[0] + 0.04, BAT[1] + 0.06), (BAT[0] + 0.045, BAT[1] - 0.05), (BAT[0] - 0.045, BAT[1] - 0.05)], 0.003, M_rubber, 'body', off=sg * 0.067, bevel=0.001)
+        LOOM = [JW, (0.36, 0.96, -0.03), (0.25, 0.975, -0.07), (0.10, 0.905, -0.094), (-0.04, 0.84, -0.098), (-0.16, 0.835, -0.085), (ECU[0] + 0.05, ECU[1], -0.03)]
+        tube('loom', LOOM, 0.0068, M_wire, 'body', seg=8, smooth=5)
+        for k, q in enumerate(LOOM[2:5]): cyl('loomtie%d' % k, 0.0092, 0.005, q, X_steel, 'body', axis='x', seg=8, bevel=0)
+        tube('loom_gen', [(-0.04, 0.84, -0.098), (-0.02, 0.70, -0.096), (0.0, 0.6, -0.1), (0.03, 0.53, -0.11)], 0.005, M_wire, 'body', seg=8, smooth=5)
+        rod('plugcoil', ept(0.335), ept(0.385), [0.014, 0.013, 0.016, 0.018], M_dark, 'body', seg=12)
+        box('plugcoil_head', (0.036, 0.022, 0.03), ept(0.395), M_plug, 'body', rot=(0, 0, -TILT), bevel=0.004)
+        tube('loom_coil', [ept(0.395, 0.0, -0.015), ept(0.41, -0.03, -0.05), (0.06, 0.875, -0.09)], 0.0035, M_wire, 'body', seg=6, smooth=4)
+        tube('loom_inj', [(0.03, 0.80, -0.012), (0.03, 0.83, -0.05), (0.03, 0.87, -0.09)], 0.003, M_wire, 'body', seg=6, smooth=4)
+        tube('startcable', [(BAT[0] + 0.02, BAT[1] + 0.055, 0.04), (BAT[0] + 0.06, BAT[1] + 0.03, 0.06), (-0.17, 0.66, 0.035), (-0.10, 0.62, 0.0), (-0.057, 0.605, 0.0)], 0.0055, M_wred, 'body', seg=8, smooth=5)
+        tube('earthcable', [(BAT[0] - 0.02, BAT[1] + 0.055, -0.04), (BAT[0] + 0.02, BAT[1] + 0.02, -0.075), (-0.2, 0.68, -0.09), (-0.175, 0.62, -0.092)], 0.005, M_wire, 'body', seg=8, smooth=5)
+        # fuel: from the front tank's pump (the tank comes with the bodywork) down to the injector; breather from the cam cover down behind the engine
+        hose('fuelline', [(0.12, 0.88, 0.05), (0.09, 0.86, 0.045), (0.045, 0.83, 0.03), (0.035, 0.805, 0.015)], 0.0052, M_line, 'body', fit=X_alu)
+        tube('breather', [ept(0.33, -0.045, 0.035), ept(0.35, -0.085, 0.05), ept(0.26, -0.13, 0.075), ept(0.08, -0.135, 0.08), ept(-0.08, -0.11, 0.07)], 0.006, M_rubber, 'body', seg=8, smooth=6)
+        # radiator overflow: from the filler neck in to the down tube and down its back to below the engine
+        tube('overflow', [(RC[0] - 0.012, RC[1] - 0.004, RC[2] - 0.01), (RC[0] - 0.03, RC[1] - 0.03, 0.05), (0.33, 0.80, 0.028), (0.268, 0.68, 0.026), (0.245, 0.55, 0.03), (0.236, 0.42, 0.034), (0.228, 0.35, 0.034)], 0.0042, M_rubber, 'body', seg=6, smooth=5)
+
+    # ---- footrests: wide toothed pegs on the brackets; brake pedal with its master cylinder on the right, gear lever on the left
+    PEG = (-0.158, 0.372)
+    for s in (-1, 1):
+        box('peg%d' % s, (0.058, 0.014, 0.082), (PEG[0], PEG[1], s * 0.166), X_steel, 'body', bevel=0.003)
+        many('pegteeth%d' % s, X_steel, 'body', lambda bm: [bm_tube(bm, (PEG[0] + dx, PEG[1] + 0.006, s * 0.128), (PEG[0] + dx, PEG[1] + 0.006, s * 0.205), 0.0038, 5) for dx in (-0.024, -0.008, 0.008, 0.024)], 40)
+        cyl('pegpin%d' % s, 0.006, 0.03, (PEG[0], PEG[1] - 0.002, s * 0.118), X_steel, 'body', seg=8, bevel=0)
+        cyl('pegspring%d' % s, 0.007, 0.022, (PEG[0] + 0.012, PEG[1] + 0.004, s * 0.118), M_spring, 'body', seg=8, bevel=0)
+    sweep('brakepedal', [(PEG[0] + 0.012, PEG[1] - 0.026, 0.128), (-0.10, 0.352, 0.136), (-0.05, 0.37, 0.15), (-0.03, 0.378, 0.158)], 0.0045, [0.011, 0.009, 0.008, 0.008], X_alu, 'body', e=3.0, ring=8, smooth=4)
+    box('braketoe', (0.03, 0.012, 0.04), (-0.026, 0.381, 0.176), X_steel, 'body', bevel=0.003)
+    if 'engine' in STAGES:
+        rod('rmaster', (-0.112, 0.395, 0.13), (-0.118, 0.468, 0.13), [0.0115, 0.011, 0.0095], X_cast, 'body', seg=12)
+        rod('rmaster_rod', (-0.11, 0.352, 0.134), (-0.112, 0.395, 0.13), 0.004, X_steel, 'body', seg=6)
+        cyl('rresv', 0.014, 0.03, (-0.1195, 0.486, 0.13), mat('M_dkresv', 'c9c6b4'), 'body', axis='y', seg=14, bevel=0.003); cyl('rresv_cap', 0.0155, 0.008, (-0.1195, 0.505, 0.13), M_dark, 'body', axis='y', seg=14, bevel=0.002)
+        # rear brake line: from the master cylinder back past the pivot (where it can ride with the arm) along the outside of the right arm, down to the caliper
+        rcal = pol(A, 0.104, math.radians(276), 0.07)
+        hose('rbrakeline', [(-0.12, 0.43, 0.143), (-0.17, 0.455, 0.15), (-0.27, 0.488, 0.142), (-0.42, 0.452, 0.137), (-0.60, 0.405, 0.13), (-0.70, 0.37, 0.124), (-0.725, 0.31, 0.112), (rcal[0] + 0.012, rcal[1] + 0.03, 0.09), (rcal[0] + 0.006, rcal[1] + 0.02, 0.082)], 0.0042, X_chain, 'swing', fit=X_alu)
+        for k, q in enumerate(((-0.42, 0.452, 0.137), (-0.60, 0.405, 0.13))): box('rbrakeclip%d' % k, (0.014, 0.012, 0.012), q, M_dark, 'swing', bevel=0.003)
+    sweep('gearlever', [(0.04, 0.36, -0.108), (-0.01, 0.362, -0.124), (-0.075, 0.368, -0.136)], 0.0045, [0.011, 0.008, 0.007], X_alu, 'body', e=3.0, ring=8, smooth=4)
+    cyl('gearshaft', 0.011, 0.016, (0.04, 0.36, -0.104), X_steel, 'body', seg=10, bevel=0.002)
+    rod('geartip', (-0.075, 0.368, -0.134), (-0.075, 0.368, -0.176), 0.0085, M_grip, 'body', seg=10)
+    res['controls'] = True
+
+# ------------------------------------------------------------------ the lift (see LIFT): frame side up the steering axis, the swingarm bent to meet it
+if LIFT:
+    DL = Vector((D[0], 0.0, D[1]))                                      # D in Blender space
+    AL = Vector((A[0] - PIV[0], A[1] - PIV[1])); ALn = AL.length
+    def swing_k(x, y):
+        """share of the lift a point on the swingarm takes: all of it round the pivot, none round the axle, in between along the arm"""
+        d = ((x - PIV[0]) * AL.x + (y - PIV[1]) * AL.y) / ALn
+        return 1.0 - min(1.0, max(0.0, (d - 0.05) / (ALn - 0.11)))
+    def bend(o, a, ka, b, kb):
+        """a part that joins two things which moved by different shares: each point takes its share by where it lies between a and b"""
+        ab = Vector((b[0] - a[0], b[1] - a[1])); L2 = ab.length_squared
+        for v in o.data.vertices:
+            t = min(1.0, max(0.0, ((v.co.x - a[0]) * ab.x + (v.co.z - a[1]) * ab.y) / L2)); v.co += DL * (ka + (kb - ka) * t)
+    for o in [o for o in scene.objects if o.get('asm')]:
+        nm = o.name[len(OBJPRE):]; asm = o['asm']
+        if asm in ('wheelF', 'wheelR', 'fork') and nm != 'brakeleg': continue
+        if nm.startswith('dogbone'): bend(o, RK2, 1.0, RK0, swing_k(*RK0))
+        elif nm == 'brakeleg': bend(o, fwd(fp(0.62), 0.05), 1.0, pol(F, 0.165, math.radians(158)), 0.0)
+        elif asm == 'swing':
+            for v in o.data.vertices: v.co += DL * swing_k(v.co.x, v.co.z)
+        else: o.data.transform(Matrix.Translation(DL))
+        o.data.update()
+    res['lift'] = {'pivot': [round(c, 4) for c in up(PIV)], 'S0': [round(c, 4) for c in up(S0)], 'ground_frame': round(0.289 + D[1], 3)}
 
 # ------------------------------------------------------------------ preview renders (workbench, quick)
 if SHOTS:
