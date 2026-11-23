@@ -87,7 +87,7 @@
     friends: 'MULTIPLAYER', friendsNote: 'Eine private Lobby für bis zu 4 Fahrer. Schick den Link an deine Freunde, ihr startet gemeinsam und fahrt gleichzeitig. Zusammenstöße gibt es keine. Die Zeiten zählen nur unter euch, die Bestenliste ist fürs Zeitfahren.',
     joinL: 'LOBBY BEITRETEN', joinNote: 'Mit dem Code, den dir ein Freund geschickt hat.', codeAsk: 'Code der Lobby', codeWhy: 'Fünf Zeichen, zum Beispiel KXQ7R. Mit dem Link deines Freundes geht es auch direkt.',
     codeHint: 'Enter: OK · Esc: abbrechen', codeErr: 'Das ist kein gültiger Code.', lobby: 'LOBBY', lbReady: 'BEREIT', lbUnready: 'DOCH NICHT BEREIT', lbStart: 'START', lbCopy: 'LINK KOPIEREN', lbCopied: 'Link kopiert.',
-    lbLeave: 'VERLASSEN', lbTrack: 'STRECKE', lbHost: 'GASTGEBER', lbWait: 'wartet', lbIsReady: 'bereit', lbInRace: 'im Rennen', lbWatch: 'ZUSCHAUEN', lbUnwatch: 'DOCH MITFAHREN', lbWatches: 'schaut zu', lbWatchNote: 'Dieses Rennen nicht mitfahren, sondern zusehen.', lbNoRiders: 'Niemand fährt mit: mindestens einer muss bereit sein.', lbJoining: 'Verbinde …', lbFail: 'Keine Verbindung zur Lobby. Später noch mal versuchen.',
+    lbLeave: 'VERLASSEN', lbTrack: 'STRECKE', lbHost: 'GASTGEBER', lbWait: 'wartet', lbIsReady: 'bereit', lbInRace: 'im Rennen', watching: 'ZUSCHAUEN', lbWatch: 'ZUSCHAUEN', lbUnwatch: 'DOCH MITFAHREN', lbWatches: 'schaut zu', lbWatchNote: 'Dieses Rennen nicht mitfahren, sondern zusehen.', lbNoRiders: 'Niemand fährt mit: mindestens einer muss bereit sein.', lbJoining: 'Verbinde …', lbFail: 'Keine Verbindung zur Lobby. Später noch mal versuchen.',
     lbFull: 'Die Lobby ist voll (4 Fahrer).', lbAlone: 'Schick den Link an deine Freunde. Du kannst auch allein starten.', lbNotReady: 'Noch nicht alle bereit.', lbAllReady: 'Alle bereit. Der Gastgeber startet.',
     lbHostStart: 'Alle bereit. Du startest mit START.', lbHostWait: 'Du bist Gastgeber. Sobald alle bereit sind, startest du.', lbRacing: 'Gerade läuft ein Rennen. Danach geht es zusammen weiter.', lbReadyNote: 'Zeig, dass du startklar bist.',
     lbStartNote: 'Startet das Rennen für alle in der Lobby. Die Ampel geht bei allen gleichzeitig aus.', lbLeaveNote: 'Zurück zur Strecke.', lbKeys: [['← →', 'WÄHLEN'], ['Enter', 'OK'], ['Esc', 'VERLASSEN']],
@@ -112,7 +112,7 @@
     friends: 'MULTIPLAYER', friendsNote: 'A private lobby for up to 4 riders. Send the link to your friends; you start together and ride at the same time. Nobody collides. The times count among you; the leaderboard is the time trial’s.',
     joinL: 'JOIN A LOBBY', joinNote: 'With the code a friend sent you.', codeAsk: 'Lobby code', codeWhy: 'Five characters, like KXQ7R. Your friend’s link takes you straight in as well.',
     codeHint: 'Enter: OK · Esc: cancel', codeErr: 'That is not a valid code.', lobby: 'LOBBY', lbReady: 'READY', lbUnready: 'NOT READY', lbStart: 'START', lbCopy: 'COPY LINK', lbCopied: 'Link copied.',
-    lbLeave: 'LEAVE', lbTrack: 'TRACK', lbHost: 'HOST', lbWait: 'waiting', lbIsReady: 'ready', lbInRace: 'racing', lbWatch: 'WATCH', lbUnwatch: 'RACE INSTEAD', lbWatches: 'watching', lbWatchNote: 'Sit this race out and watch it.', lbNoRiders: 'Nobody is racing: at least one rider must be ready.', lbJoining: 'Connecting …', lbFail: 'No connection to the lobby. Try again later.',
+    lbLeave: 'LEAVE', lbTrack: 'TRACK', lbHost: 'HOST', lbWait: 'waiting', lbIsReady: 'ready', lbInRace: 'racing', watching: 'WATCHING', lbWatch: 'WATCH', lbUnwatch: 'RACE INSTEAD', lbWatches: 'watching', lbWatchNote: 'Sit this race out and watch it.', lbNoRiders: 'Nobody is racing: at least one rider must be ready.', lbJoining: 'Connecting …', lbFail: 'No connection to the lobby. Try again later.',
     lbFull: 'The lobby is full (4 riders).', lbAlone: 'Send the link to your friends. You can also start alone.', lbNotReady: 'Not everyone is ready yet.', lbAllReady: 'Everyone is ready. The host starts.',
     lbHostStart: 'Everyone is ready. Press START.', lbHostWait: 'You are the host. Once everyone is ready, you start.', lbRacing: 'A race is on. You go on together after it.', lbReadyNote: 'Show that you are set to go.',
     lbStartNote: 'Starts the race for everyone in the lobby. The lights go out for all at the same moment.', lbLeaveNote: 'Back to the track.', lbKeys: [['← →', 'SELECT'], ['Enter', 'OK'], ['Esc', 'LEAVE']],
@@ -180,6 +180,7 @@
     if (G.state === 'replay' && (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'Enter')) { endReplay(); return; }
     if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
     if (e.code === 'KeyC' && G.state !== 'menu') cycleCam();
+    if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && canSwitch()) watchStep(e.code === 'ArrowLeft' ? -1 : 1);
     if (e.code === 'KeyF') { $('fps').classList.toggle('hidden'); }
     if (e.code === 'KeyM') { sound.setMuted(!sound.muted); toast(sound.muted ? '🔇' : '🔊'); }
     if (e.code === 'KeyR') playerRespawn();
@@ -214,7 +215,7 @@
       if (Math.abs(gs) > 0.02 || gt > 0.02 || gb > 0.02) { analog = true; st = clamp(Math.sign(gs) * Math.pow(Math.abs(gs), 1.5), -1, 1); th = Math.max(th, gt); br = Math.max(br, gb); sound.init(); }
       rb = Math.max(rb, b(4), b(5) * 0); const rx = dz(p.axes[2] || 0), ry = dz(p.axes[3] || 0); padBody = true; if (Math.abs(rx) > 0.02) bx = rx; if (Math.abs(ry) > 0.02) by = -ry;
       G.padBack = pr(2);      // X held: look over the shoulder
-      const edge = (i) => pr(i) && !padPrev[i]; if (edge(9)) padStart(); if (edge(3)) cycleCam(); if (edge(1)) playerRespawn();
+      const edge = (i) => pr(i) && !padPrev[i]; if (edge(9)) padStart(); if (edge(3)) cycleCam(); if (edge(1)) playerRespawn(); if (canSwitch() && (edge(4) || edge(5))) watchStep(edge(4) ? -1 : 1);
       padPrev = {}; for (let i = 0; i < p.buttons.length; i++) padPrev[i] = pr(i); break;
     }
     inp.steer = st; inp.throttle = th; inp.brake = br; inp.rearBrake = rb; inp.wheelie = wh; inp.analog = analog; inp.steerAnalog = analog; inp.leanAssist = !analog && S.kbAssist === 'on'; inp.autoHang = !padBody; inp.bodyX = bx; inp.bodyY = by; return inp;
@@ -250,7 +251,7 @@
     const slotP = G.net ? G.net.slot || 0 : race ? Math.min(n - 1, Math.floor(n * 0.6)) : 0;
     const riders = AX.RIDERS.slice(1); for (let i = riders.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const q = riders[i]; riders[i] = riders[j]; riders[j] = q; }
     const me = Object.assign({}, AX.RIDERS[0], { name: T.you });
-    const p = addBike(spec, me, { assist: AX.makeAssist(S.assist, elecOf()), isPlayer: true }); G.player = p; p.placeOnGrid(slotP); p.flying = !race && !G.track.open && !G.net; G.ai.push(null);
+    const p = addBike(spec, me, { assist: AX.makeAssist(S.assist, elecOf()), isPlayer: true }); G.player = p; p.placeOnGrid(slotP); if (G.spectate) p.ghostT = 1e9; G.watch = null; p.flying = !race && !G.track.open && !G.net; G.ai.push(null);
     let slot = 0;
     // your own runs (js/profiles.js, tools/phys/profiles.js): each opponent rides the line and the pace of one of them
     const styles = (AX.PROFILES && AX.PROFILES[S.track] && AX.PROFILES[S.track][S.bike]) || [];
@@ -399,6 +400,7 @@
     for (const b of G.bikes) { b._px = b.x; b._pz = b.z; b._py = b.y; b._pyaw = b.yaw; b._plean = b.lean; b._ppitch = b.pitch; }
     for (let i = 0; i < G.bikes.length; i++) {
       const b = G.bikes[i]; const ai = G.ai[i];
+      if (b === p && G.spectate) continue;      // a spectator's bike stays parked: no step, no tape, no marks
       if (b === p && G.replay) { G.replay.step(); if (G.replay.done && !G.replayEnd) G.replayEnd = G.time + 1.6; }
       else {
         const input = ai ? ai.update(H, G.bikes, G.raceTime) : AX.quantInput(inp, QI);
@@ -509,6 +511,32 @@
   function cycleCam() { const o = ['chase', 'pov', 'chest', 'tv']; S.cam = o[(o.indexOf(S.cam) + 1) % o.length]; save(); toast(T['cam_' + S.cam]); }
   /* helmet camera: sits in the rider's head, rolls with the bike but less (riders keep their eyes level) */
   const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _hp = new THREE.Vector3();
+  /* the viewer: who the camera, the HUD, the sound and the map follow. G.watch null: yourself (as always); else the id of a rider
+     online, drawn from the states he sends (G.remote). Spectators look at the others only; after your finish, and in the replay,
+     you can look at anyone (← →, the pad's shoulder buttons) */
+  G.watch = null;
+  function viewed() { const r = G.watch && G.remote && G.remote[G.watch]; return r ? r.b : (G.rs[0] || G.player); }
+  function viewedVis() { const r = G.watch && G.remote && G.remote[G.watch]; return r ? r.vis : G.vis[0]; }
+  function watchable() {
+    const out = G.spectate ? [] : [null];
+    if (G.net) for (const row of netOrder()) { const r = G.remote && G.remote[row.id]; if (!row.me && !row.gone && r && r.buf.length && r.vis.root.visible) out.push(row.id); }
+    return out;
+  }
+  function watchStep(d) {
+    const l = watchable(); if (!l.length) { G.watch = null; return; }
+    const i = l.indexOf(G.watch), n = l[((i < 0 ? 0 : i + d) % l.length + l.length) % l.length];
+    if (n === G.watch) return;
+    G.watch = n; G.camInit = false; G.povReset = true;      // (to the next rider at once - not swung across the track)
+  }
+  // may the keys switch riders now: never while you ride yourself
+  const canSwitch = () => !!G.net && (G.spectate || G.state === 'finished' || G.state === 'replay');
+  // every frame: a spectator always looks at someone; a rider who is no longer there (left, data gone) is let go
+  function watchKeep() {
+    if (G.watch && (!G.remote || !G.remote[G.watch] || !watchable().includes(G.watch))) { G.watch = null; G.camInit = false; G.povReset = true; }
+    if (G.spectate && !G.watch) { const l = watchable(); if (l.length) { G.watch = l[0]; G.camInit = false; G.povReset = true; } }
+    const tag = $('watchTag'), r = G.watch && G.remote && G.remote[G.watch], txt = r ? T.watching + ' · ' + (r.name || '') : '';
+    if (tag && tag.textContent !== txt) { tag.textContent = txt; tag.classList.toggle('hidden', !txt); }
+  }
   /* wind on the camera: at speed the view sways the least bit - a slow roll and nod (about 1 - 2.6 Hz, sums of sines, never random),
      a tenth of a degree or so at the most. Only the camera turns: the bike and the rider do not move. More sitting up, less tucked in */
   const _wq = new THREE.Quaternion(), _we = new THREE.Euler();
@@ -523,8 +551,11 @@
     _we.set(nod, 0, roll, 'XYZ'); _wq.setFromEuler(_we); camera.quaternion.multiply(_wq);
   }
   let povOn = false;
+  let povVis = null;      // the model whose head and torso are hidden for the cockpit cams
   function setPov(on) {
-    const v = G.vis[0]; if (!v) return; const rig = v.rider;
+    const v = viewedVis(); if (!v) return; const rig = v.rider;
+    if (povVis && povVis !== v) { const r0 = povVis.rider; r0.pov = false; r0.torso.visible = true; r0.helmet.visible = true; if (povVis.dash) povVis.dash.visible = false; povOn = null; }      // switched riders: the last one whole again
+    povVis = v;
     if (on === povOn && rig.pov === on) return; povOn = on;      // also checked against the rider itself: after a restart the bike is a new one and still shows everything
     if (on) G.povReset = true; rig.pov = on; rig.torso.visible = !on; rig.helmet.visible = !on; AX.RiderBatch.setTwoSided(on === 'pov' && !!((rig.fit && rig.fit.pov) || v.povMove));   // on: false, 'pov' (cockpit) or 'chest'
     if (on && !v.dash && v.spec.style.dash !== false) makeDash(v); if (v.dash) v.dash.visible = !!on;
@@ -572,7 +603,7 @@
   /* chest cam: an action camera strapped to the rider's chest. It goes wherever the upper body goes - hanging off, tucking in, sitting up -
      so the bike moves about underneath it, and the arms, the knees and the road sliding past them are all in shot. */
   function chestCamera(p, dt) {
-    const v = G.vis[0], rig = v.rider; v.root.updateMatrixWorld(true);
+    const v = viewedVis(), rig = v.rider; v.root.updateMatrixWorld(true);
     if (G.povReset) { G.povYaw = p.yaw; G.povRoll = p.lean * 0.18; G.povPitch = 0; G.povSlope = Math.atan(p.slope || 0); G.povLook = 0; G.povReset = false; }
     const yT = p.yaw - (p.slipAngle || 0) * 0.35;
     if (Math.abs(AX.wrapAngle(yT - G.povYaw)) > 1.2) G.povYaw = yT;
@@ -592,7 +623,7 @@
     G.camLook.set(p.x, p.y || 0, p.z); G.camPos.copy(camera.position); post.tilt = 0;
   }
   function povCamera(p, dt) {
-    const v = G.vis[0], rig = v.rider; v.root.updateMatrixWorld(true);
+    const v = viewedVis(), rig = v.rider; v.root.updateMatrixWorld(true);
     // arcade cockpit cam: the eye is a fixed point over the bike's centre line, not the rider's head - hanging off,
     // tucking, head shake and slides don't move it, so the bike stays near the bottom centre of the screen. The horizon
     // tilts a bit over half as far as the bike; heading, pitch and roll are all eased so nothing snaps.
@@ -638,7 +669,7 @@
   }
   function updateRadar(dt) {
     const cv = $('radar'); if (!cv) return; const p = G.player;
-    const on = p && !p.crashed && (G.state === 'race' || G.state === 'finished') && S.cam !== 'tv';
+    const on = p && !p.crashed && !G.watch && !G.spectate && (G.state === 'race' || G.state === 'finished') && S.cam !== 'tv';
     const list = on ? nearRiders(p) : [];
     const fx = p ? Math.cos(p.yaw) : 1, fz = p ? Math.sin(p.yaw) : 0;
     // only worth showing for someone you cannot see well: beside or behind (not far ahead in plain view)
@@ -659,7 +690,7 @@
     bike(cx, cy, 0, 'rgba(243,239,230,0.95)');
   }
   function updateCamera(dt) {
-    if (!G.player) return; const p = G.rs[0] || G.player;
+    if (!G.player) return; watchKeep(); const p = viewed();
     const sf = clamp(p.speed / 68, 0, 1), fx = Math.cos(p.yaw), fz = Math.sin(p.yaw);
     const mode = G.state === 'menu' ? 'menu' : S.cam; let fov = 27; const py = p.y || 0, t = G.track;
     // Q (pad X) held: a look back over the shoulder - from just ahead of the bike, back down the road, in any of the riding cameras
@@ -748,13 +779,14 @@
   function updateTyreGauge(p, dt) {
     const g = tyreShown(p, dt), h = (g * 50).toFixed(1) + '%', cls = g >= 1 ? 'over' : g > 0.75 ? 'warn' : '';
     if (h !== G.tyreH) { G.tyreH = h; hud.tyreCF.style.setProperty('--h', h); }
-    if (cls !== G.tyreCls) { G.tyreCls = cls; hud.tyreC.className = 'tyre-c on' + (cls ? ' ' + cls : ''); }      // bottom centre in every camera (the cockpit ones have it on the dash as well)
+    const k = cls + (G.watch ? '|w' : ''); if (k !== G.tyreCls) { G.tyreCls = k; hud.tyreC.className = 'tyre-c' + (G.watch ? '' : ' on') + (cls ? ' ' + cls : ''); }      // (looking at someone else: his tyres are not on the wire)      // bottom centre in every camera (the cockpit ones have it on the dash as well)
   }
   function updateHUD(dt) {
     const p = G.player; if (!p) return; const race = S.mode === 'race';
     { const sb = $('steerBar').firstChild; const s = clamp(p.steer || 0, -1, 1); if (Math.abs(s - (G.sbS || 0)) > 0.004) { G.sbS = s; sb.style.transform = 'translateX(' + (s * 104).toFixed(1) + 'px)'; } }
-    hud.speed.textContent = Math.round(p.speed * 3.6); hud.gear.textContent = p.crashed ? '–' : p.gear + 1;
-    const rn = clamp(p.rpm / p.spec.redline, 0, 1); hud.rev.style.width = (rn * 100).toFixed(1) + '%'; hud.rev.classList.toggle('lim', rn > 0.955);
+    const vw = viewed();      // speed, gear and revs: of the rider looked at
+    hud.speed.textContent = Math.round((vw.speed || 0) * 3.6); hud.gear.textContent = vw.crashed ? '–' : (vw.gear | 0) + 1;
+    const rn = clamp((vw.rpm || 0) / vw.spec.redline, 0, 1); hud.rev.style.width = (rn * 100).toFixed(1) + '%'; hud.rev.classList.toggle('lim', rn > 0.955);
     hud.body.style.transform = 'translate(' + (p.hang * 14).toFixed(1) + 'px,' + (-p.fb * 14).toFixed(1) + 'px)'; hud.bodyBox.classList.toggle('good', p.hangIn > 0.4); hud.thr.style.setProperty('--v', (p.throttle * 100).toFixed(0) + '%'); hud.brk.style.setProperty('--v', (p.brake * 100).toFixed(0) + '%');
     const started = p.lap >= 0 && G.state !== 'countdown';
     hud.time.textContent = AX.formatTime(started ? (race ? p.lapTime : p.lapTime) : 0);
@@ -812,7 +844,9 @@
     // riders online (G.remote, not in G.bikes) where drawRemotes has put them, then the AI riders; each in the colour it was given
     for (const id in (G.remote || {})) { const r = G.remote[id]; if (r.buf.length && r.vis.root.visible) dot(r.b, 3.8, colOf(r.b)); }
     for (let i = G.bikes.length - 1; i >= 1; i--) dot(G.bikes[i], 3.8, colOf(G.bikes[i]));
-    if (G.bikes[0]) dot(G.bikes[0], 5.5, colOf(G.bikes[0]));      // you, on top
+    if (G.bikes[0] && !G.spectate) dot(G.bikes[0], G.watch ? 3.8 : 5.5, colOf(G.bikes[0]));      // you, on top (a spectator has no ride of his own)
+    const wr = G.watch && G.remote && G.remote[G.watch];
+    if (wr) { dot(wr.b, 5.5, colOf(wr.b)); const x = wr.b.x * mapT.sc + mapT.ox, y = wr.b.z * mapT.sc + mapT.oz; c.beginPath(); c.arc(x, y, 7.5, 0, 7); c.lineWidth = 1.5; c.strokeStyle = 'rgba(243,239,230,0.95)'; c.stroke(); }      // the one you look at
   }
 
 
@@ -1229,7 +1263,8 @@
       } else if (!c && !a.crashed) {      // nothing newer yet: carry on along the heading for a moment
         const e = Math.min(0.35, Math.max(0, (tNow - a.ts) / 1000)); b.x = a.x + Math.cos(a.yaw) * a.speed * e; b.z = a.z + Math.sin(a.yaw) * a.speed * e;
       }
-      const near = G.state === 'countdown' && p && Math.hypot(b.x - p.x, b.z - p.z) < 1.6;      // (a browser from before the grid slots puts everyone on pole)
+      b.vx = Math.cos(b.yaw) * (b.speed || 0); b.vz = Math.sin(b.yaw) * (b.speed || 0);      // (no velocity on the wire: the viewer's camera wants one)
+      const near = G.state === 'countdown' && p && !G.spectate && Math.hypot(b.x - p.x, b.z - p.z) < 1.6;      // (a browser from before the grid slots puts everyone on pole)
       r.vis.root.visible = !near; r.vis.rider.group.visible = !near;
       if (!near) AX.Models.syncBike(r.vis, b, dt, G.time);
       remoteMarks(r, near);
@@ -1810,6 +1845,7 @@
         r.lean = lerp(b._plean, b.lean, a); r.pitch = lerp(b._ppitch, b.pitch, a); r.y = lerp(b._py || 0, b.y || 0, a);
       }
       AX.Models.syncBike(G.vis[i], r, running ? dt : 0, G.time);      // paused: the wheels stand still too
+      if (i === 0 && G.spectate) { G.vis[0].root.visible = false; G.vis[0].rider.group.visible = false; }      // (a spectator's parked bike is not seen)
       // knee sliders and elbows that touch the asphalt draw a hair-thin line
       const rig = G.vis[i].rider, near = b === p || distToPlayer(b) < 70;
       for (let s = 0; s < 2; s++) {
@@ -1841,7 +1877,7 @@
     }
     G.skid.flush(); updateCamera(dt);
     // speed lines: from about 70 km/h, fully there from about 160; not in the TV camera, looking back, or lying on the road
-    if (G.speedLines) { const on = p && !p.crashed && !G.camBack && S.cam !== 'tv' && (G.state === 'race' || G.state === 'finished' || G.state === 'countdown' || G.state === 'replay' || G.state === 'paused');
+    if (G.speedLines) { const p = viewed(), on = p && !p.crashed && !G.camBack && S.cam !== 'tv' && (G.state === 'race' || G.state === 'finished' || G.state === 'countdown' || G.state === 'replay' || G.state === 'paused');
       G.speedLines.update(G.state === 'paused' ? 0 : dt, on ? smoothstep(20, 45, p.speed) : 0, p ? p.speed : 0, camera, renderer.domElement.height); } G.world.update(G.camLook, G.time); if (G.world.styled) AX.PassStyle.update(G.world, camera.position);
     if (G.state !== 'menu') { updateHUD(dt); updateRadar(dt); }
     updateAudio(dt);
@@ -1881,14 +1917,17 @@
   const QI = {};      // the player's inputs, to a thousandth (AX.quantInput): exactly what the tape keeps
   const GH = { x: 0, z: 0, yaw: 0, lean: 0, pitch: 0, speed: 40, aLong: 0, spin: 0, slipAngle: 0, steer: 0, brake: 0, surf: 0, crashed: false, rd: {} };
   const others = [];
+  const NOFX = { squeal: 0, rearSkid: 0, frontSkid: 0, kerb: 0, scrape: 0 }, LST = {};
+  // a rider online, as the sound wants a bike: his velocity from heading and speed, no tyre sounds (they are not on the wire)
+  function listenerOf(b) { return Object.assign(LST, b, { vx: Math.cos(b.yaw) * (b.speed || 0), vz: Math.sin(b.yaw) * (b.speed || 0), fx: NOFX, limiter: false, shiftT: 0, tcCut: 0, idx: Math.round(b.idx) || 0, fb: 0 }); }
   function updateAudio(dt) {
-    const p = G.player; if (!p || !sound.ready) return;
+    if (!G.player || !sound.ready) return; const W = G.watch && G.remote && G.remote[G.watch], p = W ? listenerOf(W.b) : G.player;      // (looking at a rider online: his engine and his wind are yours)
     if (G.state === 'menu' || G.state === 'paused') { sound.update(dt, { player: { rpm: p.spec.idle, thr: 0, spec: p.spec, vol: G.state === 'menu' ? 0.35 : 0 }, others: [], speed: 0 }); return; }
     others.length = 0; const rx = camera.matrixWorld.elements[0], rz = camera.matrixWorld.elements[2];
-    for (let i = 1; i < G.bikes.length; i++) { const b = G.bikes[i], dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz); if (d < 90) others.push({ rpm: b.rpm, thr: b.crashed ? 0 : b.throttle, cut: b.limiter || b.shiftT > 0, spec: b.spec, dist: d, pan: clamp((dx * rx + dz * rz) / 30, -0.85, 0.85), doppler: 1 + clamp(((p.vx - b.vx) * dx + (p.vz - b.vz) * dz) / (d + 0.5) / 343, -0.12, 0.12) }); }
+    for (let i = W ? 0 : 1; i < G.bikes.length; i++) { const b = G.bikes[i]; if (W && (G.spectate || b === G.player)) continue; const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz); if (d < 90) others.push({ rpm: b.rpm, thr: b.crashed ? 0 : b.throttle, cut: b.limiter || b.shiftT > 0, spec: b.spec, dist: d, pan: clamp((dx * rx + dz * rz) / 30, -0.85, 0.85), doppler: 1 + clamp(((p.vx - b.vx) * dx + (p.vz - b.vz) * dz) / (d + 0.5) / 343, -0.12, 0.12) }); }
     // riders online: the same voices, fed with the state they send (drawRemotes blends it); no velocity on the wire, so it is the heading times the speed
     for (const id in (G.remote || {})) {
-      const r = G.remote[id], b = r.b; if (!r.vis.root.visible) continue;
+      const r = G.remote[id], b = r.b; if (!r.vis.root.visible || r === W) continue;
       const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz); if (d >= 90) continue;
       const bvx = Math.cos(b.yaw) * b.speed, bvz = Math.sin(b.yaw) * b.speed;
       others.push({ rpm: b.rpm || b.spec.idle, thr: b.crashed ? 0 : b.throttle || 0, cut: false, spec: b.spec, dist: d, pan: clamp((dx * rx + dz * rz) / 30, -0.85, 0.85), doppler: 1 + clamp(((p.vx - bvx) * dx + (p.vz - bvz) * dz) / (d + 0.5) / 343, -0.12, 0.12) });
