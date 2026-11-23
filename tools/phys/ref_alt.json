@@ -906,69 +906,69 @@
  "keysLap": {
   "corsa": {
    "pass": {
-    "time": 131.8,
-    "vmax": 44.7,
-    "crashes": 20,
-    "types": "wall 13, lowside 7"
+    "time": 128.1,
+    "vmax": 36,
+    "crashes": 16,
+    "types": "wall 11, lowside 5"
    },
    "kiefern": {
-    "time": 111.5,
-    "vmax": 46.1,
-    "crashes": 13,
-    "types": "lowside 13"
+    "time": 104.1,
+    "vmax": 42,
+    "crashes": 9,
+    "types": "lowside 9"
    }
   },
   "strada": {
    "pass": {
-    "time": 142.3,
-    "vmax": 40.3,
-    "crashes": 20,
-    "types": "wall 12, lowside 8"
+    "time": 142.5,
+    "vmax": 39.1,
+    "crashes": 21,
+    "types": "wall 13, lowside 8"
    },
    "kiefern": {
     "time": 132.3,
-    "vmax": 44.4,
+    "vmax": 44.6,
     "crashes": 18,
     "types": "lowside 16, wall 2"
    }
   },
   "duetto": {
    "pass": {
-    "time": 157,
-    "vmax": 38.2,
-    "crashes": 23,
-    "types": "wall 18, lowside 5"
+    "time": 153.8,
+    "vmax": 35.4,
+    "crashes": 22,
+    "types": "wall 12, lowside 10"
    },
    "kiefern": {
-    "time": 143.3,
-    "vmax": 38.6,
-    "crashes": 21,
-    "types": "lowside 21"
+    "time": 143,
+    "vmax": 41.8,
+    "crashes": 22,
+    "types": "lowside 21, wall 1"
    }
   },
   "supermoto": {
    "pass": {
-    "time": 150.3,
-    "vmax": 34.4,
+    "time": 147.9,
+    "vmax": 34.9,
     "crashes": 21,
     "types": "wall 16, lowside 5"
    },
    "kiefern": {
-    "time": 138.9,
-    "vmax": 36.9,
-    "crashes": 12,
-    "types": "lowside 11, wall 1"
+    "time": 139.8,
+    "vmax": 38.8,
+    "crashes": 15,
+    "types": "lowside 13, wall 2"
    }
   }
  },
  "keysHash": {
   "corsa_easy": "fd5bef40e86d06f6 wall@3.45",
-  "corsa_pro": "c643f973a0b26569 wall@3.958",
+  "corsa_pro": "ffbd21534ffcd1e9 wall@3.958",
   "strada_easy": "3fc64cba160bdee9 wall@3.55",
   "strada_pro": "33e03b41f842f5b9 wall@4",
   "duetto_easy": "ed5c346cb1a88fb8 wall@3.592",
-  "duetto_pro": "ca56bc5bca28e00d wall@4.05",
+  "duetto_pro": "4dfa3ebf92c40d94 wall@4.05",
   "supermoto_easy": "1a7639e06f46f791 wall@3.55",
-  "supermoto_pro": "9b2d3f06317e69b7 lowside@3.633"
+  "supermoto_pro": "d0c2886c0f860aa8 lowside@3.633"
  }
 }

@@ -56,6 +56,8 @@
   const RISK_GRACE = 0.7;               // after a save nothing else throws you off for this long - letting go of the throttle is the rescue, not a highside
   const FR_PUSH = 0.35, FR_SLIP = 0.2, FR_DOWN = 0.8;    // front: pushing this hard (0-1) this long, it slips (twitch); this long and it folds
   const HS = [15 * DEG, 30 * DEG];       // throttle snapped shut leaned over in a slide this big (no slip under way): a jolt / a highside
+  const HS_KICK_T = 0.15;               // ... the jolt: the bike is stood up by that much lean rate over this long (a swell, not a step)
+  const RUT_UP_FADE = 0.15;             // the slide stands the bike up less once the rear has let go: that comes and goes over this long [s], not at once
   const ABS_HZ = 12;                    // ABS: how often a second it lets the brake go and grabs again
   const TC_FLOOR = 0.3;                  // traction control never cuts the drive below this share of the rear's grip
   const ABS_FWD = 0.35;                 // ABS, braking upright with the weight thrown forward: the rider asks for the stoppie, it lets the rear up this far [rad] (every bike, the Motard too)
@@ -141,7 +143,7 @@
       this.sPrev = this.idx * this.track.ds + this.track.along(this.idx, x, z);
       this.prog = 0; this.lap = 0; this.lapStartT = 0; this.time = 0; this.lastLap = 0; this.bestLap = 0;
       this.crashed = false; this.crashT = 0; this.crashType = ''; this.ghostT = 0;
-      this.wheelieT = 0; this.wheelieAir = 0; this.wheelieKey = false; this.aFull = 0; this.latFrac = 0; this.Gr = 15; this.slope = 0; this.hang = 0; this.fb = 0; this.hangIn = 0; this.mark = 0; this.offT = 0; this.thrHist = 0; this.tuckT = 0; this.brkLean0 = 0; this.overT = 0; this.overWarn = 0; this.slideLean = 0; this.soA = 0; this.soB = 0; this.soC = 0; this.soD = 0; this.wob = 0; this.wobV = 0; this.wobT = 0; this.stempT = 0; this.stempSign = 1; this.sus = null; this.gLoad = 1; this.airF = false; this.airR = false; this.suspF = 0; this.suspR = 0; this.landF = 0; this.landR = 0; this.rutA = 0; this.rutT = 0; this.rutThr0 = 0; this.rutLean0 = 0; this.rutKickT = 0; this.rutSign = 1; this.rutCool = 0; this.frT = 0; this.thrPk = 0; this.hsDone = false; this.riskWarn = 0; this.riskGrace = 0; this.saveK = 0; this.tcAct = 0; this.absAct = 0; this.wcAct = 0;
+      this.wheelieT = 0; this.wheelieAir = 0; this.wheelieKey = false; this.aFull = 0; this.latFrac = 0; this.Gr = 15; this.slope = 0; this.hang = 0; this.fb = 0; this.hangIn = 0; this.mark = 0; this.offT = 0; this.thrHist = 0; this.tuckT = 0; this.brkLean0 = 0; this.overT = 0; this.overWarn = 0; this.slideLean = 0; this.soA = 0; this.soB = 0; this.soC = 0; this.soD = 0; this.wob = 0; this.wobV = 0; this.wobT = 0; this.stempT = 0; this.stempSign = 1; this.sus = null; this.gLoad = 1; this.airF = false; this.airR = false; this.suspF = 0; this.suspR = 0; this.landF = 0; this.landR = 0; this.rutA = 0; this.rutT = 0; this.rutThr0 = 0; this.rutLean0 = 0; this.rutKickT = 0; this.rutSign = 1; this.rutCool = 0; this.frT = 0; this.thrPk = 0; this.hsDone = false; this.hsKickT = 0; this.hsKickA = 0; this.rutUpK = 0; this.riskWarn = 0; this.riskGrace = 0; this.saveK = 0; this.tcAct = 0; this.absAct = 0; this.wcAct = 0;
       this.finished = false; this.finishTime = 0; this.finishLap = null;
       this.rd = { x, z, vx: 0, vz: 0, rot: 0, rotV: 0, h: 0, vh: 0 };
       this._clearFx();
@@ -201,7 +203,7 @@
       // nothing of the ride before the fall comes along: no slide still being pushed or held, no locked rear, no shaking bars, no
       // throttle a moment ago (for the highside), no timers half run down
       this.speed = this.vf = 3; this.vl = 0; this.omega = 0; this.slipAngle = 0; this.throttle = this.brake = this.rearBrake = this.rearLock = this.spin = 0;
-      this.soA = this.soB = this.soC = this.soD = 0; this.slideLean = 0; this.thrSlide = false; this.realK = 0; this.yawSh = null; this.holdW = 0; this.slideHold = false;
+      this.soA = this.soB = this.soC = this.soD = 0; this.slideLean = 0; this.thrSlide = false; this.realK = 0; this.yawSh = null; this.holdW = 0; this.slideHold = false; this.hsKickT = 0; this.rutUpK = 0;
       this.wob = this.wobV = 0; this.headShake = 0; this.stempT = 0; this.trailOm = 0; this.rbTight = 0; this.trail = 0;
       this.overT = this.overWarn = 0; this.tuckT = 0; this.saveK = 0; this.hsDone = false; this.thrPk = this.thrHist = this.thrPrev2 = 0; this.rutCool = 0; this.riskGrace = 0;
       this.wheelieT = this.wheelieAir = 0; this.brkLean0 = 0; this.brkV0 = 0; this.tcAct = this.tcCut = this.absAct = this.wcAct = 0; this.absPh = 0; this.mark = 0;
@@ -266,11 +268,13 @@
       // backing it in on the keys (the slide held on the brakes) he keeps more of the lean: the bike slides into the corner, not upright past it
       const upK = this.slideHold ? SLIDE_UP_HOLD : (as.tc > 0 && !as.tcSlide) || as.id === 'ai' || inp.analog ? 0.42 : SLIDE_UP_THR;      // ... and on the throttle (keys, no traction control): it slides out leaned
       const inRut = this.rutT > 0 && this.rutW0 > 0;      // the rear has let go and nobody saves it: the slide no longer stands the bike up (below)
-      let leanT = this.steer * lm * (1 - 0.3 * smoothstep(0.65, 1.0, bf0) * (1 - trail)) * (1 - upK * slideUp * (inRut ? 0 : 1));
+      // (that takes hold and lets go over a moment: switched, the lean target jumped by several degrees at the slip and again at the save - a visible kick)
+      this.rutUpK = approach(this.rutUpK || 0, inRut ? 1 : 0, 1 / RUT_UP_FADE, 1 / RUT_UP_FADE, dt);
+      let leanT = this.steer * lm * (1 - 0.3 * smoothstep(0.65, 1.0, bf0) * (1 - trail)) * (1 - upK * slideUp * (1 - this.rutUpK));
       // a front slipping away (see the limit): the bike drops in a few degrees and the rider holds it up on his knee and elbow
       if (this.saveK > 0.01 && Math.abs(this.lean) > 0.3) leanT += Math.sign(this.lean) * SAVE_LEAN * this.saveK;
       // sliding leaned on the keys he does not lay it down past what the tyres carry (that would be the lowside of the next lines)
-      if (upK === SLIDE_UP_THR && slideUp > 0 && !inRut) { const lMax = Math.atan(0.95 * GrL * 1.3 / G); if (Math.abs(leanT) > lMax) leanT = lerp(leanT, Math.sign(leanT) * lMax, slideUp); }
+      if (upK === SLIDE_UP_THR && slideUp > 0 && this.rutUpK < 1) { const lMax = Math.atan(0.95 * GrL * 1.3 / G); if (Math.abs(leanT) > lMax) leanT = lerp(leanT, Math.sign(leanT) * lMax, slideUp * (1 - this.rutUpK)); }
       // the rear let go and nobody saves it (see the limit): the longer it goes on, the further the bike falls into the corner -
       // you see it coming, and the lowside at the end of the window is where it was heading
       const rutQ = this.rutT > 0 && this.rutW0 ? 1 - this.rutT / this.rutW0 : 0;
@@ -300,6 +304,8 @@
       let wn = spec.leanRate * lerp(1, 0.72, smoothstep(25, 72, vf));
       wn *= (1 - 0.55 * frontOff) * (1 + 0.45 * trail * (as.trailX || 1)) * (1 + 0.7 * slideUp);
       const zeta = 0.86;
+      // the rear biting with the throttle snapped shut (HS, below): the bike is stood up over a moment, not kicked in one step
+      if (this.hsKickT > 0) { const u = 1 - this.hsKickT / HS_KICK_T; this.leanVel -= this.hsKickA * Math.PI / (2 * HS_KICK_T) * Math.sin(Math.PI * u) * dt; this.hsKickT -= dt; }
       this.leanVel += (wn * wn * (leanT - this.lean) - 2 * zeta * wn * this.leanVel) * dt;
       this.lean += this.leanVel * dt;
       const omLean = G * Math.tan(this.lean) / Math.max(vf, 6);
@@ -678,12 +684,16 @@
           if (this.frT > FR_DOWN / risk) return this.crash('lowside');
         } else this.frT = Math.max(0, this.frT - 3 * dt);
         this.saveK = approach(this.saveK || 0, this.frT > FR_SLIP ? 1 : 0, 6, 2.5, dt);      // the save: knee and elbow down while the front slips, eased off after
-        // throttle snapped shut leaned over in a slide: the rear bites at once
+        // throttle snapped shut leaned over in a slide: the rear bites at once. Not while a slip is under way or just saved - letting go
+        // of the throttle is the rescue there (RISK_GRACE), and it used to kick the bike, shake the bars and the camera in the same moment.
         if (this.riskGrace > 0) this.riskGrace -= dt;
         if (vf > 14 && leanA > 0.5 && this.thrPk > 0.6 && this.throttle < 0.1 && !this.hsDone) {
           this.hsDone = true;
-          if (sa > HS[1] / risk && !(this.riskGrace > 0) && !(this.rutT > 0)) return this.crash('highside');
-          if (sa > HS[0] / risk) { const k = (sa - HS[0] / risk) / ((HS[1] - HS[0]) / risk); this.leanVel -= Math.sign(this.lean) * (1.2 + 2 * k); this.headShake = Math.max(this.headShake || 0, 0.5 + 0.4 * k); f.slip = 1; }
+          if (!(this.riskGrace > 0) && !(this.rutT > 0)) {
+            if (sa > HS[1] / risk) return this.crash('highside');
+            // the jolt: the bike stands up by this much lean rate, as a swell over HS_KICK_T (see the lean) - no head shake, that is the front's tank-slapper
+            if (sa > HS[0] / risk) { const k = (sa - HS[0] / risk) / ((HS[1] - HS[0]) / risk); this.hsKickT = HS_KICK_T; this.hsKickA = Math.sign(this.lean) * (1.2 + 2 * k); f.slip = 1; }
+          }
         }
         if (this.throttle > 0.3) this.hsDone = false;
       }
