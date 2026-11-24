@@ -255,6 +255,8 @@
           c *= 1.0 - 0.05 * smoothstep(0.55, 0.9, nA(vec2(vR.y * 0.11, l * 0.35)));
           float edge = smoothstep(${(hw - 0.34).toFixed(2)} - aa, ${(hw - 0.34).toFixed(2)} + aa, al) * (1.0 - smoothstep(${(hw - 0.18).toFixed(2)} - aa, ${(hw - 0.18).toFixed(2)} + aa, al));
           float dash = ${loop ? '0.0' : (dash ? `step(${(1 - dash[0] / dash[1]).toFixed(4)}, fract(vR.y / ${dash[1].toFixed(1)}))` : 'step(0.5, fract(vR.y / 9.0))') + ' * (1.0 - smoothstep(0.07 - aa, 0.07 + aa, al))'};
+          ${loop ? '' : `// (a real road: a side open to a parking bay, aKb - its edge line broken, a metre painted and a metre left out)
+          float op = l < 0.0 ? vKb.x : vKb.y; edge *= 1.0 - op * step(0.5, fract(vR.y / 2.0));`}
           c = mix(c, ${v3(P.roadLine)}, max(edge, dash) * 0.88);
           vec3 sh2 = ${v3(P.shoulder)} * (0.94 + 0.08 * nA(vec2(vR.y * 0.4, l * 1.3)));
           ${loop ? `
@@ -272,7 +274,7 @@
           float chk = mod(floor((vR.y + 0.6) / 0.4) + floor((l + 20.0) / 0.4), 2.0);
           c = mix(c, mix(${v3(P.kerbWhite)}, vec3(0.03), chk), ln * (1.0 - smoothstep(${hw.toFixed(2)} - aa, ${hw.toFixed(2)} + aa, al)));
 ${DIRT_COL}` : `
-          c = mix(c, sh2, smoothstep(${hw.toFixed(2)} - aa, ${hw.toFixed(2)} + aa, al));`}
+          c = mix(c, sh2, smoothstep(${hw.toFixed(2)} - aa, ${hw.toFixed(2)} + aa, al) * (1.0 - op));`}
           diffuseColor.rgb = c;`);
       // on the circuit the low sun must not turn the asphalt white: less specular from sun and sky
       // relief on the dirt: the light falls on the surface dHgt() describes (the ruts follow the wear map, so they are always there;
@@ -1156,10 +1158,21 @@ ${DIRT_COL}` : `
       /* a real road: the asphalt to 15 cm past its edge whatever stands beside it (between the edge and a barrier the bikes
          ride the ground, the drape of js/realworld.js); those 15 cm are laid onto the ground (groundAt). (No wider: the ground
          can rise or fall away steeply there, and a straight line across would stand centimetres off the ground the wheels ride) */
+      /* where a parking bay runs on to the road (a lay-by's road side, a lot's apron: js/realworld.js bayOutline), that side is
+         open (aKb.x left, .y right): the ribbon's 15 cm past the edge is asphalt like the bay, not the lighter shoulder, and the
+         edge line is broken over the mouth (a metre painted, a metre left out), as where a lay-by or a car park leaves the road */
+      const open = [new Float32Array(N), new Float32Array(N)];
+      if (REAL && RW.parkingOutlines) {
+        for (const b of RW.parkingOutlines(t)) for (const [x, z, o] of b.O) {
+          if (!o) continue; const j = t.nearest(x, z, -1), l = t.lateral(j, x, z);
+          if (Math.abs(l) <= hw + 0.15 && Math.abs(t.along(j, x, z)) <= 1.5) open[l < 0 ? 0 : 1][j] = 1;
+        }
+        for (const O of open) { const c = O.slice(); for (let i = 0; i < N; i++) if (c[i]) { if (i > 0) O[i - 1] = 1; if (i < N - 1) O[i + 1] = 1; } }      // (between the outline's points, a metre apart)
+      }
       if (REAL) for (let i = 0, CS = [-hw - 0.15, -hw, hw, hw + 0.15], NC = CS.length; i < N; i++) {
         const nx = t.nx[i], nz = t.nz[i], y = t.py[i] + 0.02;
         if (i) s += Math.hypot(t.px[i] - t.px[i - 1], t.pz[i] - t.pz[i - 1]);
-        for (const d of CS) { pos.push(t.px[i] + nx * d, Math.abs(d) > hw ? t.groundAt(i, d) + 0.02 : y, t.pz[i] + nz * d); rdA.push(d, s); nor.push(0, 1, 0); kb.push(0, 0, 0); }
+        for (const d of CS) { pos.push(t.px[i] + nx * d, Math.abs(d) > hw ? t.groundAt(i, d) + 0.02 : y, t.pz[i] + nz * d); rdA.push(d, s); nor.push(0, 1, 0); kb.push(open[0][i], open[1][i], 0); }
         if (i) { const a = (i - 1) * NC; for (let c = 0; c < NC - 1; c++) idx.push(a + c, a + c + 1, a + c + NC, a + c + 1, a + c + NC + 1, a + c + NC); }
       }
       else for (let i = 0; i < N; i++) {

@@ -1,5 +1,5 @@
 /* Whole-route scan of the drawn ground along a real road (Task 11b): load the game, start a race on a real track (vol 0), then
-   fetch and eval this file in the page and run  APEXGROUND.run()  -> { pass, checks: {holes, phys, step, rail, post, parking} }.
+   fetch and eval this file in the page and run  APEXGROUND.run()  -> { pass, checks: {holes, phys, step, rail, post, parking, lotLevel, lotFall, lotEdge, lotKerb} }.
    It reads the game state only (window.APEX) and draws nothing. Every road sample and the midpoint after it, both sides, laterals
    from the asphalt's edge out to 30 m (every 25 cm over the first 4 m, then every 50 cm); the "drawn ground" at a point is the
    topmost ground triangle over it, found in the meshes' own triangles (a 2 m bucket index, no raycaster: ~1.2 M queries).
@@ -14,6 +14,15 @@
      post     every rail post (psRailPost) reaches down to the drawn ground at its foot
      parking  over every parking bay triangle (rwParking: its centroid and the middles of its edges) the bay is on the ground under
               it: 0 to 5 cm above it (not below it: there the ground pokes through, not floating more than 5 cm)
+   and every parking lot as a graded parking area (Task 11d: a lot stood as a plinth on the slope, another rode as a second lane
+   with its own edge), over a 0.5 m grid inside each drawn outline (byLot: [lot, bad, points] per lot). Only on the corridor
+   tiles, which the bake grades: a lot or part of one beyond them lies on the 20 m far ring (lotLevel.offTiles counts it):
+     lotLevel the bay lies within 30 cm of the world file's ground (the bake grades each lot into it, tools/realroad/grade.py): not
+              on a shelf or plinth the fine ground made of its own
+     lotFall  the bay falls at most 4.5 % across the road over 2 m (a lot more than 40 m off: at most 4.5 % in any direction)
+     lotEdge  out from the outline (not where it runs under the road's edge) the drawn ground leaves the bay's edge no steeper than
+              15 cm + 0.6 m per metre, 0.5 to 3 m out: no cliff, no ledge, no rim standing up
+     lotKerb  no kerb (rwKerb) faces the road: its outward direction not more than 60 degrees toward the road
    Each check gives its count of bad points, the total and the first few (sample, lateral, value) to look at. */
 (function () {
   'use strict';
@@ -59,6 +68,8 @@
     const sec = (f) => { const i = Math.floor(f), j = Math.min(N - 1, i + 1), u = f - i, nx = t.nx[i] + (t.nx[j] - t.nx[i]) * u, nz = t.nz[i] + (t.nz[j] - t.nz[i]) * u, l = Math.hypot(nx, nz); return [t.px[i] + (t.px[j] - t.px[i]) * u, t.pz[i] + (t.pz[j] - t.pz[i]) * u, nx / l, nz / l]; };
     const keep = new Set();
     for (let f = 0; f <= N - 1; f += 0.5) { const [x, z, nx, nz] = sec(f); for (const sg of [-1, 1]) for (let d = 0; d <= MAXD + 2; d += 1) { const px = x + nx * sg * d, pz = z + nz * sg * d; for (const [ox, oz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) keep.add(Math.floor((px + ox) / CELL) + ',' + Math.floor((pz + oz) / CELL)); } }
+    // and every parking lot's cells with 4 m round them, wherever it lies (a lot far off or past the road's ends too: the lot* checks)
+    if (t.def.real) for (const { O } of AX.RealWorld.of(t).parkingOutlines(t)) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of O) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } for (let i = Math.floor((x0 - 4) / CELL); i <= Math.floor((x1 + 4) / CELL); i++) for (let j = Math.floor((z0 - 4) / CELL); j <= Math.floor((z1 + 4) / CELL); j++) keep.add(i + ',' + j); }
     // the road ribbon is the one unnamed-before-11b mesh with the road material's aRd attribute along the whole road
     const road = get('psRoad'); if (!road.length) sc.traverse((o) => { if (o.isMesh && !o.name && o.geometry.attributes.aRd && o.geometry.attributes.position.count % N === 0) road.push(o); });
     const gTile = index(get('rwTile'), keep), gVerge = index(get('rwVerge', 'rwVergeFar'), keep), gRoad = index(road, keep), gPark = index(get('rwParking'), keep), gOther = index(get('rwWater', 'psWallTop'), keep);
@@ -138,6 +149,62 @@
       }
       out.parking = { pass: n > 0 && !bad.length, bad: bad.length, n, first: bad.slice(0, 12) };
       if (opts.all) out.parking.all = bad;
+    }
+    // (lot*) every lot as a graded parking area (Task 11d), over a 0.5 m grid inside its drawn outline (RW.parkingOutlines), the
+    // points tucked under the road's edge left out. Per class the bad points, and per lot [index, bad, points]
+    {
+      const RW = AX.RealWorld.of(t), bays = RW.parkingOutlines(t), inO = (O, x, z) => { let o = false; for (let p = 0, q = O.length - 1; p < O.length; q = p++) if ((O[p][1] > z) !== (O[q][1] > z) && x < O[p][0] + (O[q][0] - O[p][0]) * (z - O[p][1]) / (O[q][1] - O[p][1])) o = !o; return o; };
+      const offTiles = [], C = { lotLevel: [], lotFall: [], lotEdge: [], lotKerb: [] }, per = { lotLevel: [], lotFall: [], lotEdge: [], lotKerb: [] }, cnt = { lotLevel: 0, lotFall: 0, lotEdge: 0, lotKerb: 0 };
+      const road = (x, z) => { const j = t.nearest(x, z, -1), l = t.lateral(j, x, z); return { j, l, near: Math.abs(l) < hw + 1 && Math.abs(t.along(j, x, z)) < 1.5, sg: l < 0 ? -1 : 1 }; };
+      bays.forEach((b, k) => {
+        const O = b.O; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of O) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+        const bad = { lotLevel: 0, lotFall: 0, lotEdge: 0 }, nn = { lotLevel: 0, lotFall: 0, lotEdge: 0 }; let off = 0;
+        for (let x = Math.ceil(x0 * 2) / 2; x < x1; x += 0.5) for (let z = Math.ceil(z0 * 2) / 2; z < z1; z += 0.5) {
+          if (!inO(O, x, z)) continue;
+          // (off the corridor tiles the lot lies on the 20 m far ring, which the bake does not grade: counted apart)
+          if (!RW.tileAt(x, z)) { off++; continue; }
+          const r = road(x, z); if (Math.abs(r.l) < hw + 0.45 && Math.abs(t.along(r.j, x, z)) < 1.5) continue;
+          const y = gPark(x, z); if (!isFinite(y)) continue;
+          // level: the bay lies on the world file's ground (the bake grades the lot into it): not on a shelf or a plinth of its own
+          nn.lotLevel++; const e = y - RW.natAt(x, z); if (!(Math.abs(e) <= 0.3)) { bad.lotLevel++; C.lotLevel.push([k, r.j, R2(x), R2(z), R2(e)]); }
+          // cross-fall over 2 m across the road (a lot far from any road: its steepest fall), at most 4 % (+0.5 % for the drawn ground)
+          const far = Math.abs(r.l) > 40, nx = far ? 1 : t.nx[r.j], nz = far ? 0 : t.nz[r.j];
+          const ya = gPark(x + nx, z + nz), yb = gPark(x - nx, z - nz);
+          let f = isFinite(ya) && isFinite(yb) ? Math.abs(ya - yb) / 2 : NaN;
+          if (far) { const yc = gPark(x, z + 1), yd = gPark(x, z - 1); if (isFinite(yc) && isFinite(yd) && isFinite(f)) f = Math.hypot(f, (yc - yd) / 2); else f = NaN; }
+          if (isFinite(f)) { nn.lotFall++; if (!(f <= 0.045)) { bad.lotFall++; C.lotFall.push([k, r.j, R2(x), R2(z), R3(f)]); } }
+        }
+        // edge: out from the outline (not where it runs under the road's edge) the ground leaves the bay's edge no steeper than a
+        // 1:1.7 batter (15 cm + 0.6 m per metre): no cliff, no ledge, no rim standing up
+        const n = O.length;
+        for (let q = 0; q < n; q++) {
+          const p = O[q], a = O[(q + n - 1) % n], c = O[(q + 1) % n], dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz) || 1, ox = dz / L, oz = -dx / L;
+          if (road(p[0], p[1]).near || !RW.tileAt(p[0], p[1])) continue;
+          const yb = gPark(p[0] - ox * 0.3, p[1] - oz * 0.3); if (!isFinite(yb)) continue;
+          nn.lotEdge++; let worst = 0;
+          for (const d of [0.5, 1, 2, 3]) { const g = ground(p[0] + ox * d, p[1] + oz * d); if (isFinite(g)) worst = Math.max(worst, Math.abs(g - yb) - (0.15 + 0.6 * d)); }
+          if (worst > 0) { bad.lotEdge++; C.lotEdge.push([k, R2(p[0]), R2(p[1]), R2(worst)]); }
+        }
+        for (const c of ['lotLevel', 'lotFall', 'lotEdge']) { cnt[c] += nn[c]; per[c].push([k, bad[c], nn[c]]); }
+        offTiles.push([k, off]);
+      });
+      // kerb: none on a side that faces the road. The kerb mesh (rwKerb) is 18 vertices per outline segment, its top face from
+      // vertex 6 (inner top, on the outline) to vertex 11 (outer top): that is its outward direction
+      for (const m of get('rwKerb')) {
+        const p = m.geometry.attributes.position;
+        for (let v = 0; v + 17 < p.count; v += 18) {
+          const x = p.getX(v + 6), z = p.getZ(v + 6), ox = p.getX(v + 11) - x, oz = p.getZ(v + 11) - z, L = Math.hypot(ox, oz) || 1, r = road(x, z);
+          if (Math.abs(r.l) > 40 || Math.abs(t.along(r.j, x, z)) > 1.5) continue;      // (a lot far off, or past the road's ends: no side faces it)
+          cnt.lotKerb++; const toward = -((ox / L) * t.nx[r.j] + (oz / L) * t.nz[r.j]) * r.sg;
+          if (toward > 0.5) C.lotKerb.push([r.j, R2(x), R2(z), R2(toward)]);
+        }
+      }
+      for (const c of Object.keys(C)) {
+        out[c] = { pass: cnt[c] > 0 && !C[c].length, bad: C[c].length, n: cnt[c], first: C[c].slice(0, 12) };
+        if (c !== 'lotKerb') out[c].byLot = per[c];      // ([lot, bad, points] for every lot)
+        if (c === 'lotLevel') out[c].offTiles = offTiles.filter((r) => r[1]);      // ([lot, grid points off the corridor tiles])
+        if (opts.all) out[c].all = C[c];
+      }
     }
     out.ms = Math.round(performance.now() - T0);
     return { pass: Object.values(out).every((c) => typeof c !== 'object' || c.pass), checks: out };

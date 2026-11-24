@@ -566,28 +566,43 @@
   };
   const chaikin = (P) => P.flatMap((p, k) => { const q = P[(k + 1) % P.length]; return [[p[0] * 0.75 + q[0] * 0.25, p[1] * 0.75 + q[1] * 0.25], [p[0] * 0.25 + q[0] * 0.75, p[1] * 0.25 + q[1] * 0.75]]; });
   const densify = (P, step) => P.flatMap((p, k) => { const q = P[(k + 1) % P.length], n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / step)), o = []; for (let j = 0; j < n; j++) o.push([p[0] + (q[0] - p[0]) * j / n, p[1] + (q[1] - p[1]) * j / n]); return o; });
-  // the outline as drawn: [[x, z, under], ...] (under: the point was pulled in under the road's edge), wound counter-clockwise
+  // the outline as drawn: [[x, z, open], ...] wound counter-clockwise. open: no kerb there - the point was pulled in under the
+  // road's edge, or it lies on the side that faces the road (a lot is open to the road it is reached from)
   function bayOutline(t, P0) {
     let P = P0.map(([x, z]) => [x, z]); if (P.length > 3 && P[0][0] === P[P.length - 1][0] && P[0][1] === P[P.length - 1][1]) P.pop();
     P = densify(chaikin(chaikin(simplify(P, 0.4))), 1);
     let A = 0; for (let k = 0; k < P.length; k++) { const p = P[k], q = P[(k + 1) % P.length]; A += p[0] * q[1] - q[0] * p[1]; }
     if (A < 0) P.reverse();
-    /* a bay a few metres off the road (a lay-by mapped as its own area) runs on to the road: its side facing the road (its
-       points within 1.5 m of its nearest, up to 3 m off the asphalt's edge) is pulled to just under the asphalt. A lot further
-       off, up to PARK_REACH (8 m, tools/realroad/edges.py: the verge runs over to it), gets an access apron of its own surface
-       instead: the 5 m of its road side round its nearest point pulled to the asphalt the same way. Not a sliver less than 2 m
-       deep, which would fold up (it is drawn as mapped) */
+    /* The side facing the road: the outline's points nearest the road along their own cross-section (within 0.5 m of the
+       nearest of the outline's points within a metre along the road from them). A lay-by mapped as its own area beside the road
+       runs on to the road: where its road side lies within 2 m of the asphalt's edge it is pulled to just under it, easing out to
+       its mapped line from 2 to 3.5 m off (a flared mouth where it leaves the road): no grass strip between the road and the
+       lay-by. A lot whose nearest point lies further off, up to PARK_REACH (8 m, tools/realroad/edges.py: the verge runs over to
+       it), gets an access apron of its own surface instead: the 5 m of its road side round its nearest point pulled to the asphalt
+       the same way. Not a sliver less than 2 m deep, which would fold up (it is drawn as mapped) */
     const hw = t.hw, L = P.map(([x, z]) => { const j = t.nearest(x, z, -1); return [j, t.lateral(j, x, z), Math.abs(t.along(j, x, z)) <= 1.5, j * t.ds + t.along(j, x, z)]; });
     let m = 1e9, M = -1e9, S0 = 0; for (const [, l, ok, sa] of L) if (ok) { if (Math.abs(l) < m) { m = Math.abs(l); S0 = sa; } M = Math.max(M, Math.abs(l)); }
-    const apron = m >= hw + 3, band = M - m > 2 && m < hw + PARK_REACH ? (apron ? m + 1.5 : Math.min(hw + 3, m + 1.5)) : -1;
-    return P.map(([x, z], k) => {
+    const front = L.map(([, l, ok, sa]) => { if (!ok) return false; const al = Math.abs(l); for (const [, l2, ok2, sa2] of L) if (ok2 && Math.abs(sa2 - sa) <= 1 && Math.abs(l2) < al - 0.5) return false; return true; });
+    const apron = m >= hw + 3, pull = M - m > 2 && m < hw + PARK_REACH;
+    const Q = P.map(([x, z], k) => {
       const [j, l, ok, sa] = L[k], al = Math.abs(l);
-      if (!ok || al >= band || al < hw - 0.3 || (apron && Math.abs(sa - S0) > 2.5)) return [x, z, al < hw + 1];
-      const d = (l < 0 ? -1 : 1) * (hw - 0.3) - l; return [x + t.nx[j] * d, z + t.nz[j] * d, true];
+      let w = 0;
+      if (pull && ok && front[k] && al >= hw - 0.3) w = apron ? (Math.abs(sa - S0) <= 2.5 && al < m + 1.5 ? 1 : 0) : 1 - smoothstep(hw + 2, hw + 3.5, al);
+      if (w <= 0.01) return [x, z, al < hw + 1];
+      const d = ((l < 0 ? -1 : 1) * (hw - 0.3) - l) * w; return [x + t.nx[j] * d, z + t.nz[j] * d, true];
     });
+    // open (no kerb) too wherever the outline as drawn faces the road (its outward normal, the right of the counter-clockwise
+    // ring, more than 60 degrees toward the road): the road side, and the flanks of a mouth or an apron
+    const n = Q.length;
+    for (let k = 0; k < n; k++) {
+      const [j, l, ok] = L[k]; if (!ok || Q[k][2]) continue;
+      const a = Q[(k + n - 1) % n], c = Q[(k + 1) % n], dx = c[0] - a[0], dz = c[1] - a[1], D = Math.hypot(dx, dz) || 1;
+      if (-((dz / D) * t.nx[j] - (dx / D) * t.nz[j]) * (l < 0 ? -1 : 1) > 0.5) Q[k][2] = true;
+    }
+    return Q;
   }
   const PARK_REACH = 8;
-  /* the bays' outlines as drawn, [{ surf, O: [[x, z, pulled], ...] }] (counter-clockwise), worked out once per track */
+  /* the bays' outlines as drawn, [{ surf, O: [[x, z, open], ...] }] (counter-clockwise, bayOutline), worked out once per track */
   function parkingOutlines(RW, t) {
     if (!RW._bays) RW._bays = (RW.W.parking || []).map((pk) => ({ surf: pk.surf, O: bayOutline(t, pk.poly) }));
     return RW._bays;

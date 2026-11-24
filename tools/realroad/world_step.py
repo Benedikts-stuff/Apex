@@ -9,7 +9,7 @@ import os
 import time
 
 import numpy as np
-from shapely.geometry import LineString
+from shapely.geometry import LineString, Polygon
 
 import cover
 import dem
@@ -133,6 +133,15 @@ def run(cfg, cd, out_dir):
     park = features.parking(items, line, corridor)
     bld = features.buildings(items, line, corridor)
     _log(t0, "features: %d water, %d parking, %d buildings" % (len(wat), len(park), len(bld)))
+
+    # ---- parking lots graded into the corridor tiles (grade.py): level at the road's height, cut and filled round them. The
+    # road step samples its ground strip from these tiles, so the physics rides the same graded lots
+    import edges
+    import grade
+    nat = edges.stitch(tx, tz, np.array(heights), world.H_STEP, np.nan)
+    surfs = grade.surfaces([Polygon(p["poly"]) for p in park], xz, np.array(prof["y"]) - alt0, cfg["width"], lambda x, z: nat.at(x, z))
+    moved = sum(grade.grade(h, x0, z0, world.H_STEP, surfs) for (x0, z0), h in zip(origins, heights))
+    _log(t0, "parking graded: %d tile nodes; falls %s" % (moved, " ".join("%+.1f%%%s" % (100 * S["fall"], "" if S["near"] else "(off)") for S in surfs)))
 
     # ---- write
     tiles = []
