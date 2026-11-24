@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import osm  # noqa: E402
 
-STEPS = ["line", "map"]  # heights, world: later tasks
+STEPS = ["line", "map", "heights"]  # world: a later task
 MAX_GAP_M = 100.0  # OSM puts few nodes on straights, so 30-70 m is normal; far more means a way is missing
 
 
@@ -115,6 +115,41 @@ def step_map(cfg):
     print("wrote", out)
 
 
+def step_heights(cfg):
+    import numpy as np
+
+    import dem
+    import geo
+    import heights
+
+    cd = cache_dir(cfg["id"])
+    with open(os.path.join(cd, "line.json")) as f:
+        line = json.load(f)
+    origin = geo.UTM.transform(*cfg["start"])  # also the track origin of the later steps
+    xz = np.array([geo.to_local(lon, lat, origin) for lon, lat in line["points"]])
+    cum = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(xz, axis=0).T))])
+    bridges = [(cum[a], cum[b]) for a, b in line["bridges"]]
+
+    # UTM easting = origin + x, northing = origin - z (z points south)
+    E, N = origin[0] + xz[:, 0], origin[1] - xz[:, 1]
+    d = dem.Dgm1Bayern(cd)
+    pad = cfg["width"] + 5
+    d.tiles_for((E.min() - pad, N.min() - pad, E.max() + pad, N.max() + pad))
+    sample = lambda x, z: d.sample(origin[0] + x, origin[1] - z)  # noqa: E731
+    s, y, report = heights.road_profile(xz, sample, cfg["width"], bridges)
+    _, P = heights.resample(xz)
+    if not np.isfinite(y).all():
+        raise SystemExit("DGM1 has no data under part of the road")
+    out = {"s": [round(float(v), 2) for v in s], "x": [round(float(v), 3) for v in P[:, 0]],
+           "z": [round(float(v), 3) for v in P[:, 1]], "y": [round(float(v), 3) for v in y],
+           "origin_utm": [origin[0], origin[1]], "report": report, "source": dem.LICENCE}
+    with open(os.path.join(cd, "profile.json"), "w") as f:
+        json.dump(out, f)
+    print("%s heights: y %.1f -> %.1f m above sea level" % (cfg["id"], y[0], y[-1]))
+    for k, v in report.items():
+        print("  %-22s %.4f" % (k, v))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("id")
@@ -122,7 +157,7 @@ def main():
     a = ap.parse_args()
     cfg = load_config(a.id)
     for s in (STEPS if a.step == "all" else [a.step]):
-        {"line": step_line, "map": step_map}[s](cfg)
+        {"line": step_line, "map": step_map, "heights": step_heights}[s](cfg)
 
 
 if __name__ == "__main__":
