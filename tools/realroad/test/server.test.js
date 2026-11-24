@@ -48,8 +48,26 @@ const r2 = verify(tr, 'strada', rec.packed, rec.time);
 assert.strictEqual(r2.time, r1.time);
 // a wrong claim is refused
 assert.strictEqual(verify(tr, 'strada', rec.packed, rec.time + 1).reason, 'time');
-// a slow rider (twice the AI's time) still fits into what the server takes
-const MAX = 120 * 600;
-assert.ok(2 * 158.10 * 120 <= MAX, 'MAX_STEPS too small for a slow rider');
+// a slow rider (twice the slowest AI bike, 158.10 s) still fits into what the server takes
+const { MAX_STEPS } = require(path.join(ROOT, 'api/_verify.js'));
+assert.ok(MAX_STEPS >= 72000 && 2 * 158.10 * 120 <= MAX_STEPS, 'MAX_STEPS ' + MAX_STEPS);
+
+// the manifest lists exactly the road files present, sorted, and they all loaded
+const fs = require('fs');
+const present = fs.readdirSync(path.join(ROOT, 'tracks')).filter((f) => /\.road\.js$/.test(f)).sort();
+assert.deepStrictEqual(lib.ROADS.FILES, present);
+assert.deepStrictEqual(lib.ROADS.loaded, present);
+
+// a road file that throws is logged and skipped; the rest keeps working
+{
+  const logged = [], old = console.error; console.error = (m) => logged.push(m);
+  const n = lib.ROADS.loaded.length;
+  lib.ROADS.add('broken.road.js', () => { throw new Error('bad bake'); });
+  console.error = old;
+  assert.strictEqual(lib.ROADS.loaded.length, n);
+  assert.ok(/broken\.road\.js.*bad bake/.test(logged[0]), 'not logged: ' + logged);
+  assert.ok(verify(tr, 'strada', rec.packed, rec.time).ok);
+  assert.throws(() => lib.track('broken'), (e) => e.status === 400);
+}
 console.log('kesselberg re-ride: ' + (rideMs / 1000).toFixed(2) + ' s for ' + rec.time.toFixed(2) + ' s ridden, snaps ' + r1.snaps + ', drift ' + r1.drift.toFixed(3));
 console.log('server tests passed');

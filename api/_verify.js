@@ -116,4 +116,4 @@ function verifyLap(trackObj, bikeId, packed, claimed, lapNo, from) {
     ghost: { snap, elec0: e0, lead: lead == null ? 0 : lead } };
 }
 
-module.exports = { verify, verifyLap, H, CHECK };
+module.exports = { verify, verifyLap, H, CHECK, MAX_STEPS };

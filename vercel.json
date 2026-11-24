@@ -1,6 +1,13 @@
 {
-  "regions": ["fra1"],
+  "regions": [
+    "fra1"
+  ],
   "functions": {
-    "api/run.js": { "maxDuration": 60 }
+    "api/*.js": {
+      "includeFiles": "tracks/*.road.js"
+    },
+    "api/run.js": {
+      "maxDuration": 60
+    }
   }
 }
