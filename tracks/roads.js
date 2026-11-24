@@ -4,6 +4,6 @@
 'use strict';
 const FILES = ['kesselberg.road.js'];
 const loaded = [];
-function add(name, load) { try { load(); loaded.push(name); } catch (e) { console.error('road file ' + name + ' did not load: ' + e.message); } }
+function add(name, load) { const before = Object.keys(AX.TRACKS || {}); try { load(); loaded.push(name); } catch (e) { for (const k of Object.keys(AX.TRACKS || {})) if (!before.includes(k)) delete AX.TRACKS[k]; console.error('road file ' + name + ' did not load: ' + e.message); } }
 add('kesselberg.road.js', () => require('./kesselberg.road.js'));
 module.exports = { FILES, loaded, add };

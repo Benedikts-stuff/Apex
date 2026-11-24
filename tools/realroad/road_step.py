@@ -77,7 +77,7 @@ def write_manifest(out_dir):
              "'use strict';",
              "const FILES = [%s];" % ", ".join("'%s'" % n for n in names),
              "const loaded = [];",
-             "function add(name, load) { try { load(); loaded.push(name); } catch (e) { console.error('road file ' + name + ' did not load: ' + e.message); } }"]
+             "function add(name, load) { const before = Object.keys(AX.TRACKS || {}); try { load(); loaded.push(name); } catch (e) { for (const k of Object.keys(AX.TRACKS || {})) if (!before.includes(k)) delete AX.TRACKS[k]; console.error('road file ' + name + ' did not load: ' + e.message); } }"]
     lines += ["add('%s', () => require('./%s'));" % (n, n) for n in names]
     lines.append("module.exports = { FILES, loaded, add };")
     with open(os.path.join(out_dir, "roads.js"), "w") as f:

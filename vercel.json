@@ -3,11 +3,24 @@
     "fra1"
   ],
   "functions": {
-    "api/*.js": {
+    "api/board.js": {
+      "includeFiles": "tracks/*.road.js"
+    },
+    "api/config.js": {
+      "includeFiles": "tracks/*.road.js"
+    },
+    "api/ghost.js": {
+      "includeFiles": "tracks/*.road.js"
+    },
+    "api/player.js": {
       "includeFiles": "tracks/*.road.js"
     },
     "api/run.js": {
+      "includeFiles": "tracks/*.road.js",
       "maxDuration": 60
+    },
+    "api/time.js": {
+      "includeFiles": "tracks/*.road.js"
     }
   }
 }

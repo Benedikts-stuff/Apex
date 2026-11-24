@@ -58,11 +58,21 @@ const present = fs.readdirSync(path.join(ROOT, 'tracks')).filter((f) => /\.road\
 assert.deepStrictEqual(lib.ROADS.FILES, present);
 assert.deepStrictEqual(lib.ROADS.loaded, present);
 
+// vercel.json: every route has its own entry (no overlapping globs), ships the road files; the run route keeps its long timeout
+{
+  const fns = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8')).functions;
+  const routes = fs.readdirSync(path.join(ROOT, 'api')).filter((f) => /\.js$/.test(f) && f[0] !== '_').map((f) => 'api/' + f).sort();
+  assert.deepStrictEqual(Object.keys(fns).sort(), routes);
+  for (const r of routes) assert.strictEqual(fns[r].includeFiles, 'tracks/*.road.js', r);
+  assert.strictEqual(fns['api/run.js'].maxDuration, 60);
+}
+
 // a road file that throws is logged and skipped; the rest keeps working
 {
   const logged = [], old = console.error; console.error = (m) => logged.push(m);
   const n = lib.ROADS.loaded.length;
-  lib.ROADS.add('broken.road.js', () => { throw new Error('bad bake'); });
+  lib.ROADS.add('broken.road.js', () => { AX.TRACKS.broken = {}; throw new Error('bad bake'); });
+  assert.ok(!AX.TRACKS.broken, 'half-registered track left behind');
   console.error = old;
   assert.strictEqual(lib.ROADS.loaded.length, n);
   assert.ok(/broken\.road\.js.*bad bake/.test(logged[0]), 'not logged: ' + logged);
