@@ -80,5 +80,30 @@ class ProfileTest(unittest.TestCase):
         self.assertLessEqual(rep["max_grade_change_10m"], 0.02)
 
 
+class PitchTest(unittest.TestCase):
+    """Task 11e: the smoothing must not flatten a real short pitch. Over 50 m windows clear of the gully fills the baked grade
+    stays within 1 point of the raw lane median's (the DGM1 under the road, no smoothing)."""
+
+    def test_short_pitch_kept(self):
+        def pitch(x, z):  # 8 % road with a 40 m pitch at 14 % (eased in and out over 10 m each)
+            u = np.clip((x - 600) / 40.0, 0.0, 1.0)
+            return plane(x, z) + 0.06 * 40.0 * (u - np.sin(2 * np.pi * u) / (2 * np.pi))
+
+        s, y, rep = heights.road_profile(road(), pitch, WIDTH)
+        self.assertLessEqual(rep["pitch_loss_50m"], 0.01)
+        i0, i1 = int(np.argmin(abs(s - 595))), int(np.argmin(abs(s - 645)))
+        real = float(pitch(s[i1], 0) - pitch(s[i0], 0)) / (s[i1] - s[i0])      # 12.8 % over the 50 m round the pitch
+        self.assertGreater((y[i1] - y[i0]) / (s[i1] - s[i0]), real - 0.01)
+
+    def test_pitch_loss_measures_flattening(self):
+        s = np.arange(0, 400, 2.0)
+        raw = np.where(s < 200, 0.06 * s, 12 + 0.12 * (s - 200))
+        flat = 0.09 * s  # a profile smoothed into one grade: the 12 % half lost 3 points
+        self.assertAlmostEqual(heights.pitch_loss(s, raw, flat, np.zeros(len(s), bool)), 0.03, places=6)
+        # a window touching a fill is not compared (the gully is not a pitch)
+        fill = s >= 200
+        self.assertLess(heights.pitch_loss(s, raw, flat, fill), 0.01)
+
+
 if __name__ == "__main__":
     unittest.main()

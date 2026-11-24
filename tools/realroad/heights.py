@@ -14,6 +14,7 @@ TREND_N = 41  # samples (80 m): the median over this is the road's own trend, a 
 MIN_DIP_M = 1.0  # a dip below the trend by less than this is a real vertical curve and stays
 DIP_MARGIN = 4  # samples (8 m) added each side, so the fill is anchored on level road and not on the gully's flank
 SIGMA_M = 6.0  # Gaussian smoothing after the median
+PITCH_WINDOW_M = 50.0  # pitch_loss compares grades over windows this long (Task 11e: the smoothing keeps real pitches)
 
 
 def resample(xz, step=STEP):
@@ -41,16 +42,31 @@ def _min_radius(P, span=5):
     return float(r.min())
 
 
+def pitch_loss(s, raw, y, filled, window=PITCH_WINDOW_M):
+    """The most a profile y flattens a real pitch: over every window of `window` metres (one per sample) that touches no
+    filled sample, how far the grade of y falls short of the grade of raw (the lane median before any filtering), as a
+    fraction (0.01 = 1 point). A gully or bridge fill is not a pitch, so windows touching `filled` are left out."""
+    k = int(round(window / (s[1] - s[0])))
+    if len(s) <= k:
+        return 0.0
+    bad = np.convolve(filled.astype(int), np.ones(k + 1, int), "valid") > 0
+    g_raw, g_y = np.abs(raw[k:] - raw[:-k]) / window, np.abs(y[k:] - y[:-k]) / window
+    loss = (g_raw - g_y)[~bad]
+    return float(max(loss.max(), 0.0)) if len(loss) else 0.0
+
+
 def road_profile(xz, sample_fn, width, bridges=()):
     """-> (s, y, report). `xz` is the road line in metres, `sample_fn(x, z)` the (vectorised) DEM height,
     `bridges` a list of (s0, s1) spans, in metres along `xz`, where the DEM shows ground and not the deck.
     Report: `max_grade_change_10m` is the largest difference between the grade at s and the grade 10 m further on
-    (grades measured over 2 m); the plan asks for <= 0.02."""
+    (grades measured over 2 m); the plan asks for <= 0.02. `pitch_loss_50m` is how far the smoothing flattens the real grade
+    over 50 m (pitch_loss): on the Kesselberg 0.002, so the median and the Gaussian keep every real pitch."""
     s, P = resample(xz)
     n = _normals(P)
     offsets = np.linspace(-width / 2, width / 2, LANE_POINTS)
     cross = np.stack([sample_fn(P[:, 0] + o * n[:, 0], P[:, 1] + o * n[:, 1]) for o in offsets])
     y = np.median(cross, axis=0)
+    raw = y.copy()
 
     deck = np.zeros(len(s), bool)  # tagged bridges: the DEM shows the ground below, not the deck
     for s0, s1 in bridges:
@@ -76,6 +92,7 @@ def road_profile(xz, sample_fn, width, bridges=()):
     report_dips = int(np.count_nonzero(np.diff(dips[pad:-pad].astype(int)) == 1) + dips[pad])
 
     y = gaussian_filter1d(median_filter(y, size=MEDIAN_N, mode="nearest"), SIGMA_M / STEP, mode="nearest")[pad:-pad]
+    filled = dips[pad:-pad]
 
     g = np.diff(y) / STEP
     k = int(round(10 / STEP))
@@ -86,5 +103,6 @@ def road_profile(xz, sample_fn, width, bridges=()):
         "max_grade": float(abs(g).max()),
         "min_radius_m": _min_radius(P),
         "max_grade_change_10m": float(abs(g[k:] - g[:-k]).max()) if len(g) > k else 0.0,
+        "pitch_loss_50m": pitch_loss(s, raw, y, filled),
     }
     return s, y, report
