@@ -650,8 +650,8 @@ if 'body' in STAGES:
     TDY = 0.06                                                              # how far the road book stands above the first draft
     plate('towerbrk', hull(circ(0.43, 1.025, 0.022) + circ(0.63, 1.035, 0.03) + circ(0.60, 1.105, 0.022)), 0.036, X_tdark, 'body', bevel=0.004)
     for sg in (-1, 1):
-        cutplate('towerside%d' % sg, hull(circ(0.615, 1.0, 0.03) + circ(0.535, 1.30 + TDY, 0.03) + circ(0.585, 1.32 + TDY, 0.02) + circ(0.66, 1.02, 0.02)),
-                 [circ(0.60, 1.08, 0.02, 14), circ(0.585, 1.17, 0.02, 14), circ(0.565, 1.26, 0.018, 14), circ(0.55, 1.33, 0.016, 14)], 0.005, X_tdark, 'body', off=sg * 0.088)
+        cutplate('towerside%d' % sg, hull(circ(0.615, 1.0, 0.03) + circ(0.555, 1.31, 0.03) + circ(0.60, 1.33, 0.02) + circ(0.66, 1.02, 0.02)),
+                 [circ(0.60, 1.08, 0.02, 14), circ(0.585, 1.17, 0.02, 14), circ(0.575, 1.25, 0.018, 14)], 0.005, X_tdark, 'body', off=sg * 0.088)
     # the tower's spine: a carbon web on the centre line from the bracket up behind the light, and the nav holder's lightened plate on top
     M_carbon = mat('M_dkcarbon', '24262a')
     plate('towerspine', hull(circ(0.625, 1.04, 0.03) + circ(0.655, 1.28, 0.025) + circ(0.60, 1.40, 0.025) + circ(0.56, 1.12, 0.03)), 0.034, M_carbon, 'body', bevel=0.006)
@@ -679,19 +679,25 @@ if 'body' in STAGES:
     rows = [[(xf - d * (1 - math.cos(a)), y - dr * (1 - math.cos(a)), w * math.sin(a)) for a in [math.pi / 2 * k / 4 for k in range(-4, 5)]] for (y, xf, w, d, dr) in SCR]
     panel('screen', tight(rows, 0.06), 0.004, S_screen, 'body', subsurf=2)
     for sg in (-1, 1): rod('screenstay%d' % sg, (0.60, 1.33, sg * 0.09), (0.60, 1.33, sg * 0.152), 0.005, X_tdark, 'body', seg=8)
-    # road book: a box tilted 30 degrees towards the rider, the paper under its window, the two rollers, the advance knob on the right
-    RBK = (0.53, 1.33 + TDY, 0.0); EY = (0.866, 0.5, 0.0); RN = (-0.5, 0.866)
-    def rbp(v, n, z=0.0): return (RBK[0] + EY[0] * v + RN[0] * n, RBK[1] + EY[1] * v + RN[1] * n, z)
-    plate('roadbook', [(-0.105, -0.065), (0.105, -0.065), (0.105, 0.065), (-0.105, 0.065)], 0.05, G_black, 'body', origin=RBK, ex=(0, 0, 1), ey=EY, bevel=0.006)
-    plate('roadbook_paper', [(-0.082, -0.044), (0.082, -0.044), (0.082, 0.044), (-0.082, 0.044)], 0.002, M_paper, 'body', origin=rbp(0, 0.0255), ex=(0, 0, 1), ey=EY, bevel=0.0005)
-    for v in (-0.052, 0.052): rod('roadbook_roll%.2f' % v, rbp(v, 0.022, -0.09), rbp(v, 0.022, 0.09), 0.008, X_alu, 'body', seg=10)
-    cyl('roadbook_knob', 0.012, 0.016, rbp(-0.03, 0.0, 0.118), M_red if 'controls' in STAGES else G_black, 'body', axis='z', seg=12, bevel=0.002)
-    # trip meter and cap repeater side by side above the road book, inside the screen
-    for sg in (-1, 1):
-        q = rbp(0.098, 0.0, sg * 0.052)
-        plate('trip%d' % sg, [(-0.045, -0.026), (0.045, -0.026), (0.045, 0.026), (-0.045, 0.026)], 0.03, G_black, 'body', origin=q, ex=(0, 0, 1), ey=EY, bevel=0.004)
-        plate('tripglass%d' % sg, [(-0.037, -0.018), (0.037, -0.018), (0.037, 0.018), (-0.037, 0.018)], 0.002, mat('G_dkglass', '2a3b45'), 'body', origin=rbp(0.098, 0.0155, sg * 0.052), ex=(0, 0, 1), ey=EY, bevel=0.0005)
-
+    # the cockpit (after the factory rally bikes): a big landscape display standing nearly upright on the tower just above the bars - the game draws its
+    # live dash on the glass (SPRUNG.rally.dash) - and under it, right over the bar clamp, a small trip computer whose LCD shows the speed (SPRUNG.rally.ico).
+    # Both are carried by the tower and stay put while the bars turn under them.
+    G_glass = mat('G_dkglass', '1c252b'); M_lcd = mat('M_dklcd', '9aa394')
+    DSP, DUP = (0.49, 1.388), (math.cos(math.radians(65)), math.sin(math.radians(65)))          # display: centre of its glass, the way its face points up
+    DN = (-DUP[1], DUP[0])                                                                     # out of its face, towards the rider
+    def dsp(v, n, z=0.0): return (DSP[0] + DUP[0] * v + DN[0] * n, DSP[1] + DUP[1] * v + DN[1] * n, z)
+    EY = (DUP[0], DUP[1], 0.0)
+    plate('display', [(-0.112, -0.078), (0.112, -0.078), (0.12, -0.068), (0.12, 0.068), (0.112, 0.078), (-0.112, 0.078), (-0.12, 0.068), (-0.12, -0.068)], 0.032, G_black, 'body', origin=dsp(0, -0.016), ex=(0, 0, 1), ey=EY, bevel=0.005)
+    plate('display_glass', [(-0.104, -0.062), (0.104, -0.062), (0.104, 0.062), (-0.104, 0.062)], 0.002, G_glass, 'body', origin=dsp(0, 0.0), ex=(0, 0, 1), ey=EY, bevel=0.0005)
+    many('display_btn', X_alu, 'body', lambda bm: [bm_tube(bm, dsp(-0.07, -0.002, z), dsp(-0.07, 0.004, z), 0.0045, 10) for z in (-0.075, -0.045, 0.045, 0.075)], 30)          # (on the face under the glass: the hand guards pass close by its sides at full lock)
+    plate('display_mount', hull(circ(0.0, 0.0, 0.03) + circ(0.06, -0.02, 0.02)), 0.05, X_tdark, 'body', origin=dsp(-0.03, -0.045), ex=(DUP[0], DUP[1], 0), ey=(DN[0], DN[1], 0), bevel=0.004)
+    # the trip computer: a small black box with a grey LCD, leaning back a little more, on a short arm from the tower's bracket
+    ICO, IUP = (0.43, 1.262), (math.cos(math.radians(60)), math.sin(math.radians(60))); IN_ = (-IUP[1], IUP[0])
+    def icp(v, n, z=0.0): return (ICO[0] + IUP[0] * v + IN_[0] * n, ICO[1] + IUP[1] * v + IN_[1] * n, z)
+    plate('ico', [(-0.056, -0.026), (0.056, -0.026), (0.056, 0.026), (-0.056, 0.026)], 0.03, G_black, 'body', origin=icp(0, -0.015), ex=(0, 0, 1), ey=(IUP[0], IUP[1], 0), bevel=0.005)
+    plate('ico_lcd', [(-0.042, -0.016), (0.042, -0.016), (0.042, 0.016), (-0.042, 0.016)], 0.002, M_lcd, 'body', origin=icp(0.002, 0.0), ex=(0, 0, 1), ey=(IUP[0], IUP[1], 0), bevel=0.0005)
+    many('ico_btn', X_dark, 'body', lambda bm: [bm_tube(bm, icp(-0.02, -0.004, z), icp(-0.02, 0.003, z), 0.004, 8) for z in (-0.049, 0.049)], 30)
+    rod('ico_arm', icp(0, -0.03), (0.575, 1.21, 0.0), 0.009, X_tdark, 'body', seg=10)
     # ---- guards: plastic sleeves over the front of the stanchions (they slide with the fork), hand guards on the bars
     FG = mat('G_dkguard', '1b1c20')
     for sg in (-1, 1):
@@ -756,17 +762,17 @@ if all(k in STAGES for k in ('chassis', 'engine', 'controls', 'body')):
     sk = [o for o in ASM['body'] if o.name == OBJPRE + 'skin_field1'][0]
     fx, fy = L((-0.40, 0.83)); ok, loc, nrm, idx = sk.ray_cast(V(fx, fy, 0.5), Vector((0, 1, 0)))
     side_z = round(-loc.y + 0.003, 4) if ok else 0.137
-    PAPER = Vector(rbp(0, 0.0275)) + Dv
+    PAPER = Vector(dsp(0, 0.0012)) + Dv; ICOG = Vector(icp(0.002, 0.0012)) + Dv
     EXo = Vector(cpt(1.0)) + Dv; EXg = Vector(cpt(0.96)) + Dv
     res['sprung'] = dict(
         wb=WB, Rr=RR, Rf=RF, rake=round(math.degrees(RAKE), 2), head=r4(L(sp(0.6))[:2]), PIV=r4(L(PIV)), S0=r4(L(S0)[:2]), S1=r4(L(S1)[:2]), SPR=r4(SPRl),
         chain=[r1c, r2c, CHZ, int(round(clen / 0.01634 / 2)) * 2], hose=[r4(q) for q in HPs], hoseSides=[-1],
         travel=2.2, forkMax=0.27, link=0.4, linkRange=[-0.52, 0.15], linkage=dict(F0=r4(L(LF)), R0=r4(L(RK0)), R2=r4(L(RK2))),
-        tyre=dict(ar=round((RR - KR - RIMR) / 2 + KR / 2, 4), br=WR, af=round((RF - KF - RIMF) / 2 + KF / 2, 4), bf=WF), clear=True, gripFollow=True, steerMax=0.55,
+        tyre=dict(ar=round((RR - KR - RIMR) / 2 + KR / 2, 4), br=WR, af=round((RF - KF - RIMF) / 2 + KF / 2, 4), bf=WF), clear=True, gripFollow=True, steerMax=0.5,
         ex=[r4(EXo), r4(cdv), 0.021], heat=dict(f=[0.112, 0.15, 0.062], r=[0.088, 0.12, 0.068], glow=[[r4(EXg), r4(cdv), 0.02]]),
-        bar=r4(gm), grip=r4(list(gm) + list(ga)), lever=[0.05, -0.013], leverPiv=r4(list(piv + Dv) + list(pax)), dash=[round(PAPER.x, 4), round(PAPER.y, 4), 30.0, 0.95],
+        bar=r4(gm), grip=r4(list(gm) + list(ga)), lever=[0.05, -0.013], leverPiv=r4(list(piv + Dv) + list(pax)), dash=[round(PAPER.x, 4), round(PAPER.y, 4), 65.0, 1.2], povMove=[0.18, 0.06, 0.08], ico=[round(ICOG.x, 4), round(ICOG.y, 4), 60.0, 0.084],
         side=[round(fx, 4), round(fy, 4), side_z, 0.085, 0],
-        fit=dict(hip=r4(L((-0.19, 1.005))), sh=[-0.02, 1.54, 0.12, 1.46], foot=r4(L((PEG[0], PEG[1] + 0.07))) + [0.196], leanVis=1.05, pov=r4(L((-0.19, 1.695))) + [0.36], chest=[0.125, 0.55, 0.42]))
+        fit=dict(hip=r4(L((-0.19, 1.005))), sh=[-0.02, 1.54, 0.12, 1.46], foot=r4(L((PEG[0], PEG[1] + 0.07))) + [0.196], leanVis=1.05, pov=r4(L((-0.19, 1.695))) + [0.36], chest=[0.125, 0.55, 0.42, 1.0]))
     import json
     open(OUT + 'renders/rally_export.json', 'w').write(json.dumps(res['sprung'], indent=1))
 

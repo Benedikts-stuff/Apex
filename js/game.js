@@ -528,7 +528,7 @@
     const v = G.vis[0]; if (!v) return; const rig = v.rider;
     if (on === povOn && rig.pov === on) return; povOn = on;      // also checked against the rider itself: after a restart the bike is a new one and still shows everything
     if (on) G.povReset = true; rig.pov = on; rig.torso.visible = !on; rig.helmet.visible = !on; AX.RiderBatch.setTwoSided(on === 'pov' && !!((rig.fit && rig.fit.pov) || v.povMove));   // on: false, 'pov' (cockpit) or 'chest'
-    if (on && !v.dash && v.spec.style.dash !== false) makeDash(v); if (v.dash) v.dash.visible = !!on;
+    if (on && !v.dash && v.spec.style.dash !== false) makeDash(v); if (v.dash) v.dash.visible = !!on; if (v.ico) v.ico.visible = !!on;
     camera.near = on ? 0.05 : 0.3; camera.updateProjectionMatrix();
   }
   /* digital dash on the top yoke: gear, speed, rev bar with shift lights (only in the helmet cam) */
@@ -544,6 +544,11 @@
     if (da) { frame.visible = false; m.position.z = 0; g.scale.setScalar(da[3] || 0.7); g.rotation.set(0, -Math.PI / 2, 0); g.rotateX(-da[2]);      // da[3]: a smaller picture for a narrow display
       g.position.set(da[0] - 0.0025 * Math.sin(da[2]) - 0.003 * Math.cos(da[2]), da[1] - 0.0025 * Math.cos(da[2]) + 0.003 * Math.sin(da[2]), 0); }
     v.susG.add(g); v.dash = g; v.dashCtx = c.getContext('2d'); v.dashCtx.setTransform(4, 0, 0, 4, 0, 0); v.dashTex = tx; v.dashT = 0;
+    // a second, small display of the model's own (icoAt: centre of its glass, lean, width): a trip computer whose LCD shows the speed (the rally bike)
+    const ia = v.icoAt;
+    if (ia) { const c2 = document.createElement('canvas'); c2.width = 512; c2.height = 192; const t2 = new THREE.CanvasTexture(c2); t2.encoding = THREE.sRGBEncoding; t2.anisotropy = 8;
+      const g2 = new THREE.Group(); g2.add(new THREE.Mesh(new THREE.PlaneGeometry(ia[3], ia[3] * 0.375), new THREE.MeshBasicMaterial({ map: t2, toneMapped: false })));
+      g2.rotation.set(0, -Math.PI / 2, 0); g2.rotateX(-ia[2]); g2.position.set(ia[0], ia[1], 0); v.susG.add(g2); v.ico = g2; v.icoCtx = c2.getContext('2d'); v.icoCtx.setTransform(4, 0, 0, 4, 0, 0); v.icoTex = t2; }
   }
   function drawDash(v, p, dt) {
     if (!v.dash) return; v.dashT -= dt; if (v.dashT > 0) return; v.dashT = 1 / 30;      // (often enough for the ABS light to flicker with its pulses)
@@ -569,6 +574,10 @@
       if (fh > 0.5) { g.fillStyle = gv >= 1 ? '#ff3b30' : gv > 0.75 ? '#ffb000' : '#d6dbe0'; g.fillRect(x, y0 + hh - fh, w, fh); }
       g.fillStyle = '#f2f4f6'; g.fillRect(x - 5, y0 + hh / 2 - 1, w + 10, 2); }
     v.dashTex.needsUpdate = true;
+    if (v.icoCtx) {      // the trip computer: black segments on a grey-green LCD, the speed and its unit
+      const g2 = v.icoCtx; g2.fillStyle = '#a3ac9c'; g2.fillRect(0, 0, 128, 48);
+      g2.fillStyle = '#16190f'; g2.font = '700 40px "Helvetica Neue", Arial, sans-serif'; g2.textAlign = 'right'; g2.textBaseline = 'alphabetic'; g2.fillText(String(Math.round(p.speed * 3.6)), 96, 42);
+      g2.font = '700 11px "Helvetica Neue", Arial, sans-serif'; g2.textAlign = 'left'; g2.fillText('km/h', 99, 42); v.icoTex.needsUpdate = true; }
   }
   /* chest cam: an action camera strapped to the rider's chest. It goes wherever the upper body goes - hanging off, tucking in, sitting up -
      so the bike moves about underneath it, and the arms, the knees and the road sliding past them are all in shot. */
@@ -583,7 +592,7 @@
     G.povSlope = damp(G.povSlope, Math.atan(p.slope || 0), 2.5, dt);
     G.povLook = damp(G.povLook, clamp(p.lean * 0.34, -0.42, 0.42), 2.2, dt);         // and it looks into the corner, the way the rider does
     const cf = rig.fit && rig.fit.chest; _hp.set(cf ? cf[0] : 0.125, cf ? cf[1] : 0.55, 0); rig.torso.localToWorld(_hp);                           // high on the chest, just clear of the leathers: over the tank, not behind it
-    v.susG.worldToLocal(_hp); _hp.z *= 0.6; v.susG.localToWorld(_hp);                 // most of the way out with the body - far enough to feel it, not so far that the bike leaves the frame
+    v.susG.worldToLocal(_hp); _hp.z *= cf && cf[3] != null ? cf[3] : 0.6; v.susG.localToWorld(_hp);      // most of the way out with the body - far enough to feel it, not so far that the bike leaves the frame (fit.chest[3]: a model's own share)
     _e.set(0, -G.povYaw, G.povSlope + G.povPitch - (cf ? cf[2] : 0.3), 'YZX'); _q.setFromEuler(_e);
     _q2.setFromAxisAngle(V3Y, -Math.PI / 2 - G.povLook); _q.multiply(_q2);
     _q2.setFromAxisAngle(V3Z, -G.povRoll); _q.multiply(_q2);

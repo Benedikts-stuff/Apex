@@ -377,9 +377,10 @@
      and, optionally, how he rides: style 'motard' = he stays upright on top of the bike and pushes it down into the corner, elbows up, inside leg
      out in front. No bike uses it at present: the supermoto's rider hangs off like the others, knee and elbow down;
      leanVis: the furthest the bike is ever drawn leaned over [rad] (its bars and guards stay clear of the road);
-     pov / chest: where the helmet and chest cameras sit and how far they look down, when the usual place would leave the bars out of shot;
+     pov / chest: where the helmet and chest cameras sit and how far they look down, when the usual place would leave the bars out of shot (chest[3]: how much of the
+     body's sideways movement the chest camera follows, default 0.6);
      povMove (on the model): how far the helmet camera's eye point goes with the rider [sideways at full hang-off, down and forward at full tuck] - without it the eye stays on the
-     centre line (Duetto, Motard). steerMax: the furthest the bars are drawn turned [rad]. gripFollow: the hands stay on the grips as the bars turn.
+     centre line (Duetto, Motard). ico: a second display of the model's own, a trip computer that shows the speed [x, y, lean from upright in degrees, width]. steerMax: the furthest the bars are drawn turned [rad]. gripFollow: the hands stay on the grips as the bars turn.
      fit.chestLegs false: thighs, knees and upper arms are left out of the chest camera's picture (on a sport bike they sit right beside it) */
   const SPRUNG = {
     duetto: { grip: [0.3047, 1.0561, 0.3265, -0.2698, 0.0156, 0.9628], lever: [0.052, -0.020], leverPiv: [0.3884, 1.0664, 0.2478, -0.0633, 0.9878, -0.1422], wb: 1.42, Rr: 0.325, Rf: 0.315, rake: 24, head: [0.398, 0.932], PIV: [-0.15, 0.43], S0: [-0.20, 0.716], S1: [-0.325, 0.458], SPR: [-0.075, 0.445], chain: [0.0385, 0.1095, -0.118, 108],
@@ -390,14 +391,15 @@
       travel: 1.6, forkMax: 0.17, link: 0.36, gripFollow: true, linkage: { F0: [-0.09, 0.31], R0: [-0.34, 0.36], R2: [-0.144, 0.265] }, tyre: { ar: 0.040, br: 0.0885, af: 0.0365, bf: 0.0632 }, plate: [0.5026, 0.9993, 0.125], side: [-0.275, 0.818, 0.1295, 0.082], ex: [[-0.757, 0.8175, 0.188], [-0.886, 0.464, 0.022], 0.0215],
       bar: [0.286, 1.174, 0.367], grip: [0.2853, 1.1939, 0.367, -0.1582, 0.01, 0.9874], lever: [0.050, -0.013], leverPiv: [0.3553, 1.2086, 0.2776, -0.1689, 0.9661, -0.1954], fit: { hip: [-0.15, 0.985], sh: [0.045, 1.467, 0.185, 1.385], foot: [-0.20, 0.40, 0.172], leanVis: 1.14, pov: [-0.15, 1.66, 0.36], chest: [0.125, 0.55, 0.42] } },
     /* the rally bike (tools/blender_dakar.py): 21/18-inch wire wheels on knobbly tyres, a disc each end, the shock worked through a rising-rate linkage (its points
-       found by a search, tools/dakar_suspension_check.py), the roadbook on the tower as its dash (dash: centre, lean from upright in degrees, scale of the picture),
+       found by a search, tools/dakar_suspension_check.py), a big display on the tower as its dash (dash: centre, lean from upright in degrees, scale of the picture) and a trip computer under it showing the speed (ico),
+       the helmet camera going with the rider (povMove), the chest camera following the body all the way (fit.chest[3]),
        the number on the white fields of the side skin, a clear wrap-around screen. Every point measured on the finished model (blender/renders/rally_export.json) */
     rally: { wb: 1.535, Rr: 0.347, Rf: 0.355, rake: 27.0, head: [0.4528, 0.9242], PIV: [-0.2027, 0.5446], S0: [-0.1438, 0.8259], S1: [-0.3167, 0.43], SPR: [-0.1227, 0.5446], chain: [0.0335, 0.1264, -0.086, 114],
       hose: [[0.5079, 0.9747, 0.056], [0.5413, 0.843, 0.06], [0.5462, 0.6968, 0.084], [0.6229, 0.5198, 0.09], [0.6145, 0.4168, 0.074]], hoseSides: [-1],
-      travel: 2.2, forkMax: 0.27, link: 0.4, linkRange: [-0.52, 0.15], linkage: { F0: [-0.2136, 0.4646], R0: [-0.3529, 0.3904], R2: [-0.2092, 0.3996] }, tyre: { ar: 0.0592, br: 0.071, af: 0.0441, bf: 0.047 }, clear: true, gripFollow: true, steerMax: 0.55,
+      travel: 2.2, forkMax: 0.27, link: 0.4, linkRange: [-0.52, 0.15], linkage: { F0: [-0.2136, 0.4646], R0: [-0.3529, 0.3904], R2: [-0.2092, 0.3996] }, tyre: { ar: 0.0592, br: 0.071, af: 0.0441, bf: 0.047 }, clear: true, gripFollow: true, steerMax: 0.5,
       ex: [[-1.0127, 0.7596, 0.21], [-0.8757, 0.4825, 0.0179], 0.021], heat: { f: [0.112, 0.15, 0.062], r: [0.088, 0.12, 0.068], glow: [[[-0.9931, 0.7488, 0.2096], [-0.8757, 0.4825, 0.0179], 0.02]] },
-      bar: [0.2721, 1.3358, 0.374], grip: [0.2721, 1.3358, 0.374, -0.1619, 0.012, 0.9867], lever: [0.05, -0.013], leverPiv: [0.3433, 1.3494, 0.2833, -0.1624, 0.9625, -0.2173], dash: [0.4936, 1.4584, 30.0, 0.95], side: [-0.4227, 0.8746, 0.143, 0.085, 0],
-      fit: { hip: [-0.2127, 1.0496], sh: [-0.02, 1.54, 0.12, 1.46], foot: [-0.1807, 0.4866, 0.196], leanVis: 1.05, pov: [-0.2127, 1.7396, 0.36], chest: [0.125, 0.55, 0.42] } },
+      bar: [0.2721, 1.3358, 0.374], grip: [0.2721, 1.3358, 0.374, -0.1619, 0.012, 0.9867], lever: [0.05, -0.013], leverPiv: [0.3433, 1.3494, 0.2833, -0.1624, 0.9625, -0.2173], dash: [0.4662, 1.4331, 65.0, 1.2], ico: [0.4073, 1.3089, 60.0, 0.084], povMove: [0.18, 0.06, 0.08], side: [-0.4227, 0.8746, 0.143, 0.085, 0],
+      fit: { hip: [-0.2127, 1.0496], sh: [-0.02, 1.54, 0.12, 1.46], foot: [-0.1807, 0.4866, 0.196], leanVis: 1.05, pov: [-0.2127, 1.7396, 0.36], chest: [0.125, 0.55, 0.42, 1.0] } },
     /* the two sport bikes (tools/blender_sport.py): faired, clip-ons, a clear screen, a dash of their own (dash: centre of its glass and how far it leans back from upright, in degrees),
        two megaphones on the V4 (ex: under the tail, ex2: low on the right). clear: the screen is clear glass. heat: where the brake discs' friction rings are
        (f / r: inner radius, outer radius, z) and where the glow sits in each pipe ([place, direction, radius]). side: number on the tail's flanks [x, y, z, size, tilt] */
@@ -692,7 +694,7 @@
 
     const bike = {
       root: rootG, leanG, pitchG, bodyG, susG, steerG, wheelF, wheelR, handLevers, rider: riderRig, paint, brakeMat, spec, scale: sc,
-      Rr, Rf, hx, wfHolder, tw, tyreA: [1, 1], rT: 0.105, heat, wear, susp, flame, tyre: MD && BMOD ? MD.tyre : null, povMove: MD && MD.povMove ? MD.povMove : null, steerMax: MD && MD.steerMax ? MD.steerMax : 0, dashAt: MD && BMOD && MD.dash ? [MD.dash[0] * wb / BWB, MD.dash[1], (90 - MD.dash[2]) * Math.PI / 180, MD.dash[3]] : null, dive: 0, diveV: 0, steerVis: 0, shake: 0, crashedVis: false, riderHolder: null,
+      Rr, Rf, hx, wfHolder, tw, tyreA: [1, 1], rT: 0.105, heat, wear, susp, flame, tyre: MD && BMOD ? MD.tyre : null, povMove: MD && MD.povMove ? MD.povMove : null, steerMax: MD && MD.steerMax ? MD.steerMax : 0, dashAt: MD && BMOD && MD.dash ? [MD.dash[0] * wb / BWB, MD.dash[1], (90 - MD.dash[2]) * Math.PI / 180, MD.dash[3]] : null, icoAt: MD && BMOD && MD.ico ? [MD.ico[0] * wb / BWB, MD.ico[1], (90 - MD.ico[2]) * Math.PI / 180, MD.ico[3]] : null, dive: 0, diveV: 0, steerVis: 0, shake: 0, crashedVis: false, riderHolder: null,
       /* contact patches in world space (for skid marks / smoke) */
       rearContact(out) { return out.set(-hx, 0.02, 0).applyMatrix4(leanG.matrixWorld); },
       frontContact(out) { return out.set(hx, 0.02, 0).applyMatrix4(leanG.matrixWorld); },
