@@ -366,7 +366,8 @@
      head/rake: a point on the steering axis and its angle · PIV: swingarm pivot · S0/S1: shock eyes on frame and swingarm · SPR: gearbox sprocket
      travel: how much further than the Duetto it dives and squats (long-travel suspension) · forkMax: the most the fork may close up
      linkage: the shock is worked through a linkage - a rocker turning on the frame (F0) that carries the shock's lower eye (S1), and dog bones
-     from the rocker (R2) to the swingarm (R0); both are parts of their own and the four-bar is solved every frame. link: the share of the wheel's
+     from the rocker (R2) to the swingarm (R0); both are parts of their own and the four-bar is solved every frame (linkRange: the swingarm angles [rad] it is
+     solved for, default -0.24 .. 0.11; a long-travel bike needs more). link: the share of the wheel's
      travel the shock's eye moves if those parts are missing (0: the eye sits on the swingarm itself)
      chain: [gearbox sprocket radius, wheel sprocket radius, z, number of links] · hose: front brake line, top to caliper, and the sides that have one
      tyre: half axes of the tyres' cross-sections (rear a/b, front a/b) · plate: number on the front plate [x, y, size] · side: number on the side panels
@@ -388,6 +389,15 @@
       hose: [[0.5206, 0.8468, 0.055], [0.5477, 0.7206, 0.06], [0.5386, 0.6044, 0.084], [0.5993, 0.4558, 0.092], [0.5588, 0.3712, 0.09]], hoseSides: [-1],
       travel: 1.6, forkMax: 0.17, link: 0.36, gripFollow: true, linkage: { F0: [-0.09, 0.31], R0: [-0.34, 0.36], R2: [-0.144, 0.265] }, tyre: { ar: 0.040, br: 0.0885, af: 0.0365, bf: 0.0632 }, plate: [0.5026, 0.9993, 0.125], side: [-0.275, 0.818, 0.1295, 0.082], ex: [[-0.757, 0.8175, 0.188], [-0.886, 0.464, 0.022], 0.0215],
       bar: [0.286, 1.174, 0.367], grip: [0.2853, 1.1939, 0.367, -0.1582, 0.01, 0.9874], lever: [0.050, -0.013], leverPiv: [0.3553, 1.2086, 0.2776, -0.1689, 0.9661, -0.1954], fit: { hip: [-0.15, 0.985], sh: [0.045, 1.467, 0.185, 1.385], foot: [-0.20, 0.40, 0.172], leanVis: 1.14, pov: [-0.15, 1.66, 0.36], chest: [0.125, 0.55, 0.42] } },
+    /* the rally bike (tools/blender_dakar.py): 21/18-inch wire wheels on knobbly tyres, a disc each end, the shock worked through a rising-rate linkage (its points
+       found by a search, tools/dakar_suspension_check.py), the roadbook on the tower as its dash (dash: centre, lean from upright in degrees, scale of the picture),
+       the number on the white fields of the side skin, a clear wrap-around screen. Every point measured on the finished model (blender/renders/rally_export.json) */
+    rally: { wb: 1.535, Rr: 0.347, Rf: 0.355, rake: 27.0, head: [0.4528, 0.9242], PIV: [-0.2027, 0.5446], S0: [-0.1438, 0.8259], S1: [-0.3167, 0.43], SPR: [-0.1227, 0.5446], chain: [0.0335, 0.1264, -0.086, 114],
+      hose: [[0.5079, 0.9747, 0.056], [0.5413, 0.843, 0.06], [0.5462, 0.6968, 0.084], [0.6229, 0.5198, 0.09], [0.6145, 0.4168, 0.074]], hoseSides: [-1],
+      travel: 2.2, forkMax: 0.27, link: 0.4, linkRange: [-0.52, 0.15], linkage: { F0: [-0.2136, 0.4646], R0: [-0.3529, 0.3904], R2: [-0.2092, 0.3996] }, tyre: { ar: 0.0592, br: 0.071, af: 0.0441, bf: 0.047 }, clear: true, gripFollow: true, steerMax: 0.55,
+      ex: [[-1.0127, 0.7596, 0.21], [-0.8757, 0.4825, 0.0179], 0.021], heat: { f: [0.112, 0.15, 0.062], r: [0.088, 0.12, 0.068], glow: [[[-0.9931, 0.7488, 0.2096], [-0.8757, 0.4825, 0.0179], 0.02]] },
+      bar: [0.2721, 1.3358, 0.374], grip: [0.2721, 1.3358, 0.374, -0.1619, 0.012, 0.9867], lever: [0.05, -0.013], leverPiv: [0.3433, 1.3494, 0.2833, -0.1624, 0.9625, -0.2173], dash: [0.4936, 1.4584, 30.0, 0.95], side: [-0.4227, 0.8746, 0.143, 0.085, 0],
+      fit: { hip: [-0.2127, 1.0496], sh: [-0.02, 1.54, 0.12, 1.46], foot: [-0.1807, 0.4866, 0.196], leanVis: 1.05, pov: [-0.2127, 1.7396, 0.36], chest: [0.125, 0.55, 0.42] } },
     /* the two sport bikes (tools/blender_sport.py): faired, clip-ons, a clear screen, a dash of their own (dash: centre of its glass and how far it leans back from upright, in degrees),
        two megaphones on the V4 (ex: under the tail, ex2: low on the right). clear: the screen is clear glass. heat: where the brake discs' friction rings are
        (f / r: inner radius, outer radius, z) and where the glow sits in each pipe ([place, direction, radius]). side: number on the tail's flanks [x, y, z, size, tilt] */
@@ -540,7 +550,7 @@
     const wheelF = new THREE.Mesh(wheelGeometry(Rf, wF, RIMS[spec.id] || 0x222, false), mats.gloss);
     const wfHolder = new THREE.Group(); wfHolder.applyMatrix4(M(hx, Rf, 0).premultiply(inv)); wfHolder.add(wheelF); steerG.add(wfHolder);
     // where each tyre touches the road the ground shader darkens it (contactGround, contactUpdate): half the tread's width [m], front and rear
-    const tw = spec.id === 'supermoto' ? [0.055, 0.075] : [0.06, 0.095];
+    const tw = spec.id === 'supermoto' ? [0.055, 0.075] : spec.id === 'rally' ? [0.045, 0.07] : [0.06, 0.095];
     const wheelR = new THREE.Mesh(wheelGeometry(Rr, wR, RIMS[spec.id] || 0x222, true), mats.gloss); wheelR.position.set(-hx, Rr, 0); bodyG.add(wheelR);
 
     // ---- Blender superbike (faired bikes): swap the procedural parts for the modelled ones, keep the rig
@@ -600,7 +610,7 @@
           const linkG = new THREE.Group(); linkG.position.copy(F0); susG.add(linkG); merged(nm + 'link', Tm(F0)).forEach((m) => linkG.add(m));
           const rodG = new THREE.Group(); rodG.position.copy(R0); susG.add(rodG); merged(nm + 'rod', Tm(R0)).forEach((m) => rodG.add(m));
           const a = R2.distanceTo(F0), b = R2.distanceTo(R0), dx = R0.x - F0.x, dy = R0.y - F0.y;
-          lk = { linkG, rodG, F0, r0: R0.clone().sub(PIV), s1: S1.clone().sub(F0), a, b, a0: Math.atan2(R2.y - F0.y, R2.x - F0.x), b0: Math.atan2(R2.y - R0.y, R2.x - R0.x),
+          lk = { linkG, rodG, F0, r0: R0.clone().sub(PIV), s1: S1.clone().sub(F0), a, b, tr: MD.linkRange || [-0.24, 0.11], a0: Math.atan2(R2.y - F0.y, R2.x - F0.x), b0: Math.atan2(R2.y - R0.y, R2.x - R0.x),
             sg: (R2.x - F0.x) * -dy + (R2.y - F0.y) * dx > 0 ? 1 : -1 };      // sg: which side of the line pivot - swingarm eye the rocker's eye lies on (it stays there)
         }
         // chain: outer and inner links by turns, laid round the two sprockets every frame
@@ -1189,7 +1199,7 @@ float axContact( vec3 vp ) {
       if (S.lk) {
         // the linkage: the swingarm carries the dog bones' rear eye round its pivot; the rocker's eye is where the dog bones (length b) and the
         // rocker's arm (length a, about its pivot on the frame) meet; the rocker's turn carries the shock's lower eye with it
-        const K = S.lk, tq = clamp(th, -0.24, 0.11), c2 = Math.cos(tq), s2 = Math.sin(tq), rx = S.PIV.x + K.r0.x * c2 - K.r0.y * s2, ry = S.PIV.y + K.r0.x * s2 + K.r0.y * c2;
+        const K = S.lk, tq = clamp(th, K.tr[0], K.tr[1]), c2 = Math.cos(tq), s2 = Math.sin(tq), rx = S.PIV.x + K.r0.x * c2 - K.r0.y * s2, ry = S.PIV.y + K.r0.x * s2 + K.r0.y * c2;
         const dx = rx - K.F0.x, dy = ry - K.F0.y, d = Math.hypot(dx, dy), x = (K.a * K.a - K.b * K.b + d * d) / (2 * d), h = Math.sqrt(Math.max(0, K.a * K.a - x * x));
         const qx = K.F0.x + dx / d * x - dy / d * h * K.sg, qy = K.F0.y + dy / d * x + dx / d * h * K.sg, dl = AX.wrapAngle(Math.atan2(qy - K.F0.y, qx - K.F0.x) - K.a0), cd = Math.cos(dl), sd = Math.sin(dl);
         K.linkG.rotation.z = dl; K.rodG.position.set(rx, ry, 0); K.rodG.rotation.z = AX.wrapAngle(Math.atan2(qy - ry, qx - rx) - K.b0);

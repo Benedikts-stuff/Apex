@@ -7,6 +7,8 @@ built step by step so that every stage can be judged on its own. No real make's 
   LIFT     how far the sprung part is raised along the steering axis for ground clearance (default 0.05)
   SHOTS    list of preview views to render into blender/renders/<PREFIX>_<view>.png
   ROOT     the checkout to read the kit from and write into (default: the main checkout)
+  EXPORT   True: bake AO into vertex colours and export the game assemblies to blender/bike_rally_<assembly>.glb (needs all four stages); the rig's
+           measured points go to blender/renders/rally_export.json (js/models.js SPRUNG.rally)
 
 Assemblies (the supermoto's set): body (frame, subframe) · swing (swingarm, pivots at PIV) · link (rocker, turns on the frame) · rod (dog bones)
   front (steered: clamps, outer fork tubes) · fork (steered + slides along the fork: stanchions, axle lugs, caliper, axle)
@@ -16,7 +18,7 @@ import bpy, bmesh, math
 from mathutils import Vector, Matrix
 
 ROOT = globals().get('ROOT', '/Users/benedikt/Desktop/Apex/'); OUT = ROOT + 'blender/'
-STAGES = globals().get('STAGES', ['chassis']); SHOTS = globals().get('SHOTS', []); PREFIX = globals().get('PREFIX', 'dk')
+STAGES = globals().get('STAGES', ['chassis']); SHOTS = globals().get('SHOTS', []); PREFIX = globals().get('PREFIX', 'dk'); EXPORT = globals().get('EXPORT', False)
 SCENE, OBJPRE = 'Dakar', 'dk_'
 KIT = globals().get('KIT', ROOT + 'tools/blender_kit.py')
 exec(compile(open(KIT).read(), KIT, 'exec'), globals())
@@ -597,11 +599,10 @@ if 'body' in STAGES:
     PA, PB = (-0.62, 0.79), (-0.15, 0.62)                  # the rear slash: black below it - the two meet in a V over the frame
     for sg in (-1, 1):
         sk = moulded('skin%d' % sg, coons(SK_top, SK_bot, lerp(SK_top[0], SK_bot[0]), SK_nose, 0.02), G_turq, 'body', sg, 0.005, top=(0.02, 0.006), bot=(0.03, 0.005), last=(0.028, 0.008))
-        # livery: turquoise, black below a V of two slashes, each edged by a white stripe and a thin black pin; the start number on a white field,
+        # livery: turquoise, black below a V of two slashes, each edged by a white stripe and a thin black pin; a white field for the start number (the game prints the rider's),
         # the brand big on the front (all names made up). Lettering first, while the skin is whole.
         label('ad_apex%d' % sg, 'APEX', sk, (0.21, 0.888), 0.052, sg, T_white, 'body', tilt=0.04 * sg)
         label('ad_model%d' % sg, 'RALLY 450', sk, (0.31, 0.787), 0.019, sg, T_white, 'body', tilt=0.267 * sg)
-        label('ad_num%d' % sg, '17', sk, (-0.40, 0.83), 0.075, sg, T_black, 'body', tilt=0.0, shear=0.2, bold=0.0, track=1.1)
         label('ad_korvex%d' % sg, 'KORVEX', sk, (-0.47, 0.703), 0.02, sg, T_white, 'body', tilt=-0.347 * sg)
         label('ad_oktan%d' % sg, 'OKTAN 98', sk, (-0.235, 0.85), 0.016, sg, T_white, 'body', tilt=0.0)
         for nm, (a, b) in (('F', (SA, SB)), ('R', (PA, PB))): band([sk], 'skin_black%s%d' % (nm, sg), *off(a, b, -0.1), 0.1, 0.9, G_black, 'body')
@@ -730,6 +731,98 @@ if LIFT:
         else: o.data.transform(Matrix.Translation(DL))
         o.data.update()
     res['lift'] = {'pivot': [round(c, 4) for c in up(PIV)], 'S0': [round(c, 4) for c in up(S0)], 'ground_frame': round(0.289 + D[1], 3)}
+
+
+# ------------------------------------------------------------------ what the game's rig has to know (js/models.js, SPRUNG.rally), measured on the finished model
+if all(k in STAGES for k in ('chassis', 'engine', 'controls', 'body')):
+    r4 = lambda v: [round(float(x), 4) for x in v]
+    def L(q): return up(q)                                                   # a frame-side point after the lift (2D or 3D)
+    Dv = Vector((D[0], D[1], 0.0))
+    # the right lever's pivot bolt: the bought-in part's own pivot (tools/blender_parts.py LEVER_PIVOT), taken through the part's frame and the lever's placing
+    bm = bmesh.new(); bm.from_mesh(clipon_mesh()); isl = _islands(bm); stub = max(isl, key=lambda t: t[1][3])
+    rr_ = (stub[1][1] - stub[1][0]) / 2; cx_ = (stub[1][0] + stub[1][1]) / 2; inn = [a.co for a in stub[0] if a.co.y < 0.0]; low = min((a.co for a in stub[0]), key=lambda c: c.z)
+    A_ = Vector((cx_, sum(c.y for c in inn) / len(inn), (min(c.z for c in inn) + max(c.z for c in inn)) / 2)); u_ = (Vector((cx_, low.y, low.z + rr_)) - A_).normalized()
+    C_ = A_ + u_ * ((LEVER_CLAMP_Y - A_.y) / u_.y); px_ = (Vector((1, 0, 0)) - u_ * u_.x).normalized(); pz_ = px_.cross(u_)
+    def P_(q): q = Vector(q) - C_; return (q.dot(px_), q.dot(u_), q.dot(pz_))
+    bm.free()
+    piv = Vector(LVP[1](*P_((LEVER_PIVOT[0], LEVER_PIVOT[1], 0.0)))); pax = (Vector(LVP[1](*P_((LEVER_PIVOT[0], LEVER_PIVOT[1], 1.0)))) - piv).normalized()
+    g0, g1 = Vector(bar(0.318)), Vector(bar(0.43)); gm = (g0 + g1) / 2 + Dv; ga = (g1 - g0).normalized()
+    # the front brake line: clamped at the guide on the lower clamp (lifted with the steered parts), its foot on the caliper (on the fork)
+    HPs = [fwd(fp(0.62), 0.05, 0.056), fwd(fp(0.50), 0.02, 0.06), fwd(fp(0.38), -0.042, 0.084), fwd(fp(0.2), -0.054, 0.09), pol(F, 0.165, math.radians(158), 0.074)]
+    HPs = [tuple(Vector(q) + Dv * (1 - i / 4)) for i, q in enumerate(HPs)]
+    # the chain's length for the links: from the lifted gearbox sprocket round the wheel's
+    SPRl = L(SPR); Lc = math.hypot(SPRl[0] - A[0], SPRl[1] - A[1]); r1c, r2c = 0.0335, 0.1264; clen = 2 * Lc + math.pi * (r1c + r2c) + (r2c - r1c) ** 2 / Lc
+    # the number field on the skin: its middle, the skin's surface found by a ray from outside
+    sk = [o for o in ASM['body'] if o.name == OBJPRE + 'skin_field1'][0]
+    fx, fy = L((-0.40, 0.83)); ok, loc, nrm, idx = sk.ray_cast(V(fx, fy, 0.5), Vector((0, 1, 0)))
+    side_z = round(-loc.y + 0.003, 4) if ok else 0.137
+    PAPER = Vector(rbp(0, 0.0275)) + Dv
+    EXo = Vector(cpt(1.0)) + Dv; EXg = Vector(cpt(0.96)) + Dv
+    res['sprung'] = dict(
+        wb=WB, Rr=RR, Rf=RF, rake=round(math.degrees(RAKE), 2), head=r4(L(sp(0.6))[:2]), PIV=r4(L(PIV)), S0=r4(L(S0)[:2]), S1=r4(L(S1)[:2]), SPR=r4(SPRl),
+        chain=[r1c, r2c, CHZ, int(round(clen / 0.01634 / 2)) * 2], hose=[r4(q) for q in HPs], hoseSides=[-1],
+        travel=2.2, forkMax=0.27, link=0.4, linkRange=[-0.52, 0.15], linkage=dict(F0=r4(L(LF)), R0=r4(L(RK0)), R2=r4(L(RK2))),
+        tyre=dict(ar=round((RR - KR - RIMR) / 2 + KR / 2, 4), br=WR, af=round((RF - KF - RIMF) / 2 + KF / 2, 4), bf=WF), clear=True, gripFollow=True, steerMax=0.55,
+        ex=[r4(EXo), r4(cdv), 0.021], heat=dict(f=[0.112, 0.15, 0.062], r=[0.088, 0.12, 0.068], glow=[[r4(EXg), r4(cdv), 0.02]]),
+        bar=r4(gm), grip=r4(list(gm) + list(ga)), lever=[0.05, -0.013], leverPiv=r4(list(piv + Dv) + list(pax)), dash=[round(PAPER.x, 4), round(PAPER.y, 4), 30.0, 0.95],
+        side=[round(fx, 4), round(fy, 4), side_z, 0.085, 0],
+        fit=dict(hip=r4(L((-0.19, 1.005))), sh=[-0.02, 1.54, 0.12, 1.46], foot=r4(L((PEG[0], PEG[1] + 0.07))) + [0.196], leanVis=1.05, pov=r4(L((-0.19, 1.695))) + [0.36], chest=[0.125, 0.55, 0.42]))
+    import json
+    open(OUT + 'renders/rally_export.json', 'w').write(json.dumps(res['sprung'], indent=1))
+
+# ------------------------------------------------------------------ bake AO into vertex colours and export the game assemblies (blender/bike_rally_<assembly>.glb)
+if EXPORT:
+    import json
+    open(OUT + 'renders/rally_export_started.json', 'w').write(json.dumps({'stages': STAGES}))      # (the export outlasts the MCP call: the glbs are newer than this file when it is done)
+    # the hand levers are assemblies of their own (leverR: front brake, leverL: clutch): the game swings them about their pivot bolts (js/models.js, SPRUNG.leverPiv)
+    for o in [o for o in ASM['front'] if o.name.endswith('_lever')]:
+        a2 = 'leverL' if o.name.endswith('-1_lever') else 'leverR'; ASM['front'].remove(o); ASM.setdefault(a2, []).append(o); o['asm'] = a2
+    for k in ASM: ASM[k] = [o for o in ASM[k] if not o.get('noexport')]
+    for o in [o for o in scene.objects if o.get('noexport')]: o.hide_render = True
+    allobj = [o for k, L_ in ASM.items() for o in L_]
+    for o in allobj:
+        me = o.data
+        for a in list(me.color_attributes): me.color_attributes.remove(a)
+        ca = me.color_attributes.new('Col', 'BYTE_COLOR', 'CORNER'); me.color_attributes.active_color = ca
+        for p in ca.data: p.color = (1, 1, 1, 1)
+    gme = bpy.data.meshes.new('dk_ground'); gme.from_pydata([(-3, -3, 0), (3, -3, 0), (3, 3, 0), (-3, 3, 0)], [], [(0, 1, 2, 3)])
+    gnd = bpy.data.objects.new('dk_ground', gme); scene.collection.objects.link(gnd)
+    scene.render.engine = 'CYCLES'
+    try: scene.cycles.device = 'GPU'
+    except Exception: pass
+    scene.cycles.samples = 64
+    if not scene.world: scene.world = bpy.data.worlds.new('dkW')
+    scene.world.light_settings.distance = 0.22
+    scene.render.bake.target = 'VERTEX_COLORS'
+    try: bpy.context.window.scene = scene
+    except Exception: pass
+    vl = bpy.context.view_layer
+    for o in scene.objects: o.select_set(False)
+    for o in allobj: o.select_set(True)
+    vl.objects.active = allobj[0]
+    bpy.ops.object.bake(type='AO', target='VERTEX_COLORS', use_clear=True)
+    for o in allobj:
+        m = o.data.materials[0]; base = (1, 1, 1) if m.name.startswith('P_') or m.name.startswith('L_') else m['apex_col']
+        flat = o.name.startswith(OBJPRE + 'ad_') or m.name.startswith('S_'); ca = o.data.color_attributes['Col']      # lettering lies flat on its panel, the screen is clear: no shade of their own
+        for lp in o.data.loops:
+            pc = ca.data[lp.index]; a = 1.0 if flat else 0.35 + 0.65 * pc.color[0]
+            pc.color = (base[0] * a, base[1] * a, base[2] * a, 1)
+    bpy.data.objects.remove(gnd)
+    for asm, L_ in ASM.items():
+        if not L_: continue
+        shift = -V(F[0], F[1], 0) if asm == 'wheelF' else -V(A[0], A[1], 0) if asm == 'wheelR' else Vector((0, 0, 0))
+        for o in L_: o.location = shift
+        for sc2 in bpy.data.scenes:
+            for vl2 in sc2.view_layers:
+                for o in sc2.objects:
+                    try: o.select_set(False, view_layer=vl2)
+                    except Exception: pass
+        for o in L_: o.select_set(True)
+        vl.objects.active = L_[0]
+        bpy.ops.export_scene.gltf(filepath=OUT + 'bike_rally_' + asm + '.glb', export_format='GLB', use_selection=True, use_active_scene=True, export_apply=True,
+                                  export_vertex_color='ACTIVE', export_yup=True, export_normals=True, export_texcoords=False, export_materials='EXPORT')
+        for o in L_: o.location = (0, 0, 0)
+    res['exported'] = sorted(k for k, L_ in ASM.items() if L_)
 
 # ------------------------------------------------------------------ preview renders (workbench, quick)
 if SHOTS:
