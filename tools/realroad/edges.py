@@ -314,7 +314,7 @@ def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parki
 
 
 def runs(res, ds=2.0, length=None):
-    """Merge samples into runs [s0, s1, side, type, off, verge, surf], equal (side, type, off, verge, surf) to 0.1 m.
+    """Merge samples into runs [s0, s1, side, type, off, verge, surf], equal (side, type, verge, surf), the verge to 0.1 m and off = hw + verge.
     A sample covers half a step either way; the first run starts at 0, the last ends at the road's end."""
     s, hw = res["s"], res["hw"]
     end = length if length is not None else float(s[-1])
@@ -322,8 +322,10 @@ def runs(res, ds=2.0, length=None):
     for side in (0, 1):
         cur = None
         for i in range(len(s)):
-            off = round(float(res["off"][side, i]), 1)
-            key = (side, int(res["type"][side, i]), off, round(float(res["off"][side, i]) - hw, 1), int(res["surf"][side, i]))
+            # the verge to 0.1 m and off = hw + verge exactly, whatever the half width (8.25 m: hw 4.125 is off the 5 cm grid,
+            # rounding off and verge apart left them up to 0.1 m inconsistent)
+            verge = round(float(res["off"][side, i]) - hw, 1)
+            key = (side, int(res["type"][side, i]), round(hw + verge, 3), verge, int(res["surf"][side, i]))
             s0 = 0.0 if i == 0 else (i - 0.5) * ds     # the profile's own grid (every ds), not the chord sums
             s1 = end if i == len(s) - 1 else (i + 0.5) * ds
             if cur is not None and cur[2:] == list(key):

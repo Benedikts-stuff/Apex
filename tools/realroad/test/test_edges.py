@@ -138,6 +138,14 @@ class EdgeTest(unittest.TestCase):
             for a, b in zip(rs, rs[1:]):
                 self.assertAlmostEqual(a[1], b[0])
 
+    def test_runs_verge_is_written_off_minus_half_width(self):
+        # a half width off the 5 cm grid (8.25 m road): rounding off and verge apart left them up to 0.1 m inconsistent
+        n = 4
+        res = {"s": np.arange(n) * 2.0, "hw": 4.125, "type": np.full((2, n), edges.NONE), "surf": np.full((2, n), 2),
+               "off": np.array([[10.25, 10.25, 9.87, 9.87], [5.63, 5.63, 5.63, 5.63]])}
+        for r in edges.runs(res):
+            self.assertAlmostEqual(r[4] - res["hw"], r[5], delta=1e-6)
+
     def test_forest_ends_verge(self):
         # forest from 5 m past the edge on both sides: the band ends at the tree line
         forest = lambda x, z: np.where(np.abs(np.asarray(z)) > HW + 5.0, 1, 4).astype(np.uint8)  # noqa: E731
