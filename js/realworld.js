@@ -7,9 +7,13 @@
      RW.natAt(x, z)          the baked ground: the 2 m corridor tiles (bilinear) where there are some, else the far rings
      RW.inCorridor(x, z)     whether a corridor tile lies under the point
      RW.cover(x, z)          land cover class at 4 m (COVER below), 0 outside the corridor
+     RW.farCover(x, z)       land cover class on the 20 m ring (its nodes, out to 3 km; the world file's far.rings[0].c), 0 past it
+     RW.farGround(x, z)      the 20 m ring's ground exactly as drawn (its triangles), NaN where that cell is not drawn as it is
+                             (under the corridor tiles or a lake): where the far trees may stand
      RW.tiles, RW.bounds     the corridor tiles {x0, z0, x1, z1, min, h, c} and the box round all of them
      RW.fineGround(t, scene, mat)  the fine ground on the corridor tiles with the road bed on top, and the verge drape: meshes
-                             into the scene, and surf(x, z) -> {y, e, w} as passstyle.js uses it
+                             into the scene, and surf(x, z) -> {y, e, w} as passstyle.js uses it. Every ground mesh of a real
+                             road carries aFor (0..1, forest by the land cover) for the terrain shader's forest tint
      RW.farMesh(mat, coarse) the far terrain (a group of culled chunks, named rwFar): the 20 m ring in the terrain material, the
                              coarser rings in `coarse` = { mat, colour(x, y, z, ny, out) } (a cheap material, per-vertex colour)
      RW.waterMeshes(mat)     the lakes, one still surface for all of them (named rwWater)
@@ -60,7 +64,7 @@
     const rings = W.far.rings.map((R) => {
       const q = u16(R.h), h = new Float32Array(R.nx * R.nz); for (let k = 0; k < h.length; k++) h[k] = R.min + q[k] / 10;
       const raw = h.slice(), wet = new Uint8Array(h.length); sinkWater(h, R.x0, R.z0, R.step, R.nx, R.nz, wet);
-      return { step: R.step, x0: R.x0, z0: R.z0, nx: R.nx, nz: R.nz, x1: R.x0 + (R.nx - 1) * R.step, z1: R.z0 + (R.nz - 1) * R.step, h, raw, wet };
+      return { step: R.step, x0: R.x0, z0: R.z0, nx: R.nx, nz: R.nz, x1: R.x0 + (R.nx - 1) * R.step, z1: R.z0 + (R.nz - 1) * R.step, h, raw, wet, c: R.c ? bytes(R.c) : null };
     });
     // the tile under a point; a point on a tile's edge belongs to either neighbour (both hold the same heights there)
     const tileAt = (x, z) => {
@@ -92,7 +96,17 @@
       }
     }
     const ring0At = (x, z) => { const R = rings[0]; return bil(R.drawn, R.nx, R.nz, (x - R.x0) / R.step, (z - R.z0) / R.step); };
-    const RW = { W, size, step, NN, tiles, rings, water, bounds, tileAt, natAt, ringAt, ring0At, inCorridor, cover, COVER, corridor: CORRIDOR };
+    const farCover = (x, z) => { const R = rings[0]; if (!R.c) return 0; const i = Math.round((x - R.x0) / R.step), j = Math.round((z - R.z0) / R.step); return i < 0 || j < 0 || i >= R.nx || j >= R.nz ? 0 : R.c[j * R.nx + i]; };
+    // the 20 m ring's cell (i, j) is drawn as two triangles split from (i + 1, j) to (i, j + 1) (farMesh): the height on them
+    const farGround = (x, z) => {
+      const R = rings[0], fx = (x - R.x0) / R.step, fz = (z - R.z0) / R.step, i = Math.floor(fx), j = Math.floor(fz);
+      if (i < 0 || j < 0 || i >= R.nx - 1 || j >= R.nz - 1) return NaN;
+      const a = j * R.nx + i, b = a + 1, c = a + R.nx, d = c + 1;
+      if (R.under[a] || R.under[b] || R.under[c] || R.under[d] || R.wet[a] || R.wet[b] || R.wet[c] || R.wet[d]) return NaN;
+      const u = fx - i, v = fz - j, h = R.drawn;
+      return u + v <= 1 ? h[a] + (h[b] - h[a]) * u + (h[c] - h[a]) * v : h[d] + (h[c] - h[d]) * (1 - u) + (h[b] - h[d]) * (1 - v);
+    };
+    const RW = { W, size, step, NN, tiles, rings, water, bounds, tileAt, natAt, ringAt, ring0At, inCorridor, cover, farCover, farGround, COVER, corridor: CORRIDOR };
     RW.farReach = Math.max(...rings.map((R) => Math.hypot(Math.max(-R.x0, R.x1), Math.max(-R.z0, R.z1)))) + 500;      // the camera's far plane must reach the last ring's corners
     RW.fineGround = (t, sc, mat) => fineGround(RW, t, sc, mat);
     RW.farMesh = (mat, coarse) => farMesh(RW, mat, coarse);
@@ -108,6 +122,12 @@
      The 2 m grid cannot follow the shoulder (the strip eases in over 1.5 m) or the strip's 1 m steps closely enough for a bike
      riding the verge, so the verge gets its own finer mesh (the drape, below) laid exactly on the physics' ground, and the
      grid lies a little under it there. */
+  // the forest share at a tile's 2 m node (k, j): its 4 m cover nodes (one, two or four of them) that are forest
+  const FOREST = (c) => c >= 1 && c <= 3;
+  function forestAt(T, k, j) {
+    const CN = (T.x1 - T.x0) / 4 + 1, k0 = k >> 1, k1 = (k + 1) >> 1, j0 = j >> 1, j1 = (j + 1) >> 1, c = T.c;
+    return (FOREST(c[j0 * CN + k0]) + FOREST(c[j0 * CN + k1]) + FOREST(c[j1 * CN + k0]) + FOREST(c[j1 * CN + k1])) / 4;
+  }
   function fineGround(RW, t, sc, mat) {
     const THREE = root.THREE, { NN, step, tiles } = RW, N = t.n, hw = t.hw, T0 = performance.now();
     const W = t.strip ? t.strip.w : 16, R = 22, RB = 34;      // R: as far as the road shapes what grows (GE, as on the pass); RB: as far as it shapes the ground
@@ -151,7 +171,7 @@
       const keyOf = (ix, iz) => RW.tileAt(ix * RW.size + 1, iz * RW.size + 1), blocks = new Map();
       for (const T of tiles) { const k = Math.floor(T.ix / 2) + ',' + Math.floor(T.iz / 2); (blocks.get(k) || blocks.set(k, []).get(k)).push(T); }
       for (const [, list] of blocks) {
-        const pos = [], nor = [], rd = [], idx = [];
+        const pos = [], nor = [], rd = [], fo = [], idx = [];
         for (const T of list) {
           const base0 = pos.length / 3;
           for (let j = 0; j < NN; j++) for (let k = 0; k < NN; k++) {
@@ -159,7 +179,7 @@
             const G = T.GH, hx0 = k > 0 ? G[v - 1] : gh(x - step, z), hx1 = k < NN - 1 ? G[v + 1] : gh(x + step, z), hz0 = j > 0 ? G[v - NN] : gh(x, z - step), hz1 = j < NN - 1 ? G[v + NN] : gh(x, z + step);
             const sx = (isNaN(hx1) ? y : hx1) - (isNaN(hx0) ? y : hx0), sz = (isNaN(hz1) ? y : hz1) - (isNaN(hz0) ? y : hz0), wx = (isNaN(hx0) || isNaN(hx1) ? 1 : 2) * step, wz = (isNaN(hz0) || isNaN(hz1) ? 1 : 2) * step;
             const nx = -sx / wx, nz = -sz / wz, l = Math.hypot(nx, 1, nz);
-            pos.push(x, y, z); nor.push(nx / l, 1 / l, nz / l); rd.push(T.RD[v]);
+            pos.push(x, y, z); nor.push(nx / l, 1 / l, nz / l); rd.push(T.RD[v]); fo.push(forestAt(T, k, j));
           }
           // left out: a triangle with all three corners under the ribbon and the drape, or under a lake (never seen, never shaded)
           const CV = T.CV, WT = T.wet, off = (a, b, c) => (CV[a] && CV[b] && CV[c]) || (WT[a] && WT[b] && WT[c]);
@@ -171,13 +191,13 @@
             const base = pos.length / 3;
             for (let q = 0; q < NN; q++) {
               const v = base0 + at(q), x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2];
-              pos.push(x, Math.min(y - 1, RW.ring0At(x, z) - 1), z); nor.push(nor[v * 3], nor[v * 3 + 1], nor[v * 3 + 2]); rd.push(99);
+              pos.push(x, Math.min(y - 1, RW.ring0At(x, z) - 1), z); nor.push(nor[v * 3], nor[v * 3 + 1], nor[v * 3 + 2]); rd.push(99); fo.push(fo[v]);
             }
             for (let q = 0; q < NN - 1; q++) { const a = base0 + at(q), c = base0 + at(q + 1), a2 = base + q, c2 = base + q + 1; idx.push(a, a2, c, c, a2, c2, a, c, a2, c, c2, a2); }      // both windings: it faces out whichever side it is on
           }
         }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-        g.setAttribute('aRoad', new THREE.Float32BufferAttribute(rd, 1)); g.setAttribute('aGrav', new THREE.Float32BufferAttribute(new Float32Array(rd.length).fill(-9), 1)); g.setIndex(idx); g.computeBoundingSphere();
+        g.setAttribute('aRoad', new THREE.Float32BufferAttribute(rd, 1)); g.setAttribute('aGrav', new THREE.Float32BufferAttribute(new Float32Array(rd.length).fill(-9), 1)); g.setAttribute('aFor', new THREE.Float32BufferAttribute(fo, 1)); g.setIndex(idx); g.computeBoundingSphere();
         const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.name = 'rwTile'; sc.add(m);
       }
       drape(RW, t, E, W, sc, mat);
@@ -260,7 +280,7 @@
         }
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.BufferAttribute(pos.slice(v0 * 3, (v0 + nv) * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor.slice(v0 * 3, (v0 + nv) * 3), 3));
-        g.setAttribute('aRoad', new THREE.BufferAttribute(rd.slice(v0, v0 + nv), 1)); g.setAttribute('aGrav', new THREE.BufferAttribute(new Float32Array(nv).fill(-9), 1));
+        g.setAttribute('aRoad', new THREE.BufferAttribute(rd.slice(v0, v0 + nv), 1)); g.setAttribute('aGrav', new THREE.BufferAttribute(new Float32Array(nv).fill(-9), 1)); g.setAttribute('aFor', new THREE.BufferAttribute(new Float32Array(nv), 1));
         g.setIndex(ci); g.computeBoundingSphere();
         const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.name = 'rwVerge'; sc.add(m);
       }
@@ -296,15 +316,16 @@
         const cw = Math.min(CH, nx - 1 - ci), chh = Math.min(CH, nz - 1 - cj), vx = cw + 1, idx = [];
         for (let j = 0; j < chh; j++) for (let i = 0; i < cw; i++) { if (!keep(ci + i, cj + j)) continue; const p = j * vx + i; idx.push(p, p + vx, p + 1, p + vx, p + vx + 1, p + 1); }
         if (!idx.length) continue;
-        const nv = vx * (chh + 1), pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), cl = cheap ? new Float32Array(nv * 3) : null;
+        const nv = vx * (chh + 1), pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), cl = cheap ? new Float32Array(nv * 3) : null, fo = cheap ? null : new Float32Array(nv);
         for (let j = 0; j <= chh; j++) for (let i = 0; i <= cw; i++) {
           const gi = ci + i, gj = cj + j, o = (j * vx + i) * 3, sx = H(gi + 1, gj) - H(gi - 1, gj), sz = H(gi, gj + 1) - H(gi, gj - 1), ax = -sx / (2 * st), az = -sz / (2 * st), l = Math.hypot(ax, 1, az);
           pos[o] = R.x0 + gi * st; pos[o + 1] = y[gj * nx + gi]; pos[o + 2] = R.z0 + gj * st; nor[o] = ax / l; nor[o + 1] = 1 / l; nor[o + 2] = az / l;
           if (cl) { coarse.colour(pos[o], pos[o + 1], pos[o + 2], nor[o + 1], col); cl[o] = col[0]; cl[o + 1] = col[1]; cl[o + 2] = col[2]; }
+          else if (R.c) fo[j * vx + i] = FOREST(R.c[gj * nx + gi]) ? 1 : 0;
         }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
         if (cl) g.setAttribute('color', new THREE.BufferAttribute(cl, 3));
-        else { g.setAttribute('aRoad', new THREE.BufferAttribute(new Float32Array(nv).fill(99), 1)); g.setAttribute('aGrav', new THREE.BufferAttribute(new Float32Array(nv).fill(-9), 1)); }
+        else { g.setAttribute('aRoad', new THREE.BufferAttribute(new Float32Array(nv).fill(99), 1)); g.setAttribute('aGrav', new THREE.BufferAttribute(new Float32Array(nv).fill(-9), 1)); g.setAttribute('aFor', new THREE.BufferAttribute(fo, 1)); }
         g.setIndex(idx); g.computeBoundingSphere();
         const m = new THREE.Mesh(g, cheap ? coarse.mat : mat); m.name = 'rwFarChunk'; m.receiveShadow = false; grp.add(m);
       }

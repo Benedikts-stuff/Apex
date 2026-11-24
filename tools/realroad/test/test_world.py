@@ -213,5 +213,60 @@ class BakedWaterTest(unittest.TestCase):
                 self.assertGreaterEqual(w["y"], float(np.median(hs)) - 0.05, w["y"])
 
 
+class FarCoverTest(unittest.TestCase):
+    """The coarse cover raster on the 20 m ring: one class per ring node, at the node's own place."""
+
+    def test_far_cover_on_ring_nodes(self):
+        xz = np.array([[0, 0], [500, 300]], float)
+        x0, z0, nx, nz = world.ring_bounds(xz, 3000, 20)
+        forest = Polygon([(-1210, -404), (-610, -404), (-610, 210), (-1210, 210)])
+        lake = Polygon([(1000, 1000), (1400, 1000), (1400, 1300)])
+        c = world.far_cover([(forest, cover.FOREST_MIXED), (lake, cover.WATER)], x0, z0, nx, nz, 20)
+        self.assertEqual((c.shape, c.dtype), ((nz, nx), np.dtype("uint8")))
+        for j in range(0, nz, 3):
+            for i in range(0, nx, 3):
+                p = Point(x0 + 20 * i, z0 + 20 * j)
+                want = cover.WATER if lake.contains(p) else cover.FOREST_MIXED if forest.contains(p) else 0
+                self.assertEqual(c[j, i], want, (i, j))
+        # node (i, j) of the ring at x0 + 20 i, z0 + 20 j: the forest's corner (-1210, -404) lies between nodes
+        i, j = (-1200 - x0) // 20, (-400 - z0) // 20
+        self.assertEqual((c[j, i], c[j - 1, i], c[j, i - 1]), (1, 0, 0))
+
+    WORLD = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(HERE))), "tracks", "kesselberg.world.js")
+
+    @unittest.skipUnless(os.path.exists(WORLD), "needs the baked kesselberg world file")
+    def test_baked_far_cover_aligned_with_ring_and_tiles(self):
+        import base64
+        import json
+        with open(self.WORLD) as f:
+            src = f.read()
+        W = json.loads(src[src.index("AX.TRACK_WORLD.kesselberg = ") + len("AX.TRACK_WORLD.kesselberg = "):].rstrip().rstrip(";"))
+        R = W["far"]["rings"][0]
+        self.assertEqual(R["step"], 20)
+        self.assertTrue("c" in R, "ring 0 carries no cover raster")
+        c = np.frombuffer(base64.b64decode(R["c"]), np.uint8)
+        self.assertEqual(len(c), R["nx"] * R["nz"])
+        c = c.reshape(R["nz"], R["nx"])
+        self.assertTrue(set(np.unique(c)) <= set(range(len(cover.CLASSES))))
+        # where a ring node falls on a corridor tile's 4 m cover node, the two say the same about forest (the ring has no
+        # buildings and no road strips, and the wider query can bring a polygon or two more: not every node, nearly all)
+        same = n = 0
+        size, cn = W["tiles"]["size"], W["tiles"]["size"] // world.C_STEP + 1
+        for T in W["tiles"]["list"]:
+            tc = np.frombuffer(base64.b64decode(T["c"]), np.uint8).reshape(cn, cn)
+            for z in range(T["z0"], T["z0"] + size + 1, 20):
+                for x in range(T["x0"], T["x0"] + size + 1, 20):
+                    i, j = (x - R["x0"]) // 20, (z - R["z0"]) // 20
+                    a, b = tc[(z - T["z0"]) // 4, (x - T["x0"]) // 4], c[j, i]
+                    if a in (cover.RESIDENTIAL, cover.PAVED):
+                        continue
+                    n += 1
+                    same += (a in (1, 2, 3)) == (b in (1, 2, 3))
+        self.assertGreater(n, 1000)
+        self.assertGreater(same / n, 0.95, "%d of %d" % (same, n))
+        # and the far forest is there: most of the Kesselberg's slopes within 1 km of the road are wooded
+        self.assertGreater(np.isin(c, (1, 2, 3)).mean(), 0.2)
+
+
 if __name__ == "__main__":
     unittest.main()

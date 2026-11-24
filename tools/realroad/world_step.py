@@ -1,4 +1,8 @@
-"""The `world` step of bake.py: corridor tiles, far rings, cover and features -> tracks/<id>.world.js (+ npz/json for later steps)."""
+"""The `world` step of bake.py: corridor tiles, far rings, cover and features -> tracks/<id>.world.js (+ npz/json for later steps).
+
+World file layout: tiles.list[k] = {x0, z0, min, h (uint16 cm), c (uint8 cover at 4 m)}; far.rings[r] = {step, x0, z0, nx, nz,
+min, h (uint16 dm)}, and ring 0 (20 m) also has c: uint8 cover, one class per ring node (row-major, z rows), the same classes
+as the tiles (cover.py)."""
 import base64
 import json
 import os
@@ -111,6 +115,15 @@ def run(cfg, cd, out_dir):
         covers.append(raster[r0:r0 + nc, c0:c0 + nc])
     hist = np.bincount(np.concatenate([c.ravel() for c in covers]), minlength=len(cover.CLASSES))
 
+    # ---- the coarse cover of the 20 m ring (far.rings[0].c): one class per ring node, from the ground polygons of a wider query
+    # (no buildings, no road strips: at 20 m they are noise). The game tints the far forest with it and stands cheap trees on it
+    r0 = far[0]
+    osm_far = osm.overpass(features.cover_query(bbox_ll(rings[0][1])), os.path.join(cd, "osm_cover_far.json"))
+    far_items = features.cover_items(features.parse(osm_far, origin)) + features.cover_items(water_items)
+    r0["c"] = world.far_cover(far_items, r0["x0"], r0["z0"], r0["nx"], r0["nz"], r0["step"])
+    _log(t0, "far cover: %d OSM elements, %d polygons on %d x %d nodes, %.0f%% forest" % (
+        len(osm_far["elements"]), len(far_items), r0["nx"], r0["nz"], 100.0 * np.isin(r0["c"], (1, 2, 3)).mean()))
+
     # ---- features
     big_lakes = [p for t, g in water_items for p in features._polys(g) if p.area > 1e5]
     geo_offset = world.lake_geo_offset(terrain, big_lakes)
@@ -131,6 +144,8 @@ def run(cfg, cd, out_dir):
         mn, q = world.encode_ring(r["h"])
         r["q"], r["min"] = q, mn
         rings_js.append({"step": r["step"], "x0": r["x0"], "z0": r["z0"], "nx": r["nx"], "nz": r["nz"], "min": mn, "h": writejs.b64(q)})
+        if "c" in r:
+            rings_js[-1]["c"] = writejs.b64(r["c"])
     feat = {"water": wat, "parking": park, "buildings": bld, "landmarks": []}
     obj = {"v": 1, "alt0": round(alt0, 3), "origin": [round(origin[0], 3), round(origin[1], 3)],
            "tiles": {"size": world.TILE, "step": world.H_STEP, "list": tiles}, "far": {"rings": rings_js}, **feat}
@@ -148,12 +163,14 @@ def run(cfg, cd, out_dir):
     for i, r in enumerate(far):
         npz.update({"far%d_step" % i: r["step"], "far%d_x0" % i: r["x0"], "far%d_z0" % i: r["z0"],
                     "far%d_h" % i: world.decode_tile(r["min"], r["q"], 0.1).astype("float32")})
+        if "c" in r:
+            npz["far%d_c" % i] = r["c"]
     np.savez_compressed(os.path.join(cd, "world.npz"), **npz)
     with open(os.path.join(cd, "features.json"), "w") as f:
         json.dump(feat, f)
 
     parts = {"tiles h": sum(len(t["h"]) for t in tiles), "tiles cover": sum(len(t["c"]) for t in tiles),
-             "far rings": sum(len(r["h"]) for r in rings_js), "water+parking+buildings": len(json.dumps(feat))}
+             "far rings": sum(len(r["h"]) for r in rings_js), "far cover": sum(len(r.get("c", "")) for r in rings_js), "water+parking+buildings": len(json.dumps(feat))}
     print("%s: %d bytes (%.2f MB)" % (path, size, size / 1e6))
     for k, v in parts.items():
         print("  %-26s %9d bytes" % (k, v))

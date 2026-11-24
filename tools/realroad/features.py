@@ -30,6 +30,13 @@ def corridor_query(bbox):
     return "[out:json][timeout:240];(%s);out geom;" % "".join(s + b + ";" for s in sel)
 
 
+def cover_query(bbox):
+    """Ground polygons only (no buildings, no roads), for the coarse far cover raster round the road (the 20 m ring)."""
+    b = "(%f,%f,%f,%f)" % bbox
+    sel = ['way[~"^(landuse|natural|leisure)$"~"."]', 'rel[~"^(landuse|natural|leisure)$"~"."]', 'way["waterway"="riverbank"]']
+    return "[out:json][timeout:240];(%s);out geom;" % "".join(s + b + ";" for s in sel)
+
+
 def water_query(bbox):
     """Water polygons only, for the wider ring around the road (lakes can lie a few km off)."""
     b = "(%f,%f,%f,%f)" % bbox

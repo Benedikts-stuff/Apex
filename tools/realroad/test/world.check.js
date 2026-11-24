@@ -1,5 +1,5 @@
 /* Browser checks for the real-road world (Task 9): load the game, start a race on a real track (vol 0), then paste this
-   file into the page (or add it as a script tag) and run  APEXWORLD.run()  -> { pass, checks: {a, b, verge, c, d, trees} }.
+   file into the page (or add it as a script tag) and run  APEXWORLD.run()  -> { pass, checks: {a, b, verge, c, d, trees, flora} }.
    It reads the game state only (window.APEX), and draws nothing.
      a      the drawn ground 20-200 m off the road is the baked terrain (RW.natAt) within 0.15 m
      b      on the asphalt, world.heightAt is the road's height within 3 cm
@@ -7,7 +7,9 @@
             is the physics ground (track.roadY, which rides groundAt there) within 5 cm
      c      a far-terrain mesh and the two lakes (Kochelsee near -22 m, Walchensee near +180 m) are in the scene
      d      no procedural mountain walls (psRing) and no procedural outer ground (psCoarse)
-     trees  no tree stands on the road or on a rideable verge */
+     trees  no tree stands on the road or on a rideable verge
+     flora  (Task 10) the instanced plants by kind - every kind of the region's mix is there - and none stands on water or
+            paved ground (RW.cover, and on the far ring RW.farCover, not 11 or 13); far trees on forest cover only */
 (function () {
   'use strict';
   const R = window.APEXWORLD = {};
@@ -67,7 +69,7 @@
     {
       const m4 = new THREE.Matrix4(), p = new THREE.Vector3(); let n = 0; const bad = [];
       sc.traverse((o) => {
-        if (!o.isInstancedMesh || !/^ps(Pine|Leaf)$/.test(o.name)) return;
+        if (!o.isInstancedMesh || !/^(ps(Pine|Leaf)|fl(Fir|Beech|Sycamore|Reed))$/.test(o.name)) return;
         for (let k = 0; k < o.count; k++) {
           o.getMatrixAt(k, m4); p.setFromMatrixPosition(m4); const j = t.nearest(p.x, p.z, -1), l = t.lateral(j, p.x, p.z);
           if (Math.abs(t.along(j, p.x, p.z)) > 2.5) continue; n++;
@@ -75,6 +77,24 @@
         }
       });
       out.trees = { pass: n > 0 && !bad.length, n, bad: bad.slice(0, 5) };
+    }
+    // (flora) counts by kind; nothing on water or paved ground; far trees on forest cover
+    {
+      const KIND = { psPine: 'spruce', psLeaf: 'leaf', flFir: 'fir', flBeech: 'beech', flSycamore: 'sycamore', flReed: 'reed' };
+      const m4 = new THREE.Matrix4(), p = new THREE.Vector3(), count = {}, far = {}, bad = [], farBad = [];
+      sc.traverse((o) => {
+        if (!o.isInstancedMesh) return;
+        const kind = KIND[o.name], fk = /^flFar(\w+)$/.exec(o.name || ''); if (!kind && !fk) return;
+        for (let k = 0; k < o.count; k++) {
+          o.getMatrixAt(k, m4); p.setFromMatrixPosition(m4);
+          const c = RW.cover(p.x, p.z), fc = RW.farCover(p.x, p.z);
+          if (kind) { count[kind] = (count[kind] || 0) + 1; if (c === 11 || c === 13) bad.push([kind, c, +p.x.toFixed(1), +p.z.toFixed(1)]); }
+          else { const f = fk[1].toLowerCase(); far[f] = (far[f] || 0) + 1; if (RW.inCorridor(p.x, p.z) || !(fc >= 1 && fc <= 3)) farBad.push([f, c, fc, +p.x.toFixed(1), +p.z.toFixed(1)]); }
+        }
+      });
+      const mix = window.AX.Flora.REGIONS[t.def.region || 'voralpen'], need = new Set(); for (const c in mix) for (const [kind] of mix[c]) need.add(kind);
+      const missing = [...need].filter((k) => !(count[k] > 0));
+      out.flora = { pass: !missing.length && !bad.length && !farBad.length && Object.values(far).reduce((a, b) => a + b, 0) > 0, count, far, missing, bad: bad.slice(0, 5), farBad: farBad.slice(0, 5) };
     }
     return { pass: Object.values(out).every((c) => c.pass), checks: out };
   };

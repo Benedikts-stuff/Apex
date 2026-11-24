@@ -99,6 +99,13 @@ def ring_bounds(xz, reach, step):
     return x0, z0, int((hi[0] - x0) // step) + 2, int((hi[1] - z0) // step) + 2
 
 
+def far_cover(items, x0, z0, nx, nz, step):
+    """The coarse cover raster of a far ring: uint8 [nz, nx], node (i, j) holds the class at (x0 + i*step, z0 + j*step) - the
+    ring's own nodes, so the game reads it with the ring's indices (ring 0: 20 m, out to 3 km)."""
+    import cover
+    return cover.rasterize(items, x0, z0, nx, nz, step)
+
+
 def encode_ring(h):
     """Decimetre uint16 relative to a floored 0.1 m minimum."""
     mn, q = encode_tile(h, 0.1)
