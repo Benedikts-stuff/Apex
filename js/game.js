@@ -554,6 +554,8 @@
     if (!v.dash) return; v.dashT -= dt; if (v.dashT > 0) return; v.dashT = 1 / 30;      // (often enough for the ABS light to flicker with its pulses)
     const g = v.dashCtx, W = 256, H = 128, n = clamp((p.rpm - p.spec.idle) / (p.spec.redline - p.spec.idle), 0, 1);
     g.fillStyle = '#05070a'; g.fillRect(0, 0, W, H);
+    if (v.spec.style.dash === 'map') drawNavDash(g, v, p, n);      // the rally bike: a navigation display (the speed is on its trip computer)
+    else {
     for (let k = 0; k < 20; k++) { const on = k / 20 < n; g.fillStyle = on ? (k > 16 ? '#ff3b30' : k > 12 ? '#ffb000' : '#4cd964') : '#1a1d22'; g.fillRect(10 + k * 11.8, 10, 9, 18); }
     if (n > 0.93 && (G.time * 12 | 0) % 2) { g.fillStyle = '#3aa0ff'; g.fillRect(10, 10, 236, 18); }
     g.fillStyle = '#f2f4f6'; g.font = '700 64px "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText(String(Math.round(p.speed * 3.6)), 12, 104);
@@ -573,11 +575,54 @@
       g.fillStyle = '#14181d'; g.fillRect(x, y0, w, hh);
       if (fh > 0.5) { g.fillStyle = gv >= 1 ? '#ff3b30' : gv > 0.75 ? '#ffb000' : '#d6dbe0'; g.fillRect(x, y0 + hh - fh, w, fh); }
       g.fillStyle = '#f2f4f6'; g.fillRect(x - 5, y0 + hh / 2 - 1, w + 10, 2); }
+    }
     v.dashTex.needsUpdate = true;
     if (v.icoCtx) {      // the trip computer: black segments on a grey-green LCD, the speed and its unit
       const g2 = v.icoCtx; g2.fillStyle = '#a3ac9c'; g2.fillRect(0, 0, 128, 48);
       g2.fillStyle = '#16190f'; g2.font = '700 40px "Helvetica Neue", Arial, sans-serif'; g2.textAlign = 'right'; g2.textBaseline = 'alphabetic'; g2.fillText(String(Math.round(p.speed * 3.6)), 96, 42);
       g2.font = '700 11px "Helvetica Neue", Arial, sans-serif'; g2.textAlign = 'left'; g2.fillText('km/h', 99, 42); v.icoTex.needsUpdate = true; }
+  }
+  /* the rally bike's navigation display: the track round you as a moving map, turned so that where you are heading is up (as on a rally
+     tablet), you as the arrow low in the middle, the others as dots in their map colours; a thin rev bar along the top, the gear and the
+     electronics down the right-hand side */
+  const NAV = { x: 6, y: 18, w: 178, h: 104, m: 140 };      // the map's place on the display and how many metres it shows from top to bottom
+  function drawNavDash(g, v, p, n) {
+    for (let k = 0; k < 40; k++) { const on = k / 40 < n; g.fillStyle = on ? (k > 33 ? '#ff3b30' : k > 25 ? '#ffb000' : '#4cd964') : '#1a1d22'; g.fillRect(6 + k * 6.1, 5, 5, 8); }
+    if (n > 0.93 && (G.time * 12 | 0) % 2) { g.fillStyle = '#3aa0ff'; g.fillRect(6, 5, 244, 8); }
+    const t = G.track, M = NAV, s = M.h / M.m, cx = M.x + M.w / 2, cy = M.y + M.h * 0.7, th = -Math.PI / 2 - p.yaw, ct = Math.cos(th), st = Math.sin(th);
+    const sx = (x, z) => cx + ((x - p.x) * ct - (z - p.z) * st) * s, sy = (x, z) => cy + ((x - p.x) * st + (z - p.z) * ct) * s;
+    g.save(); g.beginPath(); g.rect(M.x, M.y, M.w, M.h); g.clip();
+    g.fillStyle = '#0e1418'; g.fillRect(M.x, M.y, M.w, M.h);
+    g.strokeStyle = 'rgba(120,140,150,0.18)'; g.lineWidth = 0.5;      // a 50 m grid that turns with the map
+    const R = M.m * 0.9, gx0 = Math.floor((p.x - R) / 50) * 50, gz0 = Math.floor((p.z - R) / 50) * 50;
+    for (let gx = gx0; gx <= p.x + R; gx += 50) { g.beginPath(); g.moveTo(sx(gx, p.z - R), sy(gx, p.z - R)); g.lineTo(sx(gx, p.z + R), sy(gx, p.z + R)); g.stroke(); }
+    for (let gz = gz0; gz <= p.z + R; gz += 50) { g.beginPath(); g.moveTo(sx(p.x - R, gz), sy(p.x - R, gz)); g.lineTo(sx(p.x + R, gz), sy(p.x + R, gz)); g.stroke(); }
+    // the road: only the stretch near you, a dark edge and the light surface
+    const R2 = (M.m * 1.2) * (M.m * 1.2), path = () => { g.beginPath(); let on = false;
+      for (let i = 0; i <= t.n; i++) { const k = i % t.n; if (i === t.n && t.open) break; const dx = t.px[k] - p.x, dz = t.pz[k] - p.z;
+        if (dx * dx + dz * dz > R2) { on = false; continue; } const X = sx(t.px[k], t.pz[k]), Y = sy(t.px[k], t.pz[k]); if (on) g.lineTo(X, Y); else { g.moveTo(X, Y); on = true; } } };
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    path(); g.strokeStyle = '#2a3238'; g.lineWidth = Math.max(3, 11 * s); g.stroke();
+    path(); g.strokeStyle = '#d9d3c4'; g.lineWidth = Math.max(2, 7 * s); g.stroke();
+    if (t.open) for (const [i, col] of [[t.startIdx, '#8fd6a2'], [t.finishIdx, '#e9a23b']]) { g.fillStyle = col; g.beginPath(); g.arc(sx(t.px[i], t.pz[i]), sy(t.px[i], t.pz[i]), 3, 0, 7); g.fill(); }
+    const dot = (b) => { g.beginPath(); g.arc(sx(b.x, b.z), sy(b.x, b.z), 2.6, 0, 7); g.fillStyle = colOf(b); g.fill(); g.lineWidth = 1; g.strokeStyle = 'rgba(0,0,0,0.6)'; g.stroke(); };
+    for (const id in (G.remote || {})) { const r = G.remote[id]; if (r.buf.length && r.vis.root.visible) dot(r.b); }
+    for (let i = G.bikes.length - 1; i >= 1; i--) dot(G.bikes[i]);
+    // you: an arrow pointing up the display
+    g.beginPath(); g.moveTo(cx, cy - 7); g.lineTo(cx + 5, cy + 5); g.lineTo(cx, cy + 2); g.lineTo(cx - 5, cy + 5); g.closePath();
+    g.fillStyle = colOf(p); g.fill(); g.lineWidth = 1.2; g.strokeStyle = '#05070a'; g.stroke();
+    g.restore();
+    g.strokeStyle = '#2a3036'; g.lineWidth = 1; g.strokeRect(M.x + 0.5, M.y + 0.5, M.w - 1, M.h - 1);
+    // gear, and the electronics under it
+    g.fillStyle = '#ffffff'; g.font = '700 54px "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    g.fillText(p.speed < 0.5 && p.throttle < 0.05 ? 'N' : String(p.gear + 1), 220, 66); g.font = '600 11px "Helvetica Neue", Arial, sans-serif'; g.fillStyle = '#8a929c'; g.fillText('GEAR', 220, 80);
+    const e = p.assist && p.assist.elec;
+    if (e) {
+      g.font = '700 10px "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'left';
+      const row = [['TC', e.tc ? String(e.tc) : '-', p.tcAct], ['ABS', e.abs === 0 ? '-' : absAbbr(e.abs), p.absAct > 0.3 && p.absPulse ? 1 : 0], ['WC', e.wc ? String(e.wc) : '-', p.wcAct], ['EB', String(e.eb), 0]];
+      for (let k = 0; k < 4; k++) { const [nm, val, a] = row[k], x = 190 + (k % 2) * 31, y = 88 + (k >> 1) * 17, on = a > 0.3 && !p.crashed;
+        g.fillStyle = on ? '#ffb000' : '#14181d'; g.fillRect(x, y, 29, 14); g.fillStyle = on ? '#05070a' : val === '-' ? '#59616b' : '#d6dbe0'; g.fillText(nm + ' ' + val, x + 3, y + 11); }
+    }
   }
   /* chest cam: an action camera strapped to the rider's chest. It goes wherever the upper body goes - hanging off, tucking in, sitting up -
      so the bike moves about underneath it, and the arms, the knees and the road sliding past them are all in shot. */

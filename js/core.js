@@ -154,7 +154,7 @@
     susp: { sag: [0.07, 0.08], travel: [0.28, 0.29], hz: [1.45, 1.5], zeta: [0.5, 0.5] },      // 280 / 290 mm of travel (what the model clears: tools/dakar_suspension_check.py): soft and long, it sits deep and dives far
     stats: { speed: 0.42, accel: 0.6, torque: 0.85, agility: 0.8, lean: 0.6, brake: 0.78 },
     engine: (AX.ENGINES && AX.ENGINES.single450) || { cyl: 1, fire: [0], rough: 0.14, pipe: 0.004, bright: 1, body: 1 },
-    style: { fairing: 'naked', model: 'rally', tail: 'slim', exhaust: 'side', bars: 'wide', winglets: false, scale: 1.0 }
+    style: { fairing: 'naked', model: 'rally', tail: 'slim', exhaust: 'side', bars: 'wide', winglets: false, scale: 1.0, dash: 'map' }      // dash 'map': a navigation display (game.js drawNavDash)
   };
   AX.BIKE_ORDER.push('rally');
 
