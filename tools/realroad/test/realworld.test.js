@@ -1,0 +1,43 @@
+/* js/realworld.js without a browser: the baked Kesselberg world decodes, the corridor ground agrees with the physics next to
+   the road, and the 2 m grid never stands above the verge drape.  node tools/realroad/test/realworld.test.js */
+'use strict';
+const assert = require('assert'), path = require('path');
+const R = path.join(__dirname, '..', '..', '..');
+global.window = global;
+require(path.join(R, 'js/core.js')); require(path.join(R, 'js/track.js'));
+require(path.join(R, 'tracks/kesselberg.road.js')); require(path.join(R, 'tracks/kesselberg.world.js')); require(path.join(R, 'js/realworld.js'));
+const t = new AX.Track('kesselberg'), RW = AX.RealWorld.of(t);
+let seed = 7; const r = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+
+// tiles decode to their baked heights: a node of a tile is min + value / 100 (a tile up the road, well above the lakes)
+{
+  const Tg = RW.tileAt(t.px[2000], t.pz[2000]), W = AX.TRACK_WORLD.kesselberg, T0 = W.tiles.list.find((T) => T.x0 === Tg.x0 && T.z0 === Tg.z0), b = Buffer.from(T0.h, 'base64');
+  const k = 65 * 10 + 7, want = T0.min + b.readUInt16LE(k * 2) / 100;
+  assert.ok(Math.abs(RW.natAt(T0.x0 + 7 * 2, T0.z0 + 10 * 2) - want) < 1e-3, 'tile node height');
+}
+// every road point lies on a corridor tile; the baked ground under the road is near the road's height (bridges aside)
+{
+  let off = 0, far = 0; for (let i = 0; i < t.n; i += 5) { if (!RW.inCorridor(t.px[i], t.pz[i])) off++; if (Math.abs(RW.natAt(t.px[i], t.pz[i]) - t.py[i]) > 3) far++; }
+  assert.strictEqual(off, 0, 'road off the corridor'); assert.ok(far < t.n / 5 * 0.03, 'ground under the road far from it at ' + far + ' samples');
+}
+// outside the corridor the far rings answer, and the lakes sit below their water
+{
+  assert.ok(!RW.inCorridor(-1201, -1236) && RW.natAt(-1201, -1236) <= -22.15 - 1.4, 'Kochelsee bed under its water');
+  assert.ok(RW.natAt(-364, 5154) <= 180 - 1.4, 'Walchensee bed under its water');
+  assert.strictEqual(RW.cover(-20000, 0), 0); assert.ok(RW.COVER[RW.cover(t.px[2000], t.pz[2000])] !== undefined);
+}
+// the fine ground: surf() next to the road is the physics' ground; the grid lies under the drape everywhere within it
+{
+  const FG = RW.fineGround(t, null, null);
+  const gridY = (x, z) => { const T = RW.tileAt(x, z), N = RW.NN, fx = (x - T.x0) / 2, fz = (z - T.z0) / 2, ix = Math.min(N - 2, Math.floor(fx)), iz = Math.min(N - 2, Math.floor(fz)), u = fx - ix, v = fz - iz, a = iz * N + ix, bb = a + N, c = bb + 1, d = a + 1, G = T.GH; return u + v <= 1 ? G[a] + (G[d] - G[a]) * u + (G[bb] - G[a]) * v : G[c] + (G[bb] - G[c]) * (1 - u) + (G[d] - G[c]) * (1 - v); };
+  let worst = 0, poke = 0, n = 0;
+  for (let k = 0; k < 20000; k++) {
+    const i = t.startIdx + Math.floor(r() * (t.finishIdx - t.startIdx)), s = r() < 0.5 ? 0 : 1, sg = s ? 1 : -1, d = r() * (FG.E[s][i] - 0.5), x = t.px[i] + t.nx[i] * sg * d, z = t.pz[i] + t.nz[i] * sg * d;
+    if (Math.abs(t.nearest(x, z, -1) - i) > 6) continue; n++;
+    const want = t.roadY(x, z, i); worst = Math.max(worst, Math.abs(FG.surf(x, z).y - want));
+    if (d > t.hw && gridY(x, z) > want - 0.02) poke++;
+  }
+  assert.ok(n > 15000); assert.ok(worst < 0.005, 'surf next to the road off by ' + worst);
+  assert.strictEqual(poke, 0, 'grid above the drape at ' + poke + ' points');
+}
+console.log('realworld ok');

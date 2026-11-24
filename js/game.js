@@ -231,6 +231,7 @@
     if (G.world.styled) console.log('style', JSON.stringify(G.world.styleInfo));
     G.skid = new AX.SkidMarks(G.world.scene, 9000); G.smoke = new AX.Particles(G.world.scene, 1600, false); G.sparks = new AX.Particles(G.world.scene, 500, true);
     if (G.speedLines) G.speedLines.dispose(); G.speedLines = new AX.SpeedLines(G.world.scene, 40);
+    camera.far = G.world.farClip || 9000;      // a real road's world reaches its far mountains (js/realworld.js); the rest keep 9 km
     buildMinimap(); G.camInit = false; resize();
   }
   function clearBikes() {

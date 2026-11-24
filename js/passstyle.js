@@ -526,6 +526,8 @@ ${DIRT_COL}` : `
     const t = this.track, sc = this.scene, N = t.n, hw = t.hw, rng = AX.RNG(20261119), T0 = performance.now(), self = this;
     this.styled = true; this.startLights = this.startLights || [];
     const LOOP = !t.open, KW = t.kerbW;          // a closed circuit (Waldring): kerbs and gravel instead of walls, one start and finish line
+    // a real road (Kesselberg ...): ground, far mountains and lakes from its baked world file (js/realworld.js), nothing procedural
+    const REAL = !!t.def.real, RW = REAL ? AX.RealWorld.of(t) : null;
     // the partner circuit (Waldring <-> its Motard loop) is drawn too, closed off by the ridden one's barriers; the natural ground
     // always comes from the main circuit, so both look the same
     const XT = LOOP && t.def.pair ? AX.trackOf(t.def.pair) : null, TN = XT && t.def.heightsFrom ? XT : t;
@@ -608,13 +610,16 @@ ${DIRT_COL}` : `
 
     /* ---- the natural ground: the track's terrain, rising to mountain walls around the valley */
     const b = t.bounds, cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2;
+    let natAt, dRoad, carved = false;
+    if (REAL) natAt = RW.natAt;      // a real road: the baked terrain, no ridges, no rise to mountain walls
+    else {
     const DF = 20, dfx0 = b.minX - 900, dfz0 = b.minZ - 900, dfnx = Math.ceil((b.maxX - b.minX + 1800) / DF) + 1, dfnz = Math.ceil((b.maxZ - b.minZ + 1800) / DF) + 1, DR = new Float32Array(dfnx * dfnz);
     for (let j = 0; j < dfnz; j++) for (let i = 0; i < dfnx; i++) {
       const x = dfx0 + i * DF, z = dfz0 + j * DF; let m = 1e18;
       for (const tt of TRKS) for (let k = 0; k < tt.n; k += 3) { const dx = tt.px[k] - x, dz = tt.pz[k] - z, d = dx * dx + dz * dz; if (d < m) m = d; }
       DR[j * dfnx + i] = Math.sqrt(m);
     }
-    const dRoad = (x, z) => {
+    dRoad = (x, z) => {
       const fx = (x - dfx0) / DF, fz = (z - dfz0) / DF;
       if (fx < 0 || fz < 0 || fx >= dfnx - 1 || fz >= dfnz - 1) return 900 + Math.max(0, Math.hypot(Math.max(b.minX - x, 0, x - b.maxX), Math.max(b.minZ - z, 0, z - b.maxZ)) - 900);
       const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * dfnx + i;
@@ -624,24 +629,33 @@ ${DIRT_COL}` : `
       const d = dRoad(x, z), r = smoothstep(150, 760, d);
       return Math.pow(r, 1.4) * (300 + 70 * nA(x * 0.004, z * 0.004)) + smoothstep(320, 900, d) * (nA(x * 0.011 + 3, z * 0.011) * 45 + nA(x * 0.031, z * 0.031 + 7) * 12);
     };
-    let carved = false;
     const ridge = AX.trackUtil.ridge;
-    const natAt = (x, z) => {
+    natAt = (x, z) => {
       let h = TN.terrainH(x, z); carved = TN.lastCarve;
       const rg = ridge(x * 0.003, z * 0.003) * 70 - 20, dOld = TN.lastRoadD;
       h += rg * (smoothstep(60, 500, dRoad(x, z)) - smoothstep(60, 500, dOld));
       return h + rise(x, z);
     };
+    }
 
-    /* ---- the fine ground: 2 m grid; road bed cut and filled in smoothly, blended between neighbouring legs */
+    /* ---- the fine ground: 2 m grid; road bed cut and filled in smoothly, blended between neighbouring legs.
+       A real road has it only on its corridor tiles, with the verge laid exactly on the physics' ground (js/realworld.js) */
+    const sIdx = t.stream ? t.stream.idx : -999;
+    let gx0, gz0, gx1, gz1, surf, tm, yLo = 1e9, yHi = -1e9;
+    if (REAL) {
+      ({ x0: gx0, z0: gz0, x1: gx1, z1: gz1 } = RW.bounds);
+      tm = terrainMat(new THREE.Vector4(gx0, gz0, gx1, gz1)); this.terrainMat = tm;
+      const FG = RW.fineGround(t, sc, tm); surf = FG.surf; yLo = FG.yLo; yHi = FG.yHi; this.fineInfo = FG.info;
+      this.surf = surf; this.heightAt = (x, z) => surf(x, z).y;
+    } else {
     const GSTEP = 2, M0 = 170;
-    const gx0 = Math.floor((b.minX - M0) / GSTEP) * GSTEP, gz0 = Math.floor((b.minZ - M0) / GSTEP) * GSTEP;
+    gx0 = Math.floor((b.minX - M0) / GSTEP) * GSTEP; gz0 = Math.floor((b.minZ - M0) / GSTEP) * GSTEP;
     const gnx = Math.ceil((b.maxX + M0 - gx0) / GSTEP) + 1, gnz = Math.ceil((b.maxZ + M0 - gz0) / GSTEP) + 1, NV = gnx * gnz;
-    const gx1 = gx0 + (gnx - 1) * GSTEP, gz1 = gz0 + (gnz - 1) * GSTEP;
+    gx1 = gx0 + (gnx - 1) * GSTEP; gz1 = gz0 + (gnz - 1) * GSTEP;
     const NAT = new Float32Array(NV), CARVE = new Uint8Array(NV);
     for (let j = 0; j < gnz; j++) for (let i = 0; i < gnx; i++) { const v = j * gnx + i; NAT[v] = natAt(gx0 + i * GSTEP, gz0 + j * GSTEP); CARVE[v] = carved ? 1 : 0; }
     const SW = new Float64Array(NV), SF = new Float64Array(NV), BD = new Float32Array(NV).fill(1e9), GE = new Float32Array(NV).fill(99), GW = new Uint8Array(NV), GV = new Float32Array(NV).fill(-9), GR = new Float32Array(NV).fill(99), GIN = new Float32Array(NV).fill(99), RY = new Float32Array(NV).fill(1e9);
-    const R = 22, sIdx = t.stream ? t.stream.idx : -999;
+    const R = 22;
     // circuit gravel traps as drawn: the physics band, but drawn in toward the barrier over the first and last 14 m of each trap
     const bands = (t) => { const N = t.n, GA = [new Float32Array(N), new Float32Array(N)], GB = [new Float32Array(N), new Float32Array(N)];
     if (LOOP) for (const sd of [0, 1]) {
@@ -684,7 +698,7 @@ ${DIRT_COL}` : `
     const GH = new Float32Array(NV); for (let v = 0; v < NV; v++) GH[v] = SW[v] > 0 ? SF[v] / SW[v] : NAT[v]; capRoad(GH);
     // every query interpolates exactly like the mesh triangles: what is placed with surf() sits on what you see
     const surfE = { y: 0, e: 0, w: 0 };
-    const surf = (x, z) => {
+    surf = (x, z) => {
       const fx = (x - gx0) / GSTEP, fz = (z - gz0) / GSTEP;
       if (fx < 0 || fz < 0 || fx > gnx - 1 || fz > gnz - 1) { surfE.y = natAt(x, z); surfE.e = 99; surfE.w = 0; return surfE; }
       const ix = Math.min(gnx - 2, Math.floor(fx)), iz = Math.min(gnz - 2, Math.floor(fz)), u = fx - ix, v = fz - iz;
@@ -697,7 +711,7 @@ ${DIRT_COL}` : `
     this.surf = surf; this.heightAt = (x, z) => surf(x, z).y;
     // off the asphalt of a circuit the bikes are drawn standing on this ground, not on the road's plane carried out sideways (js/models.js)
     if (LOOP) t.groundY = this.heightAt;
-    const tm = terrainMat(new THREE.Vector4(gx0, gz0, gx1, gz1)); this.terrainMat = tm;
+    tm = terrainMat(new THREE.Vector4(gx0, gz0, gx1, gz1)); this.terrainMat = tm;
     {   // one set of normals for the whole grid, then tiles of 64 x 64 cells (culled one by one, no seams in the shading)
       const pos = new Float32Array(NV * 3), idx = new Uint32Array((gnx - 1) * (gnz - 1) * 6); let k = 0;
       for (let j = 0; j < gnz; j++) for (let i = 0; i < gnx; i++) { const v = j * gnx + i; pos[v * 3] = gx0 + i * GSTEP; pos[v * 3 + 1] = GH[v]; pos[v * 3 + 2] = gz0 + j * GSTEP; }
@@ -753,12 +767,18 @@ ${DIRT_COL}` : `
       };
       ring(4700, 350, 1350, K.ring[2], 9.1, 0.3); ring(3600, 300, 950, K.ring[1], 4.7, 0.48); ring(2300, 300, 700, K.ring[0], 1.3, 0.66);
     }
+    for (let k = 0; k < NV; k++) { if (GH[k] < yLo) yLo = GH[k]; if (GH[k] > yHi) yHi = GH[k]; }
+    }
+    if (REAL) {   // the real mountains out to the horizon under the same haze, and the lakes (js/realworld.js)
+      sc.add(RW.farMesh(tm)); this.farClip = RW.farReach;
+      const wm = new THREE.MeshStandardMaterial({ color: P.water, roughness: 0.22, metalness: 0, envMap: this.env, envMapIntensity: 0.9 });
+      for (const m of RW.waterMeshes(wm)) sc.add(m);
+    }
 
     /* ---- the far shadow map: the whole finely modelled ground in one map, drawn once (see the note on shadows at the top).
        A second sun of no brightness carries it; the shader reads it as the sun's shadow beyond the near map */
     {
       const z = SUN.clone(), r = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), z).normalize(), u = new THREE.Vector3().crossVectors(z, r), v = new THREE.Vector3();
-      let yLo = 1e9, yHi = -1e9; for (let k = 0; k < NV; k++) { if (GH[k] < yLo) yLo = GH[k]; if (GH[k] > yHi) yHi = GH[k]; }
       let r0 = 1e9, r1 = -1e9, u0 = 1e9, u1 = -1e9, z0 = 1e9, z1 = -1e9;
       for (const x of [gx0, gx1]) for (const zz of [gz0, gz1]) for (const y of [yLo - 4, yHi + 34]) { v.set(x, y, zz); const a = v.dot(r), b = v.dot(u), d = v.dot(z); r0 = Math.min(r0, a); r1 = Math.max(r1, a); u0 = Math.min(u0, b); u1 = Math.max(u1, b); z0 = Math.min(z0, d); z1 = Math.max(z1, d); }
       const maxT = this.renderer.capabilities.maxTextureSize || 4096, fw = Math.min(maxT, TR ? 2048 : QL === 2 ? 8192 : 4096), fh = fw / 2;
@@ -841,7 +861,15 @@ ${DIRT_COL}` : `
     const dirtF = (tt, i) => { const D = tt.def.dirt; if (!D) return 0; const sm = i * tt.ds; return smoothstep(D[0] - 1.5, D[0] + 1.5, sm) * (1 - smoothstep(D[1] - 1.5, D[1] + 1.5, sm)); };
     {
       const pos = [], rdA = [], nor = [], idx = [], kb = []; let s = 0;
-      for (let i = 0; i < N; i++) {
+      /* a real road: the asphalt to a hand's width past its edge whatever stands beside it (between the edge and a barrier the
+         bikes ride the ground, the drape of js/realworld.js); that last hand's width is laid onto the ground (groundAt) */
+      if (REAL) for (let i = 0; i < N; i++) {
+        const L = hw + 0.35, nx = t.nx[i], nz = t.nz[i], y = t.py[i] + 0.02;
+        if (i) s += Math.hypot(t.px[i] - t.px[i - 1], t.pz[i] - t.pz[i - 1]);
+        for (const d of [-L, -hw, hw, L]) { pos.push(t.px[i] + nx * d, Math.abs(d) > hw ? t.groundAt(i, d) + 0.02 : y, t.pz[i] + nz * d); rdA.push(d, s); nor.push(0, 1, 0); kb.push(0, 0, 0); }
+        if (i) { const a = (i - 1) * 4; for (let c = 0; c < 3; c++) idx.push(a + c, a + c + 1, a + c + 4, a + c + 1, a + c + 5, a + c + 4); }
+      }
+      else for (let i = 0; i < N; i++) {
         let L0 = t.bar[0][i] + (t.barType[0][i] === 2 ? 0.05 : 0.3), L1 = t.bar[1][i] + (t.barType[1][i] === 2 ? 0.05 : 0.3); const nx = t.nx[i], nz = t.nz[i], y = t.py[i] + 0.02;
         if (LOOP) { L0 = t.kerb[0][i] ? hw + KW + 0.05 : hw + 0.35; L1 = t.kerb[1][i] ? hw + KW + 0.05 : hw + 0.35; }
         if (i) s += Math.hypot(t.px[i] - t.px[i - 1], t.pz[i] - t.pz[i - 1]);
@@ -887,7 +915,7 @@ ${DIRT_COL}` : `
       for (const sd of [0, 1]) {
         const sg = sd ? 1 : -1; let prev = false;
         for (let i = 0; i < N; i++) {
-          const on = !LOOP && t.barType[sd][i] !== 2 && !(Math.abs(i - sIdx) < 13);
+          const on = !LOOP && !REAL && t.barType[sd][i] !== 2 && !(Math.abs(i - sIdx) < 13);      // (a real road's verge is the drape)
           if (on) {
             const L = t.bar[sd][i] + 0.3, nx = t.nx[i] * sg, nz = t.nz[i] * sg, y = t.py[i];
             sp.push(t.px[i] + nx * L, y + 0.0, t.pz[i] + nz * L, t.px[i] + nx * (L + 0.7), y - 1.2, t.pz[i] + nz * (L + 0.7)); sr.push(1.5, 1.5);
@@ -1021,7 +1049,7 @@ ${DIRT_COL}` : `
           const on = near && (LOOP || (i > 6 && i < N - 6 && Math.abs(i - sIdx) > 10)) && !(X && onT(t.px[i] + t.nx[i] * sg * t.bar[sd][i], t.pz[i] + t.nz[i] * sg * t.bar[sd][i], 0.6)), inWall = !LOOP && t.barType[sd][i] === 2;
           if (on) {
             const base = pos.length / 3;
-            const bx = t.px[i] + t.nx[i] * sg * t.bar[sd][i], bz = t.pz[i] + t.nz[i] * sg * t.bar[sd][i], by = LOOP ? surf(bx, bz).y + 0.12 : X ? xY(i, bx, bz) : t.py[i];
+            const bx = t.px[i] + t.nx[i] * sg * t.bar[sd][i], bz = t.pz[i] + t.nz[i] * sg * t.bar[sd][i], by = LOOP ? surf(bx, bz).y + 0.12 : X ? xY(i, bx, bz) : REAL ? Math.min(t.py[i], t.groundAt(i, sg * t.bar[sd][i])) : t.py[i];      // (a real road: down with the ground where it falls away)
             for (const [dl, h] of profile) { const L = t.bar[sd][i] - (inWall ? 0.14 : 0.1) - dl; pos.push(t.px[i] + t.nx[i] * sg * L, by + h, t.pz[i] + t.nz[i] * sg * L); }
             if (prev) for (let k = 0; k < NPf - 1; k++) { const a = base - NPf + k, bb = base + k; if (sd) idx.push(a, a + 1, bb, a + 1, bb + 1, bb); else idx.push(a, bb, a + 1, a + 1, bb, bb + 1); }
             if (i % 4 === 0 && !inWall && ii < N) posts.push([bx, by, bz, -t.yaw[i] + Math.PI / 2 + (sd ? Math.PI : 0)]);
@@ -1127,7 +1155,7 @@ ${DIRT_COL}` : `
 
     /* ---- vegetation and rocks, all standing on surf() */
     const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), sv = new THREE.Vector3(), pv = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color(), eu = new THREE.Euler();
-    const instChunks = (geo, mat, list, cell, cast, hMax, tintOn, receive, far) => {
+    const instChunks = (geo, mat, list, cell, cast, hMax, tintOn, receive, far, name) => {
       const groups = new Map();
       for (const it of list) { const k = Math.floor(it[0] / cell) + ',' + Math.floor(it[2] / cell); (groups.get(k) || groups.set(k, []).get(k)).push(it); }
       let n = 0;
@@ -1137,7 +1165,7 @@ ${DIRT_COL}` : `
         const r = Math.hypot(x1 - x0, y1 - y0 + hMax, z1 - z0) / 2 + hMax * 0.6;
         const im = new THREE.InstancedMesh(shareGeo(geo, (x0 + x1) / 2, (y0 + y1) / 2 + hMax * 0.4, (z0 + z1) / 2, r), mat, L.length);
         L.forEach(([x, y, z, ry, s], k) => { qq.setFromAxisAngle(up, ry); sv.set(s, s, s); pv.set(x, y, z); m4.compose(pv, qq, sv); im.setMatrixAt(k, m4); if (tintOn) im.setColorAt(k, tint.setHSL(0, 0, 0.86 + rng() * 0.26)); });
-        im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.castShadow = cast; im.receiveShadow = receive !== false; im.frustumCulled = true; sc.add(im); n += L.length;
+        im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.castShadow = cast; im.receiveShadow = receive !== false; im.frustumCulled = true; if (name) im.name = name; sc.add(im); n += L.length;
         if (far) {      // the same trees in a simpler shape, for when the whole cell is far away (update() switches): same places, same tints
           const fm = new THREE.InstancedMesh(shareGeo(far.geo, (x0 + x1) / 2, (y0 + y1) / 2 + hMax * 0.4, (z0 + z1) / 2, r), mat, L.length);
           fm.instanceMatrix = im.instanceMatrix; fm.instanceColor = im.instanceColor; fm.castShadow = false; fm.receiveShadow = im.receiveShadow; fm.frustumCulled = true; fm.visible = false; sc.add(fm);
@@ -1147,7 +1175,7 @@ ${DIRT_COL}` : `
       return n;
     };
     // where something may stand: clear of the road and the barriers by its radius; never on the wall-top ground (that is its own mesh)
-    const clearAt = (x, z, rad) => { if (fenceAt.has(Math.floor(x / 3) + ',' + Math.floor(z / 3))) return null; const g = surf(x, z); if (g.e < rad + 0.6) return null; if (covered(x, z) || covered(x + rad, z) || covered(x - rad, z) || covered(x, z + rad) || covered(x, z - rad)) return null; if (Math.abs(x - t.px[t.startIdx]) < 9 && Math.abs(z - t.pz[t.startIdx]) < 9) return null; if (Math.abs(x - t.px[t.finishIdx]) < 9 && Math.abs(z - t.pz[t.finishIdx]) < 9) return null; return g; };
+    const clearAt = (x, z, rad) => { if (REAL && !RW.inCorridor(x, z)) return null; if (fenceAt.has(Math.floor(x / 3) + ',' + Math.floor(z / 3))) return null; const g = surf(x, z); if (g.e < rad + 0.6) return null; if (covered(x, z) || covered(x + rad, z) || covered(x - rad, z) || covered(x, z + rad) || covered(x, z - rad)) return null; if (Math.abs(x - t.px[t.startIdx]) < 9 && Math.abs(z - t.pz[t.startIdx]) < 9) return null; if (Math.abs(x - t.px[t.finishIdx]) < 9 && Math.abs(z - t.pz[t.finishIdx]) < 9) return null; return g; };
     const nearStream = (x, z) => t.stream && t.streamDist(x, z) < t.stream.W + 2.5;
     // wooden fences along a few open meadows: round, slightly leaning posts, two rails per span, weathered wood
     const fenceAt = new Set(), fkey = (x, z) => Math.floor(x / 3) + ',' + Math.floor(z / 3);
@@ -1227,8 +1255,9 @@ ${DIRT_COL}` : `
        it is beyond PINE_FAR, far outside the near shadow map, and the far shadow map was drawn with the full trees */
     const PINE_FAR = TR ? 230 : UL ? 320 : 450;
     const pineFar = pineG.map((g, k) => { const q = g.userData.pine; return pineGeometry(AX.RNG(7100 + k), q.h, q.r0, 4, 6, q.tc); });
-    pineG.forEach((g, k) => { nP += instChunks(g, pm, pines[k], 130, true, 24, true, false, { geo: pineFar[k], d: PINE_FAR }); });
-    leafG.forEach((g, k) => { nL += instChunks(g, lm, leafs[k], 130, true, 14, true, false); });
+    pineG.forEach((g, k) => { nP += instChunks(g, pm, pines[k], 130, true, 24, true, false, { geo: pineFar[k], d: PINE_FAR }, 'psPine'); });
+    // (a real road's leaf trees stand few and far between along kilometres of road: bigger cells, fewer draw calls)
+    leafG.forEach((g, k) => { nL += instChunks(g, lm, leafs[k], REAL ? 260 : 130, true, 14, true, false, null, 'psLeaf'); });
     /* ---- leaves of the golden trees near the road: falling, lying underneath, whirled up by passing bikes.
        Medium has fewer, Low none. Counts are fixed per level; the camera's distance plays no part */
     this.leafFx = null;
@@ -1239,7 +1268,11 @@ ${DIRT_COL}` : `
       // where a leaf comes to rest: on the road ribbon inside the barriers, on the ground outside; null where it must not lie
       const rest = (x, z) => {
         if (covered(x, z) || nearStream(x, z)) return null; const g = surf(x, z);
-        if (g.e < 0.3) { const i = t.nearest(x, z, -1), lat = Math.abs(t.lateral(i, x, z)); return { y: t.py[i] + 0.05, i, road: true, lane: lat < hw - 0.15 }; }
+        if (g.e < 0.3) {
+          const i = t.nearest(x, z, -1), lat = Math.abs(t.lateral(i, x, z));
+          if (REAL && lat > hw + 0.35) return { y: g.y + 0.04, i: -1, road: false, lane: false };      // a real road's verge: on its ground
+          return { y: t.py[i] + 0.05, i, road: true, lane: lat < hw - 0.15 };
+        }
         return { y: g.y + 0.3, i: -1, road: false, lane: false };      // in the meadow a leaf rests on top of the grass
       };
       const tone = new THREE.Color(), pick = (pal, dull) => tone.copy(pal[Math.floor(lr() * pal.length)]).lerp(P.trunk, dull).multiplyScalar(0.82 + lr() * 0.3);
@@ -1335,7 +1368,7 @@ ${DIRT_COL}` : `
     }
     // far forest on the slopes of the outer ground: simple firs, no shadows
     const farG = [0, 1, 2].map((k) => pineGeometry(rng, 14 + k * 2, 3.2, 3, 6)), far = farG.map(() => []);
-    for (let x = cx - 1400; x < cx + 1400; x += 9) for (let z = cz - 1400; z < cz + 1400; z += 9) {
+    if (!REAL) for (let x = cx - 1400; x < cx + 1400; x += 9) for (let z = cz - 1400; z < cz + 1400; z += 9) {      // (a real road: no forest made up beyond its data)
       if (x > gx0 + 10 && x < gx1 - 10 && z > gz0 + 10 && z < gz1 - 10) continue;
       const px = x + (rng() - 0.5) * 8, pz = z + (rng() - 0.5) * 8, d = dRoad(px, pz); if (d > 1100) continue;
       const f = forestJS(px, pz), y = natAt(px, pz); if (f < 0.05 + 0.4 * smoothstep(500, 1100, d)) continue;
@@ -1368,6 +1401,7 @@ ${DIRT_COL}` : `
     const cellOf = new Map(); for (const g of stripGrass) { const k = Math.floor((g[0] - gx0) / CELL) + ',' + Math.floor((g[2] - gz0) / CELL); (cellOf.get(k) || cellOf.set(k, []).get(k)).push(g); }
     let total = 0;
     for (let x0 = gx0; x0 < gx1; x0 += CELL) for (let z0 = gz0; z0 < gz1; z0 += CELL) {
+      if (REAL && !RW.inCorridor(x0, z0) && !RW.inCorridor(x0 + CELL, z0) && !RW.inCorridor(x0, z0 + CELL) && !RW.inCorridor(x0 + CELL, z0 + CELL)) continue;
       const mid = surf(x0 + CELL / 2, z0 + CELL / 2), sg = cellOf.get(Math.round((x0 - gx0) / CELL) + ',' + Math.round((z0 - gz0) / CELL));
       if (mid.e > 130 + CELL && !sg) continue;
       const mats = [], fl = [], fc = [], gn = []; let y0 = 1e9, y1 = -1e9;
@@ -1384,7 +1418,7 @@ ${DIRT_COL}` : `
       const tall = (x, z) => (0.45 + 0.35 * (0.5 + 0.5 * patchJS(x, z)) + 0.2 * rng()) * (1 - 0.35 * smoothstep(0.5, 1, dryJS(x, z)));
       for (let k = 0; k < cnt; k++) {
         const x = x0 + rng() * CELL, z = z0 + rng() * CELL, g = surf(x, z), e = g.e;
-        if (e < 0.32 || covered(x, z)) continue;
+        if (e < 0.32 || covered(x, z) || (REAL && !RW.inCorridor(x, z))) continue;
         // denser along the road, thinning into the forest; nothing deep in the woods or on bare rock
         const keep = e < 20 ? 1 : e < 45 ? 0.55 : e < 80 ? 0.3 : e < 130 ? 0.16 : 0; if (rng() > keep * (1 - 0.6 * smoothstep(0.3, 0.6, forestJS(x, z)) * smoothstep(10, 25, e))) continue;
         if (nearStream(x, z) && g.y < natAt(x, z) - 0.2) continue;
@@ -1420,7 +1454,7 @@ ${DIRT_COL}` : `
       chunks.push({ x: cx, z: cz, hd: Math.hypot(hx, hz), im, cap: n, fim, fcap: g.f.length });
     }
     this.styleChunks = chunks; this.grassCut = TR ? 100 : UL ? 145 : 235;      // where a group stops being drawn (the shader has flattened it by then)
-    this.styleInfo = { ms: Math.round(performance.now() - T0), grid: [gnx, gnz], grass: total, chunks: chunks.length, pines: nP, leafs: nL, far: nF, rocks: nR, shadows: this.shadowInfo, leaves: this.leafFx ? [this.leafFx.trees, this.leafFx.falling, this.leafFx.lying] : 0 };
+    this.styleInfo = { ms: Math.round(performance.now() - T0), grid: REAL ? this.fineInfo : [gx1 - gx0, gz1 - gz0].map((v) => Math.round(v / 2) + 1), grass: total, chunks: chunks.length, pines: nP, leafs: nL, far: nF, rocks: nR, shadows: this.shadowInfo, leaves: this.leafFx ? [this.leafFx.trees, this.leafFx.falling, this.leafFx.lying] : 0 };
     {   // draw the far shadow map now, while only the landscape is in the scene: no bike's shadow gets fixed into it
       const rd = this.renderer, rt = new THREE.WebGLRenderTarget(4, 4), c0 = new THREE.PerspectiveCamera(10, 1, 0.1, 1), prev = rd.getRenderTarget();
       c0.position.set(cx, -9000, cz); c0.updateMatrixWorld(); rd.shadowMap.type = THREE.PCFSoftShadowMap;
