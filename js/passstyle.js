@@ -770,7 +770,16 @@ ${DIRT_COL}` : `
     for (let k = 0; k < NV; k++) { if (GH[k] < yLo) yLo = GH[k]; if (GH[k] > yHi) yHi = GH[k]; }
     }
     if (REAL) {   // the real mountains out to the horizon under the same haze, and the lakes (js/realworld.js)
-      sc.add(RW.farMesh(tm)); this.farClip = RW.farReach;
+      /* past the 20 m ring (3 km and more, deep in the haze) the ground's colour is worked out per vertex as the terrain shader
+         would (meadow, forest floor, dry high grass, rock where steep; no cloud shadows) and lit per vertex: the haze does the
+         rest, as it does for the other tracks' far ridges */
+      const farMat = new THREE.MeshLambertMaterial({ vertexColors: true }), FF = r4(P.forestFloor), DY = r4(P.gDry), RK = r4(P.rock), RL = r4(P.rockLight);
+      const farColour = (x, y, z, ny, out) => {
+        groundColJS(x, z, out);
+        const f = smoothstep(0.22, 0.5, forestJS(x, z)) * 0.55, dr = smoothstep(230, 360, y + nA(x * 0.01, z * 0.01) * 40) * 0.55, st = smoothstep(0.5, 0.82, 1 - ny), rk = 0.5 + 0.5 * nA(x * 0.09, z * 0.09);
+        for (let k = 0; k < 3; k++) { let c = out[k] + (FF[k] - out[k]) * f; c += (DY[k] * 0.95 - c) * dr; out[k] = c + (RK[k] + (RL[k] - RK[k]) * rk - c) * st; }
+      };
+      sc.add(RW.farMesh(tm, { mat: farMat, colour: farColour })); this.farClip = RW.farReach;
       const wm = new THREE.MeshStandardMaterial({ color: P.water, roughness: 0.22, metalness: 0, envMap: this.env, envMapIntensity: 0.9 });
       for (const m of RW.waterMeshes(wm)) sc.add(m);
     }

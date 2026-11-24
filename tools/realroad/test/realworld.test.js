@@ -40,4 +40,12 @@ let seed = 7; const r = () => { seed = (seed * 1664525 + 1013904223) >>> 0; retu
   assert.ok(n > 15000); assert.ok(worst < 0.005, 'surf next to the road off by ' + worst);
   assert.strictEqual(poke, 0, 'grid above the drape at ' + poke + ' points');
 }
+// lakes: their nodes are marked wet in the rings (cells with four wet corners are left out of the mesh), the 20 m ring is drawn
+// under the corridor tiles; the decoded world is let go on release
+{
+  const R0 = RW.rings[0]; let wet = 0, under = 0; for (let k = 0; k < R0.wet.length; k++) { wet += R0.wet[k]; under += R0.under[k]; }
+  assert.ok(wet > 1000 && under > 100, 'ring 0 wet ' + wet + ' under ' + under);
+  assert.ok(RW.ring0At(t.px[2000], t.pz[2000]) < RW.natAt(t.px[2000], t.pz[2000]) - 1, '20 m ring under the tiles');
+  AX.RealWorld.release(); assert.notStrictEqual(AX.RealWorld.of(t), RW, 'released');
+}
 console.log('realworld ok');

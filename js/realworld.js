@@ -10,8 +10,10 @@
      RW.tiles, RW.bounds     the corridor tiles {x0, z0, x1, z1, min, h, c} and the box round all of them
      RW.fineGround(t, scene, mat)  the fine ground on the corridor tiles with the road bed on top, and the verge drape: meshes
                              into the scene, and surf(x, z) -> {y, e, w} as passstyle.js uses it
-     RW.farMesh(mat)         the far terrain (a group of culled chunks, named rwFar)
-     RW.waterMeshes(mat)     one still water surface per baked water polygon (named rwWater) */
+     RW.farMesh(mat, coarse) the far terrain (a group of culled chunks, named rwFar): the 20 m ring in the terrain material, the
+                             coarser rings in `coarse` = { mat, colour(x, y, z, ny, out) } (a cheap material, per-vertex colour)
+     RW.waterMeshes(mat)     the lakes, one still surface for all of them (named rwWater)
+     AX.RealWorld.release()  forget the decoded world (js/world.js calls it when a world is disposed) */
 (function (root) {
   'use strict';
   const AX = root.AX;
@@ -21,7 +23,7 @@
   const COVER = ['none', 'forest_mixed', 'forest_conifer', 'forest_broadleaf', 'meadow', 'scrub', 'heath', 'wetland', 'vineyard', 'rock', 'scree', 'water', 'residential', 'paved'];
   const bytes = (s) => typeof Buffer !== 'undefined' ? Uint8Array.from(Buffer.from(s, 'base64')) : Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const u16 = (s) => { const b = bytes(s), n = b.length >> 1, o = new Uint16Array(n); for (let k = 0; k < n; k++) o[k] = b[2 * k] | (b[2 * k + 1] << 8); return o; };      // little-endian, whatever the machine
-  const BED = 1.5;      // a lake's ground lies this far under its surface, so water and ground never flicker into each other
+  const BED = 1.5;      // how far the ground at a lake's wet nodes lies under its surface (the shore cells dip under the water)
   // where a polygon [[x, z], ...] crosses the line z: the sorted x of its edges there (inside between pairs, even-odd)
   const crossings = (P, z) => { const o = []; for (let a = 0, b = P.length - 1; a < P.length; b = a++) { const za = P[a][1], zb = P[b][1]; if ((za > z) !== (zb > z)) o.push(P[a][0] + (P[b][0] - P[a][0]) * (z - za) / (zb - za)); } return o.sort((p, q) => p - q); };
 
@@ -32,13 +34,15 @@
   function make(W, track) {
     const size = W.tiles.size, step = W.tiles.step, NN = Math.round(size / step) + 1, CS = 4, CN = Math.round(size / CS) + 1;
     const water = (W.water || []).map((w) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of w.poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return { y: w.y, poly: w.poly, x0, x1, z0, z1 }; });
-    // a grid (heights h[j * nx + i] at x0 + i * st, z0 + j * st): under every lake its ground is sunk below the water
-    const sinkWater = (h, x0, z0, st, nx, nz) => {
+    /* a grid (heights h[j * nx + i] at x0 + i * st, z0 + j * st): under every lake its nodes are marked wet (cells with four wet
+       corners are not drawn at all - a flat ground under a flat lake would flicker at any distance) and sunk below the water,
+       so the cells along the shore dip under it and the shore line is where the two cross */
+    const sinkWater = (h, x0, z0, st, nx, nz, wet) => {
       for (const w of water) {
         const i0 = Math.max(0, Math.ceil((w.x0 - x0) / st)), i1 = Math.min(nx - 1, Math.floor((w.x1 - x0) / st)), j0 = Math.max(0, Math.ceil((w.z0 - z0) / st)), j1 = Math.min(nz - 1, Math.floor((w.z1 - z0) / st));
         for (let j = j0; j <= j1; j++) {      // row by row: where the shore crosses the row, then the spans inside
           const X = crossings(w.poly, z0 + j * st);
-          for (let q = 0; q + 1 < X.length; q += 2) for (let i = Math.max(i0, Math.ceil((X[q] - x0) / st)); i <= Math.min(i1, Math.floor((X[q + 1] - x0) / st)); i++) { const k = j * nx + i; if (h[k] > w.y - BED) h[k] = w.y - BED; }
+          for (let q = 0; q + 1 < X.length; q += 2) for (let i = Math.max(i0, Math.ceil((X[q] - x0) / st)); i <= Math.min(i1, Math.floor((X[q + 1] - x0) / st)); i++) { const k = j * nx + i; wet[k] = 1; if (h[k] > w.y - BED) h[k] = w.y - BED; }
         }
       }
     };
@@ -47,16 +51,16 @@
     const near = (T) => { for (let i = 0; i < track.n; i += 2) { const dx = Math.max(T.x0 - track.px[i], 0, track.px[i] - T.x0 - size), dz = Math.max(T.z0 - track.pz[i], 0, track.pz[i] - T.z0 - size); if (dx * dx + dz * dz <= CORRIDOR * CORRIDOR) return true; } return false; };
     const tiles = W.tiles.list.filter(near).map((T) => {
       const q = u16(T.h), h = new Float32Array(NN * NN); for (let k = 0; k < h.length; k++) h[k] = T.min + q[k] / 100;
-      sinkWater(h, T.x0, T.z0, step, NN, NN);
-      const o = { x0: T.x0, z0: T.z0, x1: T.x0 + size, z1: T.z0 + size, min: T.min, h, c: bytes(T.c), ix: Math.round(T.x0 / size), iz: Math.round(T.z0 / size) };
+      const wet = new Uint8Array(NN * NN); sinkWater(h, T.x0, T.z0, step, NN, NN, wet);
+      const o = { x0: T.x0, z0: T.z0, x1: T.x0 + size, z1: T.z0 + size, min: T.min, h, wet, c: bytes(T.c), ix: Math.round(T.x0 / size), iz: Math.round(T.z0 / size) };
       map.set(key(o.ix, o.iz), o);
       bounds.x0 = Math.min(bounds.x0, o.x0); bounds.z0 = Math.min(bounds.z0, o.z0); bounds.x1 = Math.max(bounds.x1, o.x1); bounds.z1 = Math.max(bounds.z1, o.z1);
       return o;
     });
     const rings = W.far.rings.map((R) => {
       const q = u16(R.h), h = new Float32Array(R.nx * R.nz); for (let k = 0; k < h.length; k++) h[k] = R.min + q[k] / 10;
-      const raw = h.slice(); sinkWater(h, R.x0, R.z0, R.step, R.nx, R.nz);
-      return { step: R.step, x0: R.x0, z0: R.z0, nx: R.nx, nz: R.nz, x1: R.x0 + (R.nx - 1) * R.step, z1: R.z0 + (R.nz - 1) * R.step, h, raw };
+      const raw = h.slice(), wet = new Uint8Array(h.length); sinkWater(h, R.x0, R.z0, R.step, R.nx, R.nz, wet);
+      return { step: R.step, x0: R.x0, z0: R.z0, nx: R.nx, nz: R.nz, x1: R.x0 + (R.nx - 1) * R.step, z1: R.z0 + (R.nz - 1) * R.step, h, raw, wet };
     });
     // the tile under a point; a point on a tile's edge belongs to either neighbour (both hold the same heights there)
     const tileAt = (x, z) => {
@@ -77,10 +81,21 @@
     const natAt = (x, z) => { const T = tileAt(x, z); return T ? bil(T.h, NN, NN, (x - T.x0) / step, (z - T.z0) / step) : ringAt(x, z); };
     const inCorridor = (x, z) => !!tileAt(x, z);
     const cover = (x, z) => { const T = tileAt(x, z); if (!T) return 0; const i = clamp(Math.round((x - T.x0) / CS), 0, CN - 1), j = clamp(Math.round((z - T.z0) / CS), 0, CN - 1); return T.c[j * CN + i]; };
-    const RW = { W, size, step, NN, tiles, rings, water, bounds, tileAt, natAt, ringAt, inCorridor, cover, COVER, corridor: CORRIDOR };
+    /* the 20 m ring as drawn: under the corridor tiles 1.5 m below the lowest ground within 10 m (the tiles lie over it; at
+       their outer edges a skirt reaches down to it, sized from this) */
+    {
+      const R = rings[0], y = R.drawn = R.h.slice(), under = R.under = new Uint8Array(y.length);
+      for (let j = 0; j < R.nz; j++) for (let i = 0; i < R.nx; i++) {
+        const x = R.x0 + i * R.step, z = R.z0 + j * R.step, k = j * R.nx + i; if (!tileAt(x, z)) continue;
+        let m = y[k]; for (const [ox, oz] of [[0, 0], [10, 0], [-10, 0], [0, 10], [0, -10]]) m = Math.min(m, natAt(x + ox, z + oz));
+        y[k] = m - 1.5; under[k] = 1;
+      }
+    }
+    const ring0At = (x, z) => { const R = rings[0]; return bil(R.drawn, R.nx, R.nz, (x - R.x0) / R.step, (z - R.z0) / R.step); };
+    const RW = { W, size, step, NN, tiles, rings, water, bounds, tileAt, natAt, ringAt, ring0At, inCorridor, cover, COVER, corridor: CORRIDOR };
     RW.farReach = Math.max(...rings.map((R) => Math.hypot(Math.max(-R.x0, R.x1), Math.max(-R.z0, R.z1)))) + 500;      // the camera's far plane must reach the last ring's corners
     RW.fineGround = (t, sc, mat) => fineGround(RW, t, sc, mat);
-    RW.farMesh = (mat) => farMesh(RW, mat);
+    RW.farMesh = (mat, coarse) => farMesh(RW, mat, coarse);
     RW.waterMeshes = (mat) => waterMeshes(RW, mat);
     return RW;
   }
@@ -123,8 +138,8 @@
           GH[v] = a <= hw + 0.35 ? phys + dip - 0.12 : a <= Es ? phys + dip - 0.2 : lerp(phys + dip - 0.2, GH[v], smoothstep(Es, Es + 10, a));
           if (d <= R) { GE[v] = a - t.bar[s][i]; RD[v] = a - (hw + 0.8); }
           if (a <= Es + 2) { NI[v] = i; near++; }
-          // well inside the ribbon and the drape (theirs and the neighbours' reach): nothing of the grid shows here
-          if (a <= Math.min(E[s][Math.max(0, i - 2)], E[s][i], E[s][Math.min(N - 1, i + 2)]) - 1) CV[v] = 1;
+          // under the ribbon and the drape (theirs and the neighbours' reach): nothing of the grid shows here
+          if (a <= Math.min(E[s][Math.max(0, i - 1)], E[s][i], E[s][Math.min(N - 1, i + 1)]) - 0.3) CV[v] = 1;
         }
       }
       for (let v = 0; v < n2; v++) { if (GH[v] < yLo) yLo = GH[v]; if (GH[v] > yHi) yHi = GH[v]; }
@@ -132,26 +147,34 @@
     // the height at grid node (ix, iz) counted from the box's corner, across tile edges (for normals without seams)
     const gh = (x, z) => { const T = RW.tileAt(x, z); if (!T) return NaN; const k = clamp(Math.round((x - T.x0) / step), 0, NN - 1), j = clamp(Math.round((z - T.z0) / step), 0, NN - 1); return T.GH[j * NN + k]; };
     if (sc && mat) {
-      const keyOf = (ix, iz) => RW.tileAt(ix * RW.size + 1, iz * RW.size + 1);
-      for (const T of tiles) {
+      // tiles drawn in blocks of 2 x 2 (fewer draw calls, still culled block by block)
+      const keyOf = (ix, iz) => RW.tileAt(ix * RW.size + 1, iz * RW.size + 1), blocks = new Map();
+      for (const T of tiles) { const k = Math.floor(T.ix / 2) + ',' + Math.floor(T.iz / 2); (blocks.get(k) || blocks.set(k, []).get(k)).push(T); }
+      for (const [, list] of blocks) {
         const pos = [], nor = [], rd = [], idx = [];
-        for (let j = 0; j < NN; j++) for (let k = 0; k < NN; k++) {
-          const v = j * NN + k, x = T.x0 + k * step, z = T.z0 + j * step, y = T.GH[v];
-          const G = T.GH, hx0 = k > 0 ? G[v - 1] : gh(x - step, z), hx1 = k < NN - 1 ? G[v + 1] : gh(x + step, z), hz0 = j > 0 ? G[v - NN] : gh(x, z - step), hz1 = j < NN - 1 ? G[v + NN] : gh(x, z + step);
-          const sx = (isNaN(hx1) ? y : hx1) - (isNaN(hx0) ? y : hx0), sz = (isNaN(hz1) ? y : hz1) - (isNaN(hz0) ? y : hz0), wx = (isNaN(hx0) || isNaN(hx1) ? 1 : 2) * step, wz = (isNaN(hz0) || isNaN(hz1) ? 1 : 2) * step;
-          const nx = -sx / wx, nz = -sz / wz, l = Math.hypot(nx, 1, nz);
-          pos.push(x, y, z); nor.push(nx / l, 1 / l, nz / l); rd.push(T.RD[v]);
-        }
-        const CV = T.CV;      // (a triangle with all three corners under the ribbon and the drape is left out: never seen, never shaded)
-        for (let j = 0; j < NN - 1; j++) for (let k = 0; k < NN - 1; k++) { const a = j * NN + k, bb = a + NN, c = bb + 1, d = a + 1; if (!(CV[a] && CV[bb] && CV[d])) idx.push(a, bb, d); if (!(CV[bb] && CV[c] && CV[d])) idx.push(bb, c, d); }
-        // a skirt down from every edge no other tile continues: the far terrain lies a little under the tiles, and from the side
-        // you would see into the gap
-        const edges = [[0, -1, (q) => q], [1, 0, (q) => q * NN + NN - 1], [0, 1, (q) => (NN - 1) * NN + q], [-1, 0, (q) => q * NN]];
-        for (const [ex, ez, at] of edges) {
-          if (keyOf(T.ix + ex, T.iz + ez)) continue;
-          const base = pos.length / 3;
-          for (let q = 0; q < NN; q++) { const v = at(q); pos.push(pos[v * 3], pos[v * 3 + 1] - 4, pos[v * 3 + 2]); nor.push(nor[v * 3], nor[v * 3 + 1], nor[v * 3 + 2]); rd.push(99); }
-          for (let q = 0; q < NN - 1; q++) { const a = at(q), c = at(q + 1), a2 = base + q, c2 = base + q + 1; idx.push(a, a2, c, c, a2, c2, a, c, a2, c, c2, a2); }      // both windings: it faces out whichever side it is on
+        for (const T of list) {
+          const base0 = pos.length / 3;
+          for (let j = 0; j < NN; j++) for (let k = 0; k < NN; k++) {
+            const v = j * NN + k, x = T.x0 + k * step, z = T.z0 + j * step, y = T.GH[v];
+            const G = T.GH, hx0 = k > 0 ? G[v - 1] : gh(x - step, z), hx1 = k < NN - 1 ? G[v + 1] : gh(x + step, z), hz0 = j > 0 ? G[v - NN] : gh(x, z - step), hz1 = j < NN - 1 ? G[v + NN] : gh(x, z + step);
+            const sx = (isNaN(hx1) ? y : hx1) - (isNaN(hx0) ? y : hx0), sz = (isNaN(hz1) ? y : hz1) - (isNaN(hz0) ? y : hz0), wx = (isNaN(hx0) || isNaN(hx1) ? 1 : 2) * step, wz = (isNaN(hz0) || isNaN(hz1) ? 1 : 2) * step;
+            const nx = -sx / wx, nz = -sz / wz, l = Math.hypot(nx, 1, nz);
+            pos.push(x, y, z); nor.push(nx / l, 1 / l, nz / l); rd.push(T.RD[v]);
+          }
+          // left out: a triangle with all three corners under the ribbon and the drape, or under a lake (never seen, never shaded)
+          const CV = T.CV, WT = T.wet, off = (a, b, c) => (CV[a] && CV[b] && CV[c]) || (WT[a] && WT[b] && WT[c]);
+          for (let j = 0; j < NN - 1; j++) for (let k = 0; k < NN - 1; k++) { const a = j * NN + k, bb = a + NN, c = bb + 1, d = a + 1; if (!off(a, bb, d)) idx.push(base0 + a, base0 + bb, base0 + d); if (!off(bb, c, d)) idx.push(base0 + bb, base0 + c, base0 + d); }
+          // a skirt down from every edge no other tile continues, to a metre below the 20 m ring there (which lies under the tiles)
+          const edges = [[0, -1, (q) => q], [1, 0, (q) => q * NN + NN - 1], [0, 1, (q) => (NN - 1) * NN + q], [-1, 0, (q) => q * NN]];
+          for (const [ex, ez, at] of edges) {
+            if (keyOf(T.ix + ex, T.iz + ez)) continue;
+            const base = pos.length / 3;
+            for (let q = 0; q < NN; q++) {
+              const v = base0 + at(q), x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2];
+              pos.push(x, Math.min(y - 1, RW.ring0At(x, z) - 1), z); nor.push(nor[v * 3], nor[v * 3 + 1], nor[v * 3 + 2]); rd.push(99);
+            }
+            for (let q = 0; q < NN - 1; q++) { const a = base0 + at(q), c = base0 + at(q + 1), a2 = base + q, c2 = base + q + 1; idx.push(a, a2, c, c, a2, c2, a, c, a2, c, c2, a2); }      // both windings: it faces out whichever side it is on
+          }
         }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
         g.setAttribute('aRoad', new THREE.Float32BufferAttribute(rd, 1)); g.setAttribute('aGrav', new THREE.Float32BufferAttribute(new Float32Array(rd.length).fill(-9), 1)); g.setIndex(idx); g.computeBoundingSphere();
@@ -212,7 +235,7 @@
     const THREE = root.THREE, N = t.n, hw = t.hw, COLS = [];
     for (let d = hw; d < hw + 1.5 - 1e-6; d += 0.25) COLS.push(d);
     COLS.push(hw + 1.5); for (let d = Math.floor(hw + 1.5) + 1; d <= W + 1; d++) COLS.push(d);
-    const K = COLS.length + 1, CH = 256;      // + the tuck column; rows per chunk
+    const K = COLS.length + 1, CH = 1024;      // + the tuck column; rows per chunk (a kilometre of road a draw call)
     for (let s = 0; s < 2; s++) {
       const sg = s ? 1 : -1, pos = new Float32Array(N * K * 3), rd = new Float32Array(N * K), idx = [];
       for (let i = 0; i < N; i++) {
@@ -244,69 +267,74 @@
     }
   }
 
-  /* ------------------------------------------------------------------ the far terrain: the rings of the world file, each coarser
-     one only where the finer one has nothing (a cell of overlap, sunk a little so the two never flicker), the nearest ring under
-     the corridor tiles sunk below them. Cut into chunks the camera can cull; normals from the ring's own heights */
-  function farMesh(RW, mat) {
-    const THREE = root.THREE, grp = new THREE.Group(); grp.name = 'rwFar';
-    const CH = 64;
-    RW.rings.forEach((R, r) => {
-      const st = R.step, nx = R.nx, nz = R.nz, inner = r ? RW.rings[r - 1] : null, y = R.h.slice();
-      // where the ring lies under something finer: drop the cells wholly covered, sink the vertices inside
-      const coveredAt = r ? (x, z) => x > inner.x0 + inner.step && x < inner.x1 - inner.step && z > inner.z0 + inner.step && z < inner.z1 - inner.step : (x, z) => RW.inCorridor(x, z);
-      const under = new Uint8Array(nx * nz);
-      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-        const x = R.x0 + i * st, z = R.z0 + j * st, k = j * nx + i;
-        if (r) { if (x > inner.x0 && x < inner.x1 && z > inner.z0 && z < inner.z1) { y[k] -= st * 0.1; under[k] = coveredAt(x, z) ? 1 : 0; } }
-        else if (RW.inCorridor(x, z)) {
-          let m = y[k]; for (const [ox, oz] of [[0, 0], [10, 0], [-10, 0], [0, 10], [0, -10]]) m = Math.min(m, RW.natAt(x + ox, z + oz));
-          y[k] = m - 1.5; under[k] = 1;
-        }
-      }
+  /* ------------------------------------------------------------------ the far terrain: the rings of the world file. Each coarser
+     ring has a hole of its whole cells inside the finer ring, and the finer ring is drawn only as far as that hole reaches (a
+     strip of less than one fine cell overlaps); nothing is sunk under anything, which at kilometres would flicker. The 20 m ring
+     has a hole under the corridor tiles (sunk below them where a cell is only partly covered, see make). Cells under a lake are
+     left out. The 20 m ring takes the terrain material; the coarser ones, kilometres out in the haze, a cheap material with
+     the colour worked out per vertex (coarse.colour) - the haze is the same (three.js fog, js/passstyle.js). Chunks the camera
+     can cull; normals from the ring's own heights */
+  function farMesh(RW, mat, coarse) {
+    const THREE = root.THREE, grp = new THREE.Group(), rings = RW.rings; grp.name = 'rwFar';
+    // the hole a coarser ring leaves for the finer one: its cells wholly inside the finer ring's rectangle (world coordinates)
+    const holes = rings.map((R, r) => {
+      if (!r) return null; const I = rings[r - 1], st = R.step;
+      return { x0: R.x0 + Math.ceil((I.x0 - R.x0) / st) * st, x1: R.x0 + Math.floor((I.x1 - R.x0) / st) * st, z0: R.z0 + Math.ceil((I.z0 - R.z0) / st) * st, z1: R.z0 + Math.floor((I.z1 - R.z0) / st) * st };
+    });
+    const col = [0, 0, 0];
+    rings.forEach((R, r) => {
+      const st = R.step, nx = R.nx, nz = R.nz, y = r ? R.h : R.drawn, hole = holes[r], outer = holes[r + 1], cheap = r > 0 && coarse, CH = r ? 256 : 128;
+      const keep = (i, j) => {      // cell (i, j): between this ring's hole and the next ring's, not under the tiles, not under a lake
+        const x0 = R.x0 + i * st, z0 = R.z0 + j * st, x1 = x0 + st, z1 = z0 + st, a = j * nx + i;
+        if (hole && x0 >= hole.x0 && x1 <= hole.x1 && z0 >= hole.z0 && z1 <= hole.z1) return false;
+        if (outer && !(x1 > outer.x0 && x0 < outer.x1 && z1 > outer.z0 && z0 < outer.z1)) return false;
+        if (!r && R.under[a] && R.under[a + 1] && R.under[a + nx] && R.under[a + nx + 1]) return false;
+        return !(R.wet[a] && R.wet[a + 1] && R.wet[a + nx] && R.wet[a + nx + 1]);
+      };
       const H = (i, j) => R.raw[clamp(j, 0, nz - 1) * nx + clamp(i, 0, nx - 1)];
       for (let cj = 0; cj < nz - 1; cj += CH) for (let ci = 0; ci < nx - 1; ci += CH) {
         const cw = Math.min(CH, nx - 1 - ci), chh = Math.min(CH, nz - 1 - cj), vx = cw + 1, idx = [];
-        for (let j = 0; j < chh; j++) for (let i = 0; i < cw; i++) {
-          const a = (cj + j) * nx + ci + i;
-          if (under[a] && under[a + 1] && under[a + nx] && under[a + nx + 1]) continue;      // all four corners under the finer ground
-          const p = j * vx + i; idx.push(p, p + vx, p + 1, p + vx, p + vx + 1, p + 1);
-        }
+        for (let j = 0; j < chh; j++) for (let i = 0; i < cw; i++) { if (!keep(ci + i, cj + j)) continue; const p = j * vx + i; idx.push(p, p + vx, p + 1, p + vx, p + vx + 1, p + 1); }
         if (!idx.length) continue;
-        const nv = vx * (chh + 1), pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3);
+        const nv = vx * (chh + 1), pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), cl = cheap ? new Float32Array(nv * 3) : null;
         for (let j = 0; j <= chh; j++) for (let i = 0; i <= cw; i++) {
           const gi = ci + i, gj = cj + j, o = (j * vx + i) * 3, sx = H(gi + 1, gj) - H(gi - 1, gj), sz = H(gi, gj + 1) - H(gi, gj - 1), ax = -sx / (2 * st), az = -sz / (2 * st), l = Math.hypot(ax, 1, az);
           pos[o] = R.x0 + gi * st; pos[o + 1] = y[gj * nx + gi]; pos[o + 2] = R.z0 + gj * st; nor[o] = ax / l; nor[o + 1] = 1 / l; nor[o + 2] = az / l;
+          if (cl) { coarse.colour(pos[o], pos[o + 1], pos[o + 2], nor[o + 1], col); cl[o] = col[0]; cl[o + 1] = col[1]; cl[o + 2] = col[2]; }
         }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-        g.setAttribute('aRoad', new THREE.BufferAttribute(new Float32Array(nv).fill(99), 1)); g.setAttribute('aGrav', new THREE.BufferAttribute(new Float32Array(nv).fill(-9), 1));
+        if (cl) g.setAttribute('color', new THREE.BufferAttribute(cl, 3));
+        else { g.setAttribute('aRoad', new THREE.BufferAttribute(new Float32Array(nv).fill(99), 1)); g.setAttribute('aGrav', new THREE.BufferAttribute(new Float32Array(nv).fill(-9), 1)); }
         g.setIndex(idx); g.computeBoundingSphere();
-        const m = new THREE.Mesh(g, mat); m.name = 'rwFarChunk'; m.receiveShadow = false; grp.add(m);
+        const m = new THREE.Mesh(g, cheap ? coarse.mat : mat); m.name = 'rwFarChunk'; m.receiveShadow = false; grp.add(m);
       }
     });
     return grp;
   }
 
   /* ------------------------------------------------------------------ lakes: a flat surface at the baked water level */
-  function waterMeshes(RW, mat) {
-    const THREE = root.THREE;
-    return RW.water.map((w) => {
-      const P = w.poly.map(([x, z]) => new THREE.Vector2(x, z)), f = THREE.ShapeUtils.triangulateShape(P, []), pos = [], idx = [];
+  function waterMeshes(RW, mat) {      // all lakes in one mesh: one draw call
+    const THREE = root.THREE, pos = [], idx = [];
+    for (const w of RW.water) {
+      const P = w.poly.map(([x, z]) => new THREE.Vector2(x, z)), f = THREE.ShapeUtils.triangulateShape(P, []), b = pos.length / 3;
       for (const [x, z] of w.poly) pos.push(x, w.y, z);
-      for (const [a, b, c] of f) { const up = (P[b].y - P[a].y) * (P[c].x - P[a].x) - (P[b].x - P[a].x) * (P[c].y - P[a].y) > 0; if (up) idx.push(a, b, c); else idx.push(a, c, b); }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
-      g.setIndex(idx); g.computeBoundingSphere();
-      const m = new THREE.Mesh(g, mat); m.name = 'rwWater'; m.receiveShadow = true; return m;
-    });
+      for (const [a, c1, c] of f) { const up = (P[c1].y - P[a].y) * (P[c].x - P[a].x) - (P[c1].x - P[a].x) * (P[c].y - P[a].y) > 0; if (up) idx.push(b + a, b + c1, b + c); else idx.push(b + a, b + c, b + c1); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
+    g.setIndex(idx); g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, mat); m.name = 'rwWater'; m.receiveShadow = true; return [m];
   }
 
-  const cache = {};
+  // the decoded world of one track at a time (a few tens of MB with the fine ground's arrays); a world being disposed lets it go
+  let cache = null;
   AX.RealWorld = {
     COVER,
     of(track) {
       const id = track.id, W = AX.TRACK_WORLD && AX.TRACK_WORLD[id];
       if (!W) throw new Error('realworld: no world data for ' + id + ' (AX.Assets.ensureTrackWorld first)');
-      if (!cache[id] || cache[id].W !== W) cache[id] = make(W, track);
-      return cache[id];
-    }
+      if (!cache || cache.id !== id || cache.W !== W) cache = { id, W, rw: make(W, track) };
+      return cache.rw;
+    },
+    release() { cache = null; }
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -58,9 +58,9 @@
     // (c) far terrain and the lakes; (d) no procedural walls
     {
       const names = {}; sc.traverse((o) => { if (o.name) names[o.name] = (names[o.name] || 0) + 1; });
-      const water = []; sc.traverse((o) => { if (o.isMesh && o.name === 'rwWater') { o.geometry.computeBoundingBox(); water.push(o.geometry.boundingBox.max.y); } });
-      const kochel = water.some((y) => Math.abs(y + 22.15) < 1), walchen = water.some((y) => Math.abs(y - 180) < 1);
-      out.c = { pass: !!names.rwFar && kochel && walchen, far: names.rwFar || 0, farChunks: names.rwFarChunk || 0, water: water.length, kochel, walchen };
+      const water = new Set(); let wm = 0; sc.traverse((o) => { if (o.isMesh && o.name === 'rwWater') { wm++; const p = o.geometry.attributes.position; for (let k = 0; k < p.count; k++) water.add(+p.getY(k).toFixed(1)); } });
+      const kochel = [...water].some((y) => Math.abs(y + 22.15) < 1), walchen = [...water].some((y) => Math.abs(y - 180) < 1);
+      out.c = { pass: !!names.rwFar && kochel && walchen, far: names.rwFar || 0, farChunks: names.rwFarChunk || 0, waterMeshes: wm, levels: water.size, kochel, walchen };
       out.d = { pass: !names.psRing && !names.psCoarse, psRing: names.psRing || 0, psCoarse: names.psCoarse || 0 };
     }
     // (trees) never on the road or the rideable verge: every tree stands past the barrier line of its side
