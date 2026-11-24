@@ -4,14 +4,18 @@
      edge<T>   per baked edge type T, up to 10 positions where the type holds for 7 samples: the barrier point (bar from the
                centre) has its object within 2 m - rail (psRail, type 0), bale (psBale, 1), rock (psRockFace, 3) - or none of
                them (types 4 bank and 6 open verge; delineators may stand there). A type the road does not have passes with n 0
-     delin     delineators (psDelineator) stand on open verges only (type 6, inside the verge), about one per 50 m of it
+     delin     delineators (psDelineator) stand on open verges only, by design inside the verge at the road's edge (thin flexible
+               posts a bike may ride through), about one per 50 m of it
+     offVerge  chevron boards, curve signs, kilometre stones and the gantry posts stand off the rideable verge: |lateral| >= bar of
+               their side - except on an open verge wider than 6 m past the asphalt (meadow, parking bay), where they stand off the
+               asphalt (|lateral| >= hw + 0.5); those are counted and listed (wide)
      parking   every parking polygon of the world file has a ground patch (a ray down inside it hits rwParking)
      houses    rwHouses holds as many houses as the world file has buildings, and a ray down inside each footprint hits a roof
      gates     the start gantry (psGateStart) at startIdx, the finish gantry (psGateFinish) at finishIdx
      chevrons  every corner of radius < 40 m has chevron boards (psChevron) along its outside, off the asphalt
      signs     every hairpin (a corner turning 120 degrees or more) has a curve sign (psCurveSign) 60-100 m before it
      marshal   a marshal post (psMarshal) at every 3rd hairpin, near its apex
-     km        a kilometre stone (psKmStone) for every full kilometre of the road
+     km        a kilometre stone (psKmStone) for every full kilometre from the start line
      photo     the photographer's tripod stands past the barrier line of its sample */
 (function () {
   'use strict';
@@ -117,9 +121,22 @@
       for (const c of want) if (!Mp.some(([x, , z]) => Math.hypot(x - t.px[c.apex], z - t.pz[c.apex]) < 30)) bad.push(c.apex);
       out.marshal = { pass: want.length > 0 && Mp.length === want.length && !bad.length, want: want.length, posts: Mp.length, bad };
     }
+    // (off the verge) boards, signs, stones, gantry posts
+    {
+      const items = [];
+      for (const nm of ['psChevron', 'psCurveSign', 'psKmStone']) for (const [x, , z] of list(nm)) items.push([nm, x, z]);
+      for (const g of (named.psGateStart || []).concat(named.psGateFinish || [])) for (const [x, z] of g.userData.posts || []) items.push([g.name, x, z]);
+      const bad = [], wide = [];
+      for (const [nm, x, z] of items) {
+        const j = t.nearest(x, z, -1), l = t.lateral(j, x, z), s = l < 0 ? 0 : 1, b = t.bar[s][j], a = Math.abs(l);
+        if (t.barType[s][j] === 6 && b - t.hw > 6) { wide.push([nm, j, s, +b.toFixed(1)]); if (a < t.hw + 0.5) bad.push([nm, j, +l.toFixed(2), +b.toFixed(2)]); }
+        else if (a < b - 0.05) bad.push([nm, j, +l.toFixed(2), +b.toFixed(2)]);
+      }
+      out.offVerge = { pass: items.length > 0 && !bad.length, n: items.length, bad: bad.slice(0, 8), wideN: wide.length, wide };
+    }
     // (kilometre stones)
     {
-      const K = list('psKmStone'), want = Math.floor((N - 1) * ds / 1000);
+      const K = list('psKmStone'), want = Math.floor((N - 1 - t.startIdx) * ds / 1000);
       out.km = { pass: K.length === want, want, stones: K.length };
     }
     // (photo point)

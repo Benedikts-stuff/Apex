@@ -575,9 +575,14 @@ ${DIRT_COL}` : `
       return L.length;
     };
     const coverDisc = (x, z, r, set) => { for (let a = Math.floor(x - r); a <= x + r; a++) for (let b = Math.floor(z - r); b <= z + r; b++) if (Math.hypot(a + 0.5 - x, b + 0.5 - z) <= r + 0.71) { if (set) set.add(ckey(a + 0.5, b + 0.5)); else o.cover(a + 0.5, b + 0.5); } };
-    // where furniture stands on side s at sample i: on the open verge a little off the asphalt, else just behind the barrier line
-    const behind = (i, s) => t.bar[s][i] + (t.barType[s][i] === 1 ? 0.9 : 0.4);      // (behind a row of bales: past it)
-    const furnD = (i, s, off) => (t.barType[s][i] === 6 && t.bar[s][i] > hw + 0.6 ? Math.min(t.bar[s][i] - 0.1, hw + off) : behind(i, s));
+    /* where a board, sign or stone stands on side s at sample i: never on the rideable verge, where a bike would pass through it -
+       just past its end (an open verge) or just behind the barrier line. Only where the open verge is wider than WIDE past the
+       asphalt (an open meadow, a parking bay) it stands off the asphalt's edge as on a real road, and is listed (info.wide) */
+    const WIDE = 6;
+    const behind = (i, s) => t.bar[s][i] + (t.barType[s][i] === 1 ? 0.9 : t.barType[s][i] === 6 ? 0.3 : 0.4);      // (behind a row of bales: past it)
+    const isWide = (i, s) => t.barType[s][i] === 6 && t.bar[s][i] - hw > WIDE;
+    info.wide = [];
+    const furnD = (i, s, off, kind) => { if (!isWide(i, s)) return behind(i, s); info.wide.push([kind, i, s, +t.bar[s][i].toFixed(1)]); return hw + off; };
 
     // ---- bales (type 1): two high along the barrier line, their inner face on it
     {
@@ -630,9 +635,9 @@ ${DIRT_COL}` : `
     {
       const g = new GeoBuilder(); g.add(roundedBox(0.28, 0.5, 0.2, 0.06, 2), M(0, 0.25, 0), 0xe9e6de); g.add(roundedBox(0.29, 0.1, 0.21, 0.04, 2), M(0, 0.47, 0), 0xc8281e);
       const list = [];
-      for (let k = 1; k * 1000 / ds <= N - 1; k++) {
-        const i = Math.round(k * 1000 / ds); let s = right(i); if (t.barType[s][i] === 2) s = 1 - s;
-        const d = furnD(i, s, 1.1), [x, z] = at(i, s, d); list.push([x, gy(i, s, d) - 0.05, z, toRoad(i, s)]); o.cover(x, z);
+      for (let k = 1; t.startIdx + k * 1000 / ds <= N - 1; k++) {      // (counted from the start line)
+        const i = t.startIdx + Math.round(k * 1000 / ds); let s = right(i); if (t.barType[s][i] === 2) s = 1 - s;
+        const d = furnD(i, s, 1.1, 'km'), [x, z] = at(i, s, d); list.push([x, gy(i, s, d) - 0.05, z, toRoad(i, s)]); o.cover(x, z); coverDisc(x, z, 1, noTree);
       }
       info.km = inst(g.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), list, 'psKmStone', false);
     }
@@ -676,10 +681,10 @@ ${DIRT_COL}` : `
         if (c.radius >= 40) continue;
         const s = 1 - c.inside, n = Math.max(3, Math.round((c.to - c.from) * ds / 9));
         for (let k = 0; k < n; k++) {
-          const i = Math.round(c.from + (k + 0.5) * (c.to - c.from) / n), d = t.barType[s][i] === 6 && t.bar[s][i] > hw + 0.9 ? Math.min(t.bar[s][i] - 0.1, hw + 1.3) : behind(i, s);
+          const i = Math.round(c.from + (k + 0.5) * (c.to - c.from) / n), d = furnD(i, s, 1.3, 'chevron');
           const [x, z] = at(i, s, d), g0 = gy(i, s, d), y = Math.max(g0, t.py[i]) + 1.05, ry = toRoad(i, s);
           const fwd = Math.cos(t.yaw[i]) * Math.cos(ry) - Math.sin(t.yaw[i]) * Math.sin(ry);      // the road's way along the board's +x
-          lists[fwd > 0 ? 0 : 1].push([x, y, z, ry]); posts.push([x - Math.sin(ry) * 0.04, g0 - 0.1, z - Math.cos(ry) * 0.04, ry, 1, y + 0.1 - (g0 - 0.1), 1]);
+          lists[fwd > 0 ? 0 : 1].push([x, y, z, ry]); coverDisc(x, z, 1, noTree); posts.push([x - Math.sin(ry) * 0.04, g0 - 0.1, z - Math.cos(ry) * 0.04, ry, 1, y + 0.1 - (g0 - 0.1), 1]);
         }
       }
       info.chevrons = 0; lists.forEach((L, k) => { info.chevrons += inst(geo, new THREE.MeshStandardMaterial({ map: tex[k], roughness: 0.6 }), L, 'psChevron', false); });
@@ -705,8 +710,8 @@ ${DIRT_COL}` : `
       for (const c of hairpins) {
         const i = c.from - Math.round(80 / ds); if (i < 2) continue;
         let s = right(i); if (t.barType[s][i] === 2) s = 1 - s;
-        const d = furnD(i, s, 1.5), [x, z] = at(i, s, d), g0 = gy(i, s, d), y = Math.max(g0, t.py[i]) + 2.0, ry = toTraffic(i);
-        lists[c.turn > 0 ? 0 : 1].push([x, y, z, ry]); posts.push([x - Math.sin(ry) * 0.04, g0 - 0.1, z - Math.cos(ry) * 0.04, ry, 1, y - (g0 - 0.1), 1]);
+        const d = furnD(i, s, 1.5, 'sign'), [x, z] = at(i, s, d), g0 = gy(i, s, d), y = Math.max(g0, t.py[i]) + 2.0, ry = toTraffic(i);
+        lists[c.turn > 0 ? 0 : 1].push([x, y, z, ry]); coverDisc(x, z, 1, noTree); posts.push([x - Math.sin(ry) * 0.04, g0 - 0.1, z - Math.cos(ry) * 0.04, ry, 1, y - (g0 - 0.1), 1]);
       }
       info.signs = 0; lists.forEach((L, k) => { info.signs += inst(geo, new THREE.MeshStandardMaterial({ map: tex[k], roughness: 0.55 }), L, 'psCurveSign', false); });
     }
@@ -726,12 +731,16 @@ ${DIRT_COL}` : `
       const list = [];
       hairpins.forEach((c, k) => {
         if (k % 3 !== 2) return;
-        let best = null;      // the flattest spot a little behind the barrier line, on this leg of the road
+        // a spot a little behind the barrier line, on this leg of the road: one a rider can see first (its roof above the ground
+        // between it and the road's edge, as seen from a rider's eye at the edge), then the flattest
+        let best = null;
         for (const s of [0, 1]) {
           if (t.barType[s][c.apex] === 2) continue;
           const d = t.bar[s][c.apex] + 1.8, [x, z] = at(c.apex, s, d), j = t.nearest(x, z, c.apex); if (Math.abs(j - c.apex) > 10) continue;
-          const y = surf(x, z).y, cost = Math.abs(y - t.py[c.apex]);
-          if (!best || cost < best.cost) best = { x, z, y, cost, ry: toRoad(c.apex, s) };
+          const y = surf(x, z).y, cost = Math.abs(y - t.py[c.apex]), eye = t.py[c.apex] + 1.4, top = y + 2.2;
+          let seen = top > t.py[c.apex] - 0.5;
+          for (let e = hw + 0.5; seen && e < d - 0.5; e += 0.5) if (gy(c.apex, s, e) > eye + (top - eye) * (e - hw) / (d - hw)) seen = false;
+          if (!best || (seen && !best.seen) || (seen === best.seen && cost < best.cost)) best = { x, z, y, cost, seen, ry: toRoad(c.apex, s) };
         }
         if (!best) return;
         list.push([best.x, best.y, best.z, best.ry]); coverDisc(best.x, best.z, 1.5); coverDisc(best.x, best.z, 4.5, noTree);      // (no grass in it, no crown over it)
@@ -1372,12 +1381,21 @@ ${DIRT_COL}` : `
     }
 
     /* ---- start gantry with its lights, finish arch, both plain and dark */
+    const gateWide = [];      // (a real road's gantry posts on an open verge wider than 6 m: listed with the dressing's)
     const gate = (i, isStart, label) => {
       const f = new THREE.Group(); f.position.set(t.px[i], t.py[i], t.pz[i]); f.rotation.y = -t.yaw[i]; f.name = isStart ? 'psGateStart' : 'psGateFinish'; const gb = new GeoBuilder(), span = hw + 1.6;
       // (a real road: each post reaches down to the ground beside the road, wherever it falls away; rs: the group's +z on the track's side axis)
-      const rs = Math.sign(-Math.sin(t.yaw[i]) * t.nx[i] + Math.cos(t.yaw[i]) * t.nz[i]) || 1;
-      for (const z of [-span, span]) { const lo = REAL ? Math.min(0, t.groundAt(i, z * rs) - t.py[i]) - 0.3 : 0; gb.add(roundedBox(0.4, 5.6 - lo, 0.4, 0.06, 2), M(0, (5.6 + lo) / 2, z), 0x34363b); }
-      gb.add(roundedBox(0.5, 1.1, span * 2 + 0.4, 0.08, 2), M(0, 5.4, 0), 0x2c2e33);
+      // On an open verge up to 6 m wide the post stands just past its end, never on the rideable verge (wider: as everywhere, listed)
+      const rs = Math.sign(-Math.sin(t.yaw[i]) * t.nx[i] + Math.cos(t.yaw[i]) * t.nz[i]) || 1, zs = [], wp = [];
+      for (const q of [-1, 1]) {
+        const sd = q * rs > 0 ? 1 : 0, open = REAL && t.barType[sd][i] === 6, wide = open && t.bar[sd][i] - hw > 6;
+        const d = open && !wide ? Math.max(span, t.bar[sd][i] + 0.3) : span; zs.push(q * d);
+        if (wide) gateWide.push([isStart ? 'gateStart' : 'gateFinish', i, sd, +t.bar[sd][i].toFixed(1)]);
+        wp.push([t.px[i] + t.nx[i] * q * rs * d, t.pz[i] + t.nz[i] * q * rs * d]);
+      }
+      for (const z of zs) { const lo = REAL ? Math.min(0, t.groundAt(i, z * rs) - t.py[i]) - 0.3 : 0; gb.add(roundedBox(0.4, 5.6 - lo, 0.4, 0.06, 2), M(0, (5.6 + lo) / 2, z), 0x34363b); }
+      f.userData.posts = wp;
+      gb.add(roundedBox(0.5, 1.1, zs[1] - zs[0] + 0.4, 0.08, 2), M(0, 5.4, (zs[0] + zs[1]) / 2), 0x2c2e33);
       const m = new THREE.Mesh(gb.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 })); m.castShadow = true; f.add(m);
       const banner = new THREE.Mesh(new THREE.PlaneGeometry(span * 2 - 0.6, 0.9), new THREE.MeshStandardMaterial({ map: W.textTex(label || (isStart ? 'START' : 'ZIEL · FINISH'), isStart ? '#b8322c' : '#26282c', '#f4efe6', 1024, 128), roughness: 0.8, side: THREE.DoubleSide }));
       banner.position.set(-0.27, 5.4, 0); banner.rotation.y = -Math.PI / 2; f.add(banner);
@@ -1388,7 +1406,7 @@ ${DIRT_COL}` : `
     if (AX.Photo) AX.Photo.place(this, t, surf);      // the photographer's tripod (js/photo.js) - on every world: one with no photo point clears the last one's
     // a real road's roadside and race dressing (below): barriers by their baked type, road furniture, parking bays and houses
     const noTree = new Set();      // (1 m cells where a real road's trees must not stand: round the houses and marshal posts, the photographer's line of sight)
-    if (REAL) this.dressInfo = realDressing({ sc, t, surf, RW, hw, KW, tm, inst: instChunks0, cover: (x, z) => stripCov.add(ckey(x, z)), noTree, ckey });
+    if (REAL) { this.dressInfo = realDressing({ sc, t, surf, RW, hw, KW, tm, inst: instChunks0, cover: (x, z) => stripCov.add(ckey(x, z)), noTree, ckey }); this.dressInfo.wide.push(...gateWide); }
 
     /* ---- the stone bridge over the stream, and the water */
     if (t.stream) {
