@@ -1250,10 +1250,25 @@ ${DIRT_COL}` : `
           if (run.length < 3) { run = []; return; }
           let along = 0;
           const f0 = face.p.length / 3, c0 = cap.p.length / 3, s0 = strip.p.length / 3, b0 = back.p.length / 3;
+          // (Task 11e) a real road's wall on the valley side (its survey: wallHold 0) is a parapet: it stands on the road's level,
+          // VT thick, stone on both faces with a cap stone on top, and its back face reaches down to the ground falling away
+          // behind it. No ground over its top. A retaining wall (and every wall of the pass) holds the hillside as below
+          const V = REAL && !t.wallHold[sd][run[0]], VT = 0.4, foot = new Map();
           run.forEach((i, r) => {
             if (r) along += Math.hypot(t.px[i] - t.px[run[r - 1]], t.pz[i] - t.pz[run[r - 1]]);
             const nx = t.nx[i] * sg, nz = t.nz[i] * sg, y = t.py[i], wh = t.wallH[sd][i], bar = t.bar[sd][i], top = y + wh, lean = 0.06 * wh;
             const P2 = (L, h) => [t.px[i] + nx * L, h, t.pz[i] + nz * L];
+            if (V) {
+              let fy = y - 0.3; for (const d of [0.3, 1, 2]) { const q = P2(bar + VT + d, 0); fy = Math.min(fy, surf(q[0], q[2]).y - 0.3); }
+              foot.set(i, fy);
+              face.p.push(...P2(bar, y - 0.15), ...P2(bar, top), ...P2(bar + VT, top), ...P2(bar + VT, fy)); face.st.push(along, 0, along, wh + 0.15, along, top - fy, along, 0);
+              cap.p.push(...P2(bar - 0.05, top - 0.04), ...P2(bar - 0.05, top + 0.1), ...P2(bar + VT + 0.05, top + 0.1), ...P2(bar + VT + 0.05, top - 0.04));
+              if (r) {
+                const a = f0 + (r - 1) * 4; quadRow(face.i, a, a + 4, sd === 1); quadRow(face.i, a + 2, a + 6, sd === 1);
+                const cA = c0 + (r - 1) * 4; for (let k = 0; k < 3; k++) quadRow(cap.i, cA + k, cA + 4 + k, sd === 1);
+              }
+              return;
+            }
             face.p.push(...P2(bar, y - 0.45), ...P2(bar + lean, top)); face.st.push(along, 0, along, wh + 0.45);
             for (const d of [0.5, 2.2]) back.p.push(...P2(bar + d, y - 0.8), ...P2(bar + lean + d, top + 0.04));      // the wall's body, for shadows only (see below)
             const cb = bar + lean + 0.55;
@@ -1277,7 +1292,7 @@ ${DIRT_COL}` : `
           // It covers the open end of the face and of the cap, so no wall can be looked into
           for (const [r, dir, u0] of [[0, -1, 0], [run.length - 1, 1, along]]) {
             const i = run[r], nx = t.nx[i] * sg, nz = t.nz[i] * sg, ex = Math.cos(t.yaw[i]) * dir, ez = Math.sin(t.yaw[i]) * dir, y = t.py[i], wh = t.wallH[sd][i], bar = t.bar[sd][i], lean = 0.06 * wh;
-            const L0 = bar - 0.06, L1 = bar + lean + 0.62, a0 = -0.22, a1 = 0.55, y0 = y - 0.45, y1 = y + wh + 0.1;
+            const L0 = bar - 0.06, L1 = V ? bar + VT + 0.12 : bar + lean + 0.62, a0 = -0.22, a1 = 0.55, y0 = V ? foot.get(i) : y - 0.45, y1 = y + wh + 0.1;
             const Cn = (L, a, h) => [t.px[i] + nx * L + ex * a, h, t.pz[i] + nz * L + ez * a];
             const box = (o, Ls, Le, as, ae, hb, ht, st) => {
               const ring = [[Ls, as], [Ls, ae], [Le, ae], [Le, as]]; let u = u0;
@@ -1291,6 +1306,7 @@ ${DIRT_COL}` : `
             box(face, L0, L1, a0, a1, y0, y1, face.st);
             box(cap, L0 - 0.07, L1 + 0.07, a0 - 0.07, a1 + 0.07, y1, y1 + 0.14, null);
           }
+          if (V) { run = []; return; }
           // grass on the wall-top ground (sampled on the strip itself, so it sits on it)
           for (let r = 1; r < run.length; r++) for (let k = 0; k < NC - 1; k++) {
             const A = s0 + (r - 1) * NC + k, B = A + 1, Cc = A + NC, D = Cc + 1, sp = strip.p;
@@ -1325,11 +1341,14 @@ ${DIRT_COL}` : `
           }
           run = [];
         };
-        for (let i = 0; i < N; i++) { if (!LOOP && t.barType[sd][i] === 2 && Math.abs(i - sIdx) >= 11) run.push(i); else flush(); }
+        for (let i = 0; i < N; i++) {
+          if (!LOOP && t.barType[sd][i] === 2 && Math.abs(i - sIdx) >= 11) { if (REAL && run.length && t.wallHold[sd][run[run.length - 1]] !== t.wallHold[sd][i]) flush(); run.push(i); }      // (a real road: a parapet and a retaining wall are runs of their own)
+          else flush();
+        }
         flush();
       }
       const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(face.p, 3)); fg.setAttribute('aSt', new THREE.Float32BufferAttribute(face.st, 2)); fg.setIndex(face.i); fg.computeVertexNormals();
-      sc.add(Object.assign(new THREE.Mesh(fg, stoneMat(this.renderer)), { castShadow: true, receiveShadow: true }));
+      sc.add(Object.assign(new THREE.Mesh(fg, stoneMat(this.renderer)), { castShadow: true, receiveShadow: true, name: 'psWall' }));
       const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cap.p, 3)); cg.setIndex(cap.i); cg.computeVertexNormals();
       sc.add(Object.assign(new THREE.Mesh(cg, capM), { castShadow: true, receiveShadow: true }));
       {   // the wall face is a thin sheet with the hill behind it, and the hill throws no shadow. Two unseen sheets inside the hill

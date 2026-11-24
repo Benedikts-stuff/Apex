@@ -15,6 +15,11 @@ The rule, first match wins (at the sample's edge, half width hw):
             between, the game draws an access apron of the lot's surface across it)
   house     a building within 3 m of the edge: type 5, at the facade
   OSM       a guard_rail within 3 m: rail; a wall or retaining wall: wall (at the mapped line)
+  survey    a stretch of the track's survey (tools/realroad/tracks/<id>.survey.json, read by eye from street-level images) that
+            covers the sample: its kind - rail, wall (a low wall on the valley side, VALLEY_WALL_H high), retaining (a wall
+            holding the hillside, as high as the cut it holds: the ground's rise within 3 m behind it, RETAINING_MIN to
+            RETAINING_MAX, or the height `h` the stretch gives where the image shows it), rock, bank or none (type 6 by the
+            verge rules below). Where no stretch covers a sample the terrain rule decides
   drop      the ground falls more than 1.5 m within 4 m of the edge: rail
   rise      the ground rises more than 2 m within 3 m: rock where the cover is rock or scree, else bank
   none      type 6 with a verge: the distance until the ground slope exceeds 0.6 m/m, or another leg of the road comes
@@ -22,7 +27,8 @@ The rule, first match wins (at the sample's edge, half width hw):
             so the crash line and the trees coincide; the surface stays grass
   bales     on the outside of corners tighter than 25 m radius, over type 6 and bank (race dressing, no real rail is replaced)
 Whatever the type, a barrier never lies past the midpoint between this leg and another leg of the road (hairpin insides).
-Types are voted over a short window so a single odd sample does not make a run of its own.
+Types are voted over a short window so a single odd sample does not make a run of its own. A wall's height and whether it
+holds the hillside (hold 1) or stands on the valley side (hold 0) go out with it (wall_h, hold).
 """
 import numpy as np
 from shapely import STRtree
@@ -50,6 +56,10 @@ RAIL_REACH = 3.0
 BALES_RADIUS = 25.0
 OFF_RAIL, OFF_WALL, OFF_BALES, OFF_BANK = 1.0, 1.25, 1.2, 1.0  # barrier offsets from the road edge, like the game's armco/wall
 MIN_BEYOND_EDGE = 0.3
+VALLEY_WALL_H = 0.7   # m: a low stone or concrete wall on the valley side (the survey's "wall")
+RETAINING_MIN, RETAINING_MAX = 1.0, 3.0  # m: a retaining wall is as high as the cut behind it, within these
+WALL_REAR = 3.0       # m behind a wall in which the cut it holds is measured
+SURVEY_KINDS = {"rail": RAIL, "wall": WALL, "retaining": WALL, "rock": ROCK, "bank": BANK, "none": NONE}
 PARK_REACH = 8.0      # a parking lot this close to the edge is reached from the road (js/realworld.js draws the apron)
 STRIP_HALF = 16.0     # the ground strip's half width (strip below): the physics has no ground past it, no verge ends past it
 VOTE = 7              # samples in the type vote window
@@ -161,17 +171,32 @@ def _median(a, n):
     return np.array([np.median(a[max(0, i - h):i + h + 1]) for i in range(len(a))])
 
 
-def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parking=()):
-    """Per sample and side: types, off, surf (arrays [2, n]).
+def survey_at(survey, s):
+    """The survey's kind per side and sample ([2, n] of kind names, None where no stretch covers it) and the wall height
+    read from the image (NaN where none is given). A later stretch wins where two overlap."""
+    out, h = np.full((2, len(s)), None, object), np.full((2, len(s)), np.nan)
+    for st in survey:
+        if st["kind"] not in SURVEY_KINDS:
+            raise ValueError("survey kind %r" % st["kind"])
+        on = (s >= st["s0"]) & (s <= st["s1"])
+        out[int(st["side"]), on] = st["kind"]
+        h[int(st["side"]), on] = st.get("h", np.nan)
+    return out, h
+
+
+def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parking=(), survey=()):
+    """Per sample and side: types, off, surf, wall_h, hold (arrays [2, n]).
 
     xz [n, 2] metres, y [n] road height (same datum as ground), ground(x, z) and cover(x, z) vectorised,
-    rails / walls: LineStrings, buildings: Polygons, parking: [(Polygon, surf)] (surf 0 asphalt, 3 gravel)."""
+    rails / walls: LineStrings, buildings: Polygons, parking: [(Polygon, surf)] (surf 0 asphalt, 3 gravel),
+    survey: [{s0, s1, side, kind}] (s in metres along xz)."""
     from scipy.spatial import cKDTree
 
     xz, y = np.asarray(xz, float), np.asarray(y, float)
     n, hw = len(xz), width / 2
     t, nrm = _normals(xz)
     s = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(xz, axis=0).T))])
+    sv, sv_h = survey_at(survey, s)
     # the road resampled at 1 m: nearest point of another leg, for hairpin insides
     sd = np.arange(0, s[-1] + 1e-9, 1.0)
     dense = np.stack([np.interp(sd, s, xz[:, 0]), np.interp(sd, s, xz[:, 1])], 1)
@@ -202,6 +227,7 @@ def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parki
     park_surf = np.zeros((2, n), np.int64)
     bound = np.zeros((2, n))                    # midpoint clip
     surf_band = np.zeros((2, n), np.int64)
+    wall_h, hold = np.zeros((2, n)), np.zeros((2, n), np.int64)   # a wall's height and kind at each sample, used where it is one
     for side in (0, 1):
         sg = 1.0 if side else -1.0
         Q = xz[:, None, :] + nrm[:, None, :] * sg * offs[None, :, None]       # [n, K, 2]
@@ -242,6 +268,14 @@ def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parki
 
         reach_drop = offs <= hw + DROP_REACH + 1e-9
         reach_rise = offs <= hw + RISE_REACH + 1e-9
+        # a wall: the cut it would hold is the ground's rise within WALL_REAR behind it. The survey says which kind it is; an
+        # OSM wall holds the hillside where there is a cut of half a metre
+        rear = (offs >= hw + OFF_WALL - 1e-9) & (offs <= hw + OFF_WALL + WALL_REAR + 1e-9)
+        cut = G[:, rear].max(axis=1)
+        holds = np.where(sv[side] == "retaining", True, np.where(sv[side] == "wall", False, cut > 0.5))
+        hold[side] = holds
+        wall_h[side] = np.where(holds, np.clip(cut, RETAINING_MIN, RETAINING_MAX), VALLEY_WALL_H)
+        wall_h[side] = np.where(np.isfinite(sv_h[side]), sv_h[side], wall_h[side])      # a height the image shows wins
         for i in range(n):
             p = xz[i]
             # parking lots touching the edge or within PARK_REACH of it
@@ -274,6 +308,9 @@ def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parki
                 else:
                     cand[side, i] = RAIL
                     off_of[RAIL, side, i] = hw + max(hr, MIN_BEYOND_EDGE)
+                continue
+            if sv[side, i] is not None:
+                cand[side, i] = SURVEY_KINDS[sv[side, i]]
                 continue
             if G[i, reach_drop].min() < -DROP:
                 cand[side, i] = RAIL
@@ -310,11 +347,29 @@ def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parki
                 off[side, i] = o if o > 0 else hw + default
         # nothing lies past the midpoint between this leg and another one (checked after the smoothing)
         off[side] = np.minimum(off[side], np.maximum(bound[side], hw + MIN_BEYOND_EDGE))
-    return {"type": types, "off": off, "surf": surf, "s": s, "hw": hw}
+    # a wall's height along it: a median over 5 samples, so one odd ground sample does not put a step in its top. Where the
+    # vote made a wall of a sample the survey gave no height (a gap between two stretches, a stretch's end), it takes the
+    # height the image showed for the rest of its run
+    for side in (0, 1):
+        wall_h[side] = _median(wall_h[side], 5)
+        i = 0
+        while i < n:
+            if types[side, i] != WALL:
+                i += 1
+                continue
+            j = i
+            while j + 1 < n and types[side, j + 1] == WALL:
+                j += 1
+            seen = np.isfinite(sv_h[side, i:j + 1])
+            if seen.any() and not seen.all():
+                wall_h[side, i:j + 1][~seen] = np.median(sv_h[side, i:j + 1][seen])
+            i = j + 1
+    return {"type": types, "off": off, "surf": surf, "s": s, "hw": hw, "wall_h": wall_h, "hold": hold}
 
 
 def runs(res, ds=2.0, length=None):
     """Merge samples into runs [s0, s1, side, type, off, verge, surf], equal (side, type, verge, surf), the verge to 0.1 m and off = hw + verge.
+    A wall's run carries two more: [..., wall height (0.1 m), hold] (hold 1: it holds the hillside, 0: on the valley side).
     A sample covers half a step either way; the first run starts at 0, the last ends at the road's end."""
     s, hw = res["s"], res["hw"]
     end = length if length is not None else float(s[-1])
@@ -325,7 +380,10 @@ def runs(res, ds=2.0, length=None):
             # the verge to 0.1 m and off = hw + verge exactly, whatever the half width (8.25 m: hw 4.125 is off the 5 cm grid,
             # rounding off and verge apart left them up to 0.1 m inconsistent)
             verge = round(float(res["off"][side, i]) - hw, 1)
-            key = (side, int(res["type"][side, i]), round(hw + verge, 3), verge, int(res["surf"][side, i]))
+            ty = int(res["type"][side, i])
+            key = (side, ty, round(hw + verge, 3), verge, int(res["surf"][side, i]))
+            if ty == WALL and "wall_h" in res:
+                key += (round(float(res["wall_h"][side, i]), 1), int(res["hold"][side, i]))
             s0 = 0.0 if i == 0 else (i - 0.5) * ds     # the profile's own grid (every ds), not the chord sums
             s1 = end if i == len(s) - 1 else (i + 0.5) * ds
             if cur is not None and cur[2:] == list(key):

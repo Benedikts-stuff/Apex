@@ -93,6 +93,8 @@ const stripAt = (i, d) => { const rr = i * t.ds * k / S.ds, r0 = Math.floor(rr),
 
 // (Task 11b) a flat shoulder in front of a rail (type 0) or bales (1), on the samples of their runs only: the road's height out to
 // the barrier and its depth (bar + 0.2 for a rail, + 0.6 for bales), the strip's own ground 1.5 m behind that, no jump anywhere
+// (Task 11e: and walls (2), out to bar + 0.5, their body: a valley wall stands on the road's level like a rail, the ground
+// falling away behind it; a retaining wall's foot is the road's ditch, not the cut it holds)
 // across, easing in over the first and last 2 samples of a run (weights 1/3, 2/3). Every other sample-side keeps the ground of
 // 3e18e56 exactly (g0: its groundAt, copied here); the barrier line (bar) itself is untouched
 {
@@ -104,8 +106,8 @@ const stripAt = (i, d) => { const rr = i * t.ds * k / S.ds, r0 = Math.floor(rr),
     const a = v[r0 * Sx.cols + c0] * (1 - fc) + v[r0 * Sx.cols + c1] * fc, b = v[r1 * Sx.cols + c0] * (1 - fc) + v[r1 * Sx.cols + c1] * fc;
     return y + (a * (1 - fr) + b * fr) / 100 * sm(t.hw, t.hw + 1.5, Math.abs(d));
   };
-  const flat = (sd, i) => i >= 0 && i < t.n && t.barType[sd][i] <= 1;
-  let others = 0, inner = 0, ends = 0, bales = 0;
+  const flat = (sd, i) => i >= 0 && i < t.n && t.barType[sd][i] <= 2;
+  let others = 0, inner = 0, ends = 0, bales = 0, walls = 0;
   for (let i = 0; i < t.n; i++) for (const sd of [0, 1]) {
     const sg = sd ? 1 : -1;
     if (!flat(sd, i)) {      // not a rail or bales: the old ground, to the bit
@@ -113,13 +115,25 @@ const stripAt = (i, d) => { const rr = i * t.ds * k / S.ds, r0 = Math.floor(rr),
       others++; continue;
     }
     let k0 = 0, k1 = 0; while (flat(sd, i - k0 - 1)) k0++; while (flat(sd, i + k1 + 1)) k1++;      // (samples of the run before and after it)
-    const w = Math.min(1, (k0 + 1) / 3, (k1 + 1) / 3), T = t.barType[sd][i], B = t.bar[sd][i] + (T === 1 ? 0.6 : 0.2);
+    const w = Math.min(1, (k0 + 1) / 3, (k1 + 1) / 3), T = t.barType[sd][i], B = t.bar[sd][i] + (T === 1 ? 0.6 : T === 2 ? 0.5 : 0.2);
     for (let d = t.hw; d <= B; d += 0.1) { const want = t.py[i] + (g0(i, sg * d) - t.py[i]) * (1 - w); assert.ok(Math.abs(t.groundAt(i, sg * d) - want) < 1e-4, 'shoulder at ' + i + ' ' + sd + ' ' + d.toFixed(1) + ' (w ' + w.toFixed(2) + ')'); }
     for (const d of [B + 1.5, B + 3, t.hw + 9]) assert.ok(Math.abs(t.groundAt(i, sg * d) - (t.py[i] + stripAt(i, sg * d))) < 0.02, 'strip behind the barrier ' + i);
     let prev = t.groundAt(i, sg * t.hw); for (let d = t.hw; d <= t.hw + 6; d += 0.002) { const g = t.groundAt(i, sg * d); assert.ok(Math.abs(g - prev) < 0.06, 'jump at ' + i + ' ' + d.toFixed(2)); prev = g; }
-    if (w < 1) ends++; else inner++; if (T === 1) bales++;
+    if (w < 1) ends++; else inner++; if (T === 1) bales++; if (T === 2) walls++;
   }
-  assert.ok(inner > 500 && ends > 50 && bales > 10 && others > 7000, 'flat shoulders checked ' + inner + ' inside, ' + ends + ' at run ends, ' + bales + ' bales, ' + others + ' others');
+  assert.ok(inner > 500 && ends > 50 && bales > 10 && walls > 200 && others > 5000, 'flat shoulders checked ' + inner + ' inside, ' + ends + ' at run ends, ' + bales + ' bales, ' + walls + ' walls, ' + others + ' others');
+}
+
+// (Task 11e) a wall's height and kind come from its baked run [.., h, hold] (the survey: a valley wall, a retaining wall)
+{
+  let n = 0;
+  for (const e of def.edges) {
+    if (e[3] !== 2) continue;
+    assert.strictEqual(e.length, 9, 'a wall run carries its height and kind');
+    const i = Math.round(((e[0] + e[1]) / 2) / (t.ds * k)), s = e[2];
+    assert.strictEqual(t.barType[s][i], 2); assert.ok(Math.abs(t.wallH[s][i] - e[7]) < 1e-6, 'wall height at ' + i); assert.strictEqual(t.wallHold[s][i], e[8]); n++;
+  }
+  assert.ok(n >= 4, 'walls in the baked file: ' + n);
 }
 
 // (e) the print sees an edge change

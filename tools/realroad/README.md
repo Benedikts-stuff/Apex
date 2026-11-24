@@ -20,3 +20,7 @@ never fetches map data itself. Design: `docs/superpowers/specs/2026-11-24-real-h
 - `bake.py <id> --step road` (`road_step.py`, `edges.py`): per sample and side the barrier type (rail, bales, wall, rock, bank,
   house, none), the verge band with its surface, a 33-column strip of ground heights, the photo spot -> `tracks/<id>.road.js`.
   The rule is documented at the top of `edges.py`. Guard rails and walls come from OSM (`cache/<id>/osm_barriers.json`).
+- `mapillary.py <id>` (Task 11e): street-level images along the road from Mapillary (token in `tools/realroad/.mapillary_token`,
+  git-ignored; images cached in `cache/<id>/mapillary/`), about one per 50 m and direction, laid out as labelled contact sheets.
+  What stands beside the road is read from them by eye into `tracks/<id>.survey.json` (stretches with s, side, kind and the
+  image ids); the road step takes those stretches over the terrain rule. Imagery (c) Mapillary contributors, CC BY-SA 4.0.

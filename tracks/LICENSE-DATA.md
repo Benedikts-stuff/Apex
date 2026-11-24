@@ -14,4 +14,10 @@ The files `tracks/*.world.js` (and the other baked data in this folder derived f
   (c) Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
   Modified: resampled and lowered to meet DGM1.
 
-Street View and Mapillary images are used as eye reference only; nothing in these files is derived from them.
+- **Mapillary** (what stands beside the road: guard rail, wall, retaining wall, rock, bank or open verge, per stretch and side):
+  Street-level imagery (c) Mapillary contributors, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/),
+  https://www.mapillary.com . The facts were read by eye from the images into `tools/realroad/tracks/<id>.survey.json`, which
+  lists every image id used; the bake turns them into the edge runs of `tracks/<id>.road.js`. No image is shipped. Those
+  survey files and the edges derived from them are offered under CC BY-SA 4.0 as well (keep this attribution).
+
+Google Street View is used as eye reference only; nothing in these files is derived from it.

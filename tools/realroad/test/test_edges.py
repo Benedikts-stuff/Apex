@@ -146,6 +146,48 @@ class EdgeTest(unittest.TestCase):
         for r in edges.runs(res):
             self.assertAlmostEqual(r[4] - res["hw"], r[5], delta=1e-6)
 
+    # (Task 11e) survey stretches read from street-level images override the terrain rule
+    def test_survey_overrides_the_terrain_rule(self):
+        drop = lambda x, z: -3.0 * np.clip((np.asarray(z) - HW) / 3.0, 0, 1)  # noqa: E731  (a drop on the right: rail by the rule)
+        survey = [{"s0": 20, "s1": 100, "side": 1, "kind": "none"}, {"s0": 20, "s1": 100, "side": 0, "kind": "rail"}]
+        r = self.run_edges(straight(), drop, survey=survey)
+        mid = slice(15, 45)
+        self.assertTrue((r["type"][1, mid] == edges.NONE).all())     # the image shows no barrier: verge by the verge rules
+        self.assertTrue((r["off"][1, mid] >= HW + edges.VERGE_MIN - 1e-9).all())
+        self.assertTrue((r["type"][0, mid] == edges.RAIL).all())     # the image shows a rail on level meadow
+        np.testing.assert_allclose(r["off"][0, mid], HW + edges.OFF_RAIL)
+        self.assertTrue((r["type"][1, 52:] == edges.RAIL).all())     # past the stretch the rule again
+
+    def test_survey_walls_carry_their_height(self):
+        rise = lambda x, z: np.where(np.asarray(z) < -HW, 2.4 * np.clip((-np.asarray(z) - HW - 1.0) / 1.0, 0, 1), 0.0)  # noqa: E731
+        drop = lambda x, z: -3.0 * np.clip((np.asarray(z) - HW) / 3.0, 0, 1)  # noqa: E731
+        ground = lambda x, z: rise(x, z) + drop(x, z)  # noqa: E731  (a 2.4 m cut on the left, a drop on the right)
+        survey = [{"s0": 0, "s1": 200, "side": 0, "kind": "retaining"}, {"s0": 0, "s1": 200, "side": 1, "kind": "wall"}]
+        r = self.run_edges(straight(), ground, survey=survey)
+        mid = slice(10, 50)
+        self.assertTrue((r["type"][:, mid] == edges.WALL).all())
+        np.testing.assert_allclose(r["off"][:, mid], HW + edges.OFF_WALL)
+        np.testing.assert_allclose(r["wall_h"][0, mid], 2.4, atol=0.05)     # the cut it holds
+        self.assertTrue((r["hold"][0, mid] == 1).all())
+        np.testing.assert_allclose(r["wall_h"][1, mid], edges.VALLEY_WALL_H)
+        self.assertTrue((r["hold"][1, mid] == 0).all())
+        high = lambda x, z: np.where(np.asarray(z) < -HW, 6.0 * np.clip((-np.asarray(z) - HW - 1.0) / 1.0, 0, 1), 0.0)  # noqa: E731
+        r = self.run_edges(straight(), high, survey=survey[:1])
+        np.testing.assert_allclose(r["wall_h"][0, mid], edges.RETAINING_MAX)      # a higher cut: the wall up to 3 m, rock above
+        runs = edges.runs(r)
+        w = [x for x in runs if x[3] == edges.WALL]
+        self.assertTrue(w and all(len(x) == 9 and x[7] == edges.RETAINING_MAX and x[8] == 1 for x in w))
+        self.assertTrue(all(len(x) == 7 for x in runs if x[3] != edges.WALL))
+        # a height read from the image wins over the cut (a 1.5 m wall with a grass slope above it)
+        r = self.run_edges(straight(), high, survey=[dict(survey[0], h=1.5)])
+        np.testing.assert_allclose(r["wall_h"][0, mid], 1.5)
+
+    def test_parking_wins_over_the_survey(self):
+        lot = box(-10, HW - 0.5, 150, 12.0)
+        r = self.run_edges(straight(), parking=[(lot, 0)], survey=[{"s0": 0, "s1": 200, "side": 1, "kind": "rail"}])
+        self.assertTrue((r["type"][1, 10:50] == edges.NONE).all())
+        self.assertTrue((r["surf"][1, 10:50] == 0).all())
+
     def test_forest_ends_verge(self):
         # forest from 5 m past the edge on both sides: the band ends at the tree line
         forest = lambda x, z: np.where(np.abs(np.asarray(z)) > HW + 5.0, 1, 4).astype(np.uint8)  # noqa: E731

@@ -2,8 +2,9 @@
    then paste this file into the page (or fetch and eval it) and run  APEXDRESS.run()  -> { pass, checks: {...} }.
    It reads the game state only (window.APEX), and draws nothing.
      edge<T>   per baked edge type T, up to 10 positions where the type holds for 7 samples: the barrier point (bar from the
-               centre) has its object within 2 m - rail (psRail, type 0), bale (psBale, 1), rock (psRockFace, 3) - or none of
-               them (types 4 bank and 6 open verge; delineators may stand there). A type the road does not have passes with n 0
+               centre) has its object within 2 m - rail (psRail, type 0), bale (psBale, 1), wall (psWall, 2: Task 11e, its top
+               within 0.15 m of the road's height + wallH), rock (psRockFace, 3) - or none of them (types 4 bank and 6 open
+               verge; delineators may stand there). A type the road does not have passes with n 0
      delin     delineators (psDelineator) stand on open verges only, by design inside the verge at the road's edge (thin flexible
                posts a bike may ride through), about one per 50 m of it
      offVerge  chevron boards, curve signs, kilometre stones and the gantry posts stand off the rideable verge: |lateral| >= bar of
@@ -31,23 +32,26 @@
       if (!o.name) return; (named[o.name] || (named[o.name] = [])).push(o);
       const L = pts[o.name] || (pts[o.name] = []);
       if (o.isInstancedMesh) for (let k = 0; k < o.count; k++) { o.getMatrixAt(k, m4); p.setFromMatrixPosition(m4); L.push([p.x, p.y, p.z]); }
-      else if (o.isMesh && o.name === 'psRail') { const a = o.geometry.attributes.position; for (let k = 0; k < a.count; k += 7) L.push([a.getX(k), a.getY(k), a.getZ(k)]); }
+      else if (o.isMesh && (o.name === 'psRail' || o.name === 'psWall')) { const a = o.geometry.attributes.position, st = o.name === 'psRail' ? 7 : 1; for (let k = 0; k < a.count; k += st) L.push([a.getX(k), a.getY(k), a.getZ(k)]); }
       else if (!o.isInstancedMesh) { o.updateMatrixWorld(); L.push([o.matrixWorld.elements[12], o.matrixWorld.elements[13], o.matrixWorld.elements[14]]); }
     });
     const list = (n) => pts[n] || [];
     // the objects of a kind within r metres of (x, z) that belong to this stretch of road (not to another leg of a hairpin)
     const near = (name, x, z, r, i) => list(name).filter(([a, , b]) => Math.hypot(a - x, b - z) <= r && (i == null || Math.abs(t.nearest(a, b, -1) - i) <= 12));
     const barPt = (s, i) => { const sg = s ? 1 : -1, d = t.bar[s][i]; return [t.px[i] + t.nx[i] * sg * d, t.pz[i] + t.nz[i] * sg * d]; };
-    const BLOCK = ['psRail', 'psBale', 'psRockFace'], WANT = { 0: 'psRail', 1: 'psBale', 3: 'psRockFace' };
+    const BLOCK = ['psRail', 'psBale', 'psRockFace', 'psWall'], WANT = { 0: 'psRail', 1: 'psBale', 2: 'psWall', 3: 'psRockFace' };
     // (edge types)
-    for (const T of [0, 1, 3, 4, 6]) {
+    for (const T of [0, 1, 2, 3, 4, 6]) {
       const cand = [];
       for (let s = 0; s < 2; s++) for (let i = i0 + 3; i < i1 - 3; i++) { let ok = true; for (let o = -3; o <= 3 && ok; o++) ok = t.barType[s][i + o] === T; if (ok) cand.push([s, i]); }
       const pick = []; for (let k = 0; k < 10 && cand.length; k++) pick.push(cand[Math.floor((k + 0.5) * cand.length / 10)]);
       const bad = [];
       for (const [s, i] of pick) {
         const [x, z] = barPt(s, i);
-        if (WANT[T]) { if (!near(WANT[T], x, z, 2).length) bad.push([s, i, 'no ' + WANT[T]]); }
+        if (WANT[T]) {
+          const w = near(WANT[T], x, z, 2); if (!w.length) { bad.push([s, i, 'no ' + WANT[T]]); continue; }
+          if (T === 2) { const top = Math.max(...near('psWall', x, z, 1.2).map((q) => q[1])) - t.py[i]; if (!(Math.abs(top - t.wallH[s][i]) <= 0.15)) bad.push([s, i, 'wall top ' + top.toFixed(2) + ' want ' + t.wallH[s][i].toFixed(2)]); }
+        }
         else for (const nm of BLOCK) if (near(nm, x, z, 2, i).length) bad.push([s, i, nm]);
       }
       out['edge' + T] = { pass: !bad.length, n: pick.length, bad: bad.slice(0, 5) };

@@ -425,7 +425,8 @@
       }
       if (this.def.photo) { const ph = this.def.photo; this.def = Object.assign({}, this.def, { photo: Object.assign({}, ph, { fire: ph.fire / bk, stand: ph.stand / bk }) }); }
     }
-    /* barriers from the baked edge runs [s0, s1, side, type, off, verge, surf]; type 6 is a rideable verge and ends at off */
+    /* barriers from the baked edge runs [s0, s1, side, type, off, verge, surf]; type 6 is a rideable verge and ends at off. A wall's
+       run (type 2) carries two more, its height and whether it holds the hillside (1) or stands on the valley side (0): wallH, wallHold */
     _zonesReal() {
       const N = this.n, w = this.hw, bk = this.bk, E = this.def.edges;
       this.kerb = [new Uint8Array(N), new Uint8Array(N)];
@@ -433,6 +434,7 @@
       this.g0 = [new Float32Array(N), new Float32Array(N)]; this.g1 = [new Float32Array(N), new Float32Array(N)];
       this.barType = [new Uint8Array(N), new Uint8Array(N)];
       this.cut = [new Float32Array(N), new Float32Array(N)]; this.wallH = [new Float32Array(N), new Float32Array(N)];
+      this.wallHold = [new Uint8Array(N), new Uint8Array(N)];
       this.verge = [new Float32Array(N), new Float32Array(N)]; this.vergeSurf = [new Uint8Array(N), new Uint8Array(N)];
       for (let s = 0; s < 2; s++) {
         const runs = E.filter((e) => e[2] === s).sort((a, b) => a[0] - b[0]); let r = 0;
@@ -443,32 +445,34 @@
           if (!e) { this.bar[s][i] = w + 1.05; this.vergeSurf[s][i] = SURF.GRASS; continue; }
           this.barType[s][i] = e[3]; this.bar[s][i] = e[4]; this.vergeSurf[s][i] = e[6];
           this.verge[s][i] = e[3] === 6 ? e[4] : 0;
+          if (e[3] === 2 && e.length > 8) { this.wallH[s][i] = e[7]; this.wallHold[s][i] = e[8]; }
         }
       }
       const has = [0, 1].map((s) => E.some((e) => e[2] === s));
       this._flatShoulder(has);
       for (let s = 0; s < 2; s++) for (let i = 0; i < N && has[s]; i++) {
         const c = this.groundAt(i, (s ? 1 : -1) * this.bar[s][i]) - this.py[i]; this.cut[s][i] = c;
-        if (this.barType[s][i] === 2) this.wallH[s][i] = clamp(0.7 + c * 0.9, 0.9, 3.4);
+        if (this.barType[s][i] === 2 && !this.wallH[s][i]) { this.wallH[s][i] = clamp(0.7 + c * 0.9, 0.9, 3.4); this.wallHold[s][i] = c > 0 ? 1 : 0; }      // (a wall baked without its height)
       }
     }
-    /* in front of a guard rail (type 0) or a row of bales (1) the ground stays at the road's height out to the barrier and a little
-       past it (its posts, the bales' depth): a flat shoulder; only behind it does the strip's ground take over, eased in over 1.5 m
-       as at the asphalt's edge. The strip there is often a slope or a wall falling metres away right at the road (the road was
-       built out over it), which the rail must not follow down. Only on the samples of a rail or bale run: everywhere else the
-       ground is exactly the strip as before (the rideable verge beside a run is untouched). flatW[s][i] is how much of it holds
+    /* in front of a guard rail (type 0), a row of bales (1) or a wall (2) the ground stays at the road's height out to the barrier and
+       a little past it (its posts, the bales' depth, the wall's body): a flat shoulder; only behind it does the strip's ground take
+       over, eased in over 1.5 m as at the asphalt's edge. The strip there is often a slope or a wall falling metres away right at the
+       road (the road was built out over it), which the rail must not follow down. (A valley wall stands on the road's level with the
+       ground falling away behind it, as a rail does; a retaining wall's foot is the road's ditch, the cut it holds starts behind it.)
+       Only on the samples of a rail, bale or wall run: everywhere else the ground is exactly the strip as before (the rideable verge beside a run is untouched). flatW[s][i] is how much of it holds
        (1 inside a run, easing in over its first and last RAMP samples, so the ground does not jump where a run starts),
        flatB[s][i] where the flat part ends. has[s]: the side has baked edges at all (a side without any keeps the strip) */
     _flatShoulder(has) {
       const N = this.n, RAMP = 2;
       this.flatW = [new Float32Array(N), new Float32Array(N)]; this.flatB = [new Float32Array(N), new Float32Array(N)];
-      const flat = (s, i) => has[s] && (this.barType[s][i] === 0 || this.barType[s][i] === 1);
+      const flat = (s, i) => has[s] && this.barType[s][i] <= 2, PAST = [0.2, 0.6, 0.5];
       for (let s = 0; s < 2; s++) for (let i0 = 0; i0 < N; ) {
         if (!flat(s, i0)) { i0++; continue; }
         let i1 = i0; while (i1 + 1 < N && flat(s, i1 + 1)) i1++;
         for (let i = i0; i <= i1; i++) {
           this.flatW[s][i] = Math.min(1, (i - i0 + 1) / (RAMP + 1), (i1 - i + 1) / (RAMP + 1));
-          this.flatB[s][i] = this.bar[s][i] + (this.barType[s][i] === 1 ? 0.6 : 0.2);
+          this.flatB[s][i] = this.bar[s][i] + PAST[this.barType[s][i]];
         }
         i0 = i1 + 1;
       }
@@ -483,7 +487,7 @@
       // a shoulder over the first 1.5 m past the asphalt: the strip steps up to a metre there, a bike riding off must not be kicked
       const A = Math.abs(d), F = this.flatW ? this.flatW[d < 0 ? 0 : 1][i] : 0;
       let k = smoothstep(this.hw, this.hw + 1.5, A);
-      if (F > 0) { const B = this.flatB[d < 0 ? 0 : 1][i]; k += (smoothstep(B, B + 1.5, A) - k) * F; }      // (a rail or bales: flat to them, _flatShoulder)
+      if (F > 0) { const B = this.flatB[d < 0 ? 0 : 1][i]; k += (smoothstep(B, B + 1.5, A) - k) * F; }      // (a rail, bales or a wall: flat to them, _flatShoulder)
       return y + (a * (1 - fr) + b * fr) / 100 * k;
     }
     /* terrain under a world point on a real road: the strip's ground near the road, the strip's edge value beyond it (the browser world's corridor grid replaces this) */
