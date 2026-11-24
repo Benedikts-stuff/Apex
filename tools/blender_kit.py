@@ -194,6 +194,17 @@ def cutplate(name, outer, holes, th, m, asm, origin=(0, 0, 0), ex=(1, 0, 0), ey=
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     return obj_from_bm(bm, name, m, asm, 35)
 
+def round_tyre(R, rr, W, bead):
+    """half a tyre's cross-section (z >= 0), from the bead to the crown: [(radius, z)]. The shape is the Saetta's tyre (measured on its model,
+    tools/blender_rr.py): a short side wall out to the widest point at 45 % of the section's height, then over the shoulder to the crown as
+    w = sqrt(1 - t^1.22) (t: 0 at the widest point, 1 at the crown) - rounder and more pointed than the old fuller profiles. R: outer radius,
+    rr: where the bead sits, W: half the width, bead: the first points (inside the rim's lip), [(r, z)]"""
+    H = R - rr; out = list(bead)
+    for h in (0.2, 0.32, 0.455): out.append((rr + h * H, W * (1 - 0.075 * (1 - h / 0.455) ** 2)))
+    for k in range(1, 12):
+        t = k / 12; out.append((rr + (0.455 + 0.545 * t) * H, W * math.sqrt(max(0.0, 1 - t ** 1.22))))
+    out.append((R, 0.0)); return out
+
 def panel(name, rows, th, m, asm, subsurf=2):
     """moulded panel: a grid of game-space points (rows of equal length) given thickness and rounded edges"""
     bm = bmesh.new(); G = [[bm.verts.new(V(*q)) for q in row] for row in rows]

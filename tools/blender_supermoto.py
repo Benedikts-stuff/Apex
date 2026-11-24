@@ -13,7 +13,7 @@ Coordinates and material prefixes: see tools/blender_kit.py."""
 import bpy, bmesh, math
 from mathutils import Vector, Matrix
 
-OUT = '/Users/benedikt/Desktop/Apex/blender/'
+OUT = globals().get('OUT', '/Users/benedikt/Desktop/Apex/blender/')
 STAGES = globals().get('STAGES', ['chassis']); SHOTS = globals().get('SHOTS', []); EXPORT = globals().get('EXPORT', False); PREFIX = globals().get('PREFIX', 'sm')
 SCENE, OBJPRE = 'Supermoto', 'sm_'
 KIT = globals().get('KIT', '/Users/benedikt/Desktop/Apex/tools/blender_kit.py')
@@ -205,9 +205,8 @@ if 'chassis' in STAGES:
     # ---- wire wheels: black rims, 36 steel spokes laced three-cross, slick tyres
     def wheel(asm, R, W, rr, hw, c2, hh, fr, disc=None, sprocket=None, grooves=0):
         cx, cy = c2; c = (cx, cy, 0); H = R - rr
-        # supermoto slick: the bead sits inside the rim's lip, a short side wall, then one round sweep over the shoulder to the crown
-        half = [(rr + 0.004, hw - 0.004), (rr + 0.016, hw + 0.004), (rr + 0.2 * H, W * 0.93), (rr + 0.36 * H, W * 0.99), (rr + 0.5 * H, W), (rr + 0.66 * H, W * 0.965), (rr + 0.8 * H, W * 0.86), (rr + 0.9 * H, W * 0.68),
-                (rr + 0.965 * H, W * 0.44), (rr + 0.992 * H, W * 0.22), (R, 0.0)]
+        # the tyre: the Saetta's round profile (tools/blender_kit.py round_tyre), the bead inside the rim's lip
+        half = round_tyre(R, rr, W, [(rr + 0.004, hw - 0.004), (rr + 0.016, hw + 0.004)])
         lathe(asm + '_tyre', [(r, -z) for (r, z) in half[:-1]] + [(r, z) for (r, z) in reversed(half)], M_tyre, asm, 72, c, 80)
         if grooves:
             # the few cut grooves a supermoto race tyre has: a slanted cut from near the crown out to the shoulder with a short hook, by turns left and right
@@ -273,7 +272,7 @@ if 'chassis' in STAGES:
             lathe(asm + '_scone', [(0.03, math.copysign(hh + 0.004, z)), (0.066, z + math.copysign(0.005, -z)), (0.066, z + math.copysign(0.01, -z)), (0.03, math.copysign(hh - 0.002, z))], X_dark, asm, 28, c, 40)
             many(asm + '_spb', X_steel, asm, lambda bm: [bm_tube(bm, pol(c2, 0.063, k / 6 * 6.2832, z - 0.006), pol(c2, 0.063, k / 6 * 6.2832, z + 0.006), 0.0055, 6) for k in range(6)], 40)
     wheel('wheelF', RF, WF, RIMF, 0.046, F, 0.034, 0.041, disc=(0.155, 0.122, -0.07, 6))
-    wheel('wheelR', RR, WR, RIMR, 0.066, A, 0.05, 0.047, disc=(0.11, 0.084, 0.085, 4), sprocket=(CHZ, 48, 0.121), grooves=9)
+    wheel('wheelR', RR, WR, RIMR, 0.066, A, 0.05, 0.047, disc=(0.11, 0.084, 0.085, 4), sprocket=(CHZ, 48, 0.121))      # (no grooves: a smooth slick like the Saetta's; grooves=9 brings them back)
 
 # ================================================================== STAGE 2: engine, cooling, exhaust, final drive
 if 'engine' in STAGES:
@@ -602,6 +601,8 @@ if EXPORT:
         a2 = 'leverL' if o.name.endswith('-1_lever') else 'leverR'; ASM['front'].remove(o); ASM.setdefault(a2, []).append(o); o['asm'] = a2
     for k in ASM: ASM[k] = [o for o in ASM[k] if not o.get('noexport')]
     for o in [o for o in scene.objects if o.get('noexport')]: o.hide_render = True
+    ONLY = globals().get('ONLY')      # e.g. ['wheelF', 'wheelR']: only these are baked and exported again (the rest stay in the scene and shade them)
+    if ONLY: ASM = {k: (L if k in ONLY else []) for k, L in ASM.items()}
     allobj = [o for k, L in ASM.items() for o in L]
     for o in allobj:
         me = o.data

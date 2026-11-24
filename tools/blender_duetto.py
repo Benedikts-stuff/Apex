@@ -14,7 +14,7 @@ Material prefixes tell the game which shader to use: P_ livery paint, M_ matte, 
 import bpy, bmesh, math
 from mathutils import Vector, Matrix
 
-OUT = '/Users/benedikt/Desktop/Apex/blender/'
+OUT = globals().get('OUT', '/Users/benedikt/Desktop/Apex/blender/')
 STAGES = globals().get('STAGES', ['chassis']); SHOTS = globals().get('SHOTS', []); EXPORT = globals().get('EXPORT', False); PREFIX = globals().get('PREFIX', 'duetto')
 
 # ------------------------------------------------------------------ geometry of the real thing (metres)
@@ -430,28 +430,12 @@ if 'chassis' in STAGES:
     # ---- wheels
     def wheel(asm, R, W, H, c2, discs, hubw, sprocket=None, ngroove=13, gdir=1):
         cx, cy = c2; c = (cx, cy, 0); Rc = R - H / 2; rr = R - H                 # tyre section centre, bead radius
-        prof = [(rr + 0.003, -W * 0.80), (rr + 0.016, -W * 0.88)]
-        for k in range(17):
-            t = math.radians(-102 + 204 * k / 16); prof.append((Rc + (H / 2) * math.cos(t), W * 0.985 * math.sin(t)))
-        prof += [(rr + 0.016, W * 0.88), (rr + 0.003, W * 0.80)]
-        lathe(asm + '_tyre', prof, M_tyre, asm, 72, c, 80)
-        # tread of a road-legal supersport tyre: long grooves sweeping from near the centre out to the shoulder, a short one between each pair
-        ea, eb2 = H / 2, W * 0.985; bm = bmesh.new(); ctr = V(cx, cy, 0)
-        def tp(t, th, lift=0.0007):
-            ct, st = math.cos(t), math.sin(t); nr, nz = ct / ea, st / eb2; nl = math.hypot(nr, nz); rad = Rc + ea * ct + nr / nl * lift
-            return V(cx + rad * math.cos(th), cy + rad * math.sin(th), eb2 * st + nz / nl * lift)
-        for sg in (-1, 1):
-            for k in range(ngroove):
-                for (t0, t1, sw, w0, w1, ph) in ((0.17, 1.24, 0.32, 0.009, 0.004, 0.0), (0.66, 1.18, 0.15, 0.007, 0.0036, 0.56)):
-                    prev = None
-                    for i in range(9):
-                        f = i / 8; t = sg * (t0 + (t1 - t0) * f); th = (k + ph + (0.5 if sg > 0 else 0)) / ngroove * 6.2832 + gdir * sw * f ** 1.25; dth = (w0 + (w1 - w0) * f) / 2 / R
-                        cur = (bm.verts.new(tp(t, th - dth)), bm.verts.new(tp(t, th + dth)))
-                        if prev:
-                            fc = bm.faces.new([prev[0], prev[1], cur[1], cur[0]]); fc.normal_update(); o3 = fc.calc_center_median() - ctr; o3.y *= 0.3
-                            if fc.normal.dot(o3) < 0: fc.normal_flip()
-                        prev = cur
-        obj_from_bm(bm, asm + '_tread', M_groove, asm, 80)
+        # the tyre: the Saetta's round profile (the same as tools/blender_kit.py round_tyre; this script keeps its own copy of the kit), no tread grooves
+        Wt = W * 0.985; half = [(rr + 0.003, W * 0.80), (rr + 0.016, W * 0.88)]
+        for h in (0.2, 0.32, 0.455): half.append((rr + h * H, Wt * (1 - 0.075 * (1 - h / 0.455) ** 2)))
+        for k in range(1, 12): t = k / 12; half.append((rr + (0.455 + 0.545 * t) * H, Wt * math.sqrt(max(0.0, 1 - t ** 1.22))))
+        half.append((R, 0.0))
+        lathe(asm + '_tyre', [(r, -z) for (r, z) in half[:-1]] + [(r, z) for (r, z) in reversed(half)], M_tyre, asm, 72, c, 80)
         rim = [(rr + 0.014, -W * 0.94), (rr + 0.014, -W * 0.83), (rr - 0.002, -W * 0.80), (rr - 0.002, W * 0.80), (rr + 0.014, W * 0.83), (rr + 0.014, W * 0.94),
                (rr - 0.012, W * 0.91), (rr - 0.024, W * 0.72), (rr - 0.024, -W * 0.72), (rr - 0.012, -W * 0.91), (rr + 0.014, -W * 0.94)]
         lathe(asm + '_rim', rim, X_rim, asm, 72, c, 35)
@@ -741,6 +725,8 @@ if EXPORT:
     for o in DEC: o.hide_render = True                   # lettering casts no shade on the panel under it
     for k in ASM: ASM[k] = [o for o in ASM[k] if not o.get('noexport')]
     for o in [o for o in scene.objects if o.get('noexport')]: o.hide_render = True
+    ONLY = globals().get('ONLY')      # e.g. ['wheelF', 'wheelR']: only these are baked and exported again (the rest stay in the scene and shade them)
+    if ONLY: ASM = {k: (L if k in ONLY else []) for k, L in ASM.items()}
     allobj = [o for k, L in ASM.items() for o in L if not k.startswith('decal')]
     for o in allobj:
         me = o.data

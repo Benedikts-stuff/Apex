@@ -305,9 +305,8 @@ if 'chassis' in STAGES:
     M_groove = mat('M_sbgroove', '060607')
     def wheel(asm, R, W, hw, c2, hh, disc_z=(), disc_s=1.0, sprocket=None, phase=0.0, nsp=5, grooves=None):
         cx, cy = c2; c = (cx, cy, 0); rr = RIM; H = R - rr
-        # supersport tyre: the bead sits inside the rim's lip, a short side wall, then one round sweep over the shoulder to the crown
-        half = [(rr + 0.004, hw - 0.004), (rr + 0.016, hw + 0.004), (rr + 0.2 * H, W * 0.93), (rr + 0.36 * H, W * 0.99), (rr + 0.5 * H, W), (rr + 0.66 * H, W * 0.965), (rr + 0.8 * H, W * 0.86), (rr + 0.9 * H, W * 0.68),
-                (rr + 0.965 * H, W * 0.44), (rr + 0.992 * H, W * 0.22), (R, 0.0)]
+        # the tyre: the Saetta's round profile (tools/blender_kit.py round_tyre), the bead inside the rim's lip
+        half = round_tyre(R, rr, W, [(rr + 0.004, hw - 0.004), (rr + 0.016, hw + 0.004)])
         lathe(asm + '_tyre', [(r, -z) for (r, z) in half[:-1]] + [(r, z) for (r, z) in reversed(half)], M_tyre, asm, 72, c, 80)
         if grooves:
             # a light tread like a supersport road tyre: long grooves sweeping from near the crown out to the shoulder, a short one between each pair, by turns left and right
@@ -364,8 +363,8 @@ if 'chassis' in STAGES:
                      0.007, X_sprocket, asm, off=z)
             lathe(asm + '_scone', [(0.03, math.copysign(hh + 0.004, z)), (0.064, z + math.copysign(0.005, -z)), (0.064, z + math.copysign(0.012, -z)), (0.03, math.copysign(hh - 0.002, z))], X_dark, asm, 28, c, 40)
             bolts(asm + '_spb', [pol(c2, 0.059, k / 5 * 6.2832, z) for k in range(5)], 0.0058, 0.016, X_steel, asm, seg=6)
-    wheel('wheelF', RF, WF, HWF, F, DZ - 0.0025, disc_z=(-DZ, DZ), phase=0.2, grooves=(11, -1))
-    wheel('wheelR', RR, WR, HWR, A, 0.072, disc_z=(RZ,), disc_s=RD / DISC['r_out'], sprocket=(CHZ, SPW_T, SPW_R), phase=0.5, grooves=(12, 1))
+    wheel('wheelF', RF, WF, HWF, F, DZ - 0.0025, disc_z=(-DZ, DZ), phase=0.2)      # (no tread grooves: a smooth tyre like the Saetta's; grooves=(11, -1) brings them back)
+    wheel('wheelR', RR, WR, HWR, A, 0.072, disc_z=(RZ,), disc_s=RD / DISC['r_out'], sprocket=(CHZ, SPW_T, SPW_R), phase=0.5)      # (grooves=(12, 1))
 
 # ================================================================== STAGE 2: engine, cooling, exhaust, final drive, wiring loom and lines
 if 'engine' in STAGES:
@@ -877,6 +876,8 @@ if EXPORT:
     EXP = {'strada': 'stradav4', 'corsa': 'corsa600'}[VARIANT]
     for k in ASM: ASM[k] = [o for o in ASM[k] if not o.get('noexport')]
     for o in [o for o in scene.objects if o.get('noexport')]: o.hide_render = True
+    ONLY = globals().get('ONLY')      # e.g. ['wheelF', 'wheelR']: only these are baked and exported again (the rest stay in the scene and shade them)
+    if ONLY: ASM = {k: (L if k in ONLY else []) for k, L in ASM.items()}
     allobj = [o for k, L in ASM.items() for o in L]
     for o in allobj:
         me = o.data
