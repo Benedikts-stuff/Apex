@@ -752,7 +752,10 @@
       // lean turns the bike towards +n, the side with d > 0, so a lean with the barrier's sign brings the body to it
       const inLean = this.lean * sg > 0 ? Math.sin(Math.min(Math.abs(this.lean), 1.2)) : 0;
       const lim = (t.wall || t.bar)[side][this.idx] - Math.max(0.6, 0.25 + 1.2 * inLean);      // wall: the barriers, and the bales across a partner circuit's road
-      if (Math.abs(this.d) > lim) {
+      // a real road where nothing stands (edge type 6): the verge is ridden up to its end (the tree line, a drop, water); past it the
+      // bike is down - no wall to bounce it back. Rail, bales, wall, rock, bank and house stop it as a barrier does below.
+      if (t.real && t.barType[side][this.idx] === 6) { if (Math.abs(this.d) > t.verge[side][this.idx]) return this.crash('offroad'); }
+      else if (Math.abs(this.d) > lim) {
         const nx = t.nx[this.idx] * sg, nz = t.nz[this.idx] * sg;
         const pen = Math.abs(this.d) - lim; this.x -= nx * pen; this.z -= nz * pen;
         const vn = this.vx * nx + this.vz * nz;
@@ -767,7 +770,8 @@
         }
       }
       this._endOfRoad();
-      this.y = t.heightAt(this.idx, t.along(this.idx, this.x, this.z));
+      // (a real road: the ground under the bike, on the verge too - the same surface the wheels ride in _suspension)
+      this.y = t.real ? t.roadY(this.x, this.z, this.idx) : t.heightAt(this.idx, t.along(this.idx, this.x, this.z));
       this._suspension(dt);
       this._progress();
     }
@@ -864,16 +868,18 @@
       rd.x += rd.vx * dt; rd.z += rd.vz * dt; rd.rot += rd.rotV * dt * clamp(rs / 6, 0, 1.5);
       // both keep inside the barriers
       this._contain(this, 0.6); this._contain(rd, 0.4); this._endOfRoad();
-      this.y = t.heightAt(this.idx, t.along(this.idx, this.x, this.z)); rd.y = t.heightAt(t.nearest(rd.x, rd.z, this.idx), 0);
+      if (t.real) { this.y = t.roadY(this.x, this.z, this.idx); rd.y = t.roadY(rd.x, rd.z, this.idx); }      // (lying on the verge: on its ground)
+      else { this.y = t.heightAt(this.idx, t.along(this.idx, this.x, this.z)); rd.y = t.heightAt(t.nearest(rd.x, rd.z, this.idx), 0); }
       if ((this.crashT > 1.5 && sp < 1.2 && rs < 1.2) || this.crashT > 4.2) this.respawn();
     }
     _contain(o, r) {
       const t = this.track; const i = t.nearest(o.x, o.z, this.idx); const d = t.lateral(i, o.x, o.z);
-      const side = d < 0 ? 0 : 1, sg = side ? 1 : -1, lim = (t.wall || t.bar)[side][i] - r;
+      const side = d < 0 ? 0 : 1, sg = side ? 1 : -1, open = t.real && t.barType[side][i] === 6, lim = open ? t.verge[side][i] : (t.wall || t.bar)[side][i] - r;
       if (Math.abs(d) > lim) {
         const nx = t.nx[i] * sg, nz = t.nz[i] * sg, pen = Math.abs(d) - lim;
         o.x -= nx * pen; o.z -= nz * pen; const vn = o.vx * nx + o.vz * nz;
-        if (vn > 0) { o.vx -= nx * vn * 1.3; o.vz -= nz * vn * 1.3; o.vx *= 0.6; o.vz *= 0.6; }
+        // past a real road's verge end (trees, a drop) bike and rider stop there, nothing throws them back
+        if (vn > 0) { if (open) { o.vx -= nx * vn; o.vz -= nz * vn; } else { o.vx -= nx * vn * 1.3; o.vz -= nz * vn * 1.3; o.vx *= 0.6; o.vz *= 0.6; } }
       }
     }
 

@@ -363,7 +363,14 @@
       if (this.along(i, x, z) < 0) i = this.open ? Math.max(i - 1, 0) : this.wr(i - 1);
       const j = this.open ? Math.min(i + 1, N - 1) : this.wr(i + 1);
       const d0 = Math.max(0, this.along(i, x, z)), d1 = Math.max(0, -this.along(j, x, z)), f = d0 + d1 > 1e-6 ? d0 / (d0 + d1) : 0;
-      return this.py[i] + (this.py[j] - this.py[i]) * f;
+      const y = this.py[i] + (this.py[j] - this.py[i]) * f;
+      return this.real ? y + this._offRoad(i, j, f, x, z) : y;
+    }
+    /* a real road: off the asphalt the wheels ride the ground (groundAt) - how far it lies above or below the road's own height, on the
+       point's own side of each of the two cross-sections, eased between them like the road (0 on the asphalt) */
+    _offRoad(i, j, f, x, z) {
+      const a = this.groundAt(i, this.lateral(i, x, z)) - this.py[i], b = this.groundAt(j, this.lateral(j, x, z)) - this.py[j];
+      return a + (b - a) * f;
     }
     heightAt(i, along) { if (!this.py) return 0; i = this.wr(i); const j = this.open ? Math.min(i + 1, this.n - 1) : this.wr(i + 1), k = this.open ? Math.max(i - 1, 0) : this.wr(i - 1), t = clamp((along || 0) / this.ds, -1, 1); return t >= 0 ? this.py[i] + (this.py[j] - this.py[i]) * t : this.py[i] + (this.py[i] - this.py[k]) * t; }
 
