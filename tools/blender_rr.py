@@ -157,7 +157,7 @@ if 'base' in STAGES:
             P = [G(PTS[i]) for k in fs[:400] for i in POLYS[k][1]]; x0, x1 = min(p[0] for p in P), max(p[0] for p in P); y0, y1 = min(p[1] for p in P), max(p[1] for p in P)
             for k in fs:
                 sl = SLOTNAMES[POLYS[k][0]]
-                if sl == 'White': LIV[k] = BRUSH if (-0.25 < x0 and x1 < 0.42 and y0 > 0.6 and y1 > 0.95) else BLACK      # the tank's two covers / the rest
+                if sl == 'White': LIV[k] = BRUSH if (-0.25 < x0 and x1 < 0.3 and y0 > 0.6 and y1 > 0.95) else BLACK       # the tank's rear cover / the rest (its raised front cover too)
                 elif sl == 'Charcoal' and len(fs) > 1500 and x0 > -0.25 and x1 < 0.5: LIV[k] = BRUSH                    # the twin-spar frame
                 elif sl == 'Charcoal' and len(fs) > 300 and x0 < -0.7 and x1 > -0.15 and y1 < 0.6: LIV[k] = BRUSH        # the swingarm
                 elif sl == 'rims': LIV[k] = NEON
