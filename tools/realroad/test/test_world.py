@@ -254,9 +254,13 @@ class FarCoverTest(unittest.TestCase):
         size, cn = W["tiles"]["size"], W["tiles"]["size"] // world.C_STEP + 1
         for T in W["tiles"]["list"]:
             tc = np.frombuffer(base64.b64decode(T["c"]), np.uint8).reshape(cn, cn)
-            for z in range(T["z0"], T["z0"] + size + 1, 20):
-                for x in range(T["x0"], T["x0"] + size + 1, 20):
+            # node to node: the ring's nodes (multiples of its step from x0, z0) that fall on this tile
+            fx = R["x0"] + -(-(T["x0"] - R["x0"]) // 20) * 20
+            fz = R["z0"] + -(-(T["z0"] - R["z0"]) // 20) * 20
+            for z in range(fz, T["z0"] + size + 1, 20):
+                for x in range(fx, T["x0"] + size + 1, 20):
                     i, j = (x - R["x0"]) // 20, (z - R["z0"]) // 20
+                    self.assertEqual(((x - R["x0"]) % 20, (z - R["z0"]) % 20, (x - T["x0"]) % 4, (z - T["z0"]) % 4), (0, 0, 0, 0))
                     a, b = tc[(z - T["z0"]) // 4, (x - T["x0"]) // 4], c[j, i]
                     if a in (cover.RESIDENTIAL, cover.PAVED):
                         continue

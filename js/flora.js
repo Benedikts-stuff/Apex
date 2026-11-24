@@ -43,8 +43,9 @@
     PAL = {
       trunk: C('#4a3426'), firBark: C('#4f4338'), beechBark: C('#8a867c'), sycBark: C('#6e604f'),
       fir: ['#203c31', '#25423a', '#1c362d', '#294639'].map(C),                   // darker and bluer than the spruce's greens
-      beech: ['#d9822b', '#e69a35', '#c96a22', '#f0ad45', '#b8622a'].map(C),       // early-autumn copper and orange
-      sycamore: ['#a9b444', '#c6bd45', '#e3bf3c', '#d2a832', '#9aab3e'].map(C),   // yellow-green turning to gold
+      // early autumn: the beeches mostly still green to bronze with the first copper, the sycamores yellow-green with a little gold
+      beech: ['#5f7430', '#728034', '#8a8434', '#a0742e', '#b0642a', '#687a32'].map(C),
+      sycamore: ['#7c983a', '#8aa23c', '#96a83f', '#a6ae44', '#c0a83a'].map(C),
       reed: ['#a89a5e', '#9a9a58', '#b5a36a', '#8e9450'].map(C), plume: C('#6e5446')
     };
     return PAL;

@@ -157,17 +157,19 @@
   const MATTE = (fs) => fs.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular = vec3(0.0); reflectedLight.indirectSpecular = vec3(0.0);');
   /* ------------------------------------------------------------------ materials */
   /* real: a real road's ground (js/realworld.js), whose meshes carry aFor, the forest share from the land cover. There the forest
-     floor follows the cover instead of the noise, and far off, where single trees no longer show, the forest takes its canopy's
-     colour (dark spruce and fir green flecked with the beeches' copper); the dry high grass stays out of it. The other tracks
-     get the very shader they always had */
+     floor follows the cover instead of the noise, and from a hundred metres or so off, where the ground between the trunks no
+     longer shows, the forest takes its canopy's colour (dark spruce and fir green flecked with the beeches' copper); the dry
+     high grass stays out of it. real === 'ring': the 20 m ring beyond the corridor, whose forest is all canopy at any distance
+     (its cheap far trees stand on it, and the gaps between them must read as more forest). The other tracks get the very
+     shader they always had */
   const CANOPY = C('#2e4a39'), CANOPY_AUT = C('#9a6a30');
   const FOREST_NOISE = `g = mix(g, ${v3(P.forestFloor)}, smoothstep(0.22, 0.5, forestM(vW.xz)) * smoothstep(8.0, 16.0, vRoad) * 0.55);
           g = mix(g, ${v3(P.gDry)} * 0.95, smoothstep(230.0, 360.0, vW.y + vAltN) * 0.55);`;
-  const FOREST_COVER = `float fo = smoothstep(0.15, 0.85, vFor);
+  const FOREST_COVER = (ring) => `float fo = smoothstep(0.15, 0.85, vFor);
           g = mix(g, ${v3(P.forestFloor)}, fo * smoothstep(8.0, 16.0, vRoad) * 0.55);
           g = mix(g, ${v3(P.gDry)} * 0.95, smoothstep(230.0, 360.0, vW.y + vAltN) * 0.55 * (1.0 - fo));
-          vec3 cnp = mix(${v3(CANOPY)}, ${v3(CANOPY_AUT)}, smoothstep(0.35, 0.95, nA(vW.xz * 0.013 + vec2(5.0, -2.0))) * 0.4);
-          g = mix(g, cnp, fo * smoothstep(220.0, 650.0, distance(vW, cameraPosition)) * 0.85);`;
+          vec3 cnp = mix(${v3(CANOPY)}, ${v3(CANOPY_AUT)}, smoothstep(0.3, 0.9, nA(vW.xz * 0.013 + vec2(5.0, -2.0))) * 0.55);
+          g = mix(g, cnp, fo * ${ring ? '0.9' : 'smoothstep(80.0, 320.0, distance(vW, cameraPosition)) * 0.85'});`;
   function terrainMat(box, real) {
     const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
     m.onBeforeCompile = (sh) => {
@@ -191,8 +193,8 @@
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec3 g = groundCol(vW.xz);
           // the floor under the forest is darker; the high slopes turn to dry autumn grass
-          ${real ? FOREST_COVER : FOREST_NOISE}
-          float steep = smoothstep(0.5, 0.82, 1.0 - vWN.y);
+          ${real ? FOREST_COVER(real === 'ring') : FOREST_NOISE}
+          float steep = smoothstep(0.5, 0.82, 1.0 - vWN.y);${real ? '\n          steep *= 1.0 - 0.8 * fo;      // (a real road: forest grows on the steep slopes too; bare rock only where the cover is not forest)' : ''}
           float rk = nA(vW.xz * 0.09);
           g = mix(g, mix(${v3(P.rock)}, ${v3(P.rockLight)}, 0.5 + 0.5 * rk), steep);
           g = mix(g, ${v3(P.earth)}, smoothstep(0.5, 0.0, vRoad) * 0.45);
@@ -210,7 +212,7 @@
           diffuseColor.rgb = g;`);
       if (real) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFor;');
     };
-    m.customProgramCacheKey = () => (real ? 'ps-terrain5r' : 'ps-terrain5');
+    m.customProgramCacheKey = () => (real === 'ring' ? 'ps-terrain5f' : real ? 'ps-terrain5r' : 'ps-terrain5');
     return m;
   }
   function roadMat(hw, loop, kw, lapLen, dirt) {
@@ -657,7 +659,7 @@ ${DIRT_COL}` : `
     let gx0, gz0, gx1, gz1, surf, tm, yLo = 1e9, yHi = -1e9;
     if (REAL) {
       ({ x0: gx0, z0: gz0, x1: gx1, z1: gz1 } = RW.bounds);
-      tm = terrainMat(new THREE.Vector4(gx0, gz0, gx1, gz1), true); this.terrainMat = tm;
+      tm = terrainMat(new THREE.Vector4(gx0, gz0, gx1, gz1), true); tm.userData.box = new THREE.Vector4(gx0, gz0, gx1, gz1); this.terrainMat = tm;
       const FG = RW.fineGround(t, sc, tm); surf = FG.surf; yLo = FG.yLo; yHi = FG.yHi; this.fineInfo = FG.info;
       this.surf = surf; this.heightAt = (x, z) => surf(x, z).y;
     } else {
@@ -791,11 +793,11 @@ ${DIRT_COL}` : `
       // draws it that far off; beyond, the noise's forest floor as before
       const R0 = RW.rings[0], farColour = (x, y, z, ny, out) => {
         groundColJS(x, z, out);
-        const fc = RW.farCover(x, z), fo = fc >= 1 && fc <= 3 ? 1 : 0, f = x >= R0.x0 && x <= R0.x1 && z >= R0.z0 && z <= R0.z1 && R0.c ? 0 : smoothstep(0.22, 0.5, forestJS(x, z)) * 0.55, dr = smoothstep(230, 360, y + nA(x * 0.01, z * 0.01) * 40) * 0.55 * (1 - fo), st = smoothstep(0.5, 0.82, 1 - ny), rk = 0.5 + 0.5 * nA(x * 0.09, z * 0.09);
-        const au = smoothstep(0.35, 0.95, nA(x * 0.013 + 5, z * 0.013 - 2)) * 0.4;
+        const fc = RW.farCover(x, z), fo = fc >= 1 && fc <= 3 ? 1 : 0, f = x >= R0.x0 && x <= R0.x1 && z >= R0.z0 && z <= R0.z1 && R0.c ? 0 : smoothstep(0.22, 0.5, forestJS(x, z)) * 0.55, dr = smoothstep(230, 360, y + nA(x * 0.01, z * 0.01) * 40) * 0.55 * (1 - fo), st = smoothstep(0.5, 0.82, 1 - ny) * (1 - 0.8 * fo), rk = 0.5 + 0.5 * nA(x * 0.09, z * 0.09);
+        const au = smoothstep(0.3, 0.9, nA(x * 0.013 + 5, z * 0.013 - 2)) * 0.55;
         for (let k = 0; k < 3; k++) { let c = out[k] + (FF[k] - out[k]) * f; c += (DY[k] * 0.95 - c) * dr; c += (CN[k] + (CA[k] - CN[k]) * au - c) * fo * 0.85; out[k] = c + (RK[k] + (RL[k] - RK[k]) * rk - c) * st; }
       };
-      sc.add(RW.farMesh(tm, { mat: farMat, colour: farColour })); this.farClip = RW.farReach;
+      sc.add(RW.farMesh(terrainMat(tm.userData.box, 'ring'), { mat: farMat, colour: farColour })); this.farClip = RW.farReach;
       const wm = new THREE.MeshStandardMaterial({ color: P.water, roughness: 0.22, metalness: 0, envMap: this.env, envMapIntensity: 0.9 });
       for (const m of RW.waterMeshes(wm)) sc.add(m);
     }
@@ -1297,24 +1299,31 @@ ${DIRT_COL}` : `
         // near the road the exact distance past the barrier line (surf's is interpolated over the 2 m grid, which blurs the step
         // where a narrow verge widens)
         if (e < 15) { const j = t.nearest(x, z, -1), l = t.lateral(j, x, z); if (Math.abs(t.along(j, x, z)) <= 2.5 && Math.abs(l) - t.bar[l < 0 ? 0 : 1][j] < eMin) return null; }
-        if (Math.hypot(surf(x + 1.5, z).y - y, surf(x, z + 1.5).y - y) / 1.5 > 1.3) return null;
+        if (Math.hypot(surf(x + 1.5, z).y - y, surf(x, z + 1.5).y - y) / 1.5 > 1.8) return null;      // (the Kesselberg's forest stands on slopes up to 60 degrees)
         return { e, y };
       };
       const size = () => 0.78 + fr() * 0.5;
       // the tree line: every 4-7 m along each side where the ground behind the verge's end is forest, a trunk half a metre to a
-      // metre and a half past it (the crowns reach over the verge, as they do). Never so close that the lowest branches hang over
-      // the asphalt (they are cut back there, and a crown on the road would fill the camera): behind a rail or a narrow verge the
-      // trunk stands a crown's radius off the road's edge
-      const CROWN = 2.4;
+      // metre and a half past it (the crowns reach over the verge, as they do). A spruce's or fir's lowest tiers are never let hang
+      // over the asphalt (they would fill the camera): behind a rail or a narrow verge such a trunk stands a crown's radius off
+      // the road's edge. A beech or sycamore stays at the verge's end and may arch over the road, as on the real one, as long as
+      // nothing of its crown over the road hangs lower than 3 m above it (else it steps back like the conifers)
+      const CROWN = 2.4, BL_LOW = 0.3, BL_REACH = 0.45;
+      const archOk = (kind, i, o, y, s) => {
+        const H = SIZES[kind]; if (o - BL_REACH * H[H.length - 1] * s >= hw) return true;      // its crown does not reach the asphalt
+        return y - 0.2 + BL_LOW * H[0] * s - t.py[i] >= 3;
+      };
       for (let sd = 0; sd < 2; sd++) {
         const sg = sd ? 1 : -1;
         for (let i = 2; i < N - 2; i += Math.max(1, Math.round((4.2 + fr() * 3) / t.ds))) {
           const bar = t.bar[sd][i], ox = t.nx[i] * sg, oz = t.nz[i] * sg, c = RW.cover(t.px[i] + ox * (bar + 2.5), t.pz[i] + oz * (bar + 2.5));
           if (!FORESTC(c)) continue;
-          const kind = F.pick(region, c, fr), s = size(), off = Math.max(bar + 0.45 + fr() * 1.05, hw + 0.5 + CROWN * s), al = (fr() - 0.5) * 1.6, cy = Math.cos(t.yaw[i]), syw = Math.sin(t.yaw[i]);
+          const kind = F.pick(region, c, fr), s = size(), base = bar + 0.45 + fr() * 1.05, clamp = Math.max(base, hw + 0.5 + CROWN * s), al = (fr() - 0.5) * 1.6, cy = Math.cos(t.yaw[i]), syw = Math.sin(t.yaw[i]);
+          const broad = kind === 'beech' || kind === 'sycamore';
           // (the 4 m cover raster can call the trunk's spot paved, from the road's own strip: then a metre further out)
-          for (const o of [off, off + 1.2]) {
+          for (const o of broad ? [base, base + 1.2, clamp, clamp + 1.2] : [clamp, clamp + 1.2]) {
             const x = t.px[i] + ox * o + cy * al, z = t.pz[i] + oz * o + syw * al, g = spot(x, z, 0.35);
+            if (g && broad && !archOk(kind, i, o, g.y, s)) continue;
             if (g) { if (kind) put(kind, x, g.y, z, s, g.e); break; }
           }
         }
@@ -1365,13 +1374,13 @@ ${DIRT_COL}` : `
     // (a real road's leaf trees stand few and far between along kilometres of road: bigger cells, fewer draw calls)
     leafG.forEach((g, k) => { nL += instChunks(g, lm, leafs[k], REAL ? 260 : 130, true, 14, true, false, null, 'psLeaf'); });
     // the real road's own kinds (js/flora.js): the fir in the pine's material, the broadleaves and the reed in the leaf tree's;
-    // each with its far version from FLORA_FAR on (the reed's nearer): thousands of them stand along the road, where the pass has a
-    // few hundred leaf trees, so the full crowns are kept for the nearest. Cells of 220 m: fewer draw calls
-    let nFl = 0; const FLORA_FAR = TR ? 110 : UL ? 130 : 150;
+    // each with its far version from FLORA_FAR on (the fir's and the reed's nearer): thousands of them stand along the road, where
+    // the pass has a few hundred leaf trees. Cells of 220 m: fewer draw calls
+    let nFl = 0; const FLORA_FAR = TR ? 110 : UL ? 130 : 300, FIR_FAR = TR ? 110 : UL ? 130 : 150;
     if (REAL) for (const kind of AX.Flora.KINDS) FLORA.kinds[kind].forEach((V, k) => {
       if (!V.list.length) return;
       const q = V.g.userData.flora, fg = AX.Flora.geometry(kind, AX.RNG(7200 + k), q.h, { far: true, tone: q.tone }), reed = kind === 'reed';
-      nFl += instChunks(V.g, kind === 'fir' ? pm : lm, V.list, 220, !reed, reed ? 3 : 24, true, false, { geo: fg, d: reed ? 140 : FLORA_FAR }, 'fl' + kind[0].toUpperCase() + kind.slice(1));
+      nFl += instChunks(V.g, kind === 'fir' ? pm : lm, V.list, 220, !reed, reed ? 3 : 24, true, false, { geo: fg, d: reed ? 140 : kind === 'fir' ? FIR_FAR : FLORA_FAR }, 'fl' + kind[0].toUpperCase() + kind.slice(1));
     });
     /* ---- leaves of the golden trees near the road: falling, lying underneath, whirled up by passing bikes.
        Medium has fewer, Low none. Counts are fixed per level; the camera's distance plays no part */
@@ -1506,7 +1515,7 @@ ${DIRT_COL}` : `
        wooded; past them the ring's canopy colour (terrainMat) carries the forest on */
     const farN = {};
     if (REAL && RW.rings[0].c) {
-      const F = AX.Flora, fr = FLORA.fr, R = RW.rings[0], FAR_REACH = 450, SP = TR ? 30 : UL ? 24 : 18;
+      const F = AX.Flora, fr = FLORA.fr, R = RW.rings[0], FAR_REACH = 450, INNER = 200, SP = TR ? 30 : UL ? 24 : 16, SPO = TR ? 38 : UL ? 30 : 21;
       // metres from the road on the ring's nodes round it (every 4th sample is close enough at 20 m)
       let bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9; for (let i = 0; i < N; i++) { bx0 = Math.min(bx0, t.px[i]); bx1 = Math.max(bx1, t.px[i]); bz0 = Math.min(bz0, t.pz[i]); bz1 = Math.max(bz1, t.pz[i]); }
       const i0 = Math.max(0, Math.floor((bx0 - FAR_REACH - 40 - R.x0) / R.step)), i1 = Math.min(R.nx - 1, Math.ceil((bx1 + FAR_REACH + 40 - R.x0) / R.step));
@@ -1523,12 +1532,13 @@ ${DIRT_COL}` : `
       for (const k in FAR_SIZES) farK[k] = FAR_SIZES[k].map((h, q) => ({ g: F.geometry(k, AX.RNG(7300 + q), h, { far: true }), list: [] }));
       for (let x = R.x0 + i0 * R.step; x < R.x0 + i1 * R.step; x += SP) for (let z = R.z0 + j0 * R.step; z < R.z0 + j1 * R.step; z += SP) {
         const px = x + (fr() - 0.5) * SP * 0.8, pz = z + (fr() - 0.5) * SP * 0.8;
-        if (RW.inCorridor(px, pz) || dAt(px, pz) > FAR_REACH) continue;
+        // a denser band next to the corridor (where the near forest ends), sparser beyond INNER metres from the road
+        const dr = dAt(px, pz); if (RW.inCorridor(px, pz) || dr > FAR_REACH || (dr > INNER && fr() > (SP / SPO) ** 2)) continue;
         const c = RW.farCover(px, pz); if (!FORESTC(c)) continue;
         const y = RW.farGround(px, pz); if (isNaN(y)) continue;
-        const ys = RW.farGround(px + 6, pz), yz = RW.farGround(px, pz + 6); if (isNaN(ys) || isNaN(yz) || Math.hypot(ys - y, yz - y) / 6 > 1.1) continue;
+        const ys = RW.farGround(px + 6, pz), yz = RW.farGround(px, pz + 6); if (isNaN(ys) || isNaN(yz) || Math.hypot(ys - y, yz - y) / 6 > 1.6) continue;
         const kind = F.pick(FLORA.region, c, fr), V = farK[kind]; if (!V) continue;
-        V[Math.floor(fr() * V.length)].list.push([px, y - 0.6, pz, fr() * 6.283, 0.85 + fr() * 0.5]);
+        V[Math.floor(fr() * V.length)].list.push([px, y - 0.6, pz, fr() * 6.283, 1.1 + fr() * 0.6]);      // (larger than near: a few of them must close the canopy)
       }
       for (const k in farK) { farN[k] = 0; for (const V of farK[k]) farN[k] += instChunks(V.g, k === 'spruce' || k === 'fir' ? pm : lm, V.list, 480, false, 26, true, false, null, 'flFar' + k[0].toUpperCase() + k.slice(1)); nF += farN[k]; }
     }

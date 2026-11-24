@@ -8,8 +8,8 @@
      RW.inCorridor(x, z)     whether a corridor tile lies under the point
      RW.cover(x, z)          land cover class at 4 m (COVER below), 0 outside the corridor
      RW.farCover(x, z)       land cover class on the 20 m ring (its nodes, out to 3 km; the world file's far.rings[0].c), 0 past it
-     RW.farGround(x, z)      the 20 m ring's ground exactly as drawn (its triangles), NaN where that cell is not drawn as it is
-                             (under the corridor tiles or a lake): where the far trees may stand
+     RW.farGround(x, z)      the 20 m ring's ground exactly as drawn (its triangles, sunk under the corridor tiles as drawn), NaN
+                             under a lake: where the far trees may stand (only off the tiles: inCorridor first)
      RW.tiles, RW.bounds     the corridor tiles {x0, z0, x1, z1, min, h, c} and the box round all of them
      RW.fineGround(t, scene, mat)  the fine ground on the corridor tiles with the road bed on top, and the verge drape: meshes
                              into the scene, and surf(x, z) -> {y, e, w} as passstyle.js uses it. Every ground mesh of a real
@@ -102,7 +102,7 @@
       const R = rings[0], fx = (x - R.x0) / R.step, fz = (z - R.z0) / R.step, i = Math.floor(fx), j = Math.floor(fz);
       if (i < 0 || j < 0 || i >= R.nx - 1 || j >= R.nz - 1) return NaN;
       const a = j * R.nx + i, b = a + 1, c = a + R.nx, d = c + 1;
-      if (R.under[a] || R.under[b] || R.under[c] || R.under[d] || R.wet[a] || R.wet[b] || R.wet[c] || R.wet[d]) return NaN;
+      if (R.wet[a] || R.wet[b] || R.wet[c] || R.wet[d]) return NaN;
       const u = fx - i, v = fz - j, h = R.drawn;
       return u + v <= 1 ? h[a] + (h[b] - h[a]) * u + (h[c] - h[a]) * v : h[d] + (h[c] - h[d]) * (1 - u) + (h[b] - h[d]) * (1 - v);
     };
