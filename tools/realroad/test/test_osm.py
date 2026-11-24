@@ -2,7 +2,9 @@ import json
 import math
 import os
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -42,6 +44,46 @@ class ChainTest(unittest.TestCase):
         self.assertEqual(bridges, [[2, 4]])
         self.assertEqual(pts[2], NODES[3])
         self.assertEqual(pts[4], NODES[5])
+
+
+class FakeResp:
+    def __init__(self, status, body):
+        self.status_code, self._body = status, body
+
+    def json(self):
+        return self._body
+
+
+class OverpassCacheTest(unittest.TestCase):
+    def run_overpass(self, replies, retries=2):
+        d = tempfile.mkdtemp()
+        path = os.path.join(d, "q.json")
+        with mock.patch.object(osm.requests, "post", side_effect=replies) as post, mock.patch.object(osm.time, "sleep"):
+            try:
+                out = osm.overpass("q", path, retries=retries)
+            except osm.OverpassError:
+                out = None
+        return out, os.path.exists(path), post.call_count
+
+    def test_runtime_error_remark_is_not_cached(self):
+        partial = FakeResp(200, {"elements": [{"id": 1}], "remark": "runtime error: Query timed out in \"query\" at line 3"})
+        out, cached, calls = self.run_overpass([partial] * 3)
+        self.assertIsNone(out)
+        self.assertFalse(cached)
+        self.assertEqual(calls, 3)
+
+    def test_retries_then_caches_good_answer(self):
+        partial = FakeResp(200, {"elements": [], "remark": "runtime error: out of memory"})
+        good = FakeResp(200, {"elements": [{"id": 2}]})
+        out, cached, calls = self.run_overpass([osm.requests.ConnectionError("down"), partial, good])
+        self.assertEqual(out, {"elements": [{"id": 2}]})
+        self.assertTrue(cached)
+        self.assertEqual(calls, 3)
+
+    def test_client_error_is_not_retried(self):
+        out, cached, calls = self.run_overpass([FakeResp(400, {})])
+        self.assertIsNone(out)
+        self.assertEqual(calls, 1)
 
 
 if __name__ == "__main__":

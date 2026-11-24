@@ -1,0 +1,172 @@
+"""The `world` step of bake.py: corridor tiles, far rings, cover and features -> tracks/<id>.world.js (+ npz/json for later steps)."""
+import json
+import math
+import os
+import time
+
+import numpy as np
+from shapely.geometry import LineString
+
+import cover
+import dem
+import features
+import geo
+import glo30
+import osm
+import world
+import writejs
+
+SIZES_NOTE = 6_000_000  # the world file must stay below this many bytes
+
+
+def _log(t0, msg):
+    print("[%5.0fs] %s" % (time.time() - t0, msg), flush=True)
+
+
+def _dgm_keys(origin, line, dist):
+    """1 km DGM1 tiles (e_km, n_km) whose square lies within dist of the line."""
+    from shapely.geometry import box
+    xz = np.array(line.coords)
+    E, N = origin[0] + xz[:, 0], origin[1] - xz[:, 1]
+    keys = []
+    for e in range(int((E.min() - dist) // 1000), int((E.max() + dist) // 1000) + 1):
+        for n in range(int((N.min() - dist) // 1000), int((N.max() + dist) // 1000) + 1):
+            b = box(e * 1000 - origin[0], -((n + 1) * 1000 - origin[1]), (e + 1) * 1000 - origin[0], -(n * 1000 - origin[1]))
+            if b.distance(line) <= dist:
+                keys.append((e, n))
+    return keys
+
+
+def run(cfg, cd, out_dir):
+    t0 = time.time()
+    with open(os.path.join(cd, "profile.json")) as f:
+        prof = json.load(f)
+    origin = geo.UTM.transform(*cfg["start"])
+    if max(abs(origin[0] - prof["origin_utm"][0]), abs(origin[1] - prof["origin_utm"][1])) > 0.01:
+        raise SystemExit("profile.json was baked for another origin: re-run --step heights")
+    alt0 = prof["y"][0]
+    xz = np.array([prof["x"], prof["z"]]).T
+    line = LineString(xz)
+    corridor = cfg["corridor_m"]
+    far_km = cfg["far_km"]
+    rings = [(st, reach if reach else far_km * 1000) for st, reach in world.RINGS]
+
+    # ---- elevation sources
+    d = dem.Dgm1Bayern(cd)
+    keys = _dgm_keys(origin, line, rings[0][1])
+    for k in keys:
+        d.tiles_for((k[0] * 1000, k[1] * 1000, k[0] * 1000, k[1] * 1000))
+    _log(t0, "DGM1: %d tiles loaded (all tiles within %d m of the road)" % (len(keys), rings[0][1]))
+    g = glo30.Glo30(cd)
+    terrain = world.Terrain(d, g, origin, alt0)
+    # GLO-30 is a surface model: measure how far it sits above the ground where DGM1 has both, and lower it by that
+    gx, gz = np.meshgrid(np.arange(xz[:, 0].min() - 2500, xz[:, 0].max() + 2500, 100.0),
+                         np.arange(xz[:, 1].min() - 2500, xz[:, 1].max() + 2500, 100.0))
+    bias, spread = terrain.calibrate(gx.ravel(), gz.ravel())
+    _log(t0, "GLO-30 minus DGM1 over the DGM1 area: median %.1f m, 10-90%% %.1f .. %.1f m" % (bias, *spread))
+
+    # ---- corridor tiles
+    origins = world.tiles_for_line(xz, corridor)
+    n = world.TILE // world.H_STEP + 1
+    nc = world.TILE // world.C_STEP + 1
+    heights = []
+    for x0, z0 in origins:
+        heights.append(world.grid(terrain, x0, z0, n, n, world.H_STEP, True))
+    _log(t0, "%d corridor tiles; %d cells filled from GLO-30 where DGM1 had no data" % (len(origins), terrain.fallback_cells))
+
+    # ---- far rings
+    far = []
+    for st, reach in rings:
+        x0, z0, nx, nz = world.ring_bounds(xz, reach, st)
+        # ring cells only come from DGM1 for the finest ring (the only one whose reach the loaded tiles cover)
+        h = world.grid(terrain, x0, z0, nx, nz, st, use_dgm=(st <= 60 and reach <= rings[0][1]))
+        far.append({"step": st, "x0": x0, "z0": z0, "nx": nx, "nz": nz, "h": h})
+        _log(t0, "ring %d m to %d km: %d x %d" % (st, reach // 1000, nx, nz))
+
+    # ---- OSM: corridor query and the wider water query
+    xs, zs = xz[:, 0], xz[:, 1]
+    def bbox_ll(pad):
+        lo = geo.to_lonlat(xs.min() - pad, zs.max() + pad, origin)
+        hi = geo.to_lonlat(xs.max() + pad, zs.min() - pad, origin)
+        return (lo[1], lo[0], hi[1], hi[0])
+    tx = [o[0] for o in origins]
+    tz = [o[1] for o in origins]
+    cor_bbox = bbox_ll(corridor + world.TILE)
+    water_reach = rings[0][1]
+    osm_cor = osm.overpass(features.corridor_query(cor_bbox), os.path.join(cd, "osm_corridor.json"))
+    osm_water = osm.overpass(features.water_query(bbox_ll(water_reach)), os.path.join(cd, "osm_water.json"))
+    items = features.parse(osm_cor, origin)
+    water_items = features.parse(osm_water, origin)
+    _log(t0, "OSM: %d elements in the corridor, %d water elements" % (len(osm_cor["elements"]), len(osm_water["elements"])))
+
+    # ---- cover raster on the 4 m grid of all tiles, then sliced per tile
+    gx0, gz0 = min(tx), min(tz)
+    gnx = int((max(tx) + world.TILE - gx0) // world.C_STEP) + 1
+    gnz = int((max(tz) + world.TILE - gz0) // world.C_STEP) + 1
+    citems = features.cover_items(items) + features.cover_items(water_items)
+    raster = cover.rasterize(citems, gx0, gz0, gnx, gnz, world.C_STEP)
+    covers = []
+    for x0, z0 in origins:
+        c0, r0 = (x0 - gx0) // world.C_STEP, (z0 - gz0) // world.C_STEP
+        covers.append(raster[r0:r0 + nc, c0:c0 + nc])
+    hist = np.bincount(np.concatenate([c.ravel() for c in covers]), minlength=len(cover.CLASSES))
+
+    # ---- features
+    def level_at(p):
+        # lake surface: median over points inside the polygon; DGM1 over a lake can be the bed, so prefer GLO-30 (water
+        # is flat in it) for big lakes and DGM1 ground height at the shore for small ponds
+        minx, minz, maxx, maxz = p.bounds
+        step = max(10.0, math.sqrt(p.area / 300))
+        X, Z = np.meshgrid(np.arange(minx, maxx, step), np.arange(minz, maxz, step))
+        import shapely
+        m = shapely.contains_xy(p, X, Z)
+        if m.sum() < 3:
+            return float(np.nanmin(terrain.height(*np.array(p.exterior.coords).T)))
+        h = terrain._glo(X[m], Z[m]) + terrain.bias - alt0
+        return float(np.nanmedian(h)) if p.area > 1e5 else float(np.nanmedian(terrain.height(X[m], Z[m])))
+    wat = features.water(water_items, line, water_reach, level_at)
+    park = features.parking(items, line, corridor)
+    bld = features.buildings(items, line, corridor)
+    _log(t0, "features: %d water, %d parking, %d buildings" % (len(wat), len(park), len(bld)))
+
+    # ---- write
+    tiles = []
+    for (x0, z0), h, c in zip(origins, heights, covers):
+        mn, q = world.encode_tile(h)
+        tiles.append({"x0": x0, "z0": z0, "min": mn, "h": writejs.b64(q), "c": writejs.b64(c)})
+    rings_js = []
+    for r in far:
+        mn, q = world.encode_ring(r["h"])
+        r["q"], r["min"] = q, mn
+        rings_js.append({"step": r["step"], "x0": r["x0"], "z0": r["z0"], "nx": r["nx"], "nz": r["nz"], "min": mn, "h": writejs.b64(q)})
+    feat = {"water": wat, "parking": park, "buildings": bld, "landmarks": []}
+    obj = {"v": 1, "alt0": round(alt0, 3), "origin": [round(origin[0], 3), round(origin[1], 3)],
+           "tiles": {"size": world.TILE, "step": world.H_STEP, "list": tiles}, "far": {"rings": rings_js}, **feat}
+    os.makedirs(out_dir, exist_ok=True)
+    path = os.path.join(out_dir, cfg["id"] + ".world.js")
+    header = ("generated by tools/realroad/bake.py %s; OSM data (c) OpenStreetMap contributors, ODbL; %s; %s; see tracks/LICENSE-DATA.md"
+              % (cfg["id"], dem.LICENCE, glo30.LICENCE))
+    writejs.write(path, "AX.TRACK_WORLD.%s" % cfg["id"], obj, header)
+    size = os.path.getsize(path)
+
+    # ---- python copy for the next step
+    npz = {"alt0": alt0, "origin": np.array(origin), "tile_x0": np.array(tx), "tile_z0": np.array(tz),
+           "tile_h": np.array([world.decode_tile(t["min"], np.frombuffer(__import__("base64").b64decode(t["h"]), "<u2").reshape(n, n)) for t in tiles], "float32"),
+           "tile_c": np.array(covers, "uint8")}
+    for i, r in enumerate(far):
+        npz.update({"far%d_step" % i: r["step"], "far%d_x0" % i: r["x0"], "far%d_z0" % i: r["z0"],
+                    "far%d_h" % i: world.decode_tile(r["min"], r["q"], 0.1).astype("float32")})
+    np.savez_compressed(os.path.join(cd, "world.npz"), **npz)
+    with open(os.path.join(cd, "features.json"), "w") as f:
+        json.dump(feat, f)
+
+    parts = {"tiles h": sum(len(t["h"]) for t in tiles), "tiles cover": sum(len(t["c"]) for t in tiles),
+             "far rings": sum(len(r["h"]) for r in rings_js), "water+parking+buildings": len(json.dumps(feat))}
+    print("%s: %d bytes (%.2f MB)" % (path, size, size / 1e6))
+    for k, v in parts.items():
+        print("  %-26s %9d bytes" % (k, v))
+    print("cover histogram (4 m cells over all tiles):")
+    for i, name in enumerate(cover.CLASSES):
+        print("  %2d %-17s %8d  %5.1f%%" % (i, name, hist[i], 100.0 * hist[i] / hist.sum()))
+    if size > SIZES_NOTE:
+        raise SystemExit("world file is %.1f MB: over the %.0f MB budget, report sizes per part" % (size / 1e6, SIZES_NOTE / 1e6))

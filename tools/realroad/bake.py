@@ -3,7 +3,7 @@
 
   python bake.py kesselberg --step line
 
-Steps run in order (line -> heights -> world); `all` runs every step that exists. Later steps read what earlier ones wrote
+Steps run in order (line -> map -> heights -> world); `all` runs every step that exists. Later steps read what earlier ones wrote
 into the cache, so a step can be re-run alone after fixing its inputs.
 """
 import argparse
@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import osm  # noqa: E402
 
-STEPS = ["line", "map", "heights"]  # world: a later task
+STEPS = ["line", "map", "heights", "world"]
 MAX_GAP_M = 100.0  # OSM puts few nodes on straights, so 30-70 m is normal; far more means a way is missing
 
 
@@ -150,6 +150,11 @@ def step_heights(cfg):
         print("  %-22s %.4f" % (k, v))
 
 
+def step_world(cfg):
+    import world_step
+    world_step.run(cfg, cache_dir(cfg["id"]), os.path.join(HERE, "..", "..", "tracks"))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("id")
@@ -157,7 +162,7 @@ def main():
     a = ap.parse_args()
     cfg = load_config(a.id)
     for s in (STEPS if a.step == "all" else [a.step]):
-        {"line": step_line, "map": step_map, "heights": step_heights}[s](cfg)
+        {"line": step_line, "map": step_map, "heights": step_heights, "world": step_world}[s](cfg)
 
 
 if __name__ == "__main__":

@@ -12,27 +12,50 @@ OVERPASS = "https://overpass-api.de/api/interpreter"
 UA = {"User-Agent": "apex-realroad-bake/1.0"}
 
 
+class OverpassError(RuntimeError):
+    pass
+
+
+def overpass(query, path, retries=3, pause=5.0):
+    """Run an Overpass query and cache the JSON at `path`. Never caches a partial answer: Overpass replies HTTP 200 with
+    a `remark` such as "runtime error: Query timed out" and whatever it had collected so far. Transient failures
+    (network errors, 429/5xx, runtime-error remarks) are retried with a growing pause; anything else raises."""
+    if os.path.exists(path):
+        with open(path) as f:
+            return json.load(f)
+    last = None
+    for attempt in range(retries + 1):
+        if attempt:
+            time.sleep(pause * attempt)
+        try:
+            r = requests.post(OVERPASS, data={"data": query}, headers=UA, timeout=300)
+        except requests.RequestException as e:
+            last = "request error: %s" % e
+            continue
+        if r.status_code == 200:
+            data = r.json()
+            remark = data.get("remark", "")
+            if "runtime error" in remark:
+                last = remark
+                continue
+            tmp = path + ".part"
+            with open(tmp, "w") as f:
+                json.dump(data, f)
+            os.replace(tmp, path)
+            return data
+        last = "HTTP %s" % r.status_code
+        if r.status_code not in (429, 500, 502, 503, 504):
+            break
+    raise OverpassError("Overpass failed: %s" % last)
+
+
 def fetch(bbox, cache_dir, ref="B 11"):
     """Overpass JSON for all highways whose ref matches, inside bbox = (south, west, north, east). Cached by bbox hash."""
     os.makedirs(cache_dir, exist_ok=True)
     key = hashlib.sha1(json.dumps([list(bbox), ref]).encode()).hexdigest()[:16]
-    path = os.path.join(cache_dir, "osm_%s.json" % key)
-    if os.path.exists(path):
-        with open(path) as f:
-            return json.load(f)
     s, w, n, e = bbox
     q = '[out:json][timeout:60];way["highway"]["ref"~"%s"](%f,%f,%f,%f);(._;>;);out body;' % (ref, s, w, n, e)
-    last = None
-    for attempt in range(4):
-        r = requests.post(OVERPASS, data={"data": q}, headers=UA, timeout=120)
-        if r.status_code == 200:
-            data = r.json()
-            with open(path, "w") as f:
-                json.dump(data, f)
-            return data
-        last = r.status_code
-        time.sleep(5 * (attempt + 1))  # Overpass answers 429/504 when busy
-    raise RuntimeError("Overpass failed (HTTP %s)" % last)
+    return overpass(q, os.path.join(cache_dir, "osm_%s.json" % key))
 
 
 def _planar(lon, lat, lat0):
