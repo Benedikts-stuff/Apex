@@ -10,3 +10,4 @@ __pycache__/
 # real-road bake tool: downloaded data and its virtualenv
 tools/realroad/cache/
 tools/realroad/.venv/
+tools/realroad/.mapillary_token
