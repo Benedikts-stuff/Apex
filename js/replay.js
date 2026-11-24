@@ -106,6 +106,7 @@
     let h1 = 0x811c9dc5, h2 = 0x9e3779b9;
     const mix = (v) => { const q = Math.round(v * 100) | 0; h1 = Math.imul(h1 ^ q, 0x01000193) >>> 0; h2 = Math.imul(h2 ^ (q + 0x7f4a7c15), 0x85ebca6b) >>> 0; };
     mix(t.n); for (let i = 0; i < t.n; i += 2) { mix(t.px[i]); mix(t.pz[i]); if (t.py) mix(t.py[i]); }
+    if (t.def && t.def.real) for (let i = 0; i < t.n; i += 2) { mix(t.bar[0][i]); mix(t.bar[1][i]); mix(t.barType[0][i]); mix(t.barType[1][i]); }   // a real road's barriers are baked data, so they count
     mix(t.hw); if (t.finishS != null) mix(t.finishS);
     return ('00000000' + h1.toString(16)).slice(-8) + ('00000000' + h2.toString(16)).slice(-8);
   };
