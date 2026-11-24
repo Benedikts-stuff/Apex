@@ -87,9 +87,25 @@ for (let q = 0; q < 50; q++) {
   const i = Math.round((t.n - 1) * q / 49);
   for (const sg of [-1, 1]) assert.ok(Math.abs(t.groundAt(i, sg * (t.hw + 0.01)) - t.heightAt(i, 0)) < 0.02, 'step at ' + i);
 }
-{ const i = 1200, rr = i * t.ds * k / S.ds, r0 = Math.floor(rr), fr = rr - r0, d = t.hw + 2, cc = (d + S.w) / S.step, c0 = Math.floor(cc), fc = cc - c0;
-  const v = (cell(r0, c0) * (1 - fc) + cell(r0, c0 + 1) * fc) * (1 - fr) + (cell(r0 + 1, c0) * (1 - fc) + cell(r0 + 1, c0 + 1) * fc) * fr;
-  assert.ok(Math.abs(t.groundAt(i, d) - (t.py[i] + v)) < 0.02); }
+const stripAt = (i, d) => { const rr = i * t.ds * k / S.ds, r0 = Math.floor(rr), fr = rr - r0, cc = (d + S.w) / S.step, c0 = Math.floor(cc), fc = cc - c0;
+  return (cell(r0, c0) * (1 - fc) + cell(r0, c0 + 1) * fc) * (1 - fr) + (cell(r0 + 1, c0) * (1 - fc) + cell(r0 + 1, c0 + 1) * fc) * fr; };
+{ const i = 1200, d = -(t.hw + 2); assert.strictEqual(t.barType[0][i], 6); assert.ok(Math.abs(t.groundAt(i, d) - (t.py[i] + stripAt(i, d))) < 0.02); }
+
+// (Task 11b) a flat shoulder in front of a rail (type 0) or bales (1): the road's height out to the barrier and its depth, the
+// strip's own ground 1.5 m behind that, no jump anywhere across; the barrier line (bar) itself is untouched
+{
+  let rails = 0, bales = 0;
+  for (let i = 5; i < t.n - 5; i++) for (const sd of [0, 1]) {
+    const T = t.barType[sd][i], sg = sd ? 1 : -1; if (T > 1) continue;
+    let run = true; for (let o = -4; o <= 4; o++) run = run && t.barType[sd][i + o] === T; if (!run) continue;
+    const B = t.bar[sd][i] + (T === 1 ? 0.6 : 0.2);
+    for (let d = t.hw; d <= B; d += 0.1) assert.ok(Math.abs(t.groundAt(i, sg * d) - t.py[i]) < 1e-4, 'shoulder not flat at ' + i + ' ' + sd + ' ' + d.toFixed(1));
+    for (const d of [B + 1.5, B + 3, t.hw + 9]) assert.ok(Math.abs(t.groundAt(i, sg * d) - (t.py[i] + stripAt(i, sg * d))) < 0.02, 'strip behind the barrier ' + i);
+    let prev = t.groundAt(i, sg * t.hw); for (let d = t.hw; d <= t.hw + 6; d += 0.002) { const g = t.groundAt(i, sg * d); assert.ok(Math.abs(g - prev) < 0.06, 'jump at ' + i + ' ' + d.toFixed(2)); prev = g; }
+    if (T === 0) rails++; else bales++;
+  }
+  assert.ok(rails > 500 && bales > 10, 'flat shoulders checked ' + rails + ' / ' + bales);
+}
 
 // (e) the print sees an edge change
 const p0 = AX.trackPrint(t);

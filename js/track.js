@@ -443,8 +443,30 @@
           if (!e) { this.bar[s][i] = w + 1.05; this.vergeSurf[s][i] = SURF.GRASS; continue; }
           this.barType[s][i] = e[3]; this.bar[s][i] = e[4]; this.vergeSurf[s][i] = e[6];
           this.verge[s][i] = e[3] === 6 ? e[4] : 0;
-          const c = this.groundAt(i, (s ? 1 : -1) * e[4]) - this.py[i]; this.cut[s][i] = c;
-          if (e[3] === 2) this.wallH[s][i] = clamp(0.7 + c * 0.9, 0.9, 3.4);
+        }
+      }
+      this._flatShoulder();
+      for (let s = 0; s < 2; s++) for (let i = 0, has = E.some((e) => e[2] === s); i < N && has; i++) {
+        const c = this.groundAt(i, (s ? 1 : -1) * this.bar[s][i]) - this.py[i]; this.cut[s][i] = c;
+        if (this.barType[s][i] === 2) this.wallH[s][i] = clamp(0.7 + c * 0.9, 0.9, 3.4);
+      }
+    }
+    /* in front of a guard rail (type 0) or a row of bales (1) the ground stays at the road's height out to the barrier and a little
+       past it (its posts, the bales' depth): a flat shoulder; only behind it does the strip's ground take over, eased in over 1.5 m
+       as at the asphalt's edge. The strip there is often a slope or a wall falling metres away right at the road (the road was
+       built out over it), which the rail must not follow down. flatW[s][i] is how much of that holds at a sample (1 on the run,
+       easing to 0 over RAMP samples either side of it, so the ground does not jump where a run starts), flatB[s][i] where the
+       flat part ends (the nearest run sample's barrier plus its depth) */
+    _flatShoulder() {
+      const N = this.n, RAMP = 4;
+      this.flatW = [new Float32Array(N), new Float32Array(N)]; this.flatB = [new Float32Array(N), new Float32Array(N)];
+      for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) {
+        const T = this.barType[s][i]; if (T !== 0 && T !== 1) continue;
+        const B = this.bar[s][i] + (T === 1 ? 0.6 : 0.2);
+        for (let o = -RAMP; o <= RAMP; o++) {
+          const j = i + o; if (j < 0 || j >= N) continue;
+          const w = 1 - Math.abs(o) / (RAMP + 1);
+          if (w > this.flatW[s][j]) { this.flatW[s][j] = w; this.flatB[s][j] = B; }
         }
       }
     }
@@ -456,7 +478,10 @@
       const cc = clamp((d + S.w) / S.step, 0, S.cols - 1), c0 = Math.floor(cc), c1 = Math.min(c0 + 1, S.cols - 1), fc = cc - c0, v = S.v;
       const a = v[r0 * S.cols + c0] * (1 - fc) + v[r0 * S.cols + c1] * fc, b = v[r1 * S.cols + c0] * (1 - fc) + v[r1 * S.cols + c1] * fc;
       // a shoulder over the first 1.5 m past the asphalt: the strip steps up to a metre there, a bike riding off must not be kicked
-      return y + (a * (1 - fr) + b * fr) / 100 * smoothstep(this.hw, this.hw + 1.5, Math.abs(d));
+      const A = Math.abs(d), F = this.flatW ? this.flatW[d < 0 ? 0 : 1][i] : 0;
+      let k = smoothstep(this.hw, this.hw + 1.5, A);
+      if (F > 0) { const B = this.flatB[d < 0 ? 0 : 1][i]; k += (smoothstep(B, B + 1.5, A) - k) * F; }      // (a rail or bales: flat to them, _flatShoulder)
+      return y + (a * (1 - fr) + b * fr) / 100 * k;
     }
     /* terrain under a world point on a real road: the strip's ground near the road, the strip's edge value beyond it (the browser world's corridor grid replaces this) */
     _terrainReal(x, z) {

@@ -26,18 +26,24 @@ let seed = 7; const r = () => { seed = (seed * 1664525 + 1013904223) >>> 0; retu
   assert.ok(RW.natAt(-364, 5154) <= 180 - 1.4, 'Walchensee bed under its water');
   assert.strictEqual(RW.cover(-20000, 0), 0); assert.ok(RW.COVER[RW.cover(t.px[2000], t.pz[2000])] !== undefined);
 }
-// the fine ground: surf() next to the road is the physics' ground; the grid lies under the drape everywhere within it
+// the fine ground: surf() (the drape as drawn) is the physics' ground on the rideable verge within 5 cm; the grid's drawn
+// triangles lie under the drape everywhere
+// within it (2 cm under it, not above it in its last exact metre; triangles wholly under the drape are not drawn at all)
 {
   const FG = RW.fineGround(t, null, null);
-  const gridY = (x, z) => { const T = RW.tileAt(x, z), N = RW.NN, fx = (x - T.x0) / 2, fz = (z - T.z0) / 2, ix = Math.min(N - 2, Math.floor(fx)), iz = Math.min(N - 2, Math.floor(fz)), u = fx - ix, v = fz - iz, a = iz * N + ix, bb = a + N, c = bb + 1, d = a + 1, G = T.GH; return u + v <= 1 ? G[a] + (G[d] - G[a]) * u + (G[bb] - G[a]) * v : G[c] + (G[bb] - G[c]) * (1 - u) + (G[d] - G[c]) * (1 - v); };
+  const gridY = (x, z) => { const T = RW.tileAt(x, z), N = RW.NN, fx = (x - T.x0) / 2, fz = (z - T.z0) / 2, ix = Math.min(N - 2, Math.floor(fx)), iz = Math.min(N - 2, Math.floor(fz)), u = fx - ix, v = fz - iz, a = iz * N + ix, bb = a + N, c = bb + 1, d = a + 1, G = T.GH, C = T.CV;
+    if (u + v <= 1 ? C[a] && C[bb] && C[d] : C[bb] && C[c] && C[d]) return -Infinity;      // (not drawn)
+    return u + v <= 1 ? G[a] + (G[d] - G[a]) * u + (G[bb] - G[a]) * v : G[c] + (G[bb] - G[c]) * (1 - u) + (G[d] - G[c]) * (1 - v); };
   let worst = 0, poke = 0, n = 0;
   for (let k = 0; k < 20000; k++) {
-    const i = t.startIdx + Math.floor(r() * (t.finishIdx - t.startIdx)), s = r() < 0.5 ? 0 : 1, sg = s ? 1 : -1, d = r() * (FG.E[s][i] - 0.5), x = t.px[i] + t.nx[i] * sg * d, z = t.pz[i] + t.nz[i] * sg * d;
+    // (the drape is the physics' ground out to half a metre short of the nearer of its two rows' reaches: on the rideable verge,
+    // it ends at the barrier and the reach is a metre past it)
+    const i = t.startIdx + Math.floor(r() * (t.finishIdx - t.startIdx)), s = r() < 0.5 ? 0 : 1, sg = s ? 1 : -1, Ei = Math.min(FG.E[s][i], FG.E[s][i + 1]), d = r() * (Ei - 0.5), x = t.px[i] + t.nx[i] * sg * d, z = t.pz[i] + t.nz[i] * sg * d;
     if (Math.abs(t.nearest(x, z, -1) - i) > 6) continue; n++;
-    const want = t.roadY(x, z, i); worst = Math.max(worst, Math.abs(FG.surf(x, z).y - want));
-    if (d > t.hw && gridY(x, z) > want - 0.02) poke++;
+    const want = t.roadY(x, z, i); if (d <= Math.min(t.bar[s][i], 16)) worst = Math.max(worst, Math.abs(FG.surf(x, z).y - want));
+    if (d > t.hw && gridY(x, z) > want - (d > Ei - 1 ? 0 : 0.02)) poke++;      // (it keeps 5 mm more: its test points lie 25 cm apart)
   }
-  assert.ok(n > 15000); assert.ok(worst < 0.005, 'surf next to the road off by ' + worst);
+  assert.ok(n > 15000); assert.ok(worst < 0.05, 'surf on the rideable verge off by ' + worst);
   assert.strictEqual(poke, 0, 'grid above the drape at ' + poke + ' points');
 }
 // lakes: their nodes are marked wet in the rings (cells with four wet corners are left out of the mesh), the 20 m ring is drawn

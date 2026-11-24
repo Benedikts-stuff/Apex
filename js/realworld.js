@@ -12,12 +12,16 @@
                              under a lake: where the far trees may stand (only off the tiles: inCorridor first)
      RW.tiles, RW.bounds     the corridor tiles {x0, z0, x1, z1, min, h, c} and the box round all of them
      RW.fineGround(t, scene, mat)  the fine ground on the corridor tiles with the road bed on top, and the verge drape: meshes
-                             into the scene, and surf(x, z) -> {y, e, w} as passstyle.js uses it. Every ground mesh of a real
-                             road carries aFor (0..1, forest by the land cover) for the terrain shader's forest tint
+                             into the scene, surf(x, z) -> {y, e, w, v} as passstyle.js uses it (v: room for grass on the
+                             verge), and lod (the drape's near / far chunk pairs). Every ground mesh of a real road carries aFor
+                             (0..1, forest by the land cover) for the terrain shader's forest tint. After it: RW.E (the drape's
+                             reach per side and sample), RW.drapeAt(x, z, hint) and RW.drawnAt(x, z, hint) (the drape / the
+                             topmost ground exactly as drawn)
      RW.farMesh(mat, coarse) the far terrain (a group of culled chunks, named rwFar): the 20 m ring in the terrain material, the
                              coarser rings in `coarse` = { mat, colour(x, y, z, ny, out) } (a cheap material, per-vertex colour)
      RW.waterMeshes(mat)     the lakes, one still surface for all of them (named rwWater)
-     RW.parkingMeshes(t, surf, {asphalt, gravel})  the parking bays on the drawn ground, one mesh per surface (named rwParking)
+     RW.parkingMeshes(t, surf, {asphalt, gravel})  the parking bays on the drawn ground, one mesh per surface (named rwParking),
+                             and their kerbs (rwKerb)
      RW.houses(surf)         the buildings as alpine houses in one mesh (rwHouses, userData.count) and their footprint boxes
                              { ox, oz, ux, uz, hu, hv } (centre, ridge direction, half sizes with the eaves), where nothing grows
      AX.RealWorld.release()  forget the decoded world (js/world.js calls it when a world is disposed) */
@@ -123,10 +127,10 @@
      Each corridor tile keeps its own 65 x 65 heights (edges shared with the neighbour, the same numbers on both sides), so the
      ground only exists where the data has it - a long road does not pay for its whole bounding box. On top of the baked ground
      the road bed: under the asphalt a little below the road, beside it the ground the bikes ride (track.roadY, which on a real
-     road rides groundAt: the baked strip), then back into the tile's own ground over 10 m.
+     road rides groundAt: the baked strip), then back into the tile's own ground over 8 m.
      The 2 m grid cannot follow the shoulder (the strip eases in over 1.5 m) or the strip's 1 m steps closely enough for a bike
-     riding the verge, so the verge gets its own finer mesh (the drape, below) laid exactly on the physics' ground, and the
-     grid lies a little under it there. */
+     riding the verge, so the verge gets its own finer mesh (the drape, below) laid on the physics' ground; the grid lies under
+     it where it would poke through, and the drape's outer edge lies on the grid (Task 11b: no floating verge, no gaps). */
   // the forest share at a tile's 2 m node (k, j): its 4 m cover nodes (one, two or four of them) that are forest
   const FOREST = (c) => c >= 1 && c <= 3;
   function forestAt(T, k, j) {
@@ -136,10 +140,15 @@
   function fineGround(RW, t, sc, mat) {
     const THREE = root.THREE, { NN, step, tiles } = RW, N = t.n, hw = t.hw, T0 = performance.now();
     const W = t.strip ? t.strip.w : 16, R = 22, RB = 34;      // R: as far as the road shapes what grows (GE, as on the pass); RB: as far as it shapes the ground
-    const E = drapeReach(t, W);
+    const E = RW.E = drapeReach(t, W);      // (RW.E: for the checks)
+    // how far each row of the drape is the physics' own ground: out to its first column at or past half a metre short of its reach
+    // (XN: its next column, the first on the grid)
+    const COLS = drapeCols(hw, W), XR = [new Float32Array(N), new Float32Array(N)], XN = [new Float32Array(N), new Float32Array(N)];
+    const XC = [new Int16Array(N), new Int16Array(N)];      // (XN's column)
+    for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) { let c = 0; while (c < COLS.length - 2 && COLS[c] < E[s][i] - 0.5 - 1e-6) c++; XR[s][i] = COLS[c]; XN[s][i] = COLS[c + 1]; XC[s][i] = c + 1; }
     // per tile: ground height GH, metres past the barrier GE (99 far from the road), the terrain shader's distance from the
     // road RD, and the nearest road sample NI (-1 far from the road) for surf()'s exact answer next to the road
-    let yLo = 1e9, yHi = -1e9, near = 0;
+    let yLo = 1e9, yHi = -1e9, near = 0; const lod = [];
     for (const T of tiles) {
       const n2 = NN * NN, CV = T.CV = new Uint8Array(n2), GH = T.GH = T.h.slice(), GE = T.GE = new Float32Array(n2).fill(99), RD = T.RD = new Float32Array(n2).fill(99), NI = T.NI = new Int32Array(n2).fill(-1);
       const cand = []; for (let i = 0; i < N; i++) if (t.px[i] > T.x0 - RB && t.px[i] < T.x1 + RB && t.pz[i] > T.z0 - RB && t.pz[i] < T.z1 + RB) cand.push(i);
@@ -152,23 +161,62 @@
           if (bd > (RB + 3) * (RB + 3)) continue;
           let i = cand[b]; for (let q = Math.max(0, b - 6); q <= Math.min(cand.length - 1, b + 6); q++) { const c = cand[q], dx = t.px[c] - x, dz = t.pz[c] - z, dd = dx * dx + dz * dz; if (dd <= bd) { bd = dd; i = c; } }
           const d = Math.sqrt(bd); if (d > RB) continue;
-          const lat = t.lateral(i, x, z), a = Math.abs(lat), s = lat >= 0 ? 1 : 0, sg = s ? 1 : -1, Es = E[s][i];
+          const lat = t.lateral(i, x, z), a = Math.abs(lat), s = lat >= 0 ? 1 : 0, Es = E[s][i], al = t.along(i, x, z);
           // past either end of the road the ground stays as it is (the real road runs on in it), and nothing grows on its line
-          if (Math.abs(t.along(i, x, z)) > 1.5) { if (d <= R) GE[v] = a - t.bar[s][i]; continue; }
-          // the grid's triangles span 2 m: across the shoulder (where the ground can fall away a metre within it) or past a gully
-          // beside the road a straight line between two nodes would stand above the drape. Each node takes the lowest ground
-          // within 2.25 m across and two samples along, then 20 cm more
-          const phys = t.roadY(x, z, i), g0 = t.groundAt(i, sg * a); let dip = 0;
-          if (a <= Es + 10) for (let oi = -2; oi <= 2; oi += 2) for (let o = -2.25; o <= 2.25; o += 0.375) { const dd = a + o; if (dd >= 0) dip = Math.min(dip, t.groundAt(i + oi, sg * dd) - g0); }
-          GH[v] = a <= hw + 0.35 ? phys + dip - 0.12 : a <= Es ? phys + dip - 0.2 : lerp(phys + dip - 0.2, GH[v], smoothstep(Es, Es + 10, a));
+          if (Math.abs(al) > 1.5) { if (d <= R) GE[v] = a - t.bar[s][i]; continue; }
+          /* the grid is the physics' own ground out to the drape's reach, or to the end of the rideable verge where that lies
+             further out (the drape is pulled in on a hairpin's inside: there the grid is what the bikes ride), and a grid cell
+             beyond; it eases back into the tile's own ground over the next 8 m. So where the drape ends, the grid it is laid onto
+             is the same ground: no step, no gap to look through. Under the asphalt it lies a little below the road. Where the
+             grid's 2 m triangles would stand above the drape, they are lowered just enough (sinkUnderDrape, after all nodes) */
+          const phys = t.roadY(x, z, i), L0 = Math.max(Es, Math.min(t.bar[s][i], W));
+          GH[v] = a <= hw + 0.15 ? phys - 0.12 : a <= L0 + 2 ? phys : lerp(phys, GH[v], smoothstep(L0 + 2, L0 + 10, a));
           if (d <= R) { GE[v] = a - t.bar[s][i]; RD[v] = a - (hw + 0.8); }
-          if (a <= Es + 2) { NI[v] = i; near++; }
-          // under the ribbon and the drape (theirs and the neighbours' reach): nothing of the grid shows here
-          if (a <= Math.min(E[s][Math.max(0, i - 1)], E[s][i], E[s][Math.min(N - 1, i + 1)]) - 0.3) CV[v] = 1;
+          if (a <= Math.max(E[s][Math.max(0, i - 1)], Es, E[s][Math.min(N - 1, i + 1)]) + 2) { NI[v] = i; near++; }
+          // under the ribbon and the drape (theirs and the neighbours' reach, less the half metre where it runs onto the grid):
+          // nothing of the grid shows here. Not past the road's first and last cross-sections, where no drape covers it
+          if (a <= Math.min(E[s][Math.max(0, i - 1)], E[s][i], E[s][Math.min(N - 1, i + 1)]) - 0.6 && (i > 0 || al >= 0) && (i < N - 1 || al <= 0)) CV[v] = 1;
         }
       }
-      for (let v = 0; v < n2; v++) { if (GH[v] < yLo) yLo = GH[v]; if (GH[v] > yHi) yHi = GH[v]; }
     }
+    for (const T of tiles) { const FO = T.FO = new Float32Array(NN * NN); for (let j = 0; j < NN; j++) for (let k = 0; k < NN; k++) FO[j * NN + k] = forestAt(T, k, j); }
+    // the grid's ground as drawn (its two triangles per cell, split from (k + 1, j) to (k, j + 1)), and its forest share
+    const cellAt = (x, z) => { const T = RW.tileAt(x, z); if (!T) return null; const fx = clamp((x - T.x0) / step, 0, NN - 1), fz = clamp((z - T.z0) / step, 0, NN - 1), ix = Math.min(NN - 2, Math.floor(fx)), iz = Math.min(NN - 2, Math.floor(fz)); return [T, iz * NN + ix, fx - ix, fz - iz]; };
+    const tri = (A, a, u, v) => { const bb = a + NN, c = bb + 1, d = a + 1; return u + v <= 1 ? A[a] + (A[d] - A[a]) * u + (A[bb] - A[a]) * v : A[c] + (A[bb] - A[c]) * (1 - u) + (A[d] - A[c]) * (1 - v); };
+    const gridY = (x, z) => { const q = cellAt(x, z); return q ? tri(q[0].GH, q[1], q[2], q[3]) : NaN; };
+    const gridFo = (x, z) => { const q = cellAt(x, z); return q ? tri(q[0].FO, q[1], q[2], q[3]) : 0; };
+    /* the drape's height at (x, z) exactly as drawn (its own two triangles between rows i and i + 1, columns c and c + 1, split
+       from (i, c + 1) to (i + 1, c), as drape() builds it: each row the physics' ground out to its exact reach XR, on the grid
+       from its next column XN). NaN where no drape is drawn */
+    const vY = (k, sd, c) => { const sg = sd ? 1 : -1, d = COLS[c]; if (d <= XR[sd][k] + 1e-6) return t.groundAt(k, sg * d); const g = gridY(t.px[k] + t.nx[k] * sg * d, t.pz[k] + t.nz[k] * sg * d); return g === g ? g : t.groundAt(k, sg * d) - 0.2; };
+    const drapeAt = (x, z, hint) => {
+      let i = t.nearest(x, z, hint); if (t.along(i, x, z) < 0) i = i - 1; if (i < 0 || i >= N - 1) return NaN;
+      const lat = t.lateral(i, x, z), sd = lat < 0 ? 0 : 1, sg = sd ? 1 : -1, a = Math.abs(lat), cm = Math.max(XC[sd][i], XC[sd][i + 1]);
+      if (a < hw) return t.roadY(x, z, i);      // (the asphalt)
+      let c0 = 0; while (c0 < cm - 1 && COLS[c0 + 1] <= a) c0++;
+      for (const c of [c0, c0 - 1, c0 + 1]) {
+        if (c < 0 || c >= cm) continue;
+        const P = (k, cc) => [t.px[k] + t.nx[k] * sg * COLS[cc], t.pz[k] + t.nz[k] * sg * COLS[cc]];
+        const A = P(i, c), B = P(i, c + 1), C = P(i + 1, c), D = P(i + 1, c + 1);
+        for (const [p, q, r, ya, yb, yc] of [[A, B, C, () => vY(i, sd, c), () => vY(i, sd, c + 1), () => vY(i + 1, sd, c)], [B, D, C, () => vY(i, sd, c + 1), () => vY(i + 1, sd, c + 1), () => vY(i + 1, sd, c)]]) {
+          const den = (q[1] - r[1]) * (p[0] - r[0]) + (r[0] - q[0]) * (p[1] - r[1]); if (Math.abs(den) < 1e-9) continue;
+          const u = ((q[1] - r[1]) * (x - r[0]) + (r[0] - q[0]) * (z - r[1])) / den, w = ((r[1] - p[1]) * (x - r[0]) + (p[0] - r[0]) * (z - r[1])) / den, v = 1 - u - w;
+          if (u >= -1e-4 && w >= -1e-4 && v >= -1e-4) return u * ya() + w * yb() + v * yc();
+        }
+      }
+      return a <= Math.min(XR[sd][i], XR[sd][i + 1]) + 1e-6 ? t.roadY(x, z, i) : NaN;      // (on a row's own line, a hair off both triangles)
+    };
+    RW.drapeAt = drapeAt;      // (for the checks)
+    // the topmost ground drawn at (x, z): the drape where it is drawn, the grid (parkingMeshes lays the bays on it)
+    // (a grid triangle wholly under the drape is not drawn: not counted)
+    RW.drawnAt = (x, z, hint) => {
+      const q = cellAt(x, z); let g = NaN;
+      if (q) { const [T, a, u, v] = q, C = T.CV, V = u + v <= 1 ? [a, a + NN, a + 1] : [a + NN, a + NN + 1, a + 1]; if (!(C[V[0]] && C[V[1]] && C[V[2]])) g = tri(T.GH, a, u, v); }
+      const i = t.nearest(x, z, hint == null ? -1 : hint), y = Math.abs(t.lateral(i, x, z)) < hw + 22 ? drapeAt(x, z, i) : NaN;
+      return y === y && !(g > y) ? y : g === g ? g : y === y ? y : RW.natAt(x, z);
+    };
+    sinkUnderDrape(RW, t, E, XR, COLS, drapeAt);
+    for (const T of tiles) for (let v = 0; v < T.GH.length; v++) { if (T.GH[v] < yLo) yLo = T.GH[v]; if (T.GH[v] > yHi) yHi = T.GH[v]; }
     // the height at grid node (ix, iz) counted from the box's corner, across tile edges (for normals without seams)
     const gh = (x, z) => { const T = RW.tileAt(x, z); if (!T) return NaN; const k = clamp(Math.round((x - T.x0) / step), 0, NN - 1), j = clamp(Math.round((z - T.z0) / step), 0, NN - 1); return T.GH[j * NN + k]; };
     if (sc && mat) {
@@ -184,7 +232,7 @@
             const G = T.GH, hx0 = k > 0 ? G[v - 1] : gh(x - step, z), hx1 = k < NN - 1 ? G[v + 1] : gh(x + step, z), hz0 = j > 0 ? G[v - NN] : gh(x, z - step), hz1 = j < NN - 1 ? G[v + NN] : gh(x, z + step);
             const sx = (isNaN(hx1) ? y : hx1) - (isNaN(hx0) ? y : hx0), sz = (isNaN(hz1) ? y : hz1) - (isNaN(hz0) ? y : hz0), wx = (isNaN(hx0) || isNaN(hx1) ? 1 : 2) * step, wz = (isNaN(hz0) || isNaN(hz1) ? 1 : 2) * step;
             const nx = -sx / wx, nz = -sz / wz, l = Math.hypot(nx, 1, nz);
-            pos.push(x, y, z); nor.push(nx / l, 1 / l, nz / l); rd.push(T.RD[v]); fo.push(forestAt(T, k, j));
+            pos.push(x, y, z); nor.push(nx / l, 1 / l, nz / l); rd.push(T.RD[v]); fo.push(T.FO[v]);
           }
           // left out: a triangle with all three corners under the ribbon and the drape, or under a lake (never seen, never shaded)
           const CV = T.CV, WT = T.wet, off = (a, b, c) => (CV[a] && CV[b] && CV[c]) || (WT[a] && WT[b] && WT[c]);
@@ -205,13 +253,17 @@
         g.setAttribute('aRoad', new THREE.Float32BufferAttribute(rd, 1)); g.setAttribute('aGrav', new THREE.Float32BufferAttribute(new Float32Array(rd.length).fill(-9), 1)); g.setAttribute('aFor', new THREE.Float32BufferAttribute(fo, 1)); g.setIndex(idx); g.computeBoundingSphere();
         const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.name = 'rwTile'; sc.add(m);
       }
-      drape(RW, t, E, W, sc, mat);
+      drape(RW, t, E, XR, COLS, sc, mat, gridY, gridFo, lod);
     }
     // what stands where: as passstyle.js's surf() for the other tracks - the grid's triangles exactly as drawn. Next to the road
     // (within the drape) the answer is the physics' own ground, which is what the drape shows there and what the bikes ride
-    const surfE = { y: 0, e: 0, w: 0 };
+    /* surfE.v: room for grass on the rideable verge (passstyle.js grows it where v >= 0.45, taller from there to a metre on): the
+       metres past the ribbon's edge on a grass verge, less the barrier's own depth in front of a rail or bales (-1 on a verge
+       that is not grass). NaN elsewhere, where grass goes by e as on every track */
+    const GRASS = AX.SURF.GRASS;
+    const surfE = { y: 0, e: 0, w: 0, v: NaN };
     const surf = (x, z) => {
-      const T = RW.tileAt(x, z); surfE.w = 0;
+      const T = RW.tileAt(x, z); surfE.w = 0; surfE.v = NaN;
       if (!T) { surfE.y = RW.natAt(x, z); surfE.e = 99; return surfE; }
       const fx = clamp((x - T.x0) / step, 0, NN - 1), fz = clamp((z - T.z0) / step, 0, NN - 1), ix = Math.min(NN - 2, Math.floor(fx)), iz = Math.min(NN - 2, Math.floor(fz)), u = fx - ix, v = fz - iz;
       const a = iz * NN + ix, bb = a + NN, c = bb + 1, d = a + 1, GH = T.GH, GE = T.GE;
@@ -220,74 +272,173 @@
       const h = T.NI[(v < 0.5 ? iz : iz + 1) * NN + (u < 0.5 ? ix : ix + 1)];
       if (h >= 0) {
         const i = t.nearest(x, z, h), lat = t.lateral(i, x, z), s = lat >= 0 ? 1 : 0, al = Math.abs(lat);
-        if (al <= E[s][i] - 0.5 && Math.abs(t.along(i, x, z)) < 1.5) { surfE.y = t.roadY(x, z, i); surfE.e = al - t.bar[s][i]; }
+        const along = t.along(i, x, z);
+        if (Math.abs(along) < 1.5) {
+          const b = t.bar[s][i], bt = t.barType[s][i], c = al - (hw + 0.15);
+          // (on the part where both rows are the physics' ground, the drape is it to a few centimetres: roadY is cheaper)
+          if (al <= reach(t, XR[s], i, along)) { surfE.y = t.roadY(x, z, i); surfE.e = al - b; }
+          else if (al <= reachOut(t, XN[s], i, along)) { const y = drapeAt(x, z, i); if (y === y) { surfE.y = y; surfE.e = al - b; } }
+          if (al < b) surfE.v = t.vergeSurf[s][i] !== GRASS ? -1 : bt <= 1 ? Math.min(c, b - 0.3 - al) : c;
+        }
       }
       return surfE;
     };
-    return { surf, yLo, yHi, E, info: { tiles: tiles.length, near, ms: Math.round(performance.now() - T0) } };
+    return { surf, yLo, yHi, E, lod, info: { tiles: tiles.length, near, ms: Math.round(performance.now() - T0) } };
   }
 
-  /* how far out the drape goes, per side and sample: a metre past the barrier (the rideable verge ends at it), at most a metre and
-     a half past the strip; pulled in where it would reach another leg of the road (hairpin insides) or fold over the next
-     cross-section on the inside of a bend */
+  /* how far out the drape goes, per side and sample: a metre past the barrier (the rideable verge ends at it). A verge that
+     reaches the strip's edge (a parking lot) is ridden on the strip's edge held level beyond it: the drape goes on over it to at
+     least 2.5 m past the edge (and 2 m past the verge, over the lot's own outline), so the crease where the ground turns level
+     lies under it and not in a grid cell at its border. Pulled in where it would reach another leg of the road (hairpin
+     insides) or fold over the next cross-section on the inside of a bend (there the grid, laid on the physics' ground out to
+     the barrier, is the verge) */
   function drapeReach(t, W) {
     const N = t.n, hw = t.hw, E = [new Float32Array(N), new Float32Array(N)], MIN = hw + 0.75;
     for (let s = 0; s < 2; s++) {
       const sg = s ? 1 : -1;
+      // a row reaches as far as its neighbours' verges too: between two rows the drape is the physics' ground out to the wider
+      // one's verge end on both of them (where a rail ends and a wide verge begins, the verge's half of the strip between)
+      const want = (i) => { const b = t.bar[s][clamp(i, 0, N - 1)]; return b < W - 1 ? Math.max(b + 1, MIN) : clamp(b + 2, W + 2.5, W + 4); };
       for (let i = 0; i < N; i++) {
-        let e = clamp(t.bar[s][i] + 1, MIN, W + 1.5);
+        let e = Math.max(want(i - 1), want(i), want(i + 1));
         const p = (k, d) => [t.px[k] + t.nx[k] * sg * d, t.pz[k] + t.nz[k] * sg * d];
         for (; e > MIN; e -= 0.5) {
           const [x, z] = p(i, e), j = t.nearest(x, z, -1); if (Math.abs(j - i) > 8) continue;
-          if (i + 1 < N) { const [x1, z1] = p(i + 1, e); if (t.along(i, x1, z1) < 0.25 * t.ds) continue; }
-          if (i > 0) { const [x0, z0] = p(i - 1, e); if (t.along(i, x0, z0) > -0.25 * t.ds) continue; }
+          if (i + 1 < N) { const [x1, z1] = p(i + 1, e); if (t.along(i, x1, z1) < 0.1 * t.ds) continue; }
+          if (i > 0) { const [x0, z0] = p(i - 1, e); if (t.along(i, x0, z0) > -0.1 * t.ds) continue; }
           break;
         }
         E[s][i] = Math.max(e, MIN);
       }
-      // no sudden steps from one sample to the next: it may only grow by a metre a sample
-      for (let i = 1; i < N; i++) E[s][i] = Math.min(E[s][i], E[s][i - 1] + 1);
-      for (let i = N - 2; i >= 0; i--) E[s][i] = Math.min(E[s][i], E[s][i + 1] + 1);
+      // (it may jump from one sample to the next, where a rail ends and a wide verge begins: the drape's edge lies on the grid
+      // whatever its reach)
     }
     return E;
   }
 
-  /* the drape: the verge's own ground, a row per road sample, from the asphalt's edge out to E. Its columns lie where the
-     ground strip has its own values (every metre) and every 25 cm over the shoulder, so the drape and groundAt agree to the
-     centimetre; the last column tucks 20 cm down into the grid below. Built per side as one piece (smooth normals), then cut
-     into culled chunks */
-  function drape(RW, t, E, W, sc, mat) {
-    const THREE = root.THREE, N = t.n, hw = t.hw, COLS = [];
-    for (let d = hw; d < hw + 1.5 - 1e-6; d += 0.25) COLS.push(d);
-    COLS.push(hw + 1.5); for (let d = Math.floor(hw + 1.5) + 1; d <= W + 1; d++) COLS.push(d);
-    const K = COLS.length + 1, CH = 1024;      // + the tuck column; rows per chunk (a kilometre of road a draw call)
-    for (let s = 0; s < 2; s++) {
-      const sg = s ? 1 : -1, pos = new Float32Array(N * K * 3), rd = new Float32Array(N * K), idx = [];
-      for (let i = 0; i < N; i++) {
-        const e = E[s][i];
-        for (let c = 0; c < K; c++) {
-          const tuck = c === K - 1, d = tuck ? e : Math.min(COLS[c], e - 0.5), o = (i * K + c) * 3;
-          pos[o] = t.px[i] + t.nx[i] * sg * d; pos[o + 1] = t.groundAt(i, sg * d) - (tuck ? 0.2 : 0); pos[o + 2] = t.pz[i] + t.nz[i] * sg * d;
-          rd[i * K + c] = d - (hw + 0.8);
+  // the drape's reach at a point `along` metres from sample i, between two of its rows: as far as both are the physics' ground
+  // (reach), as far as it is drawn (reachOut)
+  const reach = (t, Es, i, along) => { const j = clamp(i + (along < 0 ? -1 : 1), 0, t.n - 1); return Math.min(Es[i], Es[j]); };
+  const reachOut = (t, Es, i, along) => { const j = clamp(i + (along < 0 ? -1 : 1), 0, t.n - 1); return Math.max(Es[i], Es[j]); };
+  /* the grid's triangles span 2 m, the drape and the ribbon follow the ground every 25 cm to a metre: in a gully beside the road,
+     at the foot of a bank or over a shoulder a straight 2 m triangle would stand above them. Wherever a drawn triangle (one not
+     wholly under the drape) lies over the drape or the ribbon, its corners are lowered until it is 2.5 cm under them there
+     (half a centimetre in the drape's last exact metre; past that the drape runs onto the grid). Each node by the most any of
+     its triangles needs, a node on a tile's edge in both tiles alike (no crack between them). Lowering only ever lowers: it
+     cannot push another triangle through anything */
+  function sinkUnderDrape(RW, t, E, XR, COLS, drapeAt) {
+    const { NN, step, tiles } = RW, N = t.n, low = new Map(), key = (x, z) => (Math.round(x / step) + 5e5) * 1e6 + Math.round(z / step) + 5e5;
+    // the drape's (or the ribbon's) height less the room the grid must keep under it at (x, z), NaN where neither lies over it
+    // (the drape where it is drawn; under the ribbon the drape's own ground, the ribbon lies 2 cm over it)
+    const under = (x, z, hint) => {
+      const i = t.nearest(x, z, hint), al = t.along(i, x, z); if ((i === 0 && al < 0) || (i === N - 1 && al > 0) || Math.abs(al) > 1.5) return NaN;
+      const lat = t.lateral(i, x, z), a = Math.abs(lat), Es = E[lat >= 0 ? 1 : 0];
+      if (a > reachOut(t, Es, i, al) - 0.5) return NaN;
+      return drapeAt(x, z, i) - (a > reach(t, Es, i, al) - 1 ? 0.005 : 0.025);      // (NaN off the drape)
+    };
+    const B = []; for (let p = 0; p <= 8; p++) for (let q = 0; q <= 8 - p; q++) B.push([p / 8, q / 8, 1 - (p + q) / 8]);      // 45 points over a triangle, 25 cm apart
+    for (const T of tiles) {
+      const GH = T.GH, CV = T.CV, WT = T.wet, NI = T.NI;
+      const check = (A, Bc, C) => {
+        if ((CV[A] && CV[Bc] && CV[C]) || (WT[A] && WT[Bc] && WT[C])) return;      // (not drawn)
+        const hint = NI[A] >= 0 ? NI[A] : NI[Bc] >= 0 ? NI[Bc] : NI[C]; if (hint < 0) return;
+        const P = [A, Bc, C].map((v) => [T.x0 + (v % NN) * step, T.z0 + Math.floor(v / NN) * step, GH[v]]);
+        let ex = 0;
+        for (const [u, w, r] of B) {
+          const x = P[0][0] * u + P[1][0] * w + P[2][0] * r, z = P[0][1] * u + P[1][1] * w + P[2][1] * r, y = P[0][2] * u + P[1][2] * w + P[2][2] * r;
+          const need = under(x, z, hint); if (y - need > ex) ex = y - need;
         }
-        if (i) for (let c = 0; c < K - 1; c++) { const a = (i - 1) * K + c, bb = a + K; if (s) idx.push(a, a + 1, bb, a + 1, bb + 1, bb); else idx.push(a, bb, a + 1, a + 1, bb, bb + 1); }
+        if (ex > 0) for (const [x, z] of P) { const k = key(x, z); if (!(low.get(k) >= ex)) low.set(k, ex); }
+      };
+      for (let j = 0; j < NN - 1; j++) for (let k = 0; k < NN - 1; k++) { const a = j * NN + k, bb = a + NN, c = bb + 1, d = a + 1; check(a, bb, d); check(bb, c, d); }
+    }
+    // the drape is straight between its own vertices: how far a triangle stands over it is largest at one of them (or at a
+    // corner of the triangle, or where their edges cross - the points above). So every exact drape vertex too
+    for (let s = 0; s < 2; s++) for (let i = 0, sg = s ? 1 : -1; i < N; i++) {
+      const e = E[s][i];
+      for (let c = 0; c < COLS.length && COLS[c] <= XR[s][i] + 1e-6; c++) {
+        const d = COLS[c], x = t.px[i] + t.nx[i] * sg * d, z = t.pz[i] + t.nz[i] * sg * d, T = RW.tileAt(x, z); if (!T) continue;
+        const fx = clamp((x - T.x0) / step, 0, NN - 1), fz = clamp((z - T.z0) / step, 0, NN - 1), ix = Math.min(NN - 2, Math.floor(fx)), iz = Math.min(NN - 2, Math.floor(fz)), u = fx - ix, v = fz - iz;
+        const a = iz * NN + ix, bb = a + NN, cc = bb + 1, dd = a + 1, V = u + v <= 1 ? [a, bb, dd] : [bb, cc, dd];
+        if ((T.CV[V[0]] && T.CV[V[1]] && T.CV[V[2]]) || (T.wet[V[0]] && T.wet[V[1]] && T.wet[V[2]])) continue;
+        const G = T.GH, y = u + v <= 1 ? G[a] + (G[dd] - G[a]) * u + (G[bb] - G[a]) * v : G[cc] + (G[bb] - G[cc]) * (1 - u) + (G[dd] - G[cc]) * (1 - v);
+        const ex = y - (t.groundAt(i, sg * d) - (d > e - 1 ? 0.005 : 0.025)); if (ex <= 0) continue;
+        for (const q of V) { const k = key(T.x0 + (q % NN) * step, T.z0 + Math.floor(q / NN) * step); if (!(low.get(k) >= ex)) low.set(k, ex); }
       }
-      const big = new THREE.BufferGeometry(); big.setAttribute('position', new THREE.BufferAttribute(pos, 3)); big.setIndex(idx); big.computeVertexNormals();
-      const nor = big.attributes.normal.array; big.dispose();
-      for (let r0 = 0; r0 < N - 1; r0 += CH) {
-        const r1 = Math.min(N - 1, r0 + CH), nv = (r1 - r0 + 1) * K, v0 = r0 * K, ci = [];
-        // the columns this chunk needs: those inside its widest reach (past it every row's columns lie on its tuck)
-        let em = 0; for (let i = r0; i <= r1; i++) em = Math.max(em, E[s][i]); let Kc = 0; while (Kc < K - 1 && COLS[Kc] < em - 0.5) Kc++;
-        for (let i = r0 + 1; i <= r1; i++) for (let c = 0; c < K - 1; c++) {
-          if (c >= Kc && c < K - 2) continue;      // collapsed onto the last exact column of every row: no area
-          const c2 = c >= Kc ? K - 1 : c + 1, a = (i - 1 - r0) * K + c, bb = a + K, a2 = (i - 1 - r0) * K + c2, bb2 = a2 + K;
-          if (s) ci.push(a, a2, bb, a2, bb2, bb); else ci.push(a, bb, a2, a2, bb, bb2);
+    }
+    if (low.size) for (const T of tiles) for (let j = 0; j < NN; j++) for (let k = 0; k < NN; k++) { const l = low.get(key(T.x0 + k * step, T.z0 + j * step)); if (l) T.GH[j * NN + k] -= l; }
+    RW.sunk = low.size;
+  }
+
+  /* the drape: the verge's own ground, a row per road sample, from the asphalt's edge out to E. Its columns lie where the
+     ground strip has its own values (every metre), every 12.5 cm over the shoulder at the asphalt's edge and every 25 cm beyond
+     (the strip's cells are 2 m along the road: a coarser drape would cut their corners by centimetres), so the drape and
+     groundAt agree to a few centimetres. A row is exact out to
+     its first column at or past half a metre short of its reach (XR); its columns beyond lie on the grid as drawn (gridY). Between two rows the drape reaches as
+     far as the wider of the two (out to its first column on the grid): where a narrow row (a rail) meets a wide one (a meadow
+     verge) the strip between them is still the physics' ground on the wide row's side, and everywhere the drape's outer edge
+     lies on the grid - no step, no gap. Shaded as the grid beside it: its forest share (gridFo) and its distance from the road.
+     Built per side as one piece (smooth normals), then cut into culled chunks; a hair in front of the grid where the two meet */
+  function drapeCols(hw, W) {
+    const C = [];
+    for (let d = hw; d < hw + 1.5 - 1e-6; d += 0.125) C.push(d);      // (the shoulder: the strip can rise metres over its 1.5 m)
+    for (let d = hw + 1.5; d <= W + 4.5; d += 0.25) C.push(d);
+    for (let d = Math.floor(hw) + 1; d <= W + 4.5; d++) C.push(d);
+    C.push(W); C.sort((p, q) => p - q);
+    return C.filter((d, k) => !k || d - C[k - 1] > 1e-3);
+  }
+  function drape(RW, t, E, XR, COLS, sc, mat0, gridY, gridFo, lod) {
+    const THREE = root.THREE, N = t.n, hw = t.hw, K = COLS.length, CH = 256;      // (CH: rows per chunk, a quarter kilometre of road)
+    // the far version of a chunk (lod: a near / far pair per chunk, js/passstyle.js switches them by distance like its trees):
+    // the same vertices, every other row and only the columns every 25 cm over the first 3.5 m and every metre beyond
+    const COARSE = COLS.map((d, k) => (d <= hw + 3.5 + 1e-6 ? Math.abs((d - hw) / 0.25 - Math.round((d - hw) / 0.25)) < 1e-3 : Math.abs(d - Math.round(d)) < 1e-3) || k === K - 1);
+    const nextCoarse = (c) => { while (c < K - 1 && !COARSE[c]) c++; return c; };
+    const mat = mat0.clone(); mat.onBeforeCompile = mat0.onBeforeCompile; mat.customProgramCacheKey = mat0.customProgramCacheKey; mat.polygonOffset = true; mat.polygonOffsetFactor = -1; mat.polygonOffsetUnits = -1;
+    for (let s = 0; s < 2; s++) {
+      const sg = s ? 1 : -1, pos = new Float32Array(N * K * 3), rd = new Float32Array(N * K), fo = new Float32Array(N * K), idx = [], cE = new Int32Array(N);
+      for (let i = 0; i < N; i++) { let c = 0; while (c < K && COLS[c] <= XR[s][i] + 1e-6) c++; cE[i] = Math.max(1, Math.min(c, K - 1)); }      // (the first column on the grid)
+      for (let i = 0; i < N; i++) {
+        for (let c = 0; c < K; c++) {
+          const d = COLS[c], o = (i * K + c) * 3, x = t.px[i] + t.nx[i] * sg * d, z = t.pz[i] + t.nz[i] * sg * d;
+          let y = t.groundAt(i, sg * d); if (c >= cE[i]) { const g = gridY(x, z); y = g === g ? g : y - 0.2; }
+          pos[o] = x; pos[o + 1] = y; pos[o + 2] = z;
+          rd[i * K + c] = d - (hw + 0.8); fo[i * K + c] = c <= Math.max(cE[i], i ? cE[i - 1] : 0, i > 1 ? cE[i - 2] : 0, i < N - 1 ? cE[i + 1] : 0, i < N - 2 ? cE[i + 2] : 0) + 5 ? gridFo(x, z) : 0;      // (as far as any quad of it, near or far, reaches)
         }
+      }
+      // the quads between rows i - 1 and i, out to the wider row's first column on the grid; vertex (row, column) at row * S + c
+      const quads = (i, r0, S) => { for (let c = 0; c < Math.max(cE[i - 1], cE[i]); c++) { const a = (i - 1 - r0) * S + c, bb = a + S; if (s) idx.push(a, a + 1, bb, a + 1, bb + 1, bb); else idx.push(a, bb, a + 1, a + 1, bb, bb + 1); } };
+      for (let i = 1; i < N; i++) quads(i, 0, K);
+      const big = new THREE.BufferGeometry(); big.setAttribute('position', new THREE.BufferAttribute(pos, 3)); big.setIndex(idx); big.computeVertexNormals();
+      const nor = big.attributes.normal.array; big.dispose(); idx.length = 0;
+      for (let r0 = 0; r0 < N - 1; r0 += CH) {
+        // a chunk keeps only the columns its rows use (the full width is there for the widest verge only)
+        const r1 = Math.min(N - 1, r0 + CH); let S = 2; for (let i = r0; i <= r1; i++) S = Math.max(S, nextCoarse(cE[i]) + 1);
+        const nv = (r1 - r0 + 1) * S, P = new Float32Array(nv * 3), Nn = new Float32Array(nv * 3), Rd = new Float32Array(nv), Fo = new Float32Array(nv);
+        for (let i = r0; i <= r1; i++) for (let c = 0; c < S; c++) {
+          const from = i * K + c, to = (i - r0) * S + c;
+          for (let q = 0; q < 3; q++) { P[to * 3 + q] = pos[from * 3 + q]; Nn[to * 3 + q] = nor[from * 3 + q]; }
+          Rd[to] = rd[from]; Fo[to] = fo[from];
+        }
+        for (let i = r0 + 1; i <= r1; i++) quads(i, r0, S);
         const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.BufferAttribute(pos.slice(v0 * 3, (v0 + nv) * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor.slice(v0 * 3, (v0 + nv) * 3), 3));
-        g.setAttribute('aRoad', new THREE.BufferAttribute(rd.slice(v0, v0 + nv), 1)); g.setAttribute('aGrav', new THREE.BufferAttribute(new Float32Array(nv).fill(-9), 1)); g.setAttribute('aFor', new THREE.BufferAttribute(new Float32Array(nv), 1));
-        g.setIndex(ci); g.computeBoundingSphere();
+        g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Nn, 3));
+        g.setAttribute('aRoad', new THREE.BufferAttribute(Rd, 1)); g.setAttribute('aGrav', new THREE.BufferAttribute(new Float32Array(nv).fill(-9), 1)); g.setAttribute('aFor', new THREE.BufferAttribute(Fo, 1));
+        g.setIndex(idx.splice(0, idx.length)); g.computeBoundingSphere();
         const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.name = 'rwVerge'; sc.add(m);
+        // the far version: rows r0, r0 + 2, ... (and r1), out to the first coarse column at or past the rows' reach on the grid
+        const fi = [];
+        for (let a = r0; a < r1; a += 2) {
+          const b = Math.min(a + 2, r1); let lim = 0; for (let i = a; i <= b; i++) lim = Math.max(lim, cE[i]); lim = nextCoarse(lim);
+          for (let c0 = 0; c0 < lim; ) {
+            const c1 = nextCoarse(c0 + 1), A = (a - r0) * S + c0, B = (a - r0) * S + c1, C = (b - r0) * S + c0, D = (b - r0) * S + c1;
+            if (s) fi.push(A, B, C, B, D, C); else fi.push(A, C, B, B, C, D);
+            c0 = c1;
+          }
+        }
+        const gf = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'aRoad', 'aGrav', 'aFor']) gf.setAttribute(k, g.attributes[k]);
+        gf.setIndex(fi); gf.boundingSphere = g.boundingSphere;
+        const mf = new THREE.Mesh(gf, mat); mf.receiveShadow = true; mf.name = 'rwVergeFar'; mf.visible = false; sc.add(mf);
+        lod.push({ x: g.boundingSphere.center.x, z: g.boundingSphere.center.z, hd: g.boundingSphere.radius, near: m, far: mf, d: 15 });
       }
     }
   }
@@ -352,9 +503,13 @@
   }
 
   /* ------------------------------------------------------------------ parking bays: the world file's polygons laid on the ground
-     as drawn (surf), in their own surface: mats.asphalt (the road's material, plain asphalt: no lines) or mats.gravel (the
-     terrain material's gravel). The polygon is cut into 1 m cells (each cell clipped to it and triangulated), so the patch
-     follows the ground; next to the road it tucks under the asphalt's edge. One mesh per surface: two draw calls */
+     as drawn (RW.drawnAt: the drape or the grid, whichever is on top; surf without the fine ground), in their own surface:
+     mats.asphalt (the road's material, plain asphalt: no lines) or mats.gravel (the terrain material's gravel). The outline as
+     mapped is a few corners and nicks: it is simplified, its corners rounded, and next to the road it runs on under the
+     asphalt's edge, so the bay and the road meet without a gap (bayOutline). The polygon is cut into 1 m cells (each cell clipped
+     to it and triangulated; cut in four, and again, where the ground bends within one), so the patch follows the ground 2 cm over
+     it; under the road's ribbon it lies a centimetre below it. Round the rest of the outline a kerb (concrete for asphalt, a low
+     rim of packed earth for gravel) stands against the grass. One mesh per surface and one for the kerbs: three draw calls */
   const clipCell = (P, x0, z0, x1, z1) => {      // Sutherland-Hodgman: polygon P [[x, z], ...] against the cell's four sides
     let out = P;
     for (const [ax, lim, keep] of [[0, x0, 1], [0, x1, -1], [1, z0, 1], [1, z1, -1]]) {
@@ -367,39 +522,118 @@
     }
     return out;
   };
+  // Douglas-Peucker on a closed ring: the corners that stand out by more than tol metres
+  const simplify = (P, tol) => {
+    const keep = new Uint8Array(P.length); keep[0] = 1;
+    let far = 0, fd = -1; for (let k = 1; k < P.length; k++) { const d = Math.hypot(P[k][0] - P[0][0], P[k][1] - P[0][1]); if (d > fd) { fd = d; far = k; } }
+    keep[far] = 1;
+    const rec = (a, b) => {      // between kept a and b (b may wrap past the end)
+      const n = P.length, A = P[a % n], B = P[b % n], dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz) || 1;
+      let m = -1, md = tol; for (let k = a + 1; k < b; k++) { const p = P[k % n], d = Math.abs((p[0] - A[0]) * dz - (p[1] - A[1]) * dx) / L; if (d > md) { md = d; m = k; } }
+      if (m >= 0) { keep[m % n] = 1; rec(a, m); rec(m, b); }
+    };
+    rec(0, far); rec(far, P.length);
+    return P.filter((_, k) => keep[k]);
+  };
+  const chaikin = (P) => P.flatMap((p, k) => { const q = P[(k + 1) % P.length]; return [[p[0] * 0.75 + q[0] * 0.25, p[1] * 0.75 + q[1] * 0.25], [p[0] * 0.25 + q[0] * 0.75, p[1] * 0.25 + q[1] * 0.75]]; });
+  const densify = (P, step) => P.flatMap((p, k) => { const q = P[(k + 1) % P.length], n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / step)), o = []; for (let j = 0; j < n; j++) o.push([p[0] + (q[0] - p[0]) * j / n, p[1] + (q[1] - p[1]) * j / n]); return o; });
+  // the outline as drawn: [[x, z, under], ...] (under: the point was pulled in under the road's edge), wound counter-clockwise
+  function bayOutline(t, P0) {
+    let P = P0.map(([x, z]) => [x, z]); if (P.length > 3 && P[0][0] === P[P.length - 1][0] && P[0][1] === P[P.length - 1][1]) P.pop();
+    P = densify(chaikin(chaikin(simplify(P, 0.4))), 1);
+    let A = 0; for (let k = 0; k < P.length; k++) { const p = P[k], q = P[(k + 1) % P.length]; A += p[0] * q[1] - q[0] * p[1]; }
+    if (A < 0) P.reverse();
+    /* a bay a few metres off the road (a lay-by mapped as its own area) runs on to the road: its side facing the road (its
+       points within 1.5 m of its nearest, up to 3 m off the asphalt's edge) is pulled to just under the asphalt. Not a sliver
+       less than 2 m deep, which would fold up (it is drawn as mapped) */
+    const hw = t.hw, L = P.map(([x, z]) => { const j = t.nearest(x, z, -1); return [j, t.lateral(j, x, z), Math.abs(t.along(j, x, z)) <= 1.5]; });
+    let m = 1e9, M = -1e9; for (const [, l, ok] of L) if (ok) { m = Math.min(m, Math.abs(l)); M = Math.max(M, Math.abs(l)); }
+    const band = M - m > 2 ? Math.min(hw + 3, m + 1.5) : -1;
+    return P.map(([x, z], k) => {
+      const [j, l, ok] = L[k], al = Math.abs(l);
+      if (!ok || al >= band || al < hw - 0.3) return [x, z, al < hw + 1];
+      const d = (l < 0 ? -1 : 1) * (hw - 0.3) - l; return [x + t.nx[j] * d, z + t.nz[j] * d, true];
+    });
+  }
   function parkingMeshes(RW, t, surf, mats) {
-    const THREE = root.THREE, by = { asphalt: [], gravel: [] }, CELL = 1, LIFT = 0.05;
-    for (const pk of RW.W.parking || []) (by[pk.surf] || by.asphalt).push(pk.poly);
-    const meshes = [];
+    const THREE = root.THREE, by = { asphalt: [], gravel: [] }, CELL = 1, LIFT = 0.018;
+    for (const pk of RW.W.parking || []) (by[pk.surf] || by.asphalt).push(bayOutline(t, pk.poly));
+    let hint = -1; const roadSide = (x, z) => { const j = hint = t.nearest(x, z, hint); return Math.abs(t.along(j, x, z)) < 2 && Math.abs(t.lateral(j, x, z)) < t.hw + 0.4 ? j : -1; };
+    const ground = RW.drawnAt || ((x, z) => surf(x, z).y), memo = new Map();
+    const yAt = (x, z) => {      // (under the road's ribbon: a centimetre below it)
+      const key = Math.round(x * 100) * 1e6 + Math.round(z * 100); let y = memo.get(key); if (y !== undefined) return y;
+      const j = roadSide(x, z); y = j >= 0 ? t.roadY(x, z, j) + 0.01 : ground(x, z, hint) + LIFT; memo.set(key, y); return y;
+    };
+    const meshes = [], kp = [], kc = [], C = (h) => new THREE.Color(h).convertSRGBToLinear();
+    const KERB = { asphalt: { w: 0.15, h: 0.1, c: C('#bdb8ae') }, gravel: { w: 0.3, h: 0.04, c: C('#6e5f4b') } };
     for (const kind of ['asphalt', 'gravel']) {
       if (!by[kind].length || !mats[kind]) continue;
-      const pos = [], idx = [], vmap = new Map();
+      const pos = [], idx = [], vmap = new Map(), rough = [];      // (rough: [from, to) ranges of idx)
       const vert = (x, z) => {
         const key = Math.round(x * 100) + ',' + Math.round(z * 100); let v = vmap.get(key); if (v !== undefined) return v;
-        let y = surf(x, z).y + LIFT; const j = t.nearest(x, z, -1);
-        if (Math.abs(t.along(j, x, z)) < 2 && Math.abs(t.lateral(j, x, z)) < t.hw + 0.4) y = t.roadY(x, z, j) - 0.06;      // under the road's own edge
-        v = pos.length / 3; pos.push(x, y, z); vmap.set(key, v); return v;
+        v = pos.length / 3; pos.push(x, yAt(x, z), z); vmap.set(key, v); return v;
       };
-      for (const P of by[kind]) {
+      for (const O of by[kind]) {
+        const P = O.map(([x, z]) => [x, z]);
         let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of P) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-        for (let cz = Math.floor(z0 / CELL) * CELL; cz < z1; cz += CELL) for (let cx = Math.floor(x0 / CELL) * CELL; cx < x1; cx += CELL) {
-          const piece = clipCell(P, cx, cz, cx + CELL, cz + CELL); if (piece.length < 3) continue;
+        // a cell where the ground bends within it (a crease of the drape, a grid edge) is cut in four, down to 12.5 cm
+        // (the smallest cells still bent are listed for the pass below)
+        const cell = (cx, cz, w) => {
+          const c00 = yAt(cx, cz), c10 = yAt(cx + w, cz), c01 = yAt(cx, cz + w), c11 = yAt(cx + w, cz + w);
+          let dev = 0; for (const [u, v] of [[0.5, 0.5], [0.5, 0], [0, 0.5], [1, 0.5], [0.5, 1]]) dev = Math.max(dev, Math.abs(yAt(cx + u * w, cz + v * w) - ((c00 * (1 - u) + c10 * u) * (1 - v) + (c01 * (1 - u) + c11 * u) * v)));
+          if (dev > 0.008 && w > 0.13) { const h = w / 2; cell(cx, cz, h); cell(cx + h, cz, h); cell(cx, cz + h, h); cell(cx + h, cz + h, h); return; }
+          const piece = clipCell(P, cx, cz, cx + w, cz + w); if (piece.length < 3) return;
+          if (dev > 0.008) rough.push(idx.length);
           const tri = THREE.ShapeUtils.triangulateShape(piece.map(([x, z]) => new THREE.Vector2(x, z)), []), vi = piece.map(([x, z]) => vert(x, z));
           for (const [a, b, c] of tri) {
-            const A = piece[a], B = piece[b], C = piece[c], up = (B[1] - A[1]) * (C[0] - A[0]) - (B[0] - A[0]) * (C[1] - A[1]) > 0;      // wound to face up
+            const A = piece[a], B = piece[b], Cc = piece[c], up = (B[1] - A[1]) * (Cc[0] - A[0]) - (B[0] - A[0]) * (Cc[1] - A[1]) > 0;      // wound to face up
             if (up) idx.push(vi[a], vi[b], vi[c]); else idx.push(vi[a], vi[c], vi[b]);
+          }
+          if (dev > 0.008) rough.push(idx.length);
+        };
+        for (let cz = Math.floor(z0 / CELL) * CELL; cz < z1; cz += CELL) for (let cx = Math.floor(x0 / CELL) * CELL; cx < x1; cx += CELL) if (clipCell(P, cx, cz, cx + CELL, cz + CELL).length >= 3) cell(cx, cz, CELL);
+        // the kerb along the outline away from the road: its inner face up from the bay, its top, its outer face down into the
+        // ground beside it (outward: the right of a counter-clockwise ring in x, z)
+        const K = KERB[kind], n = O.length, out = O.map((p, k) => {
+          const a = O[(k + n - 1) % n], b = O[(k + 1) % n], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1; return [dz / L, -dx / L];
+        });
+        for (let k = 0; k < n; k++) {
+          const p = O[k], q = O[(k + 1) % n]; if (p[2] || q[2]) continue;
+          const ring = [p, q].map((r, m) => { const o = out[(k + m) % n], x = r[0], z = r[1], ox = x + o[0] * K.w, oz = z + o[1] * K.w, yb = yAt(x, z), yo = surf(ox, oz).y; return [[x, yb - 0.03, z], [x, yb + K.h, z], [ox, Math.max(yb, yo) + K.h, oz], [ox, Math.min(yb, yo) - 0.05, oz]]; });
+          for (let f = 0; f < 3; f++) {
+            const A = ring[0][f], B = ring[0][f + 1], Cq = ring[1][f + 1], D = ring[1][f];
+            for (const v of [A, D, Cq, A, Cq, B]) { kp.push(v[0], v[1], v[2]); kc.push(K.c.r, K.c.g, K.c.b); }
           }
         }
       }
-      const n = pos.length / 3, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+      // in the smallest cells where the ground still bends (a crease of the drape or the grid), where it bulges up under a
+      // triangle its corners (not those tucked under the road) are raised until it stays a few millimetres over the ground
+      {
+        const up = new Float32Array(pos.length / 3), PTS = [[1 / 3, 1 / 3], [0.5, 0.5], [0, 0.5], [0.5, 0]];
+        for (let rq = 0; rq < rough.length; rq += 2) for (let q = rough[rq]; q < rough[rq + 1]; q += 3) {
+          const V = [idx[q], idx[q + 1], idx[q + 2]]; let ex = 0;
+          for (const [u, w] of PTS) {
+            const r = 1 - u - w, x = pos[V[0] * 3] * u + pos[V[1] * 3] * w + pos[V[2] * 3] * r, z = pos[V[0] * 3 + 2] * u + pos[V[1] * 3 + 2] * w + pos[V[2] * 3 + 2] * r;
+            if (roadSide(x, z) >= 0) continue;
+            const y = pos[V[0] * 3 + 1] * u + pos[V[1] * 3 + 1] * w + pos[V[2] * 3 + 1] * r, need = yAt(x, z) - LIFT + 0.003; if (need - y > ex) ex = need - y;
+          }
+          if (ex > 0) for (const v of V) if (roadSide(pos[v * 3], pos[v * 3 + 2]) < 0) up[v] = Math.max(up[v], ex);
+        }
+        for (let v = 0; v < up.length; v++) pos[v * 3 + 1] += up[v];
+      }
+      const nv = pos.length / 3, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
       if (kind === 'asphalt') {      // the road shader: 1.6 m off a centre line (no lines, no wheel tracks), its noise running over the ground
-        const rd = new Float32Array(n * 2); for (let v = 0; v < n; v++) { rd[v * 2] = 1.6; rd[v * 2 + 1] = pos[v * 3] * 0.8 + pos[v * 3 + 2] * 0.6; }
-        g.setAttribute('aRd', new THREE.BufferAttribute(rd, 2)); g.setAttribute('aKb', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+        const rd = new Float32Array(nv * 2); for (let v = 0; v < nv; v++) { rd[v * 2] = 1.6; rd[v * 2 + 1] = pos[v * 3] * 0.8 + pos[v * 3 + 2] * 0.6; }
+        g.setAttribute('aRd', new THREE.BufferAttribute(rd, 2)); g.setAttribute('aKb', new THREE.BufferAttribute(new Float32Array(nv * 3), 3));
       } else {      // the terrain shader: gravel all over, no forest tint, no road earth
-        g.setAttribute('aRoad', new THREE.BufferAttribute(new Float32Array(n).fill(99), 1)); g.setAttribute('aGrav', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1)); g.setAttribute('aFor', new THREE.BufferAttribute(new Float32Array(n), 1));
+        g.setAttribute('aRoad', new THREE.BufferAttribute(new Float32Array(nv).fill(99), 1)); g.setAttribute('aGrav', new THREE.BufferAttribute(new Float32Array(nv).fill(1), 1)); g.setAttribute('aFor', new THREE.BufferAttribute(new Float32Array(nv), 1));
       }
       g.computeBoundingSphere();
       const m = new THREE.Mesh(g, mats[kind]); m.receiveShadow = true; m.name = 'rwParking'; m.userData.polys = by[kind].length; meshes.push(m);
+    }
+    if (kp.length) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(kp, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(kc, 3)); g.computeVertexNormals(); g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 })); m.receiveShadow = true; m.name = 'rwKerb'; m.userData.polys = 0; meshes.push(m);
     }
     return meshes;
   }
