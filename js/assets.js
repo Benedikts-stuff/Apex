@@ -172,12 +172,20 @@
         .catch((e) => console.warn('[assets] bike', v, e))      // (no file: it rides with the procedural model)
         .then(() => { bikes[v] = true; }));
     },
+    /* a real track's ground data is its own big file (tracks/<id>.world.js); other tracks have none */
+    worldReady(id) { const d = AX.TRACKS && AX.TRACKS[id]; return !(d && d.real) || !!(AX.TRACK_WORLD && AX.TRACK_WORLD[id]); },
+    ensureTrackWorld(id) {
+      if (AX.Assets.worldReady(id)) return Promise.resolve(true);
+      if (!worlds[id]) worlds[id] = script('tracks/' + id + '.world.js').then(() => AX.Assets.worldReady(id), (e) => { console.warn('[assets] track world', id, e); return false; });
+      return worlds[id].then((ok) => { if (!ok) delete worlds[id]; return ok; });      // (a failed load may be tried again)
+    },
     ensureBike(id) { return AX.Assets.loadBike(AX.Assets.variantOf(AX.BIKES[id])); },
     /* every other bike, one after another, behind the menu; each one done is reported (its card picture can be drawn) */
     async loadOtherBikes(onBike) {
       for (const id of AX.BIKE_ORDER || Object.keys(AX.BIKES)) { if (AX.Assets.bikeReady(id)) continue; await AX.Assets.ensureBike(id); if (onBike) onBike(id); }
     }
   };
+  const worlds = {};      // track id -> promise of its world file
   const bikes = {};      // variant -> true (loaded) or the promise of it
   function script(src) {
     return new Promise((res, rej) => {
