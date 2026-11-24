@@ -79,6 +79,19 @@ class EdgeTest(unittest.TestCase):
         np.testing.assert_allclose(r["off"][1, mid], 12.0)
         self.assertTrue((r["surf"][0, mid] == 2).all())      # the left side is still meadow
 
+    def test_parking_lot_off_the_edge(self):
+        # (Task 11b) a gravel lot 5 m off the edge (a grass strip between, the game draws an apron across it) still makes the
+        # verge run to its far outline, with its surface; a lot 9 m off does not
+        near = box(-10, HW + 5.0, 150, HW + 12.0)
+        r = self.run_edges(straight(), parking=[(near, 3)])
+        mid = slice(10, 50)
+        self.assertTrue((r["type"][1, mid] == edges.NONE).all())
+        self.assertTrue((r["surf"][1, mid] == 3).all())
+        np.testing.assert_allclose(r["off"][1, mid], min(HW + 12.0, edges.STRIP_HALF))      # (never past the ground strip)
+        far = box(-10, HW + 9.0, 150, HW + 16.0)
+        r = self.run_edges(straight(), parking=[(far, 3)])
+        self.assertTrue((r["surf"][1, mid] == 2).all() and (r["off"][1, mid] < HW + 16.0 - 0.5).all())      # (the meadow's own band)
+
     def test_strip_relative(self):
         # a sloping, bumpy ground and a road that sits 0.4 m off it (a filled dip): the centre of the strip stays 0
         ground = lambda x, z: 0.05 * np.asarray(x) + 0.3 * np.asarray(z) + 0.4  # noqa: E731

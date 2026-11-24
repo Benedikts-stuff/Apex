@@ -13,7 +13,7 @@
      RW.tiles, RW.bounds     the corridor tiles {x0, z0, x1, z1, min, h, c} and the box round all of them
      RW.fineGround(t, scene, mat)  the fine ground on the corridor tiles with the road bed on top, and the verge drape: meshes
                              into the scene, surf(x, z) -> {y, e, w, v} as passstyle.js uses it (v: room for grass on the
-                             verge), and lod (the drape's near / far chunk pairs). Every ground mesh of a real road carries aFor
+                             verge). Every ground mesh of a real road carries aFor
                              (0..1, forest by the land cover) for the terrain shader's forest tint. After it: RW.E (the drape's
                              reach per side and sample), RW.drapeAt(x, z, hint) and RW.drawnAt(x, z, hint) (the drape / the
                              topmost ground exactly as drawn)
@@ -21,7 +21,7 @@
                              coarser rings in `coarse` = { mat, colour(x, y, z, ny, out) } (a cheap material, per-vertex colour)
      RW.waterMeshes(mat)     the lakes, one still surface for all of them (named rwWater)
      RW.parkingMeshes(t, surf, {asphalt, gravel})  the parking bays on the drawn ground, one mesh per surface (named rwParking),
-                             and their kerbs (rwKerb)
+                             and their kerbs (rwKerb); RW.parkingOutlines(t) their outlines as drawn (with the access aprons)
      RW.houses(surf)         the buildings as alpine houses in one mesh (rwHouses, userData.count) and their footprint boxes
                              { ox, oz, ux, uz, hu, hv } (centre, ridge direction, half sizes with the eaves), where nothing grows
      AX.RealWorld.release()  forget the decoded world (js/world.js calls it when a world is disposed) */
@@ -119,6 +119,7 @@
     RW.farMesh = (mat, coarse) => farMesh(RW, mat, coarse);
     RW.waterMeshes = (mat) => waterMeshes(RW, mat);
     RW.parkingMeshes = (t, surf, mats) => parkingMeshes(RW, t, surf, mats);
+    RW.parkingOutlines = (t) => parkingOutlines(RW, t);
     RW.houses = (surf) => houseMesh(RW, surf);
     return RW;
   }
@@ -148,7 +149,7 @@
     for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) { let c = 0; while (c < COLS.length - 2 && COLS[c] < E[s][i] - 0.5 - 1e-6) c++; XR[s][i] = COLS[c]; XN[s][i] = COLS[c + 1]; XC[s][i] = c + 1; }
     // per tile: ground height GH, metres past the barrier GE (99 far from the road), the terrain shader's distance from the
     // road RD, and the nearest road sample NI (-1 far from the road) for surf()'s exact answer next to the road
-    let yLo = 1e9, yHi = -1e9, near = 0; const lod = [];
+    let yLo = 1e9, yHi = -1e9, near = 0;
     for (const T of tiles) {
       const n2 = NN * NN, CV = T.CV = new Uint8Array(n2), GH = T.GH = T.h.slice(), GE = T.GE = new Float32Array(n2).fill(99), RD = T.RD = new Float32Array(n2).fill(99), NI = T.NI = new Int32Array(n2).fill(-1);
       const cand = []; for (let i = 0; i < N; i++) if (t.px[i] > T.x0 - RB && t.px[i] < T.x1 + RB && t.pz[i] > T.z0 - RB && t.pz[i] < T.z1 + RB) cand.push(i);
@@ -189,6 +190,43 @@
        from (i, c + 1) to (i + 1, c), as drape() builds it: each row the physics' ground out to its exact reach XR, on the grid
        from its next column XN). NaN where no drape is drawn */
     const vY = (k, sd, c) => { const sg = sd ? 1 : -1, d = COLS[c]; if (d <= XR[sd][k] + 1e-6) return t.groundAt(k, sg * d); const g = gridY(t.px[k] + t.nx[k] * sg * d, t.pz[k] + t.nz[k] * sg * d); return g === g ? g : t.groundAt(k, sg * d) - 0.2; };
+    // the strip of quads between rows i - 1 and i reaches CM[s][i] columns: out to the wider row's first column on the grid
+    const CM = [0, 1].map((sd) => { const a = new Int32Array(N); for (let i = 1; i < N; i++) a[i] = Math.max(XC[sd][i - 1], XC[sd][i]); return a; });
+    /* where a straight piece of the drape's border (from p to q, {x, z}) crosses the grid's cell edges and diagonals (x, z and
+       x + z on whole cells): the fractions along it, so the border can bend with the grid there */
+    const crossings = (p, q) => {
+      const f = [];
+      for (const [a, b] of [[p.x / step, q.x / step], [p.z / step, q.z / step], [(p.x + p.z) / step, (q.x + q.z) / step]]) {
+        if (Math.abs(b - a) < 1e-9) continue;
+        for (let k = Math.ceil(Math.min(a, b) + 1e-6); k < Math.max(a, b) - 1e-6; k++) f.push((k - a) / (b - a));
+      }
+      return f.sort((u, v) => u - v).filter((u, k, A) => u > 1e-4 && u < 1 - 1e-4 && (!k || u - A[k - 1] > 1e-4));
+    };
+    /* a quad of the drape at its border (its outer side, or a side along a row the next strip does not reach): the border
+       follows the grid - every point where it crosses a cell edge or diagonal of the grid is a vertex on the grid, so between
+       them both are straight and the same. Such a quad is a fan of triangles from one of its inner corners: ringOf gives its
+       points in order ({x, y, z, d, k, c} with k, c for a corner) and the fan's corner o; null for a quad inside the drape */
+    const ringOf = (sd, i, c) => {
+      const cm = CM[sd], outer = c + 1 === cm[i], lo = i - 1 === 0 || c >= cm[i - 1], hi = i === N - 1 || c >= cm[i + 1];
+      if (!outer && !lo && !hi) return null;
+      const sg = sd ? 1 : -1, pt = (k, cc) => {
+        const x = t.px[k] + t.nx[k] * sg * COLS[cc], z = t.pz[k] + t.nz[k] * sg * COLS[cc], y = vY(k, sd, cc);
+        return { k, c: cc, x, z, y, d: COLS[cc], g: COLS[cc] > XR[sd][k] + 1e-6 && gridY(x, z) === y };
+      };
+      const A = pt(i - 1, c), A1 = pt(i - 1, c + 1), B = pt(i, c), B1 = pt(i, c + 1);
+      const edge = (p, q) => {
+        const L = [p]; if (!p.g || !q.g) return L;
+        for (const f of crossings(p, q)) { const x = p.x + (q.x - p.x) * f, z = p.z + (q.z - p.z) * f, g = gridY(x, z); L.push({ x, z, y: g === g ? g : p.y + (q.y - p.y) * f, d: p.d + (q.d - p.d) * f }); }
+        return L;
+      };
+      const ring = [].concat(lo ? edge(A, A1) : [A], outer ? edge(A1, B1) : [A1], hi ? edge(B1, B) : [B1], [B]);
+      return { ring, o: lo && !hi ? ring.length - 1 : 0 };
+    };
+    const inTri = (x, z, p, q, r) => {      // barycentric height over a triangle of {x, y, z}, NaN outside
+      const den = (q.z - r.z) * (p.x - r.x) + (r.x - q.x) * (p.z - r.z); if (Math.abs(den) < 1e-12) return NaN;
+      const u = ((q.z - r.z) * (x - r.x) + (r.x - q.x) * (z - r.z)) / den, w = ((r.z - p.z) * (x - r.x) + (p.x - r.x) * (z - r.z)) / den, v = 1 - u - w;
+      return u >= -1e-4 && w >= -1e-4 && v >= -1e-4 ? u * p.y + w * q.y + v * r.y : NaN;
+    };
     const drapeAt = (x, z, hint) => {
       let i = t.nearest(x, z, hint); if (t.along(i, x, z) < 0) i = i - 1; if (i < 0 || i >= N - 1) return NaN;
       const lat = t.lateral(i, x, z), sd = lat < 0 ? 0 : 1, sg = sd ? 1 : -1, a = Math.abs(lat), cm = Math.max(XC[sd][i], XC[sd][i + 1]);
@@ -196,17 +234,15 @@
       let c0 = 0; while (c0 < cm - 1 && COLS[c0 + 1] <= a) c0++;
       for (const c of [c0, c0 - 1, c0 + 1]) {
         if (c < 0 || c >= cm) continue;
-        const P = (k, cc) => [t.px[k] + t.nx[k] * sg * COLS[cc], t.pz[k] + t.nz[k] * sg * COLS[cc]];
+        const R = ringOf(sd, i + 1, c);
+        if (R) { const { ring, o } = R; for (let k = 1; k < ring.length - 1; k++) { const y = inTri(x, z, ring[o], ring[(o + k) % ring.length], ring[(o + k + 1) % ring.length]); if (y === y) return y; } continue; }
+        const P = (k, cc) => ({ x: t.px[k] + t.nx[k] * sg * COLS[cc], z: t.pz[k] + t.nz[k] * sg * COLS[cc], y: vY(k, sd, cc) });
         const A = P(i, c), B = P(i, c + 1), C = P(i + 1, c), D = P(i + 1, c + 1);
-        for (const [p, q, r, ya, yb, yc] of [[A, B, C, () => vY(i, sd, c), () => vY(i, sd, c + 1), () => vY(i + 1, sd, c)], [B, D, C, () => vY(i, sd, c + 1), () => vY(i + 1, sd, c + 1), () => vY(i + 1, sd, c)]]) {
-          const den = (q[1] - r[1]) * (p[0] - r[0]) + (r[0] - q[0]) * (p[1] - r[1]); if (Math.abs(den) < 1e-9) continue;
-          const u = ((q[1] - r[1]) * (x - r[0]) + (r[0] - q[0]) * (z - r[1])) / den, w = ((r[1] - p[1]) * (x - r[0]) + (p[0] - r[0]) * (z - r[1])) / den, v = 1 - u - w;
-          if (u >= -1e-4 && w >= -1e-4 && v >= -1e-4) return u * ya() + w * yb() + v * yc();
-        }
+        let y = inTri(x, z, A, B, C); if (y === y) return y; y = inTri(x, z, B, D, C); if (y === y) return y;
       }
       return a <= Math.min(XR[sd][i], XR[sd][i + 1]) + 1e-6 ? t.roadY(x, z, i) : NaN;      // (on a row's own line, a hair off both triangles)
     };
-    RW.drapeAt = drapeAt;      // (for the checks)
+    RW.drapeAt = drapeAt; RW.drapeCols = { COLS, XR, XN, XC }; RW.gridY = gridY;      // (for the checks)
     // the topmost ground drawn at (x, z): the drape where it is drawn, the grid (parkingMeshes lays the bays on it)
     // (a grid triangle wholly under the drape is not drawn: not counted)
     RW.drawnAt = (x, z, hint) => {
@@ -253,7 +289,7 @@
         g.setAttribute('aRoad', new THREE.Float32BufferAttribute(rd, 1)); g.setAttribute('aGrav', new THREE.Float32BufferAttribute(new Float32Array(rd.length).fill(-9), 1)); g.setAttribute('aFor', new THREE.Float32BufferAttribute(fo, 1)); g.setIndex(idx); g.computeBoundingSphere();
         const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.name = 'rwTile'; sc.add(m);
       }
-      drape(RW, t, E, XR, COLS, sc, mat, gridY, gridFo, lod);
+      drape(RW, t, XR, COLS, CM, ringOf, sc, mat, gridY, gridFo);
     }
     // what stands where: as passstyle.js's surf() for the other tracks - the grid's triangles exactly as drawn. Next to the road
     // (within the drape) the answer is the physics' own ground, which is what the drape shows there and what the bikes ride
@@ -283,7 +319,7 @@
       }
       return surfE;
     };
-    return { surf, yLo, yHi, E, lod, info: { tiles: tiles.length, near, ms: Math.round(performance.now() - T0) } };
+    return { surf, yLo, yHi, E, info: { tiles: tiles.length, near, ms: Math.round(performance.now() - T0) } };
   }
 
   /* how far out the drape goes, per side and sample: a metre past the barrier (the rideable verge ends at it). A verge that
@@ -387,58 +423,51 @@
     C.push(W); C.sort((p, q) => p - q);
     return C.filter((d, k) => !k || d - C[k - 1] > 1e-3);
   }
-  function drape(RW, t, E, XR, COLS, sc, mat0, gridY, gridFo, lod) {
-    const THREE = root.THREE, N = t.n, hw = t.hw, K = COLS.length, CH = 256;      // (CH: rows per chunk, a quarter kilometre of road)
-    // the far version of a chunk (lod: a near / far pair per chunk, js/passstyle.js switches them by distance like its trees):
-    // the same vertices, every other row and only the columns every 25 cm over the first 3.5 m and every metre beyond
-    const COARSE = COLS.map((d, k) => (d <= hw + 3.5 + 1e-6 ? Math.abs((d - hw) / 0.25 - Math.round((d - hw) / 0.25)) < 1e-3 : Math.abs(d - Math.round(d)) < 1e-3) || k === K - 1);
-    const nextCoarse = (c) => { while (c < K - 1 && !COARSE[c]) c++; return c; };
+  function drape(RW, t, XR, COLS, CM, ringOf, sc, mat0, gridY, gridFo) {
+    const THREE = root.THREE, N = t.n, hw = t.hw, K = COLS.length, CH = 256, step = RW.step;      // (CH: rows per chunk, a quarter kilometre of road)
     const mat = mat0.clone(); mat.onBeforeCompile = mat0.onBeforeCompile; mat.customProgramCacheKey = mat0.customProgramCacheKey; mat.polygonOffset = true; mat.polygonOffsetFactor = -1; mat.polygonOffsetUnits = -1;
+    // the grid's slope at a point (as the grid's own nodes have it: differences over a cell either way)
+    const gridN = (x, z, out) => {
+      const hx = gridY(x + step, z) - gridY(x - step, z), hz = gridY(x, z + step) - gridY(x, z - step);
+      const nx = hx === hx ? -hx / (2 * step) : 0, nz = hz === hz ? -hz / (2 * step) : 0, l = Math.hypot(nx, 1, nz); out[0] = nx / l; out[1] = 1 / l; out[2] = nz / l;
+    };
+    const nrm = [0, 0, 0];
     for (let s = 0; s < 2; s++) {
-      const sg = s ? 1 : -1, pos = new Float32Array(N * K * 3), rd = new Float32Array(N * K), fo = new Float32Array(N * K), idx = [], cE = new Int32Array(N);
-      for (let i = 0; i < N; i++) { let c = 0; while (c < K && COLS[c] <= XR[s][i] + 1e-6) c++; cE[i] = Math.max(1, Math.min(c, K - 1)); }      // (the first column on the grid)
+      const sg = s ? 1 : -1, cm = CM[s], pos = new Float32Array(N * K * 3), rd = new Float32Array(N * K), fo = new Float32Array(N * K), idx = [], onGrid = new Uint8Array(N * K);
       for (let i = 0; i < N; i++) {
-        for (let c = 0; c < K; c++) {
+        const reachC = Math.max(cm[i], i < N - 1 ? cm[i + 1] : 0);
+        for (let c = 0; c <= Math.min(reachC, K - 1); c++) {
           const d = COLS[c], o = (i * K + c) * 3, x = t.px[i] + t.nx[i] * sg * d, z = t.pz[i] + t.nz[i] * sg * d;
-          let y = t.groundAt(i, sg * d); if (c >= cE[i]) { const g = gridY(x, z); y = g === g ? g : y - 0.2; }
-          pos[o] = x; pos[o + 1] = y; pos[o + 2] = z;
-          rd[i * K + c] = d - (hw + 0.8); fo[i * K + c] = c <= Math.max(cE[i], i ? cE[i - 1] : 0, i > 1 ? cE[i - 2] : 0, i < N - 1 ? cE[i + 1] : 0, i < N - 2 ? cE[i + 2] : 0) + 5 ? gridFo(x, z) : 0;      // (as far as any quad of it, near or far, reaches)
+          let y = t.groundAt(i, sg * d); if (d > XR[s][i] + 1e-6) { const g = gridY(x, z); if (g === g) { y = g; onGrid[i * K + c] = 1; } else y -= 0.2; }
+          pos[o] = x; pos[o + 1] = y; pos[o + 2] = z; rd[i * K + c] = d - (hw + 0.8); fo[i * K + c] = gridFo(x, z);
         }
       }
-      // the quads between rows i - 1 and i, out to the wider row's first column on the grid; vertex (row, column) at row * S + c
-      const quads = (i, r0, S) => { for (let c = 0; c < Math.max(cE[i - 1], cE[i]); c++) { const a = (i - 1 - r0) * S + c, bb = a + S; if (s) idx.push(a, a + 1, bb, a + 1, bb + 1, bb); else idx.push(a, bb, a + 1, a + 1, bb, bb + 1); } };
-      for (let i = 1; i < N; i++) quads(i, 0, K);
+      for (let i = 1; i < N; i++) for (let c = 0; c < cm[i]; c++) { const a = (i - 1) * K + c, bb = a + K; if (s) idx.push(a, a + 1, bb, a + 1, bb + 1, bb); else idx.push(a, bb, a + 1, a + 1, bb, bb + 1); }
       const big = new THREE.BufferGeometry(); big.setAttribute('position', new THREE.BufferAttribute(pos, 3)); big.setIndex(idx); big.computeVertexNormals();
       const nor = big.attributes.normal.array; big.dispose(); idx.length = 0;
+      // where the drape lies on the grid it takes the grid's slope too: the two shade alike where they meet
+      for (let v = 0; v < N * K; v++) if (onGrid[v]) { gridN(pos[v * 3], pos[v * 3 + 2], nrm); nor[v * 3] = nrm[0]; nor[v * 3 + 1] = nrm[1]; nor[v * 3 + 2] = nrm[2]; }
       for (let r0 = 0; r0 < N - 1; r0 += CH) {
         // a chunk keeps only the columns its rows use (the full width is there for the widest verge only)
-        const r1 = Math.min(N - 1, r0 + CH); let S = 2; for (let i = r0; i <= r1; i++) S = Math.max(S, nextCoarse(cE[i]) + 1);
-        const nv = (r1 - r0 + 1) * S, P = new Float32Array(nv * 3), Nn = new Float32Array(nv * 3), Rd = new Float32Array(nv), Fo = new Float32Array(nv);
-        for (let i = r0; i <= r1; i++) for (let c = 0; c < S; c++) {
-          const from = i * K + c, to = (i - r0) * S + c;
-          for (let q = 0; q < 3; q++) { P[to * 3 + q] = pos[from * 3 + q]; Nn[to * 3 + q] = nor[from * 3 + q]; }
-          Rd[to] = rd[from]; Fo[to] = fo[from];
+        const r1 = Math.min(N - 1, r0 + CH); let S = 2; for (let i = r0 + 1; i <= r1; i++) S = Math.max(S, cm[i] + 1);
+        const P = [], Nn = [], Rd = [], Fo = [];
+        for (let i = r0; i <= r1; i++) for (let c = 0; c < S; c++) { const from = i * K + c; P.push(pos[from * 3], pos[from * 3 + 1], pos[from * 3 + 2]); Nn.push(nor[from * 3], nor[from * 3 + 1], nor[from * 3 + 2]); Rd.push(rd[from]); Fo.push(fo[from]); }
+        const V = (i, c) => (i - r0) * S + c;
+        for (let i = r0 + 1; i <= r1; i++) for (let c = 0; c < cm[i]; c++) {
+          const R = ringOf(s, i, c);
+          if (!R) { const a = V(i - 1, c), a1 = a + 1, b = V(i, c), b1 = b + 1; if (s) idx.push(a, a1, b, a1, b1, b); else idx.push(a, b, a1, a1, b, b1); continue; }
+          // a quad at the border: its corners and the points where its border crosses the grid, as a fan (ringOf)
+          const vi = R.ring.map((p) => {
+            if (p.k !== undefined) return V(p.k, p.c);
+            gridN(p.x, p.z, nrm); P.push(p.x, p.y, p.z); Nn.push(nrm[0], nrm[1], nrm[2]); Rd.push(p.d - (hw + 0.8)); Fo.push(gridFo(p.x, p.z)); return P.length / 3 - 1;
+          });
+          for (let k = 1; k < vi.length - 1; k++) { const p0 = vi[R.o], p1 = vi[(R.o + k) % vi.length], p2 = vi[(R.o + k + 1) % vi.length]; if (s) idx.push(p0, p1, p2); else idx.push(p0, p2, p1); }
         }
-        for (let i = r0 + 1; i <= r1; i++) quads(i, r0, S);
-        const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Nn, 3));
-        g.setAttribute('aRoad', new THREE.BufferAttribute(Rd, 1)); g.setAttribute('aGrav', new THREE.BufferAttribute(new Float32Array(nv).fill(-9), 1)); g.setAttribute('aFor', new THREE.BufferAttribute(Fo, 1));
-        g.setIndex(idx.splice(0, idx.length)); g.computeBoundingSphere();
-        const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.name = 'rwVerge'; sc.add(m);
-        // the far version: rows r0, r0 + 2, ... (and r1), out to the first coarse column at or past the rows' reach on the grid
-        const fi = [];
-        for (let a = r0; a < r1; a += 2) {
-          const b = Math.min(a + 2, r1); let lim = 0; for (let i = a; i <= b; i++) lim = Math.max(lim, cE[i]); lim = nextCoarse(lim);
-          for (let c0 = 0; c0 < lim; ) {
-            const c1 = nextCoarse(c0 + 1), A = (a - r0) * S + c0, B = (a - r0) * S + c1, C = (b - r0) * S + c0, D = (b - r0) * S + c1;
-            if (s) fi.push(A, B, C, B, D, C); else fi.push(A, C, B, B, C, D);
-            c0 = c1;
-          }
-        }
-        const gf = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'aRoad', 'aGrav', 'aFor']) gf.setAttribute(k, g.attributes[k]);
-        gf.setIndex(fi); gf.boundingSphere = g.boundingSphere;
-        const mf = new THREE.Mesh(gf, mat); mf.receiveShadow = true; mf.name = 'rwVergeFar'; mf.visible = false; sc.add(mf);
-        lod.push({ x: g.boundingSphere.center.x, z: g.boundingSphere.center.z, hd: g.boundingSphere.radius, near: m, far: mf, d: 15 });
+        const nv = P.length / 3, gg = new THREE.BufferGeometry();
+        gg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); gg.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3));
+        gg.setAttribute('aRoad', new THREE.Float32BufferAttribute(Rd, 1)); gg.setAttribute('aGrav', new THREE.BufferAttribute(new Float32Array(nv).fill(-9), 1)); gg.setAttribute('aFor', new THREE.Float32BufferAttribute(Fo, 1));
+        gg.setIndex(idx.splice(0, idx.length)); gg.computeBoundingSphere();
+        const m = new THREE.Mesh(gg, mat); m.receiveShadow = true; m.name = 'rwVerge'; sc.add(m);
       }
     }
   }
@@ -544,20 +573,28 @@
     let A = 0; for (let k = 0; k < P.length; k++) { const p = P[k], q = P[(k + 1) % P.length]; A += p[0] * q[1] - q[0] * p[1]; }
     if (A < 0) P.reverse();
     /* a bay a few metres off the road (a lay-by mapped as its own area) runs on to the road: its side facing the road (its
-       points within 1.5 m of its nearest, up to 3 m off the asphalt's edge) is pulled to just under the asphalt. Not a sliver
-       less than 2 m deep, which would fold up (it is drawn as mapped) */
-    const hw = t.hw, L = P.map(([x, z]) => { const j = t.nearest(x, z, -1); return [j, t.lateral(j, x, z), Math.abs(t.along(j, x, z)) <= 1.5]; });
-    let m = 1e9, M = -1e9; for (const [, l, ok] of L) if (ok) { m = Math.min(m, Math.abs(l)); M = Math.max(M, Math.abs(l)); }
-    const band = M - m > 2 ? Math.min(hw + 3, m + 1.5) : -1;
+       points within 1.5 m of its nearest, up to 3 m off the asphalt's edge) is pulled to just under the asphalt. A lot further
+       off, up to PARK_REACH (8 m, tools/realroad/edges.py: the verge runs over to it), gets an access apron of its own surface
+       instead: the 5 m of its road side round its nearest point pulled to the asphalt the same way. Not a sliver less than 2 m
+       deep, which would fold up (it is drawn as mapped) */
+    const hw = t.hw, L = P.map(([x, z]) => { const j = t.nearest(x, z, -1); return [j, t.lateral(j, x, z), Math.abs(t.along(j, x, z)) <= 1.5, j * t.ds + t.along(j, x, z)]; });
+    let m = 1e9, M = -1e9, S0 = 0; for (const [, l, ok, sa] of L) if (ok) { if (Math.abs(l) < m) { m = Math.abs(l); S0 = sa; } M = Math.max(M, Math.abs(l)); }
+    const apron = m >= hw + 3, band = M - m > 2 && m < hw + PARK_REACH ? (apron ? m + 1.5 : Math.min(hw + 3, m + 1.5)) : -1;
     return P.map(([x, z], k) => {
-      const [j, l, ok] = L[k], al = Math.abs(l);
-      if (!ok || al >= band || al < hw - 0.3) return [x, z, al < hw + 1];
+      const [j, l, ok, sa] = L[k], al = Math.abs(l);
+      if (!ok || al >= band || al < hw - 0.3 || (apron && Math.abs(sa - S0) > 2.5)) return [x, z, al < hw + 1];
       const d = (l < 0 ? -1 : 1) * (hw - 0.3) - l; return [x + t.nx[j] * d, z + t.nz[j] * d, true];
     });
   }
+  const PARK_REACH = 8;
+  /* the bays' outlines as drawn, [{ surf, O: [[x, z, pulled], ...] }] (counter-clockwise), worked out once per track */
+  function parkingOutlines(RW, t) {
+    if (!RW._bays) RW._bays = (RW.W.parking || []).map((pk) => ({ surf: pk.surf, O: bayOutline(t, pk.poly) }));
+    return RW._bays;
+  }
   function parkingMeshes(RW, t, surf, mats) {
     const THREE = root.THREE, by = { asphalt: [], gravel: [] }, CELL = 1, LIFT = 0.018;
-    for (const pk of RW.W.parking || []) (by[pk.surf] || by.asphalt).push(bayOutline(t, pk.poly));
+    for (const b of parkingOutlines(RW, t)) (by[b.surf] || by.asphalt).push(b.O);
     let hint = -1; const roadSide = (x, z) => { const j = hint = t.nearest(x, z, hint); return Math.abs(t.along(j, x, z)) < 2 && Math.abs(t.lateral(j, x, z)) < t.hw + 0.4 ? j : -1; };
     const ground = RW.drawnAt || ((x, z) => surf(x, z).y), memo = new Map();
     const yAt = (x, z) => {      // (under the road's ribbon: a centimetre below it)

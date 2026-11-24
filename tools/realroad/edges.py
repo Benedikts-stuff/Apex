@@ -10,7 +10,9 @@ the barrier (or the end of the verge band), `verge` the rideable width in front 
 Types: 0 rail, 1 bales, 2 wall, 3 rock, 4 bank, 5 house, 6 none (verge band only).
 
 The rule, first match wins (at the sample's edge, half width hw):
-  parking   an OSM parking lot touches the edge: type 6, the verge runs to the lot's far outline, with the lot's surface
+  parking   an OSM parking lot within PARK_REACH (8 m) of the edge: type 6, the verge runs to the lot's far outline (at most to
+            the ground strip's edge, 16 m: the physics has no ground past it), with the lot's surface (where a grass strip lies
+            between, the game draws an access apron of the lot's surface across it)
   house     a building within 3 m of the edge: type 5, at the facade
   OSM       a guard_rail within 3 m: rail; a wall or retaining wall: wall (at the mapped line)
   drop      the ground falls more than 1.5 m within 4 m of the edge: rail
@@ -48,6 +50,8 @@ RAIL_REACH = 3.0
 BALES_RADIUS = 25.0
 OFF_RAIL, OFF_WALL, OFF_BALES, OFF_BANK = 1.0, 1.25, 1.2, 1.0  # barrier offsets from the road edge, like the game's armco/wall
 MIN_BEYOND_EDGE = 0.3
+PARK_REACH = 8.0      # a parking lot this close to the edge is reached from the road (js/realworld.js draws the apron)
+STRIP_HALF = 16.0     # the ground strip's half width (strip below): the physics has no ground past it, no verge ends past it
 VOTE = 7              # samples in the type vote window
 
 
@@ -240,7 +244,7 @@ def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parki
         reach_rise = offs <= hw + RISE_REACH + 1e-9
         for i in range(n):
             p = xz[i]
-            # parking lots touching the edge
+            # parking lots touching the edge or within PARK_REACH of it
             ray = _ray(p, nrm[i], side, hw, hw + 40.0)
             hits = []
             if pt is not None:
@@ -249,11 +253,11 @@ def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parki
                     if g.is_empty:
                         continue
                     seg = sorted(ray.project(Point(c)) for c in _coords(g))
-                    if seg[0] <= 1.0:
+                    if seg[0] <= PARK_REACH:
                         hits.append((seg[-1], psurf[kk]))
             if hits:
                 far, sf = max(hits)
-                park_off[side, i], park_surf[side, i] = hw + far, sf
+                park_off[side, i], park_surf[side, i] = min(hw + far, STRIP_HALF), sf
                 continue          # cand stays NONE
             ray = _ray(p, nrm[i], side, hw, hw + max(HOUSE_REACH, RAIL_REACH))
             hb = _first_hit(_ray(p, nrm[i], side, hw, hw + HOUSE_REACH), bl, bt)
@@ -329,7 +333,7 @@ def runs(res, ds=2.0, length=None):
     return out
 
 
-def strip(xz, y, width, ground, half=16, step=1):
+def strip(xz, y, width, ground, half=STRIP_HALF, step=1):
     """Ground height minus road height [cm, int16], rows by sample, columns lateral -half..+half in `step` m (left negative).
     The error between the DEM under the centre line and the road height (a bridge, a filled gully) is faded out across the
     road width, so the value at lateral 0 is exactly 0 and beside the road the real ground shows."""

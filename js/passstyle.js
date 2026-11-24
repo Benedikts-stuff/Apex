@@ -583,6 +583,19 @@ ${DIRT_COL}` : `
     const isWide = (i, s) => t.barType[s][i] === 6 && t.bar[s][i] - hw > WIDE;
     info.wide = [];
     const furnD = (i, s, off, kind) => { if (!isWide(i, s)) return behind(i, s); info.wide.push([kind, i, s, +t.bar[s][i].toFixed(1)]); return hw + off; };
+    // nothing of it stands on a parking bay or its access apron (their outlines as drawn), nor within r metres of one
+    const bays = RW.parkingOutlines ? RW.parkingOutlines(t).map(({ O }) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of O) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return { O, x0, x1, z0, z1 }; }) : [];
+    const inBay = (x, z, r) => bays.some(({ O, x0, x1, z0, z1 }) => {
+      if (x < x0 - r || x > x1 + r || z < z0 - r || z > z1 + r) return false;
+      let o = false, e = 1e9;
+      for (let a = 0, b = O.length - 1; a < O.length; b = a++) {
+        const [ax, az] = O[b], [bx, bz] = O[a]; if ((az > z) !== (bz > z) && x < ax + (bx - ax) * (z - az) / (bz - az)) o = !o;
+        const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)); e = Math.min(e, Math.hypot(ax + dx * u - x, az + dz * u - z));
+      }
+      return o || e < r;
+    });
+    // a stone or sign that would stand on a bay moves on down the road (up to 20 m) until it is clear of it
+    const clearOfBays = (i, s, dOf) => { for (let k = 0; k <= 20; k++) { const j = Math.min(N - 1, i + k), [x, z] = at(j, s, dOf(j)); if (!inBay(x, z, 0.6)) return j; } return i; };
 
     // ---- bales (type 1): two high along the barrier line, their inner face on it
     {
@@ -625,7 +638,7 @@ ${DIRT_COL}` : `
         const i = Math.round(k * 50 / ds);
         for (const s of [0, 1]) {
           if (t.barType[s][i] !== 6 || t.bar[s][i] < hw + 0.6) continue;
-          const d = Math.min(hw + 1.0, t.bar[s][i] - 0.1), [x, z] = at(i, s, d);
+          const d = Math.min(hw + 1.0, t.bar[s][i] - 0.1), [x, z] = at(i, s, d); if (inBay(x, z, 0.5)) continue;
           list.push([x, gy(i, s, d) - 0.05, z, -t.yaw[i]]);      // (reflector on its -x face: back down the road)
         }
       }
@@ -636,7 +649,8 @@ ${DIRT_COL}` : `
       const g = new GeoBuilder(); g.add(roundedBox(0.28, 0.5, 0.2, 0.06, 2), M(0, 0.25, 0), 0xe9e6de); g.add(roundedBox(0.29, 0.1, 0.21, 0.04, 2), M(0, 0.47, 0), 0xc8281e);
       const list = [];
       for (let k = 1; t.startIdx + k * 1000 / ds <= N - 1; k++) {      // (counted from the start line)
-        const i = t.startIdx + Math.round(k * 1000 / ds); let s = right(i); if (t.barType[s][i] === 2) s = 1 - s;
+        let i = t.startIdx + Math.round(k * 1000 / ds), s = right(i); if (t.barType[s][i] === 2) s = 1 - s;
+        i = clearOfBays(i, s, (j) => (isWide(j, s) ? hw + 1.1 : behind(j, s)));
         const d = furnD(i, s, 1.1, 'km'), [x, z] = at(i, s, d); list.push([x, gy(i, s, d) - 0.05, z, toRoad(i, s)]); o.cover(x, z); coverDisc(x, z, 1, noTree);
       }
       info.km = inst(g.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), list, 'psKmStone', false);
@@ -681,7 +695,9 @@ ${DIRT_COL}` : `
         if (c.radius >= 40) continue;
         const s = 1 - c.inside, n = Math.max(3, Math.round((c.to - c.from) * ds / 9));
         for (let k = 0; k < n; k++) {
-          const i = Math.round(c.from + (k + 0.5) * (c.to - c.from) / n), d = furnD(i, s, 1.3, 'chevron');
+          const i = Math.round(c.from + (k + 0.5) * (c.to - c.from) / n), d0 = isWide(i, s) ? hw + 1.3 : behind(i, s);
+          { const [x0, z0] = at(i, s, d0); if (inBay(x0, z0, 0.6)) continue; }
+          const d = furnD(i, s, 1.3, 'chevron');
           const [x, z] = at(i, s, d), g0 = gy(i, s, d), y = Math.max(g0, t.py[i]) + 1.05, ry = toRoad(i, s);
           const fwd = Math.cos(t.yaw[i]) * Math.cos(ry) - Math.sin(t.yaw[i]) * Math.sin(ry);      // the road's way along the board's +x
           lists[fwd > 0 ? 0 : 1].push([x, y, z, ry]); coverDisc(x, z, 1, noTree); posts.push([x - Math.sin(ry) * 0.04, g0 - 0.1, z - Math.cos(ry) * 0.04, ry, 1, y + 0.1 - (g0 - 0.1), 1]);
@@ -708,8 +724,9 @@ ${DIRT_COL}` : `
       const geo = merged([[face, null], [back, [0.02, 0.98]]]);
       const lists = [[], []];
       for (const c of hairpins) {
-        const i = c.from - Math.round(80 / ds); if (i < 2) continue;
+        let i = c.from - Math.round(80 / ds); if (i < 2) continue;
         let s = right(i); if (t.barType[s][i] === 2) s = 1 - s;
+        i = clearOfBays(i, s, (j) => (isWide(j, s) ? hw + 1.5 : behind(j, s)));
         const d = furnD(i, s, 1.5, 'sign'), [x, z] = at(i, s, d), g0 = gy(i, s, d), y = Math.max(g0, t.py[i]) + 2.0, ry = toTraffic(i);
         lists[c.turn > 0 ? 0 : 1].push([x, y, z, ry]); coverDisc(x, z, 1, noTree); posts.push([x - Math.sin(ry) * 0.04, g0 - 0.1, z - Math.cos(ry) * 0.04, ry, 1, y - (g0 - 0.1), 1]);
       }
@@ -736,7 +753,7 @@ ${DIRT_COL}` : `
         let best = null;
         for (const s of [0, 1]) {
           if (t.barType[s][c.apex] === 2) continue;
-          const d = t.bar[s][c.apex] + 1.8, [x, z] = at(c.apex, s, d), j = t.nearest(x, z, c.apex); if (Math.abs(j - c.apex) > 10) continue;
+          const d = t.bar[s][c.apex] + 1.8, [x, z] = at(c.apex, s, d), j = t.nearest(x, z, c.apex); if (Math.abs(j - c.apex) > 10 || inBay(x, z, 1.5)) continue;
           const y = surf(x, z).y, cost = Math.abs(y - t.py[c.apex]), eye = t.py[c.apex] + 1.4, top = y + 2.2;
           let seen = top > t.py[c.apex] - 0.5;
           for (let e = hw + 0.5; seen && e < d - 0.5; e += 0.5) if (gy(c.apex, s, e) > eye + (top - eye) * (e - hw) / (d - hw)) seen = false;
@@ -756,9 +773,10 @@ ${DIRT_COL}` : `
       const pm = RW.parkingMeshes(t, surf, { asphalt: am, gravel: gm }); for (const m of pm) sc.add(m);
       info.parking = pm.reduce((a, m) => a + m.userData.polys, 0);
       const inPoly = (P, x, z) => { let r = false; for (let a = 0, b = P.length - 1; a < P.length; b = a++) { const za = P[a][1], zb = P[b][1]; if ((za > z) !== (zb > z) && x < P[a][0] + (P[b][0] - P[a][0]) * (z - za) / (zb - za)) r = !r; } return r; };
-      for (const pk of RW.W.parking || []) {
-        let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of pk.poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-        for (let a = Math.floor(x0); a <= x1; a++) for (let b = Math.floor(z0); b <= z1; b++) if (inPoly(pk.poly, a + 0.5, b + 0.5) || inPoly(pk.poly, a, b) || inPoly(pk.poly, a + 1, b + 1)) o.cover(a + 0.5, b + 0.5);
+      for (const { O } of bays) {      // (the outlines as drawn, with their aprons; no tree within a metre and a half of one either)
+        let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of O) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+        for (let a = Math.floor(x0); a <= x1; a++) for (let b = Math.floor(z0); b <= z1; b++) if (inPoly(O, a + 0.5, b + 0.5) || inPoly(O, a, b) || inPoly(O, a + 1, b + 1)) o.cover(a + 0.5, b + 0.5);
+        for (let a = Math.floor(x0 - 2); a <= x1 + 2; a++) for (let b = Math.floor(z0 - 2); b <= z1 + 2; b++) if (inBay(a + 0.5, b + 0.5, 1.5)) noTree.add(ckey(a + 0.5, b + 0.5));
       }
       const H = RW.houses(surf); sc.add(H.mesh); info.houses = H.mesh.userData.count;
       for (const f of H.foot) {
@@ -907,7 +925,6 @@ ${DIRT_COL}` : `
       ({ x0: gx0, z0: gz0, x1: gx1, z1: gz1 } = RW.bounds);
       tm = terrainMat(new THREE.Vector4(gx0, gz0, gx1, gz1), true); tm.userData.box = new THREE.Vector4(gx0, gz0, gx1, gz1); this.terrainMat = tm;
       const FG = RW.fineGround(t, sc, tm); surf = FG.surf; yLo = FG.yLo; yHi = FG.yHi; this.fineInfo = FG.info;
-      (this.treeLod || (this.treeLod = [])).push(...FG.lod);      // (the verge drape's near and far versions, switched like the trees')
       this.surf = surf; this.heightAt = (x, z) => surf(x, z).y;
     } else {
     const GSTEP = 2, M0 = 170;
@@ -1318,7 +1335,9 @@ ${DIRT_COL}` : `
     {
       const profile = [[0.0, 0.52], [0.07, 0.56], [0.03, 0.645], [0.08, 0.71], [0.03, 0.775], [0.07, 0.86], [0.0, 0.9]];
       const pos = [], idx = [], NPf = profile.length;
-      const postGB = new GeoBuilder(); postGB.add(new THREE.BoxGeometry(0.1, 1.35, 0.14), M(0.07, 0.25, 0), 0x9a9da2); postGB.add(new THREE.BoxGeometry(0.15, 0.32, 0.12), M(-0.045, 0.71, 0), 0x86898e);
+      // (a real road: the posts reach 2.5 m down - where a run of rail starts or ends its shoulder eases into the ground falling
+      // away beside it, and a post there still stands in the ground)
+      const POST_FOOT = REAL ? -2.5 : -0.425, postGB = new GeoBuilder(); postGB.add(new THREE.BoxGeometry(0.1, 0.925 - POST_FOOT, 0.14), M(0.07, (0.925 + POST_FOOT) / 2, 0), 0x9a9da2); postGB.add(new THREE.BoxGeometry(0.15, 0.32, 0.12), M(-0.045, 0.71, 0), 0x86898e);
       const postGeo = postGB.build(), posts = [];
       for (const t of TRKS) for (const sd of [0, 1]) {
         const N = t.n, X = t !== TRKS[0]; const sg = sd ? 1 : -1; let prev = false;
@@ -1342,7 +1361,7 @@ ${DIRT_COL}` : `
       const pm = new THREE.InstancedMesh(postGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 }), posts.length);
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), pv = new THREE.Vector3();
       posts.forEach(([x, y, z, ry], k) => { q.setFromAxisAngle(up, ry); m4.compose(pv.set(x, y, z), q, one); pm.setMatrixAt(k, m4); });
-      pm.castShadow = true; pm.receiveShadow = true; pm.frustumCulled = false; pm.name = 'psRailPost'; pm.userData.foot = -0.425; sc.add(pm);      // (foot: the post's bottom below its base point)
+      pm.castShadow = true; pm.receiveShadow = true; pm.frustumCulled = false; pm.name = 'psRailPost'; pm.userData.foot = POST_FOOT; sc.add(pm);      // (foot: the post's bottom below its base point)
     }
 
     /* ---- circuit: straw bales stacked two high in front of the rails behind every gravel trap (the outside of the corners) */

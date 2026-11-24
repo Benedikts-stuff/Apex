@@ -91,20 +91,35 @@ const stripAt = (i, d) => { const rr = i * t.ds * k / S.ds, r0 = Math.floor(rr),
   return (cell(r0, c0) * (1 - fc) + cell(r0, c0 + 1) * fc) * (1 - fr) + (cell(r0 + 1, c0) * (1 - fc) + cell(r0 + 1, c0 + 1) * fc) * fr; };
 { const i = 1200, d = -(t.hw + 2); assert.strictEqual(t.barType[0][i], 6); assert.ok(Math.abs(t.groundAt(i, d) - (t.py[i] + stripAt(i, d))) < 0.02); }
 
-// (Task 11b) a flat shoulder in front of a rail (type 0) or bales (1): the road's height out to the barrier and its depth, the
-// strip's own ground 1.5 m behind that, no jump anywhere across; the barrier line (bar) itself is untouched
+// (Task 11b) a flat shoulder in front of a rail (type 0) or bales (1), on the samples of their runs only: the road's height out to
+// the barrier and its depth (bar + 0.2 for a rail, + 0.6 for bales), the strip's own ground 1.5 m behind that, no jump anywhere
+// across, easing in over the first and last 2 samples of a run (weights 1/3, 2/3). Every other sample-side keeps the ground of
+// 3e18e56 exactly (g0: its groundAt, copied here); the barrier line (bar) itself is untouched
 {
-  let rails = 0, bales = 0;
-  for (let i = 5; i < t.n - 5; i++) for (const sd of [0, 1]) {
-    const T = t.barType[sd][i], sg = sd ? 1 : -1; if (T > 1) continue;
-    let run = true; for (let o = -4; o <= 4; o++) run = run && t.barType[sd][i + o] === T; if (!run) continue;
-    const B = t.bar[sd][i] + (T === 1 ? 0.6 : 0.2);
-    for (let d = t.hw; d <= B; d += 0.1) assert.ok(Math.abs(t.groundAt(i, sg * d) - t.py[i]) < 1e-4, 'shoulder not flat at ' + i + ' ' + sd + ' ' + d.toFixed(1));
+  const sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+  const g0 = (i, d) => {
+    const Sx = t.strip, y = t.py[i]; if (Math.abs(d) <= t.hw) return y;
+    const rr = Math.min(Math.max(i * t.ds * t.bk / Sx.ds, 0), Sx.rows - 1), r0 = Math.floor(rr), r1 = Math.min(r0 + 1, Sx.rows - 1), fr = rr - r0;
+    const cc = Math.min(Math.max((d + Sx.w) / Sx.step, 0), Sx.cols - 1), c0 = Math.floor(cc), c1 = Math.min(c0 + 1, Sx.cols - 1), fc = cc - c0, v = Sx.v;
+    const a = v[r0 * Sx.cols + c0] * (1 - fc) + v[r0 * Sx.cols + c1] * fc, b = v[r1 * Sx.cols + c0] * (1 - fc) + v[r1 * Sx.cols + c1] * fc;
+    return y + (a * (1 - fr) + b * fr) / 100 * sm(t.hw, t.hw + 1.5, Math.abs(d));
+  };
+  const flat = (sd, i) => i >= 0 && i < t.n && t.barType[sd][i] <= 1;
+  let others = 0, inner = 0, ends = 0, bales = 0;
+  for (let i = 0; i < t.n; i++) for (const sd of [0, 1]) {
+    const sg = sd ? 1 : -1;
+    if (!flat(sd, i)) {      // not a rail or bales: the old ground, to the bit
+      for (let d = t.hw; d <= 20; d += 0.25) assert.strictEqual(t.groundAt(i, sg * d), g0(i, sg * d), 'ground changed off the runs at ' + i + ' ' + sd + ' ' + d);
+      others++; continue;
+    }
+    let k0 = 0, k1 = 0; while (flat(sd, i - k0 - 1)) k0++; while (flat(sd, i + k1 + 1)) k1++;      // (samples of the run before and after it)
+    const w = Math.min(1, (k0 + 1) / 3, (k1 + 1) / 3), T = t.barType[sd][i], B = t.bar[sd][i] + (T === 1 ? 0.6 : 0.2);
+    for (let d = t.hw; d <= B; d += 0.1) { const want = t.py[i] + (g0(i, sg * d) - t.py[i]) * (1 - w); assert.ok(Math.abs(t.groundAt(i, sg * d) - want) < 1e-4, 'shoulder at ' + i + ' ' + sd + ' ' + d.toFixed(1) + ' (w ' + w.toFixed(2) + ')'); }
     for (const d of [B + 1.5, B + 3, t.hw + 9]) assert.ok(Math.abs(t.groundAt(i, sg * d) - (t.py[i] + stripAt(i, sg * d))) < 0.02, 'strip behind the barrier ' + i);
     let prev = t.groundAt(i, sg * t.hw); for (let d = t.hw; d <= t.hw + 6; d += 0.002) { const g = t.groundAt(i, sg * d); assert.ok(Math.abs(g - prev) < 0.06, 'jump at ' + i + ' ' + d.toFixed(2)); prev = g; }
-    if (T === 0) rails++; else bales++;
+    if (w < 1) ends++; else inner++; if (T === 1) bales++;
   }
-  assert.ok(rails > 500 && bales > 10, 'flat shoulders checked ' + rails + ' / ' + bales);
+  assert.ok(inner > 500 && ends > 50 && bales > 10 && others > 7000, 'flat shoulders checked ' + inner + ' inside, ' + ends + ' at run ends, ' + bales + ' bales, ' + others + ' others');
 }
 
 // (e) the print sees an edge change

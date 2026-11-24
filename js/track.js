@@ -445,8 +445,9 @@
           this.verge[s][i] = e[3] === 6 ? e[4] : 0;
         }
       }
-      this._flatShoulder();
-      for (let s = 0; s < 2; s++) for (let i = 0, has = E.some((e) => e[2] === s); i < N && has; i++) {
+      const has = [0, 1].map((s) => E.some((e) => e[2] === s));
+      this._flatShoulder(has);
+      for (let s = 0; s < 2; s++) for (let i = 0; i < N && has[s]; i++) {
         const c = this.groundAt(i, (s ? 1 : -1) * this.bar[s][i]) - this.py[i]; this.cut[s][i] = c;
         if (this.barType[s][i] === 2) this.wallH[s][i] = clamp(0.7 + c * 0.9, 0.9, 3.4);
       }
@@ -454,20 +455,22 @@
     /* in front of a guard rail (type 0) or a row of bales (1) the ground stays at the road's height out to the barrier and a little
        past it (its posts, the bales' depth): a flat shoulder; only behind it does the strip's ground take over, eased in over 1.5 m
        as at the asphalt's edge. The strip there is often a slope or a wall falling metres away right at the road (the road was
-       built out over it), which the rail must not follow down. flatW[s][i] is how much of that holds at a sample (1 on the run,
-       easing to 0 over RAMP samples either side of it, so the ground does not jump where a run starts), flatB[s][i] where the
-       flat part ends (the nearest run sample's barrier plus its depth) */
-    _flatShoulder() {
-      const N = this.n, RAMP = 4;
+       built out over it), which the rail must not follow down. Only on the samples of a rail or bale run: everywhere else the
+       ground is exactly the strip as before (the rideable verge beside a run is untouched). flatW[s][i] is how much of it holds
+       (1 inside a run, easing in over its first and last RAMP samples, so the ground does not jump where a run starts),
+       flatB[s][i] where the flat part ends. has[s]: the side has baked edges at all (a side without any keeps the strip) */
+    _flatShoulder(has) {
+      const N = this.n, RAMP = 2;
       this.flatW = [new Float32Array(N), new Float32Array(N)]; this.flatB = [new Float32Array(N), new Float32Array(N)];
-      for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) {
-        const T = this.barType[s][i]; if (T !== 0 && T !== 1) continue;
-        const B = this.bar[s][i] + (T === 1 ? 0.6 : 0.2);
-        for (let o = -RAMP; o <= RAMP; o++) {
-          const j = i + o; if (j < 0 || j >= N) continue;
-          const w = 1 - Math.abs(o) / (RAMP + 1);
-          if (w > this.flatW[s][j]) { this.flatW[s][j] = w; this.flatB[s][j] = B; }
+      const flat = (s, i) => has[s] && (this.barType[s][i] === 0 || this.barType[s][i] === 1);
+      for (let s = 0; s < 2; s++) for (let i0 = 0; i0 < N; ) {
+        if (!flat(s, i0)) { i0++; continue; }
+        let i1 = i0; while (i1 + 1 < N && flat(s, i1 + 1)) i1++;
+        for (let i = i0; i <= i1; i++) {
+          this.flatW[s][i] = Math.min(1, (i - i0 + 1) / (RAMP + 1), (i1 - i + 1) / (RAMP + 1));
+          this.flatB[s][i] = this.bar[s][i] + (this.barType[s][i] === 1 ? 0.6 : 0.2);
         }
+        i0 = i1 + 1;
       }
     }
     /* ground height at (i, d): the road's own height across the road, else the baked ground strip (bilinear in s and d) added to it, eased in over 1.5 m. (Named groundAt: trk.groundY(x, z) is a different hook, js/models.js standY.) */

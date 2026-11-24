@@ -10,6 +10,7 @@
                their side - except on an open verge wider than 6 m past the asphalt (meadow, parking bay), where they stand off the
                asphalt (|lateral| >= hw + 0.5); those are counted and listed (wide)
      parking   every parking polygon of the world file has a ground patch (a ray down inside it hits rwParking)
+     parkFree  no chevron, curve sign, kilometre stone, delineator or marshal post stands on a bay or its apron
      houses    rwHouses holds as many houses as the world file has buildings, and a ray down inside each footprint hits a roof
      gates     the start gantry (psGateStart) at startIdx, the finish gantry (psGateFinish) at finishIdx
      chevrons  every corner of radius < 40 m has chevron boards (psChevron) along its outside, off the asphalt
@@ -81,6 +82,13 @@
       const PK = (W && W.parking) || [], objs = named.rwParking || [], bad = [];
       PK.forEach((pk, k) => { const q = inside(pk.poly, true); if (!q || !isFinite(hit(objs, q[0], q[1]))) bad.push([k, pk.surf, q && q.map((v) => +v.toFixed(1))]); });
       out.parking = { pass: PK.length > 0 && !bad.length, n: PK.length, meshes: objs.length, bad: bad.slice(0, 5) };
+    }
+    // (parkFree, Task 11b) no chevron, curve sign, kilometre stone, delineator or marshal post stands on a parking bay or its
+    // access apron (a ray down at it hits rwParking)
+    {
+      const objs = named.rwParking || [], bad = []; let n = 0;
+      for (const nm of ['psChevron', 'psCurveSign', 'psKmStone', 'psDelineator', 'psMarshal']) for (const [x, , z] of list(nm)) { n++; if (isFinite(hit(objs, x, z))) bad.push([nm, +x.toFixed(1), +z.toFixed(1), t.nearest(x, z, -1)]); }
+      out.parkFree = { pass: n > 0 && !bad.length, n, bad: bad.slice(0, 8) };
     }
     // (houses)
     {

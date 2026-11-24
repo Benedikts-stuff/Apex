@@ -7,8 +7,9 @@
               the sky, the haze or the far terrain shows through
      phys     on the rideable band (past the asphalt, inside bar, within the ground strip) the drawn ground is the physics ground
               (track.roadY) within 5 cm - points another leg of the road owns are skipped
-     step     at the outer edge of the verge drape (the last point out from the road where the drape is hit, found to 0.4 mm) the
-              drape and the corridor grid under it are within 5 cm: no floating verge, no ledge, no grid poking through
+     step     at the outer edge of the verge drape (the last point out from the road where the drape is hit, found to 0.4 mm), at
+              every sample and every quarter between, the drape and the corridor grid under it are within 5 cm: no floating
+              verge, no ledge, no grid poking through. Every drape mesh counts (rwVerge*)
      rail     every cross-section of the rail mesh (psRail) has its top 0.6-0.9 m above the road at its sample, and stands at bar
      post     every rail post (psRailPost) reaches down to the drawn ground at its foot
      parking  over every parking bay triangle (rwParking: its centroid and the middles of its edges) the bay is on the ground under
@@ -60,7 +61,7 @@
     for (let f = 0; f <= N - 1; f += 0.5) { const [x, z, nx, nz] = sec(f); for (const sg of [-1, 1]) for (let d = 0; d <= MAXD + 2; d += 1) { const px = x + nx * sg * d, pz = z + nz * sg * d; for (const [ox, oz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) keep.add(Math.floor((px + ox) / CELL) + ',' + Math.floor((pz + oz) / CELL)); } }
     // the road ribbon is the one unnamed-before-11b mesh with the road material's aRd attribute along the whole road
     const road = get('psRoad'); if (!road.length) sc.traverse((o) => { if (o.isMesh && !o.name && o.geometry.attributes.aRd && o.geometry.attributes.position.count % N === 0) road.push(o); });
-    const gTile = index(get('rwTile'), keep), gVerge = index(get('rwVerge'), keep), gRoad = index(road, keep), gPark = index(get('rwParking'), keep), gOther = index(get('rwWater', 'psWallTop'), keep);
+    const gTile = index(get('rwTile'), keep), gVerge = index(get('rwVerge', 'rwVergeFar'), keep), gRoad = index(road, keep), gPark = index(get('rwParking'), keep), gOther = index(get('rwWater', 'psWallTop'), keep);
     const top = (...fs) => (x, z) => { let y = NaN; for (const f of fs) { const v = f(x, z); if (v > y || (y !== y && v === v)) y = v; } return y; };
     const ground = top(gTile, gVerge, gRoad), any = top(gTile, gVerge, gRoad, gPark, gOther);
     const R3 = (v) => +v.toFixed(3), R2 = (v) => +v.toFixed(2);
@@ -89,15 +90,15 @@
     // (step) at the drape's outer edge
     {
       const bad = []; let n = 0, worst = 0;
-      for (let i = 0; i < N; i++) for (const sg of [-1, 1]) {
-        const [x0, z0, nx, nz] = sec(i); let last = -1;
+      for (let f = 0; f <= N - 1; f += 0.25) for (const sg of [-1, 1]) {
+        const i = Math.round(f), [x0, z0, nx, nz] = sec(f); let last = -1;
         for (let d = hw; d <= W + 5; d += 0.1) if (isFinite(gVerge(x0 + nx * sg * d, z0 + nz * sg * d))) last = d;
         if (last < 0) continue;
         // the edge itself to half a millimetre (halving the 10 cm step eight times)
         let hi = last + 0.1; for (let q = 0; q < 8; q++) { const m = (last + hi) / 2; if (isFinite(gVerge(x0 + nx * sg * m, z0 + nz * sg * m))) last = m; else hi = m; }
         const d = last, x = x0 + nx * sg * d, z = z0 + nz * sg * d, j = t.nearest(x, z, i); if (Math.abs(j - i) > 2) continue;
         const v = gVerge(x, z), g = gTile(x, z); if (!isFinite(g)) continue;
-        n++; const e = v - g; worst = Math.max(worst, Math.abs(e)); if (!(Math.abs(e) <= 0.05)) bad.push([i, R2(sg * d), R3(e)]);
+        n++; const e = v - g; worst = Math.max(worst, Math.abs(e)); if (!(Math.abs(e) <= 0.05)) bad.push([f, R2(sg * d), R3(e)]);
       }
       out.step = { pass: !bad.length, bad: bad.length, n, worst: R3(worst), first: bad.slice(0, 12) };
       if (opts.all) out.step.all = bad;
