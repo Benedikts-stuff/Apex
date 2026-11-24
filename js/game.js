@@ -423,8 +423,9 @@
       const mY = (x, z) => (b.track.roadY ? b.track.roadY(x, z, b.idx) : b.y || 0) + 0.031;      // on the road surface right there, not at the centre line's height
       const mRx = b.x - cx * hx - sz * lo, mRz = b.z - sz * hx + cx * lo, mFx = b.x + cx * hx - sz * lo, mFz = b.z + sz * hx + cx * lo;
       b.markR = aR; b.markF = aF;      // (sent online: the others draw your lines from them, drawRemotes)
-      G.skid.mark(i * 2, mRx, mRz, 0.05 * sc * (0.9 + b.mark * 0.3) * (1 + 0.2 * ldR), aR, mY(mRx, mRz));
-      G.skid.mark(i * 2 + 1, mFx, mFz, 0.04 * sc * (1 + 0.2 * ldF), aF, mY(mFx, mFz));
+      // (the width of the black line: a narrow streak, not the tyre's whole contact patch - 0.032 / 0.026 at the bike's draw scale)
+      G.skid.mark(i * 2, mRx, mRz, 0.032 * sc * (0.9 + b.mark * 0.3) * (1 + 0.2 * ldR), aR, mY(mRx, mRz));
+      G.skid.mark(i * 2 + 1, mFx, mFz, 0.026 * sc * (1 + 0.2 * ldF), aF, mY(mFx, mFz));
       // on dirt every wheel on the ground leaves its line - deeper and wider when it spins, slides or lands - and lines on lines become ruts (js/passstyle.js, dirtWear)
       if (b.surf === SURF.DIRT && G.world.dirtFx && !b.crashed) {
         const dg = AX.clamp(Math.max(b.mark || 0, f.rearSkid || 0), 0, 1), ln = AX.clamp(f.landing || 0, 0, 1);
@@ -1210,7 +1211,7 @@
     const sc = vis.scale || 1, hx = vis.hx * sc, cx = Math.cos(b.yaw), sz = Math.sin(b.yaw), idx = Math.round(b.idx) || 0;
     const aR = +b.markR > 0 ? Math.min(1, b.markR) : 0, aF = +b.markF > 0 ? Math.min(1, b.markF) : 0;      // (an older browser sends neither: no lines)
     const mY = (x, z) => (t.roadY ? t.roadY(x, z, idx) : b.y || 0) + 0.031, rx = b.x - cx * hx, rz = b.z - sz * hx, fx = b.x + cx * hx, fz = b.z + sz * hx;
-    G.skid.mark(k, rx, rz, 0.05 * sc * (0.9 + 0.3 * aR), aR, mY(rx, rz)); G.skid.mark(k + 1, fx, fz, 0.04 * sc, aF, mY(fx, fz));
+    G.skid.mark(k, rx, rz, 0.032 * sc * (0.9 + 0.3 * aR), aR, mY(rx, rz)); G.skid.mark(k + 1, fx, fz, 0.026 * sc, aF, mY(fx, fz));
     if (b.surf === SURF.DIRT && G.world.dirtFx) {
       const dg = AX.clamp(+b.spin || 0, 0, 1);
       G.world.dirtFx.roll(k, rx, rz, idx, (+b.suspR || 0) < -0.01 ? 0 : 0.26 + 0.5 * dg, 0.07 + 0.035 * dg);
