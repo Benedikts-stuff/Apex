@@ -436,25 +436,26 @@
           if (!e) { this.bar[s][i] = w + 1.05; this.vergeSurf[s][i] = SURF.GRASS; continue; }
           this.barType[s][i] = e[3]; this.bar[s][i] = e[4]; this.vergeSurf[s][i] = e[6];
           this.verge[s][i] = e[3] === 6 ? e[4] : 0;
-          const c = this.groundY(i, (s ? 1 : -1) * e[4]) - this.py[i]; this.cut[s][i] = c;
+          const c = this.groundAt(i, (s ? 1 : -1) * e[4]) - this.py[i]; this.cut[s][i] = c;
           if (e[3] === 2) this.wallH[s][i] = clamp(0.7 + c * 0.9, 0.9, 3.4);
         }
       }
     }
-    /* ground height at (i, d): the road's own height across the road, else the baked ground strip (bilinear in s and d) added to it */
-    groundY(i, d) {
+    /* ground height at (i, d): the road's own height across the road, else the baked ground strip (bilinear in s and d) added to it, eased in over 1.5 m. (Named groundAt: trk.groundY(x, z) is a different hook, js/models.js standY.) */
+    groundAt(i, d) {
       i = this.wr(i); const S = this.strip, y = this.py[i];
       if (!S || Math.abs(d) <= this.hw) return y;
       const rr = clamp(i * this.ds * this.bk / S.ds, 0, S.rows - 1), r0 = Math.floor(rr), r1 = Math.min(r0 + 1, S.rows - 1), fr = rr - r0;
       const cc = clamp((d + S.w) / S.step, 0, S.cols - 1), c0 = Math.floor(cc), c1 = Math.min(c0 + 1, S.cols - 1), fc = cc - c0, v = S.v;
       const a = v[r0 * S.cols + c0] * (1 - fc) + v[r0 * S.cols + c1] * fc, b = v[r1 * S.cols + c0] * (1 - fc) + v[r1 * S.cols + c1] * fc;
-      return y + (a * (1 - fr) + b * fr) / 100;
+      // a shoulder over the first 1.5 m past the asphalt: the strip steps up to a metre there, a bike riding off must not be kicked
+      return y + (a * (1 - fr) + b * fr) / 100 * smoothstep(this.hw, this.hw + 1.5, Math.abs(d));
     }
     /* terrain under a world point on a real road: the strip's ground near the road, the strip's edge value beyond it (the browser world's corridor grid replaces this) */
     _terrainReal(x, z) {
       const i = this.nearest(x, z, -1), d = this.lateral(i, x, z);
       this.lastRoadD = Math.hypot(this.px[i] - x, this.pz[i] - z); this.lastCarve = false;
-      return this.groundY(i, d);
+      return this.groundAt(i, d);
     }
 
     /* ---------- terrain around the road: best-fit plane + inverse-distance blend of the road heights + noise */

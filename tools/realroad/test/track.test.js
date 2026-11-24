@@ -61,22 +61,35 @@ assert.strictEqual(t.surfaceAt(500, 0), AX.SURF.ROAD);
 const S = def.strip, raw = Buffer.from(S.y, 'base64'), cols = Math.round(2 * S.w / S.step) + 1;
 const cell = (r, c) => raw.readInt16LE((r * cols + c) * 2) / 100;
 for (const i of [10, 400, 1000, 1500, t.n - 20]) {
-  assert.ok(Math.abs(t.groundY(i, 0) - t.heightAt(i, 0)) < 0.01);
+  assert.ok(Math.abs(t.groundAt(i, 0) - t.heightAt(i, 0)) < 0.01);
   const rr = i * t.ds * k / S.ds, r0 = Math.floor(rr), r1 = Math.min(r0 + 1, def.pts.length - 1), fr = rr - r0;
   for (const d of [t.hw + 5, -(t.hw + 5)]) {
     const cc = (d + S.w) / S.step, c0 = Math.floor(cc), fc = cc - c0;
     const v = (cell(r0, c0) * (1 - fc) + cell(r0, c0 + 1) * fc) * (1 - fr) + (cell(r1, c0) * (1 - fc) + cell(r1, c0 + 1) * fc) * fr;
-    assert.ok(Math.abs(t.groundY(i, d) - (t.py[i] + v)) < 0.02, 'groundY ' + i + ' ' + d);
+    assert.ok(Math.abs(t.groundAt(i, d) - (t.py[i] + v)) < 0.02, 'groundAt ' + i + ' ' + d);
   }
 }
-// terrainH near the road is groundY-based, far away stays finite (nearest strip edge)
-{ const i = 800, x = t.px[i] + t.nx[i] * 9, z = t.pz[i] + t.nz[i] * 9; assert.ok(Math.abs(t.terrainH(x, z) - t.groundY(t.nearest(x, z, -1), t.lateral(t.nearest(x, z, -1), x, z))) < 0.01);
+// terrainH near the road is groundAt-based, far away stays finite (nearest strip edge)
+{ const i = 800, x = t.px[i] + t.nx[i] * 9, z = t.pz[i] + t.nz[i] * 9; assert.ok(Math.abs(t.terrainH(x, z) - t.groundAt(t.nearest(x, z, -1), t.lateral(t.nearest(x, z, -1), x, z))) < 0.01);
   assert.ok(Number.isFinite(t.terrainH(t.px[i] + 3000, t.pz[i] - 3000))); }
 
 // photo: metres along Track's own samples
 const t2 = new AX.Track('kesselberg');
 assert.ok(Math.abs(t2.def.photo.fire - def.photo.fire / k) < 1e-6);
 assert.strictEqual(AX.TRACKS.kesselberg.photo.fire, 710, 'the def itself must not be rewritten');
+
+// the old hook trk.groundY(x, z) must not exist on plain tracks (models.js standY tests for it)
+for (const id of ['pass', 'waldring']) assert.strictEqual(typeof new AX.Track(id).groundY, 'undefined', id);
+assert.strictEqual(typeof t.groundY, 'undefined');
+
+// shoulder: no step at the asphalt edge, the strip itself from hw + 1.5 on
+for (let q = 0; q < 50; q++) {
+  const i = Math.round((t.n - 1) * q / 49);
+  for (const sg of [-1, 1]) assert.ok(Math.abs(t.groundAt(i, sg * (t.hw + 0.01)) - t.heightAt(i, 0)) < 0.02, 'step at ' + i);
+}
+{ const i = 1200, rr = i * t.ds * k / S.ds, r0 = Math.floor(rr), fr = rr - r0, d = t.hw + 2, cc = (d + S.w) / S.step, c0 = Math.floor(cc), fc = cc - c0;
+  const v = (cell(r0, c0) * (1 - fc) + cell(r0, c0 + 1) * fc) * (1 - fr) + (cell(r0 + 1, c0) * (1 - fc) + cell(r0 + 1, c0 + 1) * fc) * fr;
+  assert.ok(Math.abs(t.groundAt(i, d) - (t.py[i] + v)) < 0.02); }
 
 // (e) the print sees an edge change
 const p0 = AX.trackPrint(t);
