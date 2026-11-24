@@ -31,6 +31,8 @@ def tiles_for_line(xz, corridor, size=TILE):
 def encode_tile(h, unit=0.01):
     """Heights (m) -> (min, uint16 array of (h - min) in units): 0.01 m gives 655 m of range per tile."""
     h = np.asarray(h, float)
+    if not np.isfinite(h).all():
+        raise ValueError("tile has %d cells without height" % (~np.isfinite(h)).sum())
     mn = math.floor(float(h.min()) / unit) * unit
     q = np.rint((h - mn) / unit)
     if q.max() > 65535:
@@ -69,6 +71,14 @@ class Terrain:
                 self.fallback_cells += int(bad.sum())
         return h - self.alt0
 
+    def dgm_height(self, x, z):
+        """DGM1 only (NaN where it has no data), relative to alt0."""
+        return self._dgm(np.asarray(x, float), np.asarray(z, float)) - self.alt0
+
+    def glo_raw(self, x, z):
+        """GLO-30 without the surface-model correction, relative to alt0 (water surfaces are not biased)."""
+        return self._glo(np.asarray(x, float), np.asarray(z, float)) + self.bias - self.alt0
+
     def calibrate(self, x, z):
         """Median of GLO-30 minus DGM1 at points where both exist; GLO-30 is lowered by it so the rings meet the DGM1 area."""
         d = self._glo(x, z) + self.bias - self._dgm(x, z)
@@ -93,3 +103,43 @@ def encode_ring(h):
     """Decimetre uint16 relative to a floored 0.1 m minimum."""
     mn, q = encode_tile(h, 0.1)
     return mn, q
+
+
+def water_level(terrain, p, geo_offset=0.0, big=1e5):
+    """Surface height (relative to alt0) of a water polygon.
+
+    Where DGM1 has data over the water it shows the surface itself, so its median wins: the plane then sits exactly on the
+    ground mesh and never below it. Without DGM1 the level comes from GLO-30 (flat over water) plus geo_offset, the
+    DGM1-minus-GLO difference measured over lakes that have both (a fraction of a metre of geoid/datum difference).
+    Small ponds are not flat in GLO-30 (30 m cells), so they take the lowest DGM1 shore vertex."""
+    import shapely
+    minx, minz, maxx, maxz = p.bounds
+    step = max(10.0, math.sqrt(p.area / 300))
+    X, Z = np.meshgrid(np.arange(minx, maxx, step), np.arange(minz, maxz, step))
+    m = shapely.contains_xy(p, X, Z)
+    if m.sum() < 3:
+        v = terrain.height(*np.array(p.exterior.coords).T)
+        return float(np.nanmin(v))
+    d = terrain.dgm_height(X[m], Z[m])
+    d = d[np.isfinite(d)]
+    if len(d) >= 3:
+        return float(np.median(d))
+    if p.area > big:
+        return float(np.nanmedian(terrain.glo_raw(X[m], Z[m]))) + geo_offset
+    return float(np.nanmedian(terrain.height(X[m], Z[m])))
+
+
+def lake_geo_offset(terrain, polys):
+    """Median of DGM1 minus raw GLO-30 over the interiors of all given polygons where both have data (0 if none)."""
+    import shapely
+    diffs = []
+    for p in polys:
+        minx, minz, maxx, maxz = p.bounds
+        step = max(10.0, math.sqrt(p.area / 300))
+        X, Z = np.meshgrid(np.arange(minx, maxx, step), np.arange(minz, maxz, step))
+        m = shapely.contains_xy(p, X, Z)
+        if m.any():
+            diffs.append(terrain.dgm_height(X[m], Z[m]) - terrain.glo_raw(X[m], Z[m]))
+    d = np.concatenate(diffs) if diffs else np.array([])
+    d = d[np.isfinite(d)]
+    return float(np.median(d)) if len(d) else 0.0

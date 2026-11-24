@@ -1,6 +1,6 @@
 """The `world` step of bake.py: corridor tiles, far rings, cover and features -> tracks/<id>.world.js (+ npz/json for later steps)."""
+import base64
 import json
-import math
 import os
 import time
 
@@ -112,18 +112,10 @@ def run(cfg, cd, out_dir):
     hist = np.bincount(np.concatenate([c.ravel() for c in covers]), minlength=len(cover.CLASSES))
 
     # ---- features
-    def level_at(p):
-        # lake surface: median over points inside the polygon; DGM1 over a lake can be the bed, so prefer GLO-30 (water
-        # is flat in it) for big lakes and DGM1 ground height at the shore for small ponds
-        minx, minz, maxx, maxz = p.bounds
-        step = max(10.0, math.sqrt(p.area / 300))
-        X, Z = np.meshgrid(np.arange(minx, maxx, step), np.arange(minz, maxz, step))
-        import shapely
-        m = shapely.contains_xy(p, X, Z)
-        if m.sum() < 3:
-            return float(np.nanmin(terrain.height(*np.array(p.exterior.coords).T)))
-        h = terrain._glo(X[m], Z[m]) + terrain.bias - alt0
-        return float(np.nanmedian(h)) if p.area > 1e5 else float(np.nanmedian(terrain.height(X[m], Z[m])))
+    big_lakes = [p for t, g in water_items for p in features._polys(g) if p.area > 1e5]
+    geo_offset = world.lake_geo_offset(terrain, big_lakes)
+    _log(t0, "DGM1 minus GLO-30 over lakes with both: %.2f m (added to lakes without DGM1)" % geo_offset)
+    level_at = lambda p: world.water_level(terrain, p, geo_offset)  # noqa: E731
     wat = features.water(water_items, line, water_reach, level_at)
     park = features.parking(items, line, corridor)
     bld = features.buildings(items, line, corridor)
@@ -151,7 +143,7 @@ def run(cfg, cd, out_dir):
 
     # ---- python copy for the next step
     npz = {"alt0": alt0, "origin": np.array(origin), "tile_x0": np.array(tx), "tile_z0": np.array(tz),
-           "tile_h": np.array([world.decode_tile(t["min"], np.frombuffer(__import__("base64").b64decode(t["h"]), "<u2").reshape(n, n)) for t in tiles], "float32"),
+           "tile_h": np.array([world.decode_tile(t["min"], np.frombuffer(base64.b64decode(t["h"]), "<u2").reshape(n, n)) for t in tiles], "float32"),
            "tile_c": np.array(covers, "uint8")}
     for i, r in enumerate(far):
         npz.update({"far%d_step" % i: r["step"], "far%d_x0" % i: r["x0"], "far%d_z0" % i: r["z0"],

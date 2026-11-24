@@ -33,7 +33,11 @@ def overpass(query, path, retries=3, pause=5.0):
             last = "request error: %s" % e
             continue
         if r.status_code == 200:
-            data = r.json()
+            try:
+                data = r.json()
+            except ValueError:
+                last = "answer is not JSON"  # an HTML error page that came with status 200
+                continue
             remark = data.get("remark", "")
             if "runtime error" in remark:
                 last = remark

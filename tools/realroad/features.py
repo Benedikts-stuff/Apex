@@ -164,6 +164,8 @@ def cover_items(items):
     out = []
     for tags, g in items:
         if "building" in tags:
+            if tags["building"] == "no":
+                continue
             c = cover.RESIDENTIAL
         elif tags.get("amenity") == "parking":
             c = cover.PAVED if tags.get("surface") not in UNPAVED else None

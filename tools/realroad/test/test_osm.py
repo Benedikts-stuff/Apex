@@ -80,6 +80,15 @@ class OverpassCacheTest(unittest.TestCase):
         self.assertTrue(cached)
         self.assertEqual(calls, 3)
 
+    def test_non_json_answer_is_retried(self):
+        class Html(FakeResp):
+            def json(self):
+                raise ValueError("no json")
+        good = FakeResp(200, {"elements": []})
+        out, cached, calls = self.run_overpass([Html(200, None), good])
+        self.assertEqual(out, {"elements": []})
+        self.assertEqual(calls, 2)
+
     def test_client_error_is_not_retried(self):
         out, cached, calls = self.run_overpass([FakeResp(400, {})])
         self.assertIsNone(out)
