@@ -119,7 +119,8 @@
       this.assist = opts.assist || AX.ASSISTS.sport;
       this.isPlayer = !!opts.isPlayer;
       this.rider = opts.rider || AX.RIDERS[0];
-      this.gripScale = opts.gripScale || 1;
+      this.weather = opts.weather || 'dry';
+      this.gripScale = opts.gripScale || AX.gripOf(this.weather);      // (an explicit gripScale still wins)
       this.powerScale = opts.powerScale || 1;
       let pk = 0; for (let n = 0.3; n <= 1.0; n += 0.01) pk = Math.max(pk, AX.torqueAt(spec, n) * n);
       this.thrustK = spec.power * 1000 / (spec.mass * pk);
@@ -880,6 +881,7 @@
     _progress() {
       AX.Race.progress(this);
     }
+    setWeather(w) { this.weather = w; this.gripScale = AX.gripOf(w); }
     get lapTime() { return this.time - this.lapStartT; }
     get trackPos() { return AX.mod(this.sPrev, this.track.length); }
   }
