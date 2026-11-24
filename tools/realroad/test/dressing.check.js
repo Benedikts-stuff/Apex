@@ -80,7 +80,8 @@
     // (parking)
     {
       const PK = (W && W.parking) || [], objs = named.rwParking || [], bad = [];
-      PK.forEach((pk, k) => { const q = inside(pk.poly, true); if (!q || !isFinite(hit(objs, q[0], q[1]))) bad.push([k, pk.surf, q && q.map((v) => +v.toFixed(1))]); });
+      // (a sliver along the road's edge with no point a metre clear of the asphalt: any point inside it - its patch lies under the ribbon there)
+      PK.forEach((pk, k) => { const q = inside(pk.poly, true) || inside(pk.poly, false); if (!q || !isFinite(hit(objs, q[0], q[1]))) bad.push([k, pk.surf, q && q.map((v) => +v.toFixed(1))]); });
       out.parking = { pass: PK.length > 0 && !bad.length, n: PK.length, meshes: objs.length, bad: bad.slice(0, 5) };
     }
     // (parkFree, Task 11b) no chevron, curve sign, kilometre stone, delineator or marshal post stands on a parking bay or its
