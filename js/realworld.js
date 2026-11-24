@@ -17,6 +17,9 @@
      RW.farMesh(mat, coarse) the far terrain (a group of culled chunks, named rwFar): the 20 m ring in the terrain material, the
                              coarser rings in `coarse` = { mat, colour(x, y, z, ny, out) } (a cheap material, per-vertex colour)
      RW.waterMeshes(mat)     the lakes, one still surface for all of them (named rwWater)
+     RW.parkingMeshes(t, surf, {asphalt, gravel})  the parking bays on the drawn ground, one mesh per surface (named rwParking)
+     RW.houses(surf)         the buildings as alpine houses in one mesh (rwHouses, userData.count) and their footprint boxes
+                             { ox, oz, ux, uz, hu, hv } (centre, ridge direction, half sizes with the eaves), where nothing grows
      AX.RealWorld.release()  forget the decoded world (js/world.js calls it when a world is disposed) */
 (function (root) {
   'use strict';
@@ -111,6 +114,8 @@
     RW.fineGround = (t, sc, mat) => fineGround(RW, t, sc, mat);
     RW.farMesh = (mat, coarse) => farMesh(RW, mat, coarse);
     RW.waterMeshes = (mat) => waterMeshes(RW, mat);
+    RW.parkingMeshes = (t, surf, mats) => parkingMeshes(RW, t, surf, mats);
+    RW.houses = (surf) => houseMesh(RW, surf);
     return RW;
   }
 
@@ -344,6 +349,142 @@
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
     g.setIndex(idx); g.computeBoundingSphere();
     const m = new THREE.Mesh(g, mat); m.name = 'rwWater'; m.receiveShadow = true; return [m];
+  }
+
+  /* ------------------------------------------------------------------ parking bays: the world file's polygons laid on the ground
+     as drawn (surf), in their own surface: mats.asphalt (the road's material, plain asphalt: no lines) or mats.gravel (the
+     terrain material's gravel). The polygon is cut into 1 m cells (each cell clipped to it and triangulated), so the patch
+     follows the ground; next to the road it tucks under the asphalt's edge. One mesh per surface: two draw calls */
+  const clipCell = (P, x0, z0, x1, z1) => {      // Sutherland-Hodgman: polygon P [[x, z], ...] against the cell's four sides
+    let out = P;
+    for (const [ax, lim, keep] of [[0, x0, 1], [0, x1, -1], [1, z0, 1], [1, z1, -1]]) {
+      const inp = out; out = []; if (!inp.length) break;
+      for (let k = 0; k < inp.length; k++) {
+        const a = inp[k], b = inp[(k + 1) % inp.length], ia = (a[ax] - lim) * keep >= 0, ib = (b[ax] - lim) * keep >= 0;
+        if (ia) out.push(a);
+        if (ia !== ib) { const f = (lim - a[ax]) / (b[ax] - a[ax]); out.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]); }
+      }
+    }
+    return out;
+  };
+  function parkingMeshes(RW, t, surf, mats) {
+    const THREE = root.THREE, by = { asphalt: [], gravel: [] }, CELL = 1, LIFT = 0.05;
+    for (const pk of RW.W.parking || []) (by[pk.surf] || by.asphalt).push(pk.poly);
+    const meshes = [];
+    for (const kind of ['asphalt', 'gravel']) {
+      if (!by[kind].length || !mats[kind]) continue;
+      const pos = [], idx = [], vmap = new Map();
+      const vert = (x, z) => {
+        const key = Math.round(x * 100) + ',' + Math.round(z * 100); let v = vmap.get(key); if (v !== undefined) return v;
+        let y = surf(x, z).y + LIFT; const j = t.nearest(x, z, -1);
+        if (Math.abs(t.along(j, x, z)) < 2 && Math.abs(t.lateral(j, x, z)) < t.hw + 0.4) y = t.roadY(x, z, j) - 0.06;      // under the road's own edge
+        v = pos.length / 3; pos.push(x, y, z); vmap.set(key, v); return v;
+      };
+      for (const P of by[kind]) {
+        let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of P) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+        for (let cz = Math.floor(z0 / CELL) * CELL; cz < z1; cz += CELL) for (let cx = Math.floor(x0 / CELL) * CELL; cx < x1; cx += CELL) {
+          const piece = clipCell(P, cx, cz, cx + CELL, cz + CELL); if (piece.length < 3) continue;
+          const tri = THREE.ShapeUtils.triangulateShape(piece.map(([x, z]) => new THREE.Vector2(x, z)), []), vi = piece.map(([x, z]) => vert(x, z));
+          for (const [a, b, c] of tri) {
+            const A = piece[a], B = piece[b], C = piece[c], up = (B[1] - A[1]) * (C[0] - A[0]) - (B[0] - A[0]) * (C[1] - A[1]) > 0;      // wound to face up
+            if (up) idx.push(vi[a], vi[b], vi[c]); else idx.push(vi[a], vi[c], vi[b]);
+          }
+        }
+      }
+      const n = pos.length / 3, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+      if (kind === 'asphalt') {      // the road shader: 1.6 m off a centre line (no lines, no wheel tracks), its noise running over the ground
+        const rd = new Float32Array(n * 2); for (let v = 0; v < n; v++) { rd[v * 2] = 1.6; rd[v * 2 + 1] = pos[v * 3] * 0.8 + pos[v * 3 + 2] * 0.6; }
+        g.setAttribute('aRd', new THREE.BufferAttribute(rd, 2)); g.setAttribute('aKb', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+      } else {      // the terrain shader: gravel all over, no forest tint, no road earth
+        g.setAttribute('aRoad', new THREE.BufferAttribute(new Float32Array(n).fill(99), 1)); g.setAttribute('aGrav', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1)); g.setAttribute('aFor', new THREE.BufferAttribute(new Float32Array(n), 1));
+      }
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, mats[kind]); m.receiveShadow = true; m.name = 'rwParking'; m.userData.polys = by[kind].length; meshes.push(m);
+    }
+    return meshes;
+  }
+
+  /* ------------------------------------------------------------------ houses: the world file's buildings as alpine houses -
+     footprint and eaves height from the data, a flat gabled roof (22 degrees) over its long axis with a wide overhang, a white
+     rendered ground floor on a grey plinth, a dark wood upper floor and gables, a wooden balcony on the valley-side gable, small
+     windows with green shutters. All of them in one mesh (vertex colours): one draw call */
+  function houseMesh(RW, surf) {
+    const THREE = root.THREE, pos = [], col = [], C = (h) => new THREE.Color(h).convertSRGBToLinear();
+    const RENDER = C('#ebe4d6'), PLINTH = C('#958e84'), WOOD = C('#5e4029'), WOODD = C('#432d1d'), BAL = C('#6f4d31'), ROOF = C('#655852'), WIN = C('#262322'), SHUT = C('#3e5a3d');
+    const tri = (a, b, c, cl) => { pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); for (let k = 0; k < 3; k++) col.push(cl.r, cl.g, cl.b); };
+    const quad = (a, b, c, d, cl) => { tri(a, b, c, cl); tri(a, c, d, cl); };
+    const PITCH = Math.tan(22 * Math.PI / 180);
+    let count = 0; const foot = [];
+    for (const bd of RW.W.buildings || []) {
+      let P = bd.poly.slice(); if (P.length > 3 && P[0][0] === P[P.length - 1][0] && P[0][1] === P[P.length - 1][1]) P.pop();
+      if (P.length < 3) continue;
+      // the smallest box round the footprint, lined up with one of its edges; the ridge runs along its long side
+      let best = null;
+      for (let k = 0; k < P.length; k++) {
+        const a = P[k], b = P[(k + 1) % P.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.5) continue;
+        const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L; let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+        for (const [x, z] of P) { const u = x * ux + z * uz, v = -x * uz + z * ux; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+        const area = (u1 - u0) * (v1 - v0); if (!best || area < best.area) best = { area, ux, uz, u0, u1, v0, v1 };
+      }
+      if (!best) continue;
+      let { ux, uz, u0, u1, v0, v1 } = best; if (u1 - u0 < v1 - v0) { [ux, uz] = [-uz, ux]; [u0, u1, v0, v1] = [v0, v1, -u1, -u0]; }      // u: the ridge
+      const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, hu = (u1 - u0) / 2, hv = (v1 - v0) / 2, ox = cu * ux - cv * uz, oz = cu * uz + cv * ux;
+      const W = (u, v, y) => [ox + u * ux - v * uz, y, oz + u * uz + v * ux];      // house frame (u along the ridge, v across) to world
+      let gmin = 1e9, gmax = -1e9; for (const [x, z] of P.concat([[ox, oz]])) { const y = surf(x, z).y; gmin = Math.min(gmin, y); gmax = Math.max(gmax, y); }
+      const h = clamp(bd.h || 6, 3, 14), base = gmin - 0.6, floor = gmax + 0.35, eaves = gmax + h, wood = h >= 5 ? gmax + Math.max(2.8, h * 0.5) : eaves, ridge = eaves + hv * PITCH;
+      // walls along the footprint: plinth, render, wood
+      for (let k = 0; k < P.length; k++) {
+        const a = P[k], b = P[(k + 1) % P.length], band = (y0, y1, cl) => { if (y1 > y0 + 1e-3) quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], cl); };
+        band(base, floor, PLINTH); band(floor, wood, RENDER); band(wood, eaves, WOOD);
+      }
+      // the gables (wood) at both ends of the ridge
+      for (const u of [-hu, hu]) tri(W(u, -hv, eaves), W(u, hv, eaves), W(u, 0, ridge), WOOD);
+      // the roof: two planes with an overhang, a dark underside and edge boards
+      const OE = 0.85, OG = 1.0, T = 0.2, ye = eaves - OE * PITCH;
+      for (const s of [-1, 1]) {
+        const e0 = W(-hu - OG, s * (hv + OE), ye), e1 = W(hu + OG, s * (hv + OE), ye), r0 = W(-hu - OG, 0, ridge), r1 = W(hu + OG, 0, ridge);
+        quad(e0, e1, r1, r0, ROOF);
+        const d = (p) => [p[0], p[1] - T, p[2]];
+        quad(d(e0), d(e1), d(r1), d(r0), WOODD);
+        quad(e0, e1, d(e1), d(e0), WOODD);                                    // the board along the eaves
+        quad(r0, e0, d(e0), d(r0), WOODD); quad(e1, r1, d(r1), d(e1), WOODD);      // the boards along the gables
+      }
+      // a box in the house frame (centre u, v, y; half sizes)
+      const box = (u, v, y, a, b, c, cl) => {
+        const p = (i, j, k) => W(u + i * a, v + j * b, y + k * c);
+        quad(p(-1, -1, -1), p(1, -1, -1), p(1, -1, 1), p(-1, -1, 1), cl); quad(p(-1, 1, -1), p(1, 1, -1), p(1, 1, 1), p(-1, 1, 1), cl);
+        quad(p(-1, -1, -1), p(-1, 1, -1), p(-1, 1, 1), p(-1, -1, 1), cl); quad(p(1, -1, -1), p(1, 1, -1), p(1, 1, 1), p(1, -1, 1), cl);
+        quad(p(-1, -1, 1), p(1, -1, 1), p(1, 1, 1), p(-1, 1, 1), cl); quad(p(-1, -1, -1), p(1, -1, -1), p(1, 1, -1), p(-1, 1, -1), cl);
+      };
+      // windows with shutters on the box's four faces (only where the footprint is the box: elsewhere they would float)
+      let pa = 0; for (let k = 0, q = P.length - 1; k < P.length; q = k++) pa += (P[q][0] - P[k][0]) * (P[q][1] + P[k][1]);
+      if (Math.abs(pa) / 2 > 0.9 * best.area) {
+        const floors = [[floor + 1.45, 0.55, 0.45]]; if (wood < eaves - 1.5) floors.push([wood + 1.25, 0.5, 0.42]);
+        for (const [y, hh, hwd] of floors) {
+          for (const s of [-1, 1]) for (let n = Math.max(1, Math.floor(hu * 2 / 3.4)), k = 0; k < n; k++) {      // the long sides
+            const u = -hu + (k + 0.5) * hu * 2 / n, v = s * (hv + 0.03);
+            box(u, v, y, hwd, 0.04, hh, WIN); for (const o of [-1, 1]) box(u + o * hwd * 1.55, s * (hv + 0.05), y, hwd * 0.5, 0.04, hh, SHUT);
+          }
+          for (const s of [-1, 1]) for (let n = Math.max(1, Math.floor(hv * 2 / 3.4)), k = 0; k < n; k++) {      // the gable ends
+            const v = -hv + (k + 0.5) * hv * 2 / n, u = s * (hu + 0.03);
+            box(u, v, y, 0.04, hwd, hh, WIN); for (const o of [-1, 1]) box(s * (hu + 0.05), v + o * hwd * 1.55, y, 0.04, hwd * 0.5, hh, SHUT);
+          }
+        }
+      }
+      // the balcony on the gable over the lower ground (the valley side), on the upper floor
+      if (wood < eaves - 1.5) {
+        const pa1 = W(hu, 0, 0), pa0 = W(-hu, 0, 0), y1 = surf(pa1[0], pa1[2]).y, y0 = surf(pa0[0], pa0[2]).y, lo = y1 < y0 ? 1 : -1, D = 1.1, bw = hv * 0.85;
+        box(lo * (hu + D / 2), 0, wood + 0.05, D / 2, bw, 0.08, BAL);
+        box(lo * (hu + D - 0.04), 0, wood + 0.55, 0.04, bw, 0.45, BAL);
+        for (const s of [-1, 1]) box(lo * (hu + D / 2), s * (bw - 0.04), wood + 0.55, D / 2, 0.04, 0.45, BAL);
+      }
+      foot.push({ ox, oz, ux, uz, hu: hu + OG + 0.5, hv: hv + OE + 0.5 });      // (the box with its eaves and balcony: nothing grows in it)
+      count++;
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, side: THREE.DoubleSide }));
+    m.name = 'rwHouses'; m.castShadow = true; m.receiveShadow = true; m.userData.count = count;
+    return { mesh: m, foot };
   }
 
   // the decoded world of one track at a time (a few tens of MB with the fine ground's arrays); a world being disposed lets it go

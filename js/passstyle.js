@@ -215,7 +215,8 @@
     m.customProgramCacheKey = () => (real === 'ring' ? 'ps-terrain5f' : real ? 'ps-terrain5r' : 'ps-terrain5');
     return m;
   }
-  function roadMat(hw, loop, kw, lapLen, dirt) {
+  // dash: [line, period] in metres for the centre line (a real road: the German rural 6 m line, 12 m gap); default the pass's 9 m half and half
+  function roadMat(hw, loop, kw, lapLen, dirt, dash) {
     const m = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     m.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aRd; varying vec2 vR; attribute vec3 aKb; varying vec3 vKb;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR = aRd; vKb = aKb;');
@@ -253,7 +254,7 @@
           c *= 1.0 - 0.06 * (smoothstep(0.55, 0.0, abs(al - 0.95)) + smoothstep(0.55, 0.0, abs(al - 2.4)));
           c *= 1.0 - 0.05 * smoothstep(0.55, 0.9, nA(vec2(vR.y * 0.11, l * 0.35)));
           float edge = smoothstep(${(hw - 0.34).toFixed(2)} - aa, ${(hw - 0.34).toFixed(2)} + aa, al) * (1.0 - smoothstep(${(hw - 0.18).toFixed(2)} - aa, ${(hw - 0.18).toFixed(2)} + aa, al));
-          float dash = ${loop ? '0.0' : 'step(0.5, fract(vR.y / 9.0)) * (1.0 - smoothstep(0.07 - aa, 0.07 + aa, al))'};
+          float dash = ${loop ? '0.0' : (dash ? `step(${(1 - dash[0] / dash[1]).toFixed(4)}, fract(vR.y / ${dash[1].toFixed(1)}))` : 'step(0.5, fract(vR.y / 9.0))') + ' * (1.0 - smoothstep(0.07 - aa, 0.07 + aa, al))'};
           c = mix(c, ${v3(P.roadLine)}, max(edge, dash) * 0.88);
           vec3 sh2 = ${v3(P.shoulder)} * (0.94 + 0.08 * nA(vec2(vR.y * 0.4, l * 1.3)));
           ${loop ? `
@@ -291,7 +292,7 @@ ${DIRT_COL}` : `
         }`);
       if (loop) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directSpecular *= 0.4; reflectedLight.indirectSpecular *= 0.55;');
     };
-    m.customProgramCacheKey = () => 'ps-road' + (loop ? '-loop' + hw + '-' + kw + '-' + lapLen.toFixed(2) : '') + (dirt ? '-dirt' : '');      // the lap length is baked into the shader
+    m.customProgramCacheKey = () => 'ps-road' + (loop ? '-loop' + hw + '-' + kw + '-' + lapLen.toFixed(2) : '') + (dirt ? '-dirt' : '') + (dash ? '-dash' + dash.join('/') : '');      // the lap length is baked into the shader
     return m;
   }
   // dry-stone wall: flat stones laid in courses that rise and dip a little along the wall; every stone its own length and tone,
@@ -534,6 +535,242 @@ ${DIRT_COL}` : `
     // a new race: the dirt as it was before the first wheel (the whole texture goes up again, once, at the start)
     const reset = () => { data.set(w.base); for (const k in last) delete last[k]; dirty[0] = dirty[1] = 1e9; dirty[2] = dirty[3] = -1; tex.needsUpdate = true; };
     return { tex, roll, flush, reset, range: new THREE.Vector4(D[0], D[1], Wd, 0), data };
+  }
+
+  // a straw bale, 1.12 m long with its two twines (the circuit's, and a real road's bale edges)
+  const BALE_L = 1.12;
+  function baleGeometry() {
+    const gb = new GeoBuilder();
+    gb.add(roundedBox(BALE_L, 0.42, 0.52, 0.06, 2), M(0, 0.21, 0), P.bale);
+    for (const x of [-0.3, 0.3]) gb.add(roundedBox(0.03, 0.43, 0.53, 0.01, 1), M(x, 0.21, 0), P.baleDark);     // the two twines
+    return gb.build();
+  }
+
+  /* ================================================================== a real road's roadside and race dressing.
+     All by rule from the baked data (nothing hand-placed), with random numbers of its own:
+       edges     by the baked type: rail (0) is drawn with the guardrails; bales (1) two high along the barrier line; rock (3) a
+                 row of boulders in the rock style along the cut, larger where the cut is higher; bank (4), house (5) and the open
+                 verge (6) get nothing - the ground, the house or the tree line is the edge there
+       furniture delineators every 50 m on the open verge, a kilometre stone every kilometre on the right, red and white chevron
+                 boards along the outside of every corner tighter than 40 m, a curve sign 80 m before every hairpin, a marshal
+                 post with its flags at every 3rd hairpin
+       data      the parking bays and the houses of the world file (js/realworld.js)
+     Small things in few draw calls: one instanced mesh per kind for the whole road (never culled, a few hundred instances).
+     o: { sc, t, surf, RW, hw, KW, tm, inst (instChunks0), cover(x, z) (nothing else grows on that 1 m cell), noTree, ckey } */
+  const HAIRPIN = 120 * Math.PI / 180;      // a corner turning this far or more is a hairpin
+  function realDressing(o) {
+    const { sc, t, surf, RW, hw, tm, noTree, ckey } = o, N = t.n, ds = t.ds, dr = AX.RNG(20261125), info = {}, T0 = performance.now();
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), pv = new THREE.Vector3(), sv = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+    const sgn = (s) => (s ? 1 : -1), at = (i, s, d) => [t.px[i] + t.nx[i] * sgn(s) * d, t.pz[i] + t.nz[i] * sgn(s) * d], gy = (i, s, d) => t.groundAt(i, sgn(s) * d);
+    // which bar side is on the traffic's right at sample i (x east, z south: the right of heading (cos, sin) is (-sin, cos))
+    const right = (i) => (-Math.sin(t.yaw[i]) * t.nx[i] + Math.cos(t.yaw[i]) * t.nz[i] > 0 ? 1 : 0);
+    // the turn that faces a board toward the road from side s (its local +z), and the one that faces it back down the road
+    const toRoad = (i, s) => Math.atan2(-sgn(s) * t.nx[i], -sgn(s) * t.nz[i]), toTraffic = (i) => Math.atan2(-Math.cos(t.yaw[i]), -Math.sin(t.yaw[i]));
+    // one instanced mesh for the whole road: items [x, y, z, ry, sx, sy, sz]; tint: random numbers for a light grey tint each
+    const tc = new THREE.Color(), inst = (geo, mat, L, name, cast, tint) => {
+      if (!L.length) return 0;
+      const im = new THREE.InstancedMesh(geo, mat, L.length);
+      L.forEach(([x, y, z, ry, sx, sy, sz], k) => { q.setFromAxisAngle(UP, ry); sv.set(sx || 1, sy || sx || 1, sz || sx || 1); m4.compose(pv.set(x, y, z), q, sv); im.setMatrixAt(k, m4); if (tint) im.setColorAt(k, tc.setHSL(0, 0, 0.88 + tint() * 0.2)); });
+      im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.castShadow = cast !== false; im.receiveShadow = true; im.frustumCulled = false; im.name = name; sc.add(im);
+      return L.length;
+    };
+    const coverDisc = (x, z, r, set) => { for (let a = Math.floor(x - r); a <= x + r; a++) for (let b = Math.floor(z - r); b <= z + r; b++) if (Math.hypot(a + 0.5 - x, b + 0.5 - z) <= r + 0.71) { if (set) set.add(ckey(a + 0.5, b + 0.5)); else o.cover(a + 0.5, b + 0.5); } };
+    // where furniture stands on side s at sample i: on the open verge a little off the asphalt, else just behind the barrier line
+    const behind = (i, s) => t.bar[s][i] + (t.barType[s][i] === 1 ? 0.9 : 0.4);      // (behind a row of bales: past it)
+    const furnD = (i, s, off) => (t.barType[s][i] === 6 && t.bar[s][i] > hw + 0.6 ? Math.min(t.bar[s][i] - 0.1, hw + off) : behind(i, s));
+
+    // ---- bales (type 1): two high along the barrier line, their inner face on it
+    {
+      const list = [];
+      for (let s = 0; s < 2; s++) {
+        let acc = 0, x0 = null, z0 = null;
+        for (let i = 0; i < N; i++) {
+          if (t.barType[s][i] !== 1) { x0 = null; acc = 0; continue; }
+          const d = t.bar[s][i] + 0.27, [x, z] = at(i, s, d);
+          if (x0 !== null) acc += Math.hypot(x - x0, z - z0); x0 = x; z0 = z;
+          if (acc !== 0 && acc < BALE_L + 0.04) continue; acc = 0;
+          const y = gy(i, s, d), ry = -t.yaw[i] + (dr() - 0.5) * 0.06;
+          list.push([x, y, z, ry, 1]);
+          if (dr() < 0.92) list.push([x + (dr() - 0.5) * 0.06, y + 0.42, z + (dr() - 0.5) * 0.06, ry + (dr() - 0.5) * 0.08, 1]);
+        }
+      }
+      info.bales = inst(baleGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), list, 'psBale', true, dr);
+    }
+    // ---- rock (type 3): boulders in the rock style along the cut, as big as the cut is high
+    {
+      const rg = [0, 1, 2].map(() => rockGeometry(dr)), lists = rg.map(() => []);
+      for (let s = 0; s < 2; s++) {
+        let p0 = null;
+        for (let i = 0; i < N; i++) {
+          if (t.barType[s][i] !== 3) { p0 = null; continue; }
+          // (long side along the road, its face about on the barrier line; close enough that the row reads as one face)
+          const k = clamp(0.8 + Math.max(0, t.cut[s][i]) * 0.45, 0.8, 1.7), d = t.bar[s][i] + 0.2 + k * 0.7, [x, z] = at(i, s, d);
+          if (p0 && Math.hypot(x - p0[0], z - p0[1]) < 1.5 * k) continue; p0 = [x, z];
+          lists[(i + s) % 3].push([x, gy(i, s, d) - k * 0.25, z, -t.yaw[i] + (dr() - 0.5) * 0.6, k]);
+        }
+      }
+      const rm = new THREE.MeshStandardMaterial({ color: P.rock, roughness: 1 }); info.rock = 0;
+      rg.forEach((g, k) => { info.rock += o.inst(g, rm, lists[k], 200, dr, 'psRockFace'); });
+    }
+    // ---- delineators (the German post: white, a black band with its reflector) every 50 m on the open verge
+    {
+      const g = new GeoBuilder(); g.add(roundedBox(0.11, 1.0, 0.13, 0.03, 1), M(0, 0.5, 0), 0xf2f2ee); g.add(roundedBox(0.115, 0.2, 0.135, 0.02, 1), M(0, 0.88, 0), 0x17181b); g.add(roundedBox(0.02, 0.12, 0.06, 0.01, 1), M(-0.06, 0.78, 0), 0xf29a1a);
+      const list = [];
+      for (let k = 1; k * 50 / ds < N - 3; k++) {
+        const i = Math.round(k * 50 / ds);
+        for (const s of [0, 1]) {
+          if (t.barType[s][i] !== 6 || t.bar[s][i] < hw + 0.6) continue;
+          const d = Math.min(hw + 1.0, t.bar[s][i] - 0.1), [x, z] = at(i, s, d);
+          list.push([x, gy(i, s, d) - 0.05, z, -t.yaw[i]]);      // (reflector on its -x face: back down the road)
+        }
+      }
+      info.delineators = inst(g.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), list, 'psDelineator', false);
+    }
+    // ---- kilometre stones on the right, every kilometre
+    {
+      const g = new GeoBuilder(); g.add(roundedBox(0.28, 0.5, 0.2, 0.06, 2), M(0, 0.25, 0), 0xe9e6de); g.add(roundedBox(0.29, 0.1, 0.21, 0.04, 2), M(0, 0.47, 0), 0xc8281e);
+      const list = [];
+      for (let k = 1; k * 1000 / ds <= N - 1; k++) {
+        const i = Math.round(k * 1000 / ds); let s = right(i); if (t.barType[s][i] === 2) s = 1 - s;
+        const d = furnD(i, s, 1.1), [x, z] = at(i, s, d); list.push([x, gy(i, s, d) - 0.05, z, toRoad(i, s)]); o.cover(x, z);
+      }
+      info.km = inst(g.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), list, 'psKmStone', false);
+    }
+    // the corners (the track's own list) with how far each turns: positive toward the traffic's right
+    const turnOf = (c) => { let a = 0; for (let i = c.from; i < c.to; i++) { const d = t.yaw[i + 1] - t.yaw[i]; a += Math.atan2(Math.sin(d), Math.cos(d)); } return a; };
+    const corners = t.corners.filter((c) => c.to > c.from && c.to < N - 1).map((c) => {
+      const turn = turnOf(c), r = right(c.apex), ins = turn > 0 ? r : 1 - r;      // (heading (cos, sin) turns toward (-sin, cos) - the right - as the yaw grows)
+      return { from: c.from, to: c.to, apex: c.apex, radius: c.radius, turn, inside: ins };
+    });
+    /* boards and signs: the face and its grey back in one geometry and one texture (the back's UVs all sit on a grey patch of
+       it), one instanced mesh per arrow direction; the posts below them one more. None of the small furniture throws a shadow
+       (a draw call each in the near shadow map, for shadows a hand wide) */
+    const GREY = '#7d8186';
+    const merged = (parts) => {      // non-indexed copies of [geometry, uv-or-null (null: keep its own)] in one geometry
+      const pos = [], nor = [], uv = [];
+      for (const [g0, fix] of parts) {
+        const g = g0.index ? g0.toNonIndexed() : g0; g.computeVertexNormals();
+        const Q = g.attributes.position, Nn = g.attributes.normal, U = g.attributes.uv;
+        for (let k = 0; k < Q.count; k++) { pos.push(Q.getX(k), Q.getY(k), Q.getZ(k)); nor.push(Nn.getX(k), Nn.getY(k), Nn.getZ(k)); if (fix) uv.push(fix[0], fix[1]); else uv.push(U.getX(k), U.getY(k)); }
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      return g;
+    };
+    const post = new THREE.CylinderGeometry(0.035, 0.035, 1, 6); post.translate(0, 0.5, 0);
+    const posts = [];
+    // ---- chevron boards: red with white chevrons pointing the way the road goes, along the outside of every corner under 40 m
+    {
+      const BW = 1.0, BH = 0.375;
+      // 256 x 128: the board in the top 96 rows, grey below (the back)
+      const tex = [1, -1].map((dir) => W.canvasTex(256, 128, (g, w) => {
+        const h = 96; g.fillStyle = GREY; g.fillRect(0, 0, w, 128); g.fillStyle = '#c4202b'; g.fillRect(0, 0, w, h); g.fillStyle = '#f3efe6';
+        for (let k = 0; k < 3; k++) {
+          const cx = w * (0.25 + 0.25 * k), X = (v) => cx + dir * v;
+          g.beginPath(); g.moveTo(X(-26), 10); g.lineTo(X(-4), 10); g.lineTo(X(26), h / 2); g.lineTo(X(-4), h - 10); g.lineTo(X(-26), h - 10); g.lineTo(X(4), h / 2); g.closePath(); g.fill();
+        }
+      }));
+      const face = new THREE.PlaneGeometry(BW, BH), fu = face.attributes.uv; for (let k = 0; k < fu.count; k++) fu.setY(k, 0.25 + 0.75 * fu.getY(k));
+      const geo = merged([[face, null], [new THREE.BoxGeometry(BW + 0.02, BH + 0.02, 0.02).translate(0, 0, -0.012), [0.5, 0.1]]]);
+      const lists = [[], []];
+      for (const c of corners) {
+        if (c.radius >= 40) continue;
+        const s = 1 - c.inside, n = Math.max(3, Math.round((c.to - c.from) * ds / 9));
+        for (let k = 0; k < n; k++) {
+          const i = Math.round(c.from + (k + 0.5) * (c.to - c.from) / n), d = t.barType[s][i] === 6 && t.bar[s][i] > hw + 0.9 ? Math.min(t.bar[s][i] - 0.1, hw + 1.3) : behind(i, s);
+          const [x, z] = at(i, s, d), g0 = gy(i, s, d), y = Math.max(g0, t.py[i]) + 1.05, ry = toRoad(i, s);
+          const fwd = Math.cos(t.yaw[i]) * Math.cos(ry) - Math.sin(t.yaw[i]) * Math.sin(ry);      // the road's way along the board's +x
+          lists[fwd > 0 ? 0 : 1].push([x, y, z, ry]); posts.push([x - Math.sin(ry) * 0.04, g0 - 0.1, z - Math.cos(ry) * 0.04, ry, 1, y + 0.1 - (g0 - 0.1), 1]);
+        }
+      }
+      info.chevrons = 0; lists.forEach((L, k) => { info.chevrons += inst(geo, new THREE.MeshStandardMaterial({ map: tex[k], roughness: 0.6 }), L, 'psChevron', false); });
+    }
+    // ---- curve signs (white triangle, red rim, the black arrow of the hairpin's way) 80 m before every hairpin, on the right.
+    // The face is the triangle itself (no transparent corners to test away); a grey patch in the texture's corner is its back
+    const hairpins = corners.filter((c) => Math.abs(c.turn) >= HAIRPIN && c.apex > t.startIdx + 10 && c.apex < t.finishIdx - 10);
+    {
+      const SZ = 0.9, tri = [[8, 240], [248, 240], [128, 32]];
+      const tex = [1, -1].map((dir) => W.canvasTex(256, 256, (g) => {
+        g.fillStyle = GREY; g.fillRect(0, 0, 256, 256); g.lineJoin = 'round';
+        g.beginPath(); tri.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fillStyle = '#c4202b'; g.fill();
+        g.beginPath(); g.moveTo(48, 214); g.lineTo(208, 214); g.lineTo(128, 76); g.closePath(); g.fillStyle = '#f5f2ea'; g.fill();
+        g.strokeStyle = '#151515'; g.lineWidth = 13; g.lineCap = 'butt'; g.beginPath(); g.moveTo(128, 202); g.lineTo(128, 160); g.quadraticCurveTo(128, 128, 128 + dir * 26, 122); g.stroke();
+        g.fillStyle = '#151515'; g.beginPath(); g.moveTo(128 + dir * 48, 120); g.lineTo(128 + dir * 22, 104); g.lineTo(128 + dir * 24, 140); g.closePath(); g.fill();
+      }));
+      const P2 = tri.map(([x, y]) => [(x / 256 - 0.5) * SZ, (0.5 - y / 256) * SZ]);
+      const face = new THREE.BufferGeometry(); face.setAttribute('position', new THREE.Float32BufferAttribute(P2.flatMap(([x, y]) => [x, y, 0]), 3));
+      face.setAttribute('uv', new THREE.Float32BufferAttribute(tri.flatMap(([x, y]) => [x / 256, 1 - y / 256]), 2));
+      const back = new THREE.ExtrudeGeometry(new THREE.Shape(P2.map(([x, y]) => new THREE.Vector2(x, y))), { depth: 0.02, bevelEnabled: false }).translate(0, 0, -0.022);
+      const geo = merged([[face, null], [back, [0.02, 0.98]]]);
+      const lists = [[], []];
+      for (const c of hairpins) {
+        const i = c.from - Math.round(80 / ds); if (i < 2) continue;
+        let s = right(i); if (t.barType[s][i] === 2) s = 1 - s;
+        const d = furnD(i, s, 1.5), [x, z] = at(i, s, d), g0 = gy(i, s, d), y = Math.max(g0, t.py[i]) + 2.0, ry = toTraffic(i);
+        lists[c.turn > 0 ? 0 : 1].push([x, y, z, ry]); posts.push([x - Math.sin(ry) * 0.04, g0 - 0.1, z - Math.cos(ry) * 0.04, ry, 1, y - (g0 - 0.1), 1]);
+      }
+      info.signs = 0; lists.forEach((L, k) => { info.signs += inst(geo, new THREE.MeshStandardMaterial({ map: tex[k], roughness: 0.55 }), L, 'psCurveSign', false); });
+    }
+    inst(post, new THREE.MeshStandardMaterial({ color: C('#8e9297'), roughness: 0.55, metalness: 0.3 }), posts, 'psPost', false);
+    // ---- marshal posts at every 3rd hairpin: a small open shelter with its back board, a bench, the flags and an extinguisher
+    {
+      const g = new GeoBuilder(), WOODC = 0x6b4b33, WHITE = 0xe9e5dc;
+      for (const [x, z] of [[-0.8, -0.6], [0.8, -0.6], [-0.8, 0.6], [0.8, 0.6]]) g.add(new THREE.BoxGeometry(0.08, 2.2, 0.08), M(x, 1.1, z), WOODC);
+      g.add(new THREE.BoxGeometry(1.95, 0.08, 1.55), M(0, 2.24, 0, 0.06, 0, 0), WHITE);
+      g.add(new THREE.BoxGeometry(1.7, 1.15, 0.04), M(0, 1.0, -0.62), 0xe0661c);
+      g.add(new THREE.BoxGeometry(1.4, 0.06, 0.35), M(0, 0.46, -0.38), WOODC);
+      for (const [x, cl, a] of [[-0.62, 0xf2c51c, 0.18], [0.55, 0xc8261e, -0.14]]) {
+        g.add(new THREE.CylinderGeometry(0.014, 0.014, 1.25, 5), M(x, 0.62, 0.66, 0, 0, a), 0x3a3a3a);
+        g.add(new THREE.BoxGeometry(0.55, 0.42, 0.012), M(x - Math.sin(a) * 0.55 + 0.28, 1.0, 0.66, 0, 0, a), cl);
+      }
+      g.add(new THREE.CylinderGeometry(0.075, 0.075, 0.5, 8), M(0.95, 0.25, 0.25), 0xc0221a);
+      const list = [];
+      hairpins.forEach((c, k) => {
+        if (k % 3 !== 2) return;
+        let best = null;      // the flattest spot a little behind the barrier line, on this leg of the road
+        for (const s of [0, 1]) {
+          if (t.barType[s][c.apex] === 2) continue;
+          const d = t.bar[s][c.apex] + 1.8, [x, z] = at(c.apex, s, d), j = t.nearest(x, z, c.apex); if (Math.abs(j - c.apex) > 10) continue;
+          const y = surf(x, z).y, cost = Math.abs(y - t.py[c.apex]);
+          if (!best || cost < best.cost) best = { x, z, y, cost, ry: toRoad(c.apex, s) };
+        }
+        if (!best) return;
+        list.push([best.x, best.y, best.z, best.ry]); coverDisc(best.x, best.z, 1.5); coverDisc(best.x, best.z, 4.5, noTree);      // (no grass in it, no crown over it)
+      });
+      info.marshal = inst(g.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), list, 'psMarshal');
+    }
+    info.hairpins = hairpins.length; info.tight = corners.filter((c) => c.radius < 40).length;
+    // ---- parking bays (asphalt in the road's material, gravel in the terrain's) and houses, from the world file; nothing grows
+    // on either
+    {
+      const am = roadMat(hw, false, o.KW, 1, null, [6, 18]); am.polygonOffsetFactor = -1; am.polygonOffsetUnits = -1;
+      const gm = tm.clone(); gm.onBeforeCompile = tm.onBeforeCompile; gm.customProgramCacheKey = tm.customProgramCacheKey; gm.polygonOffset = true; gm.polygonOffsetFactor = -1; gm.polygonOffsetUnits = -1;
+      const pm = RW.parkingMeshes(t, surf, { asphalt: am, gravel: gm }); for (const m of pm) sc.add(m);
+      info.parking = pm.reduce((a, m) => a + m.userData.polys, 0);
+      const inPoly = (P, x, z) => { let r = false; for (let a = 0, b = P.length - 1; a < P.length; b = a++) { const za = P[a][1], zb = P[b][1]; if ((za > z) !== (zb > z) && x < P[a][0] + (P[b][0] - P[a][0]) * (z - za) / (zb - za)) r = !r; } return r; };
+      for (const pk of RW.W.parking || []) {
+        let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of pk.poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+        for (let a = Math.floor(x0); a <= x1; a++) for (let b = Math.floor(z0); b <= z1; b++) if (inPoly(pk.poly, a + 0.5, b + 0.5) || inPoly(pk.poly, a, b) || inPoly(pk.poly, a + 1, b + 1)) o.cover(a + 0.5, b + 0.5);
+      }
+      const H = RW.houses(surf); sc.add(H.mesh); info.houses = H.mesh.userData.count;
+      for (const f of H.foot) {
+        const r = Math.hypot(f.hu, f.hv) + 4;      // the house and its eaves: nothing grows; 3.5 m round it: no tree (its crown would reach in)
+        for (let a = Math.floor(f.ox - r); a <= f.ox + r; a++) for (let b = Math.floor(f.oz - r); b <= f.oz + r; b++) {
+          const dx = a + 0.5 - f.ox, dz = b + 0.5 - f.oz, u = Math.abs(dx * f.ux + dz * f.uz), v = Math.abs(-dx * f.uz + dz * f.ux);
+          if (u <= f.hu + 0.7 && v <= f.hv + 0.7) o.cover(a + 0.5, b + 0.5); else if (u <= f.hu + 3.5 && v <= f.hv + 3.5) noTree.add(ckey(a + 0.5, b + 0.5));
+        }
+      }
+    }
+    // ---- the photographer: no tree on the tripod or in its line of sight to where it fires
+    {
+      const tp = sc.getObjectByName('photoTripod'), ph = t.def.photo;
+      if (tp && ph) {
+        const i = clamp(Math.round(ph.fire / ds), 0, N - 1), x1 = t.px[i], z1 = t.pz[i], L = Math.hypot(x1 - tp.position.x, z1 - tp.position.z);
+        coverDisc(tp.position.x, tp.position.z, 3, noTree);
+        for (let u = 0; u <= L; u += 1) coverDisc(tp.position.x + (x1 - tp.position.x) * u / L, tp.position.z + (z1 - tp.position.z) * u / L, 2.5, noTree);
+      }
+    }
+    info.ms = Math.round(performance.now() - T0);
+    return info;
   }
 
   /* ================================================================== the world */
@@ -865,16 +1102,17 @@ ${DIRT_COL}` : `
       m.renderOrder = -7; m.frustumCulled = false; grp.add(m); sc.add(grp); this.cloudBanks = grp;
     }
 
-    const instChunks0 = (geo, mat, list, cell) => {
-      const groups = new Map(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sv = new THREE.Vector3(1, 1, 1), pv = new THREE.Vector3(), c = new THREE.Color();
+    // (rr, name: a real road's dressing tints with random numbers of its own, so nothing after it moves; and names its meshes)
+    const instChunks0 = (geo, mat, list, cell, rr, name) => {
+      const rnd = rr || rng, groups = new Map(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sv = new THREE.Vector3(1, 1, 1), pv = new THREE.Vector3(), c = new THREE.Color();
       for (const it of list) { const k = Math.floor(it[0] / cell) + ',' + Math.floor(it[2] / cell); (groups.get(k) || groups.set(k, []).get(k)).push(it); }
       let n = 0;
       for (const [, L] of groups) {
         let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
         for (const [x, y, z] of L) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
         const im = new THREE.InstancedMesh(shareGeo(geo, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, y1 - y0 + 2, z1 - z0) / 2 + 2), mat, L.length);
-        L.forEach(([x, y, z, ry, s], k) => { q.setFromAxisAngle(up, ry); sv.set(s, s, s); m4.compose(pv.set(x, y, z), q, sv); im.setMatrixAt(k, m4); im.setColorAt(k, c.setHSL(0, 0, 0.88 + rng() * 0.2)); });
-        im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.castShadow = true; im.receiveShadow = true; sc.add(im); n += L.length;
+        L.forEach(([x, y, z, ry, s], k) => { q.setFromAxisAngle(up, ry); sv.set(s, s, s); m4.compose(pv.set(x, y, z), q, sv); im.setMatrixAt(k, m4); im.setColorAt(k, c.setHSL(0, 0, 0.88 + rnd() * 0.2)); });
+        im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.castShadow = true; im.receiveShadow = true; if (name) im.name = name; sc.add(im); n += L.length;
       }
       return n;
     };
@@ -912,7 +1150,7 @@ ${DIRT_COL}` : `
       }
       this.lapLen = s;
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aRd', new THREE.Float32BufferAttribute(rdA, 2)); g.setAttribute('aKb', new THREE.Float32BufferAttribute(kb, 3)); g.setIndex(idx);
-      const m = new THREE.Mesh(g, roadMat(hw, LOOP, KW, s, DT === t ? DW : null)); m.receiveShadow = true; sc.add(m);
+      const m = new THREE.Mesh(g, roadMat(hw, LOOP, KW, s, DT === t ? DW : null, REAL ? [6, 18] : null)); m.receiveShadow = true; sc.add(m);
       if (XT) {   // the partner's own road: only where it leaves the ridden circuit, a centimetre lower, drawn under it where they meet
         const p2 = [], r2 = [], n2 = [], i2 = [], k2 = []; let s2 = 0, rows = 0, prev = false;
         // left out only where the partner runs on the ridden road itself (same line, same direction). Where it turns off, its road
@@ -1064,7 +1302,8 @@ ${DIRT_COL}` : `
       sc.add(Object.assign(new THREE.Mesh(sgm, stm), { receiveShadow: true, castShadow: true }));
     }
 
-    /* ---- W-beam guardrails on the open side, matt so they never glow */
+    /* ---- W-beam guardrails on the open side, matt so they never glow. A real road has them only where its baked edge says rail
+       (type 0); elsewhere its verge, bank, bales or rock stand there (below) */
     {
       const profile = [[0.0, 0.52], [0.07, 0.56], [0.03, 0.645], [0.08, 0.71], [0.03, 0.775], [0.07, 0.86], [0.0, 0.9]];
       const pos = [], idx = [], NPf = profile.length;
@@ -1074,20 +1313,21 @@ ${DIRT_COL}` : `
         const N = t.n, X = t !== TRKS[0]; const sg = sd ? 1 : -1; let prev = false;
         for (let ii = 0; ii < (LOOP ? N + 1 : N); ii++) {
           const i = ii % N;
-          let near = LOOP; for (let o = -3; o <= 3 && !near; o++) { const j = i + o; if (j >= 0 && j < N && t.barType[sd][j] !== 2) near = true; }
+          let near = LOOP; if (REAL) near = t.barType[sd][i] === 0; else for (let o = -3; o <= 3 && !near; o++) { const j = i + o; if (j >= 0 && j < N && t.barType[sd][j] !== 2) near = true; }
           const on = near && (LOOP || (i > 6 && i < N - 6 && Math.abs(i - sIdx) > 10)) && !(X && onT(t.px[i] + t.nx[i] * sg * t.bar[sd][i], t.pz[i] + t.nz[i] * sg * t.bar[sd][i], 0.6)), inWall = !LOOP && t.barType[sd][i] === 2;
           if (on) {
             const base = pos.length / 3;
             const bx = t.px[i] + t.nx[i] * sg * t.bar[sd][i], bz = t.pz[i] + t.nz[i] * sg * t.bar[sd][i], by = LOOP ? surf(bx, bz).y + 0.12 : X ? xY(i, bx, bz) : REAL ? Math.min(t.py[i], t.groundAt(i, sg * t.bar[sd][i])) : t.py[i];      // (a real road: down with the ground where it falls away)
             for (const [dl, h] of profile) { const L = t.bar[sd][i] - (inWall ? 0.14 : 0.1) - dl; pos.push(t.px[i] + t.nx[i] * sg * L, by + h, t.pz[i] + t.nz[i] * sg * L); }
             if (prev) for (let k = 0; k < NPf - 1; k++) { const a = base - NPf + k, bb = base + k; if (sd) idx.push(a, a + 1, bb, a + 1, bb + 1, bb); else idx.push(a, bb, a + 1, a + 1, bb, bb + 1); }
-            if (i % 4 === 0 && !inWall && ii < N) posts.push([bx, by, bz, -t.yaw[i] + Math.PI / 2 + (sd ? Math.PI : 0)]);
+            // (a real road's short runs: a post at either end too)
+            if ((i % 4 === 0 || (REAL && (!prev || i + 1 >= N || t.barType[sd][i + 1] !== 0))) && !inWall && ii < N) posts.push([bx, by, bz, -t.yaw[i] + Math.PI / 2 + (sd ? Math.PI : 0)]);
           }
           prev = on;
         }
       }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-      sc.add(Object.assign(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: P.rail, roughness: 0.8, metalness: 0.1, side: THREE.DoubleSide })), { castShadow: true, receiveShadow: true }));
+      sc.add(Object.assign(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: P.rail, roughness: 0.8, metalness: 0.1, side: THREE.DoubleSide })), { castShadow: true, receiveShadow: true, name: 'psRail' }));
       const pm = new THREE.InstancedMesh(postGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 }), posts.length);
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), pv = new THREE.Vector3();
       posts.forEach(([x, y, z, ry], k) => { q.setFromAxisAngle(up, ry); m4.compose(pv.set(x, y, z), q, one); pm.setMatrixAt(k, m4); });
@@ -1096,10 +1336,7 @@ ${DIRT_COL}` : `
 
     /* ---- circuit: straw bales stacked two high in front of the rails behind every gravel trap (the outside of the corners) */
     if (LOOP) {
-      const BL = 1.12, gb = new GeoBuilder();
-      gb.add(roundedBox(BL, 0.42, 0.52, 0.06, 2), M(0, 0.21, 0), P.bale);
-      for (const x of [-0.3, 0.3]) gb.add(roundedBox(0.03, 0.43, 0.53, 0.01, 1), M(x, 0.21, 0), P.baleDark);     // the two twines
-      const geo = gb.build(), list = [];
+      const BL = BALE_L, geo = baleGeometry(), list = [];
       for (const t of TRKS) for (const sd of [0, 1]) {
         const N = t.n, X = t !== TRKS[0]; const sg = sd ? 1 : -1; let acc = 0, px0 = null, pz0 = null;
         for (let i = 0; i < N; i++) {
@@ -1136,8 +1373,10 @@ ${DIRT_COL}` : `
 
     /* ---- start gantry with its lights, finish arch, both plain and dark */
     const gate = (i, isStart, label) => {
-      const f = new THREE.Group(); f.position.set(t.px[i], t.py[i], t.pz[i]); f.rotation.y = -t.yaw[i]; const gb = new GeoBuilder(), span = hw + 1.6;
-      for (const z of [-span, span]) gb.add(roundedBox(0.4, 5.6, 0.4, 0.06, 2), M(0, 2.8, z), 0x34363b);
+      const f = new THREE.Group(); f.position.set(t.px[i], t.py[i], t.pz[i]); f.rotation.y = -t.yaw[i]; f.name = isStart ? 'psGateStart' : 'psGateFinish'; const gb = new GeoBuilder(), span = hw + 1.6;
+      // (a real road: each post reaches down to the ground beside the road, wherever it falls away; rs: the group's +z on the track's side axis)
+      const rs = Math.sign(-Math.sin(t.yaw[i]) * t.nx[i] + Math.cos(t.yaw[i]) * t.nz[i]) || 1;
+      for (const z of [-span, span]) { const lo = REAL ? Math.min(0, t.groundAt(i, z * rs) - t.py[i]) - 0.3 : 0; gb.add(roundedBox(0.4, 5.6 - lo, 0.4, 0.06, 2), M(0, (5.6 + lo) / 2, z), 0x34363b); }
       gb.add(roundedBox(0.5, 1.1, span * 2 + 0.4, 0.08, 2), M(0, 5.4, 0), 0x2c2e33);
       const m = new THREE.Mesh(gb.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 })); m.castShadow = true; f.add(m);
       const banner = new THREE.Mesh(new THREE.PlaneGeometry(span * 2 - 0.6, 0.9), new THREE.MeshStandardMaterial({ map: W.textTex(label || (isStart ? 'START' : 'ZIEL · FINISH'), isStart ? '#b8322c' : '#26282c', '#f4efe6', 1024, 128), roughness: 0.8, side: THREE.DoubleSide }));
@@ -1147,6 +1386,9 @@ ${DIRT_COL}` : `
     };
     if (LOOP) gate(t.startIdx, true, 'START · ZIEL'); else { gate(t.startIdx, true); gate(t.finishIdx, false); }
     if (AX.Photo) AX.Photo.place(this, t, surf);      // the photographer's tripod (js/photo.js) - on every world: one with no photo point clears the last one's
+    // a real road's roadside and race dressing (below): barriers by their baked type, road furniture, parking bays and houses
+    const noTree = new Set();      // (1 m cells where a real road's trees must not stand: round the houses and marshal posts, the photographer's line of sight)
+    if (REAL) this.dressInfo = realDressing({ sc, t, surf, RW, hw, KW, tm, inst: instChunks0, cover: (x, z) => stripCov.add(ckey(x, z)), noTree, ckey });
 
     /* ---- the stone bridge over the stream, and the water */
     if (t.stream) {
@@ -1292,7 +1534,7 @@ ${DIRT_COL}` : `
       // water or paved ground
       const sx = t.px[t.startIdx], sz = t.pz[t.startIdx], fx = t.px[t.finishIdx], fz = t.pz[t.finishIdx];
       const spot = (x, z, eMin) => {
-        if (!RW.inCorridor(x, z) || fenceAt.has(fkey(x, z)) || covered(x, z)) return null;
+        if (!RW.inCorridor(x, z) || fenceAt.has(fkey(x, z)) || covered(x, z) || noTree.has(ckey(x, z))) return null;
         const c = RW.cover(x, z); if (c === 11 || c === 13) return null;
         if ((Math.abs(x - sx) < 9 && Math.abs(z - sz) < 9) || (Math.abs(x - fx) < 9 && Math.abs(z - fz) < 9)) return null;
         const g = surf(x, z), e = g.e, y = g.y; if (e < eMin) return null;

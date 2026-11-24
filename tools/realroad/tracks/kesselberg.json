@@ -18,7 +18,7 @@
   "dgm": "bayern",
   "photo": {
     "s": 720,
-    "side": -1,
+    "side": 1,
     "name": {
       "de": "KEHRE 4",
       "en": "HAIRPIN 4"
