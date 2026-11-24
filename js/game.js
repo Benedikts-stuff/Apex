@@ -70,7 +70,7 @@
       wc: 'How high the front may come. 3: barely, 2: a little, 1: a proper wheelie (more sitting back). On the bike: key 3.',
       eb: 'How hard the engine brakes off the throttle. Strong helps backing in, weak keeps the rear calm. On the bike: key 4.' },
     eSet: 'The assist level sets the electronics to its values.' });
-  Object.assign(STR.de, { replay: 'WIEDERHOLUNG', replayHint: [['C', 'Kamera'], ['Esc', 'beenden']] }); Object.assign(STR.en, { replay: 'REPLAY', replayHint: [['C', 'Camera'], ['Esc', 'Stop']] });
+  Object.assign(STR.de, { replay: 'WIEDERHOLUNG', replayHint: [['C', 'Kamera'], ['Esc', 'beenden']], replayHintNet: [['← →', 'Fahrer'], ['C', 'Kamera'], ['Esc', 'beenden']] }); Object.assign(STR.en, { replay: 'REPLAY', replayHint: [['C', 'Camera'], ['Esc', 'Stop']], replayHintNet: [['← →', 'Rider'], ['C', 'Camera'], ['Esc', 'Stop']] });
   Object.assign(STR.de, { board: 'BESTENLISTE', boardNote: 'Die schnellsten Zeiten aller Spieler auf dieser Strecke. Jede Zeit hat der Server aus ihrer Aufzeichnung nachgefahren.', allBikes: 'ALLE BIKES', bikeL: 'BIKE',
     nameL: 'NAME', nameSet: 'NAME FESTLEGEN', nameAsk: 'Dein Name für die Bestenliste', nameHint: '2 bis 16 Zeichen · Enter: OK · Esc: abbrechen', nameErr: 'Das ging nicht. Anderer Name, oder keine Verbindung?',
     raceRec: 'GEGEN #1 FAHREN', raceRecNote: 'Die Bestzeit fährt als Geist mit dir den Pass hoch.', offline: 'Die Bestenliste gibt es nur online, auf der Vercel-Seite des Spiels.', loadingB: 'Lade …', emptyB: 'Noch keine Zeiten. Fahr die erste!',
@@ -87,7 +87,7 @@
     friends: 'MULTIPLAYER', friendsNote: 'Eine private Lobby für bis zu 4 Fahrer. Schick den Link an deine Freunde, ihr startet gemeinsam und fahrt gleichzeitig. Zusammenstöße gibt es keine. Die Zeiten zählen nur unter euch, die Bestenliste ist fürs Zeitfahren.',
     joinL: 'LOBBY BEITRETEN', joinNote: 'Mit dem Code, den dir ein Freund geschickt hat.', codeAsk: 'Code der Lobby', codeWhy: 'Fünf Zeichen, zum Beispiel KXQ7R. Mit dem Link deines Freundes geht es auch direkt.',
     codeHint: 'Enter: OK · Esc: abbrechen', codeErr: 'Das ist kein gültiger Code.', lobby: 'LOBBY', lbReady: 'BEREIT', lbUnready: 'DOCH NICHT BEREIT', lbStart: 'START', lbCopy: 'LINK KOPIEREN', lbCopied: 'Link kopiert.',
-    lbLeave: 'VERLASSEN', lbTrack: 'STRECKE', lbHost: 'GASTGEBER', lbWait: 'wartet', lbIsReady: 'bereit', lbInRace: 'im Rennen', lbJoining: 'Verbinde …', lbFail: 'Keine Verbindung zur Lobby. Später noch mal versuchen.',
+    lbLeave: 'VERLASSEN', lbTrack: 'STRECKE', lbHost: 'GASTGEBER', lbWait: 'wartet', lbIsReady: 'bereit', lbInRace: 'im Rennen', watching: 'ZUSCHAUEN', viewers1: '1 SCHAUT ZU', viewersN: '%n SCHAUEN ZU', lbWatchRace: 'RENNEN ANSEHEN', watchRest: 'DEN ANDEREN ZUSEHEN', lbWatch: 'ZUSCHAUEN', lbUnwatch: 'DOCH MITFAHREN', lbWatches: 'schaut zu', lbWatchNote: 'Dieses Rennen nicht mitfahren, sondern zusehen.', lbNoRiders: 'Niemand fährt mit: mindestens einer muss bereit sein.', lbJoining: 'Verbinde …', lbFail: 'Keine Verbindung zur Lobby. Später noch mal versuchen.',
     lbFull: 'Die Lobby ist voll (4 Fahrer).', lbAlone: 'Schick den Link an deine Freunde. Du kannst auch allein starten.', lbNotReady: 'Noch nicht alle bereit.', lbAllReady: 'Alle bereit. Der Gastgeber startet.',
     lbHostStart: 'Alle bereit. Du startest mit START.', lbHostWait: 'Du bist Gastgeber. Sobald alle bereit sind, startest du.', lbRacing: 'Gerade läuft ein Rennen. Danach geht es zusammen weiter.', lbReadyNote: 'Zeig, dass du startklar bist.',
     lbStartNote: 'Startet das Rennen für alle in der Lobby. Die Ampel geht bei allen gleichzeitig aus.', lbLeaveNote: 'Zurück zur Strecke.', lbKeys: [['← →', 'WÄHLEN'], ['Enter', 'OK'], ['Esc', 'VERLASSEN']],
@@ -112,7 +112,7 @@
     friends: 'MULTIPLAYER', friendsNote: 'A private lobby for up to 4 riders. Send the link to your friends; you start together and ride at the same time. Nobody collides. The times count among you; the leaderboard is the time trial’s.',
     joinL: 'JOIN A LOBBY', joinNote: 'With the code a friend sent you.', codeAsk: 'Lobby code', codeWhy: 'Five characters, like KXQ7R. Your friend’s link takes you straight in as well.',
     codeHint: 'Enter: OK · Esc: cancel', codeErr: 'That is not a valid code.', lobby: 'LOBBY', lbReady: 'READY', lbUnready: 'NOT READY', lbStart: 'START', lbCopy: 'COPY LINK', lbCopied: 'Link copied.',
-    lbLeave: 'LEAVE', lbTrack: 'TRACK', lbHost: 'HOST', lbWait: 'waiting', lbIsReady: 'ready', lbInRace: 'racing', lbJoining: 'Connecting …', lbFail: 'No connection to the lobby. Try again later.',
+    lbLeave: 'LEAVE', lbTrack: 'TRACK', lbHost: 'HOST', lbWait: 'waiting', lbIsReady: 'ready', lbInRace: 'racing', watching: 'WATCHING', viewers1: '1 WATCHING', viewersN: '%n WATCHING', lbWatchRace: 'WATCH RACE', watchRest: 'WATCH THE OTHERS', lbWatch: 'WATCH', lbUnwatch: 'RACE INSTEAD', lbWatches: 'watching', lbWatchNote: 'Sit this race out and watch it.', lbNoRiders: 'Nobody is racing: at least one rider must be ready.', lbJoining: 'Connecting …', lbFail: 'No connection to the lobby. Try again later.',
     lbFull: 'The lobby is full (4 riders).', lbAlone: 'Send the link to your friends. You can also start alone.', lbNotReady: 'Not everyone is ready yet.', lbAllReady: 'Everyone is ready. The host starts.',
     lbHostStart: 'Everyone is ready. Press START.', lbHostWait: 'You are the host. Once everyone is ready, you start.', lbRacing: 'A race is on. You go on together after it.', lbReadyNote: 'Show that you are set to go.',
     lbStartNote: 'Starts the race for everyone in the lobby. The lights go out for all at the same moment.', lbLeaveNote: 'Back to the track.', lbKeys: [['← →', 'SELECT'], ['Enter', 'OK'], ['Esc', 'LEAVE']],
@@ -179,8 +179,10 @@
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
     if (G.state === 'menu' || G.state === 'paused' || G.state === 'results' || G.netMenu) { if (navKey(e.code)) { e.preventDefault(); return; } }
     if (G.state === 'replay' && (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'Enter')) { endReplay(); return; }
+    if (G.watchRest && G.state === 'finished' && (e.code === 'Escape' || e.code === 'KeyP')) { G.watch = null; showResults(); return; }      // (watching the others after your finish: back to the results)
     if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
     if (e.code === 'KeyC' && G.state !== 'menu') cycleCam();
+    if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && canSwitch()) watchStep(e.code === 'ArrowLeft' ? -1 : 1);
     if (e.code === 'KeyF') { $('fps').classList.toggle('hidden'); }
     if (e.code === 'KeyM') { sound.setMuted(!sound.muted); toast(sound.muted ? '🔇' : '🔊'); }
     if (e.code === 'KeyR') playerRespawn();
@@ -215,7 +217,7 @@
       if (Math.abs(gs) > 0.02 || gt > 0.02 || gb > 0.02) { analog = true; st = clamp(Math.sign(gs) * Math.pow(Math.abs(gs), 1.5), -1, 1); th = Math.max(th, gt); br = Math.max(br, gb); sound.init(); }
       rb = Math.max(rb, b(4), b(5) * 0); const rx = dz(p.axes[2] || 0), ry = dz(p.axes[3] || 0); padBody = true; if (Math.abs(rx) > 0.02) bx = rx; if (Math.abs(ry) > 0.02) by = -ry;
       G.padBack = pr(2);      // X held: look over the shoulder
-      const edge = (i) => pr(i) && !padPrev[i]; if (edge(9)) padStart(); if (edge(3)) cycleCam(); if (edge(1)) playerRespawn();
+      const edge = (i) => pr(i) && !padPrev[i]; if (edge(9)) padStart(); if (edge(3)) cycleCam(); if (edge(1)) playerRespawn(); if (canSwitch() && (edge(4) || edge(5))) watchStep(edge(4) ? -1 : 1);
       padPrev = {}; for (let i = 0; i < p.buttons.length; i++) padPrev[i] = pr(i); break;
     }
     inp.steer = st; inp.throttle = th; inp.brake = br; inp.rearBrake = rb; inp.wheelie = wh; inp.analog = analog; inp.steerAnalog = analog; inp.leanAssist = !analog && S.kbAssist === 'on'; inp.autoHang = !padBody; inp.bodyX = bx; inp.bodyY = by; return inp;
@@ -251,7 +253,9 @@
     const slotP = G.net ? G.net.slot || 0 : race ? Math.min(n - 1, Math.floor(n * 0.6)) : 0;
     const riders = AX.RIDERS.slice(1); for (let i = riders.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const q = riders[i]; riders[i] = riders[j]; riders[j] = q; }
     const me = Object.assign({}, AX.RIDERS[0], { name: T.you });
-    const p = addBike(spec, me, { assist: AX.makeAssist(S.assist, elecOf()), isPlayer: true }); G.player = p; p.placeOnGrid(slotP); p.flying = !race && !G.track.open && !G.net; G.ai.push(null);
+    const p = addBike(spec, me, { assist: AX.makeAssist(S.assist, elecOf()), isPlayer: true }); G.player = p; p.placeOnGrid(slotP); if (G.spectate) p.ghostT = 1e9; G.watch = null;
+    p.flying = !race && !G.track.open && !G.net; G.ai.push(null);
+    G.netRec = G.net ? AX.NetRec.create(G.net.race) : null; G.netRecT = 0;      // (an online race: everyone in it is recorded, for the replay - js/netrec.js)
     let slot = 0;
     // your own runs (js/profiles.js, tools/phys/profiles.js): each opponent rides the line and the pace of one of them
     const styles = (AX.PROFILES && AX.PROFILES[S.track] && AX.PROFILES[S.track][S.bike]) || [];
@@ -397,10 +401,23 @@
       return;
     }
     G.raceTime += H;
+    if (G.watchRest && G.state === 'finished' && (G.wrCheck = (G.wrCheck || 0) + H) > 0.5) { G.wrCheck = 0; if (raceOver()) { G.watch = null; showResults(); return; } }      // (watching the others after your finish: back to the results when the last one is in)
+    if (G.spectate && G.net) { if (G.net.goAt) G.raceTime = (AX.Online.now() - G.net.goAt) / 1000; if (G.state === 'race' && (G.specCheck = (G.specCheck || 0) + H) > 0.5) { G.specCheck = 0; if (raceOver()) { showResults(); return; } } }      // (a spectator: the race's own clock; it ends for him when every racer is in)
     for (const b of G.bikes) { b._px = b.x; b._pz = b.z; b._py = b.y; b._pyaw = b.yaw; b._plean = b.lean; b._ppitch = b.pitch; }
     for (let i = 0; i < G.bikes.length; i++) {
       const b = G.bikes[i]; const ai = G.ai[i];
-      if (b === p && G.replay) { G.replay.step(); if (G.replay.done && !G.replayEnd) G.replayEnd = G.time + 1.6; }
+      if (b === p && G.spectate) continue;      // a spectator's bike stays parked: no step, no tape, no marks
+      if (b === p && G.replay) {
+        if (!G.replay.done) { G.replay.step(); G.replayT = G.replay.time; }      // your run, exact, up to your line
+        else if (G.replayNet) {      // ... then on with the race: your bike as you sent it, the others as they sent theirs
+          G.replayT += H; const me = Object.values(G.netRec.riders).find((x) => x.me);
+          if (me && AX.NetRec.at(me.hist, G.replayT, b) !== 'before') { b.vx = Math.cos(b.yaw) * (b.speed || 0); b.vz = Math.sin(b.yaw) * (b.speed || 0); b.idx = Math.round(b.idx) || 0; }
+        }
+        if (G.replay.done && !G.replayEnd && (!G.replayNet || G.replayT >= AX.NetRec.end(G.netRec))) G.replayEnd = G.time + 1.6;      // (online: once the last rider is in)
+        // your bike is no longer simulated: what the last physics step left (a shift, a squeal, a sliding rear) must not stand on for the
+        // rest of the replay - it is cleared, and the line comes from your recording, as the others' do
+        if (G.replay.done && G.replayNet) { b._clearFx(); b.mark = 0; b.spin = 0; b.tyreG = 0; marksFrom(b, G.vis[i], i * 2, b.crashed); continue; }
+      }
       else {
         const input = ai ? ai.update(H, G.bikes, G.raceTime) : AX.quantInput(inp, QI);
         if (b === p && G.tape && G.tape.n === 0 && !G.tape.snap) G.tape.snap = AX.snapBike(b);      // the bike as the run starts: where a replay starts from
@@ -511,6 +528,48 @@
   function cycleCam() { const o = ['chase', 'pov', 'chest', 'tv']; S.cam = o[(o.indexOf(S.cam) + 1) % o.length]; save(); toast(T['cam_' + S.cam]); }
   /* helmet camera: sits in the rider's head, rolls with the bike but less (riders keep their eyes level) */
   const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _hp = new THREE.Vector3();
+  /* the viewer: who the camera, the HUD, the sound and the map follow. G.watch null: yourself (as always); else the id of a rider
+     online, drawn from the states he sends (G.remote). Spectators look at the others only; after your finish, and in the replay,
+     you can look at anyone (← →, the pad's shoulder buttons) */
+  G.watch = null;
+  function viewed() { const r = G.watch && G.remote && G.remote[G.watch]; return r ? r.b : (G.rs[0] || G.player); }
+  function viewedVis() { const r = G.watch && G.remote && G.remote[G.watch]; return r ? r.vis : G.vis[0]; }
+  function watchable() {
+    if (G.state === 'replay') return [null].concat(Object.keys(G.remote || {}).filter((id) => G.remote[id].replay && G.remote[id].vis.root.visible));      // (the replay: you and those in it)
+    const out = G.spectate ? [] : [null];
+    if (G.net) for (const row of netOrder()) { const r = G.remote && G.remote[row.id]; if (!row.me && !row.gone && r && r.buf.length && r.vis.root.visible) out.push(row.id); }
+    return out;
+  }
+  function watchStep(d) {
+    const l = watchable(); if (!l.length) { G.watch = null; return; }
+    const i = l.indexOf(G.watch), n = l[((i < 0 ? 0 : i + d) % l.length + l.length) % l.length];
+    if (n === G.watch) return;
+    G.watch = n; G.camInit = false; G.povReset = true;      // (to the next rider at once - not swung across the track)
+  }
+  // may the keys switch riders now: never while you ride yourself
+  const canSwitch = () => !!G.net && (G.spectate || G.state === 'finished' || G.state === 'replay');
+  // every frame: a spectator always looks at someone; a rider who is no longer there (left, data gone) is let go
+  function watchKeep() {
+    if (G.watch && (!G.remote || !G.remote[G.watch] || !watchable().includes(G.watch))) { G.watch = null; G.camInit = false; G.povReset = true; }
+    if (G.spectate && !G.watch) { const l = watchable(); if (l.length) { G.watch = l[0]; G.camInit = false; G.povReset = true; } }
+    const tag = $('watchTag'), r = G.watch && G.remote && G.remote[G.watch], txt = r ? T.watching + ' · ' + (r.name || '') : '';
+    if (tag && tag.textContent !== txt) { tag.textContent = txt; tag.classList.toggle('hidden', !txt); }
+    // who is watching you: everyone in the lobby whose status names you (syncWatching, on their side). Shown while you ride and look at
+    // yourself; it fades in and out (style.css .viewers), the number stays readable while it fades
+    const L = LB(), me = L && L.status === 'in' && L.meta ? L.meta.id : null;
+    const n = me && G.net && !G.spectate && !G.watch && (G.state === 'race' || G.state === 'countdown' || G.state === 'finished' || G.state === 'paused') ? L.list().filter((q) => q.id !== me && q.watching === me).length : 0;
+    const vk = n + '|' + S.lang;
+    if (vk !== G.viewersK) { G.viewersK = vk; const el = $('viewers'); if (n) el.querySelector('span').textContent = n === 1 ? T.viewers1 : T.viewersN.replace('%n', n); el.classList.toggle('show', n > 0); }
+  }
+  /* whom you are watching, for the lobby (so that rider sees it): in your status, only when it changes and at most every 0.4 s
+     (switching through the riders fast is one update at the end, not one per rider). Not in the menu, the results or a replay */
+  function syncWatching(dt) {
+    const L = LB(); if (!L || L.status !== 'in' || !L.meta) return;
+    const live = G.state === 'race' || G.state === 'countdown' || G.state === 'finished' || G.state === 'paused';
+    const w = G.net && G.watch && live ? G.watch : null;
+    G.watchSyncT = Math.max(0, (G.watchSyncT || 0) - dt);
+    if (w !== (L.meta.watching || null) && G.watchSyncT <= 0) { L.update({ watching: w }); G.watchSyncT = 0.4; }
+  }
   /* wind on the camera: at speed the view sways the least bit - a slow roll and nod (about 1 - 2.6 Hz, sums of sines, never random),
      a tenth of a degree or so at the most. Only the camera turns: the bike and the rider do not move. More sitting up, less tucked in */
   const _wq = new THREE.Quaternion(), _we = new THREE.Euler();
@@ -525,8 +584,11 @@
     _we.set(nod, 0, roll, 'XYZ'); _wq.setFromEuler(_we); camera.quaternion.multiply(_wq);
   }
   let povOn = false;
+  let povVis = null;      // the model whose head and torso are hidden for the cockpit cams
   function setPov(on) {
-    const v = G.vis[0]; if (!v) return; const rig = v.rider;
+    const v = viewedVis(); if (!v) return; const rig = v.rider;
+    if (povVis && povVis !== v) { const r0 = povVis.rider; r0.pov = false; r0.torso.visible = true; r0.helmet.visible = true; if (povVis.dash) povVis.dash.visible = false; povOn = null; }      // switched riders: the last one whole again
+    povVis = v;
     if (on === povOn && rig.pov === on) return; povOn = on;      // also checked against the rider itself: after a restart the bike is a new one and still shows everything
     if (on) G.povReset = true; rig.pov = on; rig.torso.visible = !on; rig.helmet.visible = !on; AX.RiderBatch.setTwoSided(on === 'pov' && !!((rig.fit && rig.fit.pov) || v.povMove));   // on: false, 'pov' (cockpit) or 'chest'
     if (on && !v.dash && v.spec.style.dash !== false) makeDash(v); if (v.dash) v.dash.visible = !!on; if (v.ico) v.ico.visible = !!on;
@@ -628,7 +690,7 @@
   /* chest cam: an action camera strapped to the rider's chest. It goes wherever the upper body goes - hanging off, tucking in, sitting up -
      so the bike moves about underneath it, and the arms, the knees and the road sliding past them are all in shot. */
   function chestCamera(p, dt) {
-    const v = G.vis[0], rig = v.rider; v.root.updateMatrixWorld(true);
+    const v = viewedVis(), rig = v.rider; v.root.updateMatrixWorld(true);
     if (G.povReset) { G.povYaw = p.yaw; G.povRoll = p.lean * 0.18; G.povPitch = 0; G.povSlope = Math.atan(p.slope || 0); G.povLook = 0; G.povReset = false; }
     const yT = p.yaw - (p.slipAngle || 0) * 0.35;
     if (Math.abs(AX.wrapAngle(yT - G.povYaw)) > 1.2) G.povYaw = yT;
@@ -648,7 +710,7 @@
     G.camLook.set(p.x, p.y || 0, p.z); G.camPos.copy(camera.position); post.tilt = 0;
   }
   function povCamera(p, dt) {
-    const v = G.vis[0], rig = v.rider; v.root.updateMatrixWorld(true);
+    const v = viewedVis(), rig = v.rider; v.root.updateMatrixWorld(true);
     // arcade cockpit cam: the eye is a fixed point over the bike's centre line, not the rider's head - hanging off,
     // tucking, head shake and slides don't move it, so the bike stays near the bottom centre of the screen. The horizon
     // tilts a bit over half as far as the bike; heading, pitch and roll are all eased so nothing snaps.
@@ -694,7 +756,7 @@
   }
   function updateRadar(dt) {
     const cv = $('radar'); if (!cv) return; const p = G.player;
-    const on = p && !p.crashed && (G.state === 'race' || G.state === 'finished') && S.cam !== 'tv';
+    const on = p && !p.crashed && !G.watch && !G.spectate && (G.state === 'race' || G.state === 'finished') && S.cam !== 'tv';
     const list = on ? nearRiders(p) : [];
     const fx = p ? Math.cos(p.yaw) : 1, fz = p ? Math.sin(p.yaw) : 0;
     // only worth showing for someone you cannot see well: beside or behind (not far ahead in plain view)
@@ -715,7 +777,7 @@
     bike(cx, cy, 0, 'rgba(243,239,230,0.95)');
   }
   function updateCamera(dt) {
-    if (!G.player) return; const p = G.rs[0] || G.player;
+    if (!G.player) return; watchKeep(); const p = viewed();
     const sf = clamp(p.speed / 68, 0, 1), fx = Math.cos(p.yaw), fz = Math.sin(p.yaw);
     const mode = G.state === 'menu' ? 'menu' : S.cam; let fov = 27; const py = p.y || 0, t = G.track;
     // Q (pad X) held: a look back over the shoulder - from just ahead of the bike, back down the road, in any of the riding cameras
@@ -804,16 +866,18 @@
   function updateTyreGauge(p, dt) {
     const g = tyreShown(p, dt), h = (g * 50).toFixed(1) + '%', cls = g >= 1 ? 'over' : g > 0.75 ? 'warn' : '';
     if (h !== G.tyreH) { G.tyreH = h; hud.tyreCF.style.setProperty('--h', h); }
-    if (cls !== G.tyreCls) { G.tyreCls = cls; hud.tyreC.className = 'tyre-c on' + (cls ? ' ' + cls : ''); }      // bottom centre in every camera (the cockpit ones have it on the dash as well)
+    const k = cls + (G.watch ? '|w' : ''); if (k !== G.tyreCls) { G.tyreCls = k; hud.tyreC.className = 'tyre-c' + (G.watch ? '' : ' on') + (cls ? ' ' + cls : ''); }      // (looking at someone else: his tyres are not on the wire)      // bottom centre in every camera (the cockpit ones have it on the dash as well)
   }
   function updateHUD(dt) {
     const p = G.player; if (!p) return; const race = S.mode === 'race';
     { const sb = $('steerBar').firstChild; const s = clamp(p.steer || 0, -1, 1); if (Math.abs(s - (G.sbS || 0)) > 0.004) { G.sbS = s; sb.style.transform = 'translateX(' + (s * 104).toFixed(1) + 'px)'; } }
-    hud.speed.textContent = Math.round(p.speed * 3.6); hud.gear.textContent = p.crashed ? '–' : p.gear + 1;
-    const rn = clamp(p.rpm / p.spec.redline, 0, 1); hud.rev.style.width = (rn * 100).toFixed(1) + '%'; hud.rev.classList.toggle('lim', rn > 0.955);
+    const vw = viewed();      // speed, gear and revs: of the rider looked at
+    hud.speed.textContent = Math.round((vw.speed || 0) * 3.6); hud.gear.textContent = vw.crashed ? '–' : (vw.gear | 0) + 1;
+    const rn = clamp((vw.rpm || 0) / vw.spec.redline, 0, 1); hud.rev.style.width = (rn * 100).toFixed(1) + '%'; hud.rev.classList.toggle('lim', rn > 0.955);
     hud.body.style.transform = 'translate(' + (p.hang * 14).toFixed(1) + 'px,' + (-p.fb * 14).toFixed(1) + 'px)'; hud.bodyBox.classList.toggle('good', p.hangIn > 0.4); hud.thr.style.setProperty('--v', (p.throttle * 100).toFixed(0) + '%'); hud.brk.style.setProperty('--v', (p.brake * 100).toFixed(0) + '%');
     const started = p.lap >= 0 && G.state !== 'countdown';
-    hud.time.textContent = AX.formatTime(started ? (race ? p.lapTime : p.lapTime) : 0);
+    // looking at a rider online: his race time (rt, in every state he sends), not your own (a spectator's would stand at 0)
+    hud.time.textContent = AX.formatTime(G.watch ? Math.max(0, vw.rt || 0) : started ? p.lapTime : 0);
     hud.best.textContent = (race ? p.bestLap : (G.best && G.best.t)) ? AX.formatTime(race ? p.bestLap : G.best.t) : '–';
     updateSplits(p, started);
     updateElecHud(p, dt);
@@ -826,8 +890,9 @@
     if (G.towerT <= 0) {
       G.towerT = 0.25; const ord = standings();
       const t = G.track;
-      if (t.open) { const rem = Math.max(0, t.finishS - p.sPrev); hud.rem.innerHTML = T.toSummit + '<b>' + (rem >= 1000 ? (rem / 1000).toFixed(2) + ' km' : Math.round(rem) + ' m') + '</b>'; }
-      else hud.rem.innerHTML = T.lap + '<b>' + clamp(p.lap + 1, 1, S.laps) + ' / ' + S.laps + '</b>';
+      const wq = G.watch ? vw : p;      // (the distance or the lap: of the rider looked at)
+      if (t.open) { const rem = Math.max(0, t.finishS - (wq.sPrev || 0)); hud.rem.innerHTML = T.toSummit + '<b>' + (rem >= 1000 ? (rem / 1000).toFixed(2) + ' km' : Math.round(rem) + ' m') + '</b>'; }
+      else { const lp = G.watch ? Math.floor((vw.prog || 0) / t.length) : p.lap, nl = G.net ? G.net.laps : S.laps; hud.rem.innerHTML = T.lap + '<b>' + clamp(lp + 1, 1, nl) + ' / ' + nl + '</b>'; }
       hud.posBox.classList.toggle('hidden', !race);
       if (race) {
         const me = ord.indexOf(0); hud.pos.textContent = me + 1; hud.posOf.textContent = '/' + G.bikes.length;
@@ -866,9 +931,11 @@
     const cv = $('minimap'), c = cv.getContext('2d'); c.clearRect(0, 0, 220, 220); c.drawImage(mapBase, 0, 0);
     const dot = (b, r, col) => { const x = b.x * mapT.sc + mapT.ox, y = b.z * mapT.sc + mapT.oz; c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = col; c.fill(); c.lineWidth = 1.5; c.strokeStyle = 'rgba(0,0,0,0.55)'; c.stroke(); };
     // riders online (G.remote, not in G.bikes) where drawRemotes has put them, then the AI riders; each in the colour it was given
-    for (const id in (G.remote || {})) { const r = G.remote[id]; if (r.buf.length && r.vis.root.visible) dot(r.b, 3.8, colOf(r.b)); }
+    for (const id in (G.remote || {})) { const r = G.remote[id]; if ((r.buf.length || r.replay) && r.vis.root.visible) dot(r.b, 3.8, colOf(r.b)); }      // (live, or in the replay)
     for (let i = G.bikes.length - 1; i >= 1; i--) dot(G.bikes[i], 3.8, colOf(G.bikes[i]));
-    if (G.bikes[0]) dot(G.bikes[0], 5.5, colOf(G.bikes[0]));      // you, on top
+    if (G.bikes[0] && !G.spectate) dot(G.bikes[0], G.watch ? 3.8 : 5.5, colOf(G.bikes[0]));      // you, on top (a spectator has no ride of his own)
+    const wr = G.watch && G.remote && G.remote[G.watch];
+    if (wr) { dot(wr.b, 5.5, colOf(wr.b)); const x = wr.b.x * mapT.sc + mapT.ox, y = wr.b.z * mapT.sc + mapT.oz; c.beginPath(); c.arc(x, y, 7.5, 0, 7); c.lineWidth = 1.5; c.strokeStyle = 'rgba(243,239,230,0.95)'; c.stroke(); }      // the one you look at
   }
 
 
@@ -885,7 +952,8 @@
     if (G.nameOpen) closeName();      // (the welcome box may have opened just as you pressed START)
     setupSession(); G.netMenu = false; show('menu', false); show('results', false); show('pause', false); show('hud', true); document.body.classList.add('playing'); $('banner').classList.add('hidden');
     $('hint').innerHTML = keyList(T.hint); $('hint').style.opacity = 1; G.hintT = 9; G.camInit = false; G.zoom = 1; G.towerT = 0; sound.setDuck(1);
-    if (S.mode === 'race' || G.track.open || G.net) { G.state = 'countdown'; G.lightsT = 0; G.lightsN = 0; G.goT = G.net ? 7 : 5.6 + 0.5 + Math.random() * 1.3; G.revRpm = G.player.spec.idle; G.world.setStartLights(0); setLights(0); }
+    if (G.net && G.spectate && !G.net.startAt) { G.state = 'race'; show('lights', false); G.world.setStartLights(0); }      // (watching a race already on: straight in)
+    else if (S.mode === 'race' || G.track.open || G.net) { G.state = 'countdown'; G.lightsT = 0; G.lightsN = 0; G.goT = G.net ? 7 : 5.6 + 0.5 + Math.random() * 1.3; G.revRpm = G.player.spec.idle; G.world.setStartLights(0); setLights(0); }
     else { G.state = 'race'; show('lights', false); G.world.setStartLights(0); G.player.vx = Math.cos(G.player.yaw) * 8; G.player.vz = Math.sin(G.player.yaw) * 8; }
     tapeStart(); chainStart(); G.splits = []; G.rec = []; G.s0 = G.player.sPrev; G.secDone = 0; G.prevBestT = G.best && G.best.t; G.lastFinish = 0; $('split').classList.remove('show');
   }
@@ -1105,19 +1173,40 @@
   // the host starts: 8 s on the server's clock, time enough for everyone to load the track
   function hostStart() {
     const L = LB(), others = L.list().filter((q) => q.id !== L.meta.id);
-    if (others.some((q) => q.st !== 'lobby')) { MS.lobbyNote = T.lbRacing; renderMenu(); return; }
-    if (others.some((q) => !q.ready)) { MS.lobbyNote = T.lbNotReady; renderMenu(); return; }
+    if (others.some((q) => q.st !== 'lobby' && q.st !== 'watch')) { MS.lobbyNote = T.lbRacing; renderMenu(); return; }      // (a spectator still on the last race never holds the start up)
+    const watches = (q) => q.watch || q.st === 'watch';      // (one still watching the last race watches the next one too)
+    if (others.some((q) => !watches(q) && !q.ready)) { MS.lobbyNote = T.lbNotReady; renderMenu(); return; }
+    const riders = L.list().filter((q) => !watches(q)).map((q) => q.id);      // who races: everyone who does not watch (the host too, unless he watches)
+    if (!riders.length) { MS.lobbyNote = T.lbNoRiders; renderMenu(); return; }
     const race = Math.max(0, ...L.list().map((q) => q.race || 0)) + 1, at = AX.Online.now() + 8000, track = L.track() || S.track, laps = lobbyLaps(), sky = S.sky;
-    L.send({ k: 'start', race, at, track, laps, sky }); startNetRace({ race, at, track, laps, sky });
+    const m = { k: 'start', race, at, track, laps, sky, riders }; L.send(m); lobbyMsg(m);
   }
-  function startNetRace(m) {
-    const L = LB(); if (!L.meta || L.meta.st !== 'lobby' || G.state !== 'menu') return;
+  // a start: those named in it race, the others watch (a start from an older browser names nobody: everyone races who does not watch)
+  function racesIn(m) { const L = LB(); return Array.isArray(m.riders) ? m.riders.includes(L.meta && L.meta.id) : !(L.meta && L.meta.watch); }
+  function startNetRace(m) { startNet(m, false); }
+  // into a race that is already on, as a spectator: no countdown, the race's clock from the states that come in (js/netrec.js goAt)
+  function joinWatch() {
+    const L = LB(), q = L.list().find((x) => x.st === 'race'); if (!q) return;
+    const h = L.peers[L.host()] || {}; L.update({ watch: true, ready: false });      // (he chose to watch: the next race he watches too, until he sets READY)
+    startNetWatch({ race: q.race, at: null, track: L.track() || S.track, laps: lobbyLaps(), sky: h.sky || S.sky });
+  }
+  // every racer of this lobby race finished or gone
+  function raceOver() { if (!G.net) return true; const rows = netOrder(); return rows.length > 0 && rows.every((r) => r.fin != null || r.gone); }
+  /* watching a race (js/netrec.js, the viewer): the same world and race as the riders, but no run of your own - your bike is parked
+     and hidden, you send nothing, and you are in no standings. A spectator still on the last race is taken into the next one */
+  function startNetWatch(m) { startNet(m, true); }
+  function startNet(m, watch) {
+    const L = LB(); if (!L.meta) return;
+    if (!(L.meta.st === 'lobby' && G.state === 'menu') && !(watch && (G.spectate || G.state === 'results' || L.meta.st === 'watch'))) return;
     if (G.nameOpen) closeName();
-    G.net = { code: L.code, race: m.race, startAt: m.at, laps: Math.max(1, Math.min(20, m.laps | 0 || 3)), fins: {}, names: {}, lastSend: 0 };
+    if (G.state !== 'menu') { tapeSave(false); G.state = 'menu'; G.watchRest = false; show('results', false); show('pause', false); }
+    G.spectate = watch;
+    G.net = { code: L.code, race: m.race, startAt: m.at, goAt: m.at || null, laps: Math.max(1, Math.min(20, m.laps | 0 || 3)), fins: {}, names: {}, lastSend: 0 };
     for (const q of L.list()) G.net.names[q.id] = q.name;
-    // everyone on his own grid slot: the lobby's order (the same in every browser), turned by one place each race so pole goes round
-    { const ids = L.list().map((q) => q.id), me = ids.indexOf(L.meta.id); G.net.slot = me < 0 ? 0 : (me + m.race) % Math.max(1, ids.length); }
-    L.update({ st: 'race', race: m.race, ready: false, res: null, bike: S.bike, level: S.assist });
+    // everyone on his own grid slot: the riders' order (the same in every browser), turned by one place each race so pole goes round;
+    // a spectator's parked bike behind them all
+    { const ids = Array.isArray(m.riders) ? m.riders : L.list().map((q) => q.id), me = ids.indexOf(L.meta.id); G.net.slot = watch ? ids.length : me < 0 ? 0 : (me + m.race) % Math.max(1, ids.length); }
+    L.update(watch ? { st: 'watch', race: m.race, ready: false, res: null } : { st: 'race', race: m.race, ready: false, res: null, bike: S.bike, level: S.assist });
     S.track = AX.TRACKS[m.track] ? m.track : L.track() || S.track;      // the host's track and sky (followLobby has them built already)
     if (SKIES.includes(m.sky)) S.sky = m.sky;
     for (const q of L.list()) if (AX.BIKES[q.bike]) AX.Assets.ensureBike(q.bike);      // the others' bikes, in case one is still loading
@@ -1157,8 +1246,10 @@
     if (!MS.lobbyBuild) { MS.lobbyBuild = true; loading(true, () => { menuPreview(); loading(false); MS.lobbyBuild = false; renderMenu(); followLobby(); }); }
   }
   function lobbyMsg(m) {
-    if (m.k === 'start') startNetRace(m);
-    else if (m.k === 's' && G.net && m.r === G.net.race && m.f && Array.isArray(m.d)) { const r = remoteFor(m.f), st = AX.unpackState(m.d); if (!r.buf.length || st.ts > r.buf[r.buf.length - 1].ts) { r.buf.push(st); if (r.buf.length > 40) r.buf.shift(); } remoteBike(r, AX.BIKES[m.b] ? m.b : (LB().peers[m.f] || {}).bike); }
+    if (m.k === 'start') { if (racesIn(m)) startNetRace(m); else startNetWatch(m); }
+    else if (m.k === 's' && G.net && m.r === G.net.race && m.f && Array.isArray(m.d)) { const r = remoteFor(m.f), st = AX.unpackState(m.d); if (!G.net.goAt && st.rt > 0) G.net.goAt = AX.NetRec.goAt(st);
+      if (G.netRec && !G.netRec.closed && raceOver()) AX.NetRec.close(G.netRec);      // (everyone is in: the recording is done)
+      if (G.netRec && G.netRec.race === m.r) AX.NetRec.add(G.netRec, m.f, { name: r.name, bike: AX.BIKES[m.b] ? m.b : r.b.spec.id, mapCol: r.b.mapCol }, st); if (!r.buf.length || st.ts > r.buf[r.buf.length - 1].ts) { r.buf.push(st); if (r.buf.length > 40) r.buf.shift(); } remoteBike(r, AX.BIKES[m.b] ? m.b : (LB().peers[m.f] || {}).bike); }
     else if (m.k === 'fin' && G.net && m.race === G.net.race && m.f) { G.net.fins[m.f] = m.time; if (G.state === 'results') showResults(); }
   }
   // the lobby screen: the code, the riders, who is ready
@@ -1170,16 +1261,16 @@
     h += '<p class="lb-link">' + escH(L.link()) + '</p>';
     const host = L.host(), list = L.list();
     h += '<table class="bigboard lobby-t"><thead><tr>' + T.lbCols.map((c, i) => '<th class="c' + i + '">' + c + '</th>').join('') + '</tr></thead><tbody>' + list.map((q, i) => {
-      const st = q.st === 'race' ? T.lbInRace : q.id === host ? T.lbHost : q.ready ? '✓ ' + T.lbIsReady : T.lbWait;
+      const st = q.st === 'race' ? T.lbInRace : q.st === 'watch' || q.watch ? T.lbWatches : q.id === host ? T.lbHost : q.ready ? '✓ ' + T.lbIsReady : T.lbWait;
       return '<tr class="' + (q.id === me.id ? 'me' : '') + '"><td class="c0">' + (i + 1) + '</td><td class="c1">' + escH(q.name || '?') + '</td><td class="c2">' + escH((AX.BIKES[q.bike] || { name: '' }).name) + '</td><td class="c3">' + (lv[q.level] || '') +
-        '</td><td class="c4 ' + (q.st === 'race' ? 'busy' : q.ready || q.id === host ? 'ok' : '') + '">' + st + '</td></tr>';
+        '</td><td class="c4 ' + (q.st === 'race' ? 'busy' : q.st === 'watch' || q.watch ? 'watch' : q.ready || q.id === host ? 'ok' : '') + '">' + st + '</td></tr>';
     }).join('') + '</tbody></table>';
     const others = list.filter((q) => q.id !== me.id), racing = list.some((q) => q.st === 'race'), allReady = others.every((q) => q.ready);
     const msg = MS.lobbyNote || (racing ? T.lbRacing : !others.length ? T.lbAlone : L.isHost() ? (allReady ? T.lbHostStart : T.lbHostWait) : allReady ? T.lbAllReady : T.lbNotReady);
     return h + '<p class="bb-msg hint">' + escH(msg) + '</p></div>';
   }
   // the others on the road: each one a whole bike, fed with the states he sends, drawn 140 ms behind so there is always a pair to blend
-  const NET_DELAY = 140, NET_LERP = ['x', 'y', 'z', 'lean', 'pitch', 'speed', 'steer', 'throttle', 'brake', 'rearBrake', 'rpm', 'suspF', 'suspR', 'slipAngle', 'crashT', 'hang', 'hangIn', 'aLong', 'slope', 'sPrev', 'saveK', 'prog', 'markR', 'markF'];
+  const NET_DELAY = 140, NET_LERP = AX.NET_LERP;      // (the fields blended between two states: js/netrec.js)
   const _tagV = new THREE.Vector3(), _tagC = new THREE.Vector3();
   const hashId = (id) => { let h = 7; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
   /* riding through each other online (there is no contact between players): while you overlap he fades to a ghost, and once you are
@@ -1205,8 +1296,10 @@
   }
   /* a rider online leaves his lines on our road too: rear and front, as black as his own game draws them (markR / markF on the wire),
      at the place drawRemotes has put him; on dirt every wheel on the ground presses its rut. Channels of their own (3000 + 2 a rider) */
-  function remoteMarks(r, hide) {
-    const b = r.b, vis = r.vis, k = 3000 + r.slot * 2, t = G.track;
+  function remoteMarks(r, hide) { marksFrom(r.b, r.vis, 3000 + r.slot * 2, hide); }
+  // the lines of a bike drawn from a state (markR / markF as its own game drew them), in channels k and k + 1
+  function marksFrom(b, vis, k, hide) {
+    const t = G.track;
     if (hide || b.crashed || !vis.hx) { G.skid.mark(k, 0, 0, 0, 0); G.skid.mark(k + 1, 0, 0, 0, 0); return; }
     const sc = vis.scale || 1, hx = vis.hx * sc, cx = Math.cos(b.yaw), sz = Math.sin(b.yaw), idx = Math.round(b.idx) || 0;
     const aR = +b.markR > 0 ? Math.min(1, b.markR) : 0, aF = +b.markF > 0 ? Math.min(1, b.markF) : 0;      // (an older browser sends neither: no lines)
@@ -1255,9 +1348,25 @@
     G.remote = {};
   }
   function netSend() {
-    const n = G.net, L = LB(); if (!n || !G.player || L.status !== 'in' || !(G.state === 'countdown' || G.state === 'race' || G.state === 'finished')) return;
+    const n = G.net, L = LB(); if (!n || !G.player || G.spectate || L.status !== 'in' || !(G.state === 'countdown' || G.state === 'race' || G.state === 'finished')) return;      // (a spectator sends nothing)
     const now = AX.Online.now(); if (now - n.lastSend < 1000 / L.hz()) return; n.lastSend = now;
     L.send({ k: 's', r: n.race, d: AX.packState(G.player, now, G.raceTime), b: G.player.spec.id });      // (b: the bike you ride, with every state - the lobby's own list of who rides what can lag behind)
+  }
+  function netRecSelf() {
+    const R = G.netRec, p = G.player; if (!R || R.closed || G.spectate || !p || !(G.state === 'race' || G.state === 'finished' || G.state === 'results')) return;
+    const now = AX.Online.now(); if (now - G.netRecT < 1000 / LB().hz()) return; G.netRecT = now;
+    if (G.state !== 'race' && raceOver()) { AX.NetRec.close(R); return; }      // (everyone is in: the recording is done, whatever screen you are on)
+    AX.NetRec.add(R, LB().meta ? LB().meta.id : 'me', { name: AX.Online.me ? AX.Online.me.name : '', bike: S.bike, mapCol: p.mapCol, me: true }, AX.unpackState(AX.packState(p, now, G.raceTime)));
+  }
+  /* the replay of an online race: every other rider from his recording, at the replay's race time (G.replayT), with his lines */
+  function replayRiders(dt) {
+    for (const id in (G.remote || {})) {
+      const r = G.remote[id], R = r.replay; if (!R) continue;
+      const at = AX.NetRec.at(R.hist, G.replayT, r.b), b = r.b;
+      if (at === 'before') { r.vis.root.visible = false; r.vis.rider.group.visible = false; remoteMarks(r, true); continue; }
+      b.vx = Math.cos(b.yaw) * (b.speed || 0); b.vz = Math.sin(b.yaw) * (b.speed || 0); r.vis.root.visible = true; r.vis.rider.group.visible = true; r.tag.style.display = 'none';
+      AX.Models.syncBike(r.vis, b, dt, G.time); remoteMarks(r, false);
+    }
   }
   function drawRemotes(dt) {
     const show = G.state === 'countdown' || G.state === 'race' || G.state === 'finished' || G.state === 'results' || G.state === 'paused', p = G.player;
@@ -1273,11 +1382,12 @@
       } else if (!c && !a.crashed) {      // nothing newer yet: carry on along the heading for a moment
         const e = Math.min(0.35, Math.max(0, (tNow - a.ts) / 1000)); b.x = a.x + Math.cos(a.yaw) * a.speed * e; b.z = a.z + Math.sin(a.yaw) * a.speed * e;
       }
-      const near = G.state === 'countdown' && p && Math.hypot(b.x - p.x, b.z - p.z) < 1.6;      // (a browser from before the grid slots puts everyone on pole)
+      b.vx = Math.cos(b.yaw) * (b.speed || 0); b.vz = Math.sin(b.yaw) * (b.speed || 0);      // (no velocity on the wire: the viewer's camera wants one)
+      const near = G.state === 'countdown' && p && !G.spectate && Math.hypot(b.x - p.x, b.z - p.z) < 1.6;      // (a browser from before the grid slots puts everyone on pole)
       r.vis.root.visible = !near; r.vis.rider.group.visible = !near;
       if (!near) AX.Models.syncBike(r.vis, b, dt, G.time);
       remoteMarks(r, near);
-      { const dOv = p && !near && !b.crashed && !p.crashed ? Math.hypot(b.x - p.x, b.z - p.z) : 99;
+      { const dOv = p && !near && !b.crashed && !p.crashed && !G.spectate ? Math.hypot(b.x - p.x, b.z - p.z) : 99;      // (a spectator has no bike on the road: nobody rides through him)
         r.fadeT = dOv < FADE_IN ? FADE_MIN : dOv > FADE_OUT ? 1 : r.fadeT == null ? 1 : r.fadeT;      // (between the two: as it was, so it does not flicker at the edge)
         r.fade = AX.approach(r.fade == null ? 1 : r.fade, r.fadeT, 2.2, 6, dt);      // out in about a tenth of a second, back over half a second
         if (r.fade !== r.fadeShown) { r.fadeShown = r.fade; fadeRemote(r.vis, r.fade); r.tag.style.opacity = r.fade < 0.995 ? (0.35 + 0.65 * r.fade).toFixed(2) : ''; } }
@@ -1292,11 +1402,11 @@
   function netOrder() {
     const L = LB(), n = G.net, meId = L.meta ? L.meta.id : 'me', rows = [];
     const ids = new Set(Object.keys(n.names).concat(Object.keys(G.remote || {}), Object.keys(n.fins)));
-    ids.add(meId);
+    if (!G.spectate) ids.add(meId); else ids.delete(meId);      // (watching, you are in no standings)
     for (const id of ids) {
       const peer = L.peers[id], r = G.remote && G.remote[id], last = r && r.buf.length ? r.buf[r.buf.length - 1] : null;
       const fin = n.fins[id] != null ? n.fins[id] : peer && peer.res && peer.res.race === n.race ? peer.res.time : null;
-      const me = id === meId, s = me ? (G.player ? G.player.prog : 0) : last ? last.prog : 0;
+      const me = id === meId && !G.spectate, s = me ? (G.player ? G.player.prog : 0) : last ? last.prog : 0;
       const gone = !me && !peer, inRace = me || (peer && peer.race === n.race && peer.st === 'race') || fin != null;
       if (!inRace && !gone) continue;
       rows.push({ id, me, name: me ? AX.Online.me.name : (peer && peer.name) || n.names[id] || (r && r.name) || '?', bike: me ? S.bike : (peer && peer.bike), fin, s, gone: gone && fin == null, ok: peer && peer.res && peer.res.race === n.race ? peer.res.ok : undefined });
@@ -1308,7 +1418,7 @@
     const now = performance.now(); if (G.netTowerT && now - G.netTowerT < 250) return; G.netTowerT = now;
     let el = $('netTower'); if (!el) { el = document.createElement('div'); el.id = 'netTower'; $('hud').appendChild(el); }
     const rows = netOrder(), lead = rows[0];
-    el.innerHTML = rows.map((r, i) => '<div class="' + (r.me ? 'me' : '') + '"><b>' + (i + 1) + '</b><span>' + escH(r.name) + '</span><i>' + (r.fin != null ? AX.formatTime(r.fin) : r.gone ? T.netGone : i === 0 ? '' : Math.round(lead.s - r.s) > 0 ? '−' + Math.round(lead.s - r.s) + ' m' : '') + '</i></div>').join('');
+    el.innerHTML = rows.map((r, i) => '<div class="' + (r.me ? 'me' : '') + (G.watch && r.id === G.watch ? ' watch' : '') + '"><b>' + (i + 1) + '</b><span>' + escH(r.name) + '</span><i>' + (r.fin != null ? AX.formatTime(r.fin) : r.gone ? T.netGone : i === 0 ? '' : Math.round(lead.s - r.s) > 0 ? '−' + Math.round(lead.s - r.s) + ' m' : '') + '</i></div>').join('');
   }
   function netResults() {
     const rows = netOrder(), mine = rows.findIndex((r) => r.me), fin = rows.filter((r) => r.fin != null), lead = fin[0];
@@ -1319,15 +1429,27 @@
     const tf = G.lastFinish, dl = $('resDelta'); if (tf) { dl.textContent = AX.formatTime(tf); dl.classList.add('up'); }
   }
   /* replay: the run just ridden, from its tape, on the player's own bike - the HUD, the cameras and the sound all work as in the run */
+  // after your finish: back into the race to watch those still on the road; Esc brings the results back
+  function watchRest() {
+    const row = netOrder().find((r) => !r.me && r.fin == null && !r.gone); if (!row) return;
+    show('results', false); show('hud', true); sound.setDuck(1); G.state = 'finished'; G.watchRest = true;
+    G.watch = row.id; G.camInit = false; G.povReset = true;
+  }
   function startReplay() {
     const t = G.lastTape; if (!t || !t.snap) return;
     G.skid.clear(); G.smoke.clear(); G.sparks.clear(); G.ai[0] = null; G.replayEnd = 0;
-    G.replay = new AX.Replayer(t, G.player);
+    G.replay = new AX.Replayer(t, G.player); G.replayT = 0; G.watch = null;
+    G.replayNet = !!(G.net && G.netRec);      // an online race: the others too, from the recording
+    if (G.replayNet) for (const id in G.netRec.riders) {
+      const R = G.netRec.riders[id]; if (R.me || !R.hist.length) continue;
+      const r = remoteFor(id); r.buf.length = 0; r.replay = R; if (R.bike) remoteBike(r, R.bike); if (R.mapCol) r.b.mapCol = R.mapCol; r.vis.root.visible = false;
+      r.fade = r.fadeT = 1; r.fadeShown = 1; fadeRemote(r.vis, 1); r.tag.style.opacity = '';      // (one faded as the race ended is whole again)
+    }
     G.state = 'replay'; show('results', false); show('hud', true); show('lights', false); sound.setDuck(1); G.camInit = false;
-    banner(T.replay, '', 1.6); $('hint').innerHTML = keyList(T.replayHint); $('hint').style.opacity = 1; G.hintT = 4;
+    banner(T.replay, '', 1.6); $('hint').innerHTML = keyList(G.replayNet ? T.replayHintNet : T.replayHint); $('hint').style.opacity = 1; G.hintT = 4;
     if (G.ghostVis) G.ghostVis.root.visible = false;
   }
-  function endReplay() { if (G.state !== 'replay') return; G.replay = null; G.replayEnd = 0; G.player.finished = true; G.ai[0] = new AX.AIRider(G.player, G.track, 0.82, 5); G.ai[0].react = 0; G.player.assist = AX.ASSISTS.easy; showResults(); }      // (the bike rolls on behind the results as after the run)
+  function endReplay() { if (G.state !== 'replay') return; for (const id in (G.remote || {})) { const r = G.remote[id]; if (r.replay) { r.replay = null; r.vis.root.visible = false; r.vis.rider.group.visible = false; remoteMarks(r, true); } } G.replayNet = false; G.watch = null; G.replay = null; G.replayEnd = 0; G.player.finished = true; G.ai[0] = new AX.AIRider(G.player, G.track, 0.82, 5); G.ai[0].react = 0; G.player.assist = AX.ASSISTS.easy; showResults(); }      // (the bike rolls on behind the results as after the run)
   function kicker() { return (S.mode === 'race' ? T.modeRace : T.modeTT) + ' · ' + (G.track ? G.track.name : '') + ' · ' + AX.BIKES[S.bike].name; }
   function togglePause() {
     if (G.net && (G.netMenu || G.state === 'race' || G.state === 'countdown' || G.state === 'finished')) {      // a lobby race never stops: the menu lies over it, the race goes on
@@ -1352,7 +1474,7 @@
     LISTS.p.sel = clamp(sel || 0, 0, LISTS.p.items.length - 1); renderList(LISTS.p);
   }
   function toMenu(scr) {
-    tapeSave(false); G.boardGhost = null; G.net = null; clearRemotes();
+    tapeSave(false); G.boardGhost = null; G.net = null; G.spectate = false; clearRemotes();
     G.state = 'menu'; G.netMenu = false; show('pause', false); show('results', false); show('hud', false); show('menu', true); document.body.classList.remove('playing');
     sound.setDuck(0.5); MS.scr = typeof scr === 'string' ? scr : 'main'; MS.row = 4; LISTS.m.sel = 0;
     for (const k in BOARD) if (k.startsWith(S.track + '|')) BOARD[k].t = 0;      // a new time may stand there now
@@ -1399,7 +1521,8 @@
       $('resTable').innerHTML = html;
     }
     if (AX.Photo) AX.Photo.show($('results'), S.lang);
-    LISTS.r.items = (G.net ? [{ label: T.toLobby, run: backToLobby }] : [{ label: T.again, cls: 'big', run: restart }]).concat(!race && G.lastTape && G.lastTape.snap ? [{ label: T.replay, run: startReplay }] : [],
+    G.watchRest = false;
+    LISTS.r.items = (G.net ? [{ label: T.toLobby, run: backToLobby }].concat(!G.spectate && !raceOver() ? [{ label: T.watchRest, run: watchRest }] : []) : [{ label: T.again, cls: 'big', run: restart }]).concat(!race && G.lastTape && G.lastTape.snap && (!G.net || (!G.spectate && raceOver())) ? [{ label: T.replay, run: startReplay }] : [],
       !race && G.sub && G.sub.state === 'noname' ? [{ label: T.subBtn, run: () => askName(() => submitRun()) }] : [], G.net ? [] : [{ label: T.toMenu, run: () => toMenu() }]);
     LISTS.r.sel = G.state === 'results' ? Math.min(LISTS.r.sel || 0, LISTS.r.items.length - 1) : 0; renderList(LISTS.r);
     renderSub();
@@ -1700,8 +1823,10 @@
       const L = O.Lobby, me = L.meta, host = L.isHost();
       if (L.status !== 'in' || !me) return [{ id: 'leave', label: T.lbLeave, note: T.lbLeaveNote, run: leaveLobby }];
       const it = [host ? { id: 'start', label: T.lbStart, cls: 'act-go', note: T.lbStartNote, run: hostStart }
-        : { id: 'ready', label: me.ready ? T.lbUnready : T.lbReady, note: T.lbReadyNote, run: () => L.update({ ready: !me.ready }) },
+        : { id: 'ready', label: me.ready ? T.lbUnready : T.lbReady, note: T.lbReadyNote, run: () => L.update({ ready: !me.ready, watch: false }) },
+        { id: 'watch', label: me.watch ? T.lbUnwatch : T.lbWatch, note: T.lbWatchNote, run: () => L.update({ watch: !me.watch, ready: false }) },
         { id: 'bike', label: T.bikeBtn + ' · ' + AX.BIKES[S.bike].name, cls: 'bike-btn', note: T.bikeNote, run: () => goScr('bike') }];
+      if (me.st === 'lobby' && L.list().some((q) => q.st === 'race')) it.unshift({ id: 'watchrace', label: T.lbWatchRace, cls: 'act-go', run: joinWatch });      // a race is on: watch it now instead of waiting
       if (host && MENU_TRACKS.length > 1) it.push({ id: 'track', label: T.lbTrack + ' · ' + AX.TRACKS[L.track() || S.track].name, run: hostTrack });
       if (host && !thumbTrack(L.track() || S.track).open) it.push({ id: 'laps', label: T.laps + ' · ' + lobbyLaps(), note: T.raceLapsNote, run: hostLaps });
       it.push({ id: 'copy', label: T.lbCopy, run: copyLink }, { id: 'leave', label: T.lbLeave, note: T.lbLeaveNote, run: leaveLobby });
@@ -1853,6 +1978,7 @@
         r.lean = lerp(b._plean, b.lean, a); r.pitch = lerp(b._ppitch, b.pitch, a); r.y = lerp(b._py || 0, b.y || 0, a);
       }
       AX.Models.syncBike(G.vis[i], r, running ? dt : 0, G.time);      // paused: the wheels stand still too
+      if (i === 0 && G.spectate) { G.vis[0].root.visible = false; G.vis[0].rider.group.visible = false; }      // (a spectator's parked bike is not seen)
       // knee sliders and elbows that touch the asphalt draw a hair-thin line
       const rig = G.vis[i].rider, near = b === p || distToPlayer(b) < 70;
       for (let s = 0; s < 2; s++) {
@@ -1877,14 +2003,15 @@
       } else if (g && p.lap >= 0 && G.state !== 'menu' && G.state !== 'replay') { const f = p.lapTime * 30, i0 = Math.floor(f); const S6 = G.ghost.v === 6 ? 6 : 5; if (i0 * S6 + 2 * S6 - 1 < g.length) { const a = i0 * S6, k = f - i0; on = true; GH.x = lerp(g[a], g[a + S6], k); GH.z = lerp(g[a + 1], g[a + S6 + 1], k); GH.yaw = g[a + 2] + AX.wrapAngle(g[a + S6 + 2] - g[a + 2]) * k; GH.lean = lerp(g[a + 3], g[a + S6 + 3], k); GH.pitch = lerp(g[a + 4], g[a + S6 + 4], k); GH.y = S6 === 6 ? lerp(g[a + 5], g[a + 11], k) : 0; GH.slope = 0; AX.Models.syncBike(vis, GH, dt, G.time); } }
       vis.root.visible = on && Math.hypot(GH.x - p.x, GH.z - p.z) > 2.5; vis.rider.group.visible = vis.root.visible;
     }
-    if (G.net) { netSend(); drawRemotes(dt); }
+    syncWatching(dt);
+    if (G.net) { netSend(); netRecSelf(); if (G.state === 'replay' && G.replayNet) replayRiders(dt); else drawRemotes(dt); }
     if (G.state !== 'paused') {
       const sc = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
       G.smoke.update(dt, sc); G.sparks.update(dt, sc);
     }
     G.skid.flush(); updateCamera(dt);
     // speed lines: from about 70 km/h, fully there from about 160; not in the TV camera, looking back, or lying on the road
-    if (G.speedLines) { const on = p && !p.crashed && !G.camBack && S.cam !== 'tv' && (G.state === 'race' || G.state === 'finished' || G.state === 'countdown' || G.state === 'replay' || G.state === 'paused');
+    if (G.speedLines) { const p = viewed(), on = p && !p.crashed && !G.camBack && S.cam !== 'tv' && (G.state === 'race' || G.state === 'finished' || G.state === 'countdown' || G.state === 'replay' || G.state === 'paused');
       G.speedLines.update(G.state === 'paused' ? 0 : dt, on ? smoothstep(20, 45, p.speed) : 0, p ? p.speed : 0, camera, renderer.domElement.height); } G.world.update(G.camLook, G.time); if (G.world.styled) AX.PassStyle.update(G.world, camera.position);
     if (G.state !== 'menu') { updateHUD(dt); updateRadar(dt); }
     updateAudio(dt);
@@ -1924,14 +2051,17 @@
   const QI = {};      // the player's inputs, to a thousandth (AX.quantInput): exactly what the tape keeps
   const GH = { x: 0, z: 0, yaw: 0, lean: 0, pitch: 0, speed: 40, aLong: 0, spin: 0, slipAngle: 0, steer: 0, brake: 0, surf: 0, crashed: false, rd: {} };
   const others = [];
+  const NOFX = { squeal: 0, rearSkid: 0, frontSkid: 0, kerb: 0, scrape: 0 }, LST = {};
+  // a rider online, as the sound wants a bike: his velocity from heading and speed, no tyre sounds (they are not on the wire)
+  function listenerOf(b) { return Object.assign(LST, b, { vx: Math.cos(b.yaw) * (b.speed || 0), vz: Math.sin(b.yaw) * (b.speed || 0), fx: NOFX, limiter: false, shiftT: 0, tcCut: 0, idx: Math.round(b.idx) || 0, fb: 0 }); }
   function updateAudio(dt) {
-    const p = G.player; if (!p || !sound.ready) return;
+    if (!G.player || !sound.ready) return; const W = G.watch && G.remote && G.remote[G.watch], p = W ? listenerOf(W.b) : G.player;      // (looking at a rider online: his engine and his wind are yours)
     if (G.state === 'menu' || G.state === 'paused') { sound.update(dt, { player: { rpm: p.spec.idle, thr: 0, spec: p.spec, vol: G.state === 'menu' ? 0.35 : 0 }, others: [], speed: 0 }); return; }
     others.length = 0; const rx = camera.matrixWorld.elements[0], rz = camera.matrixWorld.elements[2];
-    for (let i = 1; i < G.bikes.length; i++) { const b = G.bikes[i], dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz); if (d < 90) others.push({ rpm: b.rpm, thr: b.crashed ? 0 : b.throttle, cut: b.limiter || b.shiftT > 0, spec: b.spec, dist: d, pan: clamp((dx * rx + dz * rz) / 30, -0.85, 0.85), doppler: 1 + clamp(((p.vx - b.vx) * dx + (p.vz - b.vz) * dz) / (d + 0.5) / 343, -0.12, 0.12) }); }
+    for (let i = W ? 0 : 1; i < G.bikes.length; i++) { const b = G.bikes[i]; if (W && (G.spectate || b === G.player)) continue; const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz); if (d < 90) others.push({ rpm: b.rpm, thr: b.crashed ? 0 : b.throttle, cut: b.limiter || b.shiftT > 0, spec: b.spec, dist: d, pan: clamp((dx * rx + dz * rz) / 30, -0.85, 0.85), doppler: 1 + clamp(((p.vx - b.vx) * dx + (p.vz - b.vz) * dz) / (d + 0.5) / 343, -0.12, 0.12) }); }
     // riders online: the same voices, fed with the state they send (drawRemotes blends it); no velocity on the wire, so it is the heading times the speed
     for (const id in (G.remote || {})) {
-      const r = G.remote[id], b = r.b; if (!r.vis.root.visible) continue;
+      const r = G.remote[id], b = r.b; if (!r.vis.root.visible || r === W) continue;
       const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz); if (d >= 90) continue;
       const bvx = Math.cos(b.yaw) * b.speed, bvz = Math.sin(b.yaw) * b.speed;
       others.push({ rpm: b.rpm || b.spec.idle, thr: b.crashed ? 0 : b.throttle || 0, cut: false, spec: b.spec, dist: d, pan: clamp((dx * rx + dz * rz) / 30, -0.85, 0.85), doppler: 1 + clamp(((p.vx - bvx) * dx + (p.vz - bvz) * dz) / (d + 0.5) / 343, -0.12, 0.12) });
@@ -1970,6 +2100,6 @@
       if (lc) { G.linkLobby = lc; AX.Online.check().then((up) => { if (up) needName(() => joinLobby(lc)); }); }
     }, 40);
   }
-  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._camera = camera; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu, padStart, goScr }; G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
+  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._camera = camera; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu, padStart, goScr, menuItem: (id) => { const it = menuItems().find((q) => q.id === id); if (it && it.run) it.run(); return !!it; } }; G._netOrder = () => netOrder(); G._lobbyMsg = (m) => lobbyMsg(m); /* (hooks for tools/net/lobby-checks.md) */ G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
   boot();
 })();

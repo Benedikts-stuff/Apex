@@ -143,6 +143,10 @@ body.playing #vignette { opacity: 0; }
 .tyre-c.warn i { background: var(--accent); }
 .tyre-c.over i { background: #ff4a3a; box-shadow: 0 0 10px rgba(255, 74, 58, 0.7); }
 .body-ind.good { border-color: var(--good); } .body-ind.good i { background: var(--good); }
+.watch-tag { position: absolute; left: 50%; top: 9%; transform: translateX(-50%); font-size: 11px; font-weight: 600; letter-spacing: 0.3em; color: var(--paper); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); pointer-events: none; }
+.viewers { position: absolute; left: 50%; top: 9%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.3em; color: var(--paper); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); opacity: 0; transition: opacity 0.5s; pointer-events: none; white-space: nowrap; }
+.viewers.show { opacity: 1; }
+.viewers svg { color: var(--paper); filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6)); }
 .split { position: absolute; left: 50%; top: 15%; transform: translateX(-50%); text-align: center; opacity: 0; transition: opacity 0.35s; }
 .split.show { opacity: 1; }
 .split .k { font-size: 10px; font-weight: 600; letter-spacing: 0.34em; color: var(--paper-dim); }
@@ -321,13 +325,14 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 /* lobbies and races with friends */
 .m-board .lb-link { margin: -4px 0 18px; font-size: clamp(12px, 1.5vh, 15px); letter-spacing: 0.06em; color: var(--paper-dim); user-select: all; }
 table.bigboard.lobby-t td.c4 { text-align: right; font-size: clamp(12px, 1.5vh, 16px); letter-spacing: 0.16em; color: var(--paper-dim); }
-table.bigboard.lobby-t td.c4.ok { color: var(--good); } table.bigboard.lobby-t td.c4.busy { color: var(--accent); }
+table.bigboard.lobby-t td.c4.ok { color: var(--good); } table.bigboard.lobby-t td.c4.busy { color: var(--accent); } table.bigboard.lobby-t td.c4.watch { color: var(--paper-dim); font-style: italic; }
 table.bigboard.lobby-t th.c4 { text-align: right; }
 .net-tag { position: absolute; left: 0; top: 0; padding: 3px 8px; border-radius: 3px; background: rgba(20, 21, 24, 0.55); font-size: 12px; font-weight: 600; letter-spacing: 0.14em;
   color: var(--paper); white-space: nowrap; pointer-events: none; text-shadow: none; will-change: transform; }
 #netTower { position: absolute; left: 44px; top: 130px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; letter-spacing: 0.08em; text-shadow: var(--shadow); }
 #netTower > div { display: flex; align-items: center; gap: 10px; height: 24px; min-width: 230px; color: var(--paper-dim); }
 #netTower > div.me { color: var(--accent); }
+#netTower > div.watch { color: var(--paper); } #netTower > div.watch span::before { content: "▸ "; }      /* the one you look at */
 #netTower b { width: 16px; font-weight: 600; } #netTower span { flex: 1; } #netTower i { font-style: normal; font-variant-numeric: tabular-nums; }
 #resTable td.bk { font-size: 11px; letter-spacing: 0.14em; color: var(--paper-dim); }
 #resTable small { font-size: 11px; color: var(--bad); letter-spacing: 0.08em; }
