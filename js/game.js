@@ -124,7 +124,7 @@
   STR.de.ctlM.splice(2, 0, ['1 2 3 4', 'Traktion · ABS · Wheelie · Motorbremse umschalten']); STR.en.ctlM.splice(2, 0, ['1 2 3 4', 'Traction · ABS · wheelie · engine brake']);
   const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', sky: 'violet', rec: 'off', pick: 'tt' },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
-  const MENU_TRACKS = ['pass', 'waldring', 'waldmoto', 'kesselberg'];      // the tracks you can choose (the old circuits are out); a new track goes in here
+  const MENU_TRACKS = ['pass', 'waldring', 'waldmoto', 'kesselberg'].filter((id) => AX.TRACKS[id]);      // (a road file that failed to load is not offered)      // the tracks you can choose (the old circuits are out); a new track goes in here
   if (!MENU_TRACKS.includes(S.track)) S.track = MENU_TRACKS[0];
   delete S.look;      // (the classic art style is gone: one look for everyone)
   for (const k of ['tc', 'abs', 'wc', 'eb']) if (S[k] == null) S[k] = (AX.ELEC_PRESET[S.assist] || AX.ELEC_PRESET.pro)[k];      // electronics: the level's values until set
@@ -891,7 +891,7 @@
     const need = [S.bike].concat(G.boardGhost && G.boardGhost.run ? [G.boardGhost.run.bike] : []).filter((id) => AX.BIKES[id]);
     const waits = need.map((id) => AX.Assets.ensureBike(id)), world = AX.Assets.ensureTrackWorld(S.track);      // (a real track's ground data comes as its own file)
     loading(true, () => Promise.all(waits.concat(world)).then((r) => {
-      if (r[r.length - 1] === false) { loading(false); toast(T.trackMissing); return; }      // no data: the menu stays
+      if (r[r.length - 1] === false) { loading(false); toast(T.trackMissing); if (G.net) backToLobby(); return; }      // (an online race already set: back to the lobby, which shows 'lobby' again)      // no data: the menu stays
       beginSession(); loading(false);
     }));      // (a bike not yet loaded behind the menu)
   }
@@ -1437,7 +1437,7 @@
       loading(true); AX.Assets.ensureTrackWorld(tr).then((ok) => {
         loading(false);
         if (ok) { if (G.state === 'menu' && S.track === tr) menuPreview(keepWorld); return; }
-        toast(T.trackMissing); if (!G.world) { S.track = MENU_TRACKS[0]; save(); if (G.state === 'menu') menuPreview(keepWorld); }
+        toast(T.trackMissing); S.track = G.world ? G.track.id : MENU_TRACKS[0]; save(); if (!G.world && G.state === 'menu') menuPreview(keepWorld);      // (back to the track on show: no retry, no second toast)
       });
       return;
     }

@@ -48,7 +48,8 @@ def run(cfg, cd, out_dir):
     st = edges.strip(xz, y, cfg["width"], lambda x, z: ground.at(x, z))
     ph = edges.photo(cfg["photo"], res, ds)
 
-    km = s[-1] / 1000.0
+    # the race runs from startIdx 70 to finishIdx n-150 (js/track.js), so 220 m less than the baked line (the game resamples to ds ~1 m): the card shows the same
+    km = (s[-1] - 220.0) / 1000.0
     sub = {"de": "Bergrennen · B11 · %s km" % ("%.1f" % km).replace(".", ","),
            "en": "Hill climb · B11 · %.1f km" % km}
     obj = {"id": cfg["id"], "name": cfg["name"].upper(), "sub": sub, "width": cfg["width"], "open": True, "real": True,
