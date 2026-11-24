@@ -768,7 +768,7 @@ ${DIRT_COL}` : `
     }
     info.hairpins = hairpins.length; info.tight = corners.filter((c) => c.radius < 40).length;
     // ---- parking bays (asphalt a lighter, worn tone than the road's in vertex colours - Task 11e: a lot beside the road must not
-    // read as a second lane -, gravel in the terrain's material) with their stall lines and parked cars, and houses, from the world
+    // read as a second lane -, gravel in the terrain's material) with their stall lines, and houses, from the world
     // file; nothing grows on either
     {
       const am = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
