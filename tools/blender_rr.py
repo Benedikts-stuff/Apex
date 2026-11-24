@@ -110,22 +110,43 @@ def odist(p, poly):
         t = max(0.0, min(1.0, ((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / L2)); d = min(d, math.hypot(p[0] - a[0] - ex * t, p[1] - a[1] - ey * t))
     return -d if inpoly(p, poly) else d
 
-# ---- the new side panel: it replaces the original's louvred insert (the 'gills'). Outline in the side view (x, y); its surface follows the
-# fairing round it: a smooth fit through the fairing's own surface outside the louvres, 4 mm proud
-# its four edges: the top runs up along the fairing's crease to the front, the front edge is swept back parallel to the fork, the bottom
-# and the rear tip follow the old insert's lower edge
+# ---- overlay parts: own panels laid over the old fairing where it is the old make's (the louvred side inserts, the keyhole nose). Each is drawn
+# in a view onto the bike (a Frame): (u, v) the drawing plane, w the height off it towards the viewer. Its surface is one stiff fit through the
+# fairing round it, lifted so its edge always lies on top; the edge rolls over into a flange tucked under the fairing; what is left of the old
+# fairing under it is cut away or pressed in.
+class Frame:
+    def __init__(self, to_g, of_g, wfar, wmin): self.to_g, self.of_g, self.wfar, self.wmin = to_g, of_g, wfar, wmin
+    def B(self, u, v, w): return V(*self.to_g(u, v, w))
+    def ray(self, u, v):
+        o = self.B(u, v, self.wfar); return o, (self.B(u, v, self.wfar - 1) - o).normalized()
+    def uvw(self, co): return self.of_g(co.x, co.z, -co.y)            # a Blender point in this frame
+SIDEF = {sg: Frame(lambda u, v, w, sg=sg: (u, v, w * sg), lambda x, y, z, sg=sg: (x, y, z * sg), 1.0, 0.1) for sg in (-1, 1)}
+NOSEF = Frame(lambda u, v, w: (w, v, u), lambda x, y, z: (z, y, x), 2.0, 0.55)      # seen from the front: u = across (right +), v = up, w = forward
+
+# the side panel: it replaces the louvred insert. The top runs up along the fairing's crease to the front, the front edge is swept back
+# parallel to the fork, the bottom and the rear tip follow the fairing's own lower edge
 S_TOP = [(-0.02, 0.600), (0.10, 0.630), (0.20, 0.660), (0.28, 0.688), (0.35, 0.707), (0.43, 0.721), (0.515, 0.728)]
 S_FRT = [(0.515, 0.728), (0.527, 0.695), (0.505, 0.648), (0.47, 0.59), (0.425, 0.522), (0.375, 0.465)]
 S_BOT = [(0.078, 0.497), (0.16, 0.449), (0.27, 0.438), (0.375, 0.465)]
 S_RER = [(-0.02, 0.600), (0.028, 0.545), (0.078, 0.497)]
-SIDE = S_TOP + S_FRT[1:] + S_BOT[::-1][1:] + S_RER[::-1][1:-1]
+# the nose cap: closes the keyhole (the dark recess under the screen and the channel down to the chin) in one smooth piece
+N_L = [(-0.092, 0.952), (-0.089, 0.90), (-0.075, 0.862), (-0.058, 0.835), (-0.056, 0.76), (-0.056, 0.70)]
+N_TOP = [(-0.092, 0.952), (-0.045, 0.958), (0.0, 0.96), (0.045, 0.958), (0.092, 0.952)]
+N_R = [(u * -1, v) for (u, v) in N_L]; N_R[0] = N_TOP[-1]
+N_BOT = [(-0.056, 0.70), (-0.028, 0.692), (0.0, 0.688), (0.028, 0.692), (0.056, 0.70)]
+def outline(top, frt, bot, rer): return top + frt[1:] + bot[::-1][1:] + rer[::-1][1:-1]
+OVER = [dict(name='sidepanel%d' % sg, edges=(S_TOP, S_FRT, S_BOT, S_RER), fr=SIDEF[sg], grid=(29, 19)) for sg in (-1, 1)] + \
+       [dict(name='nosecap', edges=(N_TOP, N_R, N_BOT, N_L), fr=NOSEF, grid=(17, 25))]
+for ov in OVER: ov['out'] = outline(*ov['edges'])
+SIDE = OVER[0]['out']
 if 'base' in STAGES:
     cut = set()
     if 'body' in STAGES:
-        inner = shrink(SIDE, 0.012)
-        for k in FAIR:
-            ps = [G(PTS[i]) for i in POLYS[k][1]]
-            if all(inpoly((p[0], p[1]), inner) for p in ps) and abs(sum(p[2] for p in ps) / 3) > 0.12: cut.add(k)
+        for ov in OVER:
+            inner = shrink(ov['out'], 0.012); fr = ov['fr']
+            for k in FAIR:
+                ps = [fr.of_g(*G(PTS[i])) for i in POLYS[k][1]]
+                if all(inpoly((p[0], p[1]), inner) for p in ps) and sum(p[2] for p in ps) / 3 > fr.wmin: cut.add(k)
     BASE = base_mesh('base', [k for k in range(len(POLYS)) if k not in cut])
     CUT = cut; res['cut'] = len(cut)
 
@@ -134,7 +155,6 @@ if 'body' in STAGES:
     from mathutils.bvhtree import BVHTree
     import numpy as np
     G_black = mat('G_rrblack', '111214'); G_neon = mat('G_rrneon', 'd7f20a'); X_brush = mat('X_rrbrushed', 'b7bbc0'); M_vent = mat('M_rrvent', '070708')
-    # the fairing as it was (all of it, to fit its overall shape) and what is left of it (the panel has to clear that)
     def tree(faces):
         fv, ft, vm = [], [], {}
         for k in faces:
@@ -144,153 +164,89 @@ if 'body' in STAGES:
                 tri.append(vm[i])
             ft.append(tri)
         return BVHTree.FromPolygons(fv, ft)
-    FTREE = tree(FAIR); KTREE = tree(FAIR - CUT)
-    def surf_z(x, y, sg, T=FTREE):
-        """the fairing's outer surface at (x, y) seen from side sg, as a distance from the centre plane, or None (a hole, or nothing there)"""
-        hit = T.ray_cast(V(x, y, sg * 1.0), Vector((0, sg, 0)))
+    KTREE = tree(FAIR - CUT)                                            # what is left of the old fairing
+    def surf_w(fr, u, v, T=None):
+        """the surface's height w at (u, v) in frame fr (the old fairing unless T is given), or None (a hole, nothing there)"""
+        o, d = fr.ray(u, v); hit = (T or KTREE).ray_cast(o, d)
         if hit[0] is None: return None
-        z = -hit[0].y * sg
-        return z if z > 0.1 else None
-    # the old fairing round the panel is drawn in big triangles: split them finely there, so it can be blended and pressed in cleanly
+        w = fr.uvw(hit[0])[2]
+        return w if w > fr.wmin else None
+    def along(pl, t):
+        L = [0.0]
+        for a, b in zip(pl, pl[1:]): L.append(L[-1] + math.dist(a, b))
+        u = t * L[-1]
+        for i in range(len(pl) - 1):
+            if L[i] <= u <= L[i + 1] + 1e-9: f = (u - L[i]) / max(L[i + 1] - L[i], 1e-9); return (pl[i][0] + (pl[i + 1][0] - pl[i][0]) * f, pl[i][1] + (pl[i + 1][1] - pl[i][1]) * f)
+        return pl[-1]
+    # the old fairing round the parts is drawn in big triangles: split them finely there, so it can be pressed in cleanly
     bm = bmesh.new(); bm.from_mesh(BASE.data)
     def near(e):
-        a, b = e.verts[0].co, e.verts[1].co
-        if abs(a.y) < 0.1 or abs(b.y) < 0.1 or not any(f.material_index == 4 for f in e.link_faces): return False
-        return min(odist((a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t), SIDE) for t in (0, 0.25, 0.5, 0.75, 1)) < 0.012
+        if not any(f.material_index == 4 for f in e.link_faces): return False
+        for ov in OVER:
+            fr = ov['fr']; a, b = fr.uvw(e.verts[0].co), fr.uvw(e.verts[1].co)
+            if a[2] < fr.wmin or b[2] < fr.wmin: continue
+            if min(odist((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), ov['out']) for t in (0, 0.25, 0.5, 0.75, 1)) < 0.012: return True
+        return False
     for rep in range(6):
         es = [e for e in bm.edges if e.calc_length() > 0.006 and near(e)]
         if not es: break
         bmesh.ops.subdivide_edges(bm, edges=es, cuts=1, use_grid_fill=True)
         bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
     res['split'] = len(bm.faces); bm.to_mesh(BASE.data); bm.free()
-    VENTS = [(0.372, 0.657, 0.20, 0.025), (0.402, 0.607, 0.15, 0.025)]; VENT_ANG = math.atan(0.2)
-    def stadium(cx, cy, L, Hh, ang, sh, n=20):
-        """outline of a slot with round ends, shrunk by sh (negative: grown), in the side view"""
-        r = max(Hh / 2 - sh, 0.001); a = L / 2 - Hh / 2; ca, sa = math.cos(ang), math.sin(ang); out = []
-        m = max(2, int(2 * a / 0.005))                               # the straight runs in 5 mm steps, so the bezel follows the panel's curve
-        for k in range(n + 1):                                       # front end (bottom to top), top run, rear end, bottom run
-            t = -math.pi / 2 + math.pi * k / n; out.append((a + r * math.cos(t), r * math.sin(t)))
-        out += [(a - 2 * a * j / m, r) for j in range(1, m)]
-        for k in range(n + 1):
-            t = math.pi / 2 + math.pi * k / n; out.append((-a + r * math.cos(t), r * math.sin(t)))
-        out += [(-a + 2 * a * j / m, -r) for j in range(1, m)]
-        return [(cx + u * ca - v * sa, cy + u * sa + v * ca) for (u, v) in out]
-    def vent(sp, PT, name, cx, cy, L, Hh, ang, sg):
-        # profile across the bezel and duct, from outside in: (shrink, lift off the panel face)
-        PROF = [(-0.002, 0.0002), (-0.0006, 0.0021), (0.0014, 0.0026), (0.003, 0.0012), (0.0032, -0.002), (0.0036, -0.0065)]
-        rings = []
-        for (sh, lift) in PROF:
-            ring = []
-            for (x, y) in stadium(cx, cy, L, Hh, ang, sh):
-                h = PT.ray_cast(V(x, y, sg * 1.0), Vector((0, sg, 0)))
-                ring.append(h[0] + h[1] * lift)
-            rings.append(ring)
-        # the opening: the panel's faces inside the slot (shrunk 1 mm) go
-        bm = bmesh.new(); bm.from_mesh(sp.data); hole = stadium(cx, cy, L, Hh, ang, 0.001)
-        dead = [f for f in bm.faces if inpoly((f.calc_center_median().x, f.calc_center_median().z), hole)]
-        bmesh.ops.delete(bm, geom=dead, context='FACES'); bm.to_mesh(sp.data); bm.free()
-        for part, rr, m in (('bezel', rings[:4], X_brush), ('duct', rings[3:], M_vent)):
-            bm = bmesh.new(); R = [[bm.verts.new(p) for p in ring] for ring in rr]; N = len(R[0])
-            for i in range(len(R) - 1):
-                for k in range(N): bm.faces.new([R[i][k], R[i][(k + 1) % N], R[i + 1][(k + 1) % N], R[i + 1][k]])
-            if part == 'duct':
-                c = bm.verts.new(sum((v.co for v in R[-1]), Vector()) / N)
-                for k in range(N): bm.faces.new([R[-1][k], R[-1][(k + 1) % N], c])
-            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-            obj_from_bm(bm, name + part, m, 'body', 50, 1 if part == 'bezel' else 0)
-    for sg in (-1, 1):
-        # a smooth surface z(x, y) through the fairing round the insert: quadratic least squares on what the rays find (the louvres' holes give nothing)
-        S = []
-        for x in np.linspace(-0.04, 0.5, 24):
-            for y in np.linspace(0.38, 0.76, 18):
-                z = surf_z(x, y, sg, KTREE) if odist((x, y), SIDE) > 0.02 else None
-                if z is not None: S.append((x, y, z))
-        S = np.array(S); Aq = np.c_[np.ones(len(S)), S[:, 0], S[:, 1], S[:, 0] ** 2, S[:, 0] * S[:, 1], S[:, 1] ** 2]
-        cq = np.linalg.lstsq(Aq, S[:, 2], rcond=None)[0]
-        def zfit(x, y): return float(cq @ np.array([1, x, y, x * x, x * y, y * y]))
-        res.setdefault('fit', []).append([round(c, 4) for c in cq])
-        top, bot, frt, rer = S_TOP, S_BOT, S_FRT, S_RER
-        def along(pl, t):
-            L = [0.0]
-            for a, b in zip(pl, pl[1:]): L.append(L[-1] + math.dist(a, b))
-            u = t * L[-1]
-            for i in range(len(pl) - 1):
-                if L[i] <= u <= L[i + 1] + 1e-9: f = (u - L[i]) / max(L[i + 1] - L[i], 1e-9); return (pl[i][0] + (pl[i + 1][0] - pl[i][0]) * f, pl[i][1] + (pl[i + 1][1] - pl[i][1]) * f)
-            return pl[-1]
-        # a Coons patch over the four edges of the outline (top, front, bottom, rear), so the panel covers exactly what was cut away
-        NU, NV = 29, 19; XY = []
-        T = [along(top, k / (NU - 1)) for k in range(NU)]; B = [along(bot, k / (NU - 1)) for k in range(NU)]
-        Lr = [along(rer, i / (NV - 1)) for i in range(NV)]; Rf = [along(frt, i / (NV - 1)) for i in range(NV)]
+
+    def overlay(ov, m):
+        fr, OUT_ = ov['fr'], ov['out']; top, frt, bot, rer = ov['edges']; NU, NV = ov['grid']; GAP = 0.002
+        # a Coons patch over the four edges of the outline
+        T = [along(top, k / (NU - 1)) for k in range(NU)]; Bt = [along(bot, k / (NU - 1)) for k in range(NU)]
+        Lr = [along(rer, i / (NV - 1)) for i in range(NV)]; Rf = [along(frt, i / (NV - 1)) for i in range(NV)]; UV = []
         for i in range(NV):
             v = i / (NV - 1); row = []
             for k in range(NU):
                 u = k / (NU - 1)
-                row.append(tuple((1 - v) * T[k][c] + v * B[k][c] + (1 - u) * Lr[i][c] + u * Rf[i][c] - ((1 - u) * (1 - v) * T[0][c] + u * (1 - v) * T[-1][c] + (1 - u) * v * B[0][c] + u * v * B[-1][c]) for c in (0, 1)))
-            XY.append(row)
-        # the new surface S(x, y), on a 5 mm grid over the outline: outside it (from RIM on) the old fairing as it is, inside the smoothest surface
-        # that meets it (harmonic on top of the fit). The panel lies on S, so its edge meets the fairing all round; what is left of the old fairing
-        # under it is pressed in below S, so nothing shows through
-        GAP = 0.002
-        # S: one stiff surface (a cubic in x, y) through the old fairing in a ring just outside the outline (6 to 20 mm out). Where it runs a few mm
-        # above or below the fairing the panel's rolled edge stands proud or tucks in - like a real panel; a softer fit would ripple
-        RS = []
+                row.append(tuple((1 - v) * T[k][c] + v * Bt[k][c] + (1 - u) * Lr[i][c] + u * Rf[i][c] - ((1 - u) * (1 - v) * T[0][c] + u * (1 - v) * T[-1][c] + (1 - u) * v * Bt[0][c] + u * v * Bt[-1][c]) for c in (0, 1)))
+            UV.append(row)
+        # S: one stiff surface (a cubic in u, v) through the old fairing in a ring just outside the outline (6 to 20 mm out)
+        RS = []; cu_ = sum(p[0] for p in OUT_) / len(OUT_); cv_ = sum(p[1] for p in OUT_) / len(OUT_)
         for t in range(0, 400):
-            x, y = along(SIDE + [SIDE[0]], t / 400)
+            x, y = along(OUT_ + [OUT_[0]], t / 400)
             for d in (0.006, 0.012, 0.02):
                 for (dx, dy) in ((d, 0), (-d, 0), (0, d), (0, -d), (d * .7, d * .7), (-d * .7, d * .7), (d * .7, -d * .7), (-d * .7, -d * .7)):
                     q = (x + dx, y + dy)
-                    if 0.005 < odist(q, SIDE) < 0.022:
-                        z = surf_z(q[0], q[1], sg, KTREE)
-                        if z is not None: RS.append((q[0], q[1], z))
-        RS = np.array(RS); ux, uy = RS[:, 0] - 0.25, RS[:, 1] - 0.58
-        def mono(ux, uy): return np.stack([np.ones_like(ux), ux, uy, ux * ux, ux * uy, uy * uy, ux ** 3, ux * ux * uy, ux * uy * uy, uy ** 3], -1)
-        cs = np.linalg.lstsq(mono(ux, uy), RS[:, 2], rcond=None)[0]
-        rr_ = RS[:, 2] - mono(ux, uy) @ cs
-        res.setdefault('ring', []).append([len(RS), round(float(np.abs(rr_).mean()) * 1000, 1), round(float(rr_.min()) * 1000, 1), round(float(rr_.max()) * 1000, 1)])
-        def S_at(x, y): return float(mono(np.array(x - 0.25), np.array(y - 0.58)) @ cs)
-        if globals().get('RINGDBG'):
-            dbg = []
-            for t in range(0, 60):
-                x, y = along(SIDE + [SIDE[0]], t / 60); row = ['%5.3f %5.3f' % (x, y)]
-                for d in (-0.01, 0.0, 0.008, 0.016, 0.03):
-                    # along the outward normal (from the centroid, rough)
-                    cx_ = sum(p[0] for p in SIDE) / len(SIDE); cy_ = sum(p[1] for p in SIDE) / len(SIDE); L = math.hypot(x - cx_, y - cy_)
-                    q = (x + (x - cx_) / L * d, y + (y - cy_) / L * d); z = surf_z(q[0], q[1], sg, KTREE)
-                    row.append('%4s' % (round((z - S_at(*q)) * 1000) if z is not None else '..'))
-                dbg.append(' '.join(row))
-            res.setdefault('ringdbg', []).append(dbg)
-        X0, X1 = min(p[0] for p in SIDE) - 0.05, max(p[0] for p in SIDE) + 0.05; Y0, Y1 = min(p[1] for p in SIDE) - 0.05, max(p[1] for p in SIDE) + 0.05
-        # the panel's edge always lies on top of the old fairing: round the outline find how far the fairing (0 to 9 mm out) rises above S, smooth
-        # that along the outline and lift the panel by it - harmonic inward, so the panel stays one smooth surface
+                    if 0.005 < odist(q, OUT_) < 0.022:
+                        w = surf_w(fr, *q)
+                        if w is not None: RS.append((q[0], q[1], w))
+        RS = np.array(RS)
+        def mono(a, b): return np.stack([np.ones_like(a), a, b, a * a, a * b, b * b, a ** 3, a * a * b, a * b * b, b ** 3], -1)
+        cs = np.linalg.lstsq(mono(RS[:, 0] - cu_, RS[:, 1] - cv_), RS[:, 2], rcond=None)[0]
+        rr_ = RS[:, 2] - mono(RS[:, 0] - cu_, RS[:, 1] - cv_) @ cs
+        res.setdefault('ring', []).append([ov['name'], len(RS), round(float(np.abs(rr_).mean()) * 1000, 1), round(float(rr_.min()) * 1000, 1), round(float(rr_.max()) * 1000, 1)])
+        def S_at(u, v): return float(mono(np.array(u - cu_), np.array(v - cv_)) @ cs)
+        # the edge always lies on top of the old fairing: round the outline find how far the fairing (0 to 9 mm out) rises above S, smooth that
+        # along the outline and lift the panel by it - harmonic inward, so the panel stays one smooth surface
         ring = [(0, k) for k in range(NU)] + [(i, NU - 1) for i in range(1, NV)] + [(NV - 1, k) for k in range(NU - 2, -1, -1)] + [(i, 0) for i in range(NV - 2, 0, -1)]
         def outdir(i, k):
-            ii = min(max(i, 1), NV - 2); kk = min(max(k, 1), NU - 2)
-            if 0 < i < NV - 1: ii = i
-            if 0 < k < NU - 1: kk = k
-            dx, dy = XY[i][k][0] - XY[ii][kk][0], XY[i][k][1] - XY[ii][kk][1]; L = math.hypot(dx, dy) or 1; return dx / L, dy / L
+            ii = i if 0 < i < NV - 1 else min(max(i, 1), NV - 2); kk = k if 0 < k < NU - 1 else min(max(k, 1), NU - 2)
+            dx, dy = UV[i][k][0] - UV[ii][kk][0], UV[i][k][1] - UV[ii][kk][1]; L = math.hypot(dx, dy) or 1; return dx / L, dy / L
         need = []
         for (i, k) in ring:
-            (x, y), (dx, dy) = XY[i][k], outdir(i, k); m = 0.0
+            (x, y), (dx, dy) = UV[i][k], outdir(i, k); mx = 0.0
             for d in (-0.003, 0.0, 0.003, 0.006, 0.009):
-                z = surf_z(x + dx * d, y + dy * d, sg, KTREE)
-                if z is not None: m = max(m, z - S_at(x + dx * d, y + dy * d))
-            need.append(m)
+                w = surf_w(fr, x + dx * d, y + dy * d)
+                if w is not None: mx = max(mx, w - S_at(x + dx * d, y + dy * d))
+            need.append(mx)
         need = np.array(need); lift = need.copy()
-        for it in range(6):                                     # smooth it along the outline, never below what is needed
-            lift = np.maximum(need, (np.roll(lift, 1) + 2 * lift + np.roll(lift, -1)) / 4)
-        DL = np.zeros((NV, NU)); fixed = np.zeros((NV, NU), bool)
-        for n, (i, k) in enumerate(ring): DL[i, k] = lift[n]; fixed[i, k] = True
-        for it in range(1500):
-            DL[1:-1, 1:-1] = (DL[:-2, 1:-1] + DL[2:, 1:-1] + DL[1:-1, :-2] + DL[1:-1, 2:]) / 4
-        res.setdefault('edge_lift_mm', []).append([round(float(need.max()) * 1000, 1), round(float(need.mean()) * 1000, 1)])
-        G_ = [[(XY[i][k][0], XY[i][k][1], S_at(*XY[i][k]) + DL[i, k] + GAP) for k in range(NU)] for i in range(NV)]
-        # the edge rolls over into a flange: two rows, 4 and 9 mm outside the outline, the last 4 mm under the fairing there - so the panel reads as a
-        # moulded part laid over the fairing and covers the seam
+        for it in range(6): lift = np.maximum(need, (np.roll(lift, 1) + 2 * lift + np.roll(lift, -1)) / 4)
+        DL = np.zeros((NV, NU))
+        for n, (i, k) in enumerate(ring): DL[i, k] = lift[n]
+        for it in range(1500): DL[1:-1, 1:-1] = (DL[:-2, 1:-1] + DL[2:, 1:-1] + DL[1:-1, :-2] + DL[1:-1, 2:]) / 4
+        res.setdefault('edge_lift_mm', []).append([ov['name'], round(float(need.max()) * 1000, 1), round(float(need.mean()) * 1000, 1)])
+        G_ = [[(UV[i][k][0], UV[i][k][1], S_at(*UV[i][k]) + DL[i, k] + GAP) for k in range(NU)] for i in range(NV)]
+        # the flange: two rows, 4 and 9 mm outside the outline, the last 4 mm under the fairing there (or just rolled over, where nothing is there)
         def lip(q, ref, d, dz):
             dx, dy = q[0] - ref[0], q[1] - ref[1]; L = math.hypot(dx, dy) or 1; x, y = q[0] + dx / L * d, q[1] + dy / L * d
-            zf = surf_z(x, y, sg, KTREE); z = q[2] - dz
-            if zf is not None and d > 0.005: z = min(z, zf - 0.004)
-            return (x, y, z)
+            wf = surf_w(fr, x, y); w = q[2] - dz
+            if wf is not None and d > 0.005: w = min(w, wf - 0.004)
+            return (x, y, w)
         L1, L2 = (0.004, 0.003), (0.009, 0.010)
         NI, NK = len(G_), len(G_[0])
         R_ = [[lip(G_[0][k], G_[1][k], *L2) for k in range(NK)], [lip(G_[0][k], G_[1][k], *L1) for k in range(NK)]] + [list(r) for r in G_] + \
@@ -299,24 +255,114 @@ if 'body' in STAGES:
             gi = min(max(i - 2, 0), NI - 1); gi2 = gi if 2 <= i <= NI + 1 else (1 if i < 2 else NI - 2)     # corners: away from the diagonal neighbour
             r.insert(0, lip(G_[gi][0], G_[gi2][1], *L1)); r.insert(0, lip(G_[gi][0], G_[gi2][1], *L2))
             r.append(lip(G_[gi][-1], G_[gi2][-2], *L1)); r.append(lip(G_[gi][-1], G_[gi2][-2], *L2))
-        sp = panel('sidepanel%d' % sg, [[(q[0], q[1], q[2] * sg) for q in r] for r in R_], 0.004, G_black, 'body', subsurf=2)
-        # everything under the finished panel (the old fairing, a bolt) is pressed in 7 mm below its face; under the flange it is left as it is (the flange tucks into it)
+        sp = panel(ov['name'], [[fr.to_g(*q) for q in r] for r in R_], 0.004, m, 'body', subsurf=2)
+        # everything under the finished panel (the old fairing, a bolt) is pressed in 7 mm below its face; under the flange it is left as it is
         PT = BVHTree.FromObject(sp, bpy.context.evaluated_depsgraph_get()); moved = 0
+        U0, U1 = min(p[0] for p in OUT_) - 0.01, max(p[0] for p in OUT_) + 0.01; V0, V1 = min(p[1] for p in OUT_) - 0.01, max(p[1] for p in OUT_) + 0.01
         for vx in BASE.data.vertices:
-            x, y, z = vx.co.x, vx.co.z, -vx.co.y * sg
-            if z < 0.1 or not (X0 < x < X1 and Y0 < y < Y1): continue
-            dd = odist((x, y), SIDE)
-            if dd > 0.0: continue
-            h = PT.ray_cast(V(x, y, sg * 1.0), Vector((0, sg, 0)))
+            u, v, w = fr.uvw(vx.co)
+            if w < fr.wmin or not (U0 < u < U1 and V0 < v < V1) or odist((u, v), OUT_) > 0.0: continue
+            o, d = fr.ray(u, v); h = PT.ray_cast(o, d)
             if h[0] is None: continue
-            zn = min(z, -h[0].y * sg - 0.007)
-            if zn < z - 1e-5: vx.co.y = -zn * sg; moved += 1
+            wn = min(w, fr.uvw(h[0])[2] - 0.007)
+            if wn < w - 1e-5: vx.co = fr.B(u, v, wn); moved += 1
         BASE.data.update()
-        res.setdefault('pressed', []).append(moved)
-        # two vents in the panel's front half, rising with its top edge, the lower one shorter and set forward: real openings, each in a brushed
-        # aluminium bezel, with a dark duct behind
-        for n, (cx, cy, L, Hh) in enumerate(VENTS):
-            vent(sp, PT, 'vent%d_%d' % (n, sg), cx, cy, L, Hh, VENT_ANG, sg)
+        res.setdefault('pressed', []).append([ov['name'], moved])
+        return sp, PT
+
+    def opening(sp, PT, fr, name, shape, dark=M_vent, rim=None):
+        """a real opening in a finished panel: shape(sh) is its outline in the frame's view, shrunk by sh. A bezel round it (rim material), and a
+        dark duct behind"""
+        PROF = [(-0.002, 0.0002), (-0.0006, 0.0021), (0.0014, 0.0026), (0.003, 0.0012), (0.0032, -0.002), (0.0036, -0.0065)]
+        rings = []
+        for (sh, lift) in PROF:
+            ring = []
+            for (u, v) in shape(sh):
+                o, d = fr.ray(u, v); h = PT.ray_cast(o, d); ring.append(h[0] + h[1] * lift)
+            rings.append(ring)
+        bm = bmesh.new(); bm.from_mesh(sp.data); hole = shape(0.001)
+        dead = [f for f in bm.faces if inpoly(fr.uvw(f.calc_center_median())[:2], hole)]
+        bmesh.ops.delete(bm, geom=dead, context='FACES'); bm.to_mesh(sp.data); bm.free()
+        for part, rr, m in (('bezel', rings[:4], rim or X_brush), ('duct', rings[3:], dark)):
+            bm = bmesh.new(); R = [[bm.verts.new(p) for p in ring] for ring in rr]; N = len(R[0])
+            for i in range(len(R) - 1):
+                for k in range(N): bm.faces.new([R[i][k], R[i][(k + 1) % N], R[i + 1][(k + 1) % N], R[i + 1][k]])
+            if part == 'duct':
+                c = bm.verts.new(sum((v.co for v in R[-1]), Vector()) / N)
+                for k in range(N): bm.faces.new([R[-1][k], R[-1][(k + 1) % N], c])
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+            obj_from_bm(bm, name + part, m, 'body', 50, 1 if part == 'bezel' else 0)
+
+    def stadium(cx, cy, L, Hh, ang, n=20):
+        """a slot with round ends (centre, length, height, angle of its axis), as an outline function of the shrink"""
+        def f(sh):
+            r = max(Hh / 2 - sh, 0.001); a = L / 2 - Hh / 2; ca, sa = math.cos(ang), math.sin(ang); out = []
+            m = max(2, int(2 * a / 0.005))                       # the straight runs in 5 mm steps, so the bezel follows the panel's curve
+            for k in range(n + 1):
+                t = -math.pi / 2 + math.pi * k / n; out.append((a + r * math.cos(t), r * math.sin(t)))
+            out += [(a - 2 * a * j / m, r) for j in range(1, m)]
+            for k in range(n + 1):
+                t = math.pi / 2 + math.pi * k / n; out.append((-a + r * math.cos(t), r * math.sin(t)))
+            out += [(-a + 2 * a * j / m, -r) for j in range(1, m)]
+            return [(cx + u * ca - v * sa, cy + u * sa + v * ca) for (u, v) in out]
+        return f
+    def ellipse(cx, cy, a, b, n=64, sq=2.0):
+        """a superellipse (sq = 2: an ellipse) with half axes a, b, as an outline function of the shrink"""
+        def f(sh):
+            out = []
+            for k in range(n):
+                t = 2 * math.pi * k / n; c, s_ = math.cos(t), math.sin(t)
+                out.append((cx + (a - sh) * math.copysign(abs(c) ** (2 / sq), c), cy + (b - sh) * math.copysign(abs(s_) ** (2 / sq), s_)))
+            return out
+        return f
+
+    def decal(name, shape, PT, fr, lift, m, rings=6):
+        """a thin patch laid on a finished panel: shape(0) is its outline in the frame's view"""
+        P = shape(0.0); cu_ = sum(p[0] for p in P) / len(P); cv_ = sum(p[1] for p in P) / len(P); bm = bmesh.new(); R = []
+        for j in range(rings):
+            f = 1 - j / rings; ring = []
+            for (u, v) in P:
+                o, d = fr.ray(cu_ + (u - cu_) * f, cv_ + (v - cv_) * f); h = PT.ray_cast(o, d); ring.append(bm.verts.new(h[0] + h[1] * lift))
+            R.append(ring)
+        o, d = fr.ray(cu_, cv_); h = PT.ray_cast(o, d); c = bm.verts.new(h[0] + h[1] * lift); N = len(P)
+        for j in range(rings - 1):
+            for k in range(N): bm.faces.new([R[j][k], R[j][(k + 1) % N], R[j + 1][(k + 1) % N], R[j + 1][k]])
+        for k in range(N): bm.faces.new([R[-1][k], R[-1][(k + 1) % N], c])
+        bm.normal_update(); toward = -fr.ray(cu_, cv_)[1]
+        for f_ in bm.faces:
+            if f_.normal.dot(toward) < 0: f_.normal_flip()
+        return obj_from_bm(bm, name, m, 'body', 60)
+    def lettering(name, text, PT, fr, c, h, m, flip=1, lift=0.0016, shear=0.18, bold=0.01, track=1.0):
+        """start numbers and lettering as real geometry: set in Blender's own typeface, every point dropped onto the panel along the frame's
+        view and lifted a hair. c = centre (u, v), h = letter height, flip = -1 where the frame's u runs against the reader's right"""
+        cu = bpy.data.curves.new(OBJPRE + 'txt', 'FONT'); cu.body = text; cu.size = 1.0; cu.shear = shear; cu.align_x = 'CENTER'; cu.align_y = 'CENTER'
+        cu.resolution_u = 4; cu.offset = bold; cu.space_character = track
+        ob = bpy.data.objects.new(OBJPRE + 'txt', cu); scene.collection.objects.link(ob)
+        me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(ob); bpy.data.curves.remove(cu)
+        bm = bmesh.new(); bm.from_mesh(me); bpy.data.meshes.remove(me); k = h / 0.72; bad = []
+        for vv in bm.verts:
+            o, d = fr.ray(c[0] + vv.co.x * k * flip, c[1] + vv.co.y * k); hh = PT.ray_cast(o, d)
+            if hh[0] is not None: vv.co = hh[0] + hh[1] * lift
+            else: bad.append(vv)
+        if bad: bmesh.ops.delete(bm, geom=bad, context='VERTS')
+        bm.normal_update(); toward = -fr.ray(*c)[1]
+        for f_ in bm.faces:
+            if f_.normal.dot(toward) < 0: f_.normal_flip()
+        return obj_from_bm(bm, name, m, 'body', 80)
+
+    # the side panels with two vents each in their front half, rising with the top edge, the lower one shorter and set forward
+    VENT_ANG = math.atan(0.2)
+    for ov in OVER[:2]:
+        sp, PT = overlay(ov, G_black)
+        for n, (cx, cy, L, Hh) in enumerate([(0.372, 0.657, 0.20, 0.025), (0.402, 0.607, 0.15, 0.025)]):
+            opening(sp, PT, ov['fr'], 'vent%d_%s' % (n, ov['name']), stadium(cx, cy, L, Hh, VENT_ANG))
+    # the nose cap with an oval ram-air intake at the chin
+    nc, NPT = overlay(OVER[2], G_black)
+    opening(nc, NPT, NOSEF, 'ramair', ellipse(0.0, 0.762, 0.036, 0.046, sq=2.3))
+    # and a number field above it, between the intake and the screen: neon, the start number in black
+    NUMBER = globals().get('NUMBER', '27')
+    decal('numfield', ellipse(0.0, 0.888, 0.062, 0.04, sq=3.2), NPT, NOSEF, 0.0009, G_neon)
+    lettering('numnose', NUMBER, NPT, NOSEF, (0.0, 0.886), 0.052, G_black, flip=-1, lift=0.0018)
     res['body'] = True
 
 # ------------------------------------------------------------------ preview renders (workbench, quick)
