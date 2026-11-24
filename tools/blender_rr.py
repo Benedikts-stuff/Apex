@@ -147,6 +147,10 @@ if 'base' in STAGES:
             for k in FAIR:
                 ps = [fr.of_g(*G(PTS[i])) for i in POLYS[k][1]]
                 if all(inpoly((p[0], p[1]), inner) for p in ps) and sum(p[2] for p in ps) / 3 > fr.wmin: cut.add(k)
+        # the old tail unit (cowl, light, the bits on its top) goes whole; the new tail is built in 'body'
+        for fs in ISL:
+            P = [G(PTS[i]) for k in fs[:200] for i in POLYS[k][1]]
+            if min(p[0] for p in P) < -0.85 and max(p[1] for p in P) > 0.9: cut.update(fs)
     BASE = base_mesh('base', [k for k in range(len(POLYS)) if k not in cut])
     CUT = cut; res['cut'] = len(cut)
 
@@ -273,13 +277,17 @@ if 'body' in STAGES:
     def opening(sp, PT, fr, name, shape, dark=M_vent, rim=None):
         """a real opening in a finished panel: shape(sh) is its outline in the frame's view, shrunk by sh. A bezel round it (rim material), and a
         dark duct behind"""
-        PROF = [(-0.002, 0.0002), (-0.0006, 0.0021), (0.0014, 0.0026), (0.003, 0.0012), (0.0032, -0.002), (0.0036, -0.0065)]
+        PROF = [(-0.002, 0.0002), (-0.0006, 0.0021), (0.0014, 0.0026), (0.003, 0.0012), (0.0032, -0.002), (0.0036, -0.009)]
         rings = []
         for (sh, lift) in PROF:
             ring = []
             for (u, v) in shape(sh):
                 o, d = fr.ray(u, v); h = PT.ray_cast(o, d); ring.append(h[0] + h[1] * lift)
             rings.append(ring)
+        # the duct's floor is flat (a curved fan of triangles would shade in a star)
+        R = rings[-1]; c0 = sum(R, Vector()) / len(R); nrm = Vector()
+        for i in range(len(R)): a, b = R[i] - c0, R[(i + 1) % len(R)] - c0; nrm += a.cross(b)
+        nrm.normalize(); rings[-1] = [p_ - nrm * (p_ - c0).dot(nrm) for p_ in R]
         bm = bmesh.new(); bm.from_mesh(sp.data); hole = shape(0.001)
         dead = [f for f in bm.faces if inpoly(fr.uvw(f.calc_center_median())[:2], hole)]
         bmesh.ops.delete(bm, geom=dead, context='FACES'); bm.to_mesh(sp.data); bm.free()
@@ -306,6 +314,39 @@ if 'body' in STAGES:
             out += [(-a + 2 * a * j / m, -r) for j in range(1, m)]
             return [(cx + u * ca - v * sa, cy + u * sa + v * ca) for (u, v) in out]
         return f
+    def facets(P, r=0.0025, arc=5, step=0.005):
+        """a convex polygon (corners in the view) with small rounded corners, as an outline function of the shrink: every edge moves in by sh, the
+        corner radius goes with it, and every shrink gives the same number of points (so outlines can be lofted into each other)"""
+        if sum(P[i][0] * P[(i + 1) % len(P)][1] - P[(i + 1) % len(P)][0] * P[i][1] for i in range(len(P))) < 0: P = P[::-1]
+        n = len(P); steps = [max(1, int(math.dist(P[i], P[(i + 1) % n]) / step)) for i in range(n)]
+        def f(sh):
+            L = []
+            for i in range(n):                                       # edge i moved in by sh: point + direction
+                a, b = P[i], P[(i + 1) % n]; dx, dy = b[0] - a[0], b[1] - a[1]; l = math.hypot(dx, dy); dx, dy = dx / l, dy / l
+                L.append(((a[0] - dy * sh, a[1] + dx * sh), (dx, dy)))
+            C = []
+            for i in range(n):                                       # corner i: where edges i-1 and i meet
+                (p1, d1), (p2, d2) = L[i - 1], L[i]; den = d1[0] * d2[1] - d1[1] * d2[0]
+                t = ((p2[0] - p1[0]) * d2[1] - (p2[1] - p1[1]) * d2[0]) / den; C.append(((p1[0] + d1[0] * t, p1[1] + d1[1] * t), d1, d2))
+            rr = max(r - sh, 0.0006); out = []
+            for i in range(n):
+                (c, d1, d2) = C[i]; cosang = max(-1.0, min(1.0, -(d1[0] * d2[0] + d1[1] * d2[1]))); half = math.acos(cosang) / 2
+                tt = rr / max(math.tan(half), 1e-3); A = (c[0] - d1[0] * tt, c[1] - d1[1] * tt); Bq = (c[0] + d2[0] * tt, c[1] + d2[1] * tt)
+                for j in range(arc + 1):                             # the round corner (a quadratic Bezier through the sharp one)
+                    q = j / arc; out.append(((1 - q) ** 2 * A[0] + 2 * q * (1 - q) * c[0] + q * q * Bq[0], (1 - q) ** 2 * A[1] + 2 * q * (1 - q) * c[1] + q * q * Bq[1]))
+                cn = C[(i + 1) % n]; tn = rr / max(math.tan(math.acos(max(-1.0, min(1.0, -(cn[1][0] * cn[2][0] + cn[1][1] * cn[2][1])))) / 2), 1e-3)
+                E = (cn[0][0] - cn[1][0] * tn, cn[0][1] - cn[1][1] * tn)
+                out += [(Bq[0] + (E[0] - Bq[0]) * j / steps[i], Bq[1] + (E[1] - Bq[1]) * j / steps[i]) for j in range(1, steps[i])]
+            return out
+        return f
+    def slot(cx, cy, L, Hh, ang, sweep):
+        """a slot along the axis at angle ang, its ends cut parallel to the direction `sweep` (a parallelogram)"""
+        ax = (math.cos(ang), math.sin(ang)); nn = (-ax[1], ax[0]); e = (sweep[0] / math.hypot(*sweep), sweep[1] / math.hypot(*sweep))
+        k = (Hh / 2) / (e[0] * nn[0] + e[1] * nn[1]); P = []
+        for sgn_end in (1, -1):
+            ex, ey = cx + ax[0] * L / 2 * sgn_end, cy + ax[1] * L / 2 * sgn_end
+            P += [(ex - e[0] * k, ey - e[1] * k), (ex + e[0] * k, ey + e[1] * k)] if sgn_end == 1 else [(ex + e[0] * k, ey + e[1] * k), (ex - e[0] * k, ey - e[1] * k)]
+        return facets(P, r=0.003)
     def ellipse(cx, cy, a, b, n=64, sq=2.0):
         """a superellipse (sq = 2: an ellipse) with half axes a, b, as an outline function of the shrink"""
         def f(sh):
@@ -355,14 +396,24 @@ if 'body' in STAGES:
     for ov in OVER[:2]:
         sp, PT = overlay(ov, G_black)
         for n, (cx, cy, L, Hh) in enumerate([(0.372, 0.657, 0.20, 0.025), (0.402, 0.607, 0.15, 0.025)]):
-            opening(sp, PT, ov['fr'], 'vent%d_%s' % (n, ov['name']), stadium(cx, cy, L, Hh, VENT_ANG))
+            opening(sp, PT, ov['fr'], 'vent%d_%s' % (n, ov['name']), slot(cx, cy, L, Hh, VENT_ANG, (0.045, 0.068)))     # ends swept like the panel's front edge
     # the nose cap with an oval ram-air intake at the chin
     nc, NPT = overlay(OVER[2], G_black)
-    opening(nc, NPT, NOSEF, 'ramair', ellipse(0.0, 0.762, 0.036, 0.046, sq=2.3))
+    # the intake: a faceted shield, wide and flat on top, chamfered, narrowing to the chin
+    opening(nc, NPT, NOSEF, 'ramair', facets([(-0.04, 0.806), (0.04, 0.806), (0.046, 0.79), (0.04, 0.742), (0.017, 0.714), (-0.017, 0.714), (-0.04, 0.742), (-0.046, 0.79)], r=0.004))
     # and a number field above it, between the intake and the screen: neon, the start number in black
     NUMBER = globals().get('NUMBER', '27')
-    decal('numfield', ellipse(0.0, 0.888, 0.062, 0.04, sq=3.2), NPT, NOSEF, 0.0009, G_neon)
+    decal('numfield', facets([(-0.06, 0.926), (0.06, 0.926), (0.066, 0.912), (0.058, 0.85), (-0.058, 0.85), (-0.066, 0.912)], r=0.005), NPT, NOSEF, 0.0009, G_neon)
     lettering('numnose', NUMBER, NPT, NOSEF, (0.0, 0.886), 0.052, G_black, flip=-1, lift=0.0018)
+
+    # ---- the tail: a short wedge (it ends 10 cm sooner than the old one), boxy with rounded shoulders to go with the faceted parts: its sides
+    # reach forward under the seat, a hump rises right behind it, the belly sweeps up and the end is cut square; the light an LED bar across it
+    L_tail = mat('L_rrtail', 'ff1a1a')
+    TS = [(-0.46, 0.715, 0.825, 0.128, 0.095), (-0.54, 0.735, 0.838, 0.142, 0.10), (-0.585, 0.748, 0.885, 0.150, 0.104), (-0.625, 0.763, 0.94, 0.154, 0.105),
+          (-0.70, 0.80, 0.958, 0.145, 0.096), (-0.78, 0.85, 0.972, 0.118, 0.076), (-0.835, 0.89, 0.982, 0.09, 0.062), (-0.855, 0.905, 0.977, 0.078, 0.054),
+          (-0.866, 0.918, 0.966, 0.05, 0.035), (-0.8715, 0.93, 0.955, 0.024, 0.017), (-0.8735, 0.937, 0.948, 0.007, 0.005)]
+    tail = loft('tail', [dict(x=x, y=(b + t) / 2, ht=(t - b) / 2, hb=(t - b) / 2, w=w, wb=wb, e=4.2, eb=2.8) for (x, b, t, w, wb) in TS], G_black, 'body', ring=32, subsurf=2)
+    band([tail], 'taillight', (-0.70, 0.942), (-0.88, 0.942), 0.0065, -0.80, L_tail, 'body')
     res['body'] = True
 
 # ------------------------------------------------------------------ preview renders (workbench, quick)
