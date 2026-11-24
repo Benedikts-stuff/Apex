@@ -163,7 +163,7 @@
   AX.BIKES.saetta = {
     id: 'saetta', name: 'SAETTA 1000', cls: 'Superbike', engineLabel: '999 cm³ · R4',
     blurb: { de: 'Ein Reihenvierer, der nach Drehzahl schreit. Unten zahm, oben brutal.', en: 'An inline four that screams for revs. Tame low down, brutal at the top.' },
-    mass: 272, power: 164, redline: 14600, idle: 1350,
+    mass: 272, power: 164, redline: 15500, idle: 1350,      // (revs higher than the S 1000 R in the recording: the physics reads the revs as a share of this, so only the sound and the rev counter go further)
     gears: [29, 39, 48, 56.5, 65, 75],
     gearbox: { ratios: [2.647, 2.091, 1.727, 1.5, 1.36, 1.261], top: 74.5, primary: 1.652, chain: 44 / 17, from: 'BMW S 1000 RR 2012, Datenblatt' },
     gearTq: [0.92, 0.91, 0.97],
@@ -177,9 +177,8 @@
       // and the synth's knobs searched until it comes closest (from the Corsa's tune). What makes it: cylinders that differ (one with a longer
       // header, one weaker) - the rough, uneven beat under the four's hum; more noise in the flow; a pipe that keeps ringing off the throttle;
       // a dip around 900 Hz in the mid revs; few pops (the recording has hardly any). Level matched to the Corsa.
-      // At the very top it screams: two treble bands (2.5 and 4.2 kHz) fade in from 82 % of the redline (12000 rpm) and are all there at 98 % - nothing changes below
       multi: { fire: [0, 0.25, 0.5, 0.75], rough: 0.1,
-        tune: { cg: [1, 0.97, 0.75, 0.96], hd: [0, 0.0003, 0, 0], pulse: 0.0007, header: 0.0012, silencer: 0.0009, boom: 1.6, bark: 0.3, barkHz: 350, crack: 0.6, rasp: 0.02, low: 0.7, intake: 1.5, boxHz: 300, runnerHz: 950, mech: 0.05, whine: 0.003, pops: 0.2, lump: 0, jitter: 4e-05, tail: 0.3, valve: 0.3, tiltHz: 180, gain: 1.54, drive: 1.6, fill: 0.2, step: 0.15, vnoise: 0.5, inoise: 0.03, hiss: 0.15, pack: 0.55, aa: 1, crackRise: 20000, top: 12000, boomHz: 220, barkQ: 1.3, edge: 0.6, tickQ: 1.5, popNoise: 0.2, ceil: 1, soft: 13, cgLoad: 1, dullHz: 3000, throat: 0.4, raspHz: 500, lf: [-1, -0.5, 0.2, 1.0], lfBand: [250, 800], cgRev: [0.5, 0.82, 0.45], edgeRev: [0.5, 0.85, 0.1], midDip: [900, -8, 0.8], edgeHz: 2200, motor: 0.6, softRev: 0.25, bang: 0.15, bangBig: 0.6, bangSmall: 0.25, limPop: 0.4, bangTone: 0.25, bangHz: 700, popMs: 4, popBig: 1.5, lfLoad: 0, motorF: 0, eq: [[2500, 6, 0.9], [4200, 5, 0.9]], eqRev: [0.82, 0.98, 0] } } },
+        tune: { cg: [1, 0.97, 0.75, 0.96], hd: [0, 0.0003, 0, 0], pulse: 0.0007, header: 0.0012, silencer: 0.0009, boom: 1.6, bark: 0.3, barkHz: 350, crack: 0.6, rasp: 0.02, low: 0.7, intake: 1.5, boxHz: 300, runnerHz: 950, mech: 0.05, whine: 0.003, pops: 0.2, lump: 0, jitter: 4e-05, tail: 0.3, valve: 0.3, tiltHz: 180, gain: 1.54, drive: 1.6, fill: 0.2, step: 0.15, vnoise: 0.5, inoise: 0.03, hiss: 0.15, pack: 0.55, aa: 1, crackRise: 20000, top: 12000, boomHz: 220, barkQ: 1.3, edge: 0.6, tickQ: 1.5, popNoise: 0.2, ceil: 1, soft: 13, cgLoad: 1, dullHz: 3000, throat: 0.4, raspHz: 500, lf: [-1, -0.5, 0.2, 1.0], lfBand: [250, 800], cgRev: [0.5, 0.82, 0.45], edgeRev: [0.5, 0.85, 0.1], midDip: [900, -8, 0.8], edgeHz: 2200, motor: 0.6, softRev: 0.25, bang: 0.15, bangBig: 0.6, bangSmall: 0.25, limPop: 0.4, bangTone: 0.25, bangHz: 700, popMs: 4, popBig: 1.5, lfLoad: 0, motorF: 0 } } },
     style: { fairing: 'full', model: 'rr', tail: 'tall', exhaust: 'side', bars: 'clipon', winglets: false, scale: 1.0 }
   };
   AX.BIKE_ORDER.splice(AX.BIKE_ORDER.indexOf('strada') + 1, 0, 'saetta');
