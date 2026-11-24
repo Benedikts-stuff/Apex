@@ -6,3 +6,7 @@ assets/src/
 tools/tex/
 __pycache__/
 .DS_Store
+
+# real-road bake tool: downloaded data and its virtualenv
+tools/realroad/cache/
+tools/realroad/.venv/
