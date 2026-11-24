@@ -117,6 +117,47 @@ class EdgeTest(unittest.TestCase):
             for a, b in zip(rs, rs[1:]):
                 self.assertAlmostEqual(a[1], b[0])
 
+    def test_forest_ends_verge(self):
+        # forest from 5 m past the edge on both sides: the band ends at the tree line
+        forest = lambda x, z: np.where(np.abs(np.asarray(z)) > HW + 5.0, 1, 4).astype(np.uint8)  # noqa: E731
+        r = self.run_edges(straight(), cover=forest)
+        mid = slice(10, 50)
+        for side in (0, 1):
+            self.assertTrue((r["type"][side, mid] == edges.NONE).all())
+            np.testing.assert_allclose(r["off"][side, mid] - HW, 5.0, atol=0.5)
+            self.assertTrue((r["surf"][side, mid] == 2).all())
+
+    def test_forest_touching_road_keeps_a_shoulder(self):
+        r = self.run_edges(straight(), cover=lambda x, z: np.full(np.shape(x), 2, np.uint8))
+        np.testing.assert_allclose(r["off"][:, 10:50] - HW, 2.0, atol=1e-6)
+
+
+class BakedFileTest(unittest.TestCase):
+    PATH = os.path.join(HERE, "..", "..", "..", "tracks", "kesselberg.road.js")
+
+    def load(self):
+        import json
+        if not os.path.exists(self.PATH):
+            self.skipTest("tracks/kesselberg.road.js not baked")
+        txt = open(self.PATH).read()
+        return json.loads(txt[txt.index("AX.TRACKS.kesselberg = ") + len("AX.TRACKS.kesselberg = "):].rstrip().rstrip(";"))
+
+    def test_invariants(self):
+        import base64
+        d = self.load()
+        hw, L = d["width"] / 2, (len(d["pts"]) - 1) * d["strip"]["ds"]
+        st = np.frombuffer(base64.b64decode(d["strip"]["y"]), "<i2").reshape(len(d["pts"]), 33)
+        self.assertTrue((st[:, 16] == 0).all())
+        for side in (0, 1):
+            rs = sorted(r for r in d["edges"] if r[2] == side)
+            self.assertEqual(rs[0][0], 0)
+            self.assertAlmostEqual(rs[-1][1], L, delta=0.01)
+            for a, b in zip(rs, rs[1:]):
+                self.assertAlmostEqual(a[1], b[0], delta=1e-6)
+        for r in d["edges"]:
+            if r[3] == edges.NONE:
+                self.assertAlmostEqual(r[4], hw + r[5], delta=0.06)
+
 
 if __name__ == "__main__":
     unittest.main()

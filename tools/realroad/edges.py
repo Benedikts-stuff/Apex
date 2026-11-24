@@ -16,7 +16,8 @@ The rule, first match wins (at the sample's edge, half width hw):
   drop      the ground falls more than 1.5 m within 4 m of the edge: rail
   rise      the ground rises more than 2 m within 3 m: rock where the cover is rock or scree, else bank
   none      type 6 with a verge: the distance until the ground slope exceeds 0.6 m/m, or another leg of the road comes
-            within 2 m, or 15 m, at least 1.5 m
+            within 2 m, or 15 m, at least 1.5 m; forest cover ends it at the tree line (first forest cell), at least 2.0 m,
+            so the crash line and the trees coincide; the surface stays grass
   bales     on the outside of corners tighter than 25 m radius, over type 6 and bank (race dressing, no real rail is replaced)
 Whatever the type, a barrier never lies past the midpoint between this leg and another leg of the road (hairpin insides).
 Types are voted over a short window so a single odd sample does not make a run of its own.
@@ -31,6 +32,8 @@ RAIL, BALES, WALL, ROCK, BANK, HOUSE, NONE = range(7)
 SURF_ROAD, SURF_GRASS, SURF_GRAVEL = 0, 2, 3
 ROCK_COVER = (9, 10)  # rock, scree
 WATER_COVER = 11
+FOREST_COVER = (1, 2, 3)
+FOREST_MIN = 2.0      # m of shoulder in front of the trees
 
 STEP = 0.5            # lateral sampling of the ground beside the road
 VERGE_MAX = 15.0
@@ -223,8 +226,11 @@ def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parki
         steep[:, 1:] = np.abs(np.diff(G, axis=1)) / STEP > SLOPE_MAX
         stop = steep | near_leg | (C == WATER_COVER)
         ks = first(stop[:, 1:], K - 1) + 1       # first probe that is already past the band (index into offs)
-        verge_off[side] = offs[np.clip(ks - 1, 0, K - 1)]
-        verge_off[side] = np.maximum(verge_off[side], hw + VERGE_MIN)
+        band = offs[np.clip(ks - 1, 0, K - 1)]
+        # forest ends the verge at the tree line, but a shoulder of FOREST_MIN stays even where the polygon touches the road
+        forest = np.isin(C, FOREST_COVER)
+        tree_line = np.where(forest.any(axis=1), offs[forest.argmax(axis=1)], np.inf)
+        verge_off[side] = np.where(tree_line <= band, np.maximum(tree_line, hw + FOREST_MIN), np.maximum(band, hw + VERGE_MIN))
         # surface of the band: rock and scree make gravel, else grass
         for i in range(n):
             band = C[i, :max(2, int(round((verge_off[side][i] - hw) / STEP)) + 1)]
@@ -248,8 +254,7 @@ def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parki
             if hits:
                 far, sf = max(hits)
                 park_off[side, i], park_surf[side, i] = hw + far, sf
-                cand[side, i] = NONE
-                continue
+                continue          # cand stays NONE
             ray = _ray(p, nrm[i], side, hw, hw + max(HOUSE_REACH, RAIL_REACH))
             hb = _first_hit(_ray(p, nrm[i], side, hw, hw + HOUSE_REACH), bl, bt)
             if hb is not None:
