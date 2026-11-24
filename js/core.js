@@ -159,17 +159,18 @@
   AX.BIKE_ORDER.push('rally');
 
   /* The superbike (tools/blender_rr.py): an inline four in a restyled superbike body - black fairing with its own side panels and nose, a brushed
-     aluminium frame, swingarm and tank, neon wheels. As strong as the Strada V4 at the top, but it wants revs: less pull low down. */
+     aluminium frame, swingarm and tank, neon wheels. Close to the Strada V4, but it wants revs: little pull low down, all of it at the top; a touch quicker into the corners. */
   AX.BIKES.saetta = {
     id: 'saetta', name: 'SAETTA 1000', cls: 'Superbike', engineLabel: '999 cm³ · R4',
     blurb: { de: 'Ein Reihenvierer, der nach Drehzahl schreit. Unten zahm, oben brutal.', en: 'An inline four that screams for revs. Tame low down, brutal at the top.' },
-    mass: 272, power: 156, redline: 14600, idle: 1350,
+    mass: 272, power: 164, redline: 14600, idle: 1350,
     gears: [29, 39, 48, 56.5, 65, 75],
     gearbox: { ratios: [2.647, 2.091, 1.727, 1.5, 1.36, 1.261], top: 74.5, primary: 1.652, chain: 44 / 17, from: 'BMW S 1000 RR 2012, Datenblatt' },
     gearTq: [0.92, 0.91, 0.97],
-    torqueShape: [[0, 0.42], [0.2, 0.52], [0.4, 0.7], [0.55, 0.86], [0.7, 0.97], [0.82, 1.0], [0.92, 0.97], [1.0, 0.88]],      // the Strada's curve with less pull low down
-    wheelbase: 1.44, cgB: 0.67, cgH: 0.60, mu: 1.62, maxLean: 56, leanRate: 8.4, brake: 13.0, dragTop: 76,
-    stats: { speed: 0.97, accel: 0.94, torque: 0.68, agility: 0.66, lean: 0.8, brake: 0.88 },
+    torqueShape: [[0, 0.38], [0.2, 0.46], [0.4, 0.6], [0.55, 0.77], [0.7, 0.92], [0.8, 0.99], [0.9, 1.0], [1.0, 0.95]],      // an inline four: little pull low down and in the middle, a broad plateau from 70 % of the revs to the limiter
+    // (tools/phys against the Strada V4: 0-200 km/h 5.6 s to 5.2 s, 200-250 km/h 4.4 s to 4.0 s, 3 s full throttle from 60 km/h +112 to +117 km/h)
+    wheelbase: 1.44, cgB: 0.67, cgH: 0.60, mu: 1.62, maxLean: 57, leanRate: 8.8, brake: 13.2, dragTop: 76,      // a little quicker to tip in and lean than the V4
+    stats: { speed: 0.95, accel: 0.86, torque: 0.58, agility: 0.68, lean: 0.82, brake: 0.88 },
     engine: Object.assign({}, AX.BIKES.corsa.engine, { body: 1.0, pipe: 0.003 }),      // inline four: the Corsa's voice, a litre's body
     style: { fairing: 'full', model: 'rr', tail: 'tall', exhaust: 'side', bars: 'clipon', winglets: false, scale: 1.0 }
   };

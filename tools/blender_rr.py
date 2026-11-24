@@ -515,7 +515,9 @@ if 'rig' in STAGES:
                         r=[round((dR[:, 1].max() - dR[:, 1].min()) / 2 - 0.027, 4), round((dR[:, 1].max() - dR[:, 1].min()) / 2, 4), round(float(dR[:, 2].mean()), 4)],
                         glow=[[r4(mo - ed * 0.02), r4(ed), round(er * 0.9, 4)]]),
               bar=r4(gc), grip=r4(list(gc) + list(ga)), lever=[round(float(lvp @ ex), 4), round(float(lvp @ ey), 4)], leverPiv=r4(list(piv) + list(pax)),
-              dash=[round(float(dc[0]), 4), round(float(dc[1]), 4), round(lean, 1), round(float(ds[:, 2].max() - ds[:, 2].min()) / 0.17, 3)],
+              # the picture 10 % inside the glass and 3 mm down it (towards its lower, rearward edge): the housing's hood hangs over the glass's top;
+              # 4.5 mm off the glass, which bulges a little towards the rider at its foot (seen in the game: a flat picture dipped behind it there)
+              dash=[round(float(dc[0] - dn[1] * 0.003 + dn[0] * 0.0045), 4), round(float(dc[1] + dn[0] * 0.003 + dn[1] * 0.0045), 4), round(lean, 1), round(float(ds[:, 2].max() - ds[:, 2].min()) / 0.17 * 0.9, 3)],
               povMove=[0.2, 0.13, 0.2], steerMax=0.4, gripFollow=True,
               fit=dict(hip=r4((-0.27, stop + 0.045)), sh=[0.16, 1.15, 0.25, 1.06], foot=r4((peg[0], peg[1] + 0.07)) + [0.205], pov=[-0.06, 1.36, 0.36], chest=[-0.03, 0.47, 0.36], chestLegs=False))
     res['sprung'] = SP
