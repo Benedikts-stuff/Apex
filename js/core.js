@@ -158,6 +158,23 @@
   };
   AX.BIKE_ORDER.push('rally');
 
+  /* The superbike (tools/blender_rr.py): an inline four in a restyled superbike body - black fairing with its own side panels and nose, a brushed
+     aluminium frame, swingarm and tank, neon wheels. As strong as the Strada V4 at the top, but it wants revs: less pull low down. */
+  AX.BIKES.saetta = {
+    id: 'saetta', name: 'SAETTA 1000', cls: 'Superbike', engineLabel: '999 cm³ · R4',
+    blurb: { de: 'Ein Reihenvierer, der nach Drehzahl schreit. Unten zahm, oben brutal.', en: 'An inline four that screams for revs. Tame low down, brutal at the top.' },
+    mass: 272, power: 156, redline: 14600, idle: 1350,
+    gears: [29, 39, 48, 56.5, 65, 75],
+    gearbox: { ratios: [2.647, 2.091, 1.727, 1.5, 1.36, 1.261], top: 74.5, primary: 1.652, chain: 44 / 17, from: 'BMW S 1000 RR 2012, Datenblatt' },
+    gearTq: [0.92, 0.91, 0.97],
+    torqueShape: [[0, 0.42], [0.2, 0.52], [0.4, 0.7], [0.55, 0.86], [0.7, 0.97], [0.82, 1.0], [0.92, 0.97], [1.0, 0.88]],      // the Strada's curve with less pull low down
+    wheelbase: 1.44, cgB: 0.67, cgH: 0.60, mu: 1.62, maxLean: 56, leanRate: 8.4, brake: 13.0, dragTop: 76,
+    stats: { speed: 0.97, accel: 0.94, torque: 0.68, agility: 0.66, lean: 0.8, brake: 0.88 },
+    engine: Object.assign({}, AX.BIKES.corsa.engine, { body: 1.0, pipe: 0.003 }),      // inline four: the Corsa's voice, a litre's body
+    style: { fairing: 'full', model: 'rr', tail: 'tall', exhaust: 'side', bars: 'clipon', winglets: false, scale: 1.0 }
+  };
+  AX.BIKE_ORDER.splice(AX.BIKE_ORDER.indexOf('strada') + 1, 0, 'saetta');
+
   /* the speed at the redline in each gear, from the real gearbox (see `gears` above) */
   for (const id in AX.BIKES) {
     const b = AX.BIKES[id], gb = b.gearbox; if (!gb) continue;

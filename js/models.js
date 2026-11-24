@@ -400,6 +400,14 @@
       ex: [[-1.0127, 0.7596, 0.21], [-0.8757, 0.4825, 0.0179], 0.021], heat: { f: [0.112, 0.15, 0.062], r: [0.088, 0.12, 0.068], glow: [[[-0.9931, 0.7488, 0.2096], [-0.8757, 0.4825, 0.0179], 0.02]] },
       bar: [0.2721, 1.3358, 0.374], grip: [0.2721, 1.3358, 0.374, -0.1619, 0.012, 0.9867], lever: [0.05, -0.013], leverPiv: [0.3433, 1.3494, 0.2833, -0.1624, 0.9625, -0.2173], dash: [0.4662, 1.4331, 65.0, 1.2], ico: [0.4073, 1.3089, 60.0, 0.084], povMove: [0.18, 0.06, 0.08], side: [-0.4227, 0.8746, 0.143, 0.085, 0],
       fit: { hip: [-0.2127, 1.0496], sh: [-0.02, 1.54, 0.12, 1.46], foot: [-0.1807, 0.4866, 0.196], leanVis: 1.05, pov: [-0.2127, 1.7396, 0.36], chest: [0.125, 0.55, 0.42, 1.0] } },
+    /* the superbike (tools/blender_rr.py): a four-cylinder on a bought-in base model, restyled - own side panels and nose, black, brushed aluminium and neon.
+       Gold outer fork tubes, chrome inner tubes, the shock straight on the swingarm (no linkage parts: link pushes its lower eye), the dash its own
+       (the live display lies on its glass). Every point measured on the model (blender/renders/rr_export.json) */
+    rr: { wb: 1.44, Rr: 0.3174, Rf: 0.2978, rake: 24, head: [0.4522, 0.8249], PIV: [-0.1318, 0.3993], S0: [-0.1813, 0.6501], S1: [-0.2097, 0.3707], SPR: [-0.0338, 0.4141], chain: [0.0445, 0.1034, -0.0982, 114], forkMax: 0.12, link: 0.4,
+      hose: [[0.5899, 0.6835, 0.0533], [0.6489, 0.5553, 0.1087], [0.6619, 0.4809, 0.1422], [0.6186, 0.41, 0.1321], [0.5493, 0.3332, 0.1057]], hoseSides: [-1, 1], tyre: { ar: 0.0517, br: 0.0949, af: 0.0419, bf: 0.0664 }, clear: true,
+      ex: [[-0.8219, 0.6376, 0.2006], [-0.8449, 0.535, 0.0003], 0.0239], heat: { f: [0.1193, 0.1543, 0.0755], r: [0.0839, 0.1109, 0.098], glow: [[[-0.805, 0.6269, 0.2006], [-0.8449, 0.535, 0.0003], 0.0215]] },
+      bar: [0.419, 0.8762, 0.2548], grip: [0.419, 0.8762, 0.2548, -0.4475, -0.3849, 0.8072], lever: [0.0709, -0.0259], leverPiv: [0.5153, 0.8792, 0.1947, -0.3109, -0.7834, -0.5382], dash: [0.6404, 0.9226, 51.2, 0.781], povMove: [0.2, 0.13, 0.2], steerMax: 0.4, gripFollow: true,
+      fit: { hip: [-0.27, 0.8603], sh: [0.16, 1.15, 0.25, 1.06], foot: [-0.3292, 0.4464, 0.205], pov: [-0.06, 1.36, 0.36], chest: [-0.03, 0.47, 0.36], chestLegs: false } },
     /* the two sport bikes (tools/blender_sport.py): faired, clip-ons, a clear screen, a dash of their own (dash: centre of its glass and how far it leans back from upright, in degrees),
        two megaphones on the V4 (ex: under the tail, ex2: low on the right). clear: the screen is clear glass. heat: where the brake discs' friction rings are
        (f / r: inner radius, outer radius, z) and where the glow sits in each pipe ([place, direction, radius]). side: number on the tail's flanks [x, y, z, size, tilt] */

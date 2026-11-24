@@ -1,7 +1,10 @@
 """APEX superbike 'RR' (working title): a four-cylinder superbike on a bought-in base model (an Artlantis object, assets/BMW S 1000RR SBK.atlo),
 restyled into a bike of our own - own side panels and nose, own livery, no makes' badges. Built in stages like the other bikes:
 
-  STAGES   'base' (read the .atlo, set it in game space at its real size) -> 'body' (the restyled bodywork and livery)
+  STAGES   'base' (read the .atlo, set it in game space at its real size) -> 'body' (the restyled bodywork and livery) -> 'rig' (measure what the
+           game's rig needs: blender/renders/rr_export.json, copied into js/models.js SPRUNG.rr)
+  EXPORT   True: bake AO into vertex colours and export the game's assemblies to blender/bike_rr_<assembly>.glb (needs 'base' and 'body'); then
+           python3 tools/pack_bikes.py rr
   SHOTS    preview views to render into blender/renders/<PREFIX>_<view>.png
   ROOT     the checkout to read from and write into (default: the main checkout); SRC: the .atlo (default ROOT + assets/...)
 
@@ -13,7 +16,7 @@ from mathutils import Vector, Matrix
 
 ROOT = globals().get('ROOT', '/Users/benedikt/Desktop/Apex/'); OUT = ROOT + 'blender/'
 SRC = globals().get('SRC', '/Users/benedikt/Desktop/Apex/assets/BMW S 1000RR SBK.atlo')
-STAGES = globals().get('STAGES', ['base']); SHOTS = globals().get('SHOTS', []); PREFIX = globals().get('PREFIX', 'rr')
+STAGES = globals().get('STAGES', ['base']); SHOTS = globals().get('SHOTS', []); PREFIX = globals().get('PREFIX', 'rr'); EXPORT = globals().get('EXPORT', False)
 SCENE, OBJPRE = 'RR', 'rr_'
 KIT = globals().get('KIT', ROOT + 'tools/blender_kit.py')
 exec(compile(open(KIT).read(), KIT, 'exec'), globals())          # scene, V(), mat(), the primitives (and it clears everything named rr_*)
@@ -65,29 +68,69 @@ RF, RR = (TB[0][2][1] - TB[0][2][0]) / 200.0 * SC, (TB[1][2][1] - TB[1][2][0]) /
 F, A = (WB / 2, (zF - zg) / 100.0 * SC), (-WB / 2, (zR - zg) / 100.0 * SC)
 res['base'] = dict(scale=round(SC, 4), RF=round(RF, 4), RR=round(RR, 4), F=[round(c, 4) for c in F], A=[round(c, 4) for c in A], islands=len(ISL))
 
-COL = {'Charcoal': '2a2b2d', 'Color_C01': 'b0855f', 'DimGray': '3a3c40', 'Burnt Umber1': '18181a', 'White': 'eeeeec', 'Color_A01': '9a0a14', 'Color_004': 'c8cbd0',
-       'Translucent_Glass_Gray': 'b8c4cc', 'chrome1': 'dcdee0', 'Color_008': '151516', 'silver1': 'b9bbbd', 'rims': '8a8e94', 'seat': '222224'}
+# what each of the model's materials becomes in the game (the prefix picks the game's shader: M_ matte, X_ metal, C_ polished chrome, G_ gloss,
+# S_ screen, L_ brake light) and its colour. The fork's outer tubes and the shock spring are polished gold (metal: a mirror would turn green with the grass),
+# the fork's inner tubes silver chrome (SILV)
+SLOTMAT = {'Charcoal': ('M_', '2a2b2d'), 'Color_C01': ('X_', 'e6b845'), 'DimGray': ('M_', '3a3c40'), 'Burnt Umber1': ('M_', '18181a'), 'White': ('G_', 'eeeeec'),
+           'Color_A01': ('L_', '9a0a14'), 'Color_004': ('X_', 'c8cbd0'), 'Translucent_Glass_Gray': ('S_', 'b8c4cc'), 'chrome1': ('X_', 'b4b8bd'),
+           'Color_008': ('M_', '151516'), 'silver1': ('X_', 'b9bbbd'), 'rims': ('G_', '8a8e94'), 'seat': ('M_', '222224')}
 # the livery: black gloss, brushed aluminium, neon. Slots 13.. of the base mesh; LIV picks them per face
 G_black = mat('G_rrblack', '111214'); G_neon = mat('G_rrneon', 'd7f20a'); X_brush = mat('X_rrbrushed', 'b7bbc0'); M_vent = mat('M_rrvent', '070708')
-LIVMATS = [G_black, X_brush, G_neon]; BLACK, BRUSH, NEON = 13, 14, 15
+C_silver = mat('C_rrsilver', 'e2e5e8')
+LIVMATS = [G_black, X_brush, G_neon, C_silver]; BLACK, BRUSH, NEON, SILV = 13, 14, 15, 16
 LIV = {}
+K2I = [0] * len(POLYS)
+for n_, fs_ in enumerate(ISL):
+    for k_ in fs_: K2I[k_] = n_
+
+# ---- the moving parts (the game's assemblies), by the model's pieces (islands; ids are stable, the .atlo is read the same way every time)
+ASMAP = {}
+for a_, ids_ in (('wheelF', [247, 250, 248, 249, 330, 331, 332, 333]), ('wheelR', [278, 280, 283, 328, 329, 279]),
+                 ('fork', [223, 235, 226, 236, 227, 237, 210, 213, 211, 214, 212, 215, 216, 229, 217, 230, 218, 231, 219, 232, 221, 233, 228, 239, 222, 238, 224, 225, 240, 242, 241, 243, 209]),
+                 ('swing', [251, 252, 273, 276, 257, 277, 255, 274, 256, 275, 253, 254, 281, 261, 260, 265, 268, 266, 264, 267, 271, 270, 258, 263, 272, 262, 259, 269]),
+                 ('shockU', [65, 10, 61]), ('spring', [58, 27, 28]), ('shockL', [67]), ('leverR', [319]), ('leverL', [309]),
+                 ('drop', [284, 285, 286, 282, 220, 234])):      # drop: the chain and the front brake hoses (the game lays its own)
+    for i_ in ids_: ASMAP[i_] = a_
+def ibox(n):
+    P = [G(PTS[i]) for k in ISL[n] for i in POLYS[k][1]]; return [min(p[c] for p in P) for c in range(3)] + [max(p[c] for p in P) for c in range(3)]
+for n_ in range(len(ISL)):                                       # the steered front: the outer fork tubes, both clamps, the bars and all on them
+    if n_ in ASMAP: continue
+    bb = ibox(n_)
+    if n_ in (244, 245, 303, 318) or (bb[0] > 0.36 and bb[3] < 0.61 and bb[1] > 0.74 and bb[4] < 0.98 and n_ != 246): ASMAP[n_] = 'front'
+INNER = {223, 235, 226, 236}                                     # the fork's inner tubes (and the rods beside them): silver chrome
+# the rear axle in the model sits 6 mm too high (the tyre floats): the swingarm is turned down about its pivot and the wheel goes with it
+PIVOT = tuple(sum(c) / 2 for c in zip(ibox(41)[:2], ibox(41)[3:5]))
+_ax, _ay = A[0] - PIVOT[0], A[1] - PIVOT[1]; _L = math.hypot(_ax, _ay)
+_a0 = math.atan2(_ay, _ax); _a1 = -math.pi + math.asin((PIVOT[1] - RR) / _L) if _ax < 0 else math.asin((RR - PIVOT[1]) / _L)
+DTH = _a1 - _a0; A2 = (PIVOT[0] + _L * math.cos(_a1), PIVOT[1] + _L * math.sin(_a1))
+def XF(n, p):
+    """a model point of piece n where the game wants it: the swingarm turned down, the rear wheel on its new axle"""
+    a = ASMAP.get(n)
+    if a == 'swing':
+        c, s_ = math.cos(DTH), math.sin(DTH); x, y = p[0] - PIVOT[0], p[1] - PIVOT[1]; return (PIVOT[0] + x * c - y * s_, PIVOT[1] + x * s_ + y * c, p[2])
+    if a == 'wheelR': return (p[0] + A2[0] - A[0], p[1] + A2[1] - A[1], p[2])
+    return p
+res['base']['rear'] = dict(pivot=[round(c, 4) for c in PIVOT], turn_deg=round(math.degrees(DTH), 3), axle=[round(c, 4) for c in A2])
+
 def base_mesh(name, faces, pred=None):
-    """the model's faces (indices into POLYS) as one object in game space, its materials by slot (or the livery's, LIV)"""
-    bm = bmesh.new(); vm = {}
+    """the model's faces (indices into POLYS) as one object in game space, its materials by slot (or the livery's, LIV); each face keeps its
+    piece's number (face attribute 'isl'), so the assemblies can be split off later"""
+    bm = bmesh.new(); vm = {}; isl = bm.faces.layers.int.new('isl')
     for k in faces:
-        s, idx = POLYS[k]; s = LIV.get(k, s)
+        s, idx = POLYS[k]; n = K2I[k]; s = LIV.get(k, s)
+        if n in INNER and SLOTNAMES[POLYS[k][0]] == 'Color_C01': s = SILV
         if pred and not pred(k): continue
         vs = []
         for i in idx:
-            if i not in vm: vm[i] = bm.verts.new(V(*G(PTS[i])))
+            if i not in vm: vm[i] = bm.verts.new(V(*XF(n, G(PTS[i]))))
             vs.append(vm[i])
-        try: f = bm.faces.new(vs); f.material_index = s; f.smooth = True
+        try: f = bm.faces.new(vs); f.material_index = s; f.smooth = True; f[isl] = n
         except ValueError: pass
     bm.normal_update()
     for e in bm.edges:
         if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(40): e.smooth = False
     me = bpy.data.meshes.new(OBJPRE + name); bm.to_mesh(me); bm.free()
-    for s in range(13): me.materials.append(mat('M_rr' + re.sub(r'\W', '', SLOTNAMES[s]), COL.get(SLOTNAMES[s], '888888')))
+    for s in range(13): pre, col = SLOTMAT[SLOTNAMES[s]]; me.materials.append(mat(pre + 'rr' + re.sub(r'\W', '', SLOTNAMES[s]), col))
     for m in LIVMATS: me.materials.append(m)
     o = bpy.data.objects.new(OBJPRE + name, me); scene.collection.objects.link(o); return o
 
@@ -430,6 +473,109 @@ if 'body' in STAGES:
     res['stripe'] = stripe(BASE, BLACK, NEON, (-0.10, 0.205), (0.40, 0.262), 0.009, 0.38)
 
     res['body'] = True
+
+# ------------------------------------------------------------------ what the game's rig has to know (js/models.js SPRUNG.rr), measured on the model
+if 'rig' in STAGES:
+    import numpy as np, json
+    def IP(*ids, slot=None):
+        out = {tuple(XF(n, G(PTS[i]))) for n in ids for k in ISL[n] if not slot or SLOTNAMES[POLYS[k][0]] == slot for i in POLYS[k][1]}
+        return np.array(sorted(out))
+    def pca(Pp):
+        c = Pp.mean(0); u_, sv, vt = np.linalg.svd(Pp - c); return c, vt
+    r4 = lambda v: [round(float(x), 4) for x in v]
+    # steering: the stem's axis (its centre a point on it, the way it leans the rake); the fork tubes run parallel
+    c, vt = pca(IP(82)); d = vt[0] if vt[0][1] > 0 else -vt[0]; rake = math.degrees(math.atan2(-d[0], d[1]))
+    # the shock: the top of its body is the top eye, the foot of its shaft the bottom one
+    S0 = IP(65); S0 = S0[np.argmax(S0[:, 1])]; S1 = IP(67); S1 = S1[np.argmin(S1[:, 1])]
+    # the chain: round the gearbox sprocket (where the chain's front end is) and the wheel's (on the new axle)
+    Ch = IP(284, 285, 286); fe = Ch[Ch[:, 0] > Ch[:, 0].max() - 0.05]; r1 = (fe[:, 1].max() - fe[:, 1].min()) / 2 - 0.004
+    SPR = (Ch[:, 0].max() - 0.004 - r1, (fe[:, 1].max() + fe[:, 1].min()) / 2); sk = IP(329); r2 = (sk[:, 1].max() - sk[:, 1].min()) / 2 - 0.006; cz = float(Ch[:, 2].mean())
+    Lc = math.hypot(SPR[0] - A2[0], SPR[1] - A2[1]); clen = 2 * Lc + math.pi * (r1 + r2) + (r2 - r1) ** 2 / Lc
+    # the right grip (its middle and the way its tube points, outwards) and the brake lever (pivot at its inner end, turning about its plane's normal)
+    gp = IP(327); gc, gv = pca(gp); ga = gv[0] if gv[0][2] > 0 else -gv[0]
+    lp = IP(319); lc, lv = pca(lp); la = lv[0] if lv[0][2] < 0 else -lv[0]        # along the lever, inwards
+    tl = (lp - lc) @ la; piv = lp[tl > tl.max() - 0.008].mean(0); pax = lv[2]
+    ex = np.array([1.0, 0, 0]) - ga * ga[0]; ex /= np.linalg.norm(ex); ey = np.cross(ga, ex)
+    tg = (lp - gc) @ ga; near_ = lp[np.argsort(np.abs(tg - 0.005))[:24]]; lvp = near_.mean(0) - gc      # the lever where index and middle finger lie on it
+    # the dash: the middle of its glass and how far it leans back from upright
+    ds = IP(83, slot='Burnt Umber1'); dc, dv = pca(ds); dn = dv[2] if dv[2][1] > 0 else -dv[2]; lean = math.degrees(math.atan2(dn[1], abs(dn[0])))
+    # the silencer's mouth and which way it points
+    E = IP(207); ec, ev = pca(E); ed = ev[0] if ev[0][0] < 0 else -ev[0]; te = (E - ec) @ ed; mouth = E[te > te.max() - 0.02]; mo = mouth.mean(0)
+    rel = mouth - ec; er = float(np.max(np.linalg.norm(rel - np.outer(rel @ ed, ed), axis=1))) * 0.8; mo = ec + ed * te.max()
+    # the front brake hose (right side, its top just under the fairing, its foot on the caliper)
+    H = IP(234); H = H[np.argsort(-H[:, 1])]; hose = [r4(H[int(i)]) for i in (0, len(H) // 6, len(H) // 3, 2 * len(H) // 3, len(H) - 1)]
+    rimF, rimR = IP(250), IP(280); rF_ = (rimF[:, 1].max() - rimF[:, 1].min()) / 2; rR_ = (rimR[:, 1].max() - rimR[:, 1].min()) / 2
+    tF, tR = IP(247), IP(278); dF, dR = IP(332), IP(328)
+    peg = IP(66).mean(0); seat = IP(204, slot='seat'); stop = seat[np.abs(seat[:, 0] + 0.27) < 0.03][:, 1].max()
+    SP = dict(wb=WB, Rr=round(RR, 4), Rf=round(RF, 4), rake=round(rake, 2), head=r4(c[:2]), PIV=r4(PIVOT), S0=r4(S0[:2]), S1=r4(S1[:2]), SPR=r4(SPR),
+              chain=[round(r1, 4), round(r2, 4), round(cz, 4), int(round(clen / 0.01634 / 2)) * 2], hose=hose, hoseSides=[-1, 1],
+              forkMax=0.12, link=0.4, tyre=dict(ar=round((RR - rR_) / 2, 4), br=round(float(tR[:, 2].max()), 4), af=round((RF - rF_) / 2, 4), bf=round(float(tF[:, 2].max()), 4)), clear=True,
+              ex=[r4(mo), r4(ed), round(er, 4)],
+              heat=dict(f=[round((dF[:, 1].max() - dF[:, 1].min()) / 2 - 0.035, 4), round((dF[:, 1].max() - dF[:, 1].min()) / 2, 4), round(float(dF[:, 2].mean()), 4)],
+                        r=[round((dR[:, 1].max() - dR[:, 1].min()) / 2 - 0.027, 4), round((dR[:, 1].max() - dR[:, 1].min()) / 2, 4), round(float(dR[:, 2].mean()), 4)],
+                        glow=[[r4(mo - ed * 0.02), r4(ed), round(er * 0.9, 4)]]),
+              bar=r4(gc), grip=r4(list(gc) + list(ga)), lever=[round(float(lvp @ ex), 4), round(float(lvp @ ey), 4)], leverPiv=r4(list(piv) + list(pax)),
+              dash=[round(float(dc[0]), 4), round(float(dc[1]), 4), round(lean, 1), round(float(ds[:, 2].max() - ds[:, 2].min()) / 0.17, 3)],
+              povMove=[0.2, 0.13, 0.2], steerMax=0.4, gripFollow=True,
+              fit=dict(hip=r4((-0.27, stop + 0.045)), sh=[0.16, 1.15, 0.25, 1.06], foot=r4((peg[0], peg[1] + 0.07)) + [0.205], pov=[-0.06, 1.36, 0.36], chest=[-0.03, 0.47, 0.36], chestLegs=False))
+    res['sprung'] = SP
+    open(OUT + 'renders/rr_export.json', 'w').write(json.dumps(SP, indent=1))
+
+# ------------------------------------------------------------------ bake AO into vertex colours and export the game's assemblies (blender/bike_rr_<assembly>.glb)
+if EXPORT:
+    import json
+    open(OUT + 'renders/rr_export_started.json', 'w').write(json.dumps({'stages': STAGES}))      # (the export outlasts the MCP call: the glbs are newer than this file when done)
+    # split the base by its pieces into the assemblies (what is in no assembly is the body; the chain and front hoses are dropped)
+    parts = {}
+    lay = BASE.data.attributes['isl']
+    isl_of = [0] * len(BASE.data.polygons); lay.data.foreach_get('value', isl_of)
+    for asm in ('body', 'front', 'fork', 'wheelF', 'wheelR', 'swing', 'shockU', 'shockL', 'spring', 'leverR', 'leverL'):
+        bm = bmesh.new(); bm.from_mesh(BASE.data); bm.faces.ensure_lookup_table()
+        dead = [f for f in bm.faces if ASMAP.get(isl_of[f.index], 'body') != asm]
+        bmesh.ops.delete(bm, geom=dead, context='FACES')
+        if not bm.faces: bm.free(); continue
+        me = bpy.data.meshes.new(OBJPRE + 'x_' + asm); bm.to_mesh(me); bm.free()
+        for m in BASE.data.materials: me.materials.append(m)
+        o = bpy.data.objects.new(OBJPRE + 'x_' + asm, me); scene.collection.objects.link(o); parts[asm] = [o]
+    BASE.hide_render = True; BASE.hide_set(True)
+    for o in ASM['body']: parts['body'].append(o)                 # the panels, nose cap, vents, number field
+    allobj = [o for L_ in parts.values() for o in L_]
+    for o in allobj:
+        me = o.data
+        for a_ in list(me.color_attributes): me.color_attributes.remove(a_)
+        ca = me.color_attributes.new('Col', 'BYTE_COLOR', 'CORNER'); me.color_attributes.active_color = ca
+    gme = bpy.data.meshes.new('rr_ground'); gme.from_pydata([(-3, -3, 0), (3, -3, 0), (3, 3, 0), (-3, 3, 0)], [], [(0, 1, 2, 3)])
+    gnd = bpy.data.objects.new('rr_ground', gme); scene.collection.objects.link(gnd)
+    scene.render.engine = 'CYCLES'
+    try: scene.cycles.device = 'GPU'
+    except Exception: pass
+    scene.cycles.samples = 48
+    if not scene.world: scene.world = bpy.data.worlds.new('rrW')
+    scene.world.light_settings.distance = 0.2
+    try: bpy.context.window.scene = scene
+    except Exception: pass
+    vl = bpy.context.view_layer
+    for o in scene.objects: o.select_set(False)
+    for o in allobj: o.select_set(True)
+    vl.objects.active = allobj[0]
+    bpy.ops.object.bake(type='AO', target='VERTEX_COLORS', use_clear=True)
+    for o in allobj:      # the base colour of each face's material, shaded by the AO (lettering lies flat on its panel: no shade of its own; light and screen: white)
+        me = o.data; ca = me.color_attributes['Col']; flat = o.name.startswith(OBJPRE + 'num')
+        for poly in me.polygons:
+            m = me.materials[poly.material_index]; base = (1, 1, 1) if m.name[:2] in ('L_', 'P_') else m['apex_col']
+            for li in poly.loop_indices:
+                pc = ca.data[li]; a_ = 1.0 if flat else 0.35 + 0.65 * pc.color[0]; pc.color = (base[0] * a_, base[1] * a_, base[2] * a_, 1)
+    bpy.data.objects.remove(gnd)
+    for asm, L_ in parts.items():
+        shift = -V(F[0], F[1], 0) if asm == 'wheelF' else -V(A2[0], A2[1], 0) if asm == 'wheelR' else Vector((0, 0, 0))
+        for o in L_: o.location = shift
+        for o in scene.objects: o.select_set(False)
+        for o in L_: o.select_set(True)
+        vl.objects.active = L_[0]
+        bpy.ops.export_scene.gltf(filepath=OUT + 'bike_rr_' + asm + '.glb', export_format='GLB', use_selection=True, use_active_scene=True, export_apply=True,
+                                  export_vertex_color='ACTIVE', export_yup=True, export_normals=True, export_texcoords=False, export_materials='EXPORT')
+        for o in L_: o.location = (0, 0, 0)
+    res['exported'] = sorted(parts)
 
 # ------------------------------------------------------------------ preview renders (workbench, quick)
 if SHOTS:

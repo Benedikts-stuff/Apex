@@ -1369,7 +1369,7 @@
   }
 
   // medal times per bike, set from what a quick, clean AI run manages on the pass
-  const PAR = { corsa: 72.5, strada: 74.0, duetto: 78.5, supermoto: 76.0, rally: 82.0 };
+  const PAR = { corsa: 72.5, strada: 74.0, saetta: 74.3, duetto: 78.5, supermoto: 76.0, rally: 82.0 };
   function medalTimes(bike) { const p = PAR[bike] || 75; return [['g', T.gold, p + 1.5], ['s', T.silver, p + 6], ['b', T.bronze, p + 14]]; }
 
   function showResults() {
