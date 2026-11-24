@@ -1,0 +1,350 @@
+"""What stands beside a real road: barrier type, rideable verge band and a strip of ground heights, per sample and side.
+
+The game reads these baked values instead of deriving barriers from the terrain at load (see the design spec, section on
+barriers). Everything is decided here, from the ground heights, the land cover and OSM.
+
+Side 0 is the left, side 1 the right of the travel direction. With x east and z south the right-hand normal of the tangent
+(tx, tz) is (-tz, tx), the same as the game's (nx, nz) for side +1. `off` is the lateral distance from the centre line to
+the barrier (or the end of the verge band), `verge` the rideable width in front of it (off - half width).
+
+Types: 0 rail, 1 bales, 2 wall, 3 rock, 4 bank, 5 house, 6 none (verge band only).
+
+The rule, first match wins (at the sample's edge, half width hw):
+  parking   an OSM parking lot touches the edge: type 6, the verge runs to the lot's far outline, with the lot's surface
+  house     a building within 3 m of the edge: type 5, at the facade
+  OSM       a guard_rail within 3 m: rail; a wall or retaining wall: wall (at the mapped line)
+  drop      the ground falls more than 1.5 m within 4 m of the edge: rail
+  rise      the ground rises more than 2 m within 3 m: rock where the cover is rock or scree, else bank
+  none      type 6 with a verge: the distance until the ground slope exceeds 0.6 m/m, or another leg of the road comes
+            within 2 m, or 15 m, at least 1.5 m
+  bales     on the outside of corners tighter than 25 m radius, over type 6 and bank (race dressing, no real rail is replaced)
+Whatever the type, a barrier never lies past the midpoint between this leg and another leg of the road (hairpin insides).
+Types are voted over a short window so a single odd sample does not make a run of its own.
+"""
+import numpy as np
+from shapely import STRtree
+from shapely.geometry import LineString, Point, Polygon
+
+import geo
+
+RAIL, BALES, WALL, ROCK, BANK, HOUSE, NONE = range(7)
+SURF_ROAD, SURF_GRASS, SURF_GRAVEL = 0, 2, 3
+ROCK_COVER = (9, 10)  # rock, scree
+WATER_COVER = 11
+
+STEP = 0.5            # lateral sampling of the ground beside the road
+VERGE_MAX = 15.0
+VERGE_MIN = 1.5
+SLOPE_MAX = 0.6       # m/m: steeper ground ends the verge
+OTHER_LEG_GAP = 2.0   # m between the road edge and another leg of the road
+OWN_SPAN = 25.0       # road within this many metres along the line counts as the same leg
+DROP, DROP_REACH = 1.5, 4.0
+RISE, RISE_REACH = 2.0, 3.0
+HOUSE_REACH = 3.0
+RAIL_REACH = 3.0
+BALES_RADIUS = 25.0
+OFF_RAIL, OFF_WALL, OFF_BALES, OFF_BANK = 1.0, 1.25, 1.2, 1.0  # barrier offsets from the road edge, like the game's armco/wall
+MIN_BEYOND_EDGE = 0.3
+VOTE = 7              # samples in the type vote window
+
+
+def barrier_query(bbox):
+    """Overpass query for the barriers inside bbox = (s, w, n, e): guard rails and walls."""
+    return ('[out:json][timeout:120];way["barrier"~"^(guard_rail|wall|retaining_wall)$"](%f,%f,%f,%f);out geom;' % bbox)
+
+
+def parse_barriers(osm_json, origin):
+    """-> (rails, walls) as lists of shapely LineStrings in game metres."""
+    rails, walls = [], []
+    for el in osm_json.get("elements", []):
+        if el.get("type") != "way" or len(el.get("geometry", [])) < 2:
+            continue
+        line = LineString([geo.to_local(p["lon"], p["lat"], origin) for p in el["geometry"]])
+        (rails if el["tags"].get("barrier") == "guard_rail" else walls).append(line)
+    return rails, walls
+
+
+class Raster:
+    """A regular grid of values, sampled at nodes (x0 + i*step, z0 + j*step), row index j. NaN/fill outside."""
+
+    def __init__(self, x0, z0, step, a, fill=np.nan):
+        self.x0, self.z0, self.step, self.a, self.fill = x0, z0, step, a, fill
+
+    def at(self, x, z):
+        """Bilinear value at (x, z), arrays of any shape."""
+        fx, fz = (np.asarray(x, float) - self.x0) / self.step, (np.asarray(z, float) - self.z0) / self.step
+        nz, nx = self.a.shape
+        out = (fx >= 0) & (fz >= 0) & (fx <= nx - 1) & (fz <= nz - 1)
+        i0 = np.clip(np.floor(fx).astype(int), 0, nx - 2)
+        j0 = np.clip(np.floor(fz).astype(int), 0, nz - 2)
+        u, v = np.clip(fx - i0, 0, 1), np.clip(fz - j0, 0, 1)
+        a = self.a
+        h = (a[j0, i0] * (1 - u) * (1 - v) + a[j0, i0 + 1] * u * (1 - v) + a[j0 + 1, i0] * (1 - u) * v + a[j0 + 1, i0 + 1] * u * v)
+        return np.where(out, h, self.fill)
+
+    def nearest(self, x, z):
+        i = np.rint((np.asarray(x, float) - self.x0) / self.step).astype(int)
+        j = np.rint((np.asarray(z, float) - self.z0) / self.step).astype(int)
+        nz, nx = self.a.shape
+        ok = (i >= 0) & (j >= 0) & (i < nx) & (j < nz)
+        return np.where(ok, self.a[np.clip(j, 0, nz - 1), np.clip(i, 0, nx - 1)], self.fill)
+
+
+def stitch(x0s, z0s, tiles, step, fill):
+    """Tiles [n, rows, cols] with origins (x0, z0) -> one Raster. Neighbouring height tiles share their edge nodes; cover
+    tiles overlap the same way, so overwriting is right in both cases."""
+    n, r, c = tiles.shape
+    size = (c - 1) * step
+    gx0, gz0 = min(x0s), min(z0s)
+    nx = int((max(x0s) - gx0) // size) * (c - 1) + c
+    nz = int((max(z0s) - gz0) // size) * (r - 1) + r
+    a = np.full((nz, nx), fill, tiles.dtype if tiles.dtype != np.uint8 else np.uint8)
+    for x0, z0, t in zip(x0s, z0s, tiles):
+        i, j = int((x0 - gx0) // step), int((z0 - gz0) // step)
+        a[j:j + r, i:i + c] = t
+    return Raster(gx0, gz0, step, a, fill)
+
+
+def _normals(xz):
+    t = np.gradient(xz, axis=0)
+    t /= np.hypot(t[:, 0], t[:, 1])[:, None]
+    return t, np.stack([-t[:, 1], t[:, 0]], 1)  # tangent, right normal
+
+
+def _ray(p, nrm, side, a, b):
+    sg = 1.0 if side else -1.0
+    return LineString([p + nrm * sg * a, p + nrm * sg * b])
+
+
+def _first_hit(ray, geoms, tree):
+    """Distance along ray of the nearest intersection with any of geoms, or None."""
+    if tree is None:
+        return None
+    best = None
+    for k in tree.query(ray):
+        g = geoms[k].intersection(ray)
+        if g.is_empty:
+            continue
+        # the nearest point of the overlap (a facade can lie along the ray, a rail crosses it in one point)
+        d = min(ray.project(Point(c)) for c in _coords(g))
+        best = d if best is None else min(best, d)
+    return best
+
+
+def _coords(g):
+    if hasattr(g, "geoms"):
+        return [c for s in g.geoms for c in _coords(s)]
+    return list(g.coords)
+
+
+def _vote(types, n):
+    """Most frequent type in a centred window of n samples; ties keep the sample's own type."""
+    h = n // 2
+    out = types.copy()
+    for i in range(len(types)):
+        w = types[max(0, i - h):i + h + 1]
+        c = np.bincount(w, minlength=7)
+        if c[types[i]] < c.max():
+            out[i] = int(np.argmax(c))
+    return out
+
+
+def _median(a, n):
+    h = n // 2
+    return np.array([np.median(a[max(0, i - h):i + h + 1]) for i in range(len(a))])
+
+
+def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parking=()):
+    """Per sample and side: types, off, surf (arrays [2, n]).
+
+    xz [n, 2] metres, y [n] road height (same datum as ground), ground(x, z) and cover(x, z) vectorised,
+    rails / walls: LineStrings, buildings: Polygons, parking: [(Polygon, surf)] (surf 0 asphalt, 3 gravel)."""
+    from scipy.spatial import cKDTree
+
+    xz, y = np.asarray(xz, float), np.asarray(y, float)
+    n, hw = len(xz), width / 2
+    t, nrm = _normals(xz)
+    s = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(xz, axis=0).T))])
+    # the road resampled at 1 m: nearest point of another leg, for hairpin insides
+    sd = np.arange(0, s[-1] + 1e-9, 1.0)
+    dense = np.stack([np.interp(sd, s, xz[:, 0]), np.interp(sd, s, xz[:, 1])], 1)
+    tree = cKDTree(dense)
+
+    # signed curvature (positive: turning left) over +-3 samples
+    k = np.zeros(n)
+    th = np.unwrap(np.arctan2(t[:, 1], t[:, 0]))
+    m = min(3, n - 1)
+    for i in range(n):
+        a, b = max(0, i - m), min(n - 1, i + m)
+        # a heading that grows with a right turn in x-east/z-south axes: left turn is a falling angle
+        k[i] = -(th[b] - th[a]) / max(s[b] - s[a], 1e-6)
+
+    offs = hw + STEP * np.arange(int(VERGE_MAX / STEP) + 1)          # [K] lateral offsets of the ground probes
+    K = len(offs)
+    mk = lambda geoms: (list(geoms), STRtree(list(geoms)) if len(geoms) else None)  # noqa: E731
+    rl, rt = mk(rails)
+    wl, wt = mk(walls)
+    bl, bt = mk(buildings)
+    pl, pt = mk([p for p, _ in parking])
+    psurf = [sf for _, sf in parking]
+
+    cand = np.full((2, n), NONE, np.int64)      # type per sample, before voting
+    off_of = np.zeros((7, 2, n))                # the offset each type would have at the sample
+    verge_off = np.zeros((2, n))                # end of the verge band (type 6)
+    park_off = np.full((2, n), np.nan)          # parking verge end, where a lot touches
+    park_surf = np.zeros((2, n), np.int64)
+    bound = np.zeros((2, n))                    # midpoint clip
+    surf_band = np.zeros((2, n), np.int64)
+    for side in (0, 1):
+        sg = 1.0 if side else -1.0
+        Q = xz[:, None, :] + nrm[:, None, :] * sg * offs[None, :, None]       # [n, K, 2]
+        G = ground(Q[..., 0], Q[..., 1]) - y[:, None]
+        G = np.where(np.isfinite(G), G, 0.0)
+        C = cover(Q[..., 0], Q[..., 1])
+        # the other leg: nearest dense point more than OWN_SPAN along the line from this sample
+        dist, idx = tree.query(Q.reshape(-1, 2), k=min(64, len(dense)))
+        dist, idx = dist.reshape(n, K, -1), idx.reshape(n, K, -1)
+        other = np.abs(sd[idx] - s[:, None, None]) > OWN_SPAN
+        dother = np.where(other, dist, np.inf).min(axis=2)                      # [n, K]
+        past_mid = dother < offs[None, :]                                        # beyond the midpoint between the legs
+        near_leg = dother < np.maximum(offs[None, :], hw + OTHER_LEG_GAP)
+        def first(mask, default):
+            any_ = mask.any(axis=1)
+            return np.where(any_, mask.argmax(axis=1), default)
+        km = first(past_mid, K)
+        bound[side] = np.where(km > 0, offs[np.clip(km - 1, 0, K - 1)], offs[0])
+        bound[side] = np.where(km >= K, offs[-1] + 100, bound[side])
+        # on the inside of a bend nothing lies past the centre of the curve (the legs of a hairpin meet there)
+        inside = (k > 0) == (side == 0)
+        centre = np.where(inside & (np.abs(k) > 1e-3), 1.0 / np.maximum(np.abs(k), 1e-9), np.inf)
+        bound[side] = np.minimum(bound[side], centre)
+        # verge band: stops at steep ground, water, the other leg
+        steep = np.zeros_like(G, bool)
+        steep[:, 1:] = np.abs(np.diff(G, axis=1)) / STEP > SLOPE_MAX
+        stop = steep | near_leg | (C == WATER_COVER)
+        ks = first(stop[:, 1:], K - 1) + 1       # first probe that is already past the band (index into offs)
+        verge_off[side] = offs[np.clip(ks - 1, 0, K - 1)]
+        verge_off[side] = np.maximum(verge_off[side], hw + VERGE_MIN)
+        # surface of the band: rock and scree make gravel, else grass
+        for i in range(n):
+            band = C[i, :max(2, int(round((verge_off[side][i] - hw) / STEP)) + 1)]
+            surf_band[side, i] = SURF_GRAVEL if np.isin(band, ROCK_COVER).mean() > 0.5 else SURF_GRASS
+
+        reach_drop = offs <= hw + DROP_REACH + 1e-9
+        reach_rise = offs <= hw + RISE_REACH + 1e-9
+        for i in range(n):
+            p = xz[i]
+            # parking lots touching the edge
+            ray = _ray(p, nrm[i], side, hw, hw + 40.0)
+            hits = []
+            if pt is not None:
+                for kk in pt.query(ray):
+                    g = pl[kk].intersection(ray)
+                    if g.is_empty:
+                        continue
+                    seg = sorted(ray.project(Point(c)) for c in _coords(g))
+                    if seg[0] <= 1.0:
+                        hits.append((seg[-1], psurf[kk]))
+            if hits:
+                far, sf = max(hits)
+                park_off[side, i], park_surf[side, i] = hw + far, sf
+                cand[side, i] = NONE
+                continue
+            ray = _ray(p, nrm[i], side, hw, hw + max(HOUSE_REACH, RAIL_REACH))
+            hb = _first_hit(_ray(p, nrm[i], side, hw, hw + HOUSE_REACH), bl, bt)
+            if hb is not None:
+                cand[side, i] = HOUSE
+                off_of[HOUSE, side, i] = hw + max(hb, MIN_BEYOND_EDGE)
+                continue
+            hr = _first_hit(ray, rl, rt)
+            hwl = _first_hit(ray, wl, wt)
+            if hr is not None or hwl is not None:
+                if hwl is not None and (hr is None or hwl < hr):
+                    cand[side, i] = WALL
+                    off_of[WALL, side, i] = hw + max(hwl, MIN_BEYOND_EDGE)
+                else:
+                    cand[side, i] = RAIL
+                    off_of[RAIL, side, i] = hw + max(hr, MIN_BEYOND_EDGE)
+                continue
+            if G[i, reach_drop].min() < -DROP:
+                cand[side, i] = RAIL
+                continue
+            if G[i, reach_rise].max() > RISE:
+                cand[side, i] = ROCK if np.isin(C[i, reach_rise], ROCK_COVER).any() else BANK
+                continue
+            cand[side, i] = NONE
+
+    # bales on the outside of tight corners; a left turn (k > 0) has its outside on the right (side 1)
+    tight = np.abs(k) > 1.0 / BALES_RADIUS
+    for side in (0, 1):
+        outside = tight & ((k > 0) == (side == 1))
+        cand[side] = np.where(outside & np.isin(cand[side], (NONE, BANK)), BALES, cand[side])
+
+    types = np.stack([_vote(cand[0], VOTE), _vote(cand[1], VOTE)])
+    off = np.zeros((2, n))
+    surf = np.full((2, n), SURF_GRASS, np.int64)
+    for side in (0, 1):
+        v = _median(verge_off[side], 5)
+        for i in range(n):
+            ty = types[side, i]
+            surf[side, i] = surf_band[side, i]
+            if ty == NONE:
+                if np.isfinite(park_off[side, i]):
+                    off[side, i], surf[side, i] = park_off[side, i], park_surf[side, i]
+                else:
+                    off[side, i] = max(v[i], hw + VERGE_MIN)
+            else:
+                default = {RAIL: OFF_RAIL, WALL: OFF_WALL, BALES: OFF_BALES, ROCK: OFF_BANK, BANK: OFF_BANK, HOUSE: 1.5}[ty]
+                o = off_of[ty, side, i]
+                off[side, i] = o if o > 0 else hw + default
+        # nothing lies past the midpoint between this leg and another one (checked after the smoothing)
+        off[side] = np.minimum(off[side], np.maximum(bound[side], hw + MIN_BEYOND_EDGE))
+    return {"type": types, "off": off, "surf": surf, "s": s, "hw": hw}
+
+
+def runs(res, ds=2.0, length=None):
+    """Merge samples into runs [s0, s1, side, type, off, verge, surf], equal (side, type, off, verge, surf) to 0.1 m.
+    A sample covers half a step either way; the first run starts at 0, the last ends at the road's end."""
+    s, hw = res["s"], res["hw"]
+    end = length if length is not None else float(s[-1])
+    out = []
+    for side in (0, 1):
+        cur = None
+        for i in range(len(s)):
+            off = round(float(res["off"][side, i]), 1)
+            key = (side, int(res["type"][side, i]), off, round(float(res["off"][side, i]) - hw, 1), int(res["surf"][side, i]))
+            s0 = 0.0 if i == 0 else (i - 0.5) * ds     # the profile's own grid (every ds), not the chord sums
+            s1 = end if i == len(s) - 1 else (i + 0.5) * ds
+            if cur is not None and cur[2:] == list(key):
+                cur[1] = s1
+            else:
+                cur = [round(s0, 2), round(s1, 2), *key]
+                out.append(cur)
+    out.sort(key=lambda r: (r[0], r[2]))
+    return out
+
+
+def strip(xz, y, width, ground, half=16, step=1):
+    """Ground height minus road height [cm, int16], rows by sample, columns lateral -half..+half in `step` m (left negative).
+    The error between the DEM under the centre line and the road height (a bridge, a filled gully) is faded out across the
+    road width, so the value at lateral 0 is exactly 0 and beside the road the real ground shows."""
+    xz, y = np.asarray(xz, float), np.asarray(y, float)
+    _, nrm = _normals(xz)
+    d = np.arange(-half, half + 1, step, dtype=float)
+    Q = xz[:, None, :] + nrm[:, None, :] * d[None, :, None]
+    g = ground(Q[..., 0], Q[..., 1]) - y[:, None]
+    g = np.where(np.isfinite(g), g, 0.0)
+    c = int(np.argmin(np.abs(d)))
+    taper = np.clip(1 - np.abs(d) / (width / 2), 0, 1)
+    g = g - g[:, c:c + 1] * taper[None, :]
+    return np.clip(np.rint(g * 100), -32768, 32767).astype(np.int16)
+
+
+def photo(cfg_photo, res, ds=2.0):
+    """Photo spot for the game: tripod 15 m after the corner mark, shutter 10 m before it (tuned by eye later), `back` metres
+    behind the barrier: 1.4 behind a rail or anything solid, 2.5 past the verge band where nothing stands."""
+    s0, side = cfg_photo["s"], cfg_photo["side"]
+    stand = s0 + 15
+    i = int(np.clip(round(stand / ds), 0, len(res["s"]) - 1))
+    ty = int(res["type"][0 if side < 0 else 1, i])
+    return {"fire": s0 - 10, "stand": stand, "side": side, "back": 2.5 if ty == NONE else 1.4, "name": cfg_photo["name"]}

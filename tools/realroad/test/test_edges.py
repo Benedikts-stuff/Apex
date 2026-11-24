@@ -1,0 +1,122 @@
+import math
+import os
+import sys
+import unittest
+
+import numpy as np
+from shapely.geometry import LineString, Polygon, box
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+import edges  # noqa: E402
+
+W = 6.5
+HW = W / 2
+
+
+def straight(n=60):
+    """A road running east (t = +x); its right side is +z."""
+    return np.array([[2.0 * i, 0.0] for i in range(n)])
+
+
+def flat(x, z):
+    return np.zeros_like(np.asarray(x, float))
+
+
+def meadow(x, z):
+    return np.full(np.shape(x), 4, np.uint8)
+
+
+class EdgeTest(unittest.TestCase):
+    def run_edges(self, xz, ground=flat, cover=meadow, **kw):
+        return edges.compute(xz, np.zeros(len(xz)), W, ground, cover, **kw)
+
+    def test_drop_gets_rail(self):
+        # the ground falls 3 m within 3 m on the right (+z), stays level on the left
+        ground = lambda x, z: -3.0 * np.clip((np.asarray(z) - HW) / 3.0, 0, 1)  # noqa: E731
+        r = self.run_edges(straight(), ground)
+        mid = slice(10, 50)
+        self.assertTrue((r["type"][1, mid] == edges.RAIL).all())
+        self.assertTrue((r["type"][0, mid] == edges.NONE).all())
+
+    def test_meadow_verge(self):
+        r = self.run_edges(straight())
+        mid = slice(10, 50)
+        for side in (0, 1):
+            self.assertTrue((r["type"][side, mid] == edges.NONE).all())
+            np.testing.assert_allclose(r["off"][side, mid], HW + 15.0)
+            self.assertTrue((r["surf"][side, mid] == 2).all())
+        runs = edges.runs(r)
+        none = [x for x in runs if x[3] == edges.NONE]
+        self.assertEqual(none[0][5], 15.0)                 # verge 15 m, written to 0.1
+        self.assertAlmostEqual(none[0][4], HW + 15.0, delta=0.06)
+
+    def test_hairpin_inside_clipped(self):
+        # 180 degree hairpin of radius 12 with a 60 m leg on each side: the legs are 24 m apart
+        R = 12.0
+        pts = [[-60 + 2.0 * i, 0.0] for i in range(30)]
+        a = np.linspace(-math.pi / 2, math.pi / 2, int(math.pi * R / 2))
+        pts += [[R * math.cos(t), R + R * math.sin(t)] for t in a]
+        pts += [[-2.0 * i, 2 * R] for i in range(1, 31)]
+        xz = np.array(pts)
+        r = self.run_edges(xz)
+        # travelling east then turning north and back west on z = 24: with z south that is a left turn on the screen's map,
+        # whichever side the bend is on, take the side where the centre of the circle lies
+        n_right = np.array([0.0, 1.0])
+        inside = 1 if np.dot(n_right, [0, R]) > 0 else 0
+        mid = HW + (2 * R - W) / 2          # midpoint between the two legs' edges, from the centre line
+        self.assertLessEqual(r["off"][inside].max(), mid + 1e-6)
+        self.assertGreater(r["off"][inside].max(), HW + 3)   # and it does use the room
+        self.assertGreater(r["off"][1 - inside].max(), HW + 14)  # outside keeps the full band
+
+    def test_parking_bay_surface(self):
+        # an asphalt lot from the right edge out to 12 m, along the road
+        lot = box(-10, HW - 0.5, 150, 12.0)
+        r = self.run_edges(straight(), parking=[(lot, 0)])
+        mid = slice(10, 50)
+        self.assertTrue((r["type"][1, mid] == edges.NONE).all())
+        self.assertTrue((r["surf"][1, mid] == 0).all())
+        np.testing.assert_allclose(r["off"][1, mid], 12.0)
+        self.assertTrue((r["surf"][0, mid] == 2).all())      # the left side is still meadow
+
+    def test_strip_relative(self):
+        # a sloping, bumpy ground and a road that sits 0.4 m off it (a filled dip): the centre of the strip stays 0
+        ground = lambda x, z: 0.05 * np.asarray(x) + 0.3 * np.asarray(z) + 0.4  # noqa: E731
+        xz = straight()
+        y = 0.05 * xz[:, 0]
+        st = edges.strip(xz, y, W, ground)
+        self.assertEqual(st.shape, (len(xz), 33))
+        self.assertTrue((np.abs(st[:, 16]) <= 2).all())
+        # well beside the road the real ground shows: 0.3 m per metre to the right, 0.4 m up
+        self.assertAlmostEqual(st[5, 16 + 10] / 100.0, 0.3 * 10 + 0.4, delta=0.02)
+
+    def test_osm_rail_and_house(self):
+        rail = LineString([(-10, HW + 1.2), (150, HW + 1.2)])
+        house = box(-10, -HW - 2.5, 150, -HW - 9)
+        r = self.run_edges(straight(), rails=[rail], buildings=[house])
+        mid = slice(10, 50)
+        self.assertTrue((r["type"][1, mid] == edges.RAIL).all())
+        np.testing.assert_allclose(r["off"][1, mid], HW + 1.2, atol=1e-6)
+        self.assertTrue((r["type"][0, mid] == edges.HOUSE).all())
+
+    def test_bales_on_tight_outside(self):
+        # a semicircle of radius 15 on flat meadow: bales on the outside only
+        a = np.linspace(-math.pi / 2, math.pi / 2, 24)
+        xz = np.array([[15 * math.cos(t), 15 * math.sin(t)] for t in a])
+        r = self.run_edges(xz)
+        counts = [(r["type"][s] == edges.BALES).sum() for s in (0, 1)]
+        self.assertTrue(min(counts) == 0 and max(counts) > 10, counts)
+
+    def test_runs_merge_and_cover_the_road(self):
+        r = self.run_edges(straight())
+        runs = edges.runs(r)
+        for side in (0, 1):
+            rs = [x for x in runs if x[2] == side]
+            self.assertEqual(rs[0][0], 0)
+            self.assertAlmostEqual(rs[-1][1], r["s"][-1])
+            for a, b in zip(rs, rs[1:]):
+                self.assertAlmostEqual(a[1], b[0])
+
+
+if __name__ == "__main__":
+    unittest.main()
