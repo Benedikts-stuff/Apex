@@ -2,13 +2,12 @@
    every cylinder fires its own exhaust pulse (with slight cycle-to-cycle variation), the pulses ring
    through a pipe resonator, intake roar rides on the throttle, overrun misfires and pops, and the
    rev limiter / quick-shifter really cut ignition. Tyres, kerbs, wind, gravel and crashes are layered on top.
-   Four engine voices: Voice (the original, crank-angle pulses), Thumper (single cylinder), Multi (two to four
-   cylinders on the Thumper model) and Sampled (real recordings, played to the revs: the Saetta). core.js picks one per bike. */
+   Three engine voices: Voice (the original, crank-angle pulses), Thumper (single cylinder) and Multi (two to four
+   cylinders on the Thumper model). core.js picks one per bike. */
 (function (root) {
   'use strict';
   const AX = root.AX;
   const { clamp, damp } = AX;
-  const VER = (() => { const s = root.document && root.document.currentScript; const m = s && /[?&]v=([^&]+)/.exec(s.src); return m ? m[1] : ''; })();
 
   /* This function is stringified into the worklet, so it must stay self-contained. */
   function makeEngineSynthClass() {
@@ -386,192 +385,13 @@
       }
     }
 
-    /* Sampled: the engine played from real recordings (assets/snd_<name>.js, decoded by Sound.loadSample into one long buffer of
-       rides, with the revs and the load of every 10 ms frame). A playhead runs through one ride, a little faster or slower so that
-       its revs are the target's (varispeed: pitch and timing move together, like the real engine). When the ride's revs drift away
-       from the target, it seeks a few cycles forward or back in the same ride (same place, same microphone; a short crossfade lined
-       up on the waveform). Only when that fails, or the load changes, it moves to another ride whose rev curve runs parallel to the
-       coming half second (40 ms crossfade: the lows faded plainly, they line up; the highs never line up and fade at equal power, so
-       they do not thin out midway). A rev-driven tone (four filters, tune.body) keeps the top end full. Ignition cut, traction
-       control and afterfire are laid over it. */
-    class Sampled {
-      constructor(sr) {
-        this.sr = sr; this.kind = 'sample'; this.rpm = 1400; this.rpmT = 1400; this.thr = 0; this.thrT = 0; this.vol = 0; this.volT = 0; this.pan = 0; this.panT = 0;
-        this.cut = 0; this.pop = 0; this.tc = 0; this.C = null; this.p = -1; this.k = 1; this.k0 = 1; this.bi = 0; this.blk = 0; this.lastJ = -1e9; this.wrongN = 0;
-        this.lrPrev = Math.log(1400); this.rate = 0; this.rpmTp = 1400; this.xb = new Float32Array(Math.ceil(sr * 0.05) + 8); this.xi = 0; this.xl = 0;
-        this.ca = new Float32Array(this.xb.length); this.cb = new Float32Array(this.xb.length); this.cl = new Float32Array(this.xb.length); this.nl = new Float32Array(this.xb.length);
-        this.seed = 987654 + Math.floor(Math.random() * 1e6); this.duck = 1; this.duckT = 1; this.fireT = 0; this.tcHold = 0;
-        this.popE = 0; this.popT = -1; this.popA = 0; this.crk = 0; this.p1 = 0; this.p2 = 0; this.pe1 = 0; this.pe2 = 0; this.tmp = new Float32Array(this.xb.length); this.sinceOff = 9; this.unburnt = 0;
-        this.f = [0, 1, 2, 3].map(() => ({ b0: 1, b1: 0, b2: 0, a1: 0, a2: 0, x1: 0, x2: 0, y1: 0, y2: 0 }));
-      }
-      config(c) {
-        const t = c.tune || {}; this.redline = c.redline || 12000; this.idle = c.idle || 1400; this.gain = t.gain == null ? 1 : t.gain;
-        this.body = t.body || null; this.bodyR = t.bodyR || [7500, 1000];
-        // tune.level: loudness over the revs, on and off the throttle ([rpm...], [on...], [off...]): the recordings were evened to one level, the game's mix wants the engine louder up top and quiet on the overrun
-        this.lv = t.level || null; if (this.lvl == null) this.lvl = 0.5;
-        this.pops = t.pops == null ? 0.3 : t.pops; this.popGain = t.popGain == null ? 1 : t.popGain; this.kPop = Math.exp(-1 / ((t.popMs == null ? 12 : t.popMs) * 0.001 * this.sr));
-        this.kCrk = Math.exp(-1 / (0.0022 * this.sr)); this.bang = t.bang == null ? 0.4 : t.bang;
-        const w = 6.2832 * (t.popHz == null ? 420 : t.popHz) / this.sr, q = 1.4, al = Math.sin(w) / (2 * q), a0 = 1 + al;
-        this.pb0 = al / a0; this.pa1 = -2 * Math.cos(w) / a0; this.pa2 = (1 - al) / a0;
-      }
-      rnd() { this.seed = (this.seed * 1664525 + 1013904223) >>> 0; return this.seed / 4294967296; }
-      rsAt(p) { const C = this.C, u = p / C.spf - 0.5, i = u < 0 ? 0 : u | 0, j = i + 1 < C.nF ? i + 1 : i, f = u - i; return C.rpm[i] + (C.rpm[j] - C.rpm[i]) * (f < 0 ? 0 : f > 1 ? 1 : f); }
-      chunk(p, k, n, out, step) {        // n samples of the buffer from p at speed k (every step-th one)
-        const x = this.C.x, last = x.length - 2;
-        for (let i = 0, m = 0; i < n; i += step, m++) { let q = p + k * i; if (q < 0) q = 0; else if (q > last) q = last; const a = q | 0, f = q - a; out[m] = x[a] + (x[a + 1] - x[a]) * f; }
-        return Math.ceil(n / step);
-      }
-      align(cur, m, p, k, P, n, step) {  // slide p over one cycle (P samples) and keep the place whose waveform matches cur best
-        let best = -2, bo = 0; const span = P >> 1, d = Math.max(1, (P / 48) | 0);
-        for (let off = -span; off < span; off += d) {
-          this.chunk(p + off, k, n, this.cb, step); let xy = 0, yy = 0, xx = 0;
-          for (let i = 0; i < m; i++) { const a = cur[i], b = this.cb[i]; xy += a * b; xx += a * a; yy += b * b; }
-          const c = xy / (Math.sqrt(xx * yy) + 1e-9); if (c > best) { best = c; bo = off; }
-        }
-        return [best, bo];
-      }
-      state() { return this.thrT >= 0.6 ? 1 : this.thrT <= 0.05 ? (this.rpm < this.idle * 1.4 ? 2 : 0) : 2; }
-      // another ride: score every start whose rev curve over the next half second runs parallel to the target's (the target goes on at its present rate)
-      far(st, first, short) {
-        const C = this.C, W = 50, lr0 = Math.log(this.rpm), rate = this.rate < -3 ? -3 : this.rate > 3 ? 3 : this.rate, top = [];
-        for (let f = 0; f < C.nF - W; f += 2) {
-          if (!C.startOk[f] || C.b50[f]) continue; const d0 = C.lr[f] - lr0; if (d0 > 0.16 || d0 < -0.16) continue;
-          // how far the ride's line sits from the target's, how much their slopes part over the half second, how much the ride wobbles off its line
-          const off = C.m50[f] - lr0 - rate * 0.245, dev = Math.abs(C.s50[f] - rate) * 0.25 + C.r50[f], wrong = W - C.n50[f * 3 + st];
-          const sc = 10 * Math.abs(off) + 40 * dev + 2 * wrong / W + (Math.abs(off) > 0.07 ? 50 : 0) + C.pen[f] + this.rnd() * 0.05;
-          if (top.length < 6 || sc < top[top.length - 1][0]) { top.push([sc, f]); top.sort((a, b) => a[0] - b[0]); if (top.length > 6) top.pop(); }
-        }
-        if (!top.length && first) { let bd = 1e9; for (let f = 0; f < C.nF - W; f++) if (C.startOk[f] && Math.abs(C.lr[f] - lr0) < bd) { bd = Math.abs(C.lr[f] - lr0); top[0] = [0, f]; } }
-        if (!top.length) return false;
-        const sr = this.sr, spf = C.spf;
-        if (first) { this.p = top[0][1] * spf; this.k = this.k0 = this.rpm / this.rsAt(this.p); return true; }
-        const L = Math.min(this.xb.length - 8, Math.round((short ? 0.012 : 0.04) * sr)), step = Math.max(4, Math.round(sr / 8000)), m = this.chunk(this.p, this.k, L, this.ca, step);
-        let best = -3, bp = 0, bo = 0, bk = 1, tried = 0;
-        for (const [sc, f] of top) {
-          if (sc > top[0][0] + 0.3 || ++tried > 4) break;
-          const cp = f * spf, rs = this.rsAt(cp), ck = this.rpm / rs, P = Math.round(sr * 120 / rs), [c, o] = this.align(this.ca, m, cp, ck, P, L, step);
-          if (c > best) { best = c; bp = cp; bo = o; bk = ck; }
-        }
-        // the crossfade, worked out now and played from xb
-        const cur = this.ca, nw = this.cb; this.chunk(this.p, this.k, L, cur, 1); this.chunk(bp + bo, bk, L, nw, 1);
-        const h = Math.max(2, Math.round(sr / 1400)); this.lowpass(cur, L, h, this.cl); this.lowpass(nw, L, h, this.nl);
-        for (let i = 0; i < L; i++) {
-          const u = i / (L - 1), s = Math.sin(u * 1.5707963), c = Math.cos(u * 1.5707963), w = s * s;
-          this.xb[i] = this.cl[i] * (1 - w) + this.nl[i] * w + (cur[i] - this.cl[i]) * c + (nw[i] - this.nl[i]) * s;
-        }
-        this.xi = 0; this.xl = L; this.p = bp + bo + bk * L; this.k = this.k0 = bk; this.lastJ = this.blk; this.wrongN = 0; return true;
-      }
-      lowpass(a, n, h, out) {            // two centred running means (a soft, zero-phase low-pass, ~sr/h): the crossfade's split into lows and highs
-        let s = 0;
-        const box = (src, dst) => { s = 0; for (let i = -h; i <= h; i++) s += src[i < 0 ? 0 : i >= n ? n - 1 : i]; for (let i = 0; i < n; i++) { dst[i] = s / (2 * h + 1); const a1 = i + h + 1, a0 = i - h; s += src[a1 >= n ? n - 1 : a1] - src[a0 < 0 ? 0 : a0]; } };
-        box(a, this.tmp); box(this.tmp, out);
-      }
-      // a few cycles forward or back in the same ride, to where its revs match again (and the load is the target's)
-      near(st, fi) {
-        const C = this.C, want = Math.log(this.rpm / this.k0), lo = Math.max(0, fi - 300), hi = Math.min(C.nF - 30, fi + 300); let c = -1, cd = 1e9;
-        for (let f = lo; f < hi; f++) { if (!C.ok20[f] || C.st[f] !== st) continue; const d = C.lr[f] - want; if (d > 0.009 || d < -0.009) continue; const dd = Math.abs(f - fi - 3); if (dd < cd) { cd = dd; c = f; } }
-        if (c < 0) return false;
-        const spf = C.spf, sr = this.sr, pn = c * spf + (this.p - fi * spf), kn = this.rpm / this.rsAt(pn), Pc = Math.round(sr * 120 / this.rpm * kn);
-        const L = Math.min(2 * Pc, Math.round(0.03 * sr), this.xb.length - 8), step = 2, m = this.chunk(this.p, this.k, L, this.ca, step), [, bo] = this.align(this.ca, m, pn, kn, Pc, L, step);
-        this.chunk(this.p, this.k, L, this.ca, 1); this.chunk(pn + bo, kn, L, this.cb, 1);
-        for (let i = 0; i < L; i++) { const s = Math.sin(i / (L - 1) * 1.5707963), w = s * s; this.xb[i] = this.ca[i] * (1 - w) + this.cb[i] * w; }
-        this.xi = 0; this.xl = L; this.p = pn + bo + kn * L; this.k = kn; this.wrongN = 0; return true;
-      }
-      setBand(fl, type, f0, g, q) {
-        const A = Math.pow(10, g / 40), w = 6.2832 * f0 / this.sr, c = Math.cos(w), s = Math.sin(w), al = s / (2 * q); let b0, b1, b2, a0, a1, a2;
-        if (type === 0) { const sq = 2 * Math.sqrt(A) * al; b0 = A * ((A + 1) - (A - 1) * c + sq); b1 = 2 * A * ((A - 1) - (A + 1) * c); b2 = A * ((A + 1) - (A - 1) * c - sq); a0 = (A + 1) + (A - 1) * c + sq; a1 = -2 * ((A - 1) + (A + 1) * c); a2 = (A + 1) + (A - 1) * c - sq; }
-        else if (type === 2) { const sq = 2 * Math.sqrt(A) * al; b0 = A * ((A + 1) + (A - 1) * c + sq); b1 = -2 * A * ((A - 1) + (A + 1) * c); b2 = A * ((A + 1) + (A - 1) * c - sq); a0 = (A + 1) - (A - 1) * c + sq; a1 = 2 * ((A - 1) - (A + 1) * c); a2 = (A + 1) - (A - 1) * c - sq; }
-        else { b0 = 1 + al * A; b1 = -2 * c; b2 = 1 - al * A; a0 = 1 + al / A; a1 = -2 * c; a2 = 1 - al / A; }
-        fl.b0 = b0 / a0; fl.b1 = b1 / a0; fl.b2 = b2 / a0; fl.a1 = a1 / a0; fl.a2 = a2 / a0;
-      }
-      tone() {                           // tune.body: dB for 60-250 / 250-600 / 600-1.5k / 1.5-4k / 4-10k Hz per 1000 rpm from bodyR[0]
-        const B = this.body; if (!B) return; const u = (this.rpm - this.bodyR[0]) / this.bodyR[1], i = Math.max(0, Math.min(B.length - 1, Math.floor(u))), j = Math.min(B.length - 1, i + 1), f = Math.max(0, Math.min(1, u - i)), g = (b) => B[i][b] + (B[j][b] - B[i][b]) * f;
-        const r = u < 0 ? 0 : 1; this.setBand(this.f[0], 0, 230, g(0) * r, 0.7); this.setBand(this.f[1], 1, 390, g(1) * r, 1.0); this.setBand(this.f[2], 1, 2600, g(3) * r, 0.9); this.setBand(this.f[3], 2, 4500, 0.8 * g(4) * r, 0.7);
-      }
-      control() {
-        const C = this.C, dt = 64 / this.sr; this.blk++;
-        this.rpm += (this.rpmT - this.rpm) * Math.min(1, dt / 0.025); this.thr += (this.thrT - this.thr) * Math.min(1, dt / 0.05);
-        const lr = Math.log(Math.max(300, this.rpm)); this.rate += ((lr - this.lrPrev) / dt - this.rate) * Math.min(1, dt / 0.15); this.lrPrev = lr;
-        const drop = this.rpmT < this.rpmTp * 0.97; this.rpmTp = this.rpmT;
-        if ((this.blk & 3) === 0) this.tone();
-        if (this.lv) {
-          const [R, On, Off] = this.lv, r = this.rpm; let i = 0; while (i < R.length - 2 && r > R[i + 1]) i++;
-          const u = Math.max(0, Math.min(1, (r - R[i]) / (R[i + 1] - R[i]))), on = On[i] + (On[i + 1] - On[i]) * u, off = Off[i] + (Off[i + 1] - Off[i]) * u, w = Math.max(0, Math.min(1, (this.thr - 0.05) / 0.55));
-          this.lvl += (off + (on - off) * w - this.lvl) * Math.min(1, dt / 0.06);
-        } else this.lvl = 1;
-        const st = this.state(); this.sinceOff = this.thrT > 0.1 ? 0 : this.sinceOff + dt;
-        if (this.p < 0) { this.far(st, true); return; }
-        if (this.xi < this.xl) return;                      // a crossfade is playing
-        const fi = Math.min(C.nF - 1, (this.p / C.spf) | 0), k = this.rpm / this.rsAt(this.p); this.k = k < 0.4 ? 0.4 : k > 2.5 ? 2.5 : k;
-        const mism = Math.abs(Math.log(k)), drift = Math.abs(Math.log(k / this.k0)), gap = this.blk - this.lastJ, B = this.sr / 64;
-        this.wrongN = C.st[fi] !== st ? this.wrongN + 1 : 0;
-        const ahead = C.bad[Math.min(C.nF - 1, fi + 8)], end = C.bad[fi];
-        let go = (drift > 0.045 && gap > 0.12 * B) || (mism > 0.12 && gap > 0.15 * B) || this.wrongN > 0.12 * B || end || (drop && gap > 4);
-        if ((drift > 0.015 || this.wrongN > 0.06 * B || ahead) && !end && !drop && this.near(st, fi)) return;
-        if (go) this.far(st, false, drop);
-      }
-      sample() {
-        if (!this.C) return 0;
-        if (--this.bi < 0) { this.bi = 63; this.control(); }
-        let y;
-        if (this.xi < this.xl) y = this.xb[this.xi++];
-        else { const x = this.C.x, p = this.p, i = p | 0, f = p - i; y = i + 1 < x.length ? x[i] + (x[i + 1] - x[i]) * f : 0; this.p += this.k; }
-        // firings: the ignition cut (limiter, quick-shifter) and traction control leave sparks out; the fuel that did not burn may go off in the pipe
-        this.fireT += this.rpm / 30 / this.sr;
-        if (this.fireT >= 1) {
-          this.fireT -= 1; const lim = this.rpmT >= this.redline * 0.985;
-          let miss = false; if (this.cut > 0.5) miss = lim ? this.rnd() < 0.5 : true; else if (this.tc > 0 && this.rnd() < this.tc) miss = true;
-          this.duckT = miss ? (this.cut > 0.5 && !lim ? 0.12 : 0.35) : 1;
-          if (miss) this.unburnt = Math.min(2, this.unburnt + 0.25);
-          else if (this.unburnt > 0.3 && this.popT < 0 && this.popE < 0.05) {
-            const r = this.rnd(), band = this.pops * (this.rpm > this.redline * 0.3 ? 1 : 0.2);
-            if (r < 0.05 * band) { this.popA = 0.7 + this.rnd() * 0.6; this.popT = this.rnd() * 0.004; this.unburnt = 0; }
-            else if (r < 0.25 * band) { this.popA = 0.12 + this.rnd() * 0.25; this.popT = this.rnd() * 0.004; this.unburnt *= 0.3; }
-            else this.unburnt *= 0.85;
-          }
-        }
-        this.duck += (this.duckT - this.duck) * (this.duckT < this.duck ? 0.02 : 0.006);
-        y *= this.duck;
-        if (this.pop > 0) { this.popA = Math.max(this.popA, this.pop); this.popT = 0; this.pop = 0; }
-        if (this.popT >= 0) { this.popT -= 1 / this.sr; if (this.popT < 0) { this.popE = this.popA; this.crk = this.popA * this.bang; this.popA = 0; } }
-        if (this.popE > 0.002 || this.crk > 0.002) {
-          const n = this.rnd() * 2 - 1, e = this.popE * n, o = this.pb0 * e - this.pa1 * this.p1 - this.pa2 * this.p2 - this.pb0 * this.pe2;   // band-pass: the pipe's ring
-          this.pe2 = this.pe1; this.pe1 = e; this.p2 = this.p1; this.p1 = o;
-          y += this.popGain * (o * 2.2 + this.crk * (this.rnd() * 2 - 1) * 0.5); this.popE *= this.kPop; this.crk *= this.kCrk;
-        }
-        if (this.body) for (let b = 0; b < 4; b++) { const F = this.f[b], o = F.b0 * y + F.b1 * F.x1 + F.b2 * F.x2 - F.a1 * F.y1 - F.a2 * F.y2; F.x2 = F.x1; F.x1 = y; F.y2 = F.y1; F.y1 = o; y = o; }
-        y *= this.gain * this.lvl; const a = y < 0 ? -y : y;      // the same soft ceiling as the synth's (tune.ceil): peaks stay under 0.95
-        if (a <= 0.7) return y; const c = 0.7 + 0.25 * Math.tanh((a - 0.7) * 4); return y < 0 ? -c : c;
-      }
-    }
-
     class EngineSynth {
-      constructor(sr, nVoices) { this.sr = sr; this.v = []; this.corpus = {}; for (let i = 0; i < (nVoices || 4); i++) this.v.push(new Voice(sr)); }
+      constructor(sr, nVoices) { this.sr = sr; this.v = []; for (let i = 0; i < (nVoices || 4); i++) this.v.push(new Voice(sr)); }
       message(m) {
-        if (m.t === 'corpus') {
-          // a sample pack (Sound.loadSample): the buffer at this sample rate, revs and flags per 10 ms frame; the frames a playhead may start from or seek to
-          const n = m.rpm.length, C = { x: m.x, spf: this.sr / m.fps, nF: n, rpm: m.rpm, lr: new Float32Array(n), st: new Uint8Array(n), bad: new Uint8Array(n), pen: new Float32Array(n), ok20: new Uint8Array(n), startOk: new Uint8Array(n) };
-          for (let f = 0; f < n; f++) { C.lr[f] = Math.log(Math.max(300, m.rpm[f])); C.st[f] = m.fl[f] & 3; C.bad[f] = (m.fl[f] >> 2) & 1; C.pen[f] = m.fl[f] & 8 ? 0.6 : 0; }
-          let badRun = 0, same = 0;
-          for (let f = n - 1; f >= 0; f--) {
-            badRun = C.bad[f] ? 0 : badRun + 1; same = f + 1 < n && C.st[f + 1] === C.st[f] && !C.bad[f] ? same + 1 : 1;
-            C.ok20[f] = badRun >= 20 ? 1 : 0; C.startOk[f] = badRun >= 30 && same >= 30 ? 1 : 0;
-          }
-          // over the half second (50 frames) from each frame: mean and slope of the log revs, the largest step away from that line, frames per load state, any do-not-play
-          const W = 50; C.m50 = new Float32Array(n); C.s50 = new Float32Array(n); C.r50 = new Float32Array(n); C.n50 = new Uint8Array(n * 3); C.b50 = new Uint8Array(n);
-          for (let f = 0; f + W < n; f++) {
-            let a = 0, b = 0; for (let j = 0; j < W; j++) { a += C.lr[f + j]; b += (j - 24.5) * C.lr[f + j]; }
-            const mu = a / W, sl = b / 10412.5; let r = 0, bad = 0; const c3 = [0, 0, 0];
-            for (let j = 0; j < W; j++) { const e = Math.abs(C.lr[f + j] - mu - sl * (j - 24.5)); if (e > r) r = e; c3[C.st[f + j]]++; bad |= C.bad[f + j]; }
-            C.m50[f] = mu; C.s50[f] = sl / 0.01; C.r50[f] = r; C.n50[f * 3] = c3[0]; C.n50[f * 3 + 1] = c3[1]; C.n50[f * 3 + 2] = c3[2]; C.b50[f] = bad;
-          }
-          this.corpus[m.name] = C; for (const v of this.v) if (v.kind === 'sample' && v.name === m.name) v.C = C;
-        }
-        else if (m.t === 'cfg') {
+        if (m.t === 'cfg') {
           const kind = m.kind || '', old = this.v[m.i];
-          if (kind !== (old.kind || '')) { const v = this.v[m.i] = kind === 'single' ? new Thumper(this.sr) : kind === 'multi' ? new Multi(this.sr) : kind === 'sample' ? new Sampled(this.sr) : new Voice(this.sr); v.vol = old.vol; v.volT = old.volT; v.pan = old.pan; v.panT = old.panT; v.rpm = v.rpmT = old.rpmT; }
+          if (kind !== (old.kind || '')) { const v = this.v[m.i] = kind === 'single' ? new Thumper(this.sr) : kind === 'multi' ? new Multi(this.sr) : new Voice(this.sr); v.vol = old.vol; v.volT = old.volT; v.pan = old.pan; v.panT = old.panT; v.rpm = v.rpmT = old.rpmT; }
           this.v[m.i].config(m);
-          if (kind === 'sample') { const v = this.v[m.i]; if (v.name !== m.sample) { v.name = m.sample; v.C = this.corpus[m.sample] || null; v.p = -1; } }
         }
         else if (m.t === 'set') {
           for (let i = 0; i < this.v.length && i < m.v.length; i++) { const s = m.v[i], v = this.v[i]; v.rpmT = s[0]; v.thrT = s[1]; v.volT = s[2]; v.panT = s[3]; v.cut = s[4]; if (s[5] > 0) v.pop = s[5]; v.tc = s[6] || 0; }
@@ -659,7 +479,7 @@
   AX.makeWind = makeWind;
 
   class Sound {
-    constructor() { this.ctx = null; this.ready = false; this.muted = false; this.classic = false; this.volume = 0.8; this.voiceSpec = [null, null, null, null]; this.pending = []; this.popCool = 0; this.duck = 1; this.samples = {}; }
+    constructor() { this.ctx = null; this.ready = false; this.muted = false; this.classic = false; this.volume = 0.8; this.voiceSpec = [null, null, null, null]; this.pending = []; this.popCool = 0; this.duck = 1; }
 
     init() {
       if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
@@ -703,45 +523,14 @@
         ctx.audioWorklet.addModule(url).then(() => startEngine(new AudioWorkletNode(ctx, 'apex-engine', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] }))).catch(fallback);
       } catch (e) { fallback(); }
     }
-    post(m, tr) { if (!this.ready) { if (m.t === 'cfg') this.pending.push(m); return; } if (tr) this.eng.port.postMessage(m, tr); else this.eng.port.postMessage(m); }
+    post(m) { if (!this.ready) { if (m.t === 'cfg') this.pending.push(m); return; } this.eng.port.postMessage(m); }
     _gain() { const v = Math.max(0, Math.min(1, this.volume || 0)); return this.muted ? 0 : v * v * (this.duck == null ? 1 : this.duck); }
     setVolume(v) { this.volume = v; if (this.out) this.out.gain.setTargetAtTime(this._gain(), this.ctx.currentTime, 0.05); }
     setMuted(m) { this.muted = m; this.setVolume(this.volume); }
     setDuck(d) { this.duck = d; this.setVolume(this.volume); }
-    /* A bike's sample pack (assets/snd_<name>.js, see Sampled): the mp3 decoded at this context's rate and lined up on its fingerprint
-       (decoders put a few hundred samples of silence in front), revs and flags unpacked, all handed to the worklet. Until it is there,
-       or if it cannot be had, the bike plays its synth. */
-    loadSample(name) {
-      if (this.samples[name]) return; this.samples[name] = 'loading';
-      const ctx = this.ctx, b64 = (s) => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
-      const have = root.APEX_SND && root.APEX_SND[name];
-      (have ? Promise.resolve() : new Promise((res, rej) => {
-        const s = root.document.createElement('script'); s.src = 'assets/snd_' + name + '.js' + (VER ? '?v=' + VER : ''); s.async = true;
-        s.onload = res; s.onerror = () => rej(new Error('could not load the samples')); root.document.head.appendChild(s);
-      })).then(() => {
-        const P = root.APEX_SND[name], rpm = Float32Array.from(new Uint16Array(b64(P.rpm).buffer)), fl = b64(P.fl), fp16 = new Int16Array(b64(P.fp).buffer);
-        return ctx.decodeAudioData(b64(P.mp3).buffer).then((buf) => {
-          const d = buf.getChannelData(0), q = ctx.sampleRate / P.sr, n = Math.round(2047 * q), fp = new Float32Array(n), E = Math.round(P.fpAt * q);
-          for (let i = 0; i < n; i++) { const u = i / q, a = Math.min(2046, u | 0), f = u - a; fp[i] = (fp16[a] + (fp16[a + 1] - fp16[a]) * f) / 32768; }
-          let best = -2, off = 0;
-          for (let o = -300; o < 5000; o++) {
-            const s0 = E + o; if (s0 < 0 || s0 + n > d.length) continue; let xy = 0, yy = 0;
-            for (let i = 0; i < n; i += 2) { const v = d[s0 + i]; xy += v * fp[i]; yy += v * v; }
-            const c = xy / Math.sqrt(yy + 1e-12); if (c > best) { best = c; off = o; }
-          }
-          const x = new Float32Array(d.length - off); if (off >= 0) x.set(d.subarray(off)); else x.set(d.subarray(0, d.length + off), -off);
-          this.sampleInfo = { name, offset: off, match: +(best / Math.sqrt(fp.reduce((a, v, i) => i & 1 ? a : a + v * v, 0))).toFixed(3), seconds: +(x.length / ctx.sampleRate).toFixed(1) };
-          this.post({ t: 'corpus', name, x, rpm, fl, fps: P.fps }, [x.buffer]); delete P.mp3;
-          this.samples[name] = 'ready'; this.voiceSpec = this.voiceSpec.map(() => null);      // every voice of that bike changes over at the next update
-        });
-      }).catch((e) => { console.warn('[sound] samples', name, e); this.samples[name] = 'failed'; });
-    }
     configVoice(i, spec) {
-      const e = spec.engine, smp = e.sample && !this.classic ? e.sample : null; if (smp) this.loadSample(smp.name);
-      const useS = !!(smp && this.samples[smp.name] === 'ready');
-      const key = spec.id + (this.classic ? '|classic' : '') + (useS ? '|s' : ''); if (this.voiceSpec[i] === key) return; this.voiceSpec[i] = key;
-      if (useS) { this.post({ t: 'cfg', i, kind: 'sample', sample: smp.name, redline: spec.redline, idle: spec.idle, tune: smp.tune }); return; }
-      const m = e.multi && !this.classic ? e.multi : null;   // this.classic = true plays every bike with its original voice
+      const key = spec.id + (this.classic ? '|classic' : ''); if (this.voiceSpec[i] === key) return; this.voiceSpec[i] = key;
+      const e = spec.engine, m = e.multi && !this.classic ? e.multi : null;   // this.classic = true plays every bike with its original voice
       this.post({ t: 'cfg', i, fire: m ? m.fire : e.fire, rough: m ? m.rough : e.rough, pipe: e.pipe, bright: e.bright, body: e.body, redline: spec.redline, kind: m ? 'multi' : e.kind, tune: m ? m.tune : e.tune, idle: spec.idle });
     }
 
