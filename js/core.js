@@ -171,11 +171,14 @@
     // (tools/phys against the Strada V4: 0-200 km/h 5.6 s to 5.2 s, 200-250 km/h 4.4 s to 4.0 s, 3 s full throttle from 60 km/h +112 to +117 km/h)
     wheelbase: 1.44, cgB: 0.67, cgH: 0.60, mu: 1.62, maxLean: 57, leanRate: 8.8, brake: 13.2, dragTop: 76,      // a little quicker to tip in and lean than the V4
     stats: { speed: 0.95, accel: 0.86, torque: 0.58, agility: 0.68, lean: 0.82, brake: 0.88 },
-    // the Corsa 600's inline four (tuned against a 600 supersport recording), a litre deeper: more boom and low end under it,
-    // and more snarl from the airbox under load (the recorded S 1000 RR voices did not hold up in the game)
-    engine: { cyl: 4, fire: [0, 0.25, 0.5, 0.75], rough: 0.05, pipe: 0.0026, bright: 1.25, body: 0.8,
-      multi: { fire: [0, 0.25, 0.5, 0.75], rough: 0.02,
-        tune: { cg: [1, 0.97, 0.99, 0.96], hd: [0, 0, 0, 0], pulse: 0.0007, header: 0.00075, silencer: 0.0009, boom: 3.5, bark: 0.6, barkHz: 900, crack: 0.6, rasp: 0.08, low: 1.0, intake: 2.6, boxHz: 300, runnerHz: 950, mech: 0.05, whine: 0.003, pops: 0.4, lump: 0, jitter: 0.000005, tail: 0.3, valve: 0.3, tiltHz: 120, gain: 1.1, drive: 1.6, fill: 0.2, step: 0.15, vnoise: 0.04, inoise: 0.5, hiss: 0.004, pack: 0.25, aa: 1, crackRise: 20000, top: 12000, boomHz: 200, barkQ: 0.8, edge: 0.9, tickQ: 1.5, popNoise: 0.2, ceil: 1, soft: 13, cgLoad: 1, dullHz: 1700, throat: 0.4, raspHz: 500, lf: [0.85, -0.5, 0.2, -0.6], lfBand: [350, 800], cgRev: [0.5, 0.82, 0.45], edgeRev: [0.5, 0.85, 0.1], midDip: [1900, -7, 0.9], edgeHz: 2200, motor: 0.3, softRev: 0.25, bang: 0.25, bangBig: 0.6, bangSmall: 0.25, limPop: 0.4, bangTone: 0.25, bangHz: 700, popMs: 4, popBig: 1.5, lfLoad: 1 } } },
+    engine: { cyl: 4, fire: [0, 0.25, 0.5, 0.75], rough: 0.1, pipe: 0.003, bright: 1.25, body: 1.0,
+      // inline four, tuned against a road test of the S 1000 R (stock engine, aftermarket pipe): measured, not by ear - its rev track found in the
+      // recording, the level of every half order of the firing frequency and the spectrum's shape at 1700..11000 rpm on and off the throttle,
+      // and the synth's knobs searched until it comes closest (from the Corsa's tune). What makes it: cylinders that differ (one with a longer
+      // header, one weaker) - the rough, uneven beat under the four's hum; more noise in the flow; a pipe that keeps ringing off the throttle;
+      // a dip around 900 Hz in the mid revs; few pops (the recording has hardly any). Level matched to the Corsa.
+      multi: { fire: [0, 0.25, 0.5, 0.75], rough: 0.1,
+        tune: { cg: [1, 0.97, 0.75, 0.96], hd: [0, 0.0003, 0, 0], pulse: 0.0007, header: 0.0012, silencer: 0.0009, boom: 1.6, bark: 0.3, barkHz: 350, crack: 0.6, rasp: 0.02, low: 0.7, intake: 1.5, boxHz: 300, runnerHz: 950, mech: 0.05, whine: 0.003, pops: 0.2, lump: 0, jitter: 4e-05, tail: 0.3, valve: 0.3, tiltHz: 180, gain: 1.54, drive: 1.6, fill: 0.2, step: 0.15, vnoise: 0.5, inoise: 0.03, hiss: 0.15, pack: 0.55, aa: 1, crackRise: 20000, top: 12000, boomHz: 220, barkQ: 1.3, edge: 0.6, tickQ: 1.5, popNoise: 0.2, ceil: 1, soft: 13, cgLoad: 1, dullHz: 3000, throat: 0.4, raspHz: 500, lf: [-1, -0.5, 0.2, 1.0], lfBand: [250, 800], cgRev: [0.5, 0.82, 0.45], edgeRev: [0.5, 0.85, 0.1], midDip: [900, -8, 0.8], edgeHz: 2200, motor: 0.6, softRev: 0.25, bang: 0.15, bangBig: 0.6, bangSmall: 0.25, limPop: 0.4, bangTone: 0.25, bangHz: 700, popMs: 4, popBig: 1.5, lfLoad: 0, motorF: 0 } } },
     style: { fairing: 'full', model: 'rr', tail: 'tall', exhaust: 'side', bars: 'clipon', winglets: false, scale: 1.0 }
   };
   AX.BIKE_ORDER.splice(AX.BIKE_ORDER.indexOf('strada') + 1, 0, 'saetta');
