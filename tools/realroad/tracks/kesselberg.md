@@ -24,7 +24,8 @@ Hairpins found on the line (turn over 100 degrees within 80 m): s = 310 L, 395 R
 
 `bake.py kesselberg --step heights`, terrain model DGM1 Bayern (1 m, (c) Bayerische Vermessungsverwaltung,
 www.geodaten.bayern.de, CC BY 4.0). Baked: 4692 m long, y 620.6 m at the start, 858.5 m at the finish (the OSM pass
-node says ele 858, so the model agrees with it to half a metre), gain 238 m, max grade 12.0 %, min radius 20 m.
+node says ele 858, so the model agrees with it to half a metre), gain 238 m, max grade 7.7 %, max grade change over
+10 m 0.015, min radius 20 m.
 
 Published figures for the climb from Kochel am See (the north ramp):
 
@@ -34,11 +35,16 @@ Published figures for the climb from Kochel am See (the north ramp):
 | [radsport-news.com, "Der Kesselberg"](https://www.radsport-news.com/freizeit/freizeitnews_120333.htm) | 5 km | 250 hm | 5 % | not given, "no really steep ramps" |
 | [alpenpaesse.de/alpenpaesse/kesselberg](https://www.alpenpaesse.de/alpenpaesse/kesselberg) | whole route 15 km | not given | not given | 9 % (whole route), pass 858 m |
 
-Difference in start: the published climbs start in Kochel town (about 610 m, close to the lake), ours at the last houses
-of Altjoch, about 0.4 km later and 12 m higher. That explains the shorter length (4.69 vs 5.1 km) and the smaller gain
-(238 vs 250 hm, 4.8 % less). Max grade 12.0 % against 12 % (alpenvettern); the 9 % of alpenpaesse covers the whole
-route and is not a hairpin-section figure. The 894 m some pages give is a different point (the Kesselberg summit
-beside the road), not the pass node. Check passed (gain within 5 %, max grade within 1 point).
+Gain and length: the published climbs start in Kochel town, ours at the last houses of Altjoch, about 0.4 km later and
+roughly 12 m higher (Kochel at about 610 m is my inference, not a quoted figure). That explains the shorter length
+(4.69 vs 5.1 km) and the smaller gain (238 vs 250 hm, 4.8 % less; within the 5 % target).
 
-Two culvert/bridge gaps that OSM does not tag (about s = 255-275 and 4355-4370) show in the DGM1 as 5 m deep gullies;
-the heights step fills them with a straight line (report key `filled_dips`).
+Max grade: ours is 7.7 % on the smoothed centre line, the published figures say 12 % (alpenvettern) or 9 % (alpenpaesse,
+whole route). The difference is not forced to match: quoted maxima are usually taken on the inside of a hairpin or on a
+short pitch, and our profile is smoothed over about 12 m and measured on the centre line. The game makes the hairpin
+inside steeper by itself (roadY), so the centre-line figure is the right input. The mean of 5 % is met (238 m over
+4.69 km = 5.1 %).
+
+Gullies: five bridges are tagged in OSM (s about 254-281, 1133-1168, 3461-3500, 3714-3742, 4095-4119) and one more
+5 m deep gully (about s = 4355-4370) is not; in the DGM1 these show as deep gullies with steep flanks. The heights step
+replaces each, plus 8 m on either side, with a straight line between the road on both sides (report key `filled_dips`).

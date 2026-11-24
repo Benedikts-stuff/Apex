@@ -54,6 +54,15 @@ class ProfileTest(unittest.TestCase):
         self.assertLess(float(abs(y - SLOPE * s).max()), 0.3)
         self.assertEqual(rep["filled_dips"], 1)
 
+    def test_sloped_gully_leaves_no_kink(self):
+        def gully(x, z):  # what the real DEM shows: flanks that slope over 4 m each side, 5 m deep, 12 m flat bottom
+            u = np.clip((abs(x - 600) - 6) / 4.0, 0.0, 1.0)  # 0 inside the bottom, 1 outside
+            return plane(x, z) - 5.0 * (1 - u)
+
+        s, y, rep = heights.road_profile(road(), gully, WIDTH)
+        self.assertLessEqual(rep["max_grade_change_10m"], 0.02)
+        self.assertAlmostEqual(rep["max_grade"], SLOPE, delta=0.01)
+
     def test_bridge_is_bridged_linearly(self):
         def dip(x, z):  # the river valley under a bridge: ground 8 m below the deck
             return plane(x, z) - np.where((x >= 400) & (x <= 480), 8.0, 0.0)
@@ -61,6 +70,14 @@ class ProfileTest(unittest.TestCase):
         s, y, _ = heights.road_profile(road(), dip, WIDTH, bridges=[(400.0, 480.0)])
         i = int(np.argmin(abs(s - 440)))
         self.assertLess(abs(y[i] - plane(440, 0)), 0.5)
+
+    def test_bridge_over_sloped_gully_leaves_no_kink(self):
+        def gully(x, z):  # the span ends where the flanks begin, as OSM tags them; flanks 4 m wide, 8 m deep
+            u = np.clip((abs(x - 440) - 40) / 4.0, 0.0, 1.0)
+            return plane(x, z) - 8.0 * (1 - u)
+
+        s, y, rep = heights.road_profile(road(), gully, WIDTH, bridges=[(400.0, 480.0)])
+        self.assertLessEqual(rep["max_grade_change_10m"], 0.02)
 
 
 if __name__ == "__main__":
