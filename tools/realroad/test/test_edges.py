@@ -92,6 +92,14 @@ class EdgeTest(unittest.TestCase):
         r = self.run_edges(straight(), parking=[(far, 3)])
         self.assertTrue((r["surf"][1, mid] == 2).all() and (r["off"][1, mid] < HW + 16.0 - 0.5).all())      # (the meadow's own band)
 
+    def test_parking_sliver_under_the_asphalt_keeps_the_verge(self):
+        # (Task 11c) a lot lying almost entirely under the asphalt (far outline 1 m past the edge) must not narrow the verge
+        # the minimum verge (the lot's own surface is kept; the verge end is floored at the edge + VERGE_MIN)
+        sliver = box(-10, 1.0, 150, HW + 1.0)
+        r = self.run_edges(straight(), parking=[(sliver, 0)])
+        mid = slice(10, 50)
+        self.assertTrue((r["off"][1, mid] >= HW + edges.VERGE_MIN - 1e-9).all())
+
     def test_strip_relative(self):
         # a sloping, bumpy ground and a road that sits 0.4 m off it (a filled dip): the centre of the strip stays 0
         ground = lambda x, z: 0.05 * np.asarray(x) + 0.3 * np.asarray(z) + 0.4  # noqa: E731

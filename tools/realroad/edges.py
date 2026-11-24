@@ -299,7 +299,9 @@ def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parki
             surf[side, i] = surf_band[side, i]
             if ty == NONE:
                 if np.isfinite(park_off[side, i]):
-                    off[side, i], surf[side, i] = park_off[side, i], park_surf[side, i]
+                    # a lot's far outline sets the verge end and its surface, but never narrower than the minimum verge: a
+                    # sliver lying mostly under the asphalt would otherwise leave a few decimetres of rideable verge
+                    off[side, i], surf[side, i] = max(park_off[side, i], hw + VERGE_MIN), park_surf[side, i]
                 else:
                     off[side, i] = max(v[i], hw + VERGE_MIN)
             else:
