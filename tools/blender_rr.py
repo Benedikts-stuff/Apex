@@ -1,5 +1,5 @@
 """APEX superbike 'RR' (working title): a four-cylinder superbike on a bought-in base model (an Artlantis object, assets/BMW S 1000RR SBK.atlo),
-restyled into a bike of our own - own side panels, nose and tail, own livery, no makes' badges. Built in stages like the other bikes:
+restyled into a bike of our own - own side panels and nose, own livery, no makes' badges. Built in stages like the other bikes:
 
   STAGES   'base' (read the .atlo, set it in game space at its real size) -> 'body' (the restyled bodywork and livery)
   SHOTS    preview views to render into blender/renders/<PREFIX>_<view>.png
@@ -67,11 +67,15 @@ res['base'] = dict(scale=round(SC, 4), RF=round(RF, 4), RR=round(RR, 4), F=[roun
 
 COL = {'Charcoal': '2a2b2d', 'Color_C01': 'b0855f', 'DimGray': '3a3c40', 'Burnt Umber1': '18181a', 'White': 'eeeeec', 'Color_A01': '9a0a14', 'Color_004': 'c8cbd0',
        'Translucent_Glass_Gray': 'b8c4cc', 'chrome1': 'dcdee0', 'Color_008': '151516', 'silver1': 'b9bbbd', 'rims': '8a8e94', 'seat': '222224'}
+# the livery: black gloss, brushed aluminium, neon. Slots 13.. of the base mesh; LIV picks them per face
+G_black = mat('G_rrblack', '111214'); G_neon = mat('G_rrneon', 'd7f20a'); X_brush = mat('X_rrbrushed', 'b7bbc0'); M_vent = mat('M_rrvent', '070708')
+LIVMATS = [G_black, X_brush, G_neon]; BLACK, BRUSH, NEON = 13, 14, 15
+LIV = {}
 def base_mesh(name, faces, pred=None):
-    """the model's faces (indices into POLYS) as one object in game space, its materials by slot"""
+    """the model's faces (indices into POLYS) as one object in game space, its materials by slot (or the livery's, LIV)"""
     bm = bmesh.new(); vm = {}
     for k in faces:
-        s, idx = POLYS[k]
+        s, idx = POLYS[k]; s = LIV.get(k, s)
         if pred and not pred(k): continue
         vs = []
         for i in idx:
@@ -84,6 +88,7 @@ def base_mesh(name, faces, pred=None):
         if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(40): e.smooth = False
     me = bpy.data.meshes.new(OBJPRE + name); bm.to_mesh(me); bm.free()
     for s in range(13): me.materials.append(mat('M_rr' + re.sub(r'\W', '', SLOTNAMES[s]), COL.get(SLOTNAMES[s], '888888')))
+    for m in LIVMATS: me.materials.append(m)
     o = bpy.data.objects.new(OBJPRE + name, me); scene.collection.objects.link(o); return o
 
 FAIR = set(max([fs for fs in ISL if POLYS[fs[0]][0] == 4], key=len))          # the fairing: the biggest white piece (nose, upper and side panels in one)
@@ -147,10 +152,15 @@ if 'base' in STAGES:
             for k in FAIR:
                 ps = [fr.of_g(*G(PTS[i])) for i in POLYS[k][1]]
                 if all(inpoly((p[0], p[1]), inner) for p in ps) and sum(p[2] for p in ps) / 3 > fr.wmin: cut.add(k)
-        # the old tail unit (cowl, light, the bits on its top) goes whole; the new tail is built in 'body'
+        # the livery by part: the fairing and front fender black, tank, frame and swingarm brushed aluminium, the wheels neon
         for fs in ISL:
-            P = [G(PTS[i]) for k in fs[:200] for i in POLYS[k][1]]
-            if min(p[0] for p in P) < -0.85 and max(p[1] for p in P) > 0.9: cut.update(fs)
+            P = [G(PTS[i]) for k in fs[:400] for i in POLYS[k][1]]; x0, x1 = min(p[0] for p in P), max(p[0] for p in P); y0, y1 = min(p[1] for p in P), max(p[1] for p in P)
+            for k in fs:
+                sl = SLOTNAMES[POLYS[k][0]]
+                if sl == 'White': LIV[k] = BRUSH if (-0.25 < x0 and x1 < 0.42 and y0 > 0.6 and y1 > 0.95) else BLACK      # the tank's two covers / the rest
+                elif sl == 'Charcoal' and len(fs) > 1500 and x0 > -0.25 and x1 < 0.5: LIV[k] = BRUSH                    # the twin-spar frame
+                elif sl == 'Charcoal' and len(fs) > 300 and x0 < -0.7 and x1 > -0.15 and y1 < 0.6: LIV[k] = BRUSH        # the swingarm
+                elif sl == 'rims': LIV[k] = NEON
     BASE = base_mesh('base', [k for k in range(len(POLYS)) if k not in cut])
     CUT = cut; res['cut'] = len(cut)
 
@@ -158,7 +168,6 @@ if 'base' in STAGES:
 if 'body' in STAGES:
     from mathutils.bvhtree import BVHTree
     import numpy as np
-    G_black = mat('G_rrblack', '111214'); G_neon = mat('G_rrneon', 'd7f20a'); X_brush = mat('X_rrbrushed', 'b7bbc0'); M_vent = mat('M_rrvent', '070708')
     def tree(faces):
         fv, ft, vm = [], [], {}
         for k in faces:
@@ -185,7 +194,7 @@ if 'body' in STAGES:
     # the old fairing round the parts is drawn in big triangles: split them finely there, so it can be pressed in cleanly
     bm = bmesh.new(); bm.from_mesh(BASE.data)
     def near(e):
-        if not any(f.material_index == 4 for f in e.link_faces): return False
+        if not any(f.material_index in (4, BLACK) for f in e.link_faces): return False
         for ov in OVER:
             fr = ov['fr']; a, b = fr.uvw(e.verts[0].co), fr.uvw(e.verts[1].co)
             if a[2] < fr.wmin or b[2] < fr.wmin: continue
@@ -406,14 +415,20 @@ if 'body' in STAGES:
     decal('numfield', facets([(-0.06, 0.926), (0.06, 0.926), (0.066, 0.912), (0.058, 0.85), (-0.058, 0.85), (-0.066, 0.912)], r=0.005), NPT, NOSEF, 0.0009, G_neon)
     lettering('numnose', NUMBER, NPT, NOSEF, (0.0, 0.886), 0.052, G_black, flip=-1, lift=0.0018)
 
-    # ---- the tail: a short wedge (it ends 10 cm sooner than the old one), boxy with rounded shoulders to go with the faceted parts: its sides
-    # reach forward under the seat, a hump rises right behind it, the belly sweeps up and the end is cut square; the light an LED bar across it
-    L_tail = mat('L_rrtail', 'ff1a1a')
-    TS = [(-0.46, 0.715, 0.825, 0.128, 0.095), (-0.54, 0.735, 0.838, 0.142, 0.10), (-0.585, 0.748, 0.885, 0.150, 0.104), (-0.625, 0.763, 0.94, 0.154, 0.105),
-          (-0.70, 0.80, 0.958, 0.145, 0.096), (-0.78, 0.85, 0.972, 0.118, 0.076), (-0.835, 0.89, 0.982, 0.09, 0.062), (-0.855, 0.905, 0.977, 0.078, 0.054),
-          (-0.866, 0.918, 0.966, 0.05, 0.035), (-0.8715, 0.93, 0.955, 0.024, 0.017), (-0.8735, 0.937, 0.948, 0.007, 0.005)]
-    tail = loft('tail', [dict(x=x, y=(b + t) / 2, ht=(t - b) / 2, hb=(t - b) / 2, w=w, wb=wb, e=4.2, eb=2.8) for (x, b, t, w, wb) in TS], G_black, 'body', ring=32, subsurf=2)
-    band([tail], 'taillight', (-0.70, 0.942), (-0.88, 0.942), 0.0065, -0.80, L_tail, 'body')
+    # ---- a neon speed stripe along the belly pan's flank, rising to the front: the fairing is cut along its edges, so they are crisp
+    def stripe(o, frm, to, a, b, hh, xe):
+        bm = bmesh.new(); bm.from_mesh(o.data); dx, dy = b[0] - a[0], b[1] - a[1]; L = math.hypot(dx, dy); dx, dy = dx / L, dy / L; nx, ny = -dy, dx
+        for (co, no) in ((V(a[0] + nx * hh, a[1] + ny * hh), V(nx, ny)), (V(a[0] - nx * hh, a[1] - ny * hh), V(nx, ny)), (V(xe, 0), V(1, 0))):
+            fs = [f for f in bm.faces if f.material_index == frm]; es = list({e for f in fs for e in f.edges}); vs = list({v for f in fs for v in f.verts})
+            bmesh.ops.bisect_plane(bm, geom=vs + es + fs, dist=1e-6, plane_co=co, plane_no=no)
+        n = 0
+        for f in bm.faces:
+            if f.material_index != frm: continue
+            c = f.calc_center_median(); x, y = c.x, c.z
+            if abs((x - a[0]) * nx + (y - a[1]) * ny) < hh and x < xe: f.material_index = to; n += 1
+        bm.to_mesh(o.data); bm.free(); return n
+    res['stripe'] = stripe(BASE, BLACK, NEON, (-0.10, 0.205), (0.40, 0.262), 0.009, 0.38)
+
     res['body'] = True
 
 # ------------------------------------------------------------------ preview renders (workbench, quick)
