@@ -767,10 +767,11 @@ ${DIRT_COL}` : `
       info.marshal = inst(g.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), list, 'psMarshal');
     }
     info.hairpins = hairpins.length; info.tight = corners.filter((c) => c.radius < 40).length;
-    // ---- parking bays (asphalt in the road's material, gravel in the terrain's) and houses, from the world file; nothing grows
-    // on either
+    // ---- parking bays (asphalt a lighter, worn tone than the road's in vertex colours - Task 11e: a lot beside the road must not
+    // read as a second lane -, gravel in the terrain's material) with their stall lines and parked cars, and houses, from the world
+    // file; nothing grows on either
     {
-      const am = roadMat(hw, false, o.KW, 1, null, [6, 18]); am.polygonOffsetFactor = -1; am.polygonOffsetUnits = -1;
+      const am = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
       const gm = tm.clone(); gm.onBeforeCompile = tm.onBeforeCompile; gm.customProgramCacheKey = tm.customProgramCacheKey; gm.polygonOffset = true; gm.polygonOffsetFactor = -1; gm.polygonOffsetUnits = -1;
       const pm = RW.parkingMeshes(t, surf, { asphalt: am, gravel: gm }); for (const m of pm) sc.add(m);
       info.parking = pm.reduce((a, m) => a + m.userData.polys, 0);

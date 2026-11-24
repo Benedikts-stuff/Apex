@@ -46,6 +46,37 @@ let seed = 7; const r = () => { seed = (seed * 1664525 + 1013904223) >>> 0; retu
   assert.ok(n > 15000); assert.ok(worst < 0.05, 'surf on the rideable verge off by ' + worst);
   assert.strictEqual(poke, 0, 'grid above the drape at ' + poke + ' points');
 }
+// (Task 11e) parking lots read as car parks, not as a second lane: every asphalt lot has white stall lines, on the side away
+// from the road (each runs from just inside the far outline in toward the road), inside its outline, off the road and its
+// shoulder, 2.5-5 m apart; parked cars stand inside the outlines, between the lines, well off the road's edge
+{
+  const inPoly = (P, x, z) => { let o = false; for (let a = 0, b = P.length - 1; a < P.length; b = a++) { const za = P[a][1], zb = P[b][1]; if ((za > z) !== (zb > z) && x < P[a][0] + (P[b][0] - P[a][0]) * (z - za) / (zb - za)) o = !o; } return o; };
+  const toEdge = (P, x, z) => { let e = 1e9; for (let q = 0, w = P.length - 1; q < P.length; w = q++) { const ax = P[w][0], az = P[w][1], dx = P[q][0] - ax, dz = P[q][1] - az, L2 = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)); e = Math.min(e, Math.hypot(ax + dx * u - x, az + dz * u - z)); } return e; };
+  const off = (x, z) => { const j = t.nearest(x, z, -1); return Math.abs(t.along(j, x, z)) < 2 ? Math.abs(t.lateral(j, x, z)) : 1e9; };      // (lateral from the road where a cross-section reaches the point)
+  const marks = RW.lotMarks(t), bays = RW.parkingOutlines(t);
+  assert.strictEqual(marks.length, bays.length);
+  let lines = 0, cars = 0;
+  marks.forEach((m, k) => {
+    const O = bays[k].O;
+    if (bays[k].surf !== 'asphalt') { assert.strictEqual(m.lines.length, 0, 'lines on gravel lot ' + k); return; }
+    if (k !== 9) assert.ok(m.lines.length >= 2, 'lot ' + k + ' has ' + m.lines.length + ' stall lines');      // (lot 9: a sliver under the road's edge)
+    m.lines.forEach(([fx, fz, nx, nz], q) => {
+      for (const f of [0, 0.5, 1]) { const x = fx + (nx - fx) * f, z = fz + (nz - fz) * f; assert.ok(inPoly(O, x, z), 'line outside lot ' + k); assert.ok(off(x, z) > t.hw + 0.5, 'line on the road at lot ' + k); }
+      assert.ok(toEdge(O, fx, fz) < 0.7, 'lot ' + k + ' line ' + q + ' does not start at the far outline');
+      assert.ok(Math.min(off(fx, fz), 1e8) >= Math.min(off(nx, nz), 1e8) - 1e-6, 'lot ' + k + ' line ' + q + ' runs away from the road');
+      if (q) { const [px, pz] = m.lines[q - 1], d = Math.hypot(fx - px, fz - pz); assert.ok(d > 2.3 && d < 6 || d > 7, 'lot ' + k + ' lines ' + d.toFixed(2) + ' m apart'); }
+    });
+    for (const c of m.cars) {
+      for (const [x, z] of c.corners) { assert.ok(inPoly(O, x, z), 'car outside lot ' + k); assert.ok(off(x, z) > t.hw + 2.5, 'car by the road at lot ' + k); }
+      // (no stall line runs under the car: none of its points inside the car's rectangle)
+      const [A, B, , D] = c.corners, ux = B[0] - A[0], uz = B[1] - A[1], vx = D[0] - A[0], vz = D[1] - A[1], uu = ux * ux + uz * uz, vv = vx * vx + vz * vz;
+      for (const [fx, fz, nx, nz] of m.lines) for (let f = 0; f <= 1; f += 0.05) { const px = fx + (nx - fx) * f - A[0], pz = fz + (nz - fz) * f - A[1], a = (px * ux + pz * uz) / uu, b = (px * vx + pz * vz) / vv; assert.ok(!(a > 0 && a < 1 && b > 0 && b < 1), 'car on a stall line at lot ' + k); }
+    }
+    lines += m.lines.length; cars += m.cars.length;
+  });
+  assert.ok(marks[0].lines.length >= 20 && marks[10].lines.length >= 8, 'lots 0 and 10 marked: ' + marks[0].lines.length + ', ' + marks[10].lines.length);
+  assert.ok(cars >= 8 && cars <= lines, 'parked cars ' + cars);
+}
 // lakes: their nodes are marked wet in the rings (cells with four wet corners are left out of the mesh), the 20 m ring is drawn
 // under the corridor tiles; the decoded world is let go on release
 {

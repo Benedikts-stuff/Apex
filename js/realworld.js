@@ -21,7 +21,8 @@
                              coarser rings in `coarse` = { mat, colour(x, y, z, ny, out) } (a cheap material, per-vertex colour)
      RW.waterMeshes(mat)     the lakes, one still surface for all of them (named rwWater)
      RW.parkingMeshes(t, surf, {asphalt, gravel})  the parking bays on the drawn ground, one mesh per surface (named rwParking),
-                             and their kerbs (rwKerb); RW.parkingOutlines(t) their outlines as drawn (with the access aprons)
+                             their kerbs (rwKerb), stall lines (rwLotLines) and parked cars (rwCars); RW.parkingOutlines(t) their
+                             outlines as drawn (with the access aprons); RW.lotMarks(t) where the stall lines and cars go
      RW.houses(surf)         the buildings as alpine houses in one mesh (rwHouses, userData.count) and their footprint boxes
                              { ox, oz, ux, uz, hu, hv } (centre, ridge direction, half sizes with the eaves), where nothing grows
      AX.RealWorld.release()  forget the decoded world (js/world.js calls it when a world is disposed) */
@@ -120,6 +121,7 @@
     RW.waterMeshes = (mat) => waterMeshes(RW, mat);
     RW.parkingMeshes = (t, surf, mats) => parkingMeshes(RW, t, surf, mats);
     RW.parkingOutlines = (t) => parkingOutlines(RW, t);
+    RW.lotMarks = (t) => lotMarks(RW, t);
     RW.houses = (surf) => houseMesh(RW, surf);
     return RW;
   }
@@ -533,12 +535,13 @@
 
   /* ------------------------------------------------------------------ parking bays: the world file's polygons laid on the ground
      as drawn (RW.drawnAt: the drape or the grid, whichever is on top; surf without the fine ground), in their own surface:
-     mats.asphalt (the road's material, plain asphalt: no lines) or mats.gravel (the terrain material's gravel). The outline as
+     mats.asphalt (vertex colours: a lighter, worn asphalt than the road's, Task 11e) or mats.gravel (the terrain material's gravel). The outline as
      mapped is a few corners and nicks: it is simplified, its corners rounded, and next to the road it runs on under the
      asphalt's edge, so the bay and the road meet without a gap (bayOutline). The polygon is cut into 1 m cells (each cell clipped
      to it and triangulated; cut in four, and again, where the ground bends within one), so the patch follows the ground 2 cm over
      it; under the road's ribbon it lies a centimetre below it. Round the rest of the outline a kerb (concrete for asphalt, a low
-     rim of packed earth for gravel) stands against the grass. One mesh per surface and one for the kerbs: three draw calls */
+     rim of packed earth for gravel) stands against the grass. One mesh per surface, one for the kerbs, one for the stall lines
+     and one for the cars: five draw calls */
   const clipCell = (P, x0, z0, x1, z1) => {      // Sutherland-Hodgman: polygon P [[x, z], ...] against the cell's four sides
     let out = P;
     for (const [ax, lim, keep] of [[0, x0, 1], [0, x1, -1], [1, z0, 1], [1, z1, -1]]) {
@@ -607,6 +610,74 @@
     if (!RW._bays) RW._bays = (RW.W.parking || []).map((pk) => ({ surf: pk.surf, O: bayOutline(t, pk.poly) }));
     return RW._bays;
   }
+  /* (Task 11e) what makes a lot read as a car park and not as a second lane beside the road: white stall lines and a few parked
+     cars. Per bay of parkingOutlines: { lines: [[fx, fz, nx, nz], ...] (from just inside the far outline in toward the road),
+     cars: [{ x, z, yaw, corners }] }. The stalls lie along the lot on the side away from the road, each line across it: for a lot
+     beside the road (its outline within NEAR of the centre line) along the road, the lines on the road's normals (so a lay-by
+     round a bend gets them square to its edge); for a lot away from the road along its long axis (the principal axis of its
+     outline), the lines across that. A lot at least DEEP across gets perpendicular stalls STALL apart, lines LINE long; a
+     narrower one (a lay-by) short marks PARALLEL apart, for cars parked along it. A line is left out where any of it would lie
+     outside the outline or within CLEAR of the asphalt's edge. Gravel lots get neither lines nor cars (there is nothing to paint
+     on). Cars stand in about a third of the stalls (the same ones every time), only where they are CAR_CLEAR or more past the
+     asphalt's edge (they are not obstacles, so they stand where no rider rides) */
+  const STALL = 2.5, LINE = 4.8, PARALLEL = 4.5, DEEP = 7.5, NEAR = 30, CLEAR = 0.5, CAR_CLEAR = 2.5, CAR = [4.3, 1.8], LINE_GAP = 0.15;
+  const segDist = (x, z, A, B) => { const dx = B[0] - A[0], dz = B[1] - A[1], u = Math.max(0, Math.min(1, ((x - A[0]) * dx + (z - A[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(A[0] + dx * u - x, A[1] + dz * u - z); };
+  const inside = (P, x, z) => { let o = false; for (let a = 0, b = P.length - 1; a < P.length; b = a++) { const za = P[a][1], zb = P[b][1]; if ((za > z) !== (zb > z) && x < P[a][0] + (P[b][0] - P[a][0]) * (z - za) / (zb - za)) o = !o; } return o; };
+  function lotMarks(RW, t) {
+    if (RW._marks) return RW._marks;
+    const lateral = (x, z) => { const j = t.nearest(x, z, -1); return Math.abs(t.along(j, x, z)) < 2 ? Math.abs(t.lateral(j, x, z)) : Infinity; };
+    RW._marks = parkingOutlines(RW, t).map(({ surf, O }, k) => {
+      const out = { lines: [], cars: [] }; if (surf !== 'asphalt') return out;
+      // stations across the lot: an origin o, the unit direction n away from the road and t along the lot, spaced 1 m
+      let cx = 0, cz = 0; for (const [x, z] of O) { cx += x; cz += z; } cx /= O.length; cz /= O.length;
+      const L = O.map(([x, z]) => { const j = t.nearest(x, z, -1); return [j, t.lateral(j, x, z), Math.abs(t.along(j, x, z)) < 2]; });
+      const near = L.some(([, l, on]) => on && Math.abs(l) < NEAR), st = [];
+      if (near) {
+        const sg = Math.sign(L.reduce((a, [, l, on]) => a + (on && Math.abs(l) < NEAR ? l : 0), 0)) || 1;
+        let j0 = Infinity, j1 = -1; for (const [j, l, on] of L) if (on && Math.abs(l) < NEAR) { j0 = Math.min(j0, j); j1 = Math.max(j1, j); }
+        for (let j = j0; j <= j1; j++) st.push({ o: [t.px[j], t.pz[j]], n: [t.nx[j] * sg, t.nz[j] * sg], a: [t.tx[j], t.tz[j]], v0: t.hw, v1: NEAR + 10 });
+      } else {
+        let sxx = 0, szz = 0, sxz = 0; for (const [x, z] of O) { sxx += (x - cx) ** 2; szz += (z - cz) ** 2; sxz += (x - cx) * (z - cz); }
+        const th = 0.5 * Math.atan2(2 * sxz, sxx - szz), ax = Math.cos(th), az = Math.sin(th), j0 = t.nearest(cx, cz, -1);
+        let bx = -az, bz = ax; if ((t.px[j0] - cx) * bx + (t.pz[j0] - cz) * bz > 0) { bx = -bx; bz = -bz; }
+        let u0 = 1e9, u1 = -1e9, w = 0; for (const [x, z] of O) { const u = (x - cx) * ax + (z - cz) * az; u0 = Math.min(u0, u); u1 = Math.max(u1, u); w = Math.max(w, Math.abs((x - cx) * bx + (z - cz) * bz)); }
+        for (let u = Math.ceil(u0); u <= u1; u++) st.push({ o: [cx + ax * u - bx * (w + 1), cz + az * u - bz * (w + 1)], n: [bx, bz], a: [ax, az], v0: 0, v1: 2 * w + 2 });
+      }
+      const at = (S, v) => [S.o[0] + S.n[0] * v, S.o[1] + S.n[1] * v];
+      // across the lot at a station: its far outline (the furthest point inside it, 10 cm steps in from the far side) and near one
+      const span = (S) => { let f = null; for (let v = S.v1; v > S.v0; v -= 0.1) if (inside(O, ...at(S, v))) { f = v; break; } if (f === null) return null; let m = f; while (m - 0.1 > S.v0 && inside(O, ...at(S, m - 0.1))) m -= 0.1; return [m, f]; };
+      const spans = st.map(span), depths = spans.filter(Boolean).map(([m, f]) => f - m).sort((p, q) => p - q);
+      if (!depths.length) return out;
+      const depth = depths[depths.length >> 1], deep = depth >= DEEP, step = deep ? STALL : PARALLEL, len = deep ? LINE : Math.min(2, 0.6 * depth);
+      const ok = (S, va, vb) => { for (let f = 0; f <= 1.0001; f += 0.25) { const [x, z] = at(S, va + (vb - va) * f); if (!inside(O, x, z) || lateral(x, z) <= t.hw + CLEAR) return false; } return true; };
+      let seed = 97 + k * 131; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+      let prev = null, last = -Infinity;
+      for (let q = 0; q < st.length; q++) {
+        const S = st[q], sp = spans[q]; if (!sp) { prev = null; continue; }
+        const vF = sp[1] - 0.3, vN = vF - len, F = at(S, vF);
+        // the next line STALL (PARALLEL) metres on from the last one, measured where they meet the far outline
+        if (prev && Math.hypot(F[0] - prev.F[0], F[1] - prev.F[1]) < step) continue;
+        if (q - last > 1.5 * step + 2 && prev) prev = null;      // (a gap in the lot: start afresh)
+        if (!ok(S, vF, vN)) { prev = null; continue; }
+        const N = at(S, vN); out.lines.push([...F, ...N]); last = q;
+        // a car in the stall before this line (between it and the last one), about every third stall: its length along the lines
+        // (across them in a lay-by), its front a little in from the far ends, and clear of both lines by LINE_GAP all round
+        if (prev && rnd() < 0.36) {
+          // (u: along the two lines, toward the far side - the stall's own direction, whatever the far outline does)
+          const mx = (prev.F[0] + F[0]) / 2, mz = (prev.F[1] + F[1]) / 2, ex = F[0] - N[0] + prev.F[0] - prev.N[0], ez = F[1] - N[1] + prev.F[1] - prev.N[1], el = Math.hypot(ex, ez), ux = ex / el, uz = ez / el;
+          const back = deep ? CAR[0] / 2 + 0.25 : CAR[1] / 2 + 0.3, x = mx - ux * back, z = mz - uz * back;
+          const hl = deep ? CAR[0] / 2 : CAR[1] / 2, hs = deep ? CAR[1] / 2 : CAR[0] / 2;      // (half its length across the lot, along it)
+          const corners = [[-hl, -hs], [hl, -hs], [hl, hs], [-hl, hs]].map(([dn, da]) => [x + ux * dn - uz * da, z + uz * dn + ux * da]);
+          const rim = []; for (let k = 0; k < 4; k++) { const A = corners[k], B = corners[(k + 1) % 4]; const nk = Math.ceil(Math.hypot(B[0] - A[0], B[1] - A[1]) / 0.1); for (let f = 0; f < nk; f++) rim.push([A[0] + (B[0] - A[0]) * f / nk, A[1] + (B[1] - A[1]) * f / nk]); }
+          const clear = rim.every(([px, pz]) => segDist(px, pz, prev.F, prev.N) > LINE_GAP && segDist(px, pz, F, N) > LINE_GAP);
+          if (clear && corners.every(([cx2, cz2]) => inside(O, cx2, cz2) && lateral(cx2, cz2) > t.hw + CAR_CLEAR)) out.cars.push({ x, z, yaw: deep ? Math.atan2(uz, ux) : Math.atan2(ux, -uz), corners });
+        }
+        prev = { S, F, N };
+      }
+      return out;
+    });
+    return RW._marks;
+  }
   function parkingMeshes(RW, t, surf, mats) {
     const THREE = root.THREE, by = { asphalt: [], gravel: [] }, CELL = 1, LIFT = 0.018;
     for (const b of parkingOutlines(RW, t)) (by[b.surf] || by.asphalt).push(b.O);
@@ -674,9 +745,13 @@
         for (let v = 0; v < up.length; v++) pos[v * 3 + 1] += up[v];
       }
       const nv = pos.length / 3, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-      if (kind === 'asphalt') {      // the road shader: 1.6 m off a centre line (no lines, no wheel tracks), its noise running over the ground
-        const rd = new Float32Array(nv * 2); for (let v = 0; v < nv; v++) { rd[v * 2] = 1.6; rd[v * 2 + 1] = pos[v * 3] * 0.8 + pos[v * 3 + 2] * 0.6; }
-        g.setAttribute('aRd', new THREE.BufferAttribute(rd, 2)); g.setAttribute('aKb', new THREE.BufferAttribute(new Float32Array(nv * 3), 3));
+      if (kind === 'asphalt') {      // (Task 11e) a lighter, worn asphalt than the road's, in patches a few metres across: not a second lane
+        const col = new Float32Array(nv * 3), base = C(LOT_TONE), warm = C(LOT_WORN);
+        for (let v = 0; v < nv; v++) {
+          const x = pos[v * 3], z = pos[v * 3 + 2], a = vnoise(x / 4.5, z / 4.5), b = vnoise(x / 1.6 + 17, z / 1.6 - 5), f = 0.92 + 0.12 * a + 0.05 * b, w = Math.max(0, a - 0.55) * 1.6;
+          col[v * 3] = (base.r + (warm.r - base.r) * w) * f; col[v * 3 + 1] = (base.g + (warm.g - base.g) * w) * f; col[v * 3 + 2] = (base.b + (warm.b - base.b) * w) * f;
+        }
+        g.setAttribute('color', new THREE.BufferAttribute(col, 3));
       } else {      // the terrain shader: gravel all over, no forest tint, no road earth
         g.setAttribute('aRoad', new THREE.BufferAttribute(new Float32Array(nv).fill(99), 1)); g.setAttribute('aGrav', new THREE.BufferAttribute(new Float32Array(nv).fill(1), 1)); g.setAttribute('aFor', new THREE.BufferAttribute(new Float32Array(nv), 1));
       }
@@ -687,7 +762,49 @@
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(kp, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(kc, 3)); g.computeVertexNormals(); g.computeBoundingSphere();
       const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 })); m.receiveShadow = true; m.name = 'rwKerb'; m.userData.polys = 0; meshes.push(m);
     }
+    // (Task 11e) the stall lines, painted on the bay (LINE_W wide, following its surface every half metre), and the parked cars
+    const marks = lotMarks(RW, t), lp = [], li = [], cp = [], cc = [];
+    for (const m of marks) for (const [fx, fz, nx, nz] of m.lines) {
+      const dx = nx - fx, dz = nz - fz, L = Math.hypot(dx, dz), sx = -dz / L * LINE_W / 2, sz = dx / L * LINE_W / 2, n = Math.max(1, Math.ceil(L / 0.5)), b0 = lp.length / 3;
+      for (let k = 0; k <= n; k++) { const x = fx + dx * k / n, z = fz + dz * k / n; for (const e of [-1, 1]) lp.push(x + sx * e, yAt(x + sx * e, z + sz * e) + 0.008, z + sz * e); }
+      for (let k = 0; k < n; k++) { const a = b0 + k * 2; li.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    }
+    if (lp.length) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); g.setIndex(li); g.computeVertexNormals(); g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: C(LINE_COL), roughness: 0.85, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+      m.receiveShadow = true; m.name = 'rwLotLines'; m.userData.polys = 0; meshes.push(m);
+    }
+    let ci = 0;
+    for (const m of marks) for (const car of m.cars) carGeometry(cp, cc, car, yAt(car.x, car.z) - LIFT, C(CAR_COLS[(ci++ * 5 + 3) % CAR_COLS.length]), C);
+    if (cp.length) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(cp, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3)); g.computeVertexNormals(); g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.1, flatShading: true, side: THREE.DoubleSide }));
+      m.castShadow = true; m.receiveShadow = true; m.name = 'rwCars'; m.userData.polys = 0; meshes.push(m);
+    }
     return meshes;
+  }
+  const LOT_TONE = '#8b8984', LOT_WORN = '#9a958b', LINE_COL = '#ebe7de', LINE_W = 0.12;
+  const CAR_COLS = ['#d8d5ce', '#9da2a7', '#34445c', '#76302d', '#2e3a32', '#25262a', '#b5a57c', '#5d6670'];
+  // value noise in 0..1 (a hash on the integer grid, smoothly blended): the worn patches of a lot's asphalt
+  const vhash = (i, j) => { let h = (i * 374761393 + j * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const vnoise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
+    return (vhash(i, j) * (1 - su) + vhash(i + 1, j) * su) * (1 - sv) + (vhash(i, j + 1) * (1 - su) + vhash(i + 1, j + 1) * su) * sv; };
+  /* one parked car, low-poly as the houses: a body box, a cabin narrowing to its roof (glass round it, the body's colour on top),
+     four dark wheels; flat triangles with vertex colours, appended to pos / col. car: { x, z, yaw } (yaw: its length along
+     (cos, sin) in x, z), y: the ground under it */
+  function carGeometry(pos, col, car, y, body, C) {
+    const glass = C('#28313a'), tyre = C('#1c1c1e'), cs = Math.cos(car.yaw), sn = Math.sin(car.yaw);
+    const P = ([a, h, b]) => [car.x + a * cs - b * sn, y + h, car.z + a * sn + b * cs];
+    const quad = (A, B, Cq, D, c) => { for (const v of [A, B, Cq, A, Cq, D]) { pos.push(...P(v)); col.push(c.r, c.g, c.b); } };
+    // a frustum from a bottom rectangle (half sizes l0, w0 at h0, offset o0 along) to a top one, d across; sides in sc, top in tc
+    const block = (l0, w0, h0, o0, l1, w1, h1, o1, sc, tc, d = 0) => {
+      const b = [[o0 - l0, h0, d - w0], [o0 + l0, h0, d - w0], [o0 + l0, h0, d + w0], [o0 - l0, h0, d + w0]], t = [[o1 - l1, h1, d - w1], [o1 + l1, h1, d - w1], [o1 + l1, h1, d + w1], [o1 - l1, h1, d + w1]];
+      for (let k = 0; k < 4; k++) { const k1 = (k + 1) % 4; quad(b[k], b[k1], t[k1], t[k], sc); }
+      quad(t[3], t[2], t[1], t[0], tc); quad(b[0], b[1], b[2], b[3], sc);
+    };
+    block(2.1, 0.88, 0.24, 0, 2.05, 0.86, 0.9, 0, body, body);                 // the body, down over the wheels
+    block(1.2, 0.8, 0.9, -0.15, 0.85, 0.68, 1.4, -0.3, glass, body);          // the cabin: glass round it, its roof the body's colour
+    for (const [a, b] of [[1.3, 0.74], [1.3, -0.74], [-1.3, 0.74], [-1.3, -0.74]]) block(0.31, 0.12, 0, a, 0.31, 0.12, 0.6, a, tyre, tyre, b);   // wheels
   }
 
   /* ------------------------------------------------------------------ houses: the world file's buildings as alpine houses -

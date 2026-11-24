@@ -11,6 +11,8 @@
                their side - except on an open verge wider than 6 m past the asphalt (meadow, parking bay), where they stand off the
                asphalt (|lateral| >= hw + 0.5); those are counted and listed (wide)
      parking   every parking polygon of the world file has a ground patch (a ray down inside it hits rwParking)
+     lots      (Task 11e) the lots' asphalt lighter than the road's, their stall lines (rwLotLines) on the bays, a parked car
+               (rwCars) on every car spot of RW.lotMarks
      parkFree  no chevron, curve sign, kilometre stone, delineator or marshal post stands on a bay or its apron
      houses    rwHouses holds as many houses as the world file has buildings, and a ray down inside each footprint hits a roof
      gates     the start gantry (psGateStart) at startIdx, the finish gantry (psGateFinish) at finishIdx
@@ -87,6 +89,28 @@
       // (a sliver along the road's edge with no point a metre clear of the asphalt: any point inside it - its patch lies under the ribbon there)
       PK.forEach((pk, k) => { const q = inside(pk.poly, true) || inside(pk.poly, false); if (!q || !isFinite(hit(objs, q[0], q[1]))) bad.push([k, pk.surf, q && q.map((v) => +v.toFixed(1))]); });
       out.parking = { pass: PK.length > 0 && !bad.length, n: PK.length, meshes: objs.length, bad: bad.slice(0, 5) };
+    }
+    // (lots, Task 11e) a lot reads as a car park, not as a second lane: its asphalt a lighter tone than the road's (the mean of
+    // the bay's vertex colours at least 15 % lighter), the stall lines of RW.lotMarks drawn (rwLotLines: every line's ends and
+    // middle 0-3 cm over the bay), a parked car (rwCars) at every car spot, standing on the bay
+    {
+      const RWr = window.AX.RealWorld.of(t), marks = RWr.lotMarks(t), bays = named.rwParking || [], bad = [];
+      const lum = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b, road = new THREE.Color('#6c6b6a').convertSRGBToLinear();
+      const asph = bays.find((m) => m.geometry.attributes.color); let tone = 0;
+      if (asph) { const c = asph.geometry.attributes.color; for (let k = 0; k < c.count; k++) tone += lum(c.getX(k), c.getY(k), c.getZ(k)); tone /= c.count; }
+      const lighter = tone / lum(road.r, road.g, road.b);
+      if (!(lighter >= 1.15)) bad.push(['tone', +lighter.toFixed(2)]);
+      const L = named.rwLotLines || [], C = named.rwCars || [];
+      let nl = 0, nc = 0;
+      for (const m of marks) for (const [fx, fz, nx, nz] of m.lines) {
+        nl++;
+        for (const f of [0.02, 0.5, 0.98]) {
+          const x = fx + (nx - fx) * f, z = fz + (nz - fz) * f, yl = hit(L, x, z), yb = hit(bays, x, z);
+          if (!(yl - yb >= -0.001 && yl - yb <= 0.03)) bad.push(['line', +x.toFixed(1), +z.toFixed(1), +(yl - yb).toFixed(3)]);
+        }
+      }
+      for (const m of marks) for (const c of m.cars) { nc++; const yc = hit(C, c.x, c.z), yb = hit(bays, c.x, c.z); if (!(yc - yb > 1.2 && yc - yb < 1.6)) bad.push(['car', +c.x.toFixed(1), +c.z.toFixed(1), +(yc - yb).toFixed(2)]); }
+      out.lots = { pass: !bad.length && nl > 0 && nc > 0 && L.length === 1 && C.length === 1, lines: nl, cars: nc, lighter: +lighter.toFixed(2), bad: bad.slice(0, 5) };
     }
     // (parkFree, Task 11b) no chevron, curve sign, kilometre stone, delineator or marshal post stands on a parking bay or its
     // access apron (a ray down at it hits rwParking)
