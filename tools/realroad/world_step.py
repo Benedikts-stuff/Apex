@@ -146,6 +146,13 @@ def run(cfg, cd, out_dir):
     import grade
     nat = edges.stitch(tx, tz, np.array(heights), world.H_STEP, np.nan)
     surfs = grade.surfaces([Polygon(p["poly"]) for p in park], xz, np.array(prof["y"]) - alt0, cfg["width"], lambda x, z: nat.at(x, z))
+    drop = grade.clashes(surfs)
+    if drop:
+        # (a lot its neighbour's graded shoulder would stand a cliff against, or one reaching toward a tight bend's centre:
+        # left out, grade.clashes)
+        _log(t0, "parking: %d lot(s) left out (a cliff to a neighbour, or inside a tight bend): %s" % (len(drop), drop))
+        park = [p for k, p in enumerate(park) if k not in drop]
+        surfs = grade.surfaces([Polygon(p["poly"]) for p in park], xz, np.array(prof["y"]) - alt0, cfg["width"], lambda x, z: nat.at(x, z))
     moved = sum(grade.grade(h, x0, z0, world.H_STEP, surfs) for (x0, z0), h in zip(origins, heights))
     _log(t0, "parking graded: %d tile nodes; falls %s" % (moved, " ".join("%+.1f%%%s" % (100 * S["fall"], "" if S["near"] else "(off)") for S in surfs)))
 

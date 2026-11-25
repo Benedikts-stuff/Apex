@@ -11,7 +11,9 @@ require(path.join(R, 'js/realworld.js'));
    spacing of the stall lines' starts along a far outline that runs oblique to them) */
 const K = {
   kesselberg: { lakes: true, PARKS: [0, 2, 3, 10], PLAIN: [1, 4, 5, 6, 9], minLines: 8, gap: 4, big: [[0, 20], [10, 15]], wet: 1000 },
-  oberjoch: { lakes: false, PARKS: [0, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17], PLAIN: [1, 6, 15, 18], minLines: 4, gap: 6, big: [[0, 50], [11, 25]], wet: 300 }
+  // (the Oberjoch's lots renumbered since Task 7 left three out, grade.clashes: the lot past the finish 90 m off, the one inside
+  // the 16 m bend at s 240, the small one on the hillside by hairpin 3198)
+  oberjoch: { lakes: false, PARKS: [0, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15], PLAIN: [1, 6], minLines: 4, gap: 6, big: [[0, 50], [10, 25]], wet: 300 }
 };
 function check(id, K) {
   const t = new AX.Track(id), RW = AX.RealWorld.of(t), I2 = 2000;      // (a sample up the road)
@@ -51,7 +53,11 @@ function check(id, K) {
       const i = t.startIdx + Math.floor(r() * (t.finishIdx - t.startIdx)), s = r() < 0.5 ? 0 : 1, sg = s ? 1 : -1, Ei = Math.min(FG.E[s][i], FG.E[s][i + 1]), d = r() * (Ei - 0.5), x = t.px[i] + t.nx[i] * sg * d, z = t.pz[i] + t.nz[i] * sg * d;
       if (Math.abs(t.nearest(x, z, -1) - i) > 6) continue; n++;
       const want = t.roadY(x, z, i); if (d <= Math.min(t.bar[s][i], 16)) worst = Math.max(worst, Math.abs(FG.surf(x, z).y - want));
-      if (d > t.hw && gridY(x, z) > want - (d > Ei - 1 ? 0 : 0.02)) poke++;      // (it keeps 5 mm more: its test points lie 25 cm apart)
+      // (past the strip's edge, 16 m, the drape runs from the physics' ground onto the grid, Task 7: there under the drape as drawn,
+      // to a centimetre - it bends from the physics' level value down or up onto the grid there, metres at times, and between
+      // its 25 cm columns the grid's creases stand a few millimetres over its chords; its polygon offset draws it over that)
+      const top = d > 16 ? RW.drapeAt(x, z, i) + 0.01 : want;
+      if (d > t.hw && gridY(x, z) > top - (d > Ei - 1 || d > 16 ? 0 : 0.02)) poke++;      // (it keeps 5 mm more: its test points lie 25 cm apart)
     }
     assert.ok(n > 15000); assert.ok(worst < 0.05, 'surf on the rideable verge off by ' + worst);
     assert.strictEqual(poke, 0, 'grid above the drape at ' + poke + ' points');

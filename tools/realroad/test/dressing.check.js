@@ -113,7 +113,7 @@
     // to the top of the cut (where, having risen 0.8 m, it flattens to a slope of 0.55, as the face finds it; at most 14.5 m
     // out), every 25 cm: a step reads as rock where the face shows at its height or the ground there is rock (weight >= 0.5). The
     // row reads as rock where that is at least 0.8 of the cut's rise; a row with less than 0.3 m of cut has none to show and is
-    // counted apart (noCut), not in the share. Floors: 85 % of the rows with a cut, 70 % of each run (bar the two gentle ones, below).
+    // counted apart (noCut), not in the share. Floors: 85 % of the rows with a cut, 70 % of each run (bar the gentle ones per track, below).
     // And no grass tuft or flower stands where the ground weight is 0.2 or more (the zone the shader paints, not only its core)
     {
       const RW = AX.RealWorld.of(t), drawn = (x, z, i) => RW.drawnAt(x, z, i), sgn = (s) => (s ? 1 : -1);
@@ -177,9 +177,12 @@
         if (!o.isInstancedMesh || !(o.geometry.attributes.aRk || (o.material.customProgramCacheKey && o.material.customProgramCacheKey() === 'ps-flower'))) return;
         for (let k = 0; k < o.count; k++) { o.getMatrixAt(k, m4b); pb.setFromMatrixPosition(m4b); if (!near.has(ck(pb.x, pb.z))) continue; tufts++; if (rockW(pb.x, pb.z) >= TUFT_MAX) onRock.push([t.nearest(pb.x, pb.z, -1), +pb.x.toFixed(1), +pb.z.toFixed(1)]); }
       });
-      // each run holds 70 % too, but the two where the DGM hillside is gentler than 22 degrees (a meadow the survey called a cut,
-      // not coloured on purpose): side 1, samples 285-330 and 3591-3650, which are reported and exempt
-      const GENTLE = [[1, 285, 330], [1, 3591, 3650]], gentle = (r) => GENTLE.some(([s, a, b]) => r.s === s && r.i0 <= b && r.i1 >= a);
+      // each run holds 70 % too, but where the DGM hillside is gentler than 22 degrees (a meadow the survey called a cut, not
+      // coloured on purpose), per track: the Kesselberg's side 1, samples 285-330 and 3591-3650, which are reported and exempt.
+      // The Oberjoch has none: the Kanzel (side 0, from s 4375 since Task 7) rises at 44-66 degrees (x1.3; 37-60 in the raw DGM)
+      // where its face shows; its first rows, 22-40 degrees, were a grass bank the survey had called rock (images 1466179005489062,
+      // 1055830927280155) and are a bank now
+      const GENTLE = { kesselberg: [[1, 285, 330], [1, 3591, 3650]] }[t.def.id] || [], gentle = (r) => GENTLE.some(([s, a, b]) => r.s === s && r.i0 <= b && r.i1 >= a);
       const lowRuns = runs.filter((r) => r.rows && r.rock < 0.7 * r.rows);
       const lowFail = lowRuns.filter((r) => !gentle(r)), lowKnown = lowRuns.filter(gentle);
       out.rockCover = { pass: (!rows || rock >= 0.85 * rows) && !lowFail.length && !onRock.length, lowFail: lowFail.map((r) => [r.s, r.i0, r.i1]), exempt: lowKnown.map((r) => [r.s, r.i0, r.i1, +(r.rock / r.rows).toFixed(2)]), rows, rock, share: rows ? +(rock / rows).toFixed(3) : 1, face1m: byFace, noCut, band, tufts, onRock: onRock.length, firstOnRock: onRock.slice(0, 5), bad,

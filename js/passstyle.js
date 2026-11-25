@@ -1667,10 +1667,10 @@ ${DIRT_COL}` : `
             // (the front column: from the strip's edge behind the cap forward onto the wall's face line)
             const x0 = k ? strip.p[o] : t.px[i] + nx * (bar + 0.02), z0 = k ? strip.p[o + 2] : t.pz[i] + nz * (bar + 0.02);
             const xe = x0 + ex * A, ze = z0 + ez * A, ye = Math.min(sy - 0.05, drawn(xe, ze) - 0.25);
-            // (Task 7: the front column starts where the wing's top starts, on the wall's leaned face at the pier - from the strip's
-            // edge behind the cap it ran diagonally behind the wing's top, and where the bank drops steeply onto a verge past a tall
+            // (Task 7: the front column starts on the face line at the pier too, where the wing's top starts - from the strip's edge
+            // behind the cap it ran diagonally behind the wing's top, and where the bank drops steeply onto a verge past a tall
             // wall's end a slot opened between the two)
-            const lean = 0.06 * t.wallH[sd][i], xs = k ? strip.p[o] : t.px[i] + nx * (bar + lean), zs = k ? strip.p[o + 2] : t.pz[i] + nz * (bar + lean);
+            const xs = k ? strip.p[o] : x0, zs = k ? strip.p[o + 2] : z0;
             // (Task 7: not down into a dip the hillside makes and climbs out of further along - the flat shoulder in front of a
             // retaining wall eases into the hill behind it, a trough at its end - but over it, as high as the ground further on: a
             // trough between the pier and a bank rising past the wall's end showed as a slot at its foot)
@@ -1700,8 +1700,10 @@ ${DIRT_COL}` : `
           // the wing: stone on the wall's face line under the bank's front column, from the road's ditch to its top. (Task 11i) Its
           // top runs under that column (2 cm behind the line) past the pier: leaned back as the wall's own top it lay 16 cm behind
           // the bank's front edge, and low over the road, where the bank comes down, the bank's underside showed over it
-          const f0 = face.p.length / 3, lean = 0.06 * t.wallH[sd][i];
-          G[0].forEach(([, yy], q) => { const a = A0 * q / BQ, L = q ? bar + 0.02 : bar + lean; face.p.push(t.px[i] + nx * bar + ex * a, y - 0.45, t.pz[i] + nz * bar + ez * a, t.px[i] + nx * L + ex * a, yy + 0.02, t.pz[i] + nz * L + ez * a); face.st.push(a, 0, a, yy + 0.47 - y); });
+          // (Task 7: on the face line from the pier on, its top too: leaned back at the pier as the wall's own top, its first quad
+          // twisted and faced back toward the wall, seen from behind from far along the road past the end)
+          const f0 = face.p.length / 3;
+          G[0].forEach(([, yy], q) => { const a = A0 * q / BQ, L = bar + 0.02; face.p.push(t.px[i] + nx * bar + ex * a, y - 0.45, t.pz[i] + nz * bar + ez * a, t.px[i] + nx * L + ex * a, yy + 0.02, t.pz[i] + nz * L + ez * a); face.st.push(a, 0, a, yy + 0.47 - y); });
           for (let q = 0; q < BQ; q++) { const a = f0 + q * 2; outTri(face, [-nx, 0, -nz], a, a + 1, a + 2, true); outTri(face, [-nx, 0, -nz], a + 1, a + 3, a + 2, true); }
         }
       };

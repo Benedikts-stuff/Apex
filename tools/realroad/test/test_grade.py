@@ -145,3 +145,40 @@ class GradeTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LotsTogetherTest(unittest.TestCase):
+    """(Task 7) lots near each other: graded as one where they touch, each one's own ground kept against a later neighbour's cut,
+    and the smaller of two that only a cliff could join left out; a lot reaching toward a tight bend's centre left out"""
+    W = 7.5
+
+    def setUp(self):
+        self.xz = np.stack([np.arange(0, 301, 2.0), np.zeros(151)], 1)
+        self.y = np.zeros(151)
+
+    def test_touching_lots_are_one_surface(self):
+        a, b = box(-60, 40, -40, 60), box(-38, 40, -20, 60)      # 2 m apart, away from the road (past its start)
+        self.assertEqual(grade.groups([a, b]), [[0, 1]])
+        S = grade.surfaces([a, b], self.xz, self.y, self.W, lambda x, z: 0.1 * np.asarray(x, float))
+        self.assertEqual(len(S), 1)
+        self.assertEqual(S[0]["lots"], [0, 1])
+
+    def test_a_later_lot_does_not_tilt_an_earlier_one(self):
+        # two far lots 8 m apart on a hillside rising 0.5 m per metre in x: the second's cut and fill reaches the first
+        ground = lambda x, z: 0.5 * np.asarray(x, float)  # noqa: E731
+        a, b = box(100, 40, 120, 60), box(128, 40, 148, 60)
+        S = grade.surfaces([a, b], self.xz, self.y, self.W, ground)
+        gx, gz = np.meshgrid(np.arange(80, 171, 2.0), np.arange(20, 81, 2.0))
+        H = ground(gx, gz)
+        grade.grade(H, 80.0, 20.0, 2.0, S)
+        inside = np.array([a.contains(__import__("shapely").geometry.Point(p)) for p in zip(gx.ravel(), gz.ravel())]).reshape(gx.shape)
+        want = S[0]["h"](np.stack([gx[inside], gz[inside]], 1))
+        np.testing.assert_allclose(H[inside], want, atol=1e-6)
+        self.assertEqual(grade.clashes(S), [0])      # (a 4 % plane each, 14 m apart in height across 8 m: one out - equal, the first)
+
+    def test_lot_inside_a_tight_bend_is_left_out(self):
+        a = np.linspace(0, np.pi, 26)
+        xz = np.stack([16 * np.sin(a), 16 - 16 * np.cos(a)], 1)
+        S = grade.surfaces([box(1, 6, 12, 26)], xz, np.zeros(26), self.W, lambda x, z: np.zeros(np.shape(x)))
+        self.assertTrue(S[0]["near"] and S[0]["bend"] > grade.BEND)
+        self.assertEqual(grade.clashes(S), [0])

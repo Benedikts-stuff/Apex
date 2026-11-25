@@ -182,6 +182,30 @@ class EdgeTest(unittest.TestCase):
         r = self.run_edges(straight(), high, survey=[dict(survey[0], h=1.5)])
         np.testing.assert_allclose(r["wall_h"][0, mid], 1.5)
 
+    def test_survey_wall_heights_ramp_and_fill_from_the_nearest(self):
+        # (Task 7) two stretches of one retaining wall with different heights: the top runs from one to the other over WALL_RAMP
+        # metres round their meeting, and a sample the vote made wall past the last stretch takes the nearest stretch's height
+        high = lambda x, z: np.where(np.asarray(z) < -HW, 6.0 * np.clip((-np.asarray(z) - HW - 1.0) / 1.0, 0, 1), 0.0)  # noqa: E731
+        survey = [{"s0": 0, "s1": 60, "side": 0, "kind": "retaining", "h": 3.0}, {"s0": 62, "s1": 100, "side": 0, "kind": "retaining", "h": 1.5},
+                  {"s0": 106, "s1": 200, "side": 0, "kind": "rock"}]
+        r = self.run_edges(straight(), high, survey=survey)
+        s, h = r["s"], r["wall_h"][0]
+        on = r["type"][0] == edges.WALL
+        np.testing.assert_allclose(h[on & (s < 40)], 3.0)
+        np.testing.assert_allclose(h[on & (s > 82) & (s <= 100)], 1.5)
+        mid = on & (s > 50) & (s < 72)
+        self.assertTrue(mid.any() and (np.diff(h[mid]) <= 1e-9).all() and (np.abs(np.diff(h[on & (s < 100)])) < 0.25).all())
+        self.assertTrue((h[on & (s > 100)] == 1.5).all())      # (not the run's median, 3 m, as before)
+
+    def test_parking_verge_short_of_a_bends_fold(self):
+        # (Task 7) a lot on the inside of a 16 m bend: its verge ends short of FOLD x the radius (the cross-sections fold there)
+        a = np.linspace(0, np.pi, 26)
+        xz = np.stack([16 * np.sin(a), 16 - 16 * np.cos(a)], 1)      # a half circle of radius 16 m round (0, 16): a right-hand bend
+        r = self.run_edges(xz, parking=[(box(1, 6, 12, 26), 0)])
+        mid = slice(6, 20)
+        self.assertTrue((r["type"][1, mid] == edges.NONE).all())
+        self.assertTrue((r["off"][1, mid] <= edges.FOLD * 16 - edges.FOLD_GAP + 0.3).all() and (r["off"][1, mid] > 8).all())
+
     def test_survey_rock_carries_its_netting(self):
         # (Part E) a rock stretch the survey saw rockfall netting on: its runs say so ([.., net]), the others carry net 0
         survey = [{"s0": 0, "s1": 60, "side": 0, "kind": "rock", "net": True}, {"s0": 60, "s1": 200, "side": 0, "kind": "rock"}]

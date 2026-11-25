@@ -18,7 +18,8 @@ The rule, first match wins (at the sample's edge, half width hw):
   survey    a stretch of the track's survey (tools/realroad/tracks/<id>.survey.json, read by eye from street-level images) that
             covers the sample: its kind - rail, wall (a low wall on the valley side, VALLEY_WALL_H high), retaining (a wall
             holding the hillside, as high as the cut it holds: the ground's rise within 3 m behind it, RETAINING_MIN to
-            RETAINING_MAX, or the height `h` the stretch gives where the image shows it), rock, bank or none (type 6 by the
+            RETAINING_MAX, or the height `h` the stretch gives where the image shows it; between two stretches of one wall with
+            different heights its top runs from one to the other over WALL_RAMP metres), rock, bank or none (type 6 by the
             verge rules below). A rock stretch may say `net`: rockfall netting hangs over the face. Where no stretch covers a
             sample the terrain rule decides
   drop      the ground falls more than 1.5 m within 4 m of the edge: rail
@@ -27,7 +28,8 @@ The rule, first match wins (at the sample's edge, half width hw):
             within 2 m, or 15 m, at least 1.5 m; forest cover ends it at the tree line (first forest cell), at least 2.0 m,
             so the crash line and the trees coincide; the surface stays grass
   bales     on the outside of corners tighter than 25 m radius, over type 6 and bank (race dressing, no real rail is replaced)
-Whatever the type, a barrier never lies past the midpoint between this leg and another leg of the road (hairpin insides).
+Whatever the type, a barrier never lies past the midpoint between this leg and another leg of the road (hairpin insides), nor
+past the centre of a bend on its inside; a verge out to a parking lot not past FOLD x the bend's radius less FOLD_GAP there.
 Types are voted over a short window so a single odd sample does not make a run of its own. A wall's height and whether it
 holds the hillside (hold 1) or stands on the valley side (hold 0) go out with it (wall_h, hold).
 """

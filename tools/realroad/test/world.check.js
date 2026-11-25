@@ -1,7 +1,9 @@
 /* Browser checks for the real-road world (Task 9): load the game, start a race on a real track (vol 0), then paste this
    file into the page (or add it as a script tag) and run  APEXWORLD.run()  -> { pass, checks: {a, b, verge, c, d, trees, flora} }.
    It reads the game state only (window.APEX), and draws nothing.
-     a      the drawn ground 20-200 m off the road is the baked terrain (RW.natAt) within 0.15 m
+     a      the drawn ground 20-200 m off the road is the baked terrain within 0.15 m: the tile's own nodes as the grid draws a
+            cell, two triangles split from (k + 1, j) to (k, j + 1) (Task 7: against RW.natAt's bilinear surface a cell twisted by
+            1.1 m on the Kesselberg at x1.2 differed by 0.17 m inside it, all four corners exact)
      b      on the asphalt, world.heightAt is the road's height within 3 cm
      verge  on a rideable verge (bar type 6, inside the ground strip) the drawn ground (a ray down onto the ground meshes)
             is the physics ground (track.roadY, which rides groundAt there) within 5 cm
@@ -23,13 +25,18 @@
     const RW = window.AX.RealWorld && window.AX.RealWorld.of ? window.AX.RealWorld.of(t) : null;
     const r = rnd(9), i0 = t.startIdx, i1 = t.finishIdx;
     const nearRoad = (x, z, lim) => { const j = t.nearest(x, z, -1); return Math.hypot(t.px[j] - x, t.pz[j] - z) < lim; };
-    // (a) natural ground away from the road
+    // (a) natural ground away from the road: the baked heights (T.h) over the grid's triangles
+    const natTri = (x, z) => {
+      const T = RW.tileAt(x, z), st = RW.step, NN = RW.NN, fx = Math.min(NN - 1, Math.max(0, (x - T.x0) / st)), fz = Math.min(NN - 1, Math.max(0, (z - T.z0) / st));
+      const i = Math.min(NN - 2, Math.floor(fx)), j = Math.min(NN - 2, Math.floor(fz)), u = fx - i, v = fz - j, a = j * NN + i, H = T.h;
+      return u + v <= 1 ? H[a] + (H[a + 1] - H[a]) * u + (H[a + NN] - H[a]) * v : H[a + NN + 1] + (H[a + NN] - H[a + NN + 1]) * (1 - u) + (H[a + 1] - H[a + NN + 1]) * (1 - v);
+    };
     {
       const bad = []; let n = 0;
       for (let k = 0; k < 400 && n < 30; k++) {
         const i = i0 + Math.floor(r() * (i1 - i0)), sg = r() < 0.5 ? -1 : 1, d = 20 + r() * 180, x = t.px[i] + t.nx[i] * sg * d, z = t.pz[i] + t.nz[i] * sg * d;
         if (nearRoad(x, z, 24) || !RW || !RW.inCorridor(x, z)) continue;      // outside the cut and fill band, on the fine ground
-        n++; const a = w.heightAt(x, z), b = RW.natAt(x, z); if (!(Math.abs(a - b) <= 0.15)) bad.push([+x.toFixed(1), +z.toFixed(1), +(a - b).toFixed(3)]);
+        n++; const a = w.heightAt(x, z), b = natTri(x, z); if (!(Math.abs(a - b) <= 0.15)) bad.push([+x.toFixed(1), +z.toFixed(1), +(a - b).toFixed(3)]);
       }
       out.a = { pass: !!RW && n === 30 && !bad.length, n, bad: bad.slice(0, 5) };
     }

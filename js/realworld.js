@@ -163,7 +163,19 @@
     // (XN: its next column, the first on the grid)
     const COLS = drapeCols(hw, W), XR = [new Float32Array(N), new Float32Array(N)], XN = [new Float32Array(N), new Float32Array(N)];
     const XC = [new Int16Array(N), new Int16Array(N)];      // (XN's column)
-    for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) { let c = 0; while (c < COLS.length - 2 && COLS[c] < E[s][i] - 0.5 - 1e-6) c++; XR[s][i] = COLS[c]; XN[s][i] = COLS[c + 1]; XC[s][i] = c + 1; }
+    for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) { let c = 0; while (c < COLS.length - 2 && COLS[c] < E[s][i] - 0.5 - 1e-6) c++; XR[s][i] = Math.min(COLS[c], W); XN[s][i] = COLS[c + 1]; XC[s][i] = c + 1; }
+    // (Task 7) exact no further than the ground strip's edge W: past it the physics holds the strip's last value level, which is
+    // no ground. A drape reaching past it (a verge out to the strip's edge, a parking lot) runs from the physics' ground at W onto
+    // the grid at its reach over its columns between (blend; elsewhere XR and XN are neighbouring columns and nothing changes)
+    const blend = (sd, k, d) => { const a = XR[sd][k], b = XN[sd][k]; return d >= b - 1e-6 ? 1 : smoothstep(a, b, d); };
+    // (between the two the drape keeps the grid's own shape, offset by how far the physics' ground at W stands from the grid there,
+    // the offset fading out: blended straight from the level value it dipped under a lot rising past the edge, and the grid there
+    // was sunk under that dip)
+    const blendY = (sd, k, d, g) => {
+      const f = blend(sd, k, d); if (f === 1) return g;
+      const sg = sd ? 1 : -1, L = XR[sd][k], gW = gridY(t.px[k] + t.nx[k] * sg * L, t.pz[k] + t.nz[k] * sg * L), yW = t.groundAt(k, sg * L);
+      return gW === gW ? g + (yW - gW) * (1 - f) : lerp(t.groundAt(k, sg * d), g, f);
+    };
     // per tile: ground height GH, metres past the barrier GE (99 far from the road), the terrain shader's distance from the
     // road RD, and the nearest road sample NI (-1 far from the road) for surf()'s exact answer next to the road
     let yLo = 1e9, yHi = -1e9, near = 0;
@@ -187,11 +199,11 @@
              beyond; it eases back into the tile's own ground over the next 8 m. So where the drape ends, the grid it is laid onto
              is the same ground: no step, no gap to look through. Under the asphalt it lies a little below the road. Where the
              grid's 2 m triangles would stand above the drape, they are lowered just enough (sinkUnderDrape, after all nodes) */
-          /* (Task 7) not past the ground strip's edge W: beyond it the physics holds the strip's last value level, which is no
-             ground - drawn out to the drape's reach and eased from there, that level shelf stood over a parking lot past the edge
-             (the Oberjoch's lot on the outside of hairpin 3198, 1 m over its graded surface) */
-          const phys = t.roadY(x, z, i), L0 = Math.max(Es, Math.min(t.bar[s][i], W)), P0 = Math.min(L0 + 2, W);
-          GH[v] = a <= hw + 0.15 ? phys - 0.12 : a <= P0 ? phys : lerp(phys, GH[v], smoothstep(P0, P0 + 8, a));
+          /* (Task 7) past the ground strip's edge W the baked ground itself: there the physics holds the strip's last value
+             level, which is no ground - drawn out to the drape's reach and eased from there, that level shelf stood over a parking
+             lot past the edge (the Oberjoch's lot on the outside of hairpin 3198, a metre over its graded surface) */
+          const phys = a > W ? GH[v] : t.roadY(x, z, i), L0 = Math.max(Es, Math.min(t.bar[s][i], W));
+          GH[v] = a <= hw + 0.15 ? phys - 0.12 : a <= L0 + 2 ? phys : lerp(phys, GH[v], smoothstep(L0 + 2, L0 + 10, a));
           if (d <= R) { GE[v] = a - t.bar[s][i]; RD[v] = a - (hw + 0.8); }
           if (a <= Math.max(E[s][Math.max(0, i - 1)], Es, E[s][Math.min(N - 1, i + 1)]) + 2) { NI[v] = i; near++; }
           // under the ribbon and the drape (theirs and the neighbours' reach, less the half metre where it runs onto the grid):
@@ -209,7 +221,7 @@
     /* the drape's height at (x, z) exactly as drawn (its own two triangles between rows i and i + 1, columns c and c + 1, split
        from (i, c + 1) to (i + 1, c), as drape() builds it: each row the physics' ground out to its exact reach XR, on the grid
        from its next column XN). NaN where no drape is drawn */
-    const vY = (k, sd, c) => { const sg = sd ? 1 : -1, d = COLS[c]; if (d <= XR[sd][k] + 1e-6) return t.groundAt(k, sg * d); const g = gridY(t.px[k] + t.nx[k] * sg * d, t.pz[k] + t.nz[k] * sg * d); return g === g ? g : t.groundAt(k, sg * d) - 0.2; };
+    const vY = (k, sd, c) => { const sg = sd ? 1 : -1, d = COLS[c]; if (d <= XR[sd][k] + 1e-6) return t.groundAt(k, sg * d); const g = gridY(t.px[k] + t.nx[k] * sg * d, t.pz[k] + t.nz[k] * sg * d); if (g !== g) return t.groundAt(k, sg * d) - 0.2; return blendY(sd, k, d, g); };
     // the strip of quads between rows i - 1 and i reaches CM[s][i] columns: out to the wider row's first column on the grid
     const CM = [0, 1].map((sd) => { const a = new Int32Array(N); for (let i = 1; i < N; i++) a[i] = Math.max(XC[sd][i - 1], XC[sd][i]); return a; });
     /* where a straight piece of the drape's border (from p to q, {x, z}) crosses the grid's cell edges and diagonals (x, z and
@@ -309,7 +321,7 @@
         g.setAttribute('aRoad', new THREE.Float32BufferAttribute(rd, 1)); g.setAttribute('aGrav', new THREE.Float32BufferAttribute(new Float32Array(rd.length).fill(-9), 1)); g.setAttribute('aFor', new THREE.Float32BufferAttribute(fo, 1)); g.setAttribute('aRock', new THREE.Float32BufferAttribute(new Float32Array(rd.length), 1)); g.setIndex(idx); g.computeBoundingSphere();
         const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.name = 'rwTile'; sc.add(m);
       }
-      drape(RW, t, XR, COLS, CM, ringOf, sc, mat, gridY, gridFo);
+      drape(RW, t, XR, COLS, CM, ringOf, sc, mat, gridY, gridFo, blend, blendY);
     }
     // what stands where: as passstyle.js's surf() for the other tracks - the grid's triangles exactly as drawn. Next to the road
     // (within the drape) the answer is the physics' own ground, which is what the drape shows there and what the bikes ride
@@ -343,9 +355,9 @@
   }
 
   /* how far out the drape goes, per side and sample: a metre past the barrier (the rideable verge ends at it). A verge that
-     reaches the strip's edge (a parking lot, a meadow verge 15 m wide) ends half a metre past the edge (Task 7): beyond it the
-     physics holds the strip's last value level, which is no ground; there the fine ground eases from that value into the
-     baked tiles (as graded round a parking lot), and the drape lies on it. Pulled in where it would reach another leg of the road (hairpin
+     reaches the strip's edge (a parking lot, a meadow verge 15 m wide) goes on 2.5 m or more past the edge, the physics' ground
+     to the edge and from there onto the grid (Task 7: past the edge the physics holds the strip's last value level, which is
+     no ground; the grid there is the baked ground, as graded round a parking lot). Pulled in where it would reach another leg of the road (hairpin
      insides) or fold over the next cross-section on the inside of a bend (there the grid, laid on the physics' ground out to
      the barrier, is the verge) */
   function drapeReach(t, W) {
@@ -354,7 +366,7 @@
       const sg = s ? 1 : -1;
       // a row reaches as far as its neighbours' verges too: between two rows the drape is the physics' ground out to the wider
       // one's verge end on both of them (where a rail ends and a wide verge begins, the verge's half of the strip between)
-      const want = (i) => { const b = t.bar[s][clamp(i, 0, N - 1)]; return b < W - 1 ? Math.max(b + 1, MIN) : W + 0.5; };
+      const want = (i) => { const b = t.bar[s][clamp(i, 0, N - 1)]; return b < W - 1 ? Math.max(b + 1, MIN) : clamp(b + 2, W + 2.5, W + 4); };
       for (let i = 0; i < N; i++) {
         let e = Math.max(want(i - 1), want(i), want(i + 1));
         const p = (k, d) => [t.px[k] + t.nx[k] * sg * d, t.pz[k] + t.nz[k] * sg * d];
@@ -390,7 +402,10 @@
       const i = t.nearest(x, z, hint), al = t.along(i, x, z); if ((i === 0 && al < 0) || (i === N - 1 && al > 0) || Math.abs(al) > 1.5) return NaN;
       const lat = t.lateral(i, x, z), a = Math.abs(lat), Es = E[lat >= 0 ? 1 : 0];
       if (a > reachOut(t, Es, i, al) - 0.5) return NaN;
-      return drapeAt(x, z, i) - (a > reach(t, Es, i, al) - 1 ? 0.005 : 0.025);      // (NaN off the drape)
+      // (NaN off the drape; past the exact physics' ground, where the drape runs onto the grid past the strip's edge, 8 mm: it bends
+      // between the test points there)
+      const rE = reach(t, Es, i, al), rX = reach(t, XR[lat >= 0 ? 1 : 0], i, al);
+      return drapeAt(x, z, i) - (a > rX && rX < rE - 1 ? 0.008 : a > rE - 1 ? 0.005 : 0.025);
     };
     const B = []; for (let p = 0; p <= 8; p++) for (let q = 0; q <= 8 - p; q++) B.push([p / 8, q / 8, 1 - (p + q) / 8]);      // 45 points over a triangle, 25 cm apart
     for (const T of tiles) {
@@ -443,7 +458,7 @@
     C.push(W); C.sort((p, q) => p - q);
     return C.filter((d, k) => !k || d - C[k - 1] > 1e-3);
   }
-  function drape(RW, t, XR, COLS, CM, ringOf, sc, mat0, gridY, gridFo) {
+  function drape(RW, t, XR, COLS, CM, ringOf, sc, mat0, gridY, gridFo, blend, blendY) {
     const THREE = root.THREE, N = t.n, hw = t.hw, K = COLS.length, CH = 256, step = RW.step;      // (CH: rows per chunk, a quarter kilometre of road)
     const mat = mat0.clone(); mat.onBeforeCompile = mat0.onBeforeCompile; mat.customProgramCacheKey = mat0.customProgramCacheKey; mat.polygonOffset = true; mat.polygonOffsetFactor = -1; mat.polygonOffsetUnits = -1;
     // the grid's slope at a point (as the grid's own nodes have it: differences over a cell either way)
@@ -458,7 +473,7 @@
         const reachC = Math.max(cm[i], i < N - 1 ? cm[i + 1] : 0);
         for (let c = 0; c <= Math.min(reachC, K - 1); c++) {
           const d = COLS[c], o = (i * K + c) * 3, x = t.px[i] + t.nx[i] * sg * d, z = t.pz[i] + t.nz[i] * sg * d;
-          let y = t.groundAt(i, sg * d); if (d > XR[s][i] + 1e-6) { const g = gridY(x, z); if (g === g) { y = g; onGrid[i * K + c] = 1; } else y -= 0.2; }
+          let y = t.groundAt(i, sg * d); if (d > XR[s][i] + 1e-6) { const g = gridY(x, z), f = blend(s, i, d); if (g === g) { y = blendY(s, i, d, g); onGrid[i * K + c] = f === 1 ? 1 : 0; } else y -= 0.2; }
           pos[o] = x; pos[o + 1] = y; pos[o + 2] = z; rd[i * K + c] = d - (hw + 0.8); fo[i * K + c] = gridFo(x, z);
         }
       }
