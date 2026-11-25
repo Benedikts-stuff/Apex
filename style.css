@@ -61,6 +61,7 @@ body.playing #vignette { opacity: 0; }
 .info .stats { margin-top: 14px; display: grid; grid-template-columns: 92px 1fr; gap: 8px 12px; align-items: center; font-size: 10px; font-weight: 600; letter-spacing: 0.24em; color: var(--paper-dim); }
 .info .stats b { display: block; height: 2px; background: rgba(243, 239, 230, 0.16); position: relative; }
 .info .stats b::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--v); background: var(--paper); transition: width 0.35s; }
+.info p.credits { margin-top: 6px; font-size: 10px; line-height: 1.35; letter-spacing: 0.03em; opacity: 0.7; }
 .info .tmap { display: flex; gap: 16px; align-items: center; margin-top: 12px; }
 .info canvas { width: 96px; height: 96px; flex-shrink: 0; }
 .info .facts { display: grid; grid-template-columns: auto auto; gap: 4px 14px; font-size: 13px; color: var(--paper-dim); letter-spacing: 0.04em; }
@@ -411,9 +412,6 @@ table.bigboard.lobby-t th.c4 { text-align: right; }
 /* the name across the card on one line, the map and the numbers below it */
 .track-card h3 { font-size: clamp(15px, 2vh, 21px); letter-spacing: 0.08em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
 .track-card .tc-head { margin-top: 4px; }
-/* a real road's card is as high as its credits line needs on top of the usual height (the rest of the cards keep theirs) */
-.mm-card.track-card:has(.tc-credits) { height: auto; min-height: clamp(168px, 24.5vh, 290px); }
-.track-card .tc-credits { margin-top: 6px; font-size: 9px; line-height: 1.35; letter-spacing: 0.03em; color: var(--paper-dim); opacity: 0.7; }
 .track-card .tc-head canvas { width: clamp(40px, 6.4vh, 76px); }
 .track-card .tc-head .fact { margin: 0; }
 /* the chevrons beside the carousels */

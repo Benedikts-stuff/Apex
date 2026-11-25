@@ -1558,7 +1558,7 @@
   function trackCardMain(id) {
     const d = AX.TRACKS[id], tr = thumbTrack(id), len = tr.open ? (tr.finishS - (tr.startS || 0)) : tr.length;
     const span = tr.open ? '+' + Math.round(tr.py[tr.finishIdx] - tr.py[tr.startIdx]) + ' m' : tr.py ? Math.round(Math.max(...tr.py) - Math.min(...tr.py)) + ' m' : '';
-    return '<h3>' + escH(d.name) + '</h3><div class="tc-head"><canvas data-map="' + id + '" width="192" height="192"></canvas><p class="fact">' + (len / 1000).toFixed(1) + ' km · ' + span + '</p></div>' + (d.real ? '<p class="tc-credits">' + escH(T.credits) + '</p>' : '') + (id === S.track ? cardBoard(id) : '');      // (a real road carries its data credits on its card)
+    return '<h3>' + escH(d.name) + '</h3><div class="tc-head"><canvas data-map="' + id + '" width="192" height="192"></canvas><p class="fact">' + (len / 1000).toFixed(1) + ' km · ' + span + '</p></div>' + (id === S.track ? cardBoard(id) : '');
   }
   // the chosen track's card: who you have to beat (top 3) and where you stand; offline your own best; loading: empty lines (no jump)
   function cardBoard(id) {
@@ -1881,7 +1881,7 @@
     } else bi.innerHTML = '';
     const d = AX.TRACKS[S.track], tr = thumbTrack(S.track), rec = loadRec(S.track, S.bike), rt = rec && rec.t;
     const climb = tr.open ? Math.round(tr.py[tr.finishIdx] - tr.py[tr.startIdx]) : tr.py ? Math.round(Math.max(...tr.py) - Math.min(...tr.py)) : 0, len = tr.open ? (tr.finishS - (tr.startS || 0)) : tr.length;
-    ti.innerHTML = '<div class="k">' + T.chooseTrack + '</div><h3>' + d.name + '</h3><p>' + d.sub[S.lang] + '</p>' +
+    ti.innerHTML = '<div class="k">' + T.chooseTrack + '</div><h3>' + d.name + '</h3><p>' + d.sub[S.lang] + '</p>' + (d.real ? '<p class="credits">' + escH(T.credits) + '</p>' : '') +
       '<div class="tmap"><canvas width="192" height="192"></canvas><div class="facts"><span>' + T.length + '</span><b>' + (len / 1000).toFixed(1) + ' km</b><span>' + T.hairpins + '</span><b>10</b><span>' + T.climb + '</span><b>+' + climb + ' m</b></div></div>' +
       '<div class="rec"><span class="k">' + T.yourBest + '</span><span class="t">' + (rt ? AX.formatTime(rt) : '–') + '</span></div>' + (scr === 'bike' ? topLine(S.track, S.bike) : '') +
       '<div class="medal-row">' + medalTimes(S.bike).map(([c, , mt]) => '<span class="' + c + (rt && rt <= mt ? ' got' : '') + '">' + AX.formatTime(mt) + '</span>').join('') + '</div>';
