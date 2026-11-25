@@ -998,7 +998,10 @@
     if (!O.hasName()) h += '<p class="b-hint">' + T.setNameHint + '</p>';
     return h;
   }
-  // the leaderboard screen: the table large, in the middle of the free space beside the menu
+  // the table of a board: its header on top, the places below it in a box of their own that scrolls (style.css: .bb-scroll)
+  const boardTable = (head, body, k) => '<div class="bb-thead"><table class="bigboard"><thead><tr>' + head + '</tr></thead></table></div>' +
+    '<div class="bb-scroll" data-k="' + escH(k) + '"><table class="bigboard"><tbody>' + body + '</tbody></table></div>';
+  // the leaderboard on the time trial's page: every place the server sent, in a box that scrolls once they do not fit
   function bigBoardHtml(track, bike, max) {
     const e = boardOf(track, bike), B = e.j, lv = { easy: T.a0, sport: T.a1, pro: T.a2 };
     const n = B ? (B.riders != null ? B.riders : B.rows.length) : 0, cnt = B ? (B.rows.length >= 50 ? n + '+' : n) + ' ' + (n === 1 ? T.rider1 : T.riders) : '';      // (all bikes: a rider can stand there once per bike)
@@ -1010,16 +1013,15 @@
     const mp = B.me && B.me.place, meIn = B.rows.slice(0, max).some((r) => r.me), t1 = B.rows[0].time;
     const pick = meIn || !mp ? B.rows.slice(0, max).map((r) => r.place) : B.rows.slice(0, max - 3).map((r) => r.place).concat([mp - 1, mp, mp + 1]);
     const lapB = !thumbTrack(track).open;
-    h += '<table class="bigboard"><thead><tr>' + T.cols.map((c, i) => '<th class="c' + i + '">' + (i === 4 && lapB ? T.bestLap : c) + '</th>').join('') + '</tr></thead><tbody>';
-    let prev = 0;
+    let prev = 0, rows = '';
     for (const r of B.rows) {
       if (!pick.includes(r.place)) continue;
-      if (r.place > prev + 1) h += '<tr class="gap"><td colspan="6">⋯</td></tr>';
-      h += '<tr class="' + (r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : '') + '"><td class="c0">' + r.place + '</td><td class="c1">' + escH(r.name) + '</td><td class="c2">' + escH((AX.BIKES[r.bike] || { name: r.bike }).name) + '</td><td class="c3">' + (lv[r.level] || '') +
+      if (r.place > prev + 1) rows += '<tr class="gap"><td colspan="6">⋯</td></tr>';
+      rows += '<tr class="' + (r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : '') + '"><td class="c0">' + r.place + '</td><td class="c1">' + escH(r.name) + '</td><td class="c2">' + escH((AX.BIKES[r.bike] || { name: r.bike }).name) + '</td><td class="c3">' + (lv[r.level] || '') +
         '</td><td class="c4">' + AX.formatTime(r.time) + '</td><td class="c5">' + (r.place === 1 ? '' : '+' + (r.time - t1).toFixed(3)) + '</td></tr>';
       prev = r.place;
     }
-    h += '</tbody></table>';
+    h += boardTable(T.cols.map((c, i) => '<th class="c' + i + '">' + (i === 4 && lapB ? T.bestLap : c) + '</th>').join(''), rows, track + '|' + bike);
     if (mp && !B.rows.some((r) => r.me)) h += '<div class="bb-me">' + T.youMark + ' · ' + T.place + ' ' + mp + ' ' + T.of + ' ' + B.me.of + '<span>' + AX.formatTime(B.me.time) + '</span></div>';
     if (!AX.Online.hasName()) h += '<p class="bb-msg hint">' + T.setNameHint + '</p>';
     return h + '</div>';
@@ -1028,8 +1030,8 @@
   function localBoardHtml(track) {
     const rows = AX.BIKE_ORDER.map((id) => ({ id, r: loadRec(track, id) })).filter((x) => x.r && x.r.t).sort((x, y) => x.r.t - y.r.t);
     let h = '<div class="card"><div class="bb-head"><div><div class="k">' + T.localHead + '</div><h2>' + escH(AX.TRACKS[track].name) + '</h2></div></div>';
-    if (rows.length) h += '<table class="bigboard"><thead><tr><th class="c0"></th><th class="c1">' + T.cols[2] + '</th><th class="c4">' + T.cols[4] + '</th><th class="c5">' + T.cols[5] + '</th></tr></thead><tbody>' +
-      rows.map((x, i) => '<tr><td class="c0">' + (i + 1) + '</td><td class="c1">' + escH(AX.BIKES[x.id].name) + '</td><td class="c4">' + AX.formatTime(x.r.t) + '</td><td class="c5">' + (i ? '+' + (x.r.t - rows[0].r.t).toFixed(3) : '') + '</td></tr>').join('') + '</tbody></table>';
+    if (rows.length) h += boardTable('<th class="c0"></th><th class="c1">' + T.cols[2] + '</th><th class="c4">' + T.cols[4] + '</th><th class="c5">' + T.cols[5] + '</th>',
+      rows.map((x, i) => '<tr><td class="c0">' + (i + 1) + '</td><td class="c1">' + escH(AX.BIKES[x.id].name) + '</td><td class="c4">' + AX.formatTime(x.r.t) + '</td><td class="c5">' + (i ? '+' + (x.r.t - rows[0].r.t).toFixed(3) : '') + '</td></tr>').join(''), track + '|local');
     else h += '<p class="bb-msg">' + T.noTime + '</p>';
     return h + '<p class="bb-msg hint">' + T.localNote + '</p></div>';
   }
@@ -1689,10 +1691,20 @@
     let h = MS.scr === 'tt' ? '<div class="pg-board"></div>' : '';
     rows.forEach((r, i) => { const f = MS.prow === i, c = clamp(MS.pcol[i] || 0, 0, r.items.length - 1); MS.pcol[i] = c;
       h += '<div class="mm-row pg-row' + (f ? ' focus' : '') + '">' + (r.type === 'cards' ? optCards(r.items, r.key, f, c) : r.items.map((b, j) => '<div class="pbtn' + (f && j === c ? ' on' : '') + '" data-pb="' + i + ':' + j + '">' + b.label + '</div>').join('')) + '</div>'; });
+    const old = el.querySelector('.bb-scroll'), keep = old && { k: old.dataset.k, y: old.scrollTop };      // (the page is drawn anew on every key: the board keeps its place)
     el.innerHTML = '<div class="pg-wrap' + (MS.scr === 'tt' ? '' : ' mid') + '">' + h + '</div><div class="act-start' + (MS.prow === n ? ' focus' : '') + '" data-start="1">' + T.start + '</div>';
-    if (MS.scr === 'tt') { const pb = el.querySelector('.pg-board'); for (let mx = 12; ; mx--) {      // as many places as fit
-      pb.innerHTML = bigBoardHtml(S.track, S.bbike || 'all', mx); const c = pb.firstChild; if (mx <= 4 || !c || c.scrollHeight <= pb.clientHeight + 1) break; } }
+    if (MS.scr === 'tt') { const pb = el.querySelector('.pg-board'); pb.innerHTML = bigBoardHtml(S.track, S.bbike || 'all', Infinity); boardScroll(pb, keep); }
   }
+  // the board's places scroll inside it: back where they were, or your own place in view the first time; faded edges where more is hidden
+  function boardScroll(root, keep) {
+    const sc = root.querySelector('.bb-scroll'); if (!sc) return;
+    const me = sc.querySelector('tr.me');
+    if (keep && keep.k === sc.dataset.k) sc.scrollTop = keep.y;
+    else if (me) { const y = me.getBoundingClientRect().top - sc.getBoundingClientRect().top; if (y + me.offsetHeight > sc.clientHeight) sc.scrollTop = y - (sc.clientHeight - me.offsetHeight) / 2; }
+    const edges = () => { sc.classList.toggle('up', sc.scrollTop > 1); sc.classList.toggle('down', sc.scrollTop + sc.clientHeight < sc.scrollHeight - 1); };
+    sc.addEventListener('scroll', edges, { passive: true }); edges();
+  }
+  window.addEventListener('resize', () => document.querySelectorAll('.bb-scroll').forEach((sc) => sc.dispatchEvent(new Event('scroll'))));
   function pageKey(code) {
     const rows = pageRows(MS.scr), n = rows.length, r = rows[MS.prow];
     const up = code === 'ArrowUp' || code === 'KeyW', down = code === 'ArrowDown' || code === 'KeyS', left = code === 'ArrowLeft' || code === 'KeyA', right = code === 'ArrowRight' || code === 'KeyD';
