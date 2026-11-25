@@ -1451,7 +1451,7 @@ ${DIRT_COL}` : `
       const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(face.p, 3)); fg.setAttribute('aSt', new THREE.Float32BufferAttribute(face.st, 2)); fg.setIndex(face.i); fg.computeVertexNormals();
       sc.add(Object.assign(new THREE.Mesh(fg, stoneMat(this.renderer)), { castShadow: true, receiveShadow: true, name: 'psWall' }));
       const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cap.p, 3)); cg.setIndex(cap.i); cg.computeVertexNormals();
-      sc.add(Object.assign(new THREE.Mesh(cg, capM), { castShadow: true, receiveShadow: true }));
+      sc.add(Object.assign(new THREE.Mesh(cg, capM), { castShadow: true, receiveShadow: true, name: 'psWallCap' }));
       {   // the wall face is a thin sheet with the hill behind it, and the hill throws no shadow. Two unseen sheets inside the hill
           // stand in for the wall's body, so no sliver of sunlight slips in along the foot of the wall
         const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(back.p, 3)); bg.setIndex(back.i);
@@ -1460,7 +1460,7 @@ ${DIRT_COL}` : `
       const sgm = new THREE.BufferGeometry(); sgm.setAttribute('position', new THREE.Float32BufferAttribute(strip.p, 3)); sgm.setAttribute('aRoad', new THREE.Float32BufferAttribute(strip.r, 1)); sgm.setIndex(strip.i); sgm.computeVertexNormals();
       if (REAL) sgm.setAttribute('aFor', new THREE.Float32BufferAttribute(new Float32Array(strip.r.length), 1));      // (the real terrain shader reads it: no forest on a wall top)
       const stm = tm.clone(); stm.onBeforeCompile = tm.onBeforeCompile; stm.customProgramCacheKey = tm.customProgramCacheKey; stm.polygonOffset = true; stm.polygonOffsetFactor = -1; stm.polygonOffsetUnits = -2; stm.side = THREE.DoubleSide;
-      sc.add(Object.assign(new THREE.Mesh(sgm, stm), { receiveShadow: true, castShadow: true }));
+      sc.add(Object.assign(new THREE.Mesh(sgm, stm), { receiveShadow: true, castShadow: true, name: 'psWallTop' }));
     }
 
     /* ---- W-beam guardrails on the open side, matt so they never glow. A real road has them only where its baked edge says rail

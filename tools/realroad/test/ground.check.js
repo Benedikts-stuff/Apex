@@ -206,7 +206,256 @@
         if (opts.all) out[c].all = C[c];
       }
     }
+    // (Task 11f) the walls and rock faces as a rider sees them, and the trees on the ground (R.walls below)
+    if (opts.walls !== false && t.def.real) Object.assign(out, R.walls(opts).checks);
     out.ms = Math.round(performance.now() - T0);
+    return { pass: Object.values(out).every((c) => typeof c !== 'object' || c.pass), checks: out };
+  };
+
+  /* (Task 11f) walls (type 2: valley parapets, uphill retaining walls) and rock faces (type 3) as a rider sees them, from where a
+     rider can be: cameras on the road (both edges of the asphalt) at 1.2 m and 2.5 m, 6 to 40 m before and after each point.
+     Targets lie inside each run's solid: in the hillside behind a rock face's front where it shows (its own rows: psRockFace userData.feet and
+     userData.show - where it is laid into the ground on purpose the ground is the edge), behind or under
+     a retaining wall, inside a parapet's body, under the foot and under the hillside over the top - every 3 m along a run and at
+     every sample of its first and last four. A ray from a camera to a target is followed through the meshes' own triangles
+     (rwTile, rwVerge, psRoad, rwParking, psWallTop the ground; psWall, psWallCap, psRockFace the dressing; a 2 m cell walk,
+     no raycaster). Each ray is bad when:
+       through  nothing drawn stops it before the target: the sky or the far terrain shows where wall, rock or hill should be
+       inside   the first thing it meets is the back of a wall, a cap, the ground over a wall top or a rock face: looking into a shell
+       behind   the first thing it meets lies inside a run's solid (the hill behind a face or a wall, seen past an open end)
+       under    on its last 6 m before that it passes more than 10 cm under the topmost drawn ground: looking under a wall, a bank,
+                a wall top or the edge of the ground
+       fight    it meets a wall or rock face more than 15 cm over the ground there, and the ground behind it within 3 cm + 0.3 % of
+                the distance: the ground shows through (slivers of grass through the rock). Not on a rock triangle that runs into
+                the ground on purpose (one of its corners laid into it): there the two meet along a line
+     and over the meshes themselves:
+       poke     a rock face's surface where it shows (userData.show: 6 points per triangle, the tuck over its top and its lowest
+                30 cm left out) more than 2 cm under the topmost drawn ground: the hillside pokes through the face
+       trees    every tree trunk of the corridor stands on the drawn ground: the drawn ground round its foot (8 points on the trunk's
+                radius) is nowhere below the trunk's bottom (it does not float), and no trunk stands on a rock face or a wall
+                (inside a run, from its barrier line to 1 m past a face's top, over a retaining wall's top ground, on a parapet)
+     Each class: bad, n and the first few [sample, side, kind, ...]; byRun lists [side, type, i0, i1, bad] per run. */
+  R.walls = function (opts) {
+    opts = opts || {};
+    const G = window.APEX, t = G.track, sc = G.world.scene, THREE = window.THREE, out = {}, N = t.n, hw = t.hw, T0 = performance.now();
+    const R2 = (v) => +v.toFixed(2), sgn = (s) => (s ? 1 : -1), CELL = 2;
+    const byName = {}; sc.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.name && o.visible !== false) (byName[o.name] || (byName[o.name] = [])).push(o); });
+    const get = (...names) => names.flatMap((n) => byName[n] || []);
+    // the runs: a parapet and a retaining wall are runs of their own (as passstyle draws them)
+    const runs = [];
+    for (let s = 0; s < 2; s++) for (let i = 0; i < N; ) {
+      const ty = t.barType[s][i]; if (ty !== 2 && ty !== 3) { i++; continue; }
+      let j = i; while (j + 1 < N && t.barType[s][j + 1] === ty && (ty !== 2 || t.wallHold[s][j + 1] === t.wallHold[s][i])) j++;
+      if (j - i >= 2) runs.push({ s, ty, i0: i, i1: j, hold: ty === 2 ? t.wallHold[s][i] : 0, bad: 0 });
+      i = j + 1;
+    }
+    const runAt = new Map(); runs.forEach((r) => { for (let i = r.i0; i <= r.i1; i++) runAt.set(r.s * N + i, r); });
+    // a rock face's rows: [L (metres from the centre line), y, shows] per vertex, foot first, the tuck over the top last (shows: not
+    // laid into the ground on purpose, userData.show; every vertex but the tuck where a mesh does not say)
+    const face = new Map();
+    for (const m of get('psRockFace')) {
+      const p = m.geometry.attributes.position, F = m.userData.feet || [], M = F.length ? p.count / F.length : 0, SH = m.userData.show;
+      F.forEach(([i, s], r) => { const row = []; for (let k = 0; k < M; k++) { const v = r * M + k; row.push([Math.abs(t.lateral(i, p.getX(v), p.getZ(v))), p.getY(v), SH ? SH[v] : k < M - 1]); } face.set(s * N + i, row); });
+    }
+    // how far out a row's front stands at height y, over the parts of it that show (the tuck left out); null where none shows there
+    const frontL = (row, y) => {
+      const K = row.length - 1; let L = -1e9;
+      if (row[1][2] && y <= row[0][1]) return row[0][0];
+      for (let k = 0; k + 1 < K; k++) {
+        const [La, ya, a] = row[k], [Lb, yb, b] = row[k + 1]; if (!a || !b || y < Math.min(ya, yb) || y > Math.max(ya, yb)) continue;
+        L = Math.max(L, Math.abs(yb - ya) < 1e-6 ? Math.max(La, Lb) : La + (Lb - La) * (y - ya) / (yb - ya));
+      }
+      return L > -1e9 ? L : null;
+    };
+    // whether a point is inside a run's solid (and which run): behind a rock face's front, behind or under a retaining wall, inside a parapet
+    const solid = (x, y, z) => {
+      const j = t.nearest(x, z, -1); if (Math.abs(t.along(j, x, z)) > 0.75) return null;
+      const l = t.lateral(j, x, z), s = l < 0 ? 0 : 1, L = Math.abs(l), r = runAt.get(s * N + j); if (!r) return null;
+      const bar = t.bar[s][j], py = t.py[j];
+      // (a rock face: its front between the two rows either side of the point, where both show at that height - where one of
+      // them is laid into the ground there the face dives into the hillside between them, and the hillside is the edge)
+      if (r.ty === 3) {
+        const u = t.along(j, x, z) / t.ds, ja = u < 0 ? j - 1 : j, jb = ja + 1, w = u < 0 ? 1 + u : u, A = face.get(s * N + ja), B = face.get(s * N + jb); if (!A || !B) return null;
+        const fa = frontL(A, y), fb = frontL(B, y); if (fa === null || fb === null) return null;
+        // (and the quads of the face between the two rows round that height show at all four corners: where one corner lies in
+        // the ground the quad runs into it)
+        for (let k = 0; k + 1 < A.length - 1; k++) { const lo = Math.min(A[k][1], B[k][1]), hi = Math.max(A[k + 1][1], B[k + 1][1]); if (y >= lo && y <= hi && !(A[k][2] && A[k + 1][2] && B[k][2] && B[k + 1][2])) return null; }
+        // (nor in its top 15 cm, where it turns back into the hillside: the ground over that is the hillside's own top)
+        const top = (R) => { let h = -1e9; for (let k = 1; k < R.length - 1; k++) if (R[k][2]) h = Math.max(h, R[k][1]); return h; };
+        if (y > Math.min(top(A), top(B)) - 0.15) return null;
+        // (within 15 cm of its foot the face and the ground meet: there only 30 cm behind it counts)
+        const f = fa + (fb - fa) * w, foot = A[0][1] + (B[0][1] - A[0][1]) * w; return L > f + (y < foot + 0.15 ? 0.3 : 0.05) && L < f + 4 ? r : null;
+      }
+      const wh = t.wallH[s][j], al = t.along(j, x, z); if ((j === r.i1 && al > 0) || (j === r.i0 && al < 0)) return null;      // (past its end: the pier, the bank)
+      if (r.hold) return L > bar + 0.06 * wh + 0.1 && L < bar + 4 && y > py - 0.4 && y < py + wh - 0.08 ? r : null;
+      return L > bar + 0.08 && L < bar + 0.32 && y > py - 0.3 && y < py + wh - 0.08 ? r : null;
+    };
+    // the cells the rays can cross: 25 m either side of the road, 45 samples round every run
+    const keep = new Set(), ck = (cx, cz) => (cx + 50000) * 100000 + cz + 50000;
+    for (const r of runs) for (let i = Math.max(0, r.i0 - 45); i <= Math.min(N - 1, r.i1 + 45); i++) for (let d = -25; d <= 25; d += 1) {
+      const x = t.px[i] + t.nx[i] * d, z = t.pz[i] + t.nz[i] * d; for (const [ox, oz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) keep.add(ck(Math.floor((x + ox) / CELL), Math.floor((z + oz) / CELL)));
+    }
+    // the triangles: a, e1 = b - a, e2 = c - a and the kind (0 ground, front side only; 1 ground drawn both sides; 2 wall; 3 cap; 4 rock)
+    const KIND = { rwTile: 0, rwVerge: 0, psRoad: 0, rwParking: 0, psWallTop: 1, psWall: 2, psWallCap: 3, psRockFace: 4 }, KN = ['ground', 'wallTop', 'wall', 'cap', 'rock'];
+    const TR = [], TK = [], MIX = [], cells = new Map(), v = new THREE.Vector3();
+    for (const [name, kind] of Object.entries(KIND)) for (const m of get(name)) {
+      m.updateMatrixWorld(); const pos = m.geometry.attributes.position, ix = m.geometry.index, n = ix ? ix.count : pos.count, SH = kind === 4 && m.userData.show;
+      const W = new Float64Array(pos.count * 3); for (let k = 0; k < pos.count; k++) { v.fromBufferAttribute(pos, k).applyMatrix4(m.matrixWorld); W[k * 3] = v.x; W[k * 3 + 1] = v.y; W[k * 3 + 2] = v.z; }
+      for (let q = 0; q < n; q += 3) {
+        const a = (ix ? ix.getX(q) : q) * 3, b = (ix ? ix.getX(q + 1) : q + 1) * 3, c = (ix ? ix.getX(q + 2) : q + 2) * 3;
+        const i0 = Math.floor(Math.min(W[a], W[b], W[c]) / CELL), i1 = Math.floor(Math.max(W[a], W[b], W[c]) / CELL), j0 = Math.floor(Math.min(W[a + 2], W[b + 2], W[c + 2]) / CELL), j1 = Math.floor(Math.max(W[a + 2], W[b + 2], W[c + 2]) / CELL);
+        let any = false; for (let p = i0; p <= i1 && !any; p++) for (let r = j0; r <= j1; r++) if (keep.has(ck(p, r))) { any = true; break; }
+        if (!any) continue;
+        const k = TK.length; TK.push(kind); MIX.push(SH && !(SH[a / 3] && SH[b / 3] && SH[c / 3]) ? 1 : 0); TR.push(W[a], W[a + 1], W[a + 2], W[b] - W[a], W[b + 1] - W[a + 1], W[b + 2] - W[a + 2], W[c] - W[a], W[c + 1] - W[a + 1], W[c + 2] - W[a + 2]);
+        for (let p = i0; p <= i1; p++) for (let r = j0; r <= j1; r++) { const key = ck(p, r); if (keep.has(key)) (cells.get(key) || cells.set(key, []).get(key)).push(k); }
+      }
+    }
+    const T9 = Float64Array.from(TR), seen = new Int32Array(TK.length); let stamp = 0;
+    // every triangle a ray from o along unit d meets up to tmax: [t, triangle, front], nearest first. The cell walk stops once a
+    // hit that is seen (a front face, or any face of a mesh drawn from both sides) lies inside the cells walked so far
+    const cast = (o, d, tmax) => {
+      const hits = []; stamp++;
+      let cx = Math.floor(o[0] / CELL), cz = Math.floor(o[2] / CELL);
+      const sx = d[0] > 0 ? 1 : -1, sz = d[2] > 0 ? 1 : -1, tdx = d[0] ? Math.abs(CELL / d[0]) : Infinity, tdz = d[2] ? Math.abs(CELL / d[2]) : Infinity;
+      let tmx = d[0] ? ((d[0] > 0 ? (cx + 1) * CELL - o[0] : o[0] - cx * CELL) / Math.abs(d[0])) : Infinity, tmz = d[2] ? ((d[2] > 0 ? (cz + 1) * CELL - o[2] : o[2] - cz * CELL) / Math.abs(d[2])) : Infinity;
+      let tc = 0, best = Infinity;
+      for (let guard = 0; tc <= tmax && guard < 400; guard++) {
+        const L = cells.get(ck(cx, cz));
+        if (L) for (const k of L) {
+          if (seen[k] === stamp) continue; seen[k] = stamp;
+          const q = k * 9, e1x = T9[q + 3], e1y = T9[q + 4], e1z = T9[q + 5], e2x = T9[q + 6], e2y = T9[q + 7], e2z = T9[q + 8];
+          const px = d[1] * e2z - d[2] * e2y, py = d[2] * e2x - d[0] * e2z, pz = d[0] * e2y - d[1] * e2x, det = e1x * px + e1y * py + e1z * pz;
+          if (Math.abs(det) < 1e-12) continue;
+          const inv = 1 / det, tx = o[0] - T9[q], ty = o[1] - T9[q + 1], tz = o[2] - T9[q + 2], u = (tx * px + ty * py + tz * pz) * inv; if (u < 0 || u > 1) continue;
+          const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x, w = (d[0] * qx + d[1] * qy + d[2] * qz) * inv; if (w < 0 || u + w > 1) continue;
+          const th = (e2x * qx + e2y * qy + e2z * qz) * inv; if (th < 1e-4 || th > tmax) continue;
+          const front = det > 0; hits.push([th, k, front]); if ((front || TK[k] > 0) && th < best) best = th;
+        }
+        const tExit = Math.min(tmx, tmz); if (best <= tExit) break;
+        if (tmx < tmz) { cx += sx; tc = tmx; tmx += tdx; } else { cz += sz; tc = tmz; tmz += tdz; }
+      }
+      // (nearest first; where two triangles meet the ray at the same point - an edge - the one facing it first)
+      return hits.sort((p, q) => (Math.abs(p[0] - q[0]) < 1e-3 ? q[2] - p[2] : p[0] - q[0]));
+    };
+    // the topmost drawn ground over a point (ground and wall tops), for "under"
+    const gIdx = (() => {
+      const P = [], C = new Map();
+      for (let k = 0; k < TK.length; k++) {
+        if (TK[k] > 1) continue; const q = k * 9, ax = T9[q], az = T9[q + 2], bx = ax + T9[q + 3], bz = az + T9[q + 5], cx = ax + T9[q + 6], cz = az + T9[q + 8];
+        const den = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (Math.abs(den) < 1e-9) continue;
+        const id = P.length / 11; P.push(ax, T9[q + 1], az, bx, T9[q + 1] + T9[q + 4], bz, cx, T9[q + 1] + T9[q + 7], cz, den, 0);
+        for (let p = Math.floor(Math.min(ax, bx, cx) / CELL); p <= Math.floor(Math.max(ax, bx, cx) / CELL); p++) for (let r = Math.floor(Math.min(az, bz, cz) / CELL); r <= Math.floor(Math.max(az, bz, cz) / CELL); r++) (C.get(ck(p, r)) || C.set(ck(p, r), []).get(ck(p, r))).push(id);
+      }
+      const T = Float64Array.from(P);
+      return (x, z) => {
+        const L = C.get(ck(Math.floor(x / CELL), Math.floor(z / CELL))); if (!L) return NaN; let best = NaN;
+        for (const id of L) {
+          const o = id * 11, ax = T[o], az = T[o + 2], bx = T[o + 3], bz = T[o + 5], cx = T[o + 6], cz = T[o + 8], den = T[o + 9];
+          const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / den, w = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / den, s = 1 - u - w;
+          if (u < -1e-6 || w < -1e-6 || s < -1e-6) continue; const y = u * T[o + 1] + w * T[o + 4] + s * T[o + 7]; if (!(y <= best)) best = y;
+        }
+        return best;
+      };
+    })();
+    const P3 = (i, s, L, y) => [t.px[i] + t.nx[i] * sgn(s) * L, y, t.pz[i] + t.nz[i] * sgn(s) * L];
+    // the targets of a run at sample i: points inside its solid
+    const targets = (r, i) => {
+      const s = r.s, bar = t.bar[s][i], py = t.py[i], T = [];
+      if (r.ty === 3) {
+        const row = face.get(s * N + i); if (!row) return T;
+        const K = row.length - 1; let top = -1e9; for (let k = 0; k < K; k++) if (row[k][2]) top = Math.max(top, row[k][1]);
+        const y0 = row[0][1];
+        // (behind the face, in the hillside: from 30 cm behind its front on until 20 cm under the drawn ground)
+        for (const f of [0.08, 0.3, 0.55, 0.8, 0.97]) {
+          const y = y0 + (top - y0) * f, L = frontL(row, y); if (L === null) continue;
+          for (let d = L + 0.3; d < L + 6; d += 0.1) { const q = P3(i, s, d, y), g = gIdx(q[0], q[2]); if (g > y + 0.2) { T.push(['face', q]); break; } }
+        }
+        // (under the foot, where the face's lowest layer shows: under the ground there)
+        if (row[1][2]) { const q = P3(i, s, row[0][0] + 0.25, 0), g = gIdx(q[0], q[2]); q[1] = Math.min(y0, isFinite(g) ? g : y0) - 0.15; T.push(['foot', q]); }
+        const q = P3(i, s, row[K][0] + 0.4, 0), g = gIdx(q[0], q[2]); if (isFinite(g)) { q[1] = g - 0.3; T.push(['top', q]); }
+      } else if (r.hold) {
+        const wh = t.wallH[s][i];
+        for (const f of [0.15, 0.5, 0.85]) T.push(['face', P3(i, s, bar + 0.06 * wh + 0.4, py + wh * f)]);
+        T.push(['foot', P3(i, s, bar + 0.3, py - 0.25)]);
+        const q = P3(i, s, bar + 1.6, 0), g = gIdx(q[0], q[2]); if (isFinite(g)) { q[1] = Math.min(g - 0.3, py + wh - 0.15); T.push(['top', q]); }
+      } else {
+        const wh = t.wallH[s][i];
+        for (const f of [0.25, 0.75]) T.push(['face', P3(i, s, bar + 0.2, py + wh * f)]);
+        T.push(['foot', P3(i, s, bar + 0.2, py - 0.2)]);
+      }
+      return T;
+    };
+    R._dbg = { cast, solid, targets, gIdx, runs, TK, MIX, T9, face };      // (to follow a single ray by hand)
+    const C = { through: [], inside: [], behind: [], under: [], fight: [] }; let nRays = 0;
+    const CAMS = [-40, -22, -10, -5, 5, 10, 22, 40];
+    for (const r of runs) {
+      const list = []; for (let i = r.i0; i <= r.i1; i++) if (i - r.i0 < 4 || r.i1 - i < 4 || (i - r.i0) % 3 === 0) list.push(i);
+      for (const i of list) for (const [kind, P] of targets(r, i)) for (const dc of CAMS) {
+        const c = i + dc; if (c < 0 || c > N - 1) continue;
+        for (const lat of [-(hw - 0.4), hw - 0.4]) for (const h of [1.2, 2.5]) {
+          const cx = t.px[c] + t.nx[c] * lat, cz = t.pz[c] + t.nz[c] * lat, o = [cx, t.roadY(cx, cz, c) + h, cz];
+          const dx = P[0] - o[0], dy = P[1] - o[1], dz = P[2] - o[2], len = Math.hypot(dx, dy, dz); if (len > 60) continue;
+          const d = [dx / len, dy / len, dz / len]; nRays++;
+          const hits = cast(o, d, len + 0.5), first = hits.find(([, k, f]) => f || TK[k] > 0), rec = (cl, ...x) => { C[cl].push([i, r.s, r.ty, kind, dc, R2(lat), h, ...x]); r.bad++; };
+          // (the first thing seen may lie past the target only if the target was not inside anything: it always is)
+          if (!first || first[0] > len + 0.02) { rec('through', first ? KN[TK[first[1]]] : 'none'); continue; }
+          const [th, k, front] = first, kd = TK[k];
+          if (!front) { rec('inside', KN[kd]); continue; }
+          // (ground just in front of rock that runs into it on purpose - a triangle with a corner laid into the ground, within a
+          // metre behind - is that ground, not the hillside behind the face)
+          if (kd < 2) { const q = [o[0] + d[0] * th, o[1] + d[1] * th, o[2] + d[2] * th], sr = solid(q[0], q[1], q[2]); if (sr && !hits.some(([u, k2]) => u > th && u < th + 1 && MIX[k2])) { rec('behind', KN[kd], sr.ty, sr.i0); continue; } }
+          let under = false; for (let u = Math.max(0, th - 6); u < th - 0.05; u += 0.2) { const x = o[0] + d[0] * u, y = o[1] + d[1] * u, z = o[2] + d[2] * u, g = gIdx(x, z); if (g - y > 0.1) { under = true; break; } }
+          if (under) { rec('under', KN[kd]); continue; }
+          // (not where the face meets the ground: its lowest 15 cm over the ground under it)
+          if (kd >= 2 && !MIX[k]) { const x = o[0] + d[0] * th, z = o[2] + d[2] * th; if (o[1] + d[1] * th - gIdx(x, z) > 0.15) { const g = hits.find(([u, q, f]) => u > th && TK[q] === 0 && f); if (g && g[0] - th < 0.03 + 0.003 * th) rec('fight', KN[kd], R2(g[0] - th)); } }
+        }
+      }
+    }
+    for (const c of Object.keys(C)) out[c] = { pass: !C[c].length, bad: C[c].length, n: nRays, first: C[c].slice(0, 10) };
+    if (opts.all) for (const c of Object.keys(C)) out[c].all = C[c];
+    out.through.byRun = runs.filter((r) => r.bad).map((r) => [r.s, r.ty, r.i0, r.i1, r.bad]);
+    // (poke) the rock face's own surface over the topmost drawn ground
+    {
+      const bad = []; let n = 0;
+      for (const m of get('psRockFace')) {
+        const p = m.geometry.attributes.position, ix = m.geometry.index, F = m.userData.feet || [], M = F.length ? p.count / F.length : 0, SH = m.userData.show; if (!M) continue;
+        for (let q = 0; q < ix.count; q += 3) {
+          const A = ix.getX(q), B = ix.getX(q + 1), Cc = ix.getX(q + 2); if (A % M === M - 1 || B % M === M - 1 || Cc % M === M - 1) continue;
+          if (SH && !(SH[A] && SH[B] && SH[Cc])) continue;      // (where the face is laid into the ground on purpose: not shown)
+          const [i, s] = F[Math.floor(A / M)], foot = p.getY(Math.floor(A / M) * M);
+          for (const [a, b, c] of [[1 / 3, 1 / 3, 1 / 3], [0.6, 0.2, 0.2], [0.2, 0.6, 0.2], [0.2, 0.2, 0.6], [0.5, 0.5, 0], [0, 0.5, 0.5]]) {
+            const x = p.getX(A) * a + p.getX(B) * b + p.getX(Cc) * c, y = p.getY(A) * a + p.getY(B) * b + p.getY(Cc) * c, z = p.getZ(A) * a + p.getZ(B) * b + p.getZ(Cc) * c;
+            if (y - foot < 0.3) continue; const g = gIdx(x, z); if (!isFinite(g)) continue; n++;
+            if (g > y + 0.02) bad.push([i, s, A % M, R2(g - y)]);
+          }
+        }
+      }
+      out.poke = { pass: !bad.length, bad: bad.length, n, first: bad.slice(0, 10) };
+    }
+    // (trees) on the drawn ground, off the faces and walls
+    {
+      const m4 = new THREE.Matrix4(), pv = new THREE.Vector3(), sv = new THREE.Vector3(), qv = new THREE.Quaternion(), RW = AX.RealWorld.of(t), bad = [], on = []; let n = 0;
+      const drawn = (x, z) => { const g = gIdx(x, z); return isFinite(g) ? g : RW.drawnAt(x, z); };
+      sc.traverse((o) => {
+        if (!o.isInstancedMesh || !/^(ps(Pine|Leaf)|fl(Fir|Beech|Sycamore))$/.test(o.name)) return;
+        // the trunk: the geometry's vertices within 1.2 m of its bottom give its radius
+        const p = o.geometry.attributes.position; let y0 = Infinity; for (let k = 0; k < p.count; k++) y0 = Math.min(y0, p.getY(k));
+        let rad = 0; for (let k = 0; k < p.count; k++) if (p.getY(k) < y0 + 0.3) rad = Math.max(rad, Math.hypot(p.getX(k), p.getZ(k)));
+        for (let k = 0; k < o.count; k++) {
+          o.getMatrixAt(k, m4); m4.decompose(pv, qv, sv); if (!RW.inCorridor(pv.x, pv.z)) continue;
+          const j = t.nearest(pv.x, pv.z, -1), l = t.lateral(j, pv.x, pv.z); if (Math.abs(l) > 40) continue;
+          n++; const bottom = pv.y + y0 * sv.y, r = rad * sv.x; let low = Infinity;
+          for (let a = 0; a < 8; a++) low = Math.min(low, drawn(pv.x + Math.cos(a * 0.785) * r, pv.z + Math.sin(a * 0.785) * r));
+          if (bottom > low + 0.02) bad.push([j, R2(l), o.name, R2(bottom - low)]);
+          const s = l < 0 ? 0 : 1, rr = runAt.get(s * N + j);
+          // (a rock face: out to a metre past its top; a retaining wall: the ground over its top, 6 m; a parapet: its own body)
+          if (rr && Math.abs(t.along(j, pv.x, pv.z)) < 1.5) { const row = rr.ty === 3 ? face.get(s * N + j) : null, topL = row ? row[row.length - 1][0] + 1 : t.bar[s][j] + (rr.hold ? 6.5 : 0.9); if (Math.abs(l) > t.bar[s][j] - 0.3 && Math.abs(l) < topL) on.push([j, s, rr.ty, R2(l), o.name]); }
+        }
+      });
+      out.trees = { pass: n > 0 && !bad.length && !on.length, bad: bad.length, n, onRun: on.length, first: bad.slice(0, 10), firstOn: on.slice(0, 5) };
+      if (opts.all) out.trees.all = bad;
+    }
+    out.wallMs = Math.round(performance.now() - T0);
     return { pass: Object.values(out).every((c) => typeof c !== 'object' || c.pass), checks: out };
   };
 })();

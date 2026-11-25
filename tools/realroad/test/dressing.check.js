@@ -12,7 +12,8 @@
                asphalt (|lateral| >= hw + 0.5); those are counted and listed (wide)
      parking   every parking polygon of the world file has a ground patch (a ray down inside it hits rwParking)
      rockFace  (Task 11e Part E) the rock face on type-3 runs: its foot on the drawn ground within 5 cm, nothing of it in front
-               of the barrier line, the hillside not poking through it; fallen stones behind the barrier line
+               of the barrier line, the hillside not poking through it where it shows (its lowest 30 cm left out); fallen stones behind the barrier line;
+               (Task 11f) the netting on the face where it shows (every net vertex within 5 cm of a shown face vertex)
      lots      (Task 11e) the lots' asphalt a worn tone 1.25-1.5 x the road's luminance (the road material's own colour), the
                stall lines of RW.lotMarks (rwLotLines) on the bays, and no parked cars (rwCars) anywhere
      parkFree  no chevron, curve sign, kilometre stone, delineator or marshal post stands on a bay or its apron
@@ -66,25 +67,40 @@
     // higher than the face there (2 cm slack; the tuck over the top, the last vertex of a row, lies in the ground on purpose).
     // Fallen stones (psRockFall) lie behind the barrier line too
     {
-      const F = named.psRockFace || [], surfY = (x, z) => G.world.surf(x, z).y, bad = { foot: [], front: [], poke: [], fall: [] }; let feet = 0, verts = 0;
+      // (Task 11f: against the ground as drawn, RW.drawnAt; only where the face shows - userData.show - since it is laid into the
+      // ground on purpose where the hillside is gentle and at its ends. The netting (psRockNet) lies on the face where it shows:
+      // every vertex of it within 5 cm of a vertex of the face that shows - none floats off it, none hangs past its end)
+      const RW = AX.RealWorld.of(t), F = named.psRockFace || [], surfY = (x, z) => RW.drawnAt(x, z), bad = { foot: [], front: [], poke: [], fall: [], net: [] }; let feet = 0, verts = 0, shown = 0;
+      const ck = (x, y, z) => Math.floor(x / 0.5) + ',' + Math.floor(y / 0.5) + ',' + Math.floor(z / 0.5), onFace = new Map();
       for (const m of F) {
         for (const [i, s, x, y, z] of m.userData.feet || []) { feet++; const g = surfY(x, z); if (Math.abs(y + 0.03 - g) > 0.05) bad.foot.push([i, s, +(y - g).toFixed(3)]); }
-        const p = m.geometry.attributes.position, rows = (m.userData.feet || []).length, M = rows ? p.count / rows : 0;
+        const p = m.geometry.attributes.position, rows = (m.userData.feet || []).length, M = rows ? p.count / rows : 0, SH = m.userData.show || new Uint8Array(p.count).fill(1);
         for (let r = 0; r < rows; r++) {
           const [i, s] = m.userData.feet[r];
           for (let k = 0; k < M; k++) {
             const v = r * M + k, x = p.getX(v), y = p.getY(v), z = p.getZ(v); verts++;
             if (Math.abs(t.nearest(x, z, i) - i) <= 3 && Math.abs(t.lateral(i, x, z)) < t.bar[s][i] - 0.01) bad.front.push([i, s, k, +(Math.abs(t.lateral(i, x, z)) - t.bar[s][i]).toFixed(2)]);
-            if (k === 0 || k === M - 1) continue;
+            if (k === 0 || k === M - 1 || !SH[v]) continue;
+            shown++; const key = ck(x, y, z); (onFace.get(key) || onFace.set(key, []).get(key)).push([x, y, z]);
+            if (y - p.getY(r * M) < 0.3) continue;      // (its lowest 30 cm, where it meets the ground at its foot)
             if (surfY(x, z) > y + 0.02) bad.poke.push([i, s, k, +(surfY(x, z) - y).toFixed(2)]);
-            if (r + 1 < rows) { const w = v + M, mx = (x + p.getX(w)) / 2, my = (y + p.getY(w)) / 2, mz = (z + p.getZ(w)) / 2; if (surfY(mx, mz) > my + 0.02) bad.poke.push([i, s, k, 'mid', +(surfY(mx, mz) - my).toFixed(2)]); }
+            if (r + 1 < rows && SH[v + M]) { const w = v + M, mx = (x + p.getX(w)) / 2, my = (y + p.getY(w)) / 2, mz = (z + p.getZ(w)) / 2; if (surfY(mx, mz) > my + 0.02) bad.poke.push([i, s, k, 'mid', +(surfY(mx, mz) - my).toFixed(2)]); }
           }
+        }
+      }
+      let netV = 0;
+      for (const m of named.psRockNet || []) {
+        const p = m.geometry.attributes.position;
+        for (let v = 0; v < p.count; v++) {
+          const x = p.getX(v), y = p.getY(v), z = p.getZ(v); netV++; let best = 9;
+          for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) for (const q of onFace.get(ck(x + a * 0.5, y + b * 0.5, z + c * 0.5)) || []) best = Math.min(best, Math.hypot(q[0] - x, q[1] - y, q[2] - z));
+          if (best > 0.05) bad.net.push([t.nearest(x, z, -1), +best.toFixed(2)]);
         }
       }
       for (const [x, , z] of list('psRockFall')) { const j = t.nearest(x, z, -1), l = t.lateral(j, x, z), s = l < 0 ? 0 : 1; if (Math.abs(l) < t.bar[s][j] + 0.25) bad.fall.push([j, +l.toFixed(2)]); }
       let rockRows = 0; for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) if (t.barType[s][i] === 3) rockRows++;
-      const nBad = bad.foot.length + bad.front.length + bad.poke.length + bad.fall.length;
-      out.rockFace = { pass: (rockRows === 0 || feet >= 0.95 * rockRows) && !nBad, rows: rockRows, feet, verts, nets: (named.psRockNet || []).length, foot: bad.foot.length, front: bad.front.length, poke: bad.poke.length, fall: bad.fall.length, first: [...bad.foot, ...bad.front, ...bad.poke, ...bad.fall].slice(0, 6) };
+      const nBad = bad.foot.length + bad.front.length + bad.poke.length + bad.fall.length + bad.net.length;
+      out.rockFace = { pass: (rockRows === 0 || feet >= 0.95 * rockRows) && !nBad && (!rockRows || (named.psRockNet || []).length > 0), rows: rockRows, feet, verts, shown, nets: (named.psRockNet || []).length, netV, foot: bad.foot.length, front: bad.front.length, poke: bad.poke.length, fall: bad.fall.length, net: bad.net.length, first: [...bad.foot, ...bad.front, ...bad.poke, ...bad.fall, ...bad.net].slice(0, 6) };
     }
     // (delineators) on the open verge only, and about one per 50 m of it
     {
