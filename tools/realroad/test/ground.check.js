@@ -244,7 +244,8 @@
                 a bank past it, the hill behind the face seen at its foot (below)
        trees    every tree trunk of the corridor stands on the drawn ground: the drawn ground round its foot (8 points on the trunk's
                 radius) is nowhere below the trunk's bottom (it does not float), and no trunk stands on a rock face or a wall
-                (inside a run, from its barrier line to 1 m past a face's top, over a retaining wall's top ground, on a parapet)
+                (inside a run, from its barrier line to 1 m past a face's top, over a retaining wall's top ground, on a parapet; Task 8a:
+                past a retaining wall's end over its pier and end bank, 1.4 x its height + 1.8 m along, 6.5 m behind its line)
      Each class: bad, n and the first few [sample, side, kind, ...]; byRun lists [side, type, i0, i1, bad] per run. */
   R.walls = function (opts) {
     opts = opts || {};
@@ -297,9 +298,12 @@
         // (within 15 cm of its foot the face and the ground meet: there only 30 cm behind it counts)
         const f = fa + (fb - fa) * w, foot = A[0][1] + (B[0][1] - A[0][1]) * w; return L > f + (y < foot + 0.15 ? 0.3 : 0.05) && L < f + 4 ? r : null;
       }
-      const wh = t.wallH[s][j], al = t.along(j, x, z); if ((j === r.i1 && al > 0) || (j === r.i0 && al < 0)) return null;      // (past its end: the pier, the bank)
-      if (r.hold) return L > bar + 0.06 * wh + 0.1 && L < bar + 4 && y > py - 0.4 && y < py + wh - 0.08 ? r : null;
-      return L > bar + 0.08 && L < bar + 0.32 && y > py - 0.3 && y < py + wh - 0.08 ? r : null;
+      const al = t.along(j, x, z); if ((j === r.i1 && al > 0) || (j === r.i0 && al < 0)) return null;      // (past its end: the pier, the bank)
+      // (Task 8a: the wall's top between its samples, as the face and the ground over it are drawn - a top that falls toward a
+      // retaining wall's end, from one sample to the next, counted its next sample's top lower than the point between them)
+      const jn = Math.max(r.i0, Math.min(r.i1, j + (al < 0 ? -1 : 1))), f = Math.min(1, Math.abs(al) / t.ds), wh = t.wallH[s][j] + (t.wallH[s][jn] - t.wallH[s][j]) * f, top = py + (t.py[jn] - py) * f + wh;
+      if (r.hold) return L > bar + 0.06 * wh + 0.1 && L < bar + 4 && y > py - 0.4 && y < top - 0.08 ? r : null;
+      return L > bar + 0.08 && L < bar + 0.32 && y > py - 0.3 && y < top - 0.08 ? r : null;
     };
     // the cells the rays can cross: 25 m either side of the road, 45 samples round every run
     const keep = new Set(), ck = (cx, cz) => (cx + 50000) * 100000 + cz + 50000;
@@ -461,6 +465,16 @@
           const s = l < 0 ? 0 : 1, rr = runAt.get(s * N + j);
           // (a rock face: out to a metre past its top; a retaining wall: the ground over its top, 6 m; a parapet: its own body)
           if (rr && Math.abs(t.along(j, pv.x, pv.z)) < 1.5) { const row = rr.ty === 3 ? face.get(s * N + j) : null, topL = row ? row[row.length - 1][0] + 1 : t.bar[s][j] + (rr.hold ? 6.5 : 0.9); if (Math.abs(l) > t.bar[s][j] - 0.3 && Math.abs(l) < topL) on.push([j, s, rr.ty, R2(l), o.name]); }
+          // (Task 8a) nor past a retaining wall's end, over its pier and end bank (1.4 x its height + 0.3 m along the road) and a
+          // metre and a half more, from its barrier line to 6.5 m behind it, from the end itself whichever leg is nearer: a trunk
+          // right behind the pier
+          else for (const r of runs) {
+            if (r.ty !== 2 || !r.hold) continue;
+            for (const [e, dir] of [[r.i0, -1], [r.i1, 1]]) {
+              const a = t.along(e, pv.x, pv.z) * dir, L = t.lateral(e, pv.x, pv.z) * sgn(r.s);
+              if (a > 0 && a < 1.4 * t.wallH[r.s][e] + 0.3 + 1.5 && L > t.bar[r.s][e] - 0.3 && L < t.bar[r.s][e] + 6.5) on.push([e, r.s, 'end', R2(a), R2(L), o.name]);
+            }
+          }
         }
       });
       out.trees = { pass: n > 0 && !bad.length && !on.length, bad: bad.length, n, onRun: on.length, first: bad.slice(0, 10), firstOn: on.slice(0, 5) };

@@ -214,7 +214,9 @@
              stood over a parking lot past the edge (the Oberjoch's lot on the outside of hairpin 3198, a metre over its graded
              surface). Eased into it over 8 m from there, so the drape running onto the grid past them does not bend. On a verge
              reaching past W the physics' level value, which the bikes ride */
-          const P = Math.max(W, vergeEnd(s, i)), p0 = t.roadY(x, z, i), phys = a > P ? lerp(p0, GH[v], smoothstep(P, P + 8, a)) : p0, L0 = Math.max(Es, Math.min(t.bar[s][i], W));
+          /* (Task 8a) and out to where the uphill bank is laid back (track.js _layBack, layEnd): eased into the DEM's own cut from
+             the drape on, the bank rose again over the 8 m past it */
+          const P = Math.max(W, vergeEnd(s, i)), p0 = t.roadY(x, z, i), phys = a > P ? lerp(p0, GH[v], smoothstep(P, P + 8, a)) : p0, L0 = Math.max(Es, Math.min(t.bar[s][i], W), t.layEnd ? t.layEnd[s][i] : 0);
           GH[v] = a <= hw + 0.15 ? phys - 0.12 : a <= L0 + 2 ? phys : lerp(phys, GH[v], smoothstep(L0 + 2, L0 + 10, a));
           if (d <= R) { GE[v] = a - t.bar[s][i]; RD[v] = a - (hw + 0.8); }
           if (a <= Math.max(E[s][Math.max(0, i - 1)], Es, E[s][Math.min(N - 1, i + 1)]) + 2) { NI[v] = i; near++; }

@@ -1680,6 +1680,7 @@ ${DIRT_COL}` : `
 
     /* ---- dry-stone retaining walls on the hill side, with the ground carried over their top */
     const stripGrass = [], stripCov = new Set(), ckey = (x, z) => Math.floor(x) + ',' + Math.floor(z);
+    const END_A = 1.4, END_DROP = 1.0;      // (Task 8a) a real retaining wall's end bank runs out END_A x the wall's height + 0.3 m along the road, falling at least END_DROP m per m (below)
     const covered = (x, z) => stripCov.has(ckey(x, z));
     {
       const face = { p: [], st: [], i: [] }, cap = { p: [], i: [] }, strip = { p: [], r: [], i: [] }, back = { p: [], i: [] };
@@ -1698,7 +1699,10 @@ ${DIRT_COL}` : `
          out BQ points to A = 2.2 x its height over the road + 0.3 m, never above the drawn ground there (RW.drawnAt; the old
          straight bank floated over a hollow hillside and showed a dark gap under it). Its front column stands on the wall's face
          line, and a stone wing - the wall's face going on - closes it down to the road from the pier to where the bank meets
-         the ground. Grass on the bank where it stands above the hill */
+         the ground. Grass on the bank where it stands above the hill.
+         (Task 8a) A = END_A x the height over the road + 0.3 m (was 2.2: a 4 m wall's bank ran out 9 m along the road, a long flat
+         slab with a stone course under it), with more columns than the strip's own (below), and the wing starts at the pier's side,
+         flush with its front */
       const BQ = 8, drawn = RW && RW.drawnAt ? (x, z) => RW.drawnAt(x, z) : (x, z) => surf(x, z).y;
       const atRock = (sd, i, dir) => i + dir >= 0 && i + dir < N && t.barType[sd][i + dir] === 3;      // (a wall's end that a rock run goes on from)
       const endBanks = (run, sd, s0) => {
@@ -1707,32 +1711,42 @@ ${DIRT_COL}` : `
           if (atRock(sd, run[r], dir)) continue;      // (the pier and the rock close that end)
           const i = run[r], base = strip.p.length / 3, y = t.py[i], nx = t.nx[i] * sg, nz = t.nz[i] * sg, bar = t.bar[sd][i];
           const ex = Math.cos(t.yaw[i]) * dir, ez = Math.sin(t.yaw[i]) * dir, G = []; let A0 = 0, over0 = null;
-          for (let k = 0; k < NC; k++) {
-            const o = (s0 + r * NC + k) * 3, sy = strip.p[o + 1], A = Math.max(0, sy - y) * 2.2 + 0.3, col = []; if (!k) A0 = A;
+          // (Task 8a) its columns: the front one on the face line, the strip's own, and more between them (three between the front
+          // and the next, one between the others): over the hollow a flat shoulder leaves between the face line and the hillside
+          // behind it a bank of the strip's columns alone ran as one straight facet 1.6 m wide, standing up to a metre over the
+          // ground there - a flat slab with a hard edge, seen past the pier
+          const C0 = []; for (let k = 0; k < NC; k++) { const o = (s0 + r * NC + k) * 3; C0.push(k ? [strip.p[o], strip.p[o + 2], strip.p[o + 1]] : [t.px[i] + nx * (bar - 0.04), t.pz[i] + nz * (bar - 0.04), strip.p[o + 1]]); }      // (the front one on the wing's top, with the pier's front)
+          const COLS = [C0[0]]; for (let k = 1; k < NC; k++) { const n = k === 1 ? 4 : 2; for (let m = 1; m <= n; m++) { const f = m / n, a = C0[k - 1], b = C0[k]; COLS.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]); } }
+          const NB = COLS.length;
+          for (let k = 0; k < NB; k++) {
+            const [x0, z0, sy] = COLS[k], A = Math.max(0, sy - y) * END_A + 0.3, col = []; if (!k) A0 = A;
             // (the front column: from the strip's edge behind the cap forward onto the wall's face line)
-            const x0 = k ? strip.p[o] : t.px[i] + nx * (bar + 0.02), z0 = k ? strip.p[o + 2] : t.pz[i] + nz * (bar + 0.02);
             const xe = x0 + ex * A, ze = z0 + ez * A, ye = Math.min(sy - 0.05, drawn(xe, ze) - 0.25);
             // (Task 7: the front column starts on the face line at the pier too, where the wing's top starts - from the strip's edge
             // behind the cap it ran diagonally behind the wing's top, and where the bank drops steeply onto a verge past a tall
             // wall's end a slot opened between the two)
-            const xs = k ? strip.p[o] : x0, zs = k ? strip.p[o + 2] : z0;
+            const xs = x0, zs = z0;
             // (Task 7: not down into a dip the hillside makes and climbs out of further along - the flat shoulder in front of a
             // retaining wall eases into the hill behind it, a trough at its end - but over it, as high as the ground further on: a
             // trough between the pier and a bank rising past the wall's end showed as a slot at its foot)
             // A column behind the front one no lower than 20 cm under the front's: where the ground past the end falls away from
             // the road behind a hump along the face line, a bank sunk with it left a recess behind that line
+            // (Task 8a) but over ground lower than the strip's end all along (a wall's top over a meadow at its tapered end) it may
+            // stand over it as far as it falls by END_DROP m per metre from the strip: held down to that ground at once, its first
+            // step was a vertical face of earth along the strip's end, grey as a cut. Not the front column: the wing under it would
+            // run on as a tall stone triangle
             const over = new Float64Array(BQ + 2).fill(-Infinity);
             for (let q = BQ; q >= 1; q--) over[q] = Math.max(over[q + 1], drawn(x0 + ex * A * q / BQ, z0 + ez * A * q / BQ) - 0.03, k ? over0[q] - 0.2 : -Infinity);
             if (!k) over0 = over;
             for (let q = 0; q <= BQ; q++) {
               const f = q / BQ, x = q ? x0 + ex * A * f : xs, z = q ? z0 + ez * A * f : zs;
-              const yy = q ? Math.min(sy + (ye - sy) * f, over[q]) : sy;
+              const yy = q ? Math.min(sy + (ye - sy) * f, k ? Math.max(over[q], sy - END_DROP * A * f) : over[q]) : sy;
               strip.p.push(x, yy, z); strip.r.push(6); col.push([x, yy, z]);
             }
             G.push(col);
           }
           const away = [ex, 0, ez];      // (the bank faces away from the wall, up)
-          for (let k = 0; k < NC - 1; k++) for (let q = 0; q < BQ; q++) {
+          for (let k = 0; k < NB - 1; k++) for (let q = 0; q < BQ; q++) {
             const a = base + k * (BQ + 1) + q, b = a + 1, c = a + BQ + 1, d = c + 1;
             outTri(strip, [away[0], 1, away[2]], a, b, c, true); outTri(strip, [away[0], 1, away[2]], b, d, c, true);
             // grass on the bank, wherever it stands above the hill
@@ -1747,9 +1761,12 @@ ${DIRT_COL}` : `
           // the bank's front edge, and low over the road, where the bank comes down, the bank's underside showed over it
           // (Task 7: on the face line from the pier on, its top too: leaned back at the pier as the wall's own top, its first quad
           // twisted and faced back toward the wall, seen from behind from far along the road past the end)
-          const f0 = face.p.length / 3;
-          G[0].forEach(([, yy], q) => { const a = A0 * q / BQ, L = bar + 0.02; face.p.push(t.px[i] + nx * bar + ex * a, y - 0.45, t.pz[i] + nz * bar + ez * a, t.px[i] + nx * L + ex * a, yy + 0.02, t.pz[i] + nz * L + ez * a); face.st.push(a, 0, a, yy + 0.47 - y); });
-          for (let q = 0; q < BQ; q++) { const a = f0 + q * 2; outTri(face, [-nx, 0, -nz], a, a + 1, a + 2, true); outTri(face, [-nx, 0, -nz], a + 1, a + 3, a + 2, true); }
+          const f0 = face.p.length / 3, AP = 0.55, W8 = [];      // (AP: the pier's reach past the end, its a1 below)
+          G[0].forEach(([, yy], q) => { const a = A0 * q / BQ; if (a > AP) { if (!W8.length) { const fq = AP / (A0 / BQ), q0 = Math.floor(fq), u = fq - q0; W8.push([AP, G[0][q0][1] + (G[0][Math.min(BQ, q0 + 1)][1] - G[0][q0][1]) * u]); } W8.push([a, yy]); } });
+          // (Task 8a: flush with the pier's front, 6 cm before the face line: on the line, the pier's sunlit side showed in front of it
+          // as a light stripe down to the ground)
+          W8.forEach(([a, yy]) => { const L0 = bar - 0.06, L = bar - 0.04; face.p.push(t.px[i] + nx * L0 + ex * a, y - 0.45, t.pz[i] + nz * L0 + ez * a, t.px[i] + nx * L + ex * a, yy + 0.02, t.pz[i] + nz * L + ez * a); face.st.push(a, 0, a, yy + 0.47 - y); });
+          for (let q = 0; q + 1 < W8.length; q++) { const a = f0 + q * 2; outTri(face, [-nx, 0, -nz], a, a + 1, a + 2, true); outTri(face, [-nx, 0, -nz], a + 1, a + 3, a + 2, true); }
         }
       };
       for (const sd of [0, 1]) {
@@ -2135,9 +2152,23 @@ ${DIRT_COL}` : `
       const TRUNK = 0.45;      // (a trunk's radius at its foot, the largest tree's, with room)
       /* (Task 7) no tree on the ground carried over a retaining wall's top: within a metre and a half along the road of a sample of
          a drawn retaining-wall run (3 samples or more, as the walls above), from its barrier line to 6.5 m behind it (the wall-top
-         strip reaches 6 m; a trunk just past its end stood on its last metre). Reed is left alone (the check is for trees) */
-      const holdRun = [0, 1].map((s) => { const a = new Uint8Array(N); for (let i = 0; i < N;) { if (t.barType[s][i] !== 2 || !t.wallHold[s][i]) { i++; continue; } let j = i; while (j + 1 < N && t.barType[s][j + 1] === 2 && t.wallHold[s][j + 1]) j++; if (j - i >= 2) a.fill(1, i, j + 1); i = j + 1; } return a; });
-      const onWallTop = (x, z) => { const j = t.nearest(x, z, -1), l = t.lateral(j, x, z), s = l < 0 ? 0 : 1; return !!holdRun[s][j] && Math.abs(t.along(j, x, z)) < 1.5 && Math.abs(l) > t.bar[s][j] - 0.3 && Math.abs(l) < t.bar[s][j] + 6.5; };
+         strip reaches 6 m; a trunk just past its end stood on its last metre). Reed is left alone (the check is for trees).
+         (Task 8a) And past each end, over the pier and the end bank (A = END_A x the wall's height + 0.3 m along the road) and 3 m
+         more, measured from the end itself whichever leg of the road is nearer: a trunk stood right behind a wall's end pier, two
+         samples past the run (the Oberjoch's s 3042), another on the hillside between the legs of a hairpin past one (s 551) */
+      const holdEnds = [];
+      const holdRun = [0, 1].map((s) => {
+        const a = new Uint8Array(N);
+        for (let i = 0; i < N;) {
+          if (t.barType[s][i] !== 2 || !t.wallHold[s][i]) { i++; continue; }
+          let j = i; while (j + 1 < N && t.barType[s][j + 1] === 2 && t.wallHold[s][j + 1]) j++;
+          if (j - i >= 2) { a.fill(1, i, j + 1); holdEnds.push([s, i, -1], [s, j, 1]); }
+          i = j + 1;
+        }
+        return a;
+      });
+      const pastEnd = (x, z) => holdEnds.some(([s, e, dir]) => { const a = t.along(e, x, z) * dir, l = t.lateral(e, x, z) * (s ? 1 : -1); return a > 0 && a < END_A * t.wallH[s][e] + 3.3 && l > t.bar[s][e] - 0.3 && l < t.bar[s][e] + 6.5; });
+      const onWallTop = (x, z) => { const j = t.nearest(x, z, -1), l = t.lateral(j, x, z), s = l < 0 ? 0 : 1; return (!!holdRun[s][j] && Math.abs(t.along(j, x, z)) < 1.5 && Math.abs(l) > t.bar[s][j] - 0.3 && Math.abs(l) < t.bar[s][j] + 6.5) || pastEnd(x, z); };
       const spot = (x, z, eMin, tree = true) => {
         if (!RW.inCorridor(x, z) || fenceAt.has(fkey(x, z)) || covered(x, z) || noTree.has(ckey(x, z))) return null;
         if (tree && onWallTop(x, z)) return null;

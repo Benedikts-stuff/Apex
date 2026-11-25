@@ -63,8 +63,33 @@ function check(id, K) {
   { const i = Math.round(t.n * 0.17), e = runs[1].find((r) => i * t.ds * k >= r[0] && i * t.ds * k < r[1]); assert.strictEqual(t.surfaceAt(i, t.hw + 1), e[6]); }
 
   // (d) ground height
+  // (the strip the wheels ride: the baked one with the uphill bank laid back, Task 8a - its own checks below)
   const S = def.strip, raw = Buffer.from(S.y, 'base64'), cols = Math.round(2 * S.w / S.step) + 1;
-  const cell = (r, c) => raw.readInt16LE((r * cols + c) * 2) / 100;
+  const baked = (r, c) => raw.readInt16LE((r * cols + c) * 2) / 100, cell = (r, c) => t.strip.lay[r * cols + c] / 100;
+  // (Task 8a) the uphill bank laid back (track.js _layBack): only ever lower than the baked strip; the baked strip itself on the
+  // rows of a wall, rock face or house and wherever no lay-back reaches (layEnd), and past the strip's edge less 2 m; where it is
+  // laid back it rises no steeper than the steepest slope allowed (LAY.max) from column to column; it reaches the banks it is for
+  {
+    const L = AX.Track.LAY, rows = t.strip.rows, c0 = Math.round(S.w / S.step), rowI = (r) => Math.min(t.n - 1, Math.round(r * S.ds / (t.ds * k)));
+    assert.strictEqual(t.strip.v.length, t.strip.lay.length);
+    let low = 0, keep = 0, deep = 0;
+    for (let r = 0; r < rows; r++) for (const sd of [0, 1]) {
+      const ty = t.barType[sd][rowI(r)], at = (q) => (sd ? c0 + q : c0 - q);
+      for (let q = 0; q <= c0; q++) {
+        const b = baked(r, at(q)), l = cell(r, at(q)), dq = q * S.step;
+        assert.ok(l <= b + 1e-6, 'laid back above the DEM at row ' + r + ' side ' + sd + ' column ' + q);
+        if (ty === 2 || ty === 3 || ty === 5) { assert.strictEqual(l, b, 'lay-back on a kept row at row ' + r + ' ' + sd + ' ' + q); keep++; }
+        if (dq > S.w - 2 + 1e-6) assert.ok(b - l <= 0.0051, 'lay-back past the strip edge less 2 m at row ' + r + ' ' + sd + ' ' + q);      // (it meets the DEM by then, to 5 mm)
+        if (b - l > 0.02) { low++; if (b - l > 1) deep++; }
+        if (q > 0 && dq > t.hw + 1 && b - l > 0.02) assert.ok(l - cell(r, at(q - 1)) <= L.max * S.step + 0.01, 'laid back steeper than LAY.max at row ' + r + ' ' + sd + ' ' + q);
+      }
+    }
+    for (let i = 0; i < t.n; i++) for (const sd of [0, 1]) for (let d = t.layEnd[sd][i] + 0.5; d < S.w; d += 1) {
+      const rr = i * t.ds * k / S.ds, r0 = Math.floor(rr), r1 = Math.min(r0 + 1, rows - 1), cc = c0 + (sd ? 1 : -1) * d / S.step, ca = Math.floor(cc), cb = Math.min(ca + 1, cols - 1);
+      for (const r of [r0, r1]) for (const c of [ca, cb]) assert.ok(baked(r, c) - cell(r, c) <= 0.0201, 'lowered past layEnd at ' + i + ' ' + sd + ' ' + d);
+    }
+    assert.ok(low > 1000 && deep > 100 && keep > 1000, 'laid back: ' + low + ' cells, ' + deep + ' by over a metre; kept ' + keep);
+  }
   for (const i of [10, 400, Math.round(t.n * 0.34), Math.round(t.n * 0.5), t.n - 20]) {
     assert.ok(Math.abs(t.groundAt(i, 0) - t.heightAt(i, 0)) < 0.01);
     const rr = i * t.ds * k / S.ds, r0 = Math.floor(rr), r1 = Math.min(r0 + 1, def.pts.length - 1), fr = rr - r0;
@@ -106,9 +131,9 @@ function check(id, K) {
   {
     const sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
     const g0 = (i, d) => {
-      const Sx = t.strip, y = t.py[i]; if (Math.abs(d) <= t.hw) return y;
+      const Sx = t.strip, y = t.py[i]; if (Math.abs(d) <= t.hw) return y;      // (the laid-back strip, Task 8a)
       const rr = Math.min(Math.max(i * t.ds * t.bk / Sx.ds, 0), Sx.rows - 1), r0 = Math.floor(rr), r1 = Math.min(r0 + 1, Sx.rows - 1), fr = rr - r0;
-      const cc = Math.min(Math.max((d + Sx.w) / Sx.step, 0), Sx.cols - 1), c0 = Math.floor(cc), c1 = Math.min(c0 + 1, Sx.cols - 1), fc = cc - c0, v = Sx.v;
+      const cc = Math.min(Math.max((d + Sx.w) / Sx.step, 0), Sx.cols - 1), c0 = Math.floor(cc), c1 = Math.min(c0 + 1, Sx.cols - 1), fc = cc - c0, v = Sx.lay;
       const a = v[r0 * Sx.cols + c0] * (1 - fc) + v[r0 * Sx.cols + c1] * fc, b = v[r1 * Sx.cols + c0] * (1 - fc) + v[r1 * Sx.cols + c1] * fc;
       return y + (a * (1 - fr) + b * fr) / 100 * sm(t.hw, t.hw + 1.5, Math.abs(d));
     };
@@ -131,14 +156,17 @@ function check(id, K) {
     assert.ok(inner > K.inner && ends > K.ends && bales >= K.bales && walls > K.walls && rock > K.rock && others > K.others, 'flat shoulders checked ' + inner + ' inside, ' + ends + ' at run ends, ' + bales + ' bales, ' + walls + ' walls, ' + rock + ' rock, ' + others + ' others');
   }
 
-  // (Task 11e) a wall's height and kind come from its baked run [.., h, hold] (the survey: a valley wall, a retaining wall)
+  // (Task 11e) a wall's height and kind come from its baked run [.., h, hold] (the survey: a valley wall, a retaining wall);
+  // (Task 8a) its top the mean of the baked heights over the 5 samples round it, of its own kind
   {
     let n = 0;
+    const runOf = (s, i) => def.edges.find((e) => e[2] === s && e[3] === 2 && i * t.ds * k >= e[0] && i * t.ds * k < e[1]);
     for (const e of def.edges) {
       if (e[3] !== 2) continue;
       assert.strictEqual(e.length, 9, 'a wall run carries its height and kind');
       const i = Math.round(((e[0] + e[1]) / 2) / (t.ds * k)), s = e[2];
-      assert.strictEqual(t.barType[s][i], 2); assert.ok(Math.abs(t.wallH[s][i] - e[7]) < 1e-6, 'wall height at ' + i); assert.strictEqual(t.wallHold[s][i], e[8]); n++;
+      let a = 0, m = 0; for (let j = i - 2; j <= i + 2; j++) { const r = t.barType[s][j] === 2 && t.wallHold[s][j] === e[8] ? runOf(s, j) : null; if (r) { a += r[7]; m++; } }
+      assert.strictEqual(t.barType[s][i], 2); assert.ok(Math.abs(t.wallH[s][i] - a / m) < 1e-5, 'wall height at ' + i + ': ' + t.wallH[s][i] + ' want ' + a / m); assert.strictEqual(t.wallHold[s][i], e[8]); n++;
     }
     assert.ok(n >= K.wallRuns, 'walls in the baked file: ' + n);
   }

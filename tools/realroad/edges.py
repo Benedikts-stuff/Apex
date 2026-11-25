@@ -19,7 +19,8 @@ The rule, first match wins (at the sample's edge, half width hw):
             covers the sample: its kind - rail, wall (a low wall on the valley side, VALLEY_WALL_H high), retaining (a wall
             holding the hillside, as high as the cut it holds: the ground's rise within 3 m behind it, RETAINING_MIN to
             RETAINING_MAX, or the height `h` the stretch gives where the image shows it; between two stretches of one wall with
-            different heights its top runs from one to the other over WALL_RAMP metres), rock, bank or none (type 6 by the
+            different heights its top runs from one to the other over WALL_RAMP metres; at its ends it comes down to the cut it
+            holds there, END_OVER over it, rising by 1 m per END_RUN m from there), rock, bank or none (type 6 by the
             verge rules below). A rock stretch may say `net`: rockfall netting hangs over the face. Where no stretch covers a
             sample the terrain rule decides
   drop      the ground falls more than 1.5 m within 4 m of the edge: rail
@@ -63,6 +64,8 @@ VALLEY_WALL_H = 0.7   # m: a low stone or concrete wall on the valley side (the 
 RETAINING_MIN, RETAINING_MAX = 1.0, 3.0  # m: a retaining wall is as high as the cut behind it, within these
 WALL_REAR = 3.0       # m behind a wall in which the cut it holds is measured
 WALL_RAMP = 20.0      # m over which a wall's top runs from one surveyed height to the next along one wall
+END_OVER, END_RUN = 0.3, 2.0  # (Task 8a) a retaining wall's end: no more than END_OVER m over the cut it holds there, its top
+                              # rising from that by 1 m per END_RUN m toward the run's middle
 FOLD, FOLD_GAP = 0.8, 1.0  # on the inside of a bend a parking verge ends FOLD x its radius less FOLD_GAP m out (sections fold)
 SURVEY_KINDS = {"rail": RAIL, "wall": WALL, "retaining": WALL, "rock": ROCK, "bank": BANK, "none": NONE}
 PARK_REACH = 8.0      # a parking lot this close to the edge is reached from the road (js/realworld.js draws the apron)
@@ -240,6 +243,7 @@ def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parki
     bound = np.zeros((2, n))                    # midpoint clip
     surf_band = np.zeros((2, n), np.int64)
     wall_h, hold = np.zeros((2, n)), np.zeros((2, n), np.int64)   # a wall's height and kind at each sample, used where it is one
+    cuts = np.zeros((2, n))                     # the cut a wall would hold at the sample
     for side in (0, 1):
         sg = 1.0 if side else -1.0
         Q = xz[:, None, :] + nrm[:, None, :] * sg * offs[None, :, None]       # [n, K, 2]
@@ -289,6 +293,7 @@ def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parki
         # OSM wall holds the hillside where there is a cut of half a metre
         rear = (offs >= hw + OFF_WALL - 1e-9) & (offs <= hw + OFF_WALL + WALL_REAR + 1e-9)
         cut = G[:, rear].max(axis=1)
+        cuts[side] = cut
         holds = np.where(sv[side] == "retaining", True, np.where(sv[side] == "wall", False, cut > 0.5))
         hold[side] = holds
         wall_h[side] = np.where(holds, np.clip(cut, RETAINING_MIN, RETAINING_MAX), VALLEY_WALL_H)
@@ -392,6 +397,15 @@ def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parki
                 a, b, mid = sv_h[side, i + m], sv_h[side, i + m + 1], (sw[m] + sw[m + 1]) / 2
                 on = np.abs(sw - mid) <= WALL_RAMP / 2
                 h[on] = a + (b - a) * (sw[on] - mid + WALL_RAMP / 2) / WALL_RAMP
+            # (Task 8a) a retaining wall comes down at its ends to the cut it holds there: a survey height kept to the end stood as a
+            # 4 m pier over a meadow where the cut had run out, a slab of bank and a stone wing beside it (the Oberjoch's s 590). Its
+            # top no more than END_OVER over the cut at each end (the median of the end's three samples, at least RETAINING_MIN),
+            # rising from there by a metre every END_RUN metres along the wall
+            if hold[side, i]:
+                for e in (i, j):
+                    ends = slice(e, e + 3) if e == i else slice(max(i, e - 2), e + 1)
+                    lo = max(RETAINING_MIN, float(np.median(cuts[side, ends])) + END_OVER)
+                    h = np.minimum(h, lo + np.abs(sw - s[e]) / END_RUN)
             wall_h[side, i:j + 1] = h
             i = j + 1
     return {"type": types, "off": off, "surf": surf, "s": s, "hw": hw, "wall_h": wall_h, "hold": hold, "net": net}

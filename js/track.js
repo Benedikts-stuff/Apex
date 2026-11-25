@@ -450,7 +450,14 @@
           if (e[3] === 3 && e.length > 7) this.rockNet[s][i] = e[7];
         }
       }
+      /* (Task 8a) a wall's top along it: the mean over 5 samples of its own kind (the baked runs are 2 m long, so a top that rises by
+         a metre in 2 m at a retaining wall's end - tools/realroad/edges.py END_RUN - stood as a step every second sample) */
+      for (let s = 0; s < 2; s++) {
+        const h0 = Float32Array.from(this.wallH[s]), same = (i, j) => j >= 0 && j < N && this.barType[s][j] === 2 && this.wallHold[s][j] === this.wallHold[s][i];
+        for (let i = 0; i < N; i++) { if (this.barType[s][i] !== 2) continue; let a = 0, n = 0; for (let j = i - 2; j <= i + 2; j++) if (same(i, j)) { a += h0[j]; n++; } this.wallH[s][i] = a / n; }
+      }
       const has = [0, 1].map((s) => E.some((e) => e[2] === s));
+      this._layBack();
       this._flatShoulder(has);
       for (let s = 0; s < 2; s++) for (let i = 0; i < N && has[s]; i++) {
         const c = this.groundAt(i, (s ? 1 : -1) * this.bar[s][i]) - this.py[i]; this.cut[s][i] = c;
@@ -484,12 +491,69 @@
         i0 = i1 + 1;
       }
     }
+    /* (Task 8a) the uphill bank laid back. The DEM has the road's cut as a face that starts under the asphalt's edge (the DEM's
+       metre does not resolve the ditch) and stands at 50-70 degrees once the height scale steepens it; eased in over the 1.5 m
+       shoulder its first metres stood steeper still - bare rock colour, no grass, then a sharp fold onto the gentle hillside over
+       it. So on a verge, bank, rail or bales row the strip rises from where groundAt eases it in (the asphalt's edge, or a rail's or
+       bales' flat shoulder's end; from the middle of that ease) no steeper than
+       LAY.s m/m (or as steep as it must to meet the DEM again by the strip's edge less 2 m, the steepest of the rows within
+       LAY.near either way, so neighbouring rows lie back alike), where it meets the DEM the fold is rounded (convex points lowered to
+       a 5-column blur, past the barrier line), and the whole lay-back eases in over LAY.ramp rows from a wall, rock face or house
+       row (and the LAY.hold rows next to it), which keep the DEM. It only ever lowers the ground, and a gentle verge (the bake ends it at 0.6 m/m) is untouched.
+       strip.lay: the laid-back strip [cm, Float32], what groundAt rides (strip.v stays the baked one); layEnd[s][i]: how far out
+       the ground differs from the DEM at a sample (js/realworld.js lays the corridor grid on the physics' ground out to there) */
+    _layBack() {
+      const S = this.strip, N = this.n; this.layEnd = [new Float32Array(N), new Float32Array(N)];
+      if (!S) return;
+      const LAY = Track.LAY, { cols, rows, step, w: W } = S, c0 = Math.round(W / step), v = S.v, lay = S.lay = Float32Array.from(v), hw = this.hw;
+      const rowI = (r) => clamp(Math.round(r * S.ds / (this.ds * this.bk)), 0, N - 1);
+      const K = Math.round(W / step), d = (k) => k * step;      // (column k out from the centre: 0..K)
+      const P = new Float64Array(K + 1), e = new Float64Array(K + 1), R = new Float64Array(K + 1);
+      // the envelope of profile P (metres, column k out) no steeper than s from (a0 + LAY.d0, 0) - a0 where groundAt eases the strip
+      // in, over 1.5 m: the asphalt's edge, or the end of a rail's or bales' flat shoulder (_flatShoulder; the middle of that ease,
+      // so the ease does not steepen it by more than a fifth): into e. From the column inside the asphalt's edge on, which the first
+      // metre past it is drawn from too
+      let a0 = hw;
+      const env = (s) => { let m = Infinity; for (let k = 0; k <= K; k++) { const dk = d(k); if (dk <= hw - step) { e[k] = P[k]; continue; } m = e[k] = Math.min(P[k], Math.max(0, s * (dk - a0 - LAY.d0)), m + s * step); } };
+      const rideOK = (s) => { env(s); for (let k = 0; k <= K; k++) if (d(k) > W - 2 + 1e-6 && P[k] - e[k] > 0.005) return false; return true; };
+      const from = (sd, r) => { const i = rowI(r), ty = this.barType[sd][i]; return ty <= 1 ? this.bar[sd][i] + (ty ? 0.6 : 0.2) : hw; };      // (PAST in _flatShoulder)
+      for (let sd = 0; sd < 2; sd++) {
+        const at = (r, k) => (sd ? r * cols + c0 + k : r * cols + c0 - k), ok = new Uint8Array(rows), sl = new Float32Array(rows).fill(NaN);
+        for (let r = 0; r < rows; r++) { const ty = this.barType[sd][rowI(r)]; ok[r] = ty === 0 || ty === 1 || ty === 4 || ty === 6 ? 1 : 0; }
+        // the slope each row needs (NaN: none would do - a cliff to the strip's edge; that row keeps the DEM)
+        for (let r = 0; r < rows; r++) {
+          if (!ok[r]) continue; for (let k = 0; k <= K; k++) P[k] = v[at(r, k)] / 100;
+          a0 = from(sd, r);
+          if (rideOK(LAY.s)) { sl[r] = LAY.s; continue; }
+          let lo = LAY.s, hi = LAY.max; if (!rideOK(hi)) continue;
+          for (let q = 0; q < 14; q++) { const m = (lo + hi) / 2; if (rideOK(m)) hi = m; else lo = m; }
+          sl[r] = hi;
+        }
+        // the weight: 0 on a row that keeps the DEM and the LAY.hold rows next to it (the ground beside a wall's or a rock face's
+        // end stays as the dressing there was made for: its end bank, its pier, the face's last rows), easing in over LAY.ramp rows
+        const wt = new Float32Array(rows), H = LAY.hold;
+        { let last = -1e9; for (let r = 0; r < rows; r++) { if (!ok[r] || sl[r] !== sl[r]) last = r; wt[r] = clamp((r - last - H) / (LAY.ramp + 1), 0, 1); } last = 1e9; for (let r = rows - 1; r >= 0; r--) { if (!ok[r] || sl[r] !== sl[r]) last = r; wt[r] = Math.min(wt[r], clamp((last - r - H) / (LAY.ramp + 1), 0, 1)); } }
+        const end = new Float32Array(rows);
+        for (let r = 0; r < rows; r++) {
+          if (!(wt[r] > 0)) continue;
+          let s = sl[r]; for (let q = Math.max(0, r - LAY.near); q <= Math.min(rows - 1, r + LAY.near); q++) if (sl[q] > s) s = sl[q];
+          for (let k = 0; k <= K; k++) P[k] = v[at(r, k)] / 100;
+          a0 = from(sd, r); env(s);
+          // the fold rounded: past the barrier line, a convex point no higher than the blur of its neighbours
+          const B = this.bar[sd][rowI(r)];
+          // (only where it climbs into the fold: the brink of ground falling away from the road keeps its shape)
+          for (let k = 0; k <= K; k++) { if (d(k) < B + 0.5 || k < 2 || k > K - 2 || e[k] - e[k - 1] < 0.2 * step) { R[k] = e[k]; continue; } const b = (e[k - 2] + 2 * e[k - 1] + 3 * e[k] + 2 * e[k + 1] + e[k + 2]) / 9; R[k] = Math.min(e[k], b); }
+          for (let k = 0; k <= K; k++) { const dv = (R[k] - P[k]) * wt[r]; if (dv < -0.02) end[r] = d(k) + step; lay[at(r, k)] = v[at(r, k)] + dv * 100; }
+        }
+        for (let i = 0; i < N; i++) { const rr = clamp(i * this.ds * this.bk / S.ds, 0, rows - 1), a = Math.floor(rr), b = Math.min(a + 1, rows - 1); this.layEnd[sd][i] = Math.max(end[a], end[b]); }
+      }
+    }
     /* ground height at (i, d): the road's own height across the road, else the baked ground strip (bilinear in s and d) added to it, eased in over 1.5 m. (Named groundAt: trk.groundY(x, z) is a different hook, js/models.js standY.) */
     groundAt(i, d) {
       i = this.wr(i); const S = this.strip, y = this.py[i];
       if (!S || Math.abs(d) <= this.hw) return y;
       const rr = clamp(i * this.ds * this.bk / S.ds, 0, S.rows - 1), r0 = Math.floor(rr), r1 = Math.min(r0 + 1, S.rows - 1), fr = rr - r0;
-      const cc = clamp((d + S.w) / S.step, 0, S.cols - 1), c0 = Math.floor(cc), c1 = Math.min(c0 + 1, S.cols - 1), fc = cc - c0, v = S.v;
+      const cc = clamp((d + S.w) / S.step, 0, S.cols - 1), c0 = Math.floor(cc), c1 = Math.min(c0 + 1, S.cols - 1), fc = cc - c0, v = S.lay || S.v;
       const a = v[r0 * S.cols + c0] * (1 - fc) + v[r0 * S.cols + c1] * fc, b = v[r1 * S.cols + c0] * (1 - fc) + v[r1 * S.cols + c1] * fc;
       // a shoulder over the first 1.5 m past the asphalt: the strip steps up to a metre there, a bike riding off must not be kicked
       const A = Math.abs(d), sd = d < 0 ? 0 : 1; let F = this.flatW ? this.flatW[sd][i] : 0;
@@ -863,6 +927,11 @@
       return [this.px[i] + this.nx[i] * d, this.pz[i] + this.nz[i] * d, this.yaw[i], i];
     }
   }
+  /* (Task 8a) the uphill bank laid back (_layBack): s the steepest the bank may rise [m/m, the world's own: 0.9 is about 35
+     degrees of the real ground at a height scale of 1.3], max the steepest any row may be made to rise to meet the DEM by the strip's
+     edge, d0 how far past the start of groundAt's ease (the asphalt's edge, a flat shoulder's end) it starts, hold the rows (2 m) next to a row that keeps the DEM that keep it too, ramp the rows it eases in over from them, near the rows
+     either way whose steepest slope a row takes */
+  Track.LAY = { s: 0.9, max: 4, d0: 0.75, hold: 1, ramp: 2, near: 2 };
 
   AX.Track = Track;
   // shared, read-only copies (a variant's partner circuit). While one is built it does not look for its own partner (no endless pair)

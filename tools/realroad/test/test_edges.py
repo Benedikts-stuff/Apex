@@ -197,6 +197,24 @@ class EdgeTest(unittest.TestCase):
         self.assertTrue(mid.any() and (np.diff(h[mid]) <= 1e-9).all() and (np.abs(np.diff(h[on & (s < 100)])) < 0.25).all())
         self.assertTrue((h[on & (s > 100)] == 1.5).all())      # (not the run's median, 3 m, as before)
 
+    def test_retaining_wall_comes_down_to_the_cut_at_its_ends(self):
+        # (Task 8a) a 4 m retaining wall the image shows, on a cut that runs out along it: at the end where the cut is gone the top
+        # comes down to END_OVER over it (at least RETAINING_MIN) and rises by 1 m per END_RUN m from there; where the cut is as high
+        # as the wall it keeps its height to its end
+        fade = lambda x, z: np.where(np.asarray(z) < -HW, 4.5 * np.clip((100.0 - np.asarray(x)) / 30.0, 0, 1) * np.clip((-np.asarray(z) - HW - 1.0) / 1.0, 0, 1), 0.0)  # noqa: E731
+        survey = [{"s0": 10, "s1": 108, "side": 0, "kind": "retaining", "h": 4.0}]
+        r = self.run_edges(straight(), fade, survey=survey)
+        s, h, on = r["s"], r["wall_h"][0], r["type"][0] == edges.WALL
+        k = np.flatnonzero(on)
+        self.assertTrue(len(k) > 40)
+        a, b = k[0], k[-1]
+        np.testing.assert_allclose(h[a], 4.0)                                   # the cut holds 4.5 m there: the image's height
+        self.assertAlmostEqual(h[b], edges.RETAINING_MIN, delta=0.05)           # no cut at the far end: down to the least wall
+        far = on & (s > s[b] - 6 * edges.END_RUN)
+        self.assertTrue((h[far] <= edges.RETAINING_MIN + (s[b] - s[far]) / edges.END_RUN + 1e-6).all())
+        self.assertTrue((np.abs(np.diff(h[on])) <= 2.0 / edges.END_RUN + 1e-6).all())      # no step along its top
+        self.assertTrue((h[on & (s < 60)] == 4.0).all())
+
     def test_parking_verge_short_of_a_bends_fold(self):
         # (Task 7) a lot on the inside of a 16 m bend: its verge ends short of FOLD x the radius (the cross-sections fold there)
         a = np.linspace(0, np.pi, 26)
