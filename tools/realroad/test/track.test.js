@@ -153,5 +153,10 @@ const e0 = def.edges[5], keep = e0[4]; e0[4] += 0.5;
 const p1 = AX.trackPrint(new AX.Track('kesselberg')); e0[4] = keep;
 assert.notStrictEqual(p0, p1, 'trackPrint ignores edges');
 assert.strictEqual(AX.trackPrint(new AX.Track('kesselberg')), p0);
+// ... and one strip value or one verge-surface value
+{ const t2 = new AX.Track('kesselberg'), j = (t2.strip.v.length >> 1) | 1, kv = t2.strip.v[j]; t2.strip.v[j] = kv + 7;
+  assert.notStrictEqual(AX.trackPrint(t2), p0, 'trackPrint ignores the strip'); t2.strip.v[j] = kv; assert.strictEqual(AX.trackPrint(t2), p0);
+  const i2 = 2 * (t2.n >> 2), ks = t2.vergeSurf[0][i2]; t2.vergeSurf[0][i2] = (ks + 1) & 7;
+  assert.notStrictEqual(AX.trackPrint(t2), p0, 'trackPrint ignores vergeSurf'); t2.vergeSurf[0][i2] = ks; assert.strictEqual(AX.trackPrint(t2), p0); }
 for (const id of Object.keys(OLD)) assert.strictEqual(AX.trackPrint(new AX.Track(id)), OLD[id]);
 console.log('track.test.js ok');
