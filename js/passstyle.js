@@ -168,6 +168,9 @@
      past its top; there the ground turns to rock where it is steeper than about 20-27 degrees (ROCK_BAND, on 1 - normal.y), its
      edge into the grass soft and a little ragged */
   const ROCK_BAND = { lo: 0.06, hi: 0.11 };
+  // the grass and the flowers keep off the ground from this rock weight (rb0 in the shader): the shader's edge noise (+-0.28) lifts
+  // patches of scree up from about 0.2, so a tuft standing on rock-coloured ground is not allowed from there, not only in the core
+  const ROCK_NOGRASS = 0.2;
   const CUT_ROCK = `{
             float rb0 = vRock * smoothstep(${ROCK_BAND.lo.toFixed(3)}, ${ROCK_BAND.hi.toFixed(3)}, 1.0 - vWN.y);
             // its edge breaks up into patches of scree and grass (the noise taken with the height too: on xz alone it would be
@@ -225,8 +228,7 @@
           // gravel traps on the circuit: fine grey-beige stones, a soft raked edge into the grass. Only worked out where there can be
           // any: below vGrav -0.61 the edge noise cannot lift it above -0.35, so gm is exactly 0 there and the colour stays as it is
           // the fine stone grain fades out with distance before it can shimmer (taken outside the branch: derivatives need all pixels)
-          float fw2 = max(length(dFdx(vW.xz)), length(dFdy(vW.xz)));      // how much ground one pixel covers, along its longer side [m]
-          ${real === true ? CUT_ROCK : ''}
+          float fw2 = max(length(dFdx(vW.xz)), length(dFdy(vW.xz)));      // how much ground one pixel covers, along its longer side [m]${real === true ? '\n          ' + CUT_ROCK : ''}
           if (vGrav > -0.61) {
             float gm = smoothstep(-0.35, 0.35, vGrav + (nA(vW.xz * 0.45) - 0.5) * 0.5);
             float pb = mix(0.5, nA(vW.xz * 1.6), 1.0 - smoothstep(0.12, 0.31, fw2)) * 0.55 + mix(0.5, nA(vW.xz * 7.0), 1.0 - smoothstep(0.028, 0.07, fw2)) * 0.45;
@@ -828,7 +830,7 @@ ${DIRT_COL}` : `
          terrain shader shades it grey limestone and scree instead of grass (terrainMat, ROCK_BAND). aRock on the ground meshes
          (the corridor grid and the drape) marks the cut: from the barrier line (soft over half a metre) to its top + CUT_PAST
          (soft over the last two metres), between two rows as far as the nearer one's, eased in at a run's ends. No grass or
-         flower grows where the ground reads as rock (the slope ramp too, from each vertex's own normal: as the shader has it) */
+         flower grows where the ground reads as rock (the slope ramp too, from each vertex's own normal: as the shader has it; from a weight of ROCK_NOGRASS, where the edge's scree starts) */
       const wRow = (s, k, a) => { const e = cutE[s][k]; if (!e) return 0; const b = t.bar[s][k]; return e * smoothstep(b - 0.15, b + 0.35, a) * (1 - smoothstep(cutOut[s][k] - 1.5, cutOut[s][k] + 0.5, a)); };
       const cutW = (x, z, hint) => {
         const i = t.nearest(x, z, hint), al = t.along(i, x, z); if ((i === 0 && al < 0) || (i === N - 1 && al > 0) || Math.abs(al) > 1.5 * ds) return 0;
@@ -838,18 +840,36 @@ ${DIRT_COL}` : `
       // the 2 m cells that can lie in a cut, with a sample near them (the hint for t.nearest); only their vertices are looked at
       const reg = new Map(), rk = (x, z) => Math.floor(x / 2) + ',' + Math.floor(z / 2);
       for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) if (cutE[s][i]) for (let L = t.bar[s][i] - 1; L <= cutOut[s][i] + 1; L += 1) { const [x, z] = at(i, s, L); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) reg.set(rk(x + 2 * a, z + 2 * b), i); }
-      info.cutRock = 0;
+      info.cutRock = 0; const vtx = [];
       for (const m of sc.children) {
         if (m.name !== 'rwTile' && m.name !== 'rwVerge') continue;
         const g = m.geometry, p = g.attributes.position, nr = g.attributes.normal, A = g.attributes.aRock; if (!A) continue;
         let any = false;
         for (let v = 0; v < p.count; v++) {
           const x = p.getX(v), z = p.getZ(v), h = reg.get(rk(x, z)); if (h === undefined) continue;
-          const w = cutW(x, z, h); if (w < 0.003) continue;
+          const w = cutW(x, z, h); vtx.push([x, z, w < 0.003 ? 0 : w, nr.getY(v)]); if (w < 0.003) continue;
           A.array[v] = w; any = true; info.cutRock++;
-          if (w * smoothstep(ROCK_BAND.lo, ROCK_BAND.hi, 1 - nr.getY(v)) >= 0.5) coverDisc(x, z, 1.5);
+          if (w * smoothstep(ROCK_BAND.lo, ROCK_BAND.hi, 1 - nr.getY(v)) >= ROCK_NOGRASS) coverDisc(x, z, 1.5);
         }
         if (any) A.needsUpdate = true;
+      }
+      /* the shader interpolates aRock and the normal separately and takes the slope ramp of the product afterwards, so between
+         vertices the painted weight can be above both vertices' own (a rock-marked vertex on flat ground next to a steep one with
+         little mark): the 1 m cells near the cut are weighed as the shader does (the vertices within 1.5 m, by inverse distance)
+         at the centre and the four corners, and the grass keeps off every one that reaches ROCK_NOGRASS */
+      {
+        const VC = new Map(), cKey = (x, z) => Math.floor(x) + ',' + Math.floor(z);
+        for (const q of vtx) (VC.get(cKey(q[0], q[1])) || VC.set(cKey(q[0], q[1]), []).get(cKey(q[0], q[1]))).push(q);
+        const rb0At = (x, z) => {
+          let sw = 0, sa = 0, sn = 0;
+          for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [vx, vz, w, ny] of VC.get(cKey(x + a, z + b)) || []) { const d = Math.hypot(vx - x, vz - z); if (d > 1.5) continue; const k = 1 / (d * d + 0.01); sw += k; sa += k * w; sn += k * ny; }
+          return sw ? (sa / sw) * smoothstep(ROCK_BAND.lo, ROCK_BAND.hi, 1 - sn / sw) : 0;
+        };
+        const seen = new Set();
+        for (const [vx, vz, w] of vtx) if (w) for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
+          const cx = Math.floor(vx) + a, cz = Math.floor(vz) + b, key = cx + ',' + cz; if (seen.has(key)) continue; seen.add(key);
+          if ([[0.5, 0.5], [0.05, 0.05], [0.95, 0.05], [0.05, 0.95], [0.95, 0.95]].some(([u, v]) => rb0At(cx + u, cz + v) >= ROCK_NOGRASS)) o.cover(cx + 0.5, cz + 0.5);
+        }
       }
     }
     // ---- delineators (the German post: white, a black band with its reflector) every 50 m on the open verge

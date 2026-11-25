@@ -15,7 +15,9 @@
                of the barrier line, the hillside not poking through it where it shows (its lowest 30 cm left out); fallen stones behind the barrier line;
                (Task 11f) the netting on the face where it shows (every net vertex within 5 cm of a shown face vertex)
      rockCover (Task 11g) the type-3 rows that read as rock from the road (the face where it shows, or the cut's ground shaded as
-               rock by the terrain shader's band), at least 85 % of them; no grass tuft or flower on that rock
+               rock by the terrain shader's band): of the rows with a cut (>= 0.3 m of rise) at least 85 % read as rock (>= 0.8 of
+               their rise), each run at least 70 % (two gentle runs exempt, listed); no grass tuft or flower where the painted
+               rock weight is 0.2 or more
      lots      (Task 11e) the lots' asphalt a worn tone 1.25-1.5 x the road's luminance (the road material's own colour), the
                stall lines of RW.lotMarks (rwLotLines) on the bays, and no parked cars (rwCars) anywhere
      parkFree  no chevron, curve sign, kilometre stone, delineator or marshal post stands on a bay or its apron
@@ -109,8 +111,9 @@
     // material, read off the meshes' own vertices and normals). Per type-3 row the drawn ground's profile from the barrier line
     // to the top of the cut (where, having risen 0.8 m, it flattens to a slope of 0.55, as the face finds it; at most 14.5 m
     // out), every 25 cm: a step reads as rock where the face shows at its height or the ground there is rock (weight >= 0.5). The
-    // row reads as rock where that is at least min(1 m, half the cut's rise) of its rise; a row with less than 0.3 m of cut
-    // has no cut to show and counts as rock. Floor: 85 % of the type-3 rows. And no grass tuft or flower stands on the rock
+    // row reads as rock where that is at least 0.8 of the cut's rise; a row with less than 0.3 m of cut has none to show and is
+    // counted apart (noCut), not in the share. Floors: 85 % of the rows with a cut, 70 % of each run (bar the two gentle ones, below).
+    // And no grass tuft or flower stands where the ground weight is 0.2 or more (the zone the shader paints, not only its core)
     {
       const RW = AX.RealWorld.of(t), drawn = (x, z, i) => RW.drawnAt(x, z, i), sgn = (s) => (s ? 1 : -1);
       const at = (i, s, d) => [t.px[i] + t.nx[i] * sgn(s) * d, t.pz[i] + t.nz[i] * sgn(s) * d];
@@ -129,19 +132,26 @@
         for (let v = 0; v < p.count; v++) {
           const x = p.getX(v), z = p.getZ(v), key = ck(x, z); if (!near.has(key)) continue;
           const u = rb ? Math.min(1, Math.max(0, ((1 - nr.getY(v)) - rb.lo) / (rb.hi - rb.lo))) : 0;      // (the shader's smoothstep)
-          (V.get(key) || V.set(key, []).get(key)).push([x, z, ar && rb ? ar.getX(v) * u * u * (3 - 2 * u) : 0]);
+          (V.get(key) || V.set(key, []).get(key)).push([x, z, ar ? ar.getX(v) : 0, nr.getY(v)]);
         }
       }
+      // the shader's rb0 at a point: its two varyings (aRock, the normal's y) interpolated separately, then the slope ramp of the
+      // product (as the fragment shader takes it), not the product at the vertices
       const rockW = (x, z) => {
-        let sw = 0, sv = 0;
-        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [vx, vz, w] of V.get(ck(x + a, z + b)) || []) { const d = Math.hypot(vx - x, vz - z); if (d > 1.5) continue; const q = 1 / (d * d + 0.01); sw += q; sv += q * w; }
-        return sw ? sv / sw : 0;
+        let sw = 0, sa = 0, sn = 0;
+        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [vx, vz, w, ny] of V.get(ck(x + a, z + b)) || []) { const d = Math.hypot(vx - x, vz - z); if (d > 1.5) continue; const q = 1 / (d * d + 0.01); sw += q; sa += q * w; sn += q * ny; }
+        if (!sw || !band) return 0;
+        const u = Math.min(1, Math.max(0, ((1 - sn / sw) - band.lo) / (band.hi - band.lo)));
+        return (sa / sw) * u * u * (3 - 2 * u);
       };
-      const runs = [], bad = []; let rows = 0, rock = 0, byFace = 0, noCut = 0;
+      // the ground reads as rock from this weight on (the shader's own: the edge's noise reaches 0.28 either way, so from about
+      // 0.2 patches of scree show); the grass and the flowers must keep off everything from TUFT_MAX
+      const TUFT_MAX = 0.2;
+      const runs = [], bad = []; let rows = 0, rock = 0, byFace = 0, noCut = 0;      // (rows: the rows with a cut to show; noCut: the rows with less than 0.3 m of rise, left out)
       for (let s = 0; s < 2; s++) for (let i = 0; i < N; ) {
         if (t.barType[s][i] !== 3) { i++; continue; }
         let j = i; while (j + 1 < N && t.barType[s][j + 1] === 3) j++;
-        const run = { s, i0: i, i1: j, rows: j - i + 1, rock: 0, face: 0 };
+        const run = { s, i0: i, i1: j, rows: 0, rock: 0, face: 0, noCut: 0 };
         for (let k = i; k <= j; k++) {
           const bar = t.bar[s][k], prof = []; let m = -1e9;
           for (let L = bar + 0.05; L <= bar + 14.6; L += 0.25) { const [x, z] = at(k, s, L), y = drawn(x, z, k); m = Math.max(m, y); prof.push([x, y, z, m]); }
@@ -154,9 +164,9 @@
             const y = (prof[q][1] + prof[q - 1][1]) / 2, onFace = F && y >= F[0] - 0.05 && y <= F[1];
             if (onFace || rockW((prof[q][0] + prof[q - 1][0]) / 2, (prof[q][2] + prof[q - 1][2]) / 2) >= 0.5) rr += dy;
           }
-          rows++; if (fr) { run.face++; byFace++; }
-          const ok = rise < 0.3 || rr >= Math.min(1, 0.5 * rise); if (rise < 0.3) noCut++;
-          if (ok) { rock++; run.rock++; } else if (bad.length < 12) bad.push([k, s, +rise.toFixed(2), +rr.toFixed(2)]);
+          if (rise < 0.3) { noCut++; run.noCut++; continue; }
+          rows++; run.rows++; if (fr) { run.face++; byFace++; }
+          if (rr >= 0.8 * rise) { rock++; run.rock++; } else if (bad.length < 12) bad.push([k, s, +rise.toFixed(2), +rr.toFixed(2)]);
         }
         runs.push(run); i = j + 1;
       }
@@ -164,10 +174,15 @@
       const onRock = []; let tufts = 0; const m4b = new THREE.Matrix4(), pb = new THREE.Vector3();
       sc.traverse((o) => {
         if (!o.isInstancedMesh || !(o.geometry.attributes.aRk || (o.material.customProgramCacheKey && o.material.customProgramCacheKey() === 'ps-flower'))) return;
-        for (let k = 0; k < o.count; k++) { o.getMatrixAt(k, m4b); pb.setFromMatrixPosition(m4b); if (!near.has(ck(pb.x, pb.z))) continue; tufts++; if (rockW(pb.x, pb.z) >= 0.5) onRock.push([t.nearest(pb.x, pb.z, -1), +pb.x.toFixed(1), +pb.z.toFixed(1)]); }
+        for (let k = 0; k < o.count; k++) { o.getMatrixAt(k, m4b); pb.setFromMatrixPosition(m4b); if (!near.has(ck(pb.x, pb.z))) continue; tufts++; if (rockW(pb.x, pb.z) >= TUFT_MAX) onRock.push([t.nearest(pb.x, pb.z, -1), +pb.x.toFixed(1), +pb.z.toFixed(1)]); }
       });
-      out.rockCover = { pass: (!rows || rock >= 0.85 * rows) && !onRock.length, rows, rock, share: rows ? +(rock / rows).toFixed(3) : 1, face1m: byFace, noCut, band, tufts, onRock: onRock.length, firstOnRock: onRock.slice(0, 5), bad,
-        runs: runs.map((r) => [r.s, r.i0, r.i1, r.rows, r.face, r.rock, +(r.rock / r.rows).toFixed(2)]) };
+      // each run holds 70 % too, but the two where the DGM hillside is gentler than 22 degrees (a meadow the survey called a cut,
+      // not coloured on purpose): side 1, samples 285-330 and 3591-3650, which are reported and exempt
+      const GENTLE = [[1, 285, 330], [1, 3591, 3650]], gentle = (r) => GENTLE.some(([s, a, b]) => r.s === s && r.i0 <= b && r.i1 >= a);
+      const lowRuns = runs.filter((r) => r.rows && r.rock < 0.7 * r.rows);
+      const lowFail = lowRuns.filter((r) => !gentle(r)), lowKnown = lowRuns.filter(gentle);
+      out.rockCover = { pass: (!rows || rock >= 0.85 * rows) && !lowFail.length && !onRock.length, lowFail: lowFail.map((r) => [r.s, r.i0, r.i1]), exempt: lowKnown.map((r) => [r.s, r.i0, r.i1, +(r.rock / r.rows).toFixed(2)]), rows, rock, share: rows ? +(rock / rows).toFixed(3) : 1, face1m: byFace, noCut, band, tufts, onRock: onRock.length, firstOnRock: onRock.slice(0, 5), bad,
+        runs: runs.map((r) => [r.s, r.i0, r.i1, r.rows, r.noCut, r.face, r.rock, r.rows ? +(r.rock / r.rows).toFixed(2) : 1]) };
     }
     // (delineators) on the open verge only, and about one per 50 m of it
     {
