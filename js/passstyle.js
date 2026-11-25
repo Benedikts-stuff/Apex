@@ -223,16 +223,18 @@
   /* the wet road (after the rain) by graphics level. r: the wet asphalt's roughness - it shapes the low sun's streak on the road
      (lower: a sharp, bright streak; higher: broader and softer); p: the same in the puddles (nearly a mirror); line: on the paint
      (smooth, it gleams more than the asphalt); g: the streak's strength; m: how much of the sky the road mirrors (0: none);
-     pud: puddles at all. Trash keeps only the darker road and a faint, broad streak */
+     pud: puddles at all; bk: the bikes mirrored at all (js/wet.js: how sharp and how strong). Trash keeps only the darker road and
+     a faint, broad streak */
   const WETQ = {
-    high: { r: 0.18, p: 0.09, line: 0.15, g: 0.3, m: 1.0, pud: 1 },
-    medium: { r: 0.2, p: 0.11, line: 0.17, g: 0.28, m: 1.0, pud: 1 },
-    low: { r: 0.25, p: 0.15, line: 0.21, g: 0.22, m: 0.9, pud: 1 },
-    ultra: { r: 0.34, p: 0.24, line: 0.3, g: 0.12, m: 0.75, pud: 1 },
-    trash: { r: 0.45, p: 0.45, line: 0.45, g: 0.06, m: 0, pud: 0 }
+    high: { r: 0.18, p: 0.09, line: 0.15, g: 0.3, m: 1.0, pud: 1, bk: 1 },
+    medium: { r: 0.2, p: 0.11, line: 0.17, g: 0.28, m: 1.0, pud: 1, bk: 1 },
+    low: { r: 0.25, p: 0.15, line: 0.21, g: 0.22, m: 0.9, pud: 1, bk: 1 },
+    ultra: { r: 0.34, p: 0.24, line: 0.3, g: 0.12, m: 0.75, pud: 1, bk: 1 },
+    trash: { r: 0.45, p: 0.45, line: 0.45, g: 0.06, m: 0, pud: 0, bk: 0 }
   };
+  const MIRB = 8;      // bikes mirrored at once: the length of the road shader's list of their contact patches (uMirrorC)
   // wet: null on a dry road; after the rain { q: the graphics level (WETQ), K: the sky (its colours are mirrored), mir: the
-  // uniforms of the bikes' mirror (uMirror, uMirrorOn, uMirrorPx; drawn elsewhere) }. A dry road's shader is exactly what it was
+  // uniforms of the bikes' mirror (uMirror...; drawn and set in js/wet.js) }. A dry road's shader is exactly what it was
   function roadMat(hw, loop, kw, lapLen, dirt, wet) {
     const m = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const WQ = wet ? WETQ[wet.q] || WETQ.high : null;
@@ -243,10 +245,14 @@
         const K = wet.K; Object.assign(sh.uniforms, { uWTop: { value: K.top }, uWTopSun: { value: K.topSun }, uWWarm: { value: K.hazeWarm }, uWCool: { value: K.hazeCool }, uWDisc: { value: K.sunDisc }, uWGrad: { value: K.grad } }, wet.mir);
       }
       // after the rain: the sky the road mirrors (the sky dome's own colours, without the sun's disc: the light's streak is that),
-      // and the bikes' mirror (uMirror: their picture, uMirrorPx: one over its size; on only with uMirrorOn)
+      // and the bikes' mirror (js/wet.js; on only with uMirrorOn). uMirror, uMirrorD: their picture and its depth. uMirrorPx: one
+      // over the frame's size in pixels (zw: one of the picture's pixels). uMirrorP: the lens (x, y scale, near, far). uMirrorQ: the
+      // blur at the contact patches and its growth per metre from them [m], the distance it fades out over [m], its strength.
+      // uMirrorC, uMirrorA: each bike's contact patches in view space - the middle between them (w: how much that bike is
+      // mirrored), and half the way from there to the front one
       const WET_PARS = !wet ? '' : `
         varying float vWd; uniform vec3 uWTop; uniform vec3 uWTopSun; uniform vec3 uWWarm; uniform vec3 uWCool; uniform vec3 uWDisc; uniform float uWGrad;
-        uniform sampler2D uMirror; uniform float uMirrorOn; uniform vec2 uMirrorPx;
+        uniform sampler2D uMirror; uniform sampler2D uMirrorD; uniform float uMirrorOn; uniform vec4 uMirrorPx; uniform vec4 uMirrorP; uniform vec4 uMirrorQ; uniform vec4 uMirrorC[${MIRB}]; uniform vec3 uMirrorA[${MIRB}];
         vec3 wSky(vec3 d){
           float sd = clamp(dot(d, ${SUNV}) * 0.5 + 0.5, 0.0, 1.0), h = clamp(d.y, 0.0, 1.0), s = max(dot(d, ${SUNV}), 0.0);
           vec3 c = mix(mix(uWCool, uWWarm, pow(sd, 1.7)), mix(uWTop, uWTopSun, pow(sd, 3.0)), pow(h, uWGrad));
@@ -345,7 +351,35 @@ ${DIRT_COL}` : `
           float wNV = saturate(dot(geometry.normal, geometry.viewDir)), wM = (0.02 + 0.98 * pow(1.0 - wNV, 5.0)) * mix(0.4, 1.0, wPud) * ${WQ.m.toFixed(2)} * (1.0 - wDry);
           vec3 wR = inverseTransformDirection(reflect(-geometry.viewDir, geometry.normal), viewMatrix);
           reflectedLight.directDiffuse *= 1.0 - wM; reflectedLight.indirectDiffuse *= 1.0 - wM;
-          reflectedLight.indirectSpecular += wSky(normalize(vec3(wR.x, max(wR.y, 0.0), wR.z))) * wM;` : ''}
+          reflectedLight.indirectSpecular += wSky(normalize(vec3(wR.x, max(wR.y, 0.0), wR.z))) * wM;${WQ.bk ? `
+          if (uMirrorOn > 0.5) {
+            // the bikes mirrored (js/wet.js): their picture under the road, read where this pixel is (it is drawn flipped left to
+            // right). Softer and fainter the further this road is from the nearest bike's contact patches (the line between them)
+            vec3 wVp = -vViewPosition; float wDc = 1e4, wFc = 0.0;
+            for (int i = 0; i < ${MIRB}; i++) {
+              vec3 a = uMirrorA[i], q = wVp - uMirrorC[i].xyz; float d = length(q - a * clamp(dot(q, a) / max(dot(a, a), 1e-4), -1.0, 1.0));
+              wDc = min(wDc, d); wFc = max(wFc, uMirrorC[i].w * (1.0 - smoothstep(0.0, uMirrorQ.z, d)));
+            }
+            // the blur: from its size on the screen, the level of the picture's mipmaps to read (as a bias on the level the
+            // graphics card picks itself: one pixel here is one pixel of the frame); a few samples round it smooth the steps
+            vec2 wUv = vec2(1.0 - gl_FragCoord.x * uMirrorPx.x, gl_FragCoord.y * uMirrorPx.y), wRu = max((uMirrorQ.x + uMirrorQ.y * wDc) * mix(1.0, 0.5, wPud) * uMirrorP.xy / vViewPosition.z, uMirrorPx.zw);      // (sharper in the puddles' still water; at least one of the picture's pixels: its steps never show)
+            float wLb = min(log2(max(wRu.y / uMirrorPx.y, 1e-3)), 7.0);
+            vec4 wAcc = vec4(0.0);
+            for (int i = 0; i < 5; i++) {
+              vec2 st = wUv + (i == 0 ? vec2(0.0) : vec2(i == 1 || i == 2 ? 0.5 : -0.5, i == 1 || i == 3 ? 0.5 : -0.5) * wRu);
+              // only where the mirrored bike lies beneath this road: not on a road further down that is behind it on the screen
+              float z = -perspectiveDepthToViewZ(texture2D(uMirrorD, st).r, uMirrorP.z, uMirrorP.w);
+              wAcc += texture2D(uMirror, st, wLb) * step(vViewPosition.z * 0.99 - 0.3, z);
+            }
+            wAcc /= 5.0;
+            // its colour (the picture holds the finished, display colours of the bikes: back to light), how much of it there is
+            // here, and how much the wet road mirrors it: by Fresnel, most in the puddles
+            vec3 wBc = pow(wAcc.rgb / max(wAcc.a, 1e-3), vec3(2.2));
+            float wA = wAcc.a * wFc * uMirrorQ.w * (1.0 - wDry), wK = wA * min(0.92, (0.4 + 0.6 * pow(1.0 - wNV, 3.0)) * mix(0.6, 1.0, wPud));
+            reflectedLight.directDiffuse *= 1.0 - wK; reflectedLight.indirectDiffuse *= 1.0 - wK;
+            reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular, wBc, wK);
+            reflectedLight.directSpecular *= 1.0 - wA;      // the bike stands between this road and the sun's reflection: it cuts the streak
+          }` : ''}` : ''}
         }`);
       else if (loop) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directSpecular *= 0.4; reflectedLight.indirectSpecular *= 0.55;');
     };
@@ -914,7 +948,8 @@ ${DIRT_COL}` : `
     // how much of the road is dirt at a sample: the asphalt runs out into it over three metres at either end
     const dirtF = (tt, i) => { const D = tt.def.dirt; if (!D) return 0; const sm = i * tt.ds; return smoothstep(D[0] - 1.5, D[0] + 1.5, sm) * (1 - smoothstep(D[1] - 1.5, D[1] + 1.5, sm)); };
     // after the rain: the road's graphics level and the bikes' mirror (its uniforms, set where the bikes are drawn); null when dry
-    const WR = K.wet ? { q: TR ? 'trash' : UL ? 'ultra' : this.q, K, mir: { uMirror: { value: null }, uMirrorOn: { value: 0 }, uMirrorPx: { value: new THREE.Vector2(1, 1) } } } : null;
+    const WR = K.wet ? { q: TR ? 'trash' : UL ? 'ultra' : this.q, K, mir: { uMirror: { value: null }, uMirrorD: { value: null }, uMirrorOn: { value: 0 }, uMirrorPx: { value: new THREE.Vector4(1, 1, 1, 1) },
+      uMirrorP: { value: new THREE.Vector4(1, 1, 0.3, 9000) }, uMirrorQ: { value: new THREE.Vector4() }, uMirrorC: { value: Array.from({ length: MIRB }, () => new THREE.Vector4(0, 0, -1e5, 0)) }, uMirrorA: { value: Array.from({ length: MIRB }, () => new THREE.Vector3()) } } } : null;
     this.roadMirror = WR && WR.mir;
     // ... and where the water gathers on it: the dips, where the road lies lower than its mean over 20 m either way (0 ... 1)
     const dips = (tt) => {

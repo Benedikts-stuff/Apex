@@ -226,8 +226,9 @@
   /* ------------------------------------------------------------------ building a session */
   function buildWorld(trackId) {
     if (G.world && G.track.id === trackId && G.quality === S.quality && G.sky === S.sky) return;
-    clearBikes(); if (G.world) G.world.dispose();
+    clearBikes(); if (G.mirror) AX.WetMirror.dispose(G.mirror); if (G.world) G.world.dispose();
     G.track = new AX.Track(trackId); G.world = new AX.World(renderer, G.track, { quality: S.quality, sky: S.sky }); AX.Models.contactGround(G.world.scene); G.quality = S.quality; G.sky = S.sky;
+    G.mirror = AX.WetMirror.setup(G.world, renderer, S.quality);      // after the rain: the bikes mirrored in the road (null when dry, and on Trash)
     if (AX.PassStyle) AX.PassStyle.applyRenderer(renderer, post, !!G.world.styled, G.world.skyK);
     if (G.world.styled) console.log('style', JSON.stringify(G.world.styleInfo));
     G.skid = new AX.SkidMarks(G.world.scene, 9000); G.smoke = new AX.Particles(G.world.scene, 1600, false); G.sparks = new AX.Particles(G.world.scene, 500, true);
@@ -2024,9 +2025,14 @@
     // a photo was taken this frame: it has just drawn the shadow map, with everything where it is now and the map where it is now -
     // the game's own picture uses that one instead of drawing it a second time (the frame that takes the photo hitches less)
     const shAuto = renderer.shadowMap.autoUpdate; if (shot) renderer.shadowMap.autoUpdate = false;
+    const mir = !G._noRender && G.mirror; if (mir) AX.WetMirror.render(mir, G.world.scene, camera, mirrorBikes());
     if (!G._noRender) post.render(G.world.scene, camera);
+    if (mir) AX.WetMirror.done(mir);
     renderer.shadowMap.autoUpdate = shAuto;
   }
+  // every bike there is, for the wet road's mirror (js/wet.js leaves out the hidden ones)
+  const _mb = [];
+  function mirrorBikes() { _mb.length = 0; for (const v of G.vis) _mb.push(v); if (G.ghostVis) _mb.push(G.ghostVis); if (G.remote) for (const k in G.remote) if (G.remote[k].vis) _mb.push(G.remote[k].vis); return _mb; }
   /* frame-rate meter + dynamic resolution */
   function measure(rawDt) {
     if (rawDt > 0.25) return;           // tab switch / loading hitch
