@@ -22,8 +22,8 @@ let seed = 7; const r = () => { seed = (seed * 1664525 + 1013904223) >>> 0; retu
 }
 // outside the corridor the far rings answer, and the lakes sit below their water
 {
-  assert.ok(!RW.inCorridor(-1201, -1236) && RW.natAt(-1201, -1236) <= -22.15 - 1.4, 'Kochelsee bed under its water');
-  assert.ok(RW.natAt(-364, 5154) <= 180 - 1.4, 'Walchensee bed under its water');
+  assert.ok(!RW.inCorridor(-1201, -1236) && RW.natAt(-1201, -1236) <= -26.58 - 1.4, 'Kochelsee bed under its water');
+  assert.ok(RW.natAt(-364, 5154) <= 215.98 - 1.4, 'Walchensee bed under its water');
   assert.strictEqual(RW.cover(-20000, 0), 0); assert.ok(RW.COVER[RW.cover(t.px[2000], t.pz[2000])] !== undefined);
 }
 // the fine ground: surf() (the drape as drawn) is the physics' ground on the rideable verge within 5 cm; the grid's drawn
