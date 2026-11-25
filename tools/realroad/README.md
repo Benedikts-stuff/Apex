@@ -9,7 +9,7 @@ never fetches map data itself. Design: `docs/superpowers/specs/2026-11-24-real-h
     tools/realroad/.venv/bin/python tools/realroad/bake.py kesselberg --step map    # -> cache/kesselberg/map.png
     tools/realroad/.venv/bin/python -m unittest discover tools/realroad/test -v
 
-- `tracks/<id>.json`: per-road config (ref, start/end lon/lat, width, region, corridor, seed, photo corner).
+- `tracks/<id>.json`: per-road config (ref, start/end lon/lat, width, region, corridor, seed, photo corner; optional `vscale`, default 1.0: scales every height around the start point's DGM1 height, `h' = ref + k*(h - ref)`, in the heights and world steps via `vscale.py`; buildings and survey walls are not scaled).
 - `cache/<id>/`: downloaded and intermediate data (git-ignored).
 - `osm.py`: Overpass fetch (cached) and chaining the ways of one ref into one line, with bridge spans.
 - `geo.py`: lon/lat to the game's local metres (ETRS89 / UTM 32N).

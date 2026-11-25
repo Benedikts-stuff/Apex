@@ -26,6 +26,8 @@ def load_config(track_id):
     for k in ("id", "name", "ref", "start", "end", "width", "region", "corridor_m", "far_km", "seed", "dgm"):
         if k not in cfg:
             raise SystemExit("config %s lacks %r" % (track_id, k))
+    if not cfg.get("vscale", 1.0) > 0:
+        raise SystemExit("config %s: vscale must be positive" % track_id)
     return cfg
 
 
@@ -121,6 +123,7 @@ def step_heights(cfg):
     import dem
     import geo
     import heights
+    import vscale
 
     cd = cache_dir(cfg["id"])
     with open(os.path.join(cd, "line.json")) as f:
@@ -135,6 +138,11 @@ def step_heights(cfg):
     d = dem.Dgm1Bayern(cd)
     pad = cfg["width"] + 5
     d.tiles_for((E.min() - pad, N.min() - pad, E.max() + pad, N.max() + pad))
+    k = cfg.get("vscale", 1.0)
+    ref = vscale.reference(d, origin)
+    d = vscale.wrap(d, k, ref)
+    if k != 1.0:
+        print("vscale %g (reference %.1f m)" % (k, ref))
     sample = lambda x, z: d.sample(origin[0] + x, origin[1] - z)  # noqa: E731
     s, y, report = heights.road_profile(xz, sample, cfg["width"], bridges)
     _, P = heights.resample(xz)

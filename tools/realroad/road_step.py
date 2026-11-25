@@ -16,6 +16,13 @@ MAPILLARY = "edges from street-level imagery (c) Mapillary contributors, CC BY-S
 NAMES = ["rail", "bales", "wall", "rock", "bank", "house", "none"]
 
 
+def subtitle(ref, km):
+    """The card subtitle: `ref` is the config's road number ("B 11" -> "B11"), km with one decimal."""
+    r = ref.replace(" ", "")
+    return {"de": "Bergrennen · %s · %s km" % (r, ("%.1f" % km).replace(".", ",")),
+            "en": "Hill climb · %s · %.1f km" % (r, km)}
+
+
 def run(cfg, cd, out_dir):
     with open(os.path.join(cd, "profile.json")) as f:
         prof = json.load(f)
@@ -58,8 +65,7 @@ def run(cfg, cd, out_dir):
 
     # the race runs from startIdx 70 to finishIdx n-150 (js/track.js), so 220 m less than the baked line (the game resamples to ds ~1 m): the card shows the same
     km = (s[-1] - 220.0) / 1000.0
-    sub = {"de": "Bergrennen · B11 · %s km" % ("%.1f" % km).replace(".", ","),
-           "en": "Hill climb · B11 · %.1f km" % km}
+    sub = subtitle(cfg["ref"], km)
     obj = {"id": cfg["id"], "name": cfg["name"].upper(), "sub": sub, "width": cfg["width"], "open": True, "real": True,
            "styled": True, "region": cfg["region"], "seed": cfg["seed"], "alt0": round(alt0, 3),
            "pts": [[round(float(a), 2), round(float(b), 2), round(float(c), 2)] for (a, b), c in zip(xz, y)],

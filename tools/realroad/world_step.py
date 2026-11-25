@@ -17,6 +17,7 @@ import features
 import geo
 import glo30
 import osm
+import vscale
 import world
 import writejs
 
@@ -62,6 +63,11 @@ def run(cfg, cd, out_dir):
         d.tiles_for((k[0] * 1000, k[1] * 1000, k[0] * 1000, k[1] * 1000))
     _log(t0, "DGM1: %d tiles loaded (all tiles within %d m of the road)" % (len(keys), rings[0][1]))
     g = glo30.Glo30(cd)
+    k = cfg.get("vscale", 1.0)
+    ref = vscale.reference(d, origin)
+    d, g = vscale.wrap(d, k, ref), vscale.wrap(g, k, ref)
+    if k != 1.0:
+        _log(t0, "vscale %g (reference %.1f m)" % (k, ref))
     terrain = world.Terrain(d, g, origin, alt0)
     # GLO-30 is a surface model: measure how far it sits above the ground where DGM1 has both, and lower it by that
     gx, gz = np.meshgrid(np.arange(xz[:, 0].min() - 2500, xz[:, 0].max() + 2500, 100.0),
