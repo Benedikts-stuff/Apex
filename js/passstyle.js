@@ -220,11 +220,39 @@
     m.customProgramCacheKey = () => 'ps-terrain5' + (wet ? '-wet' : '');
     return m;
   }
-  function roadMat(hw, loop, kw, lapLen, dirt) {
+  /* the wet road (after the rain) by graphics level. r: the wet asphalt's roughness - it shapes the low sun's streak on the road
+     (lower: a sharp, bright streak; higher: broader and softer); p: the same in the puddles (nearly a mirror); line: on the paint
+     (smooth, it gleams more than the asphalt); g: the streak's strength; m: how much of the sky the road mirrors (0: none);
+     pud: puddles at all. Trash keeps only the darker road and a faint, broad streak */
+  const WETQ = {
+    high: { r: 0.18, p: 0.09, line: 0.15, g: 0.3, m: 1.0, pud: 1 },
+    medium: { r: 0.2, p: 0.11, line: 0.17, g: 0.28, m: 1.0, pud: 1 },
+    low: { r: 0.25, p: 0.15, line: 0.21, g: 0.22, m: 0.9, pud: 1 },
+    ultra: { r: 0.34, p: 0.24, line: 0.3, g: 0.12, m: 0.75, pud: 1 },
+    trash: { r: 0.45, p: 0.45, line: 0.45, g: 0.06, m: 0, pud: 0 }
+  };
+  // wet: null on a dry road; after the rain { q: the graphics level (WETQ), K: the sky (its colours are mirrored), mir: the
+  // uniforms of the bikes' mirror (uMirror, uMirrorOn, uMirrorPx; drawn elsewhere) }. A dry road's shader is exactly what it was
+  function roadMat(hw, loop, kw, lapLen, dirt, wet) {
     const m = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const WQ = wet ? WETQ[wet.q] || WETQ.high : null;
     m.onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aRd; varying vec2 vR; attribute vec3 aKb; varying vec3 vKb;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR = aRd; vKb = aKb;');
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aRd; varying vec2 vR; attribute vec3 aKb; varying vec3 vKb;' + (wet ? ' attribute float aWd; varying float vWd;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvR = aRd; vKb = aKb;' + (wet ? ' vWd = aWd;' : ''));
       if (dirt) { sh.uniforms.uDirt = { value: dirt.tex }; sh.uniforms.uDirtR = { value: dirt.range }; }
+      if (wet) {
+        const K = wet.K; Object.assign(sh.uniforms, { uWTop: { value: K.top }, uWTopSun: { value: K.topSun }, uWWarm: { value: K.hazeWarm }, uWCool: { value: K.hazeCool }, uWDisc: { value: K.sunDisc }, uWGrad: { value: K.grad } }, wet.mir);
+      }
+      // after the rain: the sky the road mirrors (the sky dome's own colours, without the sun's disc: the light's streak is that),
+      // and the bikes' mirror (uMirror: their picture, uMirrorPx: one over its size; on only with uMirrorOn)
+      const WET_PARS = !wet ? '' : `
+        varying float vWd; uniform vec3 uWTop; uniform vec3 uWTopSun; uniform vec3 uWWarm; uniform vec3 uWCool; uniform vec3 uWDisc; uniform float uWGrad;
+        uniform sampler2D uMirror; uniform float uMirrorOn; uniform vec2 uMirrorPx;
+        vec3 wSky(vec3 d){
+          float sd = clamp(dot(d, ${SUNV}) * 0.5 + 0.5, 0.0, 1.0), h = clamp(d.y, 0.0, 1.0), s = max(dot(d, ${SUNV}), 0.0);
+          vec3 c = mix(mix(uWCool, uWWarm, pow(sd, 1.7)), mix(uWTop, uWTopSun, pow(sd, 3.0)), pow(h, uWGrad));
+          return c + uWDisc * (pow(s, 12.0) * 0.022 + pow(s, 120.0) * 0.05);
+        }
+`;
       // the dirt's own noise (a hash: no pattern repeats) and its surface: ruts pressed in by the tyres, low humps and clods, grit up close
       const DIRT_PARS = !dirt ? '' : `uniform sampler2D uDirt; uniform vec4 uDirtR;
         float dH21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -247,10 +275,11 @@
             dc *= 0.9 + 0.2 * mix(0.5, dVn(dq * 4.5), dBl(4.5, dFw));
             dc *= 1.0 - 0.16 * dBl(11.0, dFw) * smoothstep(0.7, 0.86, dVn(dq * 11.0 + 3.7));
             dc = mix(dc, ${v3(P.dirtMoist)}, smoothstep(0.04, 0.85, w) * 0.72);
-            dc = mix(dc, ${v3(P.dirtCrumb)}, clamp((wn - w) * 2.2, 0.0, 0.5));
+            dc = mix(dc, ${v3(P.dirtCrumb)}, clamp((wn - w) * 2.2, 0.0, 0.5));${wet ? `
+            dc = mix(dc, ${v3(P.dirtMoist)}, 0.45);      // after the rain: all of it damp and dark (no mirror: it stays dirt)` : ''}
             c = mix(c, dc, dAmt);
           }`;
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vR; varying vec3 vKb;\n' + GLSL_NOISE + '\n' + DIRT_PARS)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vR; varying vec3 vKb;\n' + GLSL_NOISE + '\n' + DIRT_PARS + WET_PARS)
         .replace('#include <color_fragment>', `#include <color_fragment>
           float l = vR.x, al = abs(l), aa = fwidth(l) * 1.2;
           vec3 c = ${v3(P.road)};
@@ -277,7 +306,21 @@
           c = mix(c, mix(${v3(P.kerbWhite)}, vec3(0.03), chk), ln * (1.0 - smoothstep(${hw.toFixed(2)} - aa, ${hw.toFixed(2)} + aa, al)));
 ${DIRT_COL}` : `
           c = mix(c, sh2, smoothstep(${hw.toFixed(2)} - aa, ${hw.toFixed(2)} + aa, al));`}
-          diffuseColor.rgb = c;`);
+          diffuseColor.rgb = c;${!wet ? '' : `
+          // after the rain: the asphalt soaked dark, the paint less so (the water lies on it as a film and it gleams). Puddles where
+          // the water gathers: calm, closed patches, more toward the edges and in the road's dips (vWd), darker still (not on Trash)
+          float wDry = ${dirt ? 'dAmt' : '0.0'}, wPud = 0.0;
+          float wPaint = clamp(max(edge, dash)${loop ? ` + inK * step(0.5, kb) + ln * (1.0 - smoothstep(${hw.toFixed(2)} - aa, ${hw.toFixed(2)} + aa, al))` : ''}, 0.0, 1.0);${WQ.pud ? `
+          {
+            float pn = nA(vec2(vR.y * 0.15, l * 0.55)) * 0.6 + nA(vec2(vR.y * 0.37 + 3.1, l * 1.3 - 1.7)) * 0.4;
+            pn += 0.45 * smoothstep(${(hw * 0.4).toFixed(2)}, ${(hw + 0.3).toFixed(2)}, al) + 0.45 * vWd;
+            float pw = 0.05 + fwidth(pn);      // a soft rim, never thinner than a pixel or two: no crawling edge
+            wPud = smoothstep(0.7 - pw, 0.7 + pw, pn) * (1.0 - wDry);
+          }` : ''}
+          diffuseColor.rgb *= mix(mix(mix(0.5, 0.82, wPaint), 0.28, wPud), 1.0, wDry);`}`);
+      // wet: smooth where the water lies (most in the puddles), the dirt as rough as ever
+      if (wet) sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          roughnessFactor = mix(mix(mix(${WQ.r.toFixed(2)}, ${WQ.line.toFixed(2)}, wPaint), ${WQ.p.toFixed(2)}, wPud), roughnessFactor, wDry);`);
       // on the circuit the low sun must not turn the asphalt white: less specular from sun and sky
       // relief on the dirt: the light falls on the surface dHgt() describes (the ruts follow the wear map, so they are always there;
       // clods and grit fade out with distance before they can shimmer)
@@ -294,9 +337,19 @@ ${DIRT_COL}` : `
           float det = dot(sx, r1) * (float(gl_FrontFacing) * 2.0 - 1.0);
           normal = normalize(abs(det) * normal - sign(det) * (dHd.x * r1 + dHd.y * r2));
         }`);
-      if (loop) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directSpecular *= 0.4; reflectedLight.indirectSpecular *= 0.55;');
+      if (wet) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        {   // after the rain: the low sun's streak is the light's own highlight on the smooth wet surface (shadowed like the light: a
+            // tree's shadow breaks it). The sky mirrored over the asphalt's colour, more at a flat angle (Fresnel), most in the puddles
+          reflectedLight.directSpecular *= mix(${WQ.g.toFixed(2)}, ${loop ? '0.4' : '1.0'}, wDry);${loop ? `
+          reflectedLight.indirectSpecular *= mix(1.0, 0.55, wDry);` : ''}${WQ.m ? `
+          float wNV = saturate(dot(geometry.normal, geometry.viewDir)), wM = (0.02 + 0.98 * pow(1.0 - wNV, 5.0)) * mix(0.4, 1.0, wPud) * ${WQ.m.toFixed(2)} * (1.0 - wDry);
+          vec3 wR = inverseTransformDirection(reflect(-geometry.viewDir, geometry.normal), viewMatrix);
+          reflectedLight.directDiffuse *= 1.0 - wM; reflectedLight.indirectDiffuse *= 1.0 - wM;
+          reflectedLight.indirectSpecular += wSky(normalize(vec3(wR.x, max(wR.y, 0.0), wR.z))) * wM;` : ''}
+        }`);
+      else if (loop) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directSpecular *= 0.4; reflectedLight.indirectSpecular *= 0.55;');
     };
-    m.customProgramCacheKey = () => 'ps-road' + (loop ? '-loop' + hw + '-' + kw + '-' + lapLen.toFixed(2) : '') + (dirt ? '-dirt' : '');      // the lap length is baked into the shader
+    m.customProgramCacheKey = () => 'ps-road' + (loop ? '-loop' + hw + '-' + kw + '-' + lapLen.toFixed(2) : '') + (dirt ? '-dirt' : '') + (wet ? '-wet-' + wet.q : '');      // the lap length is baked into the shader
     return m;
   }
   // dry-stone wall: flat stones laid in courses that rise and dip a little along the wall; every stone its own length and tone,
@@ -860,27 +913,40 @@ ${DIRT_COL}` : `
     this.dirtFx = DW && DT === t ? DW : null; this.dirtWear = DW;      // (dirtWear: also when the dirt is the partner's road, seen but not ridden - it is reset with every race all the same)
     // how much of the road is dirt at a sample: the asphalt runs out into it over three metres at either end
     const dirtF = (tt, i) => { const D = tt.def.dirt; if (!D) return 0; const sm = i * tt.ds; return smoothstep(D[0] - 1.5, D[0] + 1.5, sm) * (1 - smoothstep(D[1] - 1.5, D[1] + 1.5, sm)); };
+    // after the rain: the road's graphics level and the bikes' mirror (its uniforms, set where the bikes are drawn); null when dry
+    const WR = K.wet ? { q: TR ? 'trash' : UL ? 'ultra' : this.q, K, mir: { uMirror: { value: null }, uMirrorOn: { value: 0 }, uMirrorPx: { value: new THREE.Vector2(1, 1) } } } : null;
+    this.roadMirror = WR && WR.mir;
+    // ... and where the water gathers on it: the dips, where the road lies lower than its mean over 20 m either way (0 ... 1)
+    const dips = (tt) => {
+      const n = tt.n, W = Math.round(20 / tt.ds), d = new Float32Array(n), at = (i) => tt.py[tt.open ? Math.min(n - 1, Math.max(0, i)) : ((i % n) + n) % n];
+      let sum = 0; for (let k = -W; k <= W; k++) sum += at(k);
+      for (let i = 0; i < n; i++) { d[i] = smoothstep(0.05, 0.5, sum / (2 * W + 1) - tt.py[i]); sum += at(i + W + 1) - at(i - W); }
+      return d;
+    };
+    const DP = WR ? dips(t) : null;
     {
-      const pos = [], rdA = [], nor = [], idx = [], kb = []; let s = 0;
+      const pos = [], rdA = [], nor = [], idx = [], kb = [], wd = []; let s = 0;
       for (let i = 0; i < N; i++) {
         let L0 = t.bar[0][i] + (t.barType[0][i] === 2 ? 0.05 : 0.3), L1 = t.bar[1][i] + (t.barType[1][i] === 2 ? 0.05 : 0.3); const nx = t.nx[i], nz = t.nz[i], y = t.py[i] + 0.02;
         if (LOOP) { L0 = t.kerb[0][i] ? hw + KW + 0.05 : hw + 0.35; L1 = t.kerb[1][i] ? hw + KW + 0.05 : hw + 0.35; }
         if (i) s += Math.hypot(t.px[i] - t.px[i - 1], t.pz[i] - t.pz[i - 1]);
         pos.push(t.px[i] - nx * L0, y, t.pz[i] - nz * L0, t.px[i] + nx * L1, y, t.pz[i] + nz * L1); rdA.push(-L0, s, L1, s); nor.push(0, 1, 0, 0, 1, 0);
         const dt = LOOP ? dirtF(t, i) : 0; kb.push(LOOP ? t.kerb[0][i] : 0, LOOP ? t.kerb[1][i] : 0, dt, LOOP ? t.kerb[0][i] : 0, LOOP ? t.kerb[1][i] : 0, dt);
+        if (DP) wd.push(DP[i], DP[i]);
         if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }      // wound to face up: the road takes the sun and the shadows that fall on it
       }
       if (LOOP) {   // close the lap: one more cross-section on top of the first, at the full lap distance
         s += Math.hypot(t.px[0] - t.px[N - 1], t.pz[0] - t.pz[N - 1]);
         for (let k = 0; k < 2; k++) pos.push(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]);
-        rdA.push(rdA[0], s, rdA[2], s); nor.push(0, 1, 0, 0, 1, 0); kb.push(kb[0], kb[1], kb[2], kb[3], kb[4], kb[5]);
+        rdA.push(rdA[0], s, rdA[2], s); nor.push(0, 1, 0, 0, 1, 0); kb.push(kb[0], kb[1], kb[2], kb[3], kb[4], kb[5]); if (DP) wd.push(wd[0], wd[1]);
         const a = (N - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
       }
       this.lapLen = s;
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aRd', new THREE.Float32BufferAttribute(rdA, 2)); g.setAttribute('aKb', new THREE.Float32BufferAttribute(kb, 3)); g.setIndex(idx);
-      const m = new THREE.Mesh(g, roadMat(hw, LOOP, KW, s, DT === t ? DW : null)); m.receiveShadow = true; sc.add(m);
+      if (DP) g.setAttribute('aWd', new THREE.Float32BufferAttribute(wd, 1));
+      const m = new THREE.Mesh(g, roadMat(hw, LOOP, KW, s, DT === t ? DW : null, WR)); m.receiveShadow = true; sc.add(m);
       if (XT) {   // the partner's own road: only where it leaves the ridden circuit, a centimetre lower, drawn under it where they meet
-        const p2 = [], r2 = [], n2 = [], i2 = [], k2 = []; let s2 = 0, rows = 0, prev = false;
+        const p2 = [], r2 = [], n2 = [], i2 = [], k2 = [], w2 = [], DX = WR ? dips(XT) : null; let s2 = 0, rows = 0, prev = false;
         // left out only where the partner runs on the ridden road itself (same line, same direction). Where it turns off, its road
         // carries on into the ridden one and ends under it, so the two meet without a gap
         const KP = new Uint8Array(XT.n);
@@ -895,12 +961,13 @@ ${DIRT_COL}` : `
           const L0 = XT.kerb[0][i] ? hw + KW + 0.05 : hw + 0.35, L1 = XT.kerb[1][i] ? hw + KW + 0.05 : hw + 0.35, nx = XT.nx[i], nz = XT.nz[i], dt = dirtF(XT, i);
           const xl = XT.px[i] - nx * L0, zl = XT.pz[i] - nz * L0, xr = XT.px[i] + nx * L1, zr = XT.pz[i] + nz * L1;
           p2.push(xl, xY(i, xl, zl) - 0.012, zl, xr, xY(i, xr, zr) - 0.012, zr); r2.push(-L0, s2, L1, s2); n2.push(0, 1, 0, 0, 1, 0);
-          k2.push(XT.kerb[0][i], XT.kerb[1][i], dt, XT.kerb[0][i], XT.kerb[1][i], dt);
+          k2.push(XT.kerb[0][i], XT.kerb[1][i], dt, XT.kerb[0][i], XT.kerb[1][i], dt); if (DX) w2.push(DX[i], DX[i]);
           if (prev) { const a = (rows - 1) * 2; i2.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
           rows++; prev = true;
         }
         const gx = new THREE.BufferGeometry(); gx.setAttribute('position', new THREE.Float32BufferAttribute(p2, 3)); gx.setAttribute('normal', new THREE.Float32BufferAttribute(n2, 3)); gx.setAttribute('aRd', new THREE.Float32BufferAttribute(r2, 2)); gx.setAttribute('aKb', new THREE.Float32BufferAttribute(k2, 3)); gx.setIndex(i2);
-        const mx = roadMat(hw, LOOP, KW, 1e6, DT === XT ? DW : null); mx.polygonOffsetFactor = -1; mx.polygonOffsetUnits = -1;
+        if (DX) gx.setAttribute('aWd', new THREE.Float32BufferAttribute(w2, 1));
+        const mx = roadMat(hw, LOOP, KW, 1e6, DT === XT ? DW : null, WR); mx.polygonOffsetFactor = -1; mx.polygonOffsetUnits = -1;
         const rm = new THREE.Mesh(gx, mx); rm.receiveShadow = true; rm.name = 'psRoadPartner'; sc.add(rm);
       }
       // an earth skirt below the shoulder on the open side, so you never look under the road edge
