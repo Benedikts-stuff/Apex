@@ -79,5 +79,38 @@ test('AI climbs the pass wet without falling', () => {
   ok(wet <= dry, 'wet AI crashed more than dry: ' + wet + ' > ' + dry);
 });
 
+/* tapes carry the weather: record a ride the way game.js tapeStep does, then replay it on a bike built in the other weather */
+require('../../js/replay.js');
+function record(weather, T) {
+  const b = new AX.Bike(AX.BIKES.corsa, L.track('pass'), { assist: AX.ASSISTS.ai, isPlayer: true, weather }); b.placeOnGrid(0); const inp = {};
+  const t = { n: 0, inp: [], fl: [], st: [], ev: [], level: 'ai', elec0: undefined, snap: AX.snapBike(b), flying: false, push: 0 };
+  if (weather === 'wet') t.weather = 'wet';
+  for (let i = 0; i < Math.round(T / H); i++) {
+    const s = i * H; AX.quantInput({ steer: 0.3 * Math.sin(s * 0.8), throttle: 0.7, brake: s > 5 && s < 5.4 ? 0.5 : 0 }, inp);
+    t.inp.push(inp.steer, inp.throttle, inp.brake, inp.rearBrake, inp.bodyX, inp.bodyY); t.fl.push(AX.packFlags(inp));
+    if (t.n % 4 === 0) t.st.push(b.x, b.z, b.y || 0, b.yaw, b.speed, b.lean, b.pitch, b.slipAngle, b.gear, b.steer, b.throttle, b.brake, b.hang || 0, b.fb || 0, b.surf);
+    b.step(H, inp); t.n++;
+  }
+  return { t, end: [b.x, b.z] };
+}
+const replayEnd = (tape, weather) => {
+  const b = new AX.Bike(AX.BIKES.corsa, L.track('pass'), { assist: AX.ASSISTS.ai, isPlayer: true, weather }); const R = new AX.Replayer(tape, b, { strict: true });
+  while (R.step()); return { end: [b.x, b.z], weather: b.weather, grip: b.gripScale };
+};
+test('wet tape round trip', () => {
+  const r = record('wet', 8), p = AX.packTape(r.t); eq(p.weather, 'wet'); const u = AX.unpackTape(JSON.parse(JSON.stringify(p))); eq(u.weather, 'wet');
+  const o = replayEnd(u, 'dry'); eq(o.weather, 'wet'); eq(o.grip, 0.8);
+  const d = Math.hypot(o.end[0] - r.end[0], o.end[1] - r.end[1]); ok(d < 0.05, 'replay ends ' + d + ' m from the recorded end');
+});
+test('old tape without weather replays dry', () => {
+  const r = record('dry', 8), p = JSON.parse(JSON.stringify(AX.packTape(r.t))); ok(!('weather' in p), 'dry pack has a weather key'); delete p.snap.weather; delete p.snap.gripScale;
+  const o = replayEnd(AX.unpackTape(p), 'wet'); eq(o.weather, 'dry'); eq(o.grip, 1);
+  const d = Math.hypot(o.end[0] - r.end[0], o.end[1] - r.end[1]); ok(d < 0.05, 'replay ends ' + d + ' m from the recorded end');
+});
+test('dry tape packs unchanged', () => {
+  const t = record('dry', 2).t; ok(!('weather' in JSON.parse(JSON.stringify(AX.packTape(t)))), 'packTape has weather'); ok(!('weather' in JSON.parse(JSON.stringify(AX.packTapeRange(t, 0, 120)))), 'packTapeRange has weather');
+  const w = record('wet', 2).t; eq(AX.packTapeRange(w, 0, 120).weather, 'wet');
+});
+
 if (fails) { console.log(fails + ' failed'); process.exit(1); }
 console.log('all passed');

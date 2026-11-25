@@ -302,7 +302,7 @@
   const r3 = (v) => Math.round(v * 1000) / 1000;
   function tapeStart() {
     // always taped (replay, ghost); written out as a file only with RECORD on
-    G.tape = { n: 0, inp: [], fl: [], st: [], ev: [], wasCrashed: false, pad: false, elec0: elecOf(), level: S.assist, keep: S.rec === 'on', snap: null,
+    G.tape = { n: 0, inp: [], fl: [], st: [], ev: [], wasCrashed: false, pad: false, elec0: elecOf(), level: S.assist, weather: G.player ? G.player.weather : 'dry', keep: S.rec === 'on', snap: null,
       flying: !!(G.player && G.player.flying), push: G.state === 'race' && G.track && !G.track.open ? 8 : 0 };      // how a circuit lap began (the server starts its bike the same way)
   }
   function tapeStep(b, i) {
