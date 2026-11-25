@@ -248,9 +248,10 @@
           vec3 kc = mix(${v3(P.kerbWhite)}, ${v3(P.kerbRed)}, blk);
           kc *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, ya * 2.0, abs(ph - 0.5))) - 0.35 * (1.0 - smoothstep(0.0, ya * 2.0, min(ph, 1.0 - ph)));
           kc *= 0.9 + 0.1 * nA(vec2(vR.y * 0.7, l * 3.0));
-          float inK = smoothstep(${hw.toFixed(2)} - aa, ${hw.toFixed(2)} + aa, al) * (1.0 - smoothstep(${(hw + kw).toFixed(2)} - aa, ${(hw + kw).toFixed(2)} + aa, al));
+          // (kb: how wide this side's kerb is, wider in the quick bends; where one ends it narrows to nothing over the last metre)
+          float inK = smoothstep(${hw.toFixed(2)} - aa, ${hw.toFixed(2)} + aa, al) * (1.0 - smoothstep(${hw.toFixed(2)} + kb - aa, ${hw.toFixed(2)} + kb + aa, al));
           c = mix(c, sh2, smoothstep(${hw.toFixed(2)} - aa, ${hw.toFixed(2)} + aa, al));
-          c = mix(c, kc, inK * step(0.5, kb));
+          c = mix(c, kc, inK * step(0.3, kb));
           // the start and finish line: a chequered band across the road
           float sd0 = min(vR.y, ${lapLen.toFixed(2)} - vR.y), ln = 1.0 - smoothstep(0.6 - ya, 0.6 + ya, sd0);
           float chk = mod(floor((vR.y + 0.6) / 0.4) + floor((l + 20.0) / 0.4), 2.0);
@@ -670,9 +671,9 @@ ${DIRT_COL}` : `
         else F = lerp(y - 0.1, nat, smoothstep(bar + 0.5, bar + 14, e));
         const q = 1 / (d + 0.5), q2 = q * q, w = q2 * q2 * q2; SW[v] += w; SF[v] += w * F;
         const beside = Math.abs(dx * t.tx[i] + dz * t.tz[i]) < 1.5;
-        if (LOOP && beside && e < (t.kerb[s][i] ? hw + KW + 0.6 : hw + 0.9) && y - 0.06 < RY[v]) RY[v] = y - 0.06;      // under this road's ribbon (either circuit's): the ground stays below it
+        if (LOOP && beside && e < (t.kerb[s][i] ? t.kerbEdge(s, i) + 0.6 : hw + 0.9) && y - 0.06 < RY[v]) RY[v] = y - 0.06;      // under this road's ribbon (either circuit's): the ground stays below it
         if (!X && beside && e - bar < GIN[v]) GIN[v] = e - bar;      // beside this sample of the ridden circuit: how far past its barrier
-        if (d < BD[v]) { BD[v] = d; GE[v] = e - bar; GW[v] = wall ? 1 : 0; if (LOOP) { const g0 = GA[s][i]; GV[v] = g0 > 0 ? Math.min(e - g0, GB[s][i] + 0.6 - e) : -9; GR[v] = e - (hw + KW + 0.6); } }
+        if (d < BD[v]) { BD[v] = d; GE[v] = e - bar; GW[v] = wall ? 1 : 0; if (LOOP) { const g0 = GA[s][i]; GV[v] = g0 > 0 ? Math.min(e - g0, GB[s][i] + 0.6 - e) : -9; GR[v] = e - (t.kerbEdge(s, i) + 0.6); } }
       }
     }
     };
@@ -843,10 +844,10 @@ ${DIRT_COL}` : `
       const pos = [], rdA = [], nor = [], idx = [], kb = []; let s = 0;
       for (let i = 0; i < N; i++) {
         let L0 = t.bar[0][i] + (t.barType[0][i] === 2 ? 0.05 : 0.3), L1 = t.bar[1][i] + (t.barType[1][i] === 2 ? 0.05 : 0.3); const nx = t.nx[i], nz = t.nz[i], y = t.py[i] + 0.02;
-        if (LOOP) { L0 = t.kerb[0][i] ? hw + KW + 0.05 : hw + 0.35; L1 = t.kerb[1][i] ? hw + KW + 0.05 : hw + 0.35; }
+        if (LOOP) { L0 = t.kerb[0][i] ? t.kerbEdge(0, i) + 0.05 : hw + 0.35; L1 = t.kerb[1][i] ? t.kerbEdge(1, i) + 0.05 : hw + 0.35; }
         if (i) s += Math.hypot(t.px[i] - t.px[i - 1], t.pz[i] - t.pz[i - 1]);
         pos.push(t.px[i] - nx * L0, y, t.pz[i] - nz * L0, t.px[i] + nx * L1, y, t.pz[i] + nz * L1); rdA.push(-L0, s, L1, s); nor.push(0, 1, 0, 0, 1, 0);
-        const dt = LOOP ? dirtF(t, i) : 0; kb.push(LOOP ? t.kerb[0][i] : 0, LOOP ? t.kerb[1][i] : 0, dt, LOOP ? t.kerb[0][i] : 0, LOOP ? t.kerb[1][i] : 0, dt);
+        const dt = LOOP ? dirtF(t, i) : 0; const k0 = LOOP ? t.kerbWd[0][i] : 0, k1 = LOOP ? t.kerbWd[1][i] : 0; kb.push(k0, k1, dt, k0, k1, dt);      // (how wide each side's kerb is, 0: none)
         if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }      // wound to face up: the road takes the sun and the shadows that fall on it
       }
       if (LOOP) {   // close the lap: one more cross-section on top of the first, at the full lap distance
@@ -871,10 +872,10 @@ ${DIRT_COL}` : `
         for (let i = 0; i < XT.n; i++) {
           if (i) s2 += Math.hypot(XT.px[i] - XT.px[i - 1], XT.pz[i] - XT.pz[i - 1]);
           if (!KEEP[i]) { prev = false; continue; }
-          const L0 = XT.kerb[0][i] ? hw + KW + 0.05 : hw + 0.35, L1 = XT.kerb[1][i] ? hw + KW + 0.05 : hw + 0.35, nx = XT.nx[i], nz = XT.nz[i], dt = dirtF(XT, i);
+          const L0 = XT.kerb[0][i] ? XT.kerbEdge(0, i) + 0.05 : hw + 0.35, L1 = XT.kerb[1][i] ? XT.kerbEdge(1, i) + 0.05 : hw + 0.35, nx = XT.nx[i], nz = XT.nz[i], dt = dirtF(XT, i);
           const xl = XT.px[i] - nx * L0, zl = XT.pz[i] - nz * L0, xr = XT.px[i] + nx * L1, zr = XT.pz[i] + nz * L1;
           p2.push(xl, xY(i, xl, zl) - 0.012, zl, xr, xY(i, xr, zr) - 0.012, zr); r2.push(-L0, s2, L1, s2); n2.push(0, 1, 0, 0, 1, 0);
-          k2.push(XT.kerb[0][i], XT.kerb[1][i], dt, XT.kerb[0][i], XT.kerb[1][i], dt);
+          k2.push(XT.kerbWd[0][i], XT.kerbWd[1][i], dt, XT.kerbWd[0][i], XT.kerbWd[1][i], dt);
           if (prev) { const a = (rows - 1) * 2; i2.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
           rows++; prev = true;
         }

@@ -153,10 +153,10 @@
         if (this.open) { this._heights(); this._terrainSetup(); if (this.def.stream) this._streamSetup(); }
         else if (this.def.elev) { this._heightsLoop(); this._terrainSetup(); }
         else if (this.def.heightsFrom) { this._heightsFrom(); this._terrainSetup(); }
+        this._racingLine();      // (before the zones: the circuit's kerbs go where the racing line uses the road's edge)
         this._zones();
         this._closeJunctions();
-        if (this.def.dirt) for (let i = 0; i < this.n; i++) if (this.dirtAt(i)) this.kerb[0][i] = this.kerb[1][i] = 0;
-        this._racingLine();
+        if (this.def.dirt) for (let i = 0; i < this.n; i++) if (this.dirtAt(i)) { this.kerb[0][i] = this.kerb[1][i] = 0; this.kerbWd[0][i] = this.kerbWd[1][i] = 0; }
         this._corners();
       } finally { OPEN = false; }
       this.startIdx = this.open ? 70 : 0;
@@ -238,7 +238,7 @@
 
     _zonesOpen() {
       const N = this.n, w = this.hw;
-      this.kerb = [new Uint8Array(N), new Uint8Array(N)];
+      this.kerb = [new Uint8Array(N), new Uint8Array(N)]; this.kerbWd = [new Float32Array(N), new Float32Array(N)];
       this.bar = [new Float32Array(N), new Float32Array(N)];
       this.g0 = [new Float32Array(N), new Float32Array(N)]; this.g1 = [new Float32Array(N), new Float32Array(N)];
       this.barType = [new Uint8Array(N), new Uint8Array(N)];
@@ -490,6 +490,7 @@
       const kmax30 = maxLoop(ka, 30);
       // side arrays: index 0 = left (d<0), 1 = right (d>0)
       this.kerb = [new Uint8Array(N), new Uint8Array(N)];
+      this.kerbWd = [new Float32Array(N), new Float32Array(N)];      // how wide each kerb is [m] (0 where there is none)
       this.bar = [new Float32Array(N), new Float32Array(N)];
       this.g0 = [new Float32Array(N), new Float32Array(N)];
       this.g1 = [new Float32Array(N), new Float32Array(N)];
@@ -509,6 +510,33 @@
         const inSide = K[i] > 0 ? 1 : 0;
         if (ka[i] > 1 / 95) this.kerb[inSide][i] = 1;
         if (sev > 0.32 && ka[i] < 1 / 55 && ka[i] > 1 / 400) this.kerb[outSide][i] = 1;
+      }
+      // and wherever the racing line uses the road's edge in a bend, as on a real circuit, where the riders run over them: on the
+      // inside from just before the line reaches it to past the apex, on the outside out of the corner for as long as the line stays
+      // out there (up to 80 m past the bend; not on the way in). In the quick bends they are wider (up to 2.4 m against 1.35 m in
+      // the slow ones), so a bike leaned over at the apex or running wide on the exit is still on them
+      // (how wide: by the racing line's tightest radius within 70 m - 60 m or less is a slow corner, 120 m or more (some 135 km/h)
+      // a quick one - so the exit kerb of a slow corner stays narrow all the way out)
+      const LD = this.ld, edge = w - 2.6, kmax70 = maxLoop(ka, 70), fastW = new Float32Array(N);
+      const lka = new Float32Array(N); for (let i = 0; i < N; i++) lka[i] = Math.abs(this.lk[i]);
+      const lkmax = maxLoop(lka, 70);
+      for (let i = 0; i < N; i++) fastW[i] = kw + (2.4 - kw) * clamp((1 / Math.max(lkmax[i], 1e-4) - 60) / (120 - 60), 0, 1);
+      for (let s = 0; s < 2; s++) {
+        const sg = s ? 1 : -1, ln = new Uint8Array(N);
+        for (let i = 0; i < N; i++) {
+          if (sg * LD[i] < edge || kmax70[i] < 1 / 450) continue;
+          let kc = 0, kb = 0, kf = 0;      // the bend round here (signed), the tightest one this is the outside of behind and ahead
+          for (let o = -40; o <= 40; o += 2) {
+            const v = K[wr(i + o, N)]; if (Math.abs(v) > Math.abs(kc)) kc = v;
+            const out = (v > 0) === (s === 0) ? Math.abs(v) : 0;
+            if (o <= 0) kb = Math.max(kb, out); else if (o <= 30) kf = Math.max(kf, out);
+          }
+          for (let o = -80; o < -40; o += 2) { const v = K[wr(i + o, N)]; if ((v > 0) === (s === 0)) kb = Math.max(kb, Math.abs(v)); }
+          const inside = Math.abs(kc) > 1 / 450 && (kc > 0) === (s === 1);
+          if (inside || (kb > 1 / 450 && kb > kf * 1.5)) ln[i] = inside ? 2 : 1;
+        }
+        for (let i = 0; i < N; i++) if (ln[i] === 2) for (let o = -8; o <= 12; o++) this.kerb[s][wr(i + o, N)] = 1;      // on the inside a little before and after the line touches
+        for (let i = 0; i < N; i++) if (ln[i] === 1) this.kerb[s][i] = 1;
       }
       // main straight: pit wall on the right, grandstand wall on the left
       this.pitFrom = N - 150; this.pitTo = 170;
@@ -547,19 +575,30 @@
         }
         const sm = smoothLoop(minLoop(cl, 5), 8, 2);
         for (let i = 0; i < N; i++) this.bar[s][i] = Math.min(sm[i], cl[i] + 0.6, CAP[i]);
+        // the kerbs: gaps of a few metres closed - in the quick bends up to 30 m (a corner's own kerb and the long one out of it
+        // are one) -, tiny fragments gone; the width eased along the kerb (no steps), never nearer than 0.8 m to the barrier
+        this._fillGaps(this.kerb[s], 30, (a, b) => b - a <= 8 || fastW[wr((a + b) >> 1, N)] > kw + 0.4);
+        this._despeckle(this.kerb[s], 10);
+        const kwT = new Float32Array(N); for (let i = 0; i < N; i++) kwT[i] = this.kerb[s][i] ? fastW[i] : kw;
+        const kws = smoothLoop(kwT, 6, 2);
+        for (let i = 0; i < N; i++) this.kerbWd[s][i] = this.kerb[s][i] ? clamp(Math.min(kws[i], this.bar[s][i] - w - 0.8), Math.min(kw, kws[i]), 2.4) : 0;
         // gravel traps where there is room on the outside of a corner
         const os = smoothLoop(outsideness[s], 10, 1);
         for (let i = 0; i < N; i++) {
-          const room = this.bar[s][i] - (w + kw + 2.4);
-          if (os[i] > 0.22 && room > (this.def.runoff ? 4 : 6.5)) { this.g0[s][i] = w + kw + 2.4; this.g1[s][i] = this.bar[s][i] - 1.2; this.barType[s][i] = 1; }
+          const ke = w + Math.max(kw, this.kerbWd[s][i]), room = this.bar[s][i] - (ke + 2.4);
+          if (os[i] > 0.22 && room > (this.def.runoff ? 4 : 6.5)) { this.g0[s][i] = ke + 2.4; this.g1[s][i] = this.bar[s][i] - 1.2; this.barType[s][i] = 1; }
           else { this.g0[s][i] = 0; this.g1[s][i] = 0; this.barType[s][i] = 0; }
           const onStraight = (i > this.pitFrom || i < this.pitTo) && kmax30[i] < 1 / 400;
           if (onStraight) this.barType[s][i] = 2;
         }
-        // tidy: remove tiny kerb / gravel fragments
-        this._despeckle(this.kerb[s], 10);
+        // tidy: remove tiny gravel fragments
         this._despeckle(this.barType[s], 16);
       }
+    }
+    _fillGaps(arr, maxGap, ok) {      // closes runs of 0 no longer than maxGap between two set ones (round the lap); ok(a, b): may the gap a..b go
+      const N = arr.length; let last = -1, first = -1;
+      for (let i = 0; i < N; i++) if (arr[i]) { if (first < 0) first = i; if (last >= 0 && i - last > 1 && i - last - 1 <= maxGap && ok(last + 1, i)) for (let q = last + 1; q < i; q++) arr[q] = arr[last]; last = i; }
+      if (first >= 0 && last >= 0 && N - last - 1 + first > 0 && N - last - 1 + first <= maxGap && ok(last + 1, N + first)) for (let q = last + 1; q < N + first; q++) arr[q % N] = arr[last];
     }
     _despeckle(arr, minRun) {
       const N = arr.length; let i = 0; let guard = 0;
@@ -570,11 +609,12 @@
       }
     }
 
+    kerbEdge(s, i) { return this.hw + (this.kerb[s][i] ? this.kerbWd[s][i] : this.kerbW); }      // how far out the kerb (or where there is none, the strip it would take) ends on side s
     dirtAt(i) { const D = this.def.dirt; if (!D) return false; const s = i * this.ds; return s >= D[0] && s <= D[1]; }
     surfaceAt(i, d) {
       const s = d < 0 ? 0 : 1, a = Math.abs(d), w = this.hw;
       if (a <= w) return this.dirtAt(i) ? SURF.DIRT : SURF.ROAD;
-      if (a <= w + this.kerbW) return this.kerb[s][i] ? SURF.KERB : SURF.GRASS;
+      if (this.kerb[s][i] ? a <= w + this.kerbWd[s][i] : a <= w + this.kerbW) return this.kerb[s][i] ? SURF.KERB : SURF.GRASS;
       const g0 = this.g0[s][i];
       if (g0 > 0 && a >= g0 && a <= this.g1[s][i]) return SURF.GRAVEL;
       return SURF.GRASS;

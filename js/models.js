@@ -1118,7 +1118,7 @@ float axContact( vec3 vp ) {
      that plane. Looks only: the bike, its dust and its sparks */
   function standY(trk, idx, x, z) {
     const y = trk.roadY(x, z, idx); if (!trk.groundY) return y;
-    const o = Math.abs(trk.lateral(idx, x, z)) - trk.hw - trk.kerbW; return o > 0.2 ? lerp(y, trk.groundY(x, z), smoothstep(0.2, 1.4, o)) : y;
+    const l = trk.lateral(idx, x, z), o = Math.abs(l) - (trk.kerbEdge ? trk.kerbEdge(l < 0 ? 0 : 1, idx) : trk.hw + trk.kerbW); return o > 0.2 ? lerp(y, trk.groundY(x, z), smoothstep(0.2, 1.4, o)) : y;
   }
   function syncBike(vis, p, dt, time) {
     const spec = vis.spec, maxLean = spec.maxLean * Math.PI / 180;
