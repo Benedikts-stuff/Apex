@@ -4,6 +4,10 @@
 // The baseline is the argument; without one it is 330d54f (the last commit before the rock colouring) while that commit still exists,
 // else the merge-base with main (which, after a squash merge, is the merged state: the shaders then should be identical to it).
 // Note: main from before this branch has the old ring shader (no forest canopy), so against it the 'ring' case differs on purpose.
+// (Task 7b) The 'ring' shader (the real roads' 20 m ring) now also has the tree line and the snow by real altitude (ALPINE_RING and
+// ALPINE_SNOW in js/passstyle.js, a uniform uAlt, cache key ps-terrain5fa): the old tracks never get it, so real=false must still be
+// identical. For 'ring' the check takes exactly those additions out again (and asserts each is there, once) and compares the rest
+// with the baseline: everything else of the ring shader must still be byte-identical.
 const assert = require('assert'), cp = require('child_process'), fs = require('fs'), path = require('path');
 const root = path.resolve(__dirname, '../../..'), base = process.argv[2] || (() => { try { cp.execFileSync('git', ['cat-file', '-e', '330d54f^{commit}'], { cwd: root, stdio: 'ignore' }); return '330d54f'; } catch (e) { return cp.execFileSync('git', ['merge-base', 'main', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(); } })();
 const srcOf = (rev) => (rev === 'work' ? fs.readFileSync(path.join(root, 'js/passstyle.js'), 'utf8') : cp.execFileSync('git', ['show', rev + ':js/passstyle.js'], { cwd: root, encoding: 'utf8', maxBuffer: 1e8 }));
@@ -18,16 +22,32 @@ function build(src, real) {
   const f = new Function('THREE', 'C', 'v3', 'P', 'MATTE', 'GLSL_NOISE', 'GLSL_GROUND', 'AX', 'GLSL_WET', 'WET', 'wetJS', 'wetV', code);
   const tm = f({ ...stub }, (h) => 'C_' + h, (x) => 'V3(' + x + ')', P, (s) => s, '/*NOISE*/', '/*GROUND*/', { windT: 1 }, '/*WET*/', P, (c) => 'WETJS(' + c + ')', (w) => 'WETV(' + w + ')');
   // (since the merge with the weather: terrainMat(box, wet, real); before it terrainMat(box, real). Always dry here)
-  const m = /function terrainMat\(box, wet, real\)/.test(src) ? tm(null, 0, real) : tm(null, real);
+  const m = /function terrainMat\(box, wet, real(, alt)?\)/.test(src) ? tm(null, 0, real) : tm(null, real);
   const sh = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <color_fragment>' };
   m.onBeforeCompile(sh);
   return JSON.stringify([sh.vertexShader, sh.fragmentShader, m.customProgramCacheKey()]);
 }
+// (Task 7b) the ring's tree line and snow, taken out of a built ring shader: the uniform's declaration, the four lines of the
+// two blocks (each must be there exactly once) and the cache key's suffix. A baseline from before Task 7b has none of them
+function noAlpine(json) {
+  const [vs, fs, key] = JSON.parse(json);
+  if (!/uAlt/.test(fs)) return json;
+  const once = (s, re, what) => { const n = (s.match(re) || []).length; assert.strictEqual(n, 1, what + ' expected once in the ring shader, found ' + n); return s.replace(re, ''); };
+  let f = once(fs, / uniform vec2 uAlt;/g, 'the uAlt uniform');
+  f = once(f, /\n {10}float altR = uAlt\.x \+ vW\.y \* uAlt\.y \+ [^\n]*/g, 'the real altitude');
+  f = once(f, /\n {10}float tln = smoothstep\([\d.]+, [\d.]+, altR\)[^\n]*/g, 'the tree line');
+  f = once(f, /\n {10}g = mix\(g, mix\(V3\(P_rock\), V3\(P_rockLight\), 0\.5 \+ 0\.5 \* rk\), tln\);[^\n]*/g, 'the rock above the tree line');
+  f = once(f, /\n {10}g = mix\(g, V3\(P_snow\), smoothstep\([\d.]+, [\d.]+, altR\) \* smoothstep\([\d.]+, [\d.]+, vWN\.y\)\);[^\n]*/g, 'the snow');
+  assert(!/altR|tln|uAlt|P_snow/.test(f), 'Task 7b leftovers in the ring shader');
+  assert.strictEqual(key, 'ps-terrain5fa'); return JSON.stringify([vs, f, 'ps-terrain5f']);
+}
 const b0 = srcOf(base), w0 = srcOf('work');
 for (const real of [false, 'ring']) {
-  const x = build(b0, real), y = build(w0, real);
-  assert.strictEqual(y, x, 'shader text differs for real=' + real);
-  console.log('real=' + real + ': identical (' + x.length + ' chars)');
+  const x = build(b0, real), y0 = build(w0, real), y = real === 'ring' ? noAlpine(y0) : y0;
+  if (real === false) assert(!/uAlt|altR|P_snow/.test(y0), 'the old tracks must not get the tree line or the snow');
+  else assert(y !== y0, 'the ring shader has the tree line and the snow (Task 7b)');
+  assert.strictEqual(y, x, 'shader text differs for real=' + real + (real === 'ring' ? ' (besides the tree line and the snow)' : ''));
+  console.log('real=' + real + ': identical (' + x.length + ' chars)' + (real === 'ring' ? ' besides the Task 7b tree line and snow (' + (y0.length - y.length) + ' chars more)' : ''));
 }
 const r1 = build(w0, true); assert(/vRock/.test(r1) && r1 !== build(w0, false)); console.log('real=true differs (has the rock block): ok');
 console.log('terrain shader same ok');

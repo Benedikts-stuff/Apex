@@ -18,6 +18,7 @@
                              js/passstyle.js marks the ground of the rock cuts in it, Task 11g). After it: RW.E (the drape's
                              reach per side and sample), RW.drapeAt(x, z, hint) and RW.drawnAt(x, z, hint) (the drape / the
                              topmost ground exactly as drawn)
+     RW.alt                  [a, b]: the real altitude (m above sea, the height scale taken out) of a world height y is a + b * y
      RW.farMesh(mat, coarse) the far terrain (a group of culled chunks, named rwFar): the 20 m ring in the terrain material, the
                              coarser rings in `coarse` = { mat, colour(x, y, z, ny, out) } (a cheap material, per-vertex colour)
      RW.waterMeshes(mat)     the lakes, one still surface for all of them (named rwWater)
@@ -130,6 +131,10 @@
       return u + v <= 1 ? h[a] + (h[b] - h[a]) * u + (h[c] - h[a]) * v : h[d] + (h[c] - h[d]) * (1 - u) + (h[b] - h[d]) * (1 - v);
     };
     const RW = { W, size, step, NN, tiles, rings, water, bounds, tileAt, natAt, ringAt, ring0At, inCorridor, cover, farCover, farGround, COVER, corridor: CORRIDOR };
+    /* (Task 7b) the real altitude (m above sea) of a world height y is RW.alt[0] + RW.alt[1] * y: the world is steepened by its
+       height scale round ref (tools/realroad/vscale.py, the world file's vscale and ref; none: 1), which is taken out again here,
+       real = ref + (alt0 + y - ref) / vscale. passstyle.js draws the tree line and the snow by it */
+    { const k = W.vscale || 1, ref = W.ref != null ? W.ref : W.alt0; RW.alt = [ref + (W.alt0 - ref) / k, 1 / k]; }
     RW.farReach = Math.max(...rings.map((R) => Math.hypot(Math.max(-R.x0, R.x1), Math.max(-R.z0, R.z1)))) + 500;      // the camera's far plane must reach the last ring's corners
     RW.fineGround = (t, sc, mat) => fineGround(RW, t, sc, mat);
     RW.farMesh = (mat, coarse) => farMesh(RW, mat, coarse);

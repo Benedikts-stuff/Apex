@@ -15,7 +15,9 @@ never fetches map data itself. Design: `docs/superpowers/specs/2026-11-24-real-h
 - `geo.py`: lon/lat to the game's local metres (ETRS89 / UTM 32N).
 - `bake.py <id> --step world` (`world_step.py`, `world.py`, `cover.py`, `features.py`, `glo30.py`, `writejs.py`): terrain
   tiles (DGM1, 2 m, 128 m tiles along the corridor), far rings (DGM1 to 3 km, Copernicus GLO-30 beyond), land cover and OSM
-  features -> `tracks/<id>.world.js`, plus `cache/<id>/world.npz` and `features.json` for later steps.
+  features -> `tracks/<id>.world.js`, plus `cache/<id>/world.npz` and `features.json` for later steps. With a `vscale` the world file
+  also carries `vscale` and `ref` (m above sea), so the game can take the scale out where it needs the real altitude (the tree
+  line and the snow on the far mountains, js/realworld.js `RW.alt`).
   Data attribution: see `tracks/LICENSE-DATA.md` (OSM ODbL, DGM1 Bayern CC BY 4.0, Copernicus GLO-30).
 - `bake.py <id> --step road` (`road_step.py`, `edges.py`): per sample and side the barrier type (rail, bales, wall, rock, bank,
   house, none), the verge band with its surface, a 33-column strip of ground heights, the photo spot -> `tracks/<id>.road.js`.

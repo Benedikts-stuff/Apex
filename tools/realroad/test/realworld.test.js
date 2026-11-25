@@ -9,11 +9,13 @@ for (const id of ['kesselberg', 'oberjoch']) { require(path.join(R, 'tracks/' + 
 require(path.join(R, 'js/realworld.js'));
 /* what is true of one road only: its lakes, and its car parks (the lots with stall lines / the plain lay-bys, by lot number; gap: the widest
    spacing of the stall lines' starts along a far outline that runs oblique to them) */
+// (vscale: the world's height scale; peak: [x, z, real height in m] of a peak in the far rings - the Karwendel's Birkkarspitze
+// 2749 m, the Gaishorn 2247 m)
 const K = {
-  kesselberg: { lakes: true, PARKS: [0, 2, 3, 10], PLAIN: [1, 4, 5, 6, 9], minLines: 8, gap: 4, big: [[0, 20], [10, 15]], wet: 1000 },
+  kesselberg: { lakes: true, PARKS: [0, 2, 3, 10], PLAIN: [1, 4, 5, 6, 9], minLines: 8, gap: 4, big: [[0, 20], [10, 15]], wet: 1000, vscale: 1.2, peak: [6240, 24960, 2749] },
   // (the Oberjoch's lots renumbered since Task 7 left three out, grade.clashes: the lot past the finish 90 m off, the one inside
   // the 16 m bend at s 240, the small one on the hillside by hairpin 3198)
-  oberjoch: { lakes: false, PARKS: [0, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15], PLAIN: [1, 6], minLines: 4, gap: 6, big: [[0, 50], [10, 25]], wet: 300 }
+  oberjoch: { lakes: false, PARKS: [0, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15], PLAIN: [1, 6], minLines: 4, gap: 6, big: [[0, 50], [10, 25]], wet: 300, vscale: 1.3, peak: [-480, 7260, 2247] }
 };
 function check(id, K) {
   const t = new AX.Track(id), RW = AX.RealWorld.of(t), I2 = 2000;      // (a sample up the road)
@@ -37,6 +39,14 @@ function check(id, K) {
       assert.ok(RW.natAt(-364, 5154) <= 215.98 - 1.4, 'Walchensee bed under its water');
     }
     assert.strictEqual(RW.cover(-20000, 0), 0); assert.ok(RW.COVER[RW.cover(t.px[I2], t.pz[I2])] !== undefined);
+  }
+  // (Task 7b) the real altitude RW.alt takes the world's height scale out again: real = ref + (alt0 + y - ref) / vscale; the start
+  // (y 0) is at alt0 within a few cm of ref, and a real peak comes out at its real height (the coarse ring smooths it a little)
+  {
+    const W = AX.TRACK_WORLD[id], real = (y) => RW.alt[0] + RW.alt[1] * y;
+    assert.strictEqual(W.vscale, K.vscale); assert.ok(Math.abs(W.ref - W.alt0) < 0.1, 'ref near alt0');
+    assert.ok(Math.abs(real(0) - W.alt0) < 0.1 && Math.abs(real(100) - real(0) - 100 / K.vscale) < 1e-9, 'real altitude by the scale');
+    const [x, z, h] = K.peak; assert.ok(Math.abs(real(RW.natAt(x, z)) - h) < 120, 'peak at ' + Math.round(real(RW.natAt(x, z))) + ' m, real ' + h + ' m');
   }
   // the fine ground: surf() (the drape as drawn) is the physics' ground on the rideable verge within 5 cm; the grid's drawn
   // triangles lie under the drape everywhere

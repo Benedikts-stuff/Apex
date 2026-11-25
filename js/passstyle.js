@@ -60,7 +60,7 @@
     gravel: C('#b5a78f'), gravelDark: C('#988a73'), dirt: C('#a07a54'), dirtDark: C('#7d5c40'), dirtMoist: C('#4f3826'), dirtCrumb: C('#b8946a'), kerbRed: C('#b3302a'), kerbWhite: C('#e9e4da'), bale: C('#d8b66a'), baleDark: C('#b39150'),
     gDeep: C('#3d6a2c'), gWarm: C('#93a33a'), gDry: C('#c9a64e'), earth: C('#7a6450'), forestFloor: C('#34502a'),
     road: C('#6c6b6a'), roadLine: C('#f2eee6'), shoulder: C('#8d8a85'),
-    rock: C('#716b69'), rockLight: C('#867f7a'),
+    rock: C('#716b69'), rockLight: C('#867f7a'), snow: C('#eceaee'),
     stoneA: C('#8a8279'), stoneB: C('#a1978a'), cap: C('#b9b0a2'),
     rail: C('#7b8087'), water: C('#4f8fa0'),
     pine: [C('#2f4f3c'), C('#35563f'), C('#2a4738'), C('#3c5c44')], trunk: C('#4a3426'),
@@ -209,6 +209,25 @@
             }
           }`;
   const CANOPY = C('#2e4a39'), CANOPY_AUT = C('#9a6a30');
+  /* (Task 7b) the real roads' mountains by their REAL altitude (m above sea, the track's height scale taken out: js/realworld.js
+     RW.alt): above the tree line (blending in from tree[0] to tree[1]) grey rock comes through the high grass in patches (some
+     alpine grass stays), and from snow[0] to snow[1] the first early-autumn snow lies on them, only where the ground is gentle
+     enough to hold it (normal y from ny[0], none, to ny[1], full): steep faces stay rock. Both lines wobble by up to about
+     +-95 m (two slow noises on the place alone, so they never flicker). The 20 m ring's shader (real === 'ring', ALPINE_RING and
+     ALPINE_SNOW) and the coarser rings' vertex colours (alpineJS) use the same numbers. The snow's own colour (P.snow) is a
+     slightly cool white: the low golden sun warms it where it falls, the sky's lavender cools it in the shade */
+  const ALPINE = { tree: [1650, 1850], snow: [2000, 2200], ny: [0.55, 0.8], rock: [0.75, 0.2] };
+  const ALPINE_ALT = (w) => `nA(${w} * 0.0021 + vec2(1.7, -3.1)) * 70.0 + nA(${w} * 0.0093 + vec2(-4.2, 0.6)) * 25.0`;
+  const ALPINE_RING = `float altR = uAlt.x + vW.y * uAlt.y + ${ALPINE_ALT('vW.xz')};      // (the real altitude, its lines wobbling)
+          float tln = smoothstep(${ALPINE.tree[0].toFixed(1)}, ${ALPINE.tree[1].toFixed(1)}, altR) * (${ALPINE.rock[0].toFixed(2)} + ${ALPINE.rock[1].toFixed(2)} * smoothstep(-0.3, 0.6, nA(vW.xz * 0.006 + vec2(2.3, 8.1)))) * (1.0 - 0.5 * fo);
+          g = mix(g, mix(${v3(P.rock)}, ${v3(P.rockLight)}, 0.5 + 0.5 * rk), tln);      // above the tree line: grey rock in patches`;
+  const ALPINE_SNOW = `g = mix(g, ${v3(P.snow)}, smoothstep(${ALPINE.snow[0].toFixed(1)}, ${ALPINE.snow[1].toFixed(1)}, altR) * smoothstep(${ALPINE.ny[0].toFixed(2)}, ${ALPINE.ny[1].toFixed(2)}, vWN.y));      // the snow (after the wet: fresh, not darkened)`;
+  const alpineJS = (x, z, alt, ny, fo, rk, out) => {      // the same on a far ring's vertex colour (rk: 0..1, its rock tone)
+    const a = alt + nA(x * 0.0021 + 1.7, z * 0.0021 - 3.1) * 70 + nA(x * 0.0093 - 4.2, z * 0.0093 + 0.6) * 25;
+    const tl = smoothstep(ALPINE.tree[0], ALPINE.tree[1], a) * (ALPINE.rock[0] + ALPINE.rock[1] * smoothstep(-0.3, 0.6, nA(x * 0.006 + 2.3, z * 0.006 + 8.1))) * (1 - 0.5 * fo);
+    const sn = smoothstep(ALPINE.snow[0], ALPINE.snow[1], a) * smoothstep(ALPINE.ny[0], ALPINE.ny[1], ny), RK = r4(P.rock), RL = r4(P.rockLight), SN = r4(P.snow);
+    for (let k = 0; k < 3; k++) { let c = out[k] + (RK[k] + (RL[k] - RK[k]) * rk - out[k]) * tl; out[k] = c + (SN[k] - c) * sn; }
+  };
   const FOREST_NOISE = `g = mix(g, ${v3(P.forestFloor)}, smoothstep(0.22, 0.5, forestM(vW.xz)) * smoothstep(8.0, 16.0, vRoad) * 0.55);
           g = mix(g, ${v3(P.gDry)} * 0.95, smoothstep(230.0, 360.0, vW.y + vAltN) * 0.55);`;
   const FOREST_COVER = (ring) => `float fo = smoothstep(0.15, 0.85, vFor);
@@ -216,10 +235,12 @@
           g = mix(g, ${v3(P.gDry)} * 0.95, smoothstep(230.0, 360.0, vW.y + vAltN) * 0.55 * (1.0 - fo));
           vec3 cnp = mix(${v3(CANOPY)}, ${v3(CANOPY_AUT)}, smoothstep(0.3, 0.9, nA(vW.xz * 0.013 + vec2(5.0, -2.0))) * 0.55);
           g = mix(g, cnp, fo * ${ring ? '0.9' : 'smoothstep(80.0, 320.0, distance(vW, cameraPosition)) * 0.85'});`;
-  function terrainMat(box, wet, real) {
+  // alt (real === 'ring' only): [a, b], the real altitude a + b * y of a world height y (RW.alt)
+  function terrainMat(box, wet, real, alt) {
     const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uT = AX.windT; sh.uniforms.uBox = { value: box };
+      if (real === 'ring') sh.uniforms.uAlt = { value: alt || [0, 1] };
       // what changes only over hundreds of metres is worked out per vertex (the outer ground's vertices are 20 m apart): the cloud
       // shadows (kilometres; and nothing inside the modelled ground) and the wobble of the dry-grass line on the high slopes
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vWN; attribute float aRoad; varying float vRoad; attribute float aGrav; varying float vGrav; varying float vCld; varying float vAltN; uniform float uT; uniform vec4 uBox;\n' + GLSL_NOISE)
@@ -242,7 +263,7 @@
           ${real ? FOREST_COVER(real === 'ring') : FOREST_NOISE}
           float steep = smoothstep(0.5, 0.82, 1.0 - vWN.y);${real ? '\n          steep *= 1.0 - 0.8 * fo;      // (a real road: forest grows on the steep slopes too; bare rock only where the cover is not forest)' : ''}
           float rk = nA(vW.xz * 0.09);
-          g = mix(g, mix(${v3(P.rock)}, ${v3(P.rockLight)}, 0.5 + 0.5 * rk), steep);
+          g = mix(g, mix(${v3(P.rock)}, ${v3(P.rockLight)}, 0.5 + 0.5 * rk), steep);${real === 'ring' ? '\n          ' + ALPINE_RING : ''}
           g = mix(g, ${v3(wet ? wetJS(P.earth, WET.earth) : P.earth)}, smoothstep(0.5, 0.0, vRoad) * 0.45);
           // gravel traps on the circuit: fine grey-beige stones, a soft raked edge into the grass. Only worked out where there can be
           // any: below vGrav -0.61 the edge noise cannot lift it above -0.35, so gm is exactly 0 there and the colour stays as it is
@@ -254,13 +275,13 @@
             vec3 gc = mix(${v3(P.gravelDark)}, ${v3(P.gravel)}, smoothstep(0.2, 0.85, pb));
             g = mix(g, gc, gm);
           }${wet ? `
-          g = wetC(g, ${wetV(WET.grass)});      // after the rain: all of it wet (the earth by the road darker still, above)` : ''}
+          g = wetC(g, ${wetV(WET.grass)});      // after the rain: all of it wet (the earth by the road darker still, above)` : ''}${real === 'ring' ? '\n          ' + ALPINE_SNOW : ''}
           g *= 1.0 - vCld;      // the cloud shadows (vertex shader)
           diffuseColor.rgb = g;`);
-      if (real) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFor;' + (real === true ? ' varying float vRock;' : ''));
+      if (real) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFor;' + (real === true ? ' varying float vRock;' : real === 'ring' ? ' uniform vec2 uAlt;' : ''));
     };
     if (real === true) m.userData.rockBand = ROCK_BAND;      // (for the checks; clones keep it)
-    m.customProgramCacheKey = () => (real === 'ring' ? 'ps-terrain5f' : real ? 'ps-terrain5rk' : 'ps-terrain5') + (wet ? '-wet' : '');
+    m.customProgramCacheKey = () => (real === 'ring' ? 'ps-terrain5fa' : real ? 'ps-terrain5rk' : 'ps-terrain5') + (wet ? '-wet' : '');
     return m;
   }
   /* the wet road (after the rain) by graphics level. r: the wet asphalt's roughness - it shapes the low sun's streak on the road
@@ -1438,13 +1459,14 @@ ${DIRT_COL}` : `
       const farMat = new THREE.MeshLambertMaterial({ vertexColors: true }), FF = r4(P.forestFloor), DY = r4(P.gDry), RK = r4(P.rock), RL = r4(P.rockLight), CN = r4(CANOPY), CA = r4(CANOPY_AUT);
       // where the 20 m ring's land cover reaches (its overlap with these rings), its forest is the canopy, as the terrain shader
       // draws it that far off; beyond, the noise's forest floor as before
-      const R0 = RW.rings[0], farColour = (x, y, z, ny, out) => {
+      const R0 = RW.rings[0], ALT = RW.alt, farColour = (x, y, z, ny, out) => {
         groundColJS(x, z, out);
         const fc = RW.farCover(x, z), fo = fc >= 1 && fc <= 3 ? 1 : 0, f = x >= R0.x0 && x <= R0.x1 && z >= R0.z0 && z <= R0.z1 && R0.c ? 0 : smoothstep(0.22, 0.5, forestJS(x, z)) * 0.55, dr = smoothstep(230, 360, y + nA(x * 0.01, z * 0.01) * 40) * 0.55 * (1 - fo), st = smoothstep(0.5, 0.82, 1 - ny) * (1 - 0.8 * fo), rk = 0.5 + 0.5 * nA(x * 0.09, z * 0.09);
         const au = smoothstep(0.3, 0.9, nA(x * 0.013 + 5, z * 0.013 - 2)) * 0.55;
         for (let k = 0; k < 3; k++) { let c = out[k] + (FF[k] - out[k]) * f; c += (DY[k] * 0.95 - c) * dr; c += (CN[k] + (CA[k] - CN[k]) * au - c) * fo * 0.85; out[k] = c + (RK[k] + (RL[k] - RK[k]) * rk - c) * st; }
+        alpineJS(x, z, ALT[0] + y * ALT[1], ny, fo, rk, out);      // (Task 7b) rock above the tree line, snow on the high peaks
       };
-      sc.add(RW.farMesh(terrainMat(tm.userData.box, K.wet, 'ring'), { mat: farMat, colour: farColour })); this.farClip = RW.farReach;
+      sc.add(RW.farMesh(terrainMat(tm.userData.box, K.wet, 'ring', ALT), { mat: farMat, colour: farColour })); this.farClip = RW.farReach;
       const wm = new THREE.MeshStandardMaterial({ color: P.water, roughness: 0.22, metalness: 0, envMap: this.env, envMapIntensity: 0.9 });
       for (const m of RW.waterMeshes(wm)) sc.add(m);
     }
