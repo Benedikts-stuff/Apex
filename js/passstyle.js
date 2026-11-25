@@ -735,8 +735,9 @@ ${DIRT_COL}` : `
         // Against a wall's pier only what rises above the wall tapers, eased in over a metre of height with its middle at the
         // wall's top: the last row shows no higher than the pier (wall top + 0.24), which closes it
         const wallTop = (j) => t.py[j] + t.wallH[s][j], top0 = wall0 ? wallTop(run[0] - 1) - 0.5 : -1e9, top1 = wall1 ? wallTop(run[run.length - 1] + 1) - 0.5 : -1e9;
+        const ends = rows.map((R) => [smoothstep(0, wall0 ? TAPER_WALL : TAPER, R.along), smoothstep(0, wall1 ? TAPER_WALL : TAPER, total - R.along)]);
         rows.forEach((R, r) => {
-          const e0 = smoothstep(0, wall0 ? TAPER_WALL : TAPER, R.along), e1 = smoothstep(0, wall1 ? TAPER_WALL : TAPER, total - R.along);
+          const [e0, e1] = ends[r];
           // (the rock shows from its foot up as far as it is steep: above a layer laid into the ground none shows again, so no
           // slab of rock hangs out over a grassy band)
           const row = [], sh = []; let wBelow = 1;
@@ -746,11 +747,32 @@ ${DIRT_COL}` : `
             w = k === 0 ? 1 : k === M - 1 ? 0 : Math.min(wBelow, (w / n) * wEnd); if (k) wBelow = w;
             const on = w >= 0.5; row.push(on ? Le : Lb, on ? ye : yb); sh.push(on ? 1 : 0);
           }
+          verts.push(row); show.push(sh);
+        });
+        // (Task 11i) the end taper buries a row whole, the next to one that shows to the top. Where the ground past the end then
+        // comes out over the face's line (a bank, the hillside climbing along the road) the buried row left a recess between the
+        // face's end and that ground: its own ledge in front of the hillside, set back behind the face - the hill behind the rock,
+        // seen in a dark slot at its foot. So in the rows the taper buries, a vertex shows after all where the row before it (toward
+        // the run's middle) shows it, the foot is on that row's level (not a face stood on a bank) and the drawn ground one sample
+        // further on lies over it: the face runs on into that ground, which covers its end
+        for (const dir of [1, -1]) {
+          for (let q = 1; q < rows.length; q++) {
+            const r = dir > 0 ? q : rows.length - 1 - q, prev = r - dir, R = rows[r];
+            if (ends[r][dir > 0 ? 1 : 0] >= 1 || Math.abs(raw[r][0][1] - raw[prev][0][1]) > 0.3) continue;
+            const i2 = clamp(R.i + dir, 0, N - 1);
+            for (let k = 1; k < M - 1; k++) {
+              if (show[r][k]) continue; if (!show[prev][k] || (k > 1 && !show[r][k - 1])) break;
+              const [Le, ye] = raw[r][k]; if (!(ground(...at(i2, s, Le), i2) > ye + 0.05)) break;
+              show[r][k] = 1; verts[r][k * 2] = Le; verts[r][k * 2 + 1] = ye;
+            }
+          }
+        }
+        rows.forEach((R, r) => {
+          const row = verts[r], sh = show[r];
           // (Task 11h) the foot shows only under a face that shows: in a row laid into the ground it lies under it too. Left on the
           // ground, its edges to the next row's foot ran straight over a hillside bending between them - past a run's end, where the
           // ground climbs off the barrier line, a dark sliver of rock standing out of the slope)
           if (!sh[1]) { sh[0] = 0; row[1] = raw[r][0][3]; }
-          verts.push(row); show.push(sh);
           cutOut[s][R.i] = R.prof[R.top][0] + CUT_PAST; cutE[s][R.i] = smoothstep(-1, 3, Math.min(R.along, total - R.along));
           if (t.rockNet[s][R.i]) nets.push([r, R.along]);
           // a fallen stone now and then at the foot, behind the barrier line
@@ -1539,9 +1561,11 @@ ${DIRT_COL}` : `
               if (yy > surf(x, z).y + 0.02) { stripGrass.push([x, yy - 0.04, z]); stripCov.add(ckey(x, z)); }
             }
           }
-          // the wing: stone on the wall's face line under the bank's front column, from the road's ditch to its top
+          // the wing: stone on the wall's face line under the bank's front column, from the road's ditch to its top. (Task 11i) Its
+          // top runs under that column (2 cm behind the line) past the pier: leaned back as the wall's own top it lay 16 cm behind
+          // the bank's front edge, and low over the road, where the bank comes down, the bank's underside showed over it
           const f0 = face.p.length / 3, lean = 0.06 * t.wallH[sd][i];
-          G[0].forEach(([, yy], q) => { const a = A0 * q / BQ; face.p.push(t.px[i] + nx * bar + ex * a, y - 0.45, t.pz[i] + nz * bar + ez * a, t.px[i] + nx * (bar + lean) + ex * a, yy + 0.02, t.pz[i] + nz * (bar + lean) + ez * a); face.st.push(a, 0, a, yy + 0.47 - y); });
+          G[0].forEach(([, yy], q) => { const a = A0 * q / BQ, L = q ? bar + 0.02 : bar + lean; face.p.push(t.px[i] + nx * bar + ex * a, y - 0.45, t.pz[i] + nz * bar + ez * a, t.px[i] + nx * L + ex * a, yy + 0.02, t.pz[i] + nz * L + ez * a); face.st.push(a, 0, a, yy + 0.47 - y); });
           for (let q = 0; q < BQ; q++) { const a = f0 + q * 2; outTri(face, [-nx, 0, -nz], a, a + 1, a + 2, true); outTri(face, [-nx, 0, -nz], a + 1, a + 3, a + 2, true); }
         }
       };

@@ -233,6 +233,9 @@
                 30 cm left out) more than 2 cm under the topmost drawn ground: the hillside pokes through the face
        seam     (Task 11h) thin lines where a run meets the hillside, seen from the road: rock laid into the ground standing
                 out of it between its corners, and the wall top drawn through the hill by its polygon offset (below)
+       ends     (Task 11i) every run's end close up: cameras on the asphalt's edge and the verge at 0.6-1.5 m, 2-8 m before and
+                after it, at its foot - inside, behind, under and through as above, and notch: a slot between a face's end and
+                a bank past it, the hill behind the face seen at its foot (below)
        trees    every tree trunk of the corridor stands on the drawn ground: the drawn ground round its foot (8 points on the trunk's
                 radius) is nowhere below the trunk's bottom (it does not float), and no trunk stands on a rock face or a wall
                 (inside a run, from its barrier line to 1 m past a face's top, over a retaining wall's top ground, on a parapet)
@@ -518,6 +521,69 @@
       }
       out.seam = { pass: !bad.rock.length && !bad.wallTop.length, bad: bad.rock.length + bad.wallTop.length, rock: bad.rock.length, wallTop: bad.wallTop.length, n: nR + nB, first: [...bad.rock.slice(0, 6), ...bad.wallTop.slice(0, 6)] };
       if (opts.all) out.seam.all = bad;
+    }
+    // (ends, Task 11i) every run's end close up, as a rider passing it sees it: cameras on the asphalt's edge (30 cm in) and on the
+    // verge (40 cm out, where there is one in front of the barrier) at 0.6, 1 and 1.5 m, 2 to 8 m before and after the end, looking
+    // at its foot - points just past the end (half a metre to 2.5 m along, 0.3 and 0.8 m behind the face's line, 0.3 to 1.6 m over
+    // its foot). A rock run's end is its last row where any of the face shows (past it the rows lie in the ground on purpose).
+    // The first thing a ray meets is judged as above (inside, behind, under; through where it misses everything though its
+    // target lies under the drawn ground), and
+    //   notch  ground within 1.5 m past the end set back more than 25 cm behind the line of the face (or a retaining wall) there,
+    //          at a height where the face shows, with the ground on that line one or two samples further on standing 30 cm or more
+    //          over it (each against the road's own height at its sample: not the road's climb): a recess between the face's end
+    //          and a bank or hillside coming out past it, the hill behind the face seen in a slot at its foot (the dark notch beside
+    //          rock run 201-234's end, s 232, side 1). A face that ends where the hillside turns gentle, open ground past it, is
+    //          not one
+    {
+      const C2 = { inside: [], behind: [], through: [], under: [], notch: [] }, NOTCH = opts.notch ?? 0.3; let n = 0;
+      const shows = (s, i) => { const row = face.get(s * N + i); return !!row && row.slice(1, -1).some((q) => q[2]); };
+      // (a point at fractional sample u on side s, L out from the centre line)
+      const clamp0 = (i) => Math.max(0, Math.min(N - 1, i));
+      const atU = (u, s, L) => { const a = clamp0(Math.floor(u)), b = clamp0(a + 1), f = u - Math.floor(u), A = P3(a, s, L, 0), B = P3(b, s, L, 0); return [A[0] + (B[0] - A[0]) * f, A[2] + (B[2] - A[2]) * f]; };
+      for (const r of runs) for (const dir of [-1, 1]) {
+        const s = r.s, sg = sgn(s), far = dir > 0 ? r.i0 : r.i1; let ie = dir > 0 ? r.i1 : r.i0;
+        let frontAt, yF, yTop;
+        if (r.ty === 3) {
+          while (ie !== far && !shows(s, ie)) ie -= dir;
+          if (!shows(s, ie)) continue;
+          const row = face.get(s * N + ie); frontAt = (y) => frontL(row, y); yF = row[0][1]; yTop = -1e9; for (let k = 1; k < row.length - 1; k++) if (row[k][2]) yTop = Math.max(yTop, row[k][1]);
+        } else {
+          const wh = t.wallH[s][ie], bar = t.bar[s][ie]; yF = t.py[ie]; yTop = yF + wh;
+          frontAt = r.hold ? (y) => bar + 0.06 * wh : null;      // (a parapet stands on the valley side: no hillside past its end)
+        }
+        // the targets: just past the end, behind the face's line
+        const T = [];
+        for (const du of [0.5, 1, 1.5, 2.5]) for (const dl of [0.3, 0.8]) for (const dy of [0.3, 0.9, 1.6]) {
+          const y = yF + dy; if (y > yTop - 0.1) continue;
+          const L = (frontAt ? frontAt(y) : null) ?? t.bar[s][ie] + 0.2; const [x, z] = atU(ie + du * dir, s, L + dl); T.push([x, y, z]);
+        }
+        for (const P of T) for (const side of [-1, 1]) for (const dc of [2, 3, 4, 6, 8]) {
+          const c = ie + side * dc; if (c < 0 || c > N - 1) continue;
+          const lats = [t.hw - 0.3]; if (t.bar[s][c] > t.hw + 0.9) lats.push(t.hw + 0.4);
+          for (const lat of lats) for (const h of [0.6, 1, 1.5]) {
+            const cx = t.px[c] + t.nx[c] * sg * lat, cz = t.pz[c] + t.nz[c] * sg * lat, o = [cx, (lat < t.hw ? t.roadY(cx, cz, c) : t.groundAt(c, sg * lat)) + h, cz];
+            const dx = P[0] - o[0], dy = P[1] - o[1], dz = P[2] - o[2], len = Math.hypot(dx, dy, dz), d = [dx / len, dy / len, dz / len]; n++;
+            const hits = cast(o, d, len + 6), first = hits.find(([, k, f]) => f || TK[k] > 0), rec = (cl, ...x) => { C2[cl].push([ie, s, r.ty, side * dc, R2(lat), h, ...x]); r.bad++; };
+            if (!first) { if (gIdx(P[0], P[2]) > P[1] + 0.05) rec('through', 'none'); continue; }
+            const [th, k, front] = first, kd = TK[k], q = [o[0] + d[0] * th, o[1] + d[1] * th, o[2] + d[2] * th];
+            if (!front) { rec('inside', KN[kd]); continue; }
+            if (kd < 2) { const sr = solid(q[0], q[1], q[2]); if (sr && !hits.some(([u, k2]) => u > th && u < th + 1 && MIX[k2])) { rec('behind', KN[kd], sr.ty, sr.i0); continue; } }
+            let under = false; for (let u = Math.max(0, th - 6); u < th - 0.05; u += 0.2) { const g = gIdx(o[0] + d[0] * u, o[2] + d[2] * u); if (g - (o[1] + d[1] * u) > 0.1) { under = true; break; } }
+            if (under) { rec('under', KN[kd]); continue; }
+            // (notch) ground behind the end's face line, with the ground past it coming out over that line again
+            if (kd < 2 && frontAt) {
+              const j = t.nearest(q[0], q[2], ie), l = t.lateral(j, q[0], q[2]); if ((l < 0 ? 0 : 1) !== s) continue;
+              const u = (j - ie + t.along(j, q[0], q[2]) / t.ds) * dir; if (u < -0.25 || u > 1.5) continue;
+              const fE = frontAt(q[1]); if (fE === null || q[1] < yF + 0.1 || q[1] > yTop - 0.2 || Math.abs(l) < fE + 0.25) continue;
+              let rise = -1e9; for (let j2 = 1; j2 <= 2; j2++) { const jj = clamp0(j + j2 * dir), Q = P3(jj, s, fE, 0), g = gIdx(Q[0], Q[2]); if (g === g) rise = Math.max(rise, (g - t.py[jj]) - (q[1] - t.py[j])); }
+              if (rise > NOTCH) rec('notch', KN[kd], R2(u), R2(Math.abs(l) - fE), R2(q[1] - yF), R2(rise));
+            }
+          }
+        }
+      }
+      const nb = Object.values(C2).reduce((a, b) => a + b.length, 0), ends = [...new Set(Object.values(C2).flat().map((b) => b[1] + '/' + b[0]))];
+      out.ends = { pass: !nb, bad: nb, n, ...Object.fromEntries(Object.entries(C2).map(([c, l]) => [c, l.length])), atEnds: ends.slice(0, 20), first: Object.values(C2).flatMap((l) => l.slice(0, 4)) };
+      if (opts.all) out.ends.all = C2;
     }
     out.wallMs = Math.round(performance.now() - T0);
     return { pass: Object.values(out).every((c) => typeof c !== 'object' || c.pass), checks: out };
