@@ -73,7 +73,7 @@
   Object.assign(STR.de, { replay: 'WIEDERHOLUNG', replayHint: [['C', 'Kamera'], ['Esc', 'beenden']], replayHintNet: [['← →', 'Fahrer'], ['C', 'Kamera'], ['Esc', 'beenden']] }); Object.assign(STR.en, { replay: 'REPLAY', replayHint: [['C', 'Camera'], ['Esc', 'Stop']], replayHintNet: [['← →', 'Rider'], ['C', 'Camera'], ['Esc', 'Stop']] });
   Object.assign(STR.de, { board: 'BESTENLISTE', boardNote: 'Die schnellsten Zeiten aller Spieler auf dieser Strecke. Jede Zeit hat der Server aus ihrer Aufzeichnung nachgefahren.', allBikes: 'ALLE BIKES', bikeL: 'BIKE',
     nameL: 'NAME', nameSet: 'NAME FESTLEGEN', nameAsk: 'Dein Name für die Bestenliste', nameHint: '2 bis 16 Zeichen · Enter: OK · Esc: abbrechen', nameErr: 'Das ging nicht. Anderer Name, oder keine Verbindung?',
-    raceRec: 'GEGEN #1 FAHREN', raceRecNote: 'Die Bestzeit fährt als Geist mit dir den Pass hoch.', offline: 'Die Bestenliste gibt es nur online, auf der Vercel-Seite des Spiels.', loadingB: 'Lade …', emptyB: 'Noch keine Zeiten. Fahr die erste!', credits: 'Karte © OpenStreetMap-Mitwirkende · DGM © Bayerische Vermessungsverwaltung · Copernicus DEM · Straßenbilder © Mapillary (CC BY-SA 4.0)',
+    raceRec: 'GEGEN #1 FAHREN', raceRecNote: 'Die Bestzeit fährt als Geist mit dir den Pass hoch.', offline: 'Die Bestenliste gibt es nur online, auf der Vercel-Seite des Spiels.', loadingB: 'Lade …', emptyB: 'Noch keine Zeiten. Fahr die erste!', credits: 'Karte © OpenStreetMap-Mitwirkende (ODbL) · DGM © Bayerische Vermessungsverwaltung (CC BY 4.0) · Copernicus DEM · Straßenbilder © Mapillary (CC BY-SA 4.0)',
     subCheck: 'BESTENLISTE · wird nachgefahren …', subErr: 'Bestenliste gerade nicht erreichbar.', subNoName: 'Mit einem Namen kommt diese Zeit in die Bestenliste.', subBtn: 'IN DIE BESTENLISTE',
     subFail: 'Nicht gewertet', subNew: 'NEUE BESTZEIT IN DER BESTENLISTE', subOld: 'Keine neue Bestzeit (deine: %t)', place: 'Platz', of: 'von', allB: 'alle Bikes', ghostOf: 'GEIST', youMark: 'DU',
     cols: ['PLATZ', 'FAHRER', 'BIKE', 'HILFEN', 'ZEIT', 'ABSTAND'], riders: 'Fahrer', rider1: 'Fahrer', bbKeys: [['← →', 'WÄHLEN'], ['↑ ↓', 'BIKE-FILTER'], ['Enter', 'OK'], ['Esc', 'STRECKEN']],
@@ -98,7 +98,7 @@
     why: { time: 'Zeit passt nicht', drift: 'Lauf weicht ab', 'no finish': 'nicht im Ziel', tape: 'Aufzeichnung fehlerhaft', level: 'Fahrhilfen', elec: 'Elektronik', events: 'Aufzeichnung fehlerhaft', track: 'Strecke', bike: 'Bike' } });
   Object.assign(STR.en, { board: 'LEADERBOARD', boardNote: 'The fastest times of all players on this track. The server rode every one of them again from its recording.', allBikes: 'ALL BIKES', bikeL: 'BIKE',
     nameL: 'NAME', nameSet: 'SET NAME', nameAsk: 'Your name for the leaderboard', nameHint: '2 to 16 characters · Enter: OK · Esc: cancel', nameErr: 'That did not work. Another name, or no connection?',
-    raceRec: 'RACE #1', raceRecNote: 'The record run rides up the pass with you as a ghost.', offline: 'The leaderboard is online only, on the game’s Vercel page.', loadingB: 'Loading …', emptyB: 'No times yet. Set the first!', credits: 'Map © OpenStreetMap contributors · DEM © Bayerische Vermessungsverwaltung · Copernicus DEM · Street imagery © Mapillary (CC BY-SA 4.0)',
+    raceRec: 'RACE #1', raceRecNote: 'The record run rides up the pass with you as a ghost.', offline: 'The leaderboard is online only, on the game’s Vercel page.', loadingB: 'Loading …', emptyB: 'No times yet. Set the first!', credits: 'Map © OpenStreetMap contributors (ODbL) · DEM © Bayerische Vermessungsverwaltung (CC BY 4.0) · Copernicus DEM · Street imagery © Mapillary (CC BY-SA 4.0)',
     subCheck: 'LEADERBOARD · riding it again …', subErr: 'Leaderboard not reachable right now.', subNoName: 'With a name this time goes on the leaderboard.', subBtn: 'TO THE LEADERBOARD',
     subFail: 'Not counted', subNew: 'NEW BEST ON THE LEADERBOARD', subOld: 'No new best (yours: %t)', place: 'Place', of: 'of', allB: 'all bikes', ghostOf: 'GHOST', youMark: 'YOU',
     cols: ['POS', 'RIDER', 'BIKE', 'ASSISTS', 'TIME', 'GAP'], riders: 'riders', rider1: 'rider', bbKeys: [['← →', 'SELECT'], ['↑ ↓', 'BIKE FILTER'], ['Enter', 'OK'], ['Esc', 'TRACKS']],
@@ -886,7 +886,7 @@
 
   /* ------------------------------------------------------------------ state changes */
   function show(id, on) { $(id).classList.toggle('hidden', !on); }
-  function loading(on, then) { $('loadText').textContent = T.loading; show('loading', on); if (then) requestAnimationFrame(() => setTimeout(then, 30)); }
+  function loading(on, then) { $('loadText').textContent = T.loading; $('loadCredits').textContent = AX.TRACKS[S.track] && AX.TRACKS[S.track].real ? T.credits : ''; show('loading', on); if (then) requestAnimationFrame(() => setTimeout(then, 30)); }
   function startFromMenu() {
     sound.init(); sound.click();
     const need = [S.bike].concat(G.boardGhost && G.boardGhost.run ? [G.boardGhost.run.bike] : []).filter((id) => AX.BIKES[id]);
@@ -1852,6 +1852,7 @@
     $('menu').dataset.scr = MS.scr; $('menu').classList.toggle('sub-mode', MS.scr === 'settings' || MS.scr === 'controls');
     $('menu').classList.toggle('main-mode', main); $('menu').classList.toggle('page-mode', !!PAGES[MS.scr]); show('mMain', main);
     show('mBack', MS.scr !== 'main'); $('mBack').querySelector('span').textContent = { tt: T.modeTT, race: T.modeRace, friends: T.friends, settings: T.settings, controls: T.controls, lobby: T.lobby, bike: T.chooseBike }[MS.scr] || '';
+    const dr = AX.TRACKS[S.track]; $('mCredits').textContent = dr && dr.real ? T.credits : ''; show('mCredits', !!(dr && dr.real) && MS.scr !== 'settings' && MS.scr !== 'controls');
     if (main) { for (const id of ['mSide', 'mControls', 'mBoard', 'bbKeys']) show(id, false); $('menu').classList.remove('board-mode'); renderMain(); return; }
     L.items = menuItems(); L.sel = clamp(L.sel, 0, L.items.length - 1);
     $('mHead').textContent = { bike: T.chooseBike, race: T.modeRace, tt: T.modeTT, friends: T.friends, settings: T.settings, controls: T.controls, lobby: T.lobby }[MS.scr] || '';
@@ -1881,8 +1882,8 @@
     } else bi.innerHTML = '';
     const d = AX.TRACKS[S.track], tr = thumbTrack(S.track), rec = loadRec(S.track, S.bike), rt = rec && rec.t;
     const climb = tr.open ? Math.round(tr.py[tr.finishIdx] - tr.py[tr.startIdx]) : tr.py ? Math.round(Math.max(...tr.py) - Math.min(...tr.py)) : 0, len = tr.open ? (tr.finishS - (tr.startS || 0)) : tr.length;
-    ti.innerHTML = '<div class="k">' + T.chooseTrack + '</div><h3>' + d.name + '</h3><p>' + d.sub[S.lang] + '</p>' + (d.real ? '<p class="credits">' + escH(T.credits) + '</p>' : '') +
-      '<div class="tmap"><canvas width="192" height="192"></canvas><div class="facts"><span>' + T.length + '</span><b>' + (len / 1000).toFixed(1) + ' km</b><span>' + T.hairpins + '</span><b>10</b><span>' + T.climb + '</span><b>+' + climb + ' m</b></div></div>' +
+    ti.innerHTML = '<div class="k">' + T.chooseTrack + '</div><h3>' + d.name + '</h3><p>' + d.sub[S.lang] + '</p>' +
+      '<div class="tmap"><canvas width="192" height="192"></canvas><div class="facts"><span>' + T.length + '</span><b>' + (len / 1000).toFixed(1) + ' km</b><span>' + T.hairpins + '</span><b>' + (d.real ? (tr.corners || []).filter((c) => c.radius < 25).length : 10) + '</b><span>' + T.climb + '</span><b>+' + climb + ' m</b></div></div>' +
       '<div class="rec"><span class="k">' + T.yourBest + '</span><span class="t">' + (rt ? AX.formatTime(rt) : '–') + '</span></div>' + (scr === 'bike' ? topLine(S.track, S.bike) : '') +
       '<div class="medal-row">' + medalTimes(S.bike).map(([c, , mt]) => '<span class="' + c + (rt && rt <= mt ? ' got' : '') + '">' + AX.formatTime(mt) + '</span>').join('') + '</div>';
     const c = ti.querySelector('canvas').getContext('2d'); trackPath(c, tr, 192, 14, 7, 'rgba(0,0,0,0.25)'); trackPath(c, tr, 192, 14, 2.5, 'rgba(243,239,230,0.92)');
@@ -2046,7 +2047,7 @@
 
   /* ------------------------------------------------------------------ boot */
   function boot() {
-    initUI(); applyLang(); resize(); $('loadText').textContent = T.loading; show('loading', true);
+    initUI(); applyLang(); resize(); $('loadText').textContent = T.loading; $('loadCredits').textContent = AX.TRACKS[S.track] && AX.TRACKS[S.track].real ? T.credits : ''; show('loading', true);
     setTimeout(async () => {
       try { await AX.Assets.ensureBike(S.bike); await AX.Assets.loadAll((f) => { $('loadText').textContent = T.loading + ' ' + Math.round(f * 100) + '%'; }); } catch (e) { console.warn('assets', e); }
       toMenu();

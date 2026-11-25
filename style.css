@@ -61,7 +61,6 @@ body.playing #vignette { opacity: 0; }
 .info .stats { margin-top: 14px; display: grid; grid-template-columns: 92px 1fr; gap: 8px 12px; align-items: center; font-size: 10px; font-weight: 600; letter-spacing: 0.24em; color: var(--paper-dim); }
 .info .stats b { display: block; height: 2px; background: rgba(243, 239, 230, 0.16); position: relative; }
 .info .stats b::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--v); background: var(--paper); transition: width 0.35s; }
-.info p.credits { margin-top: 6px; font-size: 10px; line-height: 1.35; letter-spacing: 0.03em; opacity: 0.7; }
 .info .tmap { display: flex; gap: 16px; align-items: center; margin-top: 12px; }
 .info canvas { width: 96px; height: 96px; flex-shrink: 0; }
 .info .facts { display: grid; grid-template-columns: auto auto; gap: 4px 14px; font-size: 13px; color: var(--paper-dim); letter-spacing: 0.04em; }
@@ -565,3 +564,8 @@ table.bigboard.lobby-t th.c4 { text-align: right; }
 .pg-board { zoom: var(--ui); }
 #menu.sub-mode .m-keys { position: static; justify-content: center; margin-top: clamp(18px, 3vh, 30px); padding-top: clamp(14px, 2.2vh, 22px); border-top: 1px solid rgba(243, 239, 230, 0.08); }
 .pg-row .scard { min-width: clamp(200px, 24vh, 320px); }
+
+/* the data credits of a real track: a muted footer line over the menu's foot (absolute, so nothing else moves) and under the loading text */
+.m-credits { position: absolute; left: 4vw; right: 4vw; bottom: 4px; z-index: 2; text-align: center; font-size: 10px; line-height: 1.35; letter-spacing: 0.03em; color: var(--paper-dim); opacity: 0.7; pointer-events: none; text-shadow: var(--shadow); }
+#loading i { display: block; margin: 26px auto 0; max-width: 640px; padding: 0 16px; font-style: normal; font-size: 10px; line-height: 1.4; letter-spacing: 0.03em; color: var(--paper-dim); opacity: 0.7; }
+@media (max-width: 600px) { .m-credits { left: 8px; right: 8px; bottom: 1px; font-size: 7.5px; line-height: 1.25; letter-spacing: 0; } }
