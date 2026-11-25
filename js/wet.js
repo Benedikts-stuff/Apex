@@ -19,10 +19,14 @@
     ultra: { div: 8, blur: [0.2, 0.45], fade: 3.5, k: 0.35 }
   };
   const FAR = [90, 140];      // [m] from the camera: a far bike's mirror image fades out over this (a few pixels by then)
+  // more bikes than the road shader takes (a race of ten): the nearest are mirrored, and a bike near the cut fades with its lead
+  // over the first one left out - nil when they are level, all of it this many metres ahead. So a bike drops out or comes in only
+  // at nothing, never with a switch, whichever way the places change
+  const GAP = 6;
 
   function setup(world, renderer, quality) {
     const u = world && world.wet && world.roadMirror, q = Q[quality];
-    if (!u || !q || !world.styled) return null;
+    if (!u || !q || !world.styled || !renderer.capabilities.isWebGL2) return null;      // (WebGL 1: no mipmaps on its odd size, depth only by extension)
     // (sRGB like the post target: the bikes' materials keep the very program they are drawn with anyway). Mipmaps: the road reads
     // its blur from them (they are made once, after the last bike: see render)
     const rt = new THREE.WebGLRenderTarget(2, 2, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat,
@@ -34,7 +38,13 @@
     const keep = new Set(); world.scene.traverse((o) => { if (o.isLight) keep.add(top(o, world.scene)); });
     u.uMirror.value = rt.texture; u.uMirrorD.value = rt.depthTexture; u.uMirrorOn.value = 0;
     u.uMirrorQ.value.set(q.blur[0], q.blur[1], q.fade, q.k);
-    return { world, renderer, q, u, rt, cam, keep, keepF: new Set(), w: 0, h: 0, hint: new WeakMap(), all: [], list: [], pool: [], hid: [], v: new THREE.Vector3(), n: new THREE.Vector3(), a: new THREE.Vector3(), R: new THREE.Matrix4(), c: new THREE.Color() };
+    // a bike mirrored only in part (w < 1): the picture so far is dimmed after it, see render. Only the alpha is scaled (the picture
+    // holds premultiplied colours, so that is all of it)
+    const dim = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { uK: { value: 1 } }, depthTest: false, depthWrite: false, transparent: true,
+      blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.SrcAlphaFactor,
+      vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'uniform float uK; void main(){ gl_FragColor = vec4(0.0, 0.0, 0.0, uK); }' }));
+    dim.frustumCulled = false; const dimS = new THREE.Scene(); dimS.add(dim);
+    return { world, renderer, q, u, rt, cam, keep, dim, dimS, dimC: new THREE.OrthographicCamera(), w: new WeakMap(), keepF: new Set(), sw: 0, sh: 0, hint: new WeakMap(), all: [], list: [], pool: [], hid: [], v: new THREE.Vector3(), n: new THREE.Vector3(), a: new THREE.Vector3(), R: new THREE.Matrix4(), c: new THREE.Color() };
   }
   function top(o, scene) { while (o.parent && o.parent !== scene) o = o.parent; return o; }
 
@@ -57,15 +67,18 @@
     const r = m.renderer, u = m.u, q = m.q;
     // the frame's size: the picture follows it (window resized, the dynamic resolution)
     r.getDrawingBufferSize(_s); const W = Math.max(2, Math.round(_s.x / q.div)), H = Math.max(2, Math.round(_s.y / q.div));
-    if (W !== m.w || H !== m.h) { m.w = W; m.h = H; m.rt.setSize(W, H); }
+    if (W !== m.sw || H !== m.sh) { m.sw = W; m.sh = H; m.rt.setSize(W, H); }
     u.uMirrorPx.value.set(1 / _s.x, 1 / _s.y, 1 / W, 1 / H);
-    // the bikes to mirror: shown, not too far; at most as many as the road shader takes (the nearest)
+    // the bikes to mirror and how much (w): shown, not too far, at most as many as the road shader takes - the nearest, those near
+    // the cut fading (GAP). Drawn the farthest first (see the dimming below)
     const A = m.all, L = m.list, C = u.uMirrorC.value, CA = u.uMirrorA.value, MAXB = C.length; A.length = 0; L.length = 0; camera.updateMatrixWorld(); const cp = camera.position;
     for (const v of bikes) {
       if (!v || !v.root.visible || !v.root.parent) continue;
-      const e = m.pool[A.length] || (m.pool[A.length] = {}); e.v = v; e.rv = v.rider.group.visible; e.d = v.root.position.distanceTo(cp); A.push(e); if (e.d < FAR[1]) L.push(e);
+      const e = m.pool[A.length] || (m.pool[A.length] = {}); e.v = v; e.rv = v.rider.group.visible; e.d = v.root.position.distanceTo(cp); A.push(e);
     }
-    if (L.length > MAXB) { L.sort((a, b) => a.d - b.d); L.length = MAXB; }
+    A.sort((a, b) => a.d - b.d); const dCut = A.length > MAXB ? A[MAXB].d : Infinity;
+    for (const e of A) { e.w = (1 - smooth(FAR[0], FAR[1], e.d)) * smooth(0, GAP, dCut - e.d); m.w.set(e.v, e.w); if (e.w > 0.002) L.push(e); }
+    L.reverse();
     for (let k = 0; k < MAXB; k++) C[k].set(0, 0, -1e5, 0);
     if (!L.length) { for (const e of A) e.v = null; u.uMirrorOn.value = 0; return; }
     // the camera's lens, mirrored left to right: a mirrored view turns every triangle over, and so it is drawn the right way round
@@ -92,10 +105,15 @@
         const n = m.n, dd = 2 * n.dot(m.v), R = m.R;
         R.set(1 - 2 * n.x * n.x, -2 * n.x * n.y, -2 * n.x * n.z, dd * n.x, -2 * n.y * n.x, 1 - 2 * n.y * n.y, -2 * n.y * n.z, dd * n.y, -2 * n.z * n.x, -2 * n.z * n.y, 1 - 2 * n.z * n.z, dd * n.z, 0, 0, 0, 1);
         m.cam.matrixWorld.multiplyMatrices(R, camera.matrixWorld);
-        m.rt.texture.generateMipmaps = k === L.length - 1; r.render(scene, m.cam); m.rt.texture.generateMipmaps = false;
-        // its contact patches for the road shader (in the camera's view space), fading out with distance from the camera
+        // a bike mirrored in part: everything drawn so far (it and the farther ones, all weaker still) dimmed by its share of the
+        // next one's weight - so in the end each bike stands at its own w (the nearest last, mostly at 1: nothing to do)
+        const dk = L[k].w / (k + 1 < L.length ? L[k + 1].w : 1), last = k === L.length - 1, gm = (g) => { m.rt.texture.generateMipmaps = g; };      // (the mipmaps: once, after the last draw)
+        gm(last && dk > 0.999); r.render(scene, m.cam);
+        if (dk <= 0.999) { m.dim.material.uniforms.uK.value = dk; gm(last); r.render(m.dimS, m.dimC); }
+        gm(false);
+        // its contact patches for the road shader (in the camera's view space)
         m.a.add(m.v).applyMatrix4(camera.matrixWorldInverse); m.v.applyMatrix4(camera.matrixWorldInverse);
-        C[k].set(m.v.x, m.v.y, m.v.z, 1 - smooth(FAR[0], FAR[1], L[k].d)); CA[k].subVectors(m.a, m.v);
+        C[k].set(m.v.x, m.v.y, m.v.z, 1); CA[k].subVectors(m.a, m.v);
       }
     } finally {
       for (const o of hid) o.visible = true; hid.length = 0;
@@ -111,7 +129,7 @@
   function done(m) { m.u.uMirrorOn.value = 0; }
   function dispose(m) {
     if (!m) return; m.u.uMirrorOn.value = 0; m.u.uMirror.value = null; m.u.uMirrorD.value = null;
-    m.rt.depthTexture.dispose(); m.rt.dispose();
+    m.rt.depthTexture.dispose(); m.rt.dispose(); m.dim.geometry.dispose(); m.dim.material.dispose();
   }
   const _s = new THREE.Vector2();
   const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
