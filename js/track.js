@@ -77,7 +77,7 @@
       return P.slice(0, ib + 1).concat(inf.slice(1, -1), P.slice(ir));
     }
   };
-  AX.TRACK_ORDER = ['pass', 'waldring', 'waldmoto', 'kesselberg'];
+  AX.TRACK_ORDER = ['pass', 'waldring', 'waldmoto', 'kesselberg', 'oberjoch'];
 
   let OPEN = false;   // set while an open (A-to-B) road is being built
   const wr = (i, n) => (OPEN ? (i < 0 ? 0 : i >= n ? n - 1 : i) : mod(i, n));

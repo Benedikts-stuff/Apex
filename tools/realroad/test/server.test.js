@@ -1,4 +1,4 @@
-/* The server rides a real road again: an AI run on the Kesselberg, taped the way the game tapes it, goes through api/_verify.js.
+/* The server rides a real road again: an AI run on each real road, taped the way the game tapes it, goes through api/_verify.js.
    No network, no database (api/_lib.js only reads env vars when a route asks for the database). Run: node tools/realroad/test/server.test.js */
 'use strict';
 const assert = require('assert');
@@ -9,13 +9,10 @@ const { verify } = require(path.join(ROOT, 'api/_verify.js'));
 require(path.join(ROOT, 'js/ai.js'));
 const AX = lib.AX, H = 1 / 120;
 
-// the server knows the track, and its fingerprint is the game's
-const tr = lib.track('kesselberg');
-assert.strictEqual(tr.hash, AX.trackPrint(new AX.Track('kesselberg')));
-assert.ok(tr.t.open);
+const IDS = ['kesselberg', 'oberjoch'], TIME = { kesselberg: [100, 200], oberjoch: [150, 400] };      // (the range an AI run takes, seconds)
 
 /* an AI run on the grid, taped like game.js (tapeStep: inputs and flags every step, the position every 4th step), until the finish */
-function record(bikeId, level) {
+function record(tr, bikeId, level) {
   const t = tr.t, spec = AX.BIKES[bikeId], elec0 = { tc: 2, abs: 2, wc: 2, eb: 2 };
   const b = new AX.Bike(spec, t, { assist: AX.makeAssist(level, elec0), isPlayer: true }); b.placeOnGrid(0);
   const ai = new AX.AIRider(b, t, 0.97, 5);
@@ -35,19 +32,29 @@ function record(bikeId, level) {
   return { packed: JSON.parse(JSON.stringify(AX.packTape(tape))), time };
 }
 
-const rec = record('strada', 'sport');
-assert.ok(rec.time > 100 && rec.time < 200, 'recorded time ' + rec.time);
-let t0 = Date.now();
-const r1 = verify(tr, 'strada', rec.packed, rec.time);
-const rideMs = Date.now() - t0;
-assert.ok(r1.ok, 'verify refused: ' + JSON.stringify(r1));
-assert.ok(Math.abs(r1.time - rec.time) < 0.01, 'time ' + r1.time + ' vs recorded ' + rec.time);
-assert.strictEqual(r1.hash, tr.hash);
-// determinism on the real road: the same tape again gives the identical time
-const r2 = verify(tr, 'strada', rec.packed, rec.time);
-assert.strictEqual(r2.time, r1.time);
-// a wrong claim is refused
-assert.strictEqual(verify(tr, 'strada', rec.packed, rec.time + 1).reason, 'time');
+const rides = {};
+for (const id of IDS) {
+  // the server knows the track, and its fingerprint is the game's
+  const tr = lib.track(id);
+  assert.strictEqual(tr.hash, AX.trackPrint(new AX.Track(id)));
+  assert.ok(tr.t.open);
+  const rec = record(tr, 'strada', 'sport');
+  assert.ok(rec.time > TIME[id][0] && rec.time < TIME[id][1], id + ' recorded time ' + rec.time);
+  const t0 = Date.now();
+  const r1 = verify(tr, 'strada', rec.packed, rec.time);
+  const rideMs = Date.now() - t0;
+  assert.ok(r1.ok, id + ' verify refused: ' + JSON.stringify(r1));
+  assert.ok(Math.abs(r1.time - rec.time) < 0.01, 'time ' + r1.time + ' vs recorded ' + rec.time);
+  assert.strictEqual(r1.hash, tr.hash);
+  // determinism on the real road: the same tape again gives the identical time
+  const r2 = verify(tr, 'strada', rec.packed, rec.time);
+  assert.strictEqual(r2.time, r1.time);
+  // a wrong claim is refused
+  assert.strictEqual(verify(tr, 'strada', rec.packed, rec.time + 1).reason, 'time');
+  rides[id] = { tr, rec };
+  console.log(id + ' re-ride: ' + (rideMs / 1000).toFixed(2) + ' s for ' + rec.time.toFixed(2) + ' s ridden, snaps ' + r1.snaps + ', drift ' + r1.drift.toFixed(3));
+}
+const { tr, rec } = rides.kesselberg;
 // a slow rider (twice the slowest AI bike, 158.10 s) still fits into what the server takes
 const { MAX_STEPS } = require(path.join(ROOT, 'api/_verify.js'));
 assert.ok(MAX_STEPS >= 72000 && 2 * 158.10 * 120 <= MAX_STEPS, 'MAX_STEPS ' + MAX_STEPS);
@@ -79,5 +86,4 @@ assert.deepStrictEqual(lib.ROADS.loaded, present);
   assert.ok(verify(tr, 'strada', rec.packed, rec.time).ok);
   assert.throws(() => lib.track('broken'), (e) => e.status === 400);
 }
-console.log('kesselberg re-ride: ' + (rideMs / 1000).toFixed(2) + ' s for ' + rec.time.toFixed(2) + ' s ridden, snaps ' + r1.snaps + ', drift ' + r1.drift.toFixed(3));
 console.log('server tests passed');

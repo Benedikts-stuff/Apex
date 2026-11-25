@@ -1,82 +1,94 @@
-/* js/realworld.js without a browser: the baked Kesselberg world decodes, the corridor ground agrees with the physics next to
+/* js/realworld.js without a browser: the baked worlds (Kesselberg, Oberjoch) decode, the corridor ground agrees with the physics next to
    the road, and the 2 m grid never stands above the verge drape.  node tools/realroad/test/realworld.test.js */
 'use strict';
 const assert = require('assert'), path = require('path');
 const R = path.join(__dirname, '..', '..', '..');
 global.window = global;
 require(path.join(R, 'js/core.js')); require(path.join(R, 'js/track.js'));
-require(path.join(R, 'tracks/kesselberg.road.js')); require(path.join(R, 'tracks/kesselberg.world.js')); require(path.join(R, 'js/realworld.js'));
-const t = new AX.Track('kesselberg'), RW = AX.RealWorld.of(t);
-let seed = 7; const r = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+for (const id of ['kesselberg', 'oberjoch']) { require(path.join(R, 'tracks/' + id + '.road.js')); require(path.join(R, 'tracks/' + id + '.world.js')); }
+require(path.join(R, 'js/realworld.js'));
+/* what is true of one road only: its lakes, and its car parks (the lots with stall lines / the plain lay-bys, by lot number; gap: the widest
+   spacing of the stall lines' starts along a far outline that runs oblique to them) */
+const K = {
+  kesselberg: { lakes: true, PARKS: [0, 2, 3, 10], PLAIN: [1, 4, 5, 6, 9], minLines: 8, gap: 4, big: [[0, 20], [10, 15]], wet: 1000 },
+  oberjoch: { lakes: false, PARKS: [0, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17], PLAIN: [1, 6, 15, 18], minLines: 4, gap: 5, big: [[0, 50], [11, 25]], wet: 300 }
+};
+function check(id, K) {
+  const t = new AX.Track(id), RW = AX.RealWorld.of(t), I2 = 2000;      // (a sample up the road)
+  let seed = 7; const r = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 
-// tiles decode to their baked heights: a node of a tile is min + value / 100 (a tile up the road, well above the lakes)
-{
-  const Tg = RW.tileAt(t.px[2000], t.pz[2000]), W = AX.TRACK_WORLD.kesselberg, T0 = W.tiles.list.find((T) => T.x0 === Tg.x0 && T.z0 === Tg.z0), b = Buffer.from(T0.h, 'base64');
-  const k = 65 * 10 + 7, want = T0.min + b.readUInt16LE(k * 2) / 100;
-  assert.ok(Math.abs(RW.natAt(T0.x0 + 7 * 2, T0.z0 + 10 * 2) - want) < 1e-3, 'tile node height');
-}
-// every road point lies on a corridor tile; the baked ground under the road is near the road's height (bridges aside)
-{
-  let off = 0, far = 0; for (let i = 0; i < t.n; i += 5) { if (!RW.inCorridor(t.px[i], t.pz[i])) off++; if (Math.abs(RW.natAt(t.px[i], t.pz[i]) - t.py[i]) > 3) far++; }
-  assert.strictEqual(off, 0, 'road off the corridor'); assert.ok(far < t.n / 5 * 0.03, 'ground under the road far from it at ' + far + ' samples');
-}
-// outside the corridor the far rings answer, and the lakes sit below their water
-{
-  assert.ok(!RW.inCorridor(-1201, -1236) && RW.natAt(-1201, -1236) <= -26.58 - 1.4, 'Kochelsee bed under its water');
-  assert.ok(RW.natAt(-364, 5154) <= 215.98 - 1.4, 'Walchensee bed under its water');
-  assert.strictEqual(RW.cover(-20000, 0), 0); assert.ok(RW.COVER[RW.cover(t.px[2000], t.pz[2000])] !== undefined);
-}
-// the fine ground: surf() (the drape as drawn) is the physics' ground on the rideable verge within 5 cm; the grid's drawn
-// triangles lie under the drape everywhere
-// within it (2 cm under it, not above it in its last exact metre; triangles wholly under the drape are not drawn at all)
-{
-  const FG = RW.fineGround(t, null, null);
-  const gridY = (x, z) => { const T = RW.tileAt(x, z), N = RW.NN, fx = (x - T.x0) / 2, fz = (z - T.z0) / 2, ix = Math.min(N - 2, Math.floor(fx)), iz = Math.min(N - 2, Math.floor(fz)), u = fx - ix, v = fz - iz, a = iz * N + ix, bb = a + N, c = bb + 1, d = a + 1, G = T.GH, C = T.CV;
-    if (u + v <= 1 ? C[a] && C[bb] && C[d] : C[bb] && C[c] && C[d]) return -Infinity;      // (not drawn)
-    return u + v <= 1 ? G[a] + (G[d] - G[a]) * u + (G[bb] - G[a]) * v : G[c] + (G[bb] - G[c]) * (1 - u) + (G[d] - G[c]) * (1 - v); };
-  let worst = 0, poke = 0, n = 0;
-  for (let k = 0; k < 20000; k++) {
-    // (the drape is the physics' ground out to half a metre short of the nearer of its two rows' reaches: on the rideable verge,
-    // it ends at the barrier and the reach is a metre past it)
-    const i = t.startIdx + Math.floor(r() * (t.finishIdx - t.startIdx)), s = r() < 0.5 ? 0 : 1, sg = s ? 1 : -1, Ei = Math.min(FG.E[s][i], FG.E[s][i + 1]), d = r() * (Ei - 0.5), x = t.px[i] + t.nx[i] * sg * d, z = t.pz[i] + t.nz[i] * sg * d;
-    if (Math.abs(t.nearest(x, z, -1) - i) > 6) continue; n++;
-    const want = t.roadY(x, z, i); if (d <= Math.min(t.bar[s][i], 16)) worst = Math.max(worst, Math.abs(FG.surf(x, z).y - want));
-    if (d > t.hw && gridY(x, z) > want - (d > Ei - 1 ? 0 : 0.02)) poke++;      // (it keeps 5 mm more: its test points lie 25 cm apart)
+  // tiles decode to their baked heights: a node of a tile is min + value / 100 (a tile up the road)
+  {
+    const Tg = RW.tileAt(t.px[I2], t.pz[I2]), W = AX.TRACK_WORLD[id], T0 = W.tiles.list.find((T) => T.x0 === Tg.x0 && T.z0 === Tg.z0), b = Buffer.from(T0.h, 'base64');
+    const k = 65 * 10 + 7, want = T0.min + b.readUInt16LE(k * 2) / 100;
+    assert.ok(Math.abs(RW.natAt(T0.x0 + 7 * 2, T0.z0 + 10 * 2) - want) < 1e-3, 'tile node height');
   }
-  assert.ok(n > 15000); assert.ok(worst < 0.05, 'surf on the rideable verge off by ' + worst);
-  assert.strictEqual(poke, 0, 'grid above the drape at ' + poke + ' points');
-}
-// (Task 11e) parking lots read as car parks, not as a second lane: every asphalt car park has white stall lines, on the side
-// away from the road (each runs from just inside the far outline in toward the road), inside its outline, off the road and its
-// shoulder, 2.5-4 m apart. Lay-bys (1, 5, 6, 9: their near edge the asphalt's edge) stay plain - short marks there read as the
-// dashes of a lane - and so does lot 4 (4.8 m deep in the forest, no room for a stall). No parked cars (Benedikt's decision,
-// fix round 1: they stood in the rideable verge and could be ridden through)
-{
-  const inPoly = (P, x, z) => { let o = false; for (let a = 0, b = P.length - 1; a < P.length; b = a++) { const za = P[a][1], zb = P[b][1]; if ((za > z) !== (zb > z) && x < P[a][0] + (P[b][0] - P[a][0]) * (z - za) / (zb - za)) o = !o; } return o; };
-  const toEdge = (P, x, z) => { let e = 1e9; for (let q = 0, w = P.length - 1; q < P.length; w = q++) { const ax = P[w][0], az = P[w][1], dx = P[q][0] - ax, dz = P[q][1] - az, L2 = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)); e = Math.min(e, Math.hypot(ax + dx * u - x, az + dz * u - z)); } return e; };
-  const off = (x, z) => { const j = t.nearest(x, z, -1); return Math.abs(t.along(j, x, z)) < 2 ? Math.abs(t.lateral(j, x, z)) : 1e9; };      // (lateral from the road where a cross-section reaches the point)
-  const marks = RW.lotMarks(t), bays = RW.parkingOutlines(t), PARKS = [0, 2, 3, 10], PLAIN = [1, 4, 5, 6, 9];
-  assert.strictEqual(marks.length, bays.length);
-  marks.forEach((m, k) => {
-    const O = bays[k].O;
-    assert.deepStrictEqual(Object.keys(m), ['lines'], 'lot ' + k + ': only stall lines, no cars');
-    if (bays[k].surf !== 'asphalt' || PLAIN.includes(k)) { assert.strictEqual(m.lines.length, 0, 'marks on lot ' + k); return; }
-    assert.ok(PARKS.includes(k) && m.lines.length >= 8, 'car park ' + k + ' has ' + m.lines.length + ' stall lines');
-    m.lines.forEach(([fx, fz, nx, nz], q) => {
-      for (const f of [0, 0.5, 1]) { const x = fx + (nx - fx) * f, z = fz + (nz - fz) * f; assert.ok(inPoly(O, x, z), 'line outside lot ' + k); assert.ok(off(x, z) > t.hw + 0.5, 'line on the road at lot ' + k); }
-      assert.ok(toEdge(O, fx, fz) < 0.7, 'lot ' + k + ' line ' + q + ' does not start at the far outline');
-      assert.ok(Math.min(off(fx, fz), 1e8) >= Math.min(off(nx, nz), 1e8) - 1e-6, 'lot ' + k + ' line ' + q + ' runs away from the road');
-      if (q) { const [px, pz] = m.lines[q - 1], d = Math.hypot(fx - px, fz - pz); assert.ok(d > 2.3 && d < 4 || d > 7, 'lot ' + k + ' lines ' + d.toFixed(2) + ' m apart'); }
+  // every road point lies on a corridor tile; the baked ground under the road is near the road's height (bridges aside)
+  {
+    let off = 0, far = 0; for (let i = 0; i < t.n; i += 5) { if (!RW.inCorridor(t.px[i], t.pz[i])) off++; if (Math.abs(RW.natAt(t.px[i], t.pz[i]) - t.py[i]) > 3) far++; }
+    assert.strictEqual(off, 0, 'road off the corridor'); assert.ok(far < t.n / 5 * 0.03, 'ground under the road far from it at ' + far + ' samples');
+  }
+  // outside the corridor the far rings answer, and the lakes sit below their water
+  {
+    if (K.lakes) {
+      assert.ok(!RW.inCorridor(-1201, -1236) && RW.natAt(-1201, -1236) <= -26.58 - 1.4, 'Kochelsee bed under its water');
+      assert.ok(RW.natAt(-364, 5154) <= 215.98 - 1.4, 'Walchensee bed under its water');
+    }
+    assert.strictEqual(RW.cover(-20000, 0), 0); assert.ok(RW.COVER[RW.cover(t.px[I2], t.pz[I2])] !== undefined);
+  }
+  // the fine ground: surf() (the drape as drawn) is the physics' ground on the rideable verge within 5 cm; the grid's drawn
+  // triangles lie under the drape everywhere
+  // within it (2 cm under it, not above it in its last exact metre; triangles wholly under the drape are not drawn at all)
+  {
+    const FG = RW.fineGround(t, null, null);
+    const gridY = (x, z) => { const T = RW.tileAt(x, z), N = RW.NN, fx = (x - T.x0) / 2, fz = (z - T.z0) / 2, ix = Math.min(N - 2, Math.floor(fx)), iz = Math.min(N - 2, Math.floor(fz)), u = fx - ix, v = fz - iz, a = iz * N + ix, bb = a + N, c = bb + 1, d = a + 1, G = T.GH, C = T.CV;
+      if (u + v <= 1 ? C[a] && C[bb] && C[d] : C[bb] && C[c] && C[d]) return -Infinity;      // (not drawn)
+      return u + v <= 1 ? G[a] + (G[d] - G[a]) * u + (G[bb] - G[a]) * v : G[c] + (G[bb] - G[c]) * (1 - u) + (G[d] - G[c]) * (1 - v); };
+    let worst = 0, poke = 0, n = 0;
+    for (let k = 0; k < 20000; k++) {
+      // (the drape is the physics' ground out to half a metre short of the nearer of its two rows' reaches: on the rideable verge,
+      // it ends at the barrier and the reach is a metre past it)
+      const i = t.startIdx + Math.floor(r() * (t.finishIdx - t.startIdx)), s = r() < 0.5 ? 0 : 1, sg = s ? 1 : -1, Ei = Math.min(FG.E[s][i], FG.E[s][i + 1]), d = r() * (Ei - 0.5), x = t.px[i] + t.nx[i] * sg * d, z = t.pz[i] + t.nz[i] * sg * d;
+      if (Math.abs(t.nearest(x, z, -1) - i) > 6) continue; n++;
+      const want = t.roadY(x, z, i); if (d <= Math.min(t.bar[s][i], 16)) worst = Math.max(worst, Math.abs(FG.surf(x, z).y - want));
+      if (d > t.hw && gridY(x, z) > want - (d > Ei - 1 ? 0 : 0.02)) poke++;      // (it keeps 5 mm more: its test points lie 25 cm apart)
+    }
+    assert.ok(n > 15000); assert.ok(worst < 0.05, 'surf on the rideable verge off by ' + worst);
+    assert.strictEqual(poke, 0, 'grid above the drape at ' + poke + ' points');
+  }
+  // (Task 11e) parking lots read as car parks, not as a second lane: every asphalt car park has white stall lines, on the side
+  // away from the road (each runs from just inside the far outline in toward the road), inside its outline, off the road and its
+  // shoulder, 2.5-4 m apart. Lay-bys (1, 5, 6, 9: their near edge the asphalt's edge) stay plain - short marks there read as the
+  // dashes of a lane - and so does lot 4 (4.8 m deep in the forest, no room for a stall). No parked cars (Benedikt's decision,
+  // fix round 1: they stood in the rideable verge and could be ridden through)
+  {
+    const inPoly = (P, x, z) => { let o = false; for (let a = 0, b = P.length - 1; a < P.length; b = a++) { const za = P[a][1], zb = P[b][1]; if ((za > z) !== (zb > z) && x < P[a][0] + (P[b][0] - P[a][0]) * (z - za) / (zb - za)) o = !o; } return o; };
+    const toEdge = (P, x, z) => { let e = 1e9; for (let q = 0, w = P.length - 1; q < P.length; w = q++) { const ax = P[w][0], az = P[w][1], dx = P[q][0] - ax, dz = P[q][1] - az, L2 = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)); e = Math.min(e, Math.hypot(ax + dx * u - x, az + dz * u - z)); } return e; };
+    const off = (x, z) => { const j = t.nearest(x, z, -1); return Math.hypot(x - t.px[j], z - t.pz[j]); };      // (distance to the nearest road sample: lots also stand far from the road, in the corridor)
+    const marks = RW.lotMarks(t), bays = RW.parkingOutlines(t), PARKS = K.PARKS, PLAIN = K.PLAIN;
+    assert.strictEqual(marks.length, bays.length);
+    marks.forEach((m, k) => {
+      const O = bays[k].O;
+      assert.deepStrictEqual(Object.keys(m), ['lines'], 'lot ' + k + ': only stall lines, no cars');
+      if (bays[k].surf !== 'asphalt' || PLAIN.includes(k)) { assert.strictEqual(m.lines.length, 0, 'marks on lot ' + k); return; }
+      assert.ok(PARKS.includes(k) && m.lines.length >= K.minLines, 'car park ' + k + ' has ' + m.lines.length + ' stall lines');
+      m.lines.forEach(([fx, fz, nx, nz], q) => {
+        for (const f of [0, 0.5, 1]) { const x = fx + (nx - fx) * f, z = fz + (nz - fz) * f; assert.ok(inPoly(O, x, z), 'line outside lot ' + k); assert.ok(off(x, z) > t.hw + 0.5, 'line on the road at lot ' + k); }
+        assert.ok(toEdge(O, fx, fz) < 0.7, 'lot ' + k + ' line ' + q + ' does not start at the far outline');
+        assert.ok(off(fx, fz) > 40 || off(fx, fz) >= off(nx, nz) - 1e-6, 'lot ' + k + ' line ' + q + ' runs away from the road');      // (a lot far out in the corridor has no "toward the road")
+        if (q) { const [px, pz] = m.lines[q - 1], d = Math.hypot(fx - px, fz - pz); assert.ok(d > 2.3 && d < K.gap || d > 7, 'lot ' + k + ' lines ' + d.toFixed(2) + ' m apart'); }
+      });
     });
-  });
-  assert.ok(marks[0].lines.length >= 20 && marks[10].lines.length >= 15, 'lots 0 and 10 marked: ' + marks[0].lines.length + ', ' + marks[10].lines.length);
+    for (const [k, n] of K.big) assert.ok(marks[k].lines.length >= n, 'lot ' + k + ' marked: ' + marks[k].lines.length);
+  }
+  // lakes: their nodes are marked wet in the rings (cells with four wet corners are left out of the mesh), the 20 m ring is drawn
+  // under the corridor tiles; the decoded world is let go on release
+  {
+    const R0 = RW.rings[0]; let wet = 0, under = 0; for (let k = 0; k < R0.wet.length; k++) { wet += R0.wet[k]; under += R0.under[k]; }
+    assert.ok(wet > K.wet && under > 100, 'ring 0 wet ' + wet + ' under ' + under);
+    assert.ok(RW.ring0At(t.px[I2], t.pz[I2]) < RW.natAt(t.px[I2], t.pz[I2]) - 1, '20 m ring under the tiles');
+    AX.RealWorld.release(); assert.notStrictEqual(AX.RealWorld.of(t), RW, 'released');
+  }
 }
-// lakes: their nodes are marked wet in the rings (cells with four wet corners are left out of the mesh), the 20 m ring is drawn
-// under the corridor tiles; the decoded world is let go on release
-{
-  const R0 = RW.rings[0]; let wet = 0, under = 0; for (let k = 0; k < R0.wet.length; k++) { wet += R0.wet[k]; under += R0.under[k]; }
-  assert.ok(wet > 1000 && under > 100, 'ring 0 wet ' + wet + ' under ' + under);
-  assert.ok(RW.ring0At(t.px[2000], t.pz[2000]) < RW.natAt(t.px[2000], t.pz[2000]) - 1, '20 m ring under the tiles');
-  AX.RealWorld.release(); assert.notStrictEqual(AX.RealWorld.of(t), RW, 'released');
-}
+for (const id of ['kesselberg', 'oberjoch']) { check(id, K[id]); console.log('realworld ' + id + ' ok'); }
 console.log('realworld ok');
