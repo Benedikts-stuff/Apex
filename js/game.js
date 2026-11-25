@@ -1065,7 +1065,7 @@
   function topLine(track, bike) {
     const B = boardOf(track, bike).j; if (!B || !B.rows.length) return '';
     const t = B.rows[0], m = B.me;
-    return '<div class="rec"><span class="k">' + T.topL + ' · ' + escH(t.name) + (m ? ' · ' + T.youMark + ' ' + m.place + '/' + m.of : '') + '</span><span class="t">' + AX.formatTime(t.time) + '</span></div>';
+    return '<div class="rec"><span class="k">' + T.topL + ' · ' + escH(t.name) + (m ? ' · ' + T.youMark + ' ' + m.place + '/' + m.of : '') + '</span><span class="t">' + AX.formatTime(t.time) + wetMark(t) + '</span></div>';
   }
   function raceGhost(row) {
     AX.Online.ghost(row.runId).then((j) => { G.boardGhost = j; S.mode = 'tt'; save(); startFromMenu(); setTimeout(() => toast(T.ghostOf + ': ' + j.run.name + ' ' + AX.formatTime(j.run.time) + (j.run.weather === 'wet' ? ' · ' + T.wetMark : '')), 1500); }, () => toast(T.subErr));
@@ -1345,7 +1345,7 @@
     const spec = AX.BIKES[id]; if (!spec || r.b.spec === spec || r.wantBike === id) return; r.wantBike = id;
     AX.Assets.ensureBike(id).then(() => {
       if (!G.remote || G.remote[r.id] !== r || !G.world || r.wantBike !== id) return;
-      const old = r.b, b = new AX.Bike(spec, G.track, { assist: AX.ASSISTS.ai, isPlayer: false, weather: G.player.weather }); b.rider = old.rider; b.mapCol = old.mapCol;
+      const old = r.b, b = new AX.Bike(spec, G.track, { assist: AX.ASSISTS.ai, isPlayer: false, weather: G.player ? G.player.weather : AX.weatherOf(S.sky) }); b.rider = old.rider; b.mapCol = old.mapCol;
       const nv = AX.Models.buildBike(spec, old.rider, { env: G.world.env, batch: false }); G.world.scene.add(nv.root); if (G.world.styled) AX.PassStyle.tameBike(nv.root);
       nv.root.visible = r.vis.root.visible; nv.rider.group.visible = r.vis.rider.group.visible; AX.Models.disposeBike(r.vis);
       r.vis = nv; r.b = b; r.fadeShown = null; r.wantBike = null;
@@ -1356,7 +1356,7 @@
     G.remote = G.remote || {}; let r = G.remote[id]; if (r) return r;
     const peer = LB().peers[id] || {}, spec = AX.BIKES[peer.bike] || AX.BIKES[S.bike], k = 1 + (hashId(id) % (AX.RIDERS.length - 1));
     const rider = Object.assign({}, AX.RIDERS[k], { name: peer.name || (G.net && G.net.names[id]) || '?' });
-    const b = new AX.Bike(spec, G.track, { assist: AX.ASSISTS.ai, isPlayer: false, weather: G.player.weather }); b.rider = rider;
+    const b = new AX.Bike(spec, G.track, { assist: AX.ASSISTS.ai, isPlayer: false, weather: G.player ? G.player.weather : AX.weatherOf(S.sky) }); b.rider = rider;
     const vis = AX.Models.buildBike(spec, rider, { env: G.world.env, batch: false }); G.world.scene.add(vis.root); if (G.world.styled) AX.PassStyle.tameBike(vis.root); vis.root.visible = false; vis.rider.group.visible = false;
     const tag = document.createElement('div'); tag.className = 'net-tag'; tag.textContent = rider.name; $('hud').appendChild(tag);
     b.mapCol = MAP_COL[Object.keys(G.remote).length % MAP_COL.length];      // one colour each, in the order they turn up (it stays all race)
@@ -1706,8 +1706,8 @@
     if (scr === 'race') return [{ type: 'cards', key: 'race', items: RACESET() }];
     if (scr === 'friends') return [{ type: 'buttons', items: [{ label: T.joinL, run: () => askCode((c) => needName(() => joinLobby(c))) }] }];
     const B = boardOf(S.track, 'all').j || {}, top = B.rows && B.rows[0], ahead = B.me && B.me.place > 1 && B.rows ? B.rows.find((r) => r.place === B.me.place - 1) : null, it = [];
-    if (top && !(B.me && B.me.place === 1)) it.push({ label: T.raceRec + ' · ' + escH(top.name), run: () => raceGhost(top) });
-    if (ahead && ahead !== top) it.push({ label: T.raceNext.replace('%n', ahead.place) + ' · ' + escH(ahead.name), run: () => raceGhost(ahead) });
+    if (top && !(B.me && B.me.place === 1)) it.push({ label: T.raceRec + ' · ' + escH(top.name) + wetMark(top), run: () => raceGhost(top) });
+    if (ahead && ahead !== top) it.push({ label: T.raceNext.replace('%n', ahead.place) + ' · ' + escH(ahead.name) + wetMark(ahead), run: () => raceGhost(ahead) });
     return it.length ? [{ type: 'buttons', items: it }] : [];
   }
   function renderPage() {
@@ -1869,8 +1869,8 @@
     const startIt = { id: 'start', label: T.start, cls: 'act-start', run: mainStart };
     if (scr === 'tt') {
       const B = boardOf(S.track, 'all').j || {}, top = B.rows && B.rows[0], ahead = B.me && B.me.place > 1 && B.rows ? B.rows.find((r) => r.place === B.me.place - 1) : null, it = [];
-      if (top && !(B.me && B.me.place === 1)) it.push({ id: 'rec', label: T.raceRec + ' · ' + escH(top.name), run: () => raceGhost(top) });
-      if (ahead && ahead !== top) it.push({ id: 'next', label: T.raceNext.replace('%n', ahead.place) + ' · ' + escH(ahead.name), run: () => raceGhost(ahead) });
+      if (top && !(B.me && B.me.place === 1)) it.push({ id: 'rec', label: T.raceRec + ' · ' + escH(top.name) + wetMark(top), run: () => raceGhost(top) });
+      if (ahead && ahead !== top) it.push({ id: 'next', label: T.raceNext.replace('%n', ahead.place) + ' · ' + escH(ahead.name) + wetMark(ahead), run: () => raceGhost(ahead) });
       return it.concat([startIt]);
     }
     if (scr === 'race') return [].concat(!thumbTrack(S.track).open ? [{ k: 'laps', label: T.laps, opts: [[1, '1'], [2, '2'], [3, '3'], [5, '5'], [10, '10']] }] : [],
