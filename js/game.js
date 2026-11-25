@@ -17,7 +17,7 @@
       keys: '<kbd>A</kbd><kbd>D</kbd> Lenken · <kbd>W</kbd> Gas · <kbd>S</kbd> Vorderradbremse · <kbd>Leertaste</kbd> Hinterradbremse<br><kbd>←</kbd><kbd>→</kbd> Körper zur Kurveninnenseite (mehr Grip, mehr Schräglage) · <kbd>↑</kbd> Gewicht nach vorn (besser beschleunigen, weniger Wheelie, Windschatten) · <kbd>↓</kbd> Gewicht nach hinten / aufrichten (besser bremsen, kein Stoppie, Wheelie mit Gas)<br>Leicht bremsen in Schräglage (Trail-Braking) lenkt schärfer ein · Hinterradbremse oder Gewicht nach vorn beim Bremsen stellt das Heck quer<br><kbd>Shift</kbd> halten: sanft Gas geben und bremsen · ohne Körper-Taste hängt sich der Fahrer selbst in die Kurve<br><kbd>C</kbd> Kamera · <kbd>R</kbd> Zurücksetzen · <kbd>Esc</kbd> Pause · <kbd>M</kbd> Ton<br>Gamepad: linker Stick lenken · rechter Stick Körper · RT Gas · LT Vorderradbremse · LB Hinterradbremse',
       cam_chase: 'VERFOLGER', cam_pov: 'FAHRERSICHT', cam_chest: 'BRUSTKAMERA', cam_tv: 'TOP-DOWN', cam_follow: 'MITDREHEND', toSummit: 'BIS ZUM GIPFEL', alt: 'HÖHE', hillclimb: 'Bergrennen', summit: 'GIPFEL',
       hint: [['W', 'GAS'], ['S', 'BREMSE'], ['Leertaste', 'HINTERRAD'], ['A D', 'LENKEN'], ['← → ↑ ↓', 'KÖRPER'], ['C', 'KAMERA']],
-      settings: 'EINSTELLUNGEN', setNext: 'Gilt ab dem nächsten Start (Neustart oder nächstes Rennen). Die Auflösung ändert sich sofort.', setNextS: 'Gilt ab dem nächsten Start (Neustart oder nächstes Rennen).', skyL: 'HIMMEL', sky0: 'VIOLETT', sky1: 'BLAU', skyNote0: 'Tiefe Abenddämmerung: violetter Himmel, goldenes Licht, warmer Dunst.', skyNote1: 'Später Nachmittag: klares Blau, helles Licht, zarter Dunst.', controls: 'STEUERUNG', back: 'ZURÜCK', mainHead: 'HAUPTMENÜ', subTT: 'Allein gegen die Uhr', subRace: 'Gegen die KI zum Gipfel',
+      settings: 'EINSTELLUNGEN', setNext: 'Gilt ab dem nächsten Start (Neustart oder nächstes Rennen). Die Auflösung ändert sich sofort.', setNextS: 'Gilt ab dem nächsten Start (Neustart oder nächstes Rennen).', skyL: 'HIMMEL', sky0: 'VIOLETT', sky1: 'BLAU', sky2: 'NACH DEM REGEN', skyNote0: 'Tiefe Abenddämmerung: violetter Himmel, goldenes Licht, warmer Dunst.', skyNote1: 'Später Nachmittag: klares Blau, helles Licht, zarter Dunst.', skyNote2: 'Kurz nach dem Regen: nasse, spiegelnde Straße, deutlich weniger Grip.', wetMark: 'NASS', controls: 'STEUERUNG', back: 'ZURÜCK', mainHead: 'HAUPTMENÜ', subTT: 'Allein gegen die Uhr', subRace: 'Gegen die KI zum Gipfel',
       noteTT: 'Du gegen die Uhr, vom Dorf bis auf den Pass. Deine Bestfahrt fährt als Ghost mit, Zwischenzeiten zeigen dir, wo du Zeit gewinnst oder verlierst.',
       noteRace: 'Massenstart auf der Passstraße gegen KI-Fahrer. Wer zuerst oben ist, gewinnt.', noteSettings: 'Grafik, Lenkhilfe, Lautstärke und Sprache.', noteControls: 'Alle Tasten und ein paar Fahrtipps.',
       nav: [['↑ ↓', 'WÄHLEN'], ['← →', 'ÄNDERN'], ['Enter', 'OK'], ['Esc', 'ZURÜCK']], noteStart: 'Los geht’s.',
@@ -39,7 +39,7 @@
       keys: '<kbd>A</kbd><kbd>D</kbd> steer · <kbd>W</kbd> throttle · <kbd>S</kbd> front brake · <kbd>Space</kbd> rear brake<br><kbd>←</kbd><kbd>→</kbd> hang off to the inside (more grip, more lean) · <kbd>↑</kbd> weight forward (better drive, fewer wheelies, tucks in) · <kbd>↓</kbd> weight back / sit up (better braking, no stoppie, wheelie with throttle)<br>Light braking while leaned (trail braking) turns in sharper · rear brake or weight forward under braking backs the rear in<br>Hold <kbd>Shift</kbd> for gentle throttle and brakes · with no body key held the rider hangs off into the corner by himself<br><kbd>C</kbd> camera · <kbd>R</kbd> reset · <kbd>Esc</kbd> pause · <kbd>M</kbd> mute<br>Gamepad: left stick steer · right stick body · RT throttle · LT front brake · LB rear brake',
       cam_chase: 'CHASE', cam_pov: 'HELMET CAM', cam_chest: 'CHEST CAM', cam_tv: 'TOP-DOWN', cam_follow: 'ROTATING', toSummit: 'TO SUMMIT', alt: 'ALTITUDE', hillclimb: 'Hill climb', summit: 'SUMMIT',
       hint: [['W', 'THROTTLE'], ['S', 'BRAKE'], ['Space', 'REAR'], ['A D', 'STEER'], ['← → ↑ ↓', 'BODY'], ['C', 'CAMERA']],
-      settings: 'SETTINGS', setNext: 'Takes effect from the next start (restart or next race). The resolution changes at once.', setNextS: 'Takes effect from the next start (restart or next race).', skyL: 'SKY', sky0: 'VIOLET', sky1: 'BLUE', skyNote0: 'Deep dusk: violet sky, golden light, warm haze.', skyNote1: 'Late afternoon: clear blue, bright light, a thin haze.', controls: 'CONTROLS', back: 'BACK', mainHead: 'MAIN MENU', subTT: 'Alone against the clock', subRace: 'Race the AI to the summit',
+      settings: 'SETTINGS', setNext: 'Takes effect from the next start (restart or next race). The resolution changes at once.', setNextS: 'Takes effect from the next start (restart or next race).', skyL: 'SKY', sky0: 'VIOLET', sky1: 'BLUE', sky2: 'AFTER THE RAIN', skyNote0: 'Deep dusk: violet sky, golden light, warm haze.', skyNote1: 'Late afternoon: clear blue, bright light, a thin haze.', skyNote2: 'Just after the rain: a wet, mirroring road and clearly less grip.', wetMark: 'WET', controls: 'CONTROLS', back: 'BACK', mainHead: 'MAIN MENU', subTT: 'Alone against the clock', subRace: 'Race the AI to the summit',
       noteTT: 'You against the clock, from the village to the top of the pass. Your best run rides along as a ghost, split times show where you gain or lose.',
       noteRace: 'Mass start on the pass road against AI riders. First to the top wins.', noteSettings: 'Graphics, steer assist, volume and language.', noteControls: 'Every key and a few riding tips.',
       nav: [['↑ ↓', 'SELECT'], ['← →', 'CHANGE'], ['Enter', 'OK'], ['Esc', 'BACK']], noteStart: 'Let’s go.',
@@ -131,8 +131,8 @@
   for (const k of ['tc', 'abs', 'wc', 'eb']) if (S[k] == null) S[k] = (AX.ELEC_PRESET[S.assist] || AX.ELEC_PRESET.pro)[k];      // electronics: the level's values until set
   const elecOf = () => ({ tc: S.tc, abs: S.abs, wc: S.wc, eb: S.eb });
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
-  const recKey = (track, bike) => 'apex2_best_' + track + '_' + bike + (track === 'pass' ? '_v2' : '');   // v2: the pass was re-routed, old records and ghosts no longer fit
-  const loadRec = (track, bike) => { try { return JSON.parse(localStorage.getItem(recKey(track, bike))); } catch (e) { return null; } };
+  const recKey = (track, bike, weather) => 'apex2_best_' + track + '_' + bike + (track === 'pass' ? '_v2' : '') + (weather === 'wet' ? '_wet' : '');   // v2: the pass was re-routed, old records and ghosts no longer fit
+  const loadRec = (track, bike) => { try { return JSON.parse(localStorage.getItem(recKey(track, bike, AX.weatherOf(S.sky)))); } catch (e) { return null; } };
   const DIFF = [{ base: 0.855, spread: 0.035 }, { base: 0.9, spread: 0.035 }, { base: 0.94, spread: 0.032 }, { base: 0.975, spread: 0.028 }];
 
   /* ------------------------------------------------------------------ renderer */
@@ -253,7 +253,7 @@
     const slotP = G.net ? G.net.slot || 0 : race ? Math.min(n - 1, Math.floor(n * 0.6)) : 0;
     const riders = AX.RIDERS.slice(1); for (let i = riders.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const q = riders[i]; riders[i] = riders[j]; riders[j] = q; }
     const me = Object.assign({}, AX.RIDERS[0], { name: T.you });
-    const p = addBike(spec, me, { assist: AX.makeAssist(S.assist, elecOf()), isPlayer: true }); G.player = p; p.placeOnGrid(slotP); if (G.spectate) p.ghostT = 1e9; G.watch = null;
+    const p = addBike(spec, me, { assist: AX.makeAssist(S.assist, elecOf()), isPlayer: true, weather: AX.weatherOf(S.sky) }); G.player = p; p.placeOnGrid(slotP); if (G.spectate) p.ghostT = 1e9; G.watch = null;
     p.flying = !race && !G.track.open && !G.net; G.ai.push(null);
     G.netRec = G.net ? AX.NetRec.create(G.net.race) : null; G.netRecT = 0;      // (an online race: everyone in it is recorded, for the replay - js/netrec.js)
     let slot = 0;
@@ -262,7 +262,7 @@
     for (let k = 0; k < n - 1; k++) {
       if (slot === slotP) slot++;
       const pace = d.base + d.spread * (1 - 2 * (slot / Math.max(1, n - 1))) + rng.range(-0.006, 0.006), style = styles.length ? styles[k % styles.length] : null;
-      const b = addBike(spec, riders[k % riders.length], { assist: style ? AX.AI_STYLE_ASSIST : AX.ASSISTS.ai }); b.placeOnGrid(slot); G.ai.push(new AX.AIRider(b, t, pace, 100 + k * 31 + (Date.now() & 255), style)); slot++;
+      const b = addBike(spec, riders[k % riders.length], { assist: style ? AX.AI_STYLE_ASSIST : AX.ASSISTS.ai, weather: AX.weatherOf(S.sky) }); b.placeOnGrid(slot); G.ai.push(new AX.AIRider(b, t, pace, 100 + k * 31 + (Date.now() & 255), style)); slot++;
     }
     for (let i = 1; i < G.bikes.length; i++) G.bikes[i].mapCol = MAP_COL[(i - 1) % MAP_COL.length];      // one colour each (minimap, standings); you are amber
     G.player.mapCol = '#e9a23b';
@@ -338,7 +338,7 @@
         const old = G.best && G.best.t;
         if (!old || lapTime < old) {
           G.best = { t: lapTime, v: 6, g: G.rec.map((v) => Math.round(v * 100) / 100), sp: G.splits.slice() };
-          try { localStorage.setItem(recKey(S.track, S.bike), JSON.stringify(G.best)); } catch (e) { /* quota */ }
+          try { localStorage.setItem(recKey(S.track, S.bike, AX.weatherOf(S.sky)), JSON.stringify(G.best)); } catch (e) { /* quota */ }
           if (!race) { toast(T.newBest + ' ' + AX.formatTime(lapTime), 'purple'); sound.chime(); G.ghost = G.best; if (!G.ghostVis) { G.ghostVis = AX.Models.ghostify(AX.Models.buildBike(b.spec, b.rider, { env: null, batch: false }), 0x7fd0ff); G.world.scene.add(G.ghostVis.root); } }
         }
       }
@@ -365,7 +365,7 @@
     if (G.track.open && (!old || tf < old)) {      // (on a circuit the best is a lap; a lobby race's total is not one)
       G.best = { t: tf, v: 6, g: G.rec.map((v) => Math.round(v * 100) / 100), sp: (G.splits || []).slice() };
       if (G.lastTape && G.lastTape.snap) { try { G.best.tape = AX.packTape(G.lastTape); } catch (e) { /* too odd to keep */ } }
-      try { localStorage.setItem(recKey(S.track, S.bike), JSON.stringify(G.best)); } catch (e) { try { const b2 = Object.assign({}, G.best); delete b2.tape; localStorage.setItem(recKey(S.track, S.bike), JSON.stringify(b2)); } catch (e2) { /* quota */ } }
+      try { localStorage.setItem(recKey(S.track, S.bike, AX.weatherOf(S.sky)), JSON.stringify(G.best)); } catch (e) { try { const b2 = Object.assign({}, G.best); delete b2.tape; localStorage.setItem(recKey(S.track, S.bike, AX.weatherOf(S.sky)), JSON.stringify(b2)); } catch (e2) { /* quota */ } }
       setTimeout(() => toast(T.newBest + ' ' + AX.formatTime(tf), 'purple'), 900);
     }
     finishRace();
@@ -974,12 +974,13 @@
   function loadBoard() { boardOf(S.track, S.bbike || 'all', true); renderMenu(); }
   const bikeShort = (id) => escH((AX.BIKES[id] || { name: id }).name.split(' ')[0]);
   // rows as table lines; 'pick' (a list of places) leaves gaps as a line of dots
+  const wetMark = (r) => (r.weather === 'wet' ? ' <span class="wet">' + T.wetMark + '</span>' : '');      // (dry is the default and stays unmarked)
   function boardRows(rows, pick) {
     let h = '', prev = 0;
     for (const r of rows) {
       if (pick && !pick.includes(r.place)) continue;
       if (pick && r.place > prev + 1) h += '<tr class="gap"><td></td><td>⋯</td><td></td><td></td></tr>';
-      h += '<tr class="' + (r.me ? 'me' : '') + '"><td>' + r.place + '</td><td>' + escH(r.name) + '</td><td class="bk">' + bikeShort(r.bike) + '</td><td class="t">' + AX.formatTime(r.time) + '</td></tr>'; prev = r.place;
+      h += '<tr class="' + (r.me ? 'me' : '') + '"><td>' + r.place + '</td><td>' + escH(r.name) + '</td><td class="bk">' + bikeShort(r.bike) + wetMark(r) + '</td><td class="t">' + AX.formatTime(r.time) + '</td></tr>'; prev = r.place;
     }
     return '<table class="board">' + h + '</table>';
   }
@@ -1015,7 +1016,7 @@
     for (const r of B.rows) {
       if (!pick.includes(r.place)) continue;
       if (r.place > prev + 1) h += '<tr class="gap"><td colspan="6">⋯</td></tr>';
-      h += '<tr class="' + (r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : '') + '"><td class="c0">' + r.place + '</td><td class="c1">' + escH(r.name) + '</td><td class="c2">' + escH((AX.BIKES[r.bike] || { name: r.bike }).name) + '</td><td class="c3">' + (lv[r.level] || '') +
+      h += '<tr class="' + (r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : '') + '"><td class="c0">' + r.place + '</td><td class="c1">' + escH(r.name) + '</td><td class="c2">' + escH((AX.BIKES[r.bike] || { name: r.bike }).name) + wetMark(r) + '</td><td class="c3">' + (lv[r.level] || '') +
         '</td><td class="c4">' + AX.formatTime(r.time) + '</td><td class="c5">' + (r.place === 1 ? '' : '+' + (r.time - t1).toFixed(3)) + '</td></tr>';
       prev = r.place;
     }
@@ -1029,7 +1030,7 @@
     const rows = AX.BIKE_ORDER.map((id) => ({ id, r: loadRec(track, id) })).filter((x) => x.r && x.r.t).sort((x, y) => x.r.t - y.r.t);
     let h = '<div class="card"><div class="bb-head"><div><div class="k">' + T.localHead + '</div><h2>' + escH(AX.TRACKS[track].name) + '</h2></div></div>';
     if (rows.length) h += '<table class="bigboard"><thead><tr><th class="c0"></th><th class="c1">' + T.cols[2] + '</th><th class="c4">' + T.cols[4] + '</th><th class="c5">' + T.cols[5] + '</th></tr></thead><tbody>' +
-      rows.map((x, i) => '<tr><td class="c0">' + (i + 1) + '</td><td class="c1">' + escH(AX.BIKES[x.id].name) + '</td><td class="c4">' + AX.formatTime(x.r.t) + '</td><td class="c5">' + (i ? '+' + (x.r.t - rows[0].r.t).toFixed(3) : '') + '</td></tr>').join('') + '</tbody></table>';
+      rows.map((x, i) => '<tr><td class="c0">' + (i + 1) + '</td><td class="c1">' + escH(AX.BIKES[x.id].name) + wetMark({ weather: AX.weatherOf(S.sky) }) + '</td><td class="c4">' + AX.formatTime(x.r.t) + '</td><td class="c5">' + (i ? '+' + (x.r.t - rows[0].r.t).toFixed(3) : '') + '</td></tr>').join('') + '</tbody></table>';
     else h += '<p class="bb-msg">' + T.noTime + '</p>';
     return h + '<p class="bb-msg hint">' + T.localNote + '</p></div>';
   }
@@ -1042,7 +1043,7 @@
     return '<div class="rec"><span class="k">' + T.topL + ' · ' + escH(t.name) + (m ? ' · ' + T.youMark + ' ' + m.place + '/' + m.of : '') + '</span><span class="t">' + AX.formatTime(t.time) + '</span></div>';
   }
   function raceGhost(row) {
-    AX.Online.ghost(row.runId).then((j) => { G.boardGhost = j; S.mode = 'tt'; save(); startFromMenu(); setTimeout(() => toast(T.ghostOf + ': ' + j.run.name + ' ' + AX.formatTime(j.run.time)), 1500); }, () => toast(T.subErr));
+    AX.Online.ghost(row.runId).then((j) => { G.boardGhost = j; S.mode = 'tt'; save(); startFromMenu(); setTimeout(() => toast(T.ghostOf + ': ' + j.run.name + ' ' + AX.formatTime(j.run.time) + (j.run.weather === 'wet' ? ' · ' + T.wetMark : '')), 1500); }, () => toast(T.subErr));
   }
   // the name box: a plain text field over everything; while it is open the game's keys stay out of it
   function welcomeName() {
@@ -1229,7 +1230,7 @@
   // a guest rides the host's track under the host's sky: both become his own settings as soon as the lobby says so, and the
   // world behind the lobby is built now, not in the 8 s before the start (a track takes 10 s and more). The quality stays his
   // own: it is his machine's. The host's own choices are hostTrack and the settings.
-  const SKIES = ['violet', 'blue'];
+  const SKIES = ['violet', 'blue', 'rain'];
   function lobbyWants() {
     const L = LB(); if (L.status !== 'in' || !L.meta || L.isHost()) return null;
     const h = L.peers[L.host()] || {}, id = L.track();
@@ -1319,7 +1320,7 @@
     const spec = AX.BIKES[id]; if (!spec || r.b.spec === spec || r.wantBike === id) return; r.wantBike = id;
     AX.Assets.ensureBike(id).then(() => {
       if (!G.remote || G.remote[r.id] !== r || !G.world || r.wantBike !== id) return;
-      const old = r.b, b = new AX.Bike(spec, G.track, { assist: AX.ASSISTS.ai, isPlayer: false }); b.rider = old.rider; b.mapCol = old.mapCol;
+      const old = r.b, b = new AX.Bike(spec, G.track, { assist: AX.ASSISTS.ai, isPlayer: false, weather: AX.weatherOf(S.sky) }); b.rider = old.rider; b.mapCol = old.mapCol;
       const nv = AX.Models.buildBike(spec, old.rider, { env: G.world.env, batch: false }); G.world.scene.add(nv.root); if (G.world.styled) AX.PassStyle.tameBike(nv.root);
       nv.root.visible = r.vis.root.visible; nv.rider.group.visible = r.vis.rider.group.visible; AX.Models.disposeBike(r.vis);
       r.vis = nv; r.b = b; r.fadeShown = null; r.wantBike = null;
@@ -1330,7 +1331,7 @@
     G.remote = G.remote || {}; let r = G.remote[id]; if (r) return r;
     const peer = LB().peers[id] || {}, spec = AX.BIKES[peer.bike] || AX.BIKES[S.bike], k = 1 + (hashId(id) % (AX.RIDERS.length - 1));
     const rider = Object.assign({}, AX.RIDERS[k], { name: peer.name || (G.net && G.net.names[id]) || '?' });
-    const b = new AX.Bike(spec, G.track, { assist: AX.ASSISTS.ai, isPlayer: false }); b.rider = rider;
+    const b = new AX.Bike(spec, G.track, { assist: AX.ASSISTS.ai, isPlayer: false, weather: AX.weatherOf(S.sky) }); b.rider = rider;
     const vis = AX.Models.buildBike(spec, rider, { env: G.world.env, batch: false }); G.world.scene.add(vis.root); if (G.world.styled) AX.PassStyle.tameBike(vis.root); vis.root.visible = false; vis.rider.group.visible = false;
     const tag = document.createElement('div'); tag.className = 'net-tag'; tag.textContent = rider.name; $('hud').appendChild(tag);
     b.mapCol = MAP_COL[Object.keys(G.remote).length % MAP_COL.length];      // one colour each, in the order they turn up (it stays all race)
@@ -1487,7 +1488,7 @@
       if (G.player) return;
     }
     buildWorld(tr); clearBikes(); G.skid.clear(); G.smoke.clear(); G.sparks.clear();
-    const p = addBike(AX.BIKES[S.bike], AX.RIDERS[0], { isPlayer: true }); p.placeOnGrid(0); G.player = p; G.ai.push(null); G.order = [0]; G.camInit = false;
+    const p = addBike(AX.BIKES[S.bike], AX.RIDERS[0], { isPlayer: true, weather: AX.weatherOf(S.sky) }); p.placeOnGrid(0); G.player = p; G.ai.push(null); G.order = [0]; G.camInit = false;
     AX.Models.syncBike(G.vis[0], p, 0.016, 0); G.world.setStartLights(0);
   }
 
@@ -1872,7 +1873,7 @@
   function settingsRows(inGame) {
     const rows = [
       { k: 'quality', label: T.quality, opts: [['trash', T.qT], ['ultra', T.qU], ['low', T.q0], ['medium', T.q1], ['high', T.q2]], note: gfxNote(() => T.qNote[S.quality]), before: markGfx },
-      { k: 'sky', label: T.skyL, opts: [['violet', T.sky0], ['blue', T.sky1]], note: gfxNote(() => (S.sky === 'blue' ? T.skyNote1 : T.skyNote0)), before: markGfx },
+      { k: 'sky', label: T.skyL, opts: [['violet', T.sky0], ['blue', T.sky1], ['rain', T.sky2]], note: gfxNote(() => (S.sky === 'rain' ? T.skyNote2 : S.sky === 'blue' ? T.skyNote1 : T.skyNote0)), before: markGfx },
       { k: 'kbAssist', label: T.kbAssist, opts: [['on', T.on], ['off', T.off]], note: () => (S.kbAssist === 'on' ? T.noteKbA : T.noteKbOff) },
       { k: 'rec', label: S.lang === 'de' ? 'AUFZEICHNUNG' : 'RECORD RUNS', opts: [['off', T.off], ['on', T.on]], note: () => (S.lang === 'de' ? 'Speichert jeden Lauf als Datei (Eingaben und Fahrwerte). Die Dateien gehören in den Ordner aufnahmen/.' : 'Saves every run as a file (inputs and ride data). Put the files into the aufnahmen/ folder.') },
       { k: 'vol', label: T.volume, opts: Array.from({ length: 11 }, (_, i) => [i / 10, i * 10 + ' %']), note: T.volNote, after: () => { sound.init(); sound.setVolume(S.vol); } },
