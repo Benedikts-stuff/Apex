@@ -30,6 +30,29 @@ assert.strictEqual(F.pick('voralpen', 12, rng), 'leaf');
 // an unknown region falls back to the Voralpen mix rather than to bare ground
 assert.ok(F.pick('nowhere', 1, rng));
 
+// the Allgaeu: more spruce, lone sycamores on the meadows (4) and young trees on scrub (5)
+assert.deepStrictEqual(F.REGIONS.allgaeu, {
+  1: [['spruce', 0.60], ['beech', 0.20], ['sycamore', 0.15], ['fir', 0.05]],
+  2: [['spruce', 0.85], ['fir', 0.15]],
+  3: [['beech', 0.6], ['sycamore', 0.4]],
+  4: [['sycamore', 1]],
+  5: [['sycamore', 0.5], ['spruce', 0.5]]
+});
+for (const [cls, mix] of Object.entries(F.REGIONS.allgaeu)) {
+  const n = 10000, got = {};
+  for (let k = 0; k < n; k++) { const kind = F.pick('allgaeu', +cls, rng); got[kind] = (got[kind] || 0) + 1; }
+  for (const [kind, share] of mix) assert.ok(Math.abs((got[kind] || 0) / n - share) <= 0.02, 'allgaeu class ' + cls + ' ' + kind);
+}
+// the Voralpen has no meadow or scrub mix, and picking there must not consume a random number (the Kesselberg's draw order)
+{ let calls = 0; const count = () => { calls++; return 0.5; };
+  for (const cls of [4, 5]) assert.strictEqual(F.pick('voralpen', cls, count), null);
+  assert.strictEqual(calls, 0, 'pick drew a random number for a class without a mix'); }
+assert.strictEqual(F.density('voralpen', 4), undefined);
+assert.strictEqual(F.density('voralpen', 5), undefined);
+assert.strictEqual(F.density('nowhere', 4), undefined);
+assert.ok(F.density('allgaeu', 4) > 0 && F.density('allgaeu', 5) > 0);
+assert.strictEqual(F.density('allgaeu', 12), undefined);
+
 // geometry (needs THREE): every new kind, near and far
 let THREE = null; try { THREE = require(path.join(R, 'three.min.js')); } catch (e) { /* not loadable in node: skip */ }
 if (THREE && THREE.BufferGeometry) {

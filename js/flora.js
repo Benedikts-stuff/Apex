@@ -23,8 +23,20 @@
       2: [['spruce', 0.7], ['fir', 0.3]],
       3: [['beech', 0.7], ['sycamore', 0.3]],
       7: [['reed', 1]]
+    },
+    // Oberjoch: more spruce; half of the road is meadow, with lone sycamores on it (4) and young trees on scrub (5)
+    allgaeu: {
+      1: [['spruce', 0.60], ['beech', 0.20], ['sycamore', 0.15], ['fir', 0.05]],
+      2: [['spruce', 0.85], ['fir', 0.15]],
+      3: [['beech', 0.6], ['sycamore', 0.4]],
+      4: [['sycamore', 1]],
+      5: [['sycamore', 0.5], ['spruce', 0.5]]
     }
   };
+  // the chance that a cell of the scatter grid keeps its tree, for the classes outside the forest where a region has a mix of its
+  // own; undefined: the scatter loop's own rule (passstyle.js). Lone trees on a pasture: one per few hundred m2
+  const DENSITY = { allgaeu: { 4: 0.012, 5: 0.05 } };
+  const density = (region, cls) => (DENSITY[region] || {})[cls];
   // the same in every region: the odd garden tree between the houses (passstyle.js places them sparsely)
   const ANY = { 12: [['leaf', 1]] };
   function pick(region, cls, rng) {
@@ -150,5 +162,5 @@
 
   // a kind's leaf colours (the falling leaves of passstyle.js take them)
   const colours = (kind) => palette()[kind];
-  AX.Flora = { KINDS, REGIONS, pick, geometry, colours };
+  AX.Flora = { KINDS, REGIONS, DENSITY, density, pick, geometry, colours };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

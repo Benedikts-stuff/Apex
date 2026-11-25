@@ -2118,9 +2118,12 @@ ${DIRT_COL}` : `
       for (let x = gx0 + 6; x < gx1 - 6; x += 5.2) for (let z = gz0 + 6; z < gz1 - 6; z += 5.2) {
         const px = x + (fr() - 0.5) * 4.4, pz = z + (fr() - 0.5) * 4.4, c = RW.cover(px, pz);
         const kind = F.pick(region, c, fr); if (!kind) continue;
-        if (fr() > (FORESTC(c) ? DENS : kind === 'reed' ? 0.6 : 0.07)) continue;
-        const g = spot(px, pz, kind === 'reed' ? 0.3 : 2.6); if (!g) continue;
-        put(kind, px, g.y, pz, kind === 'reed' ? 0.8 + fr() * 0.4 : size(), g.e);
+        // (a region's own density for a class, F.density: only where its mix gave a kind, so no region without one draws more)
+        const dn = FORESTC(c) ? undefined : F.density(region, c);
+        if (fr() > (FORESTC(c) ? DENS : dn !== undefined ? dn : kind === 'reed' ? 0.6 : 0.07)) continue;
+        // lone meadow and scrub trees keep clear of the verge (4 m); scrub is young: smaller
+        const g = spot(px, pz, kind === 'reed' ? 0.3 : dn !== undefined ? 4 : 2.6); if (!g) continue;
+        put(kind, px, g.y, pz, kind === 'reed' ? 0.8 + fr() * 0.4 : dn !== undefined && c === 5 ? 0.6 + fr() * 0.5 : size(), g.e);
       }
       // reed along the lake shores: within 6 m outside every water outline that runs through the corridor
       const inPoly = (P, x, z) => { let o = false; for (let a = 0, b = P.length - 1; a < P.length; b = a++) { const za = P[a][1], zb = P[b][1]; if ((za > z) !== (zb > z) && x < P[a][0] + (P[b][0] - P[a][0]) * (z - za) / (zb - za)) o = !o; } return o; };
@@ -2142,6 +2145,7 @@ ${DIRT_COL}` : `
         }
       }
     }
+    if (REAL) this.flora = { region: FLORA.region, n: FLORA.n };      // (read-only: the per-kind counts of the real-road flora)
     // Ultra low: three kinds of pine instead of five and two leaf trees instead of four (each joins its neighbour of the same
     // width or colour), so every cell draws them in fewer calls
     if (UL) for (const [L, a, b] of [[pines, 0, 1], [pines, 2, 3], [leafs, 0, 2], [leafs, 1, 3]]) { for (const it of L[b]) L[a].push(it); L[b].length = 0; }
