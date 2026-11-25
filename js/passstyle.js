@@ -28,20 +28,30 @@
     const r = inv3([0.59719, 0.35458, 0.04823, 0.07600, 0.90834, 0.01566, 0.02840, 0.13383, 0.83777], q).map((v) => Math.max(0, v) * 0.6 / EXPOSURE);
     return new THREE.Color(r[0], r[1], r[2]);
   };
-  /* Two skies over the same pass (setting "sky"). Each brings its own light, haze and ridge colours, so everything stays in
-     one mood. flag: the fog's near distance tells the shared haze code which sky is up (see below). */
+  /* Three skies over the same pass (setting "sky"). Each brings its own light, haze and ridge colours, so everything stays in
+     one mood. flag: the fog's near distance tells the shared haze code which sky is up (see below). wet: the ground and road
+     are wet (only after the rain; the materials then darken, see WET). sat: the picture's saturation in the final pass.
+     cloud: the cloud banks - w, h: their size; edge: where their shade turns to sunlit (higher: only the sun's side lit);
+     haze: how deep they stand in the haze, [high in the sky, added toward the horizon] */
   const SKIES = {
     violet: {   // deep violet dusk, golden light from low in the west: the look the pass was drawn in
-      flag: 44.5, sun: C('#ffd2a2'), sunI: 3.2, hemiSky: C('#c9caf2'), hemiGround: C('#a88a62'), hemiI: 1.0,
+      flag: 44.5, wet: 0, sat: 1.0, cloud: { w: 1, h: 1, edge: [-0.15, 0.55], haze: [0.3, 0.35] }, sun: C('#ffd2a2'), sunI: 3.2, hemiSky: C('#c9caf2'), hemiGround: C('#a88a62'), hemiI: 1.0,
       top: toScene('#4a5cae'), topSun: toScene('#7b6cb8'), grad: 0.55, hazeWarm: toScene('#f0bf9c'), hazeCool: toScene('#b3a3c8'), fogFar: 460,
       sunDisc: new THREE.Color(9.0, 5.6, 2.9), cloudLit: toScene('#ffc7a0'), cloudShade: toScene('#8573ad'),
       ring: [toScene('#56607c'), toScene('#7c769e'), toScene('#a596bd')]
     },
     blue: {     // late afternoon: clear blue above, pale peach haze, lighter and airier
-      flag: 44.6, sun: C('#ffe1bc'), sunI: 3.2, hemiSky: C('#c2d2f6'), hemiGround: C('#a8946e'), hemiI: 1.05,
+      flag: 44.6, wet: 0, sat: 1.0, cloud: { w: 1, h: 1, edge: [-0.15, 0.55], haze: [0.3, 0.35] }, sun: C('#ffe1bc'), sunI: 3.2, hemiSky: C('#c2d2f6'), hemiGround: C('#a8946e'), hemiI: 1.05,
       top: toScene('#4f8fe0'), topSun: toScene('#86aee6'), grad: 0.4, hazeWarm: toScene('#ecd6bf'), hazeCool: toScene('#c2cde6'), fogFar: 620,
       sunDisc: new THREE.Color(10.0, 8.2, 5.6), cloudLit: toScene('#fff3e0'), cloudShade: toScene('#9fb0d6'),
       ring: [toScene('#5d7189'), toScene('#8597b4'), toScene('#aebcd6')]
+    },
+    rain: {     // just after a shower: the air washed clear (a long view, little haze), the sun low and bright under the heavy
+                // clouds moving off (their sunlit edges warm, their bellies dark slate), colours a little richer, the ground wet
+      flag: 44.7, wet: 1, sat: 1.06, cloud: { w: 1.5, h: 0.7, edge: [0.05, 0.75], haze: [0.1, 0.42] }, sun: C('#ffd8a6'), sunI: 3.6, hemiSky: C('#b9c9ea'), hemiGround: C('#8e7c5c'), hemiI: 1.0,
+      top: toScene('#3d79cc'), topSun: toScene('#a9c6e4'), grad: 0.45, hazeWarm: toScene('#f5dab2'), hazeCool: toScene('#b3c6da'), fogFar: 800,
+      sunDisc: new THREE.Color(12.0, 9.0, 5.4), cloudLit: toScene('#ffe1b4'), cloudShade: toScene('#465064'),
+      ring: [toScene('#4a6075'), toScene('#6b7f9b'), toScene('#97a8c3')]
     }
   };
   const skyOf = (id) => SKIES[id] || SKIES.violet;
@@ -83,6 +93,13 @@
       return c;
     }
     float forestM(vec2 w){ return nA(w * 0.016 + vec2(11.0, -4.0)) * 0.7 + nA(w * 0.05) * 0.3; }`;
+  /* wet (after the rain): grass, stone and earth a shade darker and a little richer, as when they have just been rained on.
+     [saturation round the colour's own brightness, brightness] on linear colours; earth darkens most, as wet soil does.
+     Only a wet world's materials carry it (in their shader text and cache key): the dry skies run exactly what they ran before */
+  const WET = { grass: [1.12, 0.72], stone: [1.2, 0.72], earth: [1.15, 0.84] };
+  const wetJS = (c, w) => { const l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722, f = (x) => Math.max(0, l + (x - l) * w[0]) * w[1]; return new THREE.Color(f(c.r), f(c.g), f(c.b)); };
+  const GLSL_WET = 'vec3 wetC(vec3 c, vec2 w){ float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return max(mix(vec3(l), c, w.x), 0.0) * w.y; }';
+  const wetV = (w) => 'vec2(' + w.map((x) => x.toFixed(3)).join(',') + ')';
 
   /* the fogged point's place in the world (vFogWP): a varying the haze below reads, declared once into three.js' fog chunks
      (it came with the classic pass's height fog until v=155; the haze is all that is left of it) */
@@ -93,17 +110,19 @@
     C.fog_pars_fragment = C.fog_pars_fragment + '\n#ifdef USE_FOG\n\tvarying vec3 vFogWP;\n#endif';
   }
   /* ------------------------------------------------------------------ haze: golden toward the sun, lavender away from it.
-     Switched on by the style's fog (near = 44.5); every other world keeps its own fog. */
+     Switched on by the style's fog (near = 44.5, 44.6 or 44.7: the sky's flag); every other world keeps its own fog. */
   {
-    const ch = THREE.ShaderChunk, orig = ch.fog_fragment, A = SKIES.violet, B = SKIES.blue;
+    const ch = THREE.ShaderChunk, orig = ch.fog_fragment, A = SKIES.violet, B = SKIES.blue, R = SKIES.rain;
     // one smooth curve by distance and height: mist lies in the valley and thins toward the ridges; never a hard switch.
-    // The far slopes keep a little of their own light and shade (cap below 1), so the mountains read as layers
+    // The far slopes keep a little of their own light and shade (cap below 1), so the mountains read as layers.
+    // The sky's colours: violet, then blue over it, then the rain's over that (each pick a mix by 0 or 1, so violet and blue
+    // come out exactly as they did when there were only the two)
     ch.fog_fragment = `#ifdef USE_FOG
-      if (fogNear > 44.4 && fogNear < 44.7) {
-        float hzV = step(44.55, fogNear);
+      if (fogNear > 44.4 && fogNear < 44.8) {
+        float hzV = step(44.55, fogNear), hzR = step(44.65, fogNear);
         vec3 hzD = normalize(vFogWP - cameraPosition);
         float hzS = clamp(dot(hzD, ${SUNV}) * 0.5 + 0.5, 0.0, 1.0);
-        vec3 hzC = mix(mix(${v3(A.hazeCool)}, ${v3(B.hazeCool)}, hzV), mix(${v3(A.hazeWarm)}, ${v3(B.hazeWarm)}, hzV), pow(hzS, 1.7));
+        vec3 hzC = mix(mix(mix(${v3(A.hazeCool)}, ${v3(B.hazeCool)}, hzV), ${v3(R.hazeCool)}, hzR), mix(mix(${v3(A.hazeWarm)}, ${v3(B.hazeWarm)}, hzV), ${v3(R.hazeWarm)}, hzR), pow(hzS, 1.7));
         float hzF = 1.0 - exp(-max(fogDepth - 44.5, 0.0) / fogFar);
         hzF *= 1.0 - 0.5 * smoothstep(70.0, 400.0, vFogWP.y);
         gl_FragColor.rgb = mix(gl_FragColor.rgb, hzC, clamp(hzF, 0.0, 0.86));
@@ -156,7 +175,7 @@
   // over everything that faces up; grass and ground keep their colour instead
   const MATTE = (fs) => fs.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular = vec3(0.0); reflectedLight.indirectSpecular = vec3(0.0);');
   /* ------------------------------------------------------------------ materials */
-  function terrainMat(box) {
+  function terrainMat(box, wet) {
     const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uT = AX.windT; sh.uniforms.uBox = { value: box };
@@ -174,7 +193,7 @@
             vCld = 0.2 * cl * smoothstep(30.0, 240.0, length(cb));
             vAltN = nA(vW.xz * 0.01) * 40.0;
           }`);
-      sh.fragmentShader = MATTE(sh.fragmentShader).replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vWN; varying float vRoad; varying float vGrav; varying float vCld; varying float vAltN; uniform float uT; uniform vec4 uBox;\n' + GLSL_GROUND)
+      sh.fragmentShader = MATTE(sh.fragmentShader).replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vWN; varying float vRoad; varying float vGrav; varying float vCld; varying float vAltN; uniform float uT; uniform vec4 uBox;\n' + GLSL_GROUND + (wet ? '\n' + GLSL_WET : ''))
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec3 g = groundCol(vW.xz);
           // the floor under the forest is darker; the high slopes turn to dry autumn grass
@@ -183,7 +202,7 @@
           float steep = smoothstep(0.5, 0.82, 1.0 - vWN.y);
           float rk = nA(vW.xz * 0.09);
           g = mix(g, mix(${v3(P.rock)}, ${v3(P.rockLight)}, 0.5 + 0.5 * rk), steep);
-          g = mix(g, ${v3(P.earth)}, smoothstep(0.5, 0.0, vRoad) * 0.45);
+          g = mix(g, ${v3(wet ? wetJS(P.earth, WET.earth) : P.earth)}, smoothstep(0.5, 0.0, vRoad) * 0.45);
           // gravel traps on the circuit: fine grey-beige stones, a soft raked edge into the grass. Only worked out where there can be
           // any: below vGrav -0.61 the edge noise cannot lift it above -0.35, so gm is exactly 0 there and the colour stays as it is
           // the fine stone grain fades out with distance before it can shimmer (taken outside the branch: derivatives need all pixels)
@@ -193,11 +212,12 @@
             float pb = mix(0.5, nA(vW.xz * 1.6), 1.0 - smoothstep(0.12, 0.31, fw2)) * 0.55 + mix(0.5, nA(vW.xz * 7.0), 1.0 - smoothstep(0.028, 0.07, fw2)) * 0.45;
             vec3 gc = mix(${v3(P.gravelDark)}, ${v3(P.gravel)}, smoothstep(0.2, 0.85, pb));
             g = mix(g, gc, gm);
-          }
+          }${wet ? `
+          g = wetC(g, ${wetV(WET.grass)});      // after the rain: all of it wet (the earth by the road darker still, above)` : ''}
           g *= 1.0 - vCld;      // the cloud shadows (vertex shader)
           diffuseColor.rgb = g;`);
     };
-    m.customProgramCacheKey = () => 'ps-terrain5';
+    m.customProgramCacheKey = () => 'ps-terrain5' + (wet ? '-wet' : '');
     return m;
   }
   function roadMat(hw, loop, kw, lapLen, dirt) {
@@ -312,19 +332,19 @@ ${DIRT_COL}` : `
     tex.anisotropy = renderer ? renderer.capabilities.getMaxAnisotropy() : 8; tex.needsUpdate = true; tex.metres = [LEN, H / PPM];
     return (STONE_TEX = tex);
   }
-  function stoneMat(renderer) {
+  function stoneMat(renderer, wet) {
     const tex = stoneTexture(renderer), m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.96, metalness: 0, side: THREE.DoubleSide });
     m.onBeforeCompile = (sh) => {
       // the wall's own coordinates (metres along, metres up) address the texture; the foot of the wall is a little darker
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aSt; varying float vFoot;')
         .replace('#include <uv_vertex>', `vUv = aSt / vec2(${tex.metres[0].toFixed(3)}, ${tex.metres[1].toFixed(3)}); vFoot = aSt.y;`);
-      sh.fragmentShader = MATTE(sh.fragmentShader).replace('#include <common>', '#include <common>\nvarying float vFoot;')
-        .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= 1.0 - 0.12 * (1.0 - smoothstep(0.0, 0.5, vFoot));');
+      sh.fragmentShader = MATTE(sh.fragmentShader).replace('#include <common>', '#include <common>\nvarying float vFoot;' + (wet ? '\n' + GLSL_WET : ''))
+        .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= 1.0 - 0.12 * (1.0 - smoothstep(0.0, 0.5, vFoot));' + (wet ? `\ndiffuseColor.rgb = wetC(diffuseColor.rgb, ${wetV(WET.stone)});` : ''));
     };
-    m.customProgramCacheKey = () => 'ps-stone4';
+    m.customProgramCacheKey = () => 'ps-stone4' + (wet ? '-wet' : '');
     return m;
   }
-  function grassMat(fade) {      // fade: where the meadow fades out, [from, to] in metres (130-220 m, less on Ultra low and Trash)
+  function grassMat(fade, wet) {      // fade: where the meadow fades out, [from, to] in metres (130-220 m, less on Ultra low and Trash)
     const fd = fade || [130, 220];
     const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide });
     m.onBeforeCompile = (sh) => {
@@ -345,12 +365,12 @@ ${DIRT_COL}` : `
           float w = sin(uT * 1.6 + ip.x * 0.19 + ip.z * 0.13) * 0.6 + sin(uT * 2.9 + ip.x * 0.6) * 0.25;
           transformed.x += w * aT * aT * 0.11; transformed.z += w * aT * aT * 0.06;`);
       sh.fragmentShader = MATTE(sh.fragmentShader).replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace(/normal = normal \* faceDirection;/g, ''))
-        .replace('#include <common>', '#include <common>\nvarying float vT; varying vec3 vGC;\n')
+        .replace('#include <common>', '#include <common>\nvarying float vT; varying vec3 vGC;\n' + (wet ? GLSL_WET + '\n' : ''))
         .replace('#include <color_fragment>', `#include <color_fragment>
-          vec3 g = vGC * diffuseColor.rgb;
+          vec3 g = ${wet ? `wetC(vGC, ${wetV(WET.grass)})` : 'vGC'} * diffuseColor.rgb;
           diffuseColor.rgb = g * mix(0.94, 1.24, vT * vT) + vec3(0.012, 0.01, 0.0) * vT;`);
     };
-    m.customProgramCacheKey = () => 'ps-grass5|' + fd.join(',');
+    m.customProgramCacheKey = () => 'ps-grass5|' + fd.join(',') + (wet ? '-wet' : '');
     return m;
   }
 
@@ -545,7 +565,7 @@ ${DIRT_COL}` : `
     };
 
     /* ---- sky, haze, light */
-    const K = skyOf(this.skyId); this.skyK = K;
+    const K = skyOf(this.skyId); this.skyK = K; this.wet = K.wet;      // wet: after the rain (the ground here; road, mirror and spray elsewhere)
     // the sky runs through the same filmic curve as everything else, and its horizon is the haze colour itself:
     // far slopes fade into exactly the tone that stands behind them
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(5000, 32, 16), new THREE.ShaderMaterial({
@@ -697,7 +717,7 @@ ${DIRT_COL}` : `
     this.surf = surf; this.heightAt = (x, z) => surf(x, z).y;
     // off the asphalt of a circuit the bikes are drawn standing on this ground, not on the road's plane carried out sideways (js/models.js)
     if (LOOP) t.groundY = this.heightAt;
-    const tm = terrainMat(new THREE.Vector4(gx0, gz0, gx1, gz1)); this.terrainMat = tm;
+    const tm = terrainMat(new THREE.Vector4(gx0, gz0, gx1, gz1), K.wet); this.terrainMat = tm;
     {   // one set of normals for the whole grid, then tiles of 64 x 64 cells (culled one by one, no seams in the shading)
       const pos = new Float32Array(NV * 3), idx = new Uint32Array((gnx - 1) * (gnz - 1) * 6); let k = 0;
       for (let j = 0; j < gnz; j++) for (let i = 0; i < gnx; i++) { const v = j * gnx + i; pos[v * 3] = gx0 + i * GSTEP; pos[v * 3 + 1] = GH[v]; pos[v * 3 + 2] = gz0 + j * GSTEP; }
@@ -793,7 +813,7 @@ ${DIRT_COL}` : `
       };
       const N_CLOUD = 13;
       for (let c = 0; c < N_CLOUD; c++) {
-        const az = (c / N_CLOUD) * 6.283 + (crng() - 0.5) * 0.4, R = 3100 + crng() * 1500, alt = y0 + 1050 + crng() * 750, W = 420 + crng() * 480, H = W * (0.2 + crng() * 0.09);
+        const az = (c / N_CLOUD) * 6.283 + (crng() - 0.5) * 0.4, R = 3100 + crng() * 1500, alt = y0 + 1050 + crng() * 750, W = (420 + crng() * 480) * K.cloud.w, H = W * (0.2 + crng() * 0.09) * K.cloud.h;
         const ox = Math.cos(az) * R, oz = Math.sin(az) * R, tx = -Math.sin(az), tz = Math.cos(az), n = 4 + Math.floor(crng() * 4);
         for (let k = 0; k < n; k++) {
           const u = n > 1 ? k / (n - 1) - 0.5 : 0, mid = 1 - Math.abs(u) * 1.5, r = W * (0.2 + 0.16 * crng()) * (0.6 + 0.6 * mid);
@@ -801,15 +821,16 @@ ${DIRT_COL}` : `
         }
       }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+      const KC = K.cloud, gf = (x) => (Number.isInteger(x) ? x.toFixed(1) : String(x));      // the sky's numbers, written into the shader as GLSL floats
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
         fog: false, uniforms: { uLit: { value: K.cloudLit }, uShade: { value: K.cloudShade }, uWarm: { value: K.hazeWarm }, uCool: { value: K.hazeCool } },
         vertexShader: 'varying vec3 vN; varying vec3 vW; void main(){ vN = normalize(mat3(modelMatrix) * normal); vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: `uniform vec3 uLit; uniform vec3 uShade; uniform vec3 uWarm; uniform vec3 uCool; varying vec3 vN; varying vec3 vW;
           void main(){ vec3 n = normalize(vN), d = normalize(vW - cameraPosition);
             float l = dot(n, ${SUNV}) * 0.75 + n.y * 0.45;
-            vec3 c = mix(uShade, uLit, smoothstep(-0.15, 0.55, l));
+            vec3 c = mix(uShade, uLit, smoothstep(${gf(KC.edge[0])}, ${gf(KC.edge[1])}, l));
             float sd = clamp(dot(d, ${SUNV}) * 0.5 + 0.5, 0.0, 1.0);
-            c = mix(c, mix(uCool, uWarm, pow(sd, 1.7)), 0.3 + 0.35 * (1.0 - smoothstep(0.1, 0.4, d.y)));      // lower in the sky: deeper in the haze
+            c = mix(c, mix(uCool, uWarm, pow(sd, 1.7)), ${gf(KC.haze[0])} + ${gf(KC.haze[1])} * (1.0 - smoothstep(0.1, 0.4, d.y)));      // lower in the sky: deeper in the haze
             gl_FragColor = vec4(c, 1.0);
             #include <tonemapping_fragment>
             #include <encodings_fragment>
@@ -906,7 +927,7 @@ ${DIRT_COL}` : `
     const covered = (x, z) => stripCov.has(ckey(x, z));
     {
       const face = { p: [], st: [], i: [] }, cap = { p: [], i: [] }, strip = { p: [], r: [], i: [] }, back = { p: [], i: [] };
-      const capM = new THREE.MeshStandardMaterial({ color: P.cap, roughness: 0.95, side: THREE.DoubleSide });
+      const capM = new THREE.MeshStandardMaterial({ color: K.wet ? wetJS(P.cap, WET.stone) : P.cap, roughness: 0.95, side: THREE.DoubleSide });
       const quadRow = (o, a, bq, flip) => { if (flip) o.push(a, a + 1, bq, a + 1, bq + 1, bq); else o.push(a, bq, a + 1, a + 1, bq, bq + 1); };
       const NC = 6;
       for (const sd of [0, 1]) {
@@ -994,7 +1015,7 @@ ${DIRT_COL}` : `
         flush();
       }
       const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(face.p, 3)); fg.setAttribute('aSt', new THREE.Float32BufferAttribute(face.st, 2)); fg.setIndex(face.i); fg.computeVertexNormals();
-      sc.add(Object.assign(new THREE.Mesh(fg, stoneMat(this.renderer)), { castShadow: true, receiveShadow: true }));
+      sc.add(Object.assign(new THREE.Mesh(fg, stoneMat(this.renderer, K.wet)), { castShadow: true, receiveShadow: true }));
       const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cap.p, 3)); cg.setIndex(cap.i); cg.computeVertexNormals();
       sc.add(Object.assign(new THREE.Mesh(cg, capM), { castShadow: true, receiveShadow: true }));
       {   // the wall face is a thin sheet with the hill behind it, and the hill throws no shadow. Two unseen sheets inside the hill
@@ -1095,7 +1116,7 @@ ${DIRT_COL}` : `
     if (t.stream) {
       const S = t.stream, i = S.idx, Tv = new THREE.Vector3(Math.cos(t.yaw[i]), 0, Math.sin(t.yaw[i])), Nn = new THREE.Vector3(t.nx[i], 0, t.nz[i]), UP = new THREE.Vector3(0, 1, 0);
       const O = new THREE.Vector3(t.px[i], t.py[i], t.pz[i]);
-      const sm = stoneMat(this.renderer), capM = new THREE.MeshStandardMaterial({ color: P.cap, roughness: 0.95 });
+      const sm = stoneMat(this.renderer, K.wet), capM = new THREE.MeshStandardMaterial({ color: K.wet ? wetJS(P.cap, WET.stone) : P.cap, roughness: 0.95 });
       const Rr = 3.3, base = -5.6, spring = -4.3;
       const withSt = (g, sx, sy) => { const p = g.attributes.position, st = new Float32Array(p.count * 2); for (let k = 0; k < p.count; k++) { st[k * 2] = p.getX(k) * sx; st[k * 2 + 1] = p.getY(k) * sy + 6; } g.setAttribute('aSt', new THREE.BufferAttribute(st, 2)); return g; };
       for (const sd of [0, 1]) {
@@ -1353,12 +1374,12 @@ ${DIRT_COL}` : `
         rocks[k % 4].push([x, g.y - s * 0.3, z, rng() * 6.283, s]);
       }
     }
-    const rm = new THREE.MeshStandardMaterial({ color: P.rock, roughness: 1 });
+    const rm = new THREE.MeshStandardMaterial({ color: K.wet ? wetJS(P.rock, WET.stone) : P.rock, roughness: 1 });
     let nR = 0; rockG.forEach((g, k) => { nR += instChunks(g, rm, rocks[k], 200, true, 3, true); });
 
     // grass in 24 m cells near the road, each cell thinned with distance at run time (see update). The cells are made exactly as
     // they always were; then 2 x 2 of them are drawn as one (see below): a quarter of the draw calls for the very same tufts
-    const tuft = tuftGeometry(), gm = grassMat(TR ? [55, 95] : UL ? [85, 140] : null), CELL = 24, GROUP = 2, chunks = [], grng = AX.RNG(555);
+    const tuft = tuftGeometry(), gm = grassMat(TR ? [55, 95] : UL ? [85, 140] : null, K.wet), CELL = 24, GROUP = 2, chunks = [], grng = AX.RNG(555);
     const flGeo = new THREE.PlaneGeometry(0.06, 0.06), flMat = new THREE.MeshStandardMaterial({ roughness: 1, side: THREE.DoubleSide, emissive: new THREE.Color(0x2a2016) });
     // a flower is a few centimetres across: far away it would be a single bright pixel that twinkles as you move. Like the grass it is
     // drawn wider with distance, and it shrinks to nothing between 70 and 105 m, so flowers neither sparkle nor pop in
@@ -1430,7 +1451,7 @@ ${DIRT_COL}` : `
 
   /* ------------------------------------------------------------------ renderer settings, per-frame work, the bike */
   let brightOrig = null;
-  function applyRenderer(renderer, post, on) {
+  function applyRenderer(renderer, post, on, sky) {      // sky: the world's sky preset (world.skyK), for its saturation
     const mb = post.mBright; if (brightOrig == null) brightOrig = mb.fragmentShader;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     if (on) {
@@ -1439,7 +1460,7 @@ ${DIRT_COL}` : `
       // a golden tree must not start to shine as it fills more of the screen
       mb.fragmentShader = brightOrig.replace('gl_FragColor=vec4(c*smoothstep(0.80,1.0,l),1.0);', 'float lm=dot(c,vec3(0.2126,0.7152,0.0722)); float em=c.r*(1.0-smoothstep(0.3,0.55,c.g)); gl_FragColor=vec4(c*smoothstep(0.93,1.0,max(lm,em)),1.0);');
       if (mb.fragmentShader === brightOrig) console.warn('passstyle: glow pass not adjusted');
-      post.mFinal.uniforms.uBloom.value = 0.55; post.mFinal.uniforms.uVig.value = 0.24; post.mFinal.uniforms.uSat.value = 1.0;
+      post.mFinal.uniforms.uBloom.value = 0.55; post.mFinal.uniforms.uVig.value = 0.24; post.mFinal.uniforms.uSat.value = sky ? sky.sat : 1.0;
     } else {
       renderer.toneMappingExposure = 1.0; mb.fragmentShader = brightOrig;
     }

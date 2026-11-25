@@ -228,7 +228,7 @@
     if (G.world && G.track.id === trackId && G.quality === S.quality && G.sky === S.sky) return;
     clearBikes(); if (G.world) G.world.dispose();
     G.track = new AX.Track(trackId); G.world = new AX.World(renderer, G.track, { quality: S.quality, sky: S.sky }); AX.Models.contactGround(G.world.scene); G.quality = S.quality; G.sky = S.sky;
-    if (AX.PassStyle) AX.PassStyle.applyRenderer(renderer, post, !!G.world.styled);
+    if (AX.PassStyle) AX.PassStyle.applyRenderer(renderer, post, !!G.world.styled, G.world.skyK);
     if (G.world.styled) console.log('style', JSON.stringify(G.world.styleInfo));
     G.skid = new AX.SkidMarks(G.world.scene, 9000); G.smoke = new AX.Particles(G.world.scene, 1600, false); G.sparks = new AX.Particles(G.world.scene, 500, true);
     if (G.speedLines) G.speedLines.dispose(); G.speedLines = new AX.SpeedLines(G.world.scene, 40);
