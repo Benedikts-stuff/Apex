@@ -231,6 +231,8 @@
      and over the meshes themselves:
        poke     a rock face's surface where it shows (userData.show: 6 points per triangle, the tuck over its top and its lowest
                 30 cm left out) more than 2 cm under the topmost drawn ground: the hillside pokes through the face
+       seam     (Task 11h) thin lines where a run meets the hillside, seen from the road: rock laid into the ground standing
+                out of it between its corners, and the wall top drawn through the hill by its polygon offset (below)
        trees    every tree trunk of the corridor stands on the drawn ground: the drawn ground round its foot (8 points on the trunk's
                 radius) is nowhere below the trunk's bottom (it does not float), and no trunk stands on a rock face or a wall
                 (inside a run, from its barrier line to 1 m past a face's top, over a retaining wall's top ground, on a parapet)
@@ -297,7 +299,7 @@
     }
     // the triangles: a, e1 = b - a, e2 = c - a and the kind (0 ground, front side only; 1 ground drawn both sides; 2 wall; 3 cap; 4 rock)
     const KIND = { rwTile: 0, rwVerge: 0, psRoad: 0, rwParking: 0, psWallTop: 1, psWall: 2, psWallCap: 3, psRockFace: 4 }, KN = ['ground', 'wallTop', 'wall', 'cap', 'rock'];
-    const TR = [], TK = [], MIX = [], cells = new Map(), v = new THREE.Vector3();
+    const TR = [], TK = [], MIX = [], OF = [], cells = new Map(), v = new THREE.Vector3();
     for (const [name, kind] of Object.entries(KIND)) for (const m of get(name)) {
       m.updateMatrixWorld(); const pos = m.geometry.attributes.position, ix = m.geometry.index, n = ix ? ix.count : pos.count, SH = kind === 4 && m.userData.show;
       const W = new Float64Array(pos.count * 3); for (let k = 0; k < pos.count; k++) { v.fromBufferAttribute(pos, k).applyMatrix4(m.matrixWorld); W[k * 3] = v.x; W[k * 3 + 1] = v.y; W[k * 3 + 2] = v.z; }
@@ -306,7 +308,7 @@
         const i0 = Math.floor(Math.min(W[a], W[b], W[c]) / CELL), i1 = Math.floor(Math.max(W[a], W[b], W[c]) / CELL), j0 = Math.floor(Math.min(W[a + 2], W[b + 2], W[c + 2]) / CELL), j1 = Math.floor(Math.max(W[a + 2], W[b + 2], W[c + 2]) / CELL);
         let any = false; for (let p = i0; p <= i1 && !any; p++) for (let r = j0; r <= j1; r++) if (keep.has(ck(p, r))) { any = true; break; }
         if (!any) continue;
-        const k = TK.length; TK.push(kind); MIX.push(SH && !(SH[a / 3] && SH[b / 3] && SH[c / 3]) ? 1 : 0); TR.push(W[a], W[a + 1], W[a + 2], W[b] - W[a], W[b + 1] - W[a + 1], W[b + 2] - W[a + 2], W[c] - W[a], W[c + 1] - W[a + 1], W[c + 2] - W[a + 2]);
+        const k = TK.length; TK.push(kind); OF.push(m.material.polygonOffset ? m.material.polygonOffsetFactor : 0); MIX.push(SH && !(SH[a / 3] && SH[b / 3] && SH[c / 3]) ? 1 : 0); TR.push(W[a], W[a + 1], W[a + 2], W[b] - W[a], W[b + 1] - W[a + 1], W[b + 2] - W[a + 2], W[c] - W[a], W[c + 1] - W[a + 1], W[c + 2] - W[a + 2]);
         for (let p = i0; p <= i1; p++) for (let r = j0; r <= j1; r++) { const key = ck(p, r); if (keep.has(key)) (cells.get(key) || cells.set(key, []).get(key)).push(k); }
       }
     }
@@ -337,11 +339,11 @@
       // (nearest first; where two triangles meet the ray at the same point - an edge - the one facing it first)
       return hits.sort((p, q) => (Math.abs(p[0] - q[0]) < 1e-3 ? q[2] - p[2] : p[0] - q[0]));
     };
-    // the topmost drawn ground over a point (ground and wall tops), for "under"
-    const gIdx = (() => {
+    // the topmost drawn ground over a point: gIdx with the wall tops (for "under"), gIdx0 the ground alone (for "seam")
+    const mkIdx = (maxKind) => {
       const P = [], C = new Map();
       for (let k = 0; k < TK.length; k++) {
-        if (TK[k] > 1) continue; const q = k * 9, ax = T9[q], az = T9[q + 2], bx = ax + T9[q + 3], bz = az + T9[q + 5], cx = ax + T9[q + 6], cz = az + T9[q + 8];
+        if (TK[k] > maxKind) continue; const q = k * 9, ax = T9[q], az = T9[q + 2], bx = ax + T9[q + 3], bz = az + T9[q + 5], cx = ax + T9[q + 6], cz = az + T9[q + 8];
         const den = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (Math.abs(den) < 1e-9) continue;
         const id = P.length / 11; P.push(ax, T9[q + 1], az, bx, T9[q + 1] + T9[q + 4], bz, cx, T9[q + 1] + T9[q + 7], cz, den, 0);
         for (let p = Math.floor(Math.min(ax, bx, cx) / CELL); p <= Math.floor(Math.max(ax, bx, cx) / CELL); p++) for (let r = Math.floor(Math.min(az, bz, cz) / CELL); r <= Math.floor(Math.max(az, bz, cz) / CELL); r++) (C.get(ck(p, r)) || C.set(ck(p, r), []).get(ck(p, r))).push(id);
@@ -356,7 +358,7 @@
         }
         return best;
       };
-    })();
+    }, gIdx = mkIdx(1), gIdx0 = mkIdx(0);
     const P3 = (i, s, L, y) => [t.px[i] + t.nx[i] * sgn(s) * L, y, t.pz[i] + t.nz[i] * sgn(s) * L];
     // the targets of a run at sample i: points inside its solid
     const targets = (r, i) => {
@@ -454,6 +456,66 @@
       });
       out.trees = { pass: n > 0 && !bad.length && !on.length, bad: bad.length, n, onRun: on.length, first: bad.slice(0, 10), firstOn: on.slice(0, 5) };
       if (opts.all) out.trees.all = bad;
+    }
+    // (seam, Task 11h) thin lines where rock laid into the ground or a wall's end meets the hillside, seen from the road. Two kinds:
+    //  rock  a rock face triangle laid into the ground on purpose (none of its corners above the foot shows: a row sunk at the end
+    //        of a run or under a grassy slope) standing more than 2 cm out of the drawn ground between its corners - its straight
+    //        edges over a hillside that bends between them (the foot climbing the slope past a run's end: a dark sliver down it)
+    //  wallTop  the ground over a retaining wall round its ends (the strip over its last metres, the end bank past them) hidden
+    //        behind the hillside, but by less than the reach of its own polygon offset: the depth test draws it through the hill
+    //        anyway, a dashed dark hairline along the bank's top beside the pier. The reach along the ray is the offset factor
+    //        times the depth the surface spans over one pixel there (60 degrees over 720 px), less the ground's own:
+    //        |F| * distance * pixel * tan(the angle between the ray and the normal)
+    // Each point counts once a camera of the road (as above, at the nearest sample) sees it: nothing else first on its ray.
+    {
+      const bad = { rock: [], wallTop: [] }, PIX = (60 * Math.PI / 180) / 720; let nR = 0, nB = 0;
+      const seenFrom = (P, i, test) => {
+        for (const dc of CAMS) {
+          const c = i + dc; if (c < 0 || c > N - 1) continue;
+          for (const lat of [-(hw - 0.4), hw - 0.4]) for (const h of [1.2, 2.5]) {
+            const cx = t.px[c] + t.nx[c] * lat, cz = t.pz[c] + t.nz[c] * lat, o = [cx, t.roadY(cx, cz, c) + h, cz];
+            const dx = P[0] - o[0], dy = P[1] - o[1], dz = P[2] - o[2], len = Math.hypot(dx, dy, dz); if (len > 60) continue;
+            const d = [dx / len, dy / len, dz / len], first = cast(o, d, len + 0.5).find(([, k, f]) => f || TK[k] > 0);
+            if (test(first, len, d)) return [dc, R2(lat), h];
+          }
+        }
+        return null;
+      };
+      // (the angle term of a triangle's polygon offset along a ray: tan of the angle between the ray and its normal)
+      const tanAt = (k, d) => { const q = k * 9, nx = T9[q + 4] * T9[q + 8] - T9[q + 5] * T9[q + 7], ny = T9[q + 5] * T9[q + 6] - T9[q + 3] * T9[q + 8], nz = T9[q + 3] * T9[q + 7] - T9[q + 4] * T9[q + 6], c = Math.max(0.02, Math.abs(nx * d[0] + ny * d[1] + nz * d[2]) / Math.hypot(nx, ny, nz)); return Math.sqrt(1 - c * c) / c; };
+      // (points no more than 0.3 m apart over each triangle)
+      const grid = (n) => { const G = []; for (let a = 0; a <= n; a++) for (let b = 0; b <= n - a; b++) G.push([a / n, b / n, (n - a - b) / n]); return G; }, GR = [];
+      for (const m of get('psRockFace')) {
+        const p = m.geometry.attributes.position, ix = m.geometry.index, F = m.userData.feet || [], M = F.length ? p.count / F.length : 0, SH = m.userData.show; if (!M || !SH) continue;
+        for (let q = 0; q < ix.count; q += 3) {
+          const V = [ix.getX(q), ix.getX(q + 1), ix.getX(q + 2)]; if (V.some((u) => u % M > 0 && SH[u])) continue;      // (something above its foot shows: it is the face)
+          const [i, s] = F[Math.floor(V[0] / M)]; let worst = 0, at = null, e = 0;
+          for (let n = 0; n < 3; n++) { const u = V[n], w = V[(n + 1) % 3]; e = Math.max(e, Math.hypot(p.getX(u) - p.getX(w), p.getY(u) - p.getY(w), p.getZ(u) - p.getZ(w))); }
+          const n = Math.min(40, Math.max(4, Math.ceil(e / 0.3)));
+          for (const [a, b, c] of GR[n] || (GR[n] = grid(n))) {
+            const x = p.getX(V[0]) * a + p.getX(V[1]) * b + p.getX(V[2]) * c, y = p.getY(V[0]) * a + p.getY(V[1]) * b + p.getY(V[2]) * c, z = p.getZ(V[0]) * a + p.getZ(V[1]) * b + p.getZ(V[2]) * c;
+            const g = gIdx(x, z); nR++; if (isFinite(g) && y - g > Math.max(0.02, worst)) { worst = y - g; at = [x, y, z]; }
+          }
+          if (!at) continue;
+          const cam = seenFrom(at, i, (first, len) => !first || first[0] > len - 0.03);
+          if (cam) bad.rock.push([i, s, V.map((u) => u % M).join('/'), R2(worst), ...cam]);
+        }
+      }
+      // the wall top round a retaining wall's ends (its strip over the wall's last metres, the end bank past them): wall-top
+      // triangles within 9 m of a run's first or last sample along the road, out to 8 m behind the barrier line
+      const ends = []; for (const r of runs) if (r.ty === 2 && r.hold) ends.push([r.s, r.i0, -1], [r.s, r.i1, 1]);
+      for (let k = 0; k < TK.length; k++) {
+        if (TK[k] !== 1) continue;
+        const q = k * 9, cx = T9[q] + (T9[q + 3] + T9[q + 6]) / 3, cz = T9[q + 2] + (T9[q + 5] + T9[q + 8]) / 3;
+        const e = ends.find(([s, i, dir]) => { const al = t.along(i, cx, cz) * dir, L = t.lateral(i, cx, cz) * sgn(s); return al > -9 && al < 9 && L > t.bar[s][i] - 0.2 && L < t.bar[s][i] + 8; }); if (!e) continue;
+        for (const [a, b] of [[1 / 3, 1 / 3], [0.6, 0.2], [0.2, 0.6], [0.2, 0.2]]) {
+          const P = [T9[q] + T9[q + 3] * a + T9[q + 6] * b, T9[q + 1] + T9[q + 4] * a + T9[q + 7] * b, T9[q + 2] + T9[q + 5] * a + T9[q + 8] * b]; nB++;
+          const cam = seenFrom(P, e[1], (first, len, d) => first && TK[first[1]] === 0 && len - first[0] > 0.002 && len - first[0] < Math.abs(OF[k]) * len * PIX * tanAt(k, d) - Math.abs(OF[first[1]]) * first[0] * PIX * tanAt(first[1], d));
+          if (cam) bad.wallTop.push([e[1], e[0], R2(t.along(e[1], P[0], P[2]) * e[2]), R2(t.lateral(e[1], P[0], P[2]) * sgn(e[0])), ...cam]);
+        }
+      }
+      out.seam = { pass: !bad.rock.length && !bad.wallTop.length, bad: bad.rock.length + bad.wallTop.length, rock: bad.rock.length, wallTop: bad.wallTop.length, n: nR + nB, first: [...bad.rock.slice(0, 6), ...bad.wallTop.slice(0, 6)] };
+      if (opts.all) out.seam.all = bad;
     }
     out.wallMs = Math.round(performance.now() - T0);
     return { pass: Object.values(out).every((c) => typeof c !== 'object' || c.pass), checks: out };

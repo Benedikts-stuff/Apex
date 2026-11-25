@@ -713,7 +713,7 @@ ${DIRT_COL}` : `
           const steep = (h) => { const hi = Math.min(y0 + H, Math.max(y0, h - 0.5) + 1), lo = Math.max(y0, hi - 1); return hi - lo < 0.2 ? 0 : (hi - lo) / Math.max(0.02, d(hi) - d(lo)); };
           const V = [], C = [];
           const Lf = Math.max(bar + 0.05, L0 - 0.12), yf = ground(...at(i, s, Lf), i) - 0.03;      // (the foot: on the drawn ground)
-          V.push([Lf, yf, Lf, yf, 1, yf]); tcol.copy(P.rock).multiplyScalar(0.85 * 0.72); C.push(tcol.r, tcol.g, tcol.b);
+          V.push([Lf, yf, Lf, yf - 0.22, 1, yf]); tcol.copy(P.rock).multiplyScalar(0.85 * 0.72); C.push(tcol.r, tcol.g, tcol.b);
           for (let j = 0; j < J; j++) {
             const hb = y0 + Math.min(H, LH * j), ht = y0 + Math.min(H, LH * (j + 1)), F = L0 + (d(hb) - L0) * 0.85 - (joint ? -0.3 : blk[j][0]);
             for (const [f, shade] of [[0, 0.72], [0.5, 1], [1, 1.08]]) {
@@ -746,6 +746,10 @@ ${DIRT_COL}` : `
             w = k === 0 ? 1 : k === M - 1 ? 0 : Math.min(wBelow, (w / n) * wEnd); if (k) wBelow = w;
             const on = w >= 0.5; row.push(on ? Le : Lb, on ? ye : yb); sh.push(on ? 1 : 0);
           }
+          // (Task 11h) the foot shows only under a face that shows: in a row laid into the ground it lies under it too. Left on the
+          // ground, its edges to the next row's foot ran straight over a hillside bending between them - past a run's end, where the
+          // ground climbs off the barrier line, a dark sliver of rock standing out of the slope)
+          if (!sh[1]) { sh[0] = 0; row[1] = raw[r][0][3]; }
           verts.push(row); show.push(sh);
           cutOut[s][R.i] = R.prof[R.top][0] + CUT_PAST; cutE[s][R.i] = smoothstep(-1, 3, Math.min(R.along, total - R.along));
           if (t.rockNet[s][R.i]) nets.push([r, R.along]);
@@ -760,10 +764,16 @@ ${DIRT_COL}` : `
         // is checked at its corners, edge middles and centre: the drawn ground under the point stays 3 cm below it, and CLEAR/2
         // further toward the hillside still under it. Where it does not, the triangle's vertices come out toward the road, 6 cm a
         // time (never in front of the barrier line; up, where they cannot), until it holds. Its lowest 30 cm, where it meets the
-        // ground, are left out. A triangle buried throughout stays 5 cm under the ground
+        // ground, are left out. A triangle buried throughout stays under the ground - (Task 11h) 15 cm at points no more than 0.5 m
+        // apart (a buried row can lie metres off the next: between them the hillside dips, and a straight edge stood out of it),
+        // the tuck over the top included
         const xyz = (r, k) => { const [x, z] = at(rows[r].i, s, verts[r][k * 2]); return [x, verts[r][k * 2 + 1], z]; };
-        const tris = []; for (let r = 0; r + 1 < rows.length; r++) for (let k = 0; k + 1 < M - 1; k++) tris.push([r, k, r + 1, k, r, k + 1], [r, k + 1, r + 1, k, r + 1, k + 1]);
+        const tris = []; for (let r = 0; r + 1 < rows.length; r++) for (let k = 0; k + 1 < M; k++) tris.push([r, k, r + 1, k, r, k + 1], [r, k + 1, r + 1, k, r + 1, k + 1]);
         const BC = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5], [1 / 3, 1 / 3, 1 / 3]];
+        const grid = (P3) => {
+          const e = Math.max(Math.hypot(P3[1][0] - P3[0][0], P3[1][1] - P3[0][1], P3[1][2] - P3[0][2]), Math.hypot(P3[2][0] - P3[0][0], P3[2][1] - P3[0][1], P3[2][2] - P3[0][2]), Math.hypot(P3[2][0] - P3[1][0], P3[2][1] - P3[1][1], P3[2][2] - P3[1][2]));
+          const n = clamp(Math.ceil(e / 0.5), 2, 32), G = []; for (let a = 0; a <= n; a++) for (let b = 0; b <= n - a; b++) G.push([a / n, b / n, (n - a - b) / n]); return G;
+        };
         let dirty = tris;
         for (let pass = 0; pass < 12 && dirty.length; pass++) {
           const moved = new Set();
@@ -773,13 +783,13 @@ ${DIRT_COL}` : `
             const i = rows[T[0]].i, ox = t.nx[i] * sgn(s), oz = t.nz[i] * sgn(s), foot = Math.min(verts[T[0]][1], verts[T[2]][1]);
             let over = 0;
             // (a triangle running into the ground: only its corners that show are held clear of it)
-            for (const [a, b, c] of nOn > 0 && nOn < 3 ? BC.slice(0, 3).filter((q, n) => on[n]) : BC) {
+            for (const [a, b, c] of nOn === 0 ? grid(P3) : nOn < 3 ? BC.slice(0, 3).filter((q, n) => on[n]) : BC) {
               const x = P3[0][0] * a + P3[1][0] * b + P3[2][0] * c, y = P3[0][1] * a + P3[1][1] * b + P3[2][1] * c, z = P3[0][2] * a + P3[1][2] * b + P3[2][2] * c;
-              if (nOn === 0) { over = Math.min(over, ground(x, z, i) - y - 0.05); continue; }
+              if (nOn === 0) { over = Math.min(over, ground(x, z, i) - y - 0.15); continue; }
               if (y - foot < 0.3) continue;
               over = Math.max(over, ground(x, z, i) - (y - 0.03), ground(x + ox * CLEAR / 2, z + oz * CLEAR / 2, i) - y);
             }
-            if (nOn === 0) { if (over < 0) for (const [r, k] of vs) if (k) { verts[r][k * 2 + 1] += over; moved.add(r * M + k); } continue; }
+            if (nOn === 0) { if (over < 0) for (const [r, k] of vs) { verts[r][k * 2 + 1] += over; moved.add(r * M + k); } continue; }
             if (over <= 0) continue;
             for (const [r, k] of vs) {
               if (!k || !show[r][k]) continue; const bar = rows[r].bar, L = verts[r][k * 2];
@@ -1665,7 +1675,11 @@ ${DIRT_COL}` : `
       }
       const sgm = new THREE.BufferGeometry(); sgm.setAttribute('position', new THREE.Float32BufferAttribute(strip.p, 3)); sgm.setAttribute('aRoad', new THREE.Float32BufferAttribute(strip.r, 1)); sgm.setIndex(strip.i); sgm.computeVertexNormals();
       if (REAL) { sgm.setAttribute('aFor', new THREE.Float32BufferAttribute(new Float32Array(strip.r.length), 1)); sgm.setAttribute('aRock', new THREE.Float32BufferAttribute(new Float32Array(strip.r.length), 1)); }      // (the real terrain shader reads them: no forest, no cut rock on a wall top)
-      const stm = tm.clone(); stm.onBeforeCompile = tm.onBeforeCompile; stm.customProgramCacheKey = tm.customProgramCacheKey; stm.polygonOffset = true; stm.polygonOffsetFactor = -1; stm.polygonOffsetUnits = -2; stm.side = THREE.DoubleSide;
+      // (Task 11h) on a real road with no slope term in the offset: the wall top and its end banks lie a few centimetres under the
+      // hillside where it covers them, and seen at a grazing angle the slope term reached past that - the wall top drew through
+      // the hill beside a wall's end pier, a dashed dark hairline along the bank's top. Where a real wall top runs out into the
+      // hillside behind it the two lie a centimetre or more apart, which the depth test tells apart on its own
+      const stm = tm.clone(); stm.onBeforeCompile = tm.onBeforeCompile; stm.customProgramCacheKey = tm.customProgramCacheKey; stm.polygonOffset = true; stm.polygonOffsetFactor = REAL ? 0 : -1; stm.polygonOffsetUnits = -2; stm.side = THREE.DoubleSide;
       sc.add(Object.assign(new THREE.Mesh(sgm, stm), { receiveShadow: true, castShadow: true, name: 'psWallTop' }));
     }
 

@@ -11,7 +11,7 @@
                their side - except on an open verge wider than 6 m past the asphalt (meadow, parking bay), where they stand off the
                asphalt (|lateral| >= hw + 0.5); those are counted and listed (wide)
      parking   every parking polygon of the world file has a ground patch (a ray down inside it hits rwParking)
-     rockFace  (Task 11e Part E) the rock face on type-3 runs: its foot on the drawn ground within 5 cm, nothing of it in front
+     rockFace  (Task 11e Part E) the rock face on type-3 runs: its foot on the drawn ground within 5 cm (Task 11h: where its row shows; else 10 cm under it), nothing of it in front
                of the barrier line, the hillside not poking through it where it shows (its lowest 30 cm left out); fallen stones behind the barrier line;
                (Task 11f) the netting on the face where it shows (every net vertex within 5 cm of a shown face vertex)
      rockCover (Task 11g) the type-3 rows that read as rock from the road (the face where it shows, or the cut's ground shaded as
@@ -77,8 +77,9 @@
       const RW = AX.RealWorld.of(t), F = named.psRockFace || [], surfY = (x, z) => RW.drawnAt(x, z), bad = { foot: [], front: [], poke: [], fall: [], net: [] }; let feet = 0, verts = 0, shown = 0;
       const ck = (x, y, z) => Math.floor(x / 0.5) + ',' + Math.floor(y / 0.5) + ',' + Math.floor(z / 0.5), onFace = new Map();
       for (const m of F) {
-        for (const [i, s, x, y, z] of m.userData.feet || []) { feet++; const g = surfY(x, z); if (Math.abs(y + 0.03 - g) > 0.05) bad.foot.push([i, s, +(y - g).toFixed(3)]); }
         const p = m.geometry.attributes.position, rows = (m.userData.feet || []).length, M = rows ? p.count / rows : 0, SH = m.userData.show || new Uint8Array(p.count).fill(1);
+        // (Task 11h: where the row is laid into the ground, so is its foot - at least 10 cm under it)
+        (m.userData.feet || []).forEach(([i, s, x, y, z], r) => { feet++; const g = surfY(x, z); if (SH[r * M] ? Math.abs(y + 0.03 - g) > 0.05 : y > g - 0.1) bad.foot.push([i, s, +(y - g).toFixed(3)]); });
         for (let r = 0; r < rows; r++) {
           const [i, s] = m.userData.feet[r];
           for (let k = 0; k < M; k++) {
