@@ -213,20 +213,35 @@
      RW.alt): above the tree line (blending in from tree[0] to tree[1]) grey rock comes through the high grass in patches (some
      alpine grass stays), and from snow[0] to snow[1] the first early-autumn snow lies on them, only where the ground is gentle
      enough to hold it (normal y from ny[0], none, to ny[1], full): steep faces stay rock. Both lines wobble by up to about
-     +-95 m (two slow noises on the place alone, so they never flicker). The 20 m ring's shader (real === 'ring', ALPINE_RING and
+     +-55 m (two slow noises on the place alone, so they never flicker). The 20 m ring's shader (real === 'ring', ALPINE_RING and
      ALPINE_SNOW) and the coarser rings' vertex colours (alpineJS) use the same numbers. The snow's own colour (P.snow) is a
      slightly cool white: the low golden sun warms it where it falls, the sky's lavender cools it in the shade */
-  const ALPINE = { tree: [1650, 1850], snow: [2000, 2200], ny: [0.55, 0.8], rock: [0.75, 0.2] };
-  const ALPINE_ALT = (w) => `nA(${w} * 0.0021 + vec2(1.7, -3.1)) * 70.0 + nA(${w} * 0.0093 + vec2(-4.2, 0.6)) * 25.0`;
+  const ALPINE = { tree: [1650, 1850], snow: [2000, 2200], ny: [0.55, 0.8], rock: [0.85, 0.15], keep: [0.6, 0.35], grey: 0.5 };
+  /* (Task 7b fix) snow and bare rock shine through the haze the way real snowfields do through alpine haze: on the real roads' far
+     ground the haze's share is cut by keep (ALPINE.keep: [snow, rock above the tree line], weighted by how much of each lies there).
+     The low golden sun turns the grey rock as tan as the dry grass, so the rock above the tree line also loses part of the sun's
+     warmth (ALPINE.grey: how much of its lit colour goes to its grey). Only the far materials of a real road take this (hazeKeep:
+     their own copy of the haze chunk, the shared one is untouched) */
+  const HAZE_MIX = 'gl_FragColor.rgb = mix(gl_FragColor.rgb, hzC, clamp(hzF, 0.0, 0.86));';
+  const hazeKeep = (k, gr) => {
+    const f = THREE.ShaderChunk.fog_fragment, grey = `gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722))), ${gr});      // (Task 7b: the rock greyer)\n`;
+    if (f.split(HAZE_MIX).length !== 2) { console.warn('passstyle: haze mix not found, the snow keeps the full haze'); return grey + f; }
+    return grey + f.replace(HAZE_MIX, `gl_FragColor.rgb = mix(gl_FragColor.rgb, hzC, clamp(hzF, 0.0, 0.86) * (1.0 - ${k}));      // (Task 7b: snow and rock hold out)`);
+  };
+  const ALPINE_ALT = (w) => `nA(${w} * 0.0021 + vec2(1.7, -3.1)) * 40.0 + nA(${w} * 0.0093 + vec2(-4.2, 0.6)) * 15.0`;
   const ALPINE_RING = `float altR = uAlt.x + vW.y * uAlt.y + ${ALPINE_ALT('vW.xz')};      // (the real altitude, its lines wobbling)
           float tln = smoothstep(${ALPINE.tree[0].toFixed(1)}, ${ALPINE.tree[1].toFixed(1)}, altR) * (${ALPINE.rock[0].toFixed(2)} + ${ALPINE.rock[1].toFixed(2)} * smoothstep(-0.3, 0.6, nA(vW.xz * 0.006 + vec2(2.3, 8.1)))) * (1.0 - 0.5 * fo);
           g = mix(g, mix(${v3(P.rock)}, ${v3(P.rockLight)}, 0.5 + 0.5 * rk), tln);      // above the tree line: grey rock in patches`;
-  const ALPINE_SNOW = `g = mix(g, ${v3(P.snow)}, smoothstep(${ALPINE.snow[0].toFixed(1)}, ${ALPINE.snow[1].toFixed(1)}, altR) * smoothstep(${ALPINE.ny[0].toFixed(2)}, ${ALPINE.ny[1].toFixed(2)}, vWN.y));      // the snow (after the wet: fresh, not darkened)`;
+  const ALPINE_SNOW = `float snw = smoothstep(${ALPINE.snow[0].toFixed(1)}, ${ALPINE.snow[1].toFixed(1)}, altR) * smoothstep(${ALPINE.ny[0].toFixed(2)}, ${ALPINE.ny[1].toFixed(2)}, vWN.y);
+          g = mix(g, ${v3(P.snow)}, snw);      // the snow (after the wet: fresh, not darkened)
+          float psKeep = ${ALPINE.keep[0].toFixed(2)} * snw + ${ALPINE.keep[1].toFixed(2)} * tln * (1.0 - snw);      // (how much of the haze they hold off: hazeKeep)
+          float psGrey = ${ALPINE.grey.toFixed(2)} * tln * (1.0 - snw);`;
   const alpineJS = (x, z, alt, ny, fo, rk, out) => {      // the same on a far ring's vertex colour (rk: 0..1, its rock tone)
-    const a = alt + nA(x * 0.0021 + 1.7, z * 0.0021 - 3.1) * 70 + nA(x * 0.0093 - 4.2, z * 0.0093 + 0.6) * 25;
+    const a = alt + nA(x * 0.0021 + 1.7, z * 0.0021 - 3.1) * 40 + nA(x * 0.0093 - 4.2, z * 0.0093 + 0.6) * 15;
     const tl = smoothstep(ALPINE.tree[0], ALPINE.tree[1], a) * (ALPINE.rock[0] + ALPINE.rock[1] * smoothstep(-0.3, 0.6, nA(x * 0.006 + 2.3, z * 0.006 + 8.1))) * (1 - 0.5 * fo);
     const sn = smoothstep(ALPINE.snow[0], ALPINE.snow[1], a) * smoothstep(ALPINE.ny[0], ALPINE.ny[1], ny), RK = r4(P.rock), RL = r4(P.rockLight), SN = r4(P.snow);
     for (let k = 0; k < 3; k++) { let c = out[k] + (RK[k] + (RL[k] - RK[k]) * rk - out[k]) * tl; out[k] = c + (SN[k] - c) * sn; }
+    out[3] = ALPINE.keep[0] * sn + ALPINE.keep[1] * tl * (1 - sn); out[4] = ALPINE.grey * tl * (1 - sn);      // (aKeep: the haze held off, the rock's grey; hazeKeep)
   };
   const FOREST_NOISE = `g = mix(g, ${v3(P.forestFloor)}, smoothstep(0.22, 0.5, forestM(vW.xz)) * smoothstep(8.0, 16.0, vRoad) * 0.55);
           g = mix(g, ${v3(P.gDry)} * 0.95, smoothstep(230.0, 360.0, vW.y + vAltN) * 0.55);`;
@@ -279,6 +294,7 @@
           g *= 1.0 - vCld;      // the cloud shadows (vertex shader)
           diffuseColor.rgb = g;`);
       if (real) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFor;' + (real === true ? ' varying float vRock;' : real === 'ring' ? ' uniform vec2 uAlt;' : ''));
+      if (real === 'ring') sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', hazeKeep('psKeep', 'psGrey'));
     };
     if (real === true) m.userData.rockBand = ROCK_BAND;      // (for the checks; clones keep it)
     m.customProgramCacheKey = () => (real === 'ring' ? 'ps-terrain5fa' : real ? 'ps-terrain5rk' : 'ps-terrain5') + (wet ? '-wet' : '');
@@ -1466,7 +1482,14 @@ ${DIRT_COL}` : `
         for (let k = 0; k < 3; k++) { let c = out[k] + (FF[k] - out[k]) * f; c += (DY[k] * 0.95 - c) * dr; c += (CN[k] + (CA[k] - CN[k]) * au - c) * fo * 0.85; out[k] = c + (RK[k] + (RL[k] - RK[k]) * rk - c) * st; }
         alpineJS(x, z, ALT[0] + y * ALT[1], ny, fo, rk, out);      // (Task 7b) rock above the tree line, snow on the high peaks
       };
-      sc.add(RW.farMesh(terrainMat(tm.userData.box, K.wet, 'ring', ALT), { mat: farMat, colour: farColour })); this.farClip = RW.farReach;
+      // (Task 7b) their snow and rock hold off part of the haze, the rock a little greyer: aKeep per vertex (farColour's fourth and
+      // fifth values), read in their own haze
+      farMat.onBeforeCompile = (sh) => {
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aKeep; varying vec2 vKeep;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vKeep = aKeep;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vKeep;').replace('#include <fog_fragment>', hazeKeep('vKeep.x', 'vKeep.y'));
+      };
+      farMat.customProgramCacheKey = () => 'ps-farkeep';
+      sc.add(RW.farMesh(terrainMat(tm.userData.box, K.wet, 'ring', ALT), { mat: farMat, colour: farColour, keep: true })); this.farClip = RW.farReach;
       const wm = new THREE.MeshStandardMaterial({ color: P.water, roughness: 0.22, metalness: 0, envMap: this.env, envMapIntensity: 0.9 });
       for (const m of RW.waterMeshes(wm)) sc.add(m);
     }

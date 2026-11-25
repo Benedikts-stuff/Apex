@@ -20,7 +20,8 @@
                              topmost ground exactly as drawn)
      RW.alt                  [a, b]: the real altitude (m above sea, the height scale taken out) of a world height y is a + b * y
      RW.farMesh(mat, coarse) the far terrain (a group of culled chunks, named rwFar): the 20 m ring in the terrain material, the
-                             coarser rings in `coarse` = { mat, colour(x, y, z, ny, out) } (a cheap material, per-vertex colour)
+                             coarser rings in `coarse` = { mat, colour(x, y, z, ny, out) } (a cheap material, per-vertex colour;
+                             with coarse.keep also out[3] and out[4] per vertex, the attribute aKeep)
      RW.waterMeshes(mat)     the lakes, one still surface for all of them (named rwWater)
      RW.parkingMeshes(t, surf, {asphalt, gravel})  the parking bays on the drawn ground, one mesh per surface (named rwParking),
                              their kerbs (rwKerb) and stall lines (rwLotLines); RW.parkingOutlines(t) their outlines as drawn (with
@@ -534,7 +535,7 @@
       if (!r) return null; const I = rings[r - 1], st = R.step;
       return { x0: R.x0 + Math.ceil((I.x0 - R.x0) / st) * st, x1: R.x0 + Math.floor((I.x1 - R.x0) / st) * st, z0: R.z0 + Math.ceil((I.z0 - R.z0) / st) * st, z1: R.z0 + Math.floor((I.z1 - R.z0) / st) * st };
     });
-    const col = [0, 0, 0];
+    const col = [0, 0, 0, 0, 0];
     rings.forEach((R, r) => {
       const st = R.step, nx = R.nx, nz = R.nz, y = r ? R.h : R.drawn, hole = holes[r], outer = holes[r + 1], cheap = r > 0 && coarse, CH = r ? 256 : 128;
       const keep = (i, j) => {      // cell (i, j): between this ring's hole and the next ring's, not under the tiles, not under a lake
@@ -549,15 +550,16 @@
         const cw = Math.min(CH, nx - 1 - ci), chh = Math.min(CH, nz - 1 - cj), vx = cw + 1, idx = [];
         for (let j = 0; j < chh; j++) for (let i = 0; i < cw; i++) { if (!keep(ci + i, cj + j)) continue; const p = j * vx + i; idx.push(p, p + vx, p + 1, p + vx, p + vx + 1, p + 1); }
         if (!idx.length) continue;
-        const nv = vx * (chh + 1), pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), cl = cheap ? new Float32Array(nv * 3) : null, fo = cheap ? null : new Float32Array(nv);
+        const nv = vx * (chh + 1), pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), cl = cheap ? new Float32Array(nv * 3) : null, fo = cheap ? null : new Float32Array(nv), kp = cheap && coarse.keep ? new Float32Array(nv * 2) : null;
         for (let j = 0; j <= chh; j++) for (let i = 0; i <= cw; i++) {
           const gi = ci + i, gj = cj + j, o = (j * vx + i) * 3, sx = H(gi + 1, gj) - H(gi - 1, gj), sz = H(gi, gj + 1) - H(gi, gj - 1), ax = -sx / (2 * st), az = -sz / (2 * st), l = Math.hypot(ax, 1, az);
           pos[o] = R.x0 + gi * st; pos[o + 1] = y[gj * nx + gi]; pos[o + 2] = R.z0 + gj * st; nor[o] = ax / l; nor[o + 1] = 1 / l; nor[o + 2] = az / l;
-          if (cl) { coarse.colour(pos[o], pos[o + 1], pos[o + 2], nor[o + 1], col); cl[o] = col[0]; cl[o + 1] = col[1]; cl[o + 2] = col[2]; }
+          if (cl) { col[3] = col[4] = 0; coarse.colour(pos[o], pos[o + 1], pos[o + 2], nor[o + 1], col); cl[o] = col[0]; cl[o + 1] = col[1]; cl[o + 2] = col[2]; if (kp) { kp[(j * vx + i) * 2] = col[3]; kp[(j * vx + i) * 2 + 1] = col[4]; } }
           else if (R.c) fo[j * vx + i] = FOREST(R.c[gj * nx + gi]) ? 1 : 0;
         }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
         if (cl) g.setAttribute('color', new THREE.BufferAttribute(cl, 3));
+        if (kp) g.setAttribute('aKeep', new THREE.BufferAttribute(kp, 2));
         else { g.setAttribute('aRoad', new THREE.BufferAttribute(new Float32Array(nv).fill(99), 1)); g.setAttribute('aGrav', new THREE.BufferAttribute(new Float32Array(nv).fill(-9), 1)); g.setAttribute('aFor', new THREE.BufferAttribute(fo, 1)); }
         g.setIndex(idx); g.computeBoundingSphere();
         const m = new THREE.Mesh(g, cheap ? coarse.mat : mat); m.name = 'rwFarChunk'; m.receiveShadow = false; grp.add(m);

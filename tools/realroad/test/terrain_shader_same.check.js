@@ -8,9 +8,14 @@
 // ALPINE_SNOW in js/passstyle.js, a uniform uAlt, cache key ps-terrain5fa): the old tracks never get it, so real=false must still be
 // identical. For 'ring' the check takes exactly those additions out again (and asserts each is there, once) and compares the rest
 // with the baseline: everything else of the ring shader must still be byte-identical.
+// (Task 7b fix) The ring also takes its own copy of the haze chunk (hazeKeep: snow and rock hold off part of the haze): the stub's
+// fragment shader now ends in #include <fog_fragment>, so real=false is checked to keep the shared haze untouched, and for 'ring'
+// the copy (the rock greyed by psGrey, the haze mix cut by psKeep, once) is turned back into the include before the comparison.
 const assert = require('assert'), cp = require('child_process'), fs = require('fs'), path = require('path');
 const root = path.resolve(__dirname, '../../..'), base = process.argv[2] || (() => { try { cp.execFileSync('git', ['cat-file', '-e', '330d54f^{commit}'], { cwd: root, stdio: 'ignore' }); return '330d54f'; } catch (e) { return cp.execFileSync('git', ['merge-base', 'main', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(); } })();
 const srcOf = (rev) => (rev === 'work' ? fs.readFileSync(path.join(root, 'js/passstyle.js'), 'utf8') : cp.execFileSync('git', ['show', rev + ':js/passstyle.js'], { cwd: root, encoding: 'utf8', maxBuffer: 1e8 }));
+// the shared haze chunk as the stub has it: only its mix line matters (js/passstyle.js hazeKeep looks for it)
+const FOG = '/*HAZE*/ gl_FragColor.rgb = mix(gl_FragColor.rgb, hzC, clamp(hzF, 0.0, 0.86)); /*END*/';
 function build(src, real) {
   const a = src.indexOf('  const ROCK_BAND'), c = src.indexOf('  function terrainMat'), d = src.indexOf('  function roadMat');
   let b = src.indexOf('  const CANOPY'); if (b < 0 || b > c) b = c;      // a baseline from before the canopy constants moved above terrainMat (main) has none
@@ -18,12 +23,12 @@ function build(src, real) {
   const rockDefs = a > 0 && a < b ? src.slice(a, b) : '';
   const code = rockDefs + src.slice(b, d) + '\nreturn terrainMat;';
   const P = new Proxy({}, { get: (_, k) => 'P_' + String(k) });
-  const stub = { MeshStandardMaterial: function () { this.userData = {}; } };
+  const stub = { MeshStandardMaterial: function () { this.userData = {}; }, ShaderChunk: { fog_fragment: FOG } };
   const f = new Function('THREE', 'C', 'v3', 'P', 'MATTE', 'GLSL_NOISE', 'GLSL_GROUND', 'AX', 'GLSL_WET', 'WET', 'wetJS', 'wetV', code);
   const tm = f({ ...stub }, (h) => 'C_' + h, (x) => 'V3(' + x + ')', P, (s) => s, '/*NOISE*/', '/*GROUND*/', { windT: 1 }, '/*WET*/', P, (c) => 'WETJS(' + c + ')', (w) => 'WETV(' + w + ')');
   // (since the merge with the weather: terrainMat(box, wet, real); before it terrainMat(box, real). Always dry here)
   const m = /function terrainMat\(box, wet, real(, alt)?\)/.test(src) ? tm(null, 0, real) : tm(null, real);
-  const sh = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <color_fragment>' };
+  const sh = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <color_fragment>\n#include <fog_fragment>' };
   m.onBeforeCompile(sh);
   return JSON.stringify([sh.vertexShader, sh.fragmentShader, m.customProgramCacheKey()]);
 }
@@ -37,14 +42,20 @@ function noAlpine(json) {
   f = once(f, /\n {10}float altR = uAlt\.x \+ vW\.y \* uAlt\.y \+ [^\n]*/g, 'the real altitude');
   f = once(f, /\n {10}float tln = smoothstep\([\d.]+, [\d.]+, altR\)[^\n]*/g, 'the tree line');
   f = once(f, /\n {10}g = mix\(g, mix\(V3\(P_rock\), V3\(P_rockLight\), 0\.5 \+ 0\.5 \* rk\), tln\);[^\n]*/g, 'the rock above the tree line');
-  f = once(f, /\n {10}g = mix\(g, V3\(P_snow\), smoothstep\([\d.]+, [\d.]+, altR\) \* smoothstep\([\d.]+, [\d.]+, vWN\.y\)\);[^\n]*/g, 'the snow');
-  assert(!/altR|tln|uAlt|P_snow/.test(f), 'Task 7b leftovers in the ring shader');
+  f = once(f, /\n {10}float snw = smoothstep\([\d.]+, [\d.]+, altR\) \* smoothstep\([\d.]+, [\d.]+, vWN\.y\);[^\n]*/g, 'the snow weight');
+  f = once(f, /\n {10}g = mix\(g, V3\(P_snow\), snw\);[^\n]*/g, 'the snow');
+  f = once(f, /\n {10}float psKeep = [\d.]+ \* snw \+ [\d.]+ \* tln \* \(1\.0 - snw\);[^\n]*/g, 'the haze keep');
+  f = once(f, /\n {10}float psGrey = [\d.]+ \* tln \* \(1\.0 - snw\);[^\n]*/g, 'the rock\'s grey');
+  const kept = 'gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722))), psGrey);      // (Task 7b: the rock greyer)\n' +
+    FOG.replace('clamp(hzF, 0.0, 0.86));', 'clamp(hzF, 0.0, 0.86) * (1.0 - psKeep));      // (Task 7b: snow and rock hold out)');
+  assert.strictEqual(f.split(kept).length, 2, 'the ring\'s own haze (the rock greyed by psGrey, the mix cut by psKeep) expected once'); f = f.replace(kept, '#include <fog_fragment>');
+  assert(!/altR|tln|uAlt|P_snow|snw|psKeep|psGrey|HAZE/.test(f), 'Task 7b leftovers in the ring shader');
   assert.strictEqual(key, 'ps-terrain5fa'); return JSON.stringify([vs, f, 'ps-terrain5f']);
 }
 const b0 = srcOf(base), w0 = srcOf('work');
 for (const real of [false, 'ring']) {
   const x = build(b0, real), y0 = build(w0, real), y = real === 'ring' ? noAlpine(y0) : y0;
-  if (real === false) assert(!/uAlt|altR|P_snow/.test(y0), 'the old tracks must not get the tree line or the snow');
+  if (real === false) assert(!/uAlt|altR|P_snow|psKeep|HAZE/.test(y0) && /#include <fog_fragment>/.test(y0), 'the old tracks must not get the tree line, the snow or a haze of their own');
   else assert(y !== y0, 'the ring shader has the tree line and the snow (Task 7b)');
   assert.strictEqual(y, x, 'shader text differs for real=' + real + (real === 'ring' ? ' (besides the tree line and the snow)' : ''));
   console.log('real=' + real + ': identical (' + x.length + ' chars)' + (real === 'ring' ? ' besides the Task 7b tree line and snow (' + (y0.length - y.length) + ' chars more)' : ''));
