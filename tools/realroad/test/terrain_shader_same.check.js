@@ -1,12 +1,16 @@
-// Task 11g fix: the terrain shader text the old tracks and the ring get must be byte-identical to 330d54f (before the rock colouring).
+// Task 11g fix: the terrain shader text the old tracks and the ring get must be byte-identical to the baseline (before the rock colouring).
 // Builds terrainMat's shader strings (THREE and the shared GLSL stubbed) for real = false and 'ring' from both versions and compares.
-// Usage: node tools/realroad/test/terrain_shader_same.check.js [baseline-rev]   (default 330d54f; the head is the working tree)
+// Usage: node tools/realroad/test/terrain_shader_same.check.js [baseline-rev]
+// The baseline is the argument; without one it is 330d54f (the last commit before the rock colouring) while that commit still exists,
+// else the merge-base with main (which, after a squash merge, is the merged state: the shaders then should be identical to it).
+// Note: main from before this branch has the old ring shader (no forest canopy), so against it the 'ring' case differs on purpose.
 const assert = require('assert'), cp = require('child_process'), fs = require('fs'), path = require('path');
-const root = path.resolve(__dirname, '../../..'), base = process.argv[2] || '330d54f';
+const root = path.resolve(__dirname, '../../..'), base = process.argv[2] || (() => { try { cp.execFileSync('git', ['cat-file', '-e', '330d54f^{commit}'], { cwd: root, stdio: 'ignore' }); return '330d54f'; } catch (e) { return cp.execFileSync('git', ['merge-base', 'main', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(); } })();
 const srcOf = (rev) => (rev === 'work' ? fs.readFileSync(path.join(root, 'js/passstyle.js'), 'utf8') : cp.execFileSync('git', ['show', rev + ':js/passstyle.js'], { cwd: root, encoding: 'utf8', maxBuffer: 1e8 }));
 function build(src, real) {
-  const a = src.indexOf('  const ROCK_BAND'), b = src.indexOf('  const CANOPY'), c = src.indexOf('  function terrainMat'), d = src.indexOf('  // dash: [line, period]');
-  assert(b > 0 && c > b && d > c, 'markers');
+  const a = src.indexOf('  const ROCK_BAND'), c = src.indexOf('  function terrainMat'), d = src.indexOf('  function roadMat');
+  let b = src.indexOf('  const CANOPY'); if (b < 0 || b > c) b = c;      // a baseline from before the canopy constants moved above terrainMat (main) has none
+  assert(b > 0 && c >= b && d > c, 'markers');
   const rockDefs = a > 0 && a < b ? src.slice(a, b) : '';
   const code = rockDefs + src.slice(b, d) + '\nreturn terrainMat;';
   const P = new Proxy({}, { get: (_, k) => 'P_' + String(k) });

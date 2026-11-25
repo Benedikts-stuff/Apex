@@ -1,7 +1,7 @@
 # Credits
 
 The real hill-climb roads (so far the Kesselberg) are baked from open data by `tools/realroad/bake.py`. The terms of the
-baked files are in [tracks/LICENSE-DATA.md](tracks/LICENSE-DATA.md). The track card shows a short credits line for them.
+baked files are in [tracks/LICENSE-DATA.md](tracks/LICENSE-DATA.md). The game shows a short credits line for them while a real track is selected (at the foot of the main menu) and on the loading screen while its world builds.
 
 ## Sources, licences, and what was taken from each
 
@@ -20,7 +20,7 @@ Google Street View is used as an eye reference only; nothing is derived from it.
 - `tracks/<id>.road.js`: derived from OSM and DGM1, and its edge runs from Mapillary facts (attribution CC BY-SA 4.0 for those).
 - `tools/realroad/tracks/<id>.survey.json`: facts read from Mapillary imagery (CC BY-SA 4.0).
 
-## Credits line on the track card
+## Credits line (main menu footer and loading screen)
 
-German: "Karte (c) OpenStreetMap-Mitwirkende · DGM (c) Bayerische Vermessungsverwaltung · Copernicus DEM · Straßenbilder (c) Mapillary (CC BY-SA 4.0)".
-English: "Map (c) OpenStreetMap contributors · DEM (c) Bayerische Vermessungsverwaltung · Copernicus DEM · Street imagery (c) Mapillary (CC BY-SA 4.0)".
+German: "Karte © OpenStreetMap-Mitwirkende (ODbL) · DGM © Bayerische Vermessungsverwaltung (CC BY 4.0) · Copernicus DEM · Straßenbilder © Mapillary (CC BY-SA 4.0)".
+English: "Map © OpenStreetMap contributors (ODbL) · DEM © Bayerische Vermessungsverwaltung (CC BY 4.0) · Copernicus DEM · Street imagery © Mapillary (CC BY-SA 4.0)".

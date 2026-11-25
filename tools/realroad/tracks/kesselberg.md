@@ -1,6 +1,6 @@
-# Kesselberg: start, finish and photo corner (provisional, for Benedikt to confirm)
+# Kesselberg: start, finish and photo corner
 
-Picked from OSM data alone, not yet confirmed on the ground. s = metres along the baked line from the start,
+Picked from OSM data; start, finish and photo corner were ridden and accepted by Benedikt. OSM snapshot: `timestamp_osm_base 2026-11-24T02:36:04Z`. s = metres along the baked line from the start,
 side = outside of the corner as seen riding uphill (-1 left, +1 right). s is accurate to about 20 m.
 
 - **Start** 47.63749 N, 11.35166 E: on the B11 just after the last houses of Altjoch / Kochel's southern edge (the last

@@ -24,3 +24,23 @@ never fetches map data itself. Design: `docs/superpowers/specs/2026-11-24-real-h
   git-ignored; images cached in `cache/<id>/mapillary/`), about one per 50 m and direction, laid out as labelled contact sheets.
   What stands beside the road is read from them by eye into `tracks/<id>.survey.json` (stretches with s, side, kind and the
   image ids); the road step takes those stretches over the terrain rule. Imagery (c) Mapillary contributors, CC BY-SA 4.0.
+
+## Running the checks
+
+    tools/realroad/.venv/bin/python -m unittest discover tools/realroad/test -v          # Python (bake rules)
+    for f in tools/realroad/test/*.test.js; do node $f; done                              # node tests (Track, edges, flora, server ...)
+    node tools/realroad/test/terrain_shader_same.check.js [baseline-rev]                  # the old tracks' terrain shader is unchanged
+    node tools/phys/run.js alt --check                                                    # the old tracks ride bit for bit as before
+
+`terrain_shader_same.check.js` compares against the given revision (default 330d54f while it exists, else the merge-base with main).
+The other `*.check.js` files (ground, world, dressing) are run by hand the same way: `node tools/realroad/test/<name>.check.js`.
+
+Browser checks: `python3 serve.py 8651`, set `vol: 0` in `localStorage.apex3_settings`, start a race on the Kesselberg, then paste
+`tools/realroad/test/ground.check.js`, `world.check.js` or `dressing.check.js` into the console (or add as a script tag) and run
+`APEXGROUND.run()`, `APEXWORLD.run()` or `APEXDRESS.run()`. Each reads the game state (`window.APEX`) only and reports pass/fail.
+
+## Baking
+
+`bake.py <id> --step all` runs line, world and road in order. `--step line|map|world|road` runs one. `mapillary.py` is optional:
+the survey (`tracks/<id>.survey.json`) is committed, so the road step needs no token. Only to re-survey, put a Mapillary token in
+`tools/realroad/.mapillary_token` (git-ignored, never committed).
