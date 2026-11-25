@@ -47,6 +47,13 @@ class Dgm1Bayern:
             if ds.nodata is not None:
                 a[a == ds.nodata] = np.nan
             b = ds.bounds
+            if a.shape != (TILE_M, TILE_M) and (round(b.left), round(b.top)) == (key[0] * TILE_M, (key[1] + 1) * TILE_M) \
+                    and a.shape[0] <= TILE_M and a.shape[1] <= TILE_M:
+                # border tile: the survey ends at the state border (the Oberjoch tile 608_5261 stops at the Austrian
+                # border); the missing part is NaN, so the world step fills it from GLO-30
+                full = np.full((TILE_M, TILE_M), np.nan, dtype="float32")
+                full[:a.shape[0], :a.shape[1]] = a
+                return full
             if (round(b.left), round(b.bottom)) != (key[0] * TILE_M, key[1] * TILE_M) or a.shape != (TILE_M, TILE_M):
                 raise ValueError("%s: unexpected extent/size %s %s" % (path, tuple(b), a.shape))
         return a

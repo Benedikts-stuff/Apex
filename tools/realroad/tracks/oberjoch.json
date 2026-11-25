@@ -1,0 +1,33 @@
+{
+  "id": "oberjoch",
+  "vscale": 1.3,
+  "name": "Oberjoch",
+  "ref": "B 308",
+  "start": [
+    10.38287,
+    47.50731
+  ],
+  "end": [
+    10.40223,
+    47.51483
+  ],
+  "width": 8.25,
+  "region": "allgaeu",
+  "corridor_m": 300,
+  "far_km": 40,
+  "seed": 308,
+  "dgm": "bayern",
+  "photo": {
+    "s": 4473,
+    "side": -1,
+    "name": {
+      "de": "KANZEL",
+      "en": "KANZEL"
+    }
+  },
+  "photo_candidates": [
+    {"id": "A", "s": 4473, "side": -1},
+    {"id": "B", "s": 3315, "side": -1},
+    {"id": "C", "s": 1779, "side": -1}
+  ]
+}

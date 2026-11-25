@@ -1,0 +1,79 @@
+# Oberjoch (B 308, Bad Hindelang to Oberjoch): start, finish and photo corner
+
+Picked from OSM data and the Jochpass Memorial route; the design is in `docs/superpowers/specs/2026-11-25-oberjoch-design.md`
+(section "Decisions"). s = metres along the baked line from its first point, side = outside of the corner as seen riding
+uphill (-1 left, +1 right). The game starts the race at sample 70 and finishes at n - 150, so the raced stretch is s 70 to
+5356 (5.29 km). s is accurate to about 20 m.
+
+- **Baked line start** 47.50731 N, 10.38287 E: about 10 m below the Bad Hindelang town sign (OSM node 374486105,
+  47.50722 N, 10.38285 E). The race start line lies 60 m further up the straight, so the first hairpin below the sign is on
+  no part of the baked line and the grid (slots up to about 56 m behind the line) stands on a straight.
+- **Race finish**: the Oberjoch town sign (OSM node 430237453, 47.51426 N, 10.40042 E, s about 5356). The Jochpass
+  Memorial 2023 finishes there ("Ortseingang Oberjoch, about 60 m before the petrol station"; Sunoil node 302742733 at
+  47.51492 N, 10.40278 E). The baked line ends 150 m past it, at 47.51483 N, 10.40223 E, s = 5506.
+  Line length: 5506 m (5490 m of OSM line, 5506 m resampled).
+- The Austrian border lies 2.86 km east of the line's easternmost point.
+
+Photo corner candidates (all right-handers, outside on the left):
+
+| id | s (m) | side | lat, lon | what |
+| -- | ----- | ---- | -------- | ---- |
+| A | 4473 | -1 (left) | 47.51067, 10.39085 | the Kanzel hairpin, a 190 degree right-hander at the "Aussichtspunkt Kanzel am Oberjoch - Paß 1100m" (OSM node 266571558, 47.51069 N 10.39036 E); tripod on the outside behind the rail at the viewpoint. **Config pick**, name KANZEL. |
+| B | 3315 | -1 (left) | 47.51231, 10.38655 | the hairpin at the Hirschalpe, 208 degrees |
+| C | 1779 | -1 (left) | 47.51057, 10.38341 | the long hairpin low on the climb, 201 degrees |
+
+Hairpins found on the line (turn over 150 degrees within 120 m; s is the middle of the 120 m window, turn in degrees):
+s = 702 L 238, 1010 R 205, 1740 R 201, 2214 L 221, 2728 R 226, 3116 L 217, 3288 R 208, 4104 L 229, 4444 R 190.
+That is nine hairpins, as the ADAC says ("In neun engen Serpentinen windet sich die B 308 ... von Bad Hindelang nach
+Oberjoch", https://maps.adac.de/poi/oberjochpass).
+
+## Heights check (DGM1 Bayern against published figures)
+
+`bake.py oberjoch --step heights`, terrain model DGM1 Bayern (1 m, (c) Bayerische Vermessungsverwaltung,
+www.geodaten.bayern.de, CC BY 4.0). Real (x1.0) baked figures: 5506 m long, 858.8 m at the line start, 1132.3 m at the end of
+the line, 1128.8 m at the Oberjoch town sign (s 5356); gain 273.5 m over the whole line, 266 m over the raced 5.29 km
+(average 5.0 %); max grade 7.94 %; max grade change over 10 m 0.0212; min radius 13.8 m; one bridge span (OSM) and one
+filled dip.
+
+Published figures:
+
+| source | length | gain | other |
+| ------ | ------ | ---- | ----- |
+| [Jochpass Memorial 2023, Ausschreibung](https://tw-sportsoft.de/Jochpass_Memorial_2023_196696/docs/1_Ausschreibung.pdf) | 5.49 km (Kurhaus Bad Hindelang to Oberjoch Ortseingang) | 300 m | 105 corners |
+| [quaeldich.de](https://www.quaeldich.de/paesse/oberjochpass/) | see page | see page | pass 1 178 m |
+| [ADAC](https://maps.adac.de/poi/oberjochpass) | not given | not given | nine tight serpentines |
+| [climbfinder](https://climbfinder.com/en/climbs/oberjochpass-bad-hindelang) | see page | see page | steepest segment average 8.8 % |
+
+Our race is 5.29 km against the published 5.49 km: the Memorial starts at the Kurhaus, a little further down the valley
+than our line. Our gain of 266 m against 300 m is about 11 % less, which fits the shorter start (the Kurhaus lies lower).
+Nine hairpins match the ADAC. Max grade: ours is 7.9 % on the smoothed centre line, climbfinder's 8.8 % is the average
+of its steepest segment; the same remark as on the Kesselberg applies (quoted maxima are taken over short pitches, ours is
+smoothed over about 12 m on the centre line).
+
+## Height scale x1.3
+
+The Oberjoch is baked with `"vscale": 1.3` (heights, terrain, far rings and water levels scaled about the start altitude,
+858.8 m), so the climb feels as steep as the real road. The line is the same at both scales.
+
+| figure | real (x1.0) | scaled (x1.3) |
+| ------ | ----------- | ------------- |
+| length | 5506 m | 5506 m |
+| altitude at the line start | 858.8 m | 858.8 m |
+| altitude at the Oberjoch town sign (s 5356) | 1128.8 m | 1209.8 m |
+| altitude at the end of the line | 1132.3 m | 1214.3 m |
+| gain over the whole line | 273.5 m | 355.6 m |
+| gain over the raced stretch (s 70 to 5356) | 266.2 m | 346.0 m |
+| average grade, raced | 5.0 % | 6.5 % |
+| max grade | 7.94 % | 10.32 % |
+| max grade change over 10 m | 0.0212 | 0.0276 |
+| pitch loss over 50 m | 0.0026 | 0.0033 |
+| min radius | 13.8 m | 13.8 m |
+| world file | not baked | 3 263 679 bytes |
+
+## World bake
+
+DGM1 tile 608_5261 ends at the Austrian border (the survey covers only the first 437 columns); `dem.py` pads such border
+tiles with NaN, and the world step fills the missing cells from Copernicus GLO-30 as for any no-data cell. The line itself
+is 2.86 km from the border, so no corridor cell needs it: 0 cells filled from GLO-30 in the 149 corridor tiles, and
+none of the 505 505 corridor nodes within 300 m of the road has a NaN in the raw DGM1. The far rings (3 km and beyond) take
+GLO-30 over the border as designed.
