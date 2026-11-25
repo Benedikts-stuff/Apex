@@ -338,7 +338,7 @@
         const old = G.best && G.best.t;
         if (!old || lapTime < old) {
           G.best = { t: lapTime, v: 6, g: G.rec.map((v) => Math.round(v * 100) / 100), sp: G.splits.slice() };
-          try { localStorage.setItem(recKey(S.track, S.bike, AX.weatherOf(S.sky)), JSON.stringify(G.best)); } catch (e) { /* quota */ }
+          try { localStorage.setItem(recKey(S.track, S.bike, G.player.weather), JSON.stringify(G.best)); } catch (e) { /* quota */ }
           if (!race) { toast(T.newBest + ' ' + AX.formatTime(lapTime), 'purple'); sound.chime(); G.ghost = G.best; if (!G.ghostVis) { G.ghostVis = AX.Models.ghostify(AX.Models.buildBike(b.spec, b.rider, { env: null, batch: false }), 0x7fd0ff); G.world.scene.add(G.ghostVis.root); } }
         }
       }
@@ -365,7 +365,7 @@
     if (G.track.open && (!old || tf < old)) {      // (on a circuit the best is a lap; a lobby race's total is not one)
       G.best = { t: tf, v: 6, g: G.rec.map((v) => Math.round(v * 100) / 100), sp: (G.splits || []).slice() };
       if (G.lastTape && G.lastTape.snap) { try { G.best.tape = AX.packTape(G.lastTape); } catch (e) { /* too odd to keep */ } }
-      try { localStorage.setItem(recKey(S.track, S.bike, AX.weatherOf(S.sky)), JSON.stringify(G.best)); } catch (e) { try { const b2 = Object.assign({}, G.best); delete b2.tape; localStorage.setItem(recKey(S.track, S.bike, AX.weatherOf(S.sky)), JSON.stringify(b2)); } catch (e2) { /* quota */ } }
+      try { localStorage.setItem(recKey(S.track, S.bike, G.player.weather), JSON.stringify(G.best)); } catch (e) { try { const b2 = Object.assign({}, G.best); delete b2.tape; localStorage.setItem(recKey(S.track, S.bike, G.player.weather), JSON.stringify(b2)); } catch (e2) { /* quota */ } }
       setTimeout(() => toast(T.newBest + ' ' + AX.formatTime(tf), 'purple'), 900);
     }
     finishRace();
@@ -1320,7 +1320,7 @@
     const spec = AX.BIKES[id]; if (!spec || r.b.spec === spec || r.wantBike === id) return; r.wantBike = id;
     AX.Assets.ensureBike(id).then(() => {
       if (!G.remote || G.remote[r.id] !== r || !G.world || r.wantBike !== id) return;
-      const old = r.b, b = new AX.Bike(spec, G.track, { assist: AX.ASSISTS.ai, isPlayer: false, weather: AX.weatherOf(S.sky) }); b.rider = old.rider; b.mapCol = old.mapCol;
+      const old = r.b, b = new AX.Bike(spec, G.track, { assist: AX.ASSISTS.ai, isPlayer: false, weather: G.player.weather }); b.rider = old.rider; b.mapCol = old.mapCol;
       const nv = AX.Models.buildBike(spec, old.rider, { env: G.world.env, batch: false }); G.world.scene.add(nv.root); if (G.world.styled) AX.PassStyle.tameBike(nv.root);
       nv.root.visible = r.vis.root.visible; nv.rider.group.visible = r.vis.rider.group.visible; AX.Models.disposeBike(r.vis);
       r.vis = nv; r.b = b; r.fadeShown = null; r.wantBike = null;
@@ -1331,7 +1331,7 @@
     G.remote = G.remote || {}; let r = G.remote[id]; if (r) return r;
     const peer = LB().peers[id] || {}, spec = AX.BIKES[peer.bike] || AX.BIKES[S.bike], k = 1 + (hashId(id) % (AX.RIDERS.length - 1));
     const rider = Object.assign({}, AX.RIDERS[k], { name: peer.name || (G.net && G.net.names[id]) || '?' });
-    const b = new AX.Bike(spec, G.track, { assist: AX.ASSISTS.ai, isPlayer: false, weather: AX.weatherOf(S.sky) }); b.rider = rider;
+    const b = new AX.Bike(spec, G.track, { assist: AX.ASSISTS.ai, isPlayer: false, weather: G.player.weather }); b.rider = rider;
     const vis = AX.Models.buildBike(spec, rider, { env: G.world.env, batch: false }); G.world.scene.add(vis.root); if (G.world.styled) AX.PassStyle.tameBike(vis.root); vis.root.visible = false; vis.rider.group.visible = false;
     const tag = document.createElement('div'); tag.className = 'net-tag'; tag.textContent = rider.name; $('hud').appendChild(tag);
     b.mapCol = MAP_COL[Object.keys(G.remote).length % MAP_COL.length];      // one colour each, in the order they turn up (it stays all race)
