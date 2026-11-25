@@ -243,7 +243,7 @@
   }
   function addBike(spec, rider, opts) {
     const B = AX.Bike;
-    const b = new B(spec, G.track, opts); const v = AX.Models.buildBike(spec, rider, { env: G.world.env }); G.world.scene.add(v.root); if (G.world.styled) AX.PassStyle.tameBike(v.root);
+    const b = new B(spec, G.track, opts); const v = AX.Models.buildBike(spec, rider, { env: G.world.env, rain: G.world.wet }); G.world.scene.add(v.root); if (G.world.styled) AX.PassStyle.tameBike(v.root);
     b.rider = rider; G.bikes.push(b); G.vis.push(v); return b;
   }
   function setupSession() {
@@ -1346,7 +1346,7 @@
     AX.Assets.ensureBike(id).then(() => {
       if (!G.remote || G.remote[r.id] !== r || !G.world || r.wantBike !== id) return;
       const old = r.b, b = new AX.Bike(spec, G.track, { assist: AX.ASSISTS.ai, isPlayer: false, weather: G.player ? G.player.weather : AX.weatherOf(S.sky) }); b.rider = old.rider; b.mapCol = old.mapCol;
-      const nv = AX.Models.buildBike(spec, old.rider, { env: G.world.env, batch: false }); G.world.scene.add(nv.root); if (G.world.styled) AX.PassStyle.tameBike(nv.root);
+      const nv = AX.Models.buildBike(spec, old.rider, { env: G.world.env, rain: G.world.wet, batch: false }); G.world.scene.add(nv.root); if (G.world.styled) AX.PassStyle.tameBike(nv.root);
       nv.root.visible = r.vis.root.visible; nv.rider.group.visible = r.vis.rider.group.visible; AX.Models.disposeBike(r.vis);
       r.vis = nv; r.b = b; r.fadeShown = null; r.wantBike = null;
     });
@@ -1357,13 +1357,13 @@
     const peer = LB().peers[id] || {}, spec = AX.BIKES[peer.bike] || AX.BIKES[S.bike], k = 1 + (hashId(id) % (AX.RIDERS.length - 1));
     const rider = Object.assign({}, AX.RIDERS[k], { name: peer.name || (G.net && G.net.names[id]) || '?' });
     const b = new AX.Bike(spec, G.track, { assist: AX.ASSISTS.ai, isPlayer: false, weather: G.player ? G.player.weather : AX.weatherOf(S.sky) }); b.rider = rider;
-    const vis = AX.Models.buildBike(spec, rider, { env: G.world.env, batch: false }); G.world.scene.add(vis.root); if (G.world.styled) AX.PassStyle.tameBike(vis.root); vis.root.visible = false; vis.rider.group.visible = false;
+    const vis = AX.Models.buildBike(spec, rider, { env: G.world.env, rain: G.world.wet, batch: false }); G.world.scene.add(vis.root); if (G.world.styled) AX.PassStyle.tameBike(vis.root); vis.root.visible = false; vis.rider.group.visible = false;
     const tag = document.createElement('div'); tag.className = 'net-tag'; tag.textContent = rider.name; $('hud').appendChild(tag);
     b.mapCol = MAP_COL[Object.keys(G.remote).length % MAP_COL.length];      // one colour each, in the order they turn up (it stays all race)
     r = G.remote[id] = { id, b, vis, buf: [], tag, name: rider.name, slot: Object.keys(G.remote).length };
     if (!AX.Assets.bikeReady(spec.id)) AX.Assets.ensureBike(spec.id).then(() => {      // his bike still loading: drawn again with its model once it is in
       if (!G.remote || G.remote[id] !== r || !G.world || r.b.spec !== spec) return;      // (gone, or on another bike by now: remoteBike)
-      const nv = AX.Models.buildBike(spec, rider, { env: G.world.env, batch: false }); G.world.scene.add(nv.root); if (G.world.styled) AX.PassStyle.tameBike(nv.root);
+      const nv = AX.Models.buildBike(spec, rider, { env: G.world.env, rain: G.world.wet, batch: false }); G.world.scene.add(nv.root); if (G.world.styled) AX.PassStyle.tameBike(nv.root);
       nv.root.visible = r.vis.root.visible; nv.rider.group.visible = r.vis.rider.group.visible; AX.Models.disposeBike(r.vis); r.vis = nv; r.fadeShown = null;
     });
     return r;
