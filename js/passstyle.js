@@ -616,116 +616,179 @@ ${DIRT_COL}` : `
       }
       info.bales = inst(baleGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), list, 'psBale', true, dr);
     }
-    // ---- rock (type 3, Task 11e Part E): the cut itself as a rock face - layered limestone in the low-poly style, from the foot
-    // just behind the barrier line up to the top of the cut, on the drawn ground. Per sample of a rock run a row across it: the
-    // drawn ground's profile behind the foot (surf, every STEP out to REACH) gives the top of the cut (where the ground, having
-    // risen, flattens to SLOPE) and d(h), how far out the ground first reaches height h. The face rises in J ledged layers (J
-    // for the run, from its highest cut): each layer a near-vertical front, set back at the ledge above it toward the ground;
-    // wherever that would lie behind the ground it is drawn MARGIN in front of it, so the hillside never pokes through, and
-    // never in front of the barrier line. Blocks of 2.5-4.5 m along the road stand out a little each, the joints between them
-    // set back and darker; the undersides of the ledges darker too. Over the top it tucks into the hillside. Where the survey
-    // saw rockfall netting (rockNet) a dark mesh hangs in front of the face with posts along its top; a few fallen stones lie
-    // at the foot, behind the barrier line. Nothing grows on it and no tree stands in it. Physics as before: the bike stops at
-    // the barrier line
+    // ---- (Task 11f) no tree stands against a valley wall (a parapet, wallHold 0): none within 1.5 m behind it, where its crown
+    // would sit on the wall
+    for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) if (t.barType[s][i] === 2 && !t.wallHold[s][i]) for (const L of [0, 0.75, 1.5]) { const [x, z] = at(i, s, t.bar[s][i] + L); coverDisc(x, z, 1, noTree); }
+    // ---- rock (type 3, Task 11e Part E, Task 11f): the cut itself as a rock face - layered limestone in the low-poly style, from
+    // the foot just behind the barrier line up to the top of the cut, fitted to the ground as drawn (RW.drawnAt: the drape or the
+    // corridor grid, whichever is on top). Per sample of a rock run a row across it: the drawn ground's profile behind the foot
+    // (every STEP out to REACH) gives the top of the cut (where the ground, having risen, flattens to SLOPE) and d(h), how far out
+    // the ground first reaches height h. The face rises in J ledged layers of one height for the whole run (the bedding runs
+    // along the road; a lower cut has fewer of them): each layer a near-vertical front, set back at the ledge above it. Blocks of
+    // 2.5-4.5 m along the road stand out a little each, the joints between them set back and darker; the undersides of the
+    // ledges darker too. Physics as before: the bike stops at the barrier line.
+    // Rock only shows where the ground is a cut, from its foot up: where the hillside over a metre of height is gentler than
+    // about 40 degrees (a grassy slope, the rounded top of the cut) the face lies BURY behind and under the ground there, and
+    // so does all of it above, so the grass is the edge and the rock dies into it; over its last TAPER metres at either end of
+    // a run all of it sinks into the hillside (against a wall's pier only what rises above the wall), so no run ends as an
+    // open shell or a staircase up a slope. Where it shows it stands CLEAR in front
+    // of the hillside at every point of its surface (rows, between them, across them), so the ground never pokes through and is
+    // never close enough behind it to draw through it. Its front faces the road on both sides. Over the top it tucks into the
+    // hillside. Where the survey saw rockfall netting (rockNet) a dark net lies on the face where it shows (3 cm off its
+    // surface, its own triangles), with posts along its top; a few fallen stones lie at the foot, behind the barrier line.
+    // Nothing grows on the rock that shows, and no tree stands on it or within TREE metres behind its top
     {
-      const FOOT = 0.55, REACH = 14, STEP = 0.25, SLOPE = 0.55, MARGIN = 0.12, LAYER = 1.3, CHUNK = 120;
+      const FOOT = 0.55, REACH = 14, STEP = 0.25, SLOPE = 0.55, CLEAR = 0.2, BURY = 0.35, LAYER = 1.3, CHUNK = 120, TAPER = 4, TAPER_WALL = 3, TREE = 2.5;
       const faceMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, side: THREE.DoubleSide });
       const netTex = (() => {
         const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
         g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 0); g.lineTo(64, 64); g.moveTo(64, 0); g.lineTo(0, 64); g.stroke();
         const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; return tx;
       })();
-      const netMat = new THREE.MeshLambertMaterial({ map: netTex, color: 0x121315, alphaTest: 0.45, side: THREE.DoubleSide });      // (no specular: thin wires catching the low sun read white)
+      // (no specular: thin wires catching the low sun read white. Drawn a little in front of the face it lies on)
+      const netMat = new THREE.MeshLambertMaterial({ map: netTex, color: 0x121315, alphaTest: 0.45, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
       const posts = [], falls = [], fallG = rockGeometry(dr), tcol = new THREE.Color();
-      info.rock = 0; info.rockRows = 0; info.rockNets = 0;
-      const ground = (x, z) => surf(x, z).y;
+      info.rock = 0; info.rockRows = 0; info.rockNets = 0; info.rockBuried = 0;
+      const ground = RW.drawnAt ? (x, z, i) => RW.drawnAt(x, z, i) : (x, z) => surf(x, z).y;
       for (let s = 0; s < 2; s++) for (let i0 = 0; i0 < N; ) {
         if (t.barType[s][i0] !== 3) { i0++; continue; }
         let i1 = i0; while (i1 + 1 < N && t.barType[s][i1 + 1] === 3) i1++;
-        const run = []; for (let i = i0; i <= i1; i++) run.push(i); i0 = i1 + 1;
+        const run = []; for (let i = i0; i <= i1; i++) run.push(i);
+        const wall0 = i0 > 0 && t.barType[s][i0 - 1] === 2, wall1 = i1 + 1 < N && t.barType[s][i1 + 1] === 2;
+        i0 = i1 + 1;
         if (run.length < 3) continue;
-        // the ground behind each row's foot: [lateral, height, running max]; the top of the cut and its height
-        const rows = run.map((i) => {
-          const L0 = t.bar[s][i] + FOOT, prof = []; let m = -Infinity;
-          for (let d = 0; d <= REACH + 1e-6; d += STEP) { const [x, z] = at(i, s, L0 + d), y = ground(x, z); m = Math.max(m, y); prof.push([L0 + d, y, m]); }
-          const y0 = prof[0][1]; let top = prof.length - 1;
-          for (let k = 4; k < prof.length; k++) if (prof[k][2] - y0 > 0.8 && (prof[k][1] - prof[k - 4][1]) / (4 * STEP) < SLOPE) { top = k; break; }
-          return { i, L0, prof, y0, top, H: Math.max(0.3, prof[top][2] - y0) };
+        // the drawn ground behind each row's foot: [lateral, height, running max] from just behind the barrier line; the top of
+        // the cut and its height over the foot
+        let along = 0;
+        const rows = run.map((i, r) => {
+          if (r) along += Math.hypot(t.px[i] - t.px[run[r - 1]], t.pz[i] - t.pz[run[r - 1]]);
+          const bar = t.bar[s][i], Ls = bar + 0.05, L0 = bar + FOOT, prof = []; let m = -Infinity;
+          for (let d = 0; Ls + d <= L0 + REACH + 1e-6; d += STEP) { const [x, z] = at(i, s, Ls + d), y = ground(x, z, i); m = Math.max(m, y); prof.push([Ls + d, y, m]); }
+          const k0 = Math.round((L0 - Ls) / STEP), y0 = prof[k0][1]; let top = prof.length - 1;
+          for (let k = k0 + 4; k < prof.length; k++) if (prof[k][2] - y0 > 0.8 && (prof[k][1] - prof[k - 4][1]) / (4 * STEP) < SLOPE) { top = k; break; }
+          return { i, bar, L0, prof, y0, top, H: Math.max(0.3, prof[top][2] - y0), along };
         });
-        const J = clamp(Math.round(Math.max(...rows.map((r) => r.H)) / LAYER), 1, 9);
+        const total = along, maxH = Math.max(...rows.map((R) => R.H)), J = clamp(Math.round(maxH / LAYER), 1, 9), LH = maxH / J, M = 3 * J + 2;
         // blocks along the road: a joint every 2.5-4.5 m, each block's layers standing out by their own amount
-        let next = 0, along = 0, blk = null;
-        const verts = [], cols = [], nets = [];
-        rows.forEach((R, r) => {
-          const { i, L0, prof, y0, top, H } = R, bar = t.bar[s][i];
-          if (r) along += Math.hypot(t.px[i] - t.px[rows[r - 1].i], t.pz[i] - t.pz[rows[r - 1].i]);
-          const joint = along >= next; if (joint) { next = along + 2.5 + dr() * 2; blk = Array.from({ length: J }, () => [0.05 + dr() * 0.3, dr()]); }
+        let next = 0, blk = null;
+        const verts = [], cols = [], show = [], nets = [];
+        // per vertex: where it stands when it shows (Le, ye), where it lies when buried (Lb, yb), and how steep the ground is there
+        const raw = rows.map((R) => {
+          const { i, bar, L0, prof, y0, top, H } = R;
+          const joint = R.along >= next; if (joint) { next = R.along + 2.5 + dr() * 2; blk = Array.from({ length: J }, () => [0.05 + dr() * 0.3, dr()]); }
           const d = (h) => { for (let k = 0; k <= top; k++) if (prof[k][2] >= h) return k ? prof[k - 1][0] + (prof[k][0] - prof[k - 1][0]) * (h - prof[k - 1][2]) / Math.max(1e-6, prof[k][2] - prof[k - 1][2]) : prof[0][0]; return prof[top][0]; };
-          const gAt = (L) => { const k = clamp((L - L0) / STEP, 0, prof.length - 1), k0 = Math.floor(k), k1 = Math.min(k0 + 1, prof.length - 1); return prof[k0][1] + (prof[k1][1] - prof[k0][1]) * (k - k0); };
-          const row = [], rc = [];
+          const gAt = (L) => { const k = clamp((L - prof[0][0]) / STEP, 0, prof.length - 1), k0 = Math.floor(k), k1 = Math.min(k0 + 1, prof.length - 1); return prof[k0][1] + (prof[k1][1] - prof[k0][1]) * (k - k0); };
+          // (how steep the ground is round height h: its mean slope over a metre of height there, from the foot or to the top)
+          const steep = (h) => { const hi = Math.min(y0 + H, Math.max(y0, h - 0.5) + 1), lo = Math.max(y0, hi - 1); return hi - lo < 0.2 ? 0 : (hi - lo) / Math.max(0.02, d(hi) - d(lo)); };
+          const V = [], C = [];
+          const Lf = Math.max(bar + 0.05, L0 - 0.12), yf = ground(...at(i, s, Lf), i) - 0.03;      // (the foot: on the drawn ground)
+          V.push([Lf, yf, Lf, yf, 1, yf]); tcol.copy(P.rock).multiplyScalar(0.85 * 0.72); C.push(tcol.r, tcol.g, tcol.b);
           for (let j = 0; j < J; j++) {
-            const hb = y0 + H * j / J, ht = y0 + H * (j + 1) / J, F = L0 + (d(hb) - L0) * 0.85 - (joint ? -0.3 : blk[j][0]);
+            const hb = y0 + Math.min(H, LH * j), ht = y0 + Math.min(H, LH * (j + 1)), F = L0 + (d(hb) - L0) * 0.85 - (joint ? -0.3 : blk[j][0]);
             for (const [f, shade] of [[0, 0.72], [0.5, 1], [1, 1.08]]) {
-              const h = hb + (ht - hb) * f, want = F + (h - hb) * 0.15;
-              let L = Math.min(want, d(h) - MARGIN); L = Math.max(L, bar + 0.05);
-              let y = h; if (j === 0 && f === 0) { L = Math.max(bar + 0.05, L0 - MARGIN); y = ground(...at(i, s, L)) - 0.03; }      // (the foot: on the drawn ground)
-              else y = Math.max(y, gAt(L) + 0.02);                                                                    // (never under the ground in front of it)
-              row.push(L, y); tcol.copy(P.rock).lerp(P.rockLight, joint ? 0.1 : blk[j][1]).multiplyScalar(0.85 * (joint ? 0.6 : shade * (0.92 + 0.08 * (j % 2))));
-              rc.push(tcol.r, tcol.g, tcol.b);
+              const h = hb + (ht - hb) * f, dh = d(h);
+              const Le = Math.max(bar + 0.05, Math.min(F + (h - hb) * 0.15, dh - CLEAR)), ye = Math.max(h, gAt(Le) + 0.02);
+              const Lb = dh + BURY, yb = Math.min(h, gAt(Lb)) - 0.25;
+              V.push([Le, ye, Lb, yb, smoothstep(0.55, 1.1, steep(h)), h]);
+              tcol.copy(P.rock).lerp(P.rockLight, joint ? 0.1 : blk[j][1]).multiplyScalar(0.85 * (joint ? 0.6 : shade * (0.92 + 0.08 * (j % 2))));
+              C.push(tcol.r, tcol.g, tcol.b);
             }
           }
           // over the top: tucked into the hillside half a metre further out
-          const Lt = Math.max(bar + 0.05, prof[top][0] + 0.5); row.push(Lt, gAt(Lt) - 0.05); tcol.copy(P.rock).multiplyScalar(0.85); rc.push(tcol.r, tcol.g, tcol.b);
-          verts.push(row); cols.push(rc);
-          if (t.rockNet[s][i]) nets.push([r, along]);
-          // a fallen stone now and then at the foot, behind the barrier line
-          if (dr() < 0.1) { const k = 0.1 + dr() * 0.08, [x, z] = at(i, s, bar + 0.32); falls.push([x, gy(i, s, bar + 0.32) - 0.03, z, dr() * 6.28, k]); }
-          for (let L = bar; L <= Lt + 0.5; L += 0.5) { const [x, z] = at(i, s, L); coverDisc(x, z, 0.6); coverDisc(x, z, 1.5, noTree); }
+          const Lt = Math.max(bar + 0.05, prof[top][0] + 0.5), yt = gAt(Lt) - 0.25; V.push([Lt, yt, Lt, yt, 0, yt]); tcol.copy(P.rock).multiplyScalar(0.85); C.push(tcol.r, tcol.g, tcol.b);
+          cols.push(C);
+          return V;
         });
-        // between two rows the face is a flat triangle: where the hillside bends between them (a joint set back next to a block
-        // standing out) it could rise through it. Both rows' vertices there come out toward the road, 15 cm at a time (never in
-        // front of the barrier line; up, where they cannot come out further), until the ground stays under the face halfway
-        const M = verts[0].length / 2, xyz = (r, k) => { const [x, z] = at(rows[r].i, s, verts[r][k * 2]); return [x, verts[r][k * 2 + 1], z]; };
-        for (let pass = 0; pass < 8; pass++) {
-          let moved = 0;
-          for (let r = 0; r + 1 < rows.length; r++) for (let k = 1; k < M - 1; k++) {
-            const a = xyz(r, k), b = xyz(r + 1, k), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, mz = (a[2] + b[2]) / 2, over = ground(mx, mz) - (my - 0.03);
-            if (over <= 0) continue;
-            for (const q of [r, r + 1]) { const bar = t.bar[s][rows[q].i], L = verts[q][k * 2]; if (L > bar + 0.2) verts[q][k * 2] = Math.max(bar + 0.05, L - 0.15); else verts[q][k * 2 + 1] += over; }
-            moved++;
+        // whether each vertex shows: the steepness smoothed over five rows and three vertices (no single row pokes out of the
+        // grass), times the ends' taper, at least half; else it lies buried and the face runs into the ground between them.
+        // Against a wall's pier only what rises above the wall tapers, eased in over a metre of height with its middle at the
+        // wall's top: the last row shows no higher than the pier (wall top + 0.24), which closes it
+        const wallTop = (j) => t.py[j] + t.wallH[s][j], top0 = wall0 ? wallTop(run[0] - 1) - 0.5 : -1e9, top1 = wall1 ? wallTop(run[run.length - 1] + 1) - 0.5 : -1e9;
+        rows.forEach((R, r) => {
+          const e0 = smoothstep(0, wall0 ? TAPER_WALL : TAPER, R.along), e1 = smoothstep(0, wall1 ? TAPER_WALL : TAPER, total - R.along);
+          // (the rock shows from its foot up as far as it is steep: above a layer laid into the ground none shows again, so no
+          // slab of rock hangs out over a grassy band)
+          const row = [], sh = []; let wBelow = 1;
+          for (let k = 0; k < M; k++) {
+            const [Le, ye, Lb, yb, , h] = raw[r][k], wEnd = (1 + (e0 - 1) * smoothstep(top0, top0 + 1, h)) * (1 + (e1 - 1) * smoothstep(top1, top1 + 1, h));
+            let w = 0, n = 0; for (let q = Math.max(0, r - 2); q <= Math.min(rows.length - 1, r + 2); q++) for (let c = Math.max(1, k - 1); c <= Math.min(M - 2, k + 1); c++) { w += raw[q][c][4]; n++; }
+            w = k === 0 ? 1 : k === M - 1 ? 0 : Math.min(wBelow, (w / n) * wEnd); if (k) wBelow = w;
+            const on = w >= 0.5; row.push(on ? Le : Lb, on ? ye : yb); sh.push(on ? 1 : 0);
           }
-          if (!moved) break;
+          verts.push(row); show.push(sh);
+          if (t.rockNet[s][R.i]) nets.push([r, R.along]);
+          // a fallen stone now and then at the foot, behind the barrier line
+          if (dr() < 0.1) { const k = 0.1 + dr() * 0.08, [x, z] = at(R.i, s, R.bar + 0.32); falls.push([x, gy(R.i, s, R.bar + 0.32) - 0.03, z, dr() * 6.28, k]); }
+          // no grass on the rock that shows (nor on the ground just behind it), no tree on the face or just behind its top
+          for (let k = 1; k < M - 1; k++) if (sh[k]) { const [x, z] = at(R.i, s, row[k * 2]); coverDisc(x, z, 0.6); }
+          for (let L = R.bar; L <= verts[r][(M - 1) * 2] + TREE; L += 0.5) { const [x, z] = at(R.i, s, L); coverDisc(x, z, 1.5, noTree); }
+        });
+        // the face is flat between its vertices: where the hillside bends between them it could still rise through it, or come
+        // within a few centimetres behind it (then the depth test lets the grass draw through the rock). Every triangle that shows
+        // is checked at its corners, edge middles and centre: the drawn ground under the point stays 3 cm below it, and CLEAR/2
+        // further toward the hillside still under it. Where it does not, the triangle's vertices come out toward the road, 6 cm a
+        // time (never in front of the barrier line; up, where they cannot), until it holds. Its lowest 30 cm, where it meets the
+        // ground, are left out. A triangle buried throughout stays 5 cm under the ground
+        const xyz = (r, k) => { const [x, z] = at(rows[r].i, s, verts[r][k * 2]); return [x, verts[r][k * 2 + 1], z]; };
+        const tris = []; for (let r = 0; r + 1 < rows.length; r++) for (let k = 0; k + 1 < M - 1; k++) tris.push([r, k, r + 1, k, r, k + 1], [r, k + 1, r + 1, k, r + 1, k + 1]);
+        const BC = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5], [1 / 3, 1 / 3, 1 / 3]];
+        let dirty = tris;
+        for (let pass = 0; pass < 12 && dirty.length; pass++) {
+          const moved = new Set();
+          for (const T of dirty) {
+            const vs = [[T[0], T[1]], [T[2], T[3]], [T[4], T[5]]], P3 = vs.map(([r, k]) => xyz(r, k)), on = vs.map(([r, k]) => show[r][k]);
+            const nOn = on[0] + on[1] + on[2];
+            const i = rows[T[0]].i, ox = t.nx[i] * sgn(s), oz = t.nz[i] * sgn(s), foot = Math.min(verts[T[0]][1], verts[T[2]][1]);
+            let over = 0;
+            // (a triangle running into the ground: only its corners that show are held clear of it)
+            for (const [a, b, c] of nOn > 0 && nOn < 3 ? BC.slice(0, 3).filter((q, n) => on[n]) : BC) {
+              const x = P3[0][0] * a + P3[1][0] * b + P3[2][0] * c, y = P3[0][1] * a + P3[1][1] * b + P3[2][1] * c, z = P3[0][2] * a + P3[1][2] * b + P3[2][2] * c;
+              if (nOn === 0) { over = Math.min(over, ground(x, z, i) - y - 0.05); continue; }
+              if (y - foot < 0.3) continue;
+              over = Math.max(over, ground(x, z, i) - (y - 0.03), ground(x + ox * CLEAR / 2, z + oz * CLEAR / 2, i) - y);
+            }
+            if (nOn === 0) { if (over < 0) for (const [r, k] of vs) if (k) { verts[r][k * 2 + 1] += over; moved.add(r * M + k); } continue; }
+            if (over <= 0) continue;
+            for (const [r, k] of vs) {
+              if (!k || !show[r][k]) continue; const bar = rows[r].bar, L = verts[r][k * 2];
+              if (L > bar + 0.11) verts[r][k * 2] = Math.max(bar + 0.05, L - 0.06); else verts[r][k * 2 + 1] += over;
+              moved.add(r * M + k);
+            }
+          }
+          dirty = moved.size ? tris.filter((T) => moved.has(T[0] * M + T[1]) || moved.has(T[2] * M + T[3]) || moved.has(T[4] * M + T[5])) : [];
         }
+        // the mesh, its front toward the road on either side (sgn(s): the rows run the other way round on the left)
         for (let c0 = 0; c0 < verts.length - 1; c0 += CHUNK) {
-          const c1 = Math.min(verts.length - 1, c0 + CHUNK), pos = [], col = [], idx = [];
-          for (let r = c0; r <= c1; r++) for (let k = 0; k < M; k++) { pos.push(...xyz(r, k)); col.push(cols[r][k * 3], cols[r][k * 3 + 1], cols[r][k * 3 + 2]); }
-          for (let r = 0; r < c1 - c0; r++) for (let k = 0; k < M - 1; k++) { const a = r * M + k, b = a + M; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+          const c1 = Math.min(verts.length - 1, c0 + CHUNK), pos = [], col = [], idx = [], shw = [];
+          for (let r = c0; r <= c1; r++) for (let k = 0; k < M; k++) { pos.push(...xyz(r, k)); col.push(cols[r][k * 3], cols[r][k * 3 + 1], cols[r][k * 3 + 2]); shw.push(show[r][k]); }
+          for (let r = 0; r < c1 - c0; r++) for (let k = 0; k < M - 1; k++) { const a = r * M + k, b = a + M; if (s) idx.push(a, a + 1, b, a + 1, b + 1, b); else idx.push(a, b, a + 1, a + 1, b, b + 1); }
           const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
-          const m = new THREE.Mesh(g, faceMat); m.castShadow = true; m.receiveShadow = true; m.name = 'psRockFace'; m.userData.feet = []; sc.add(m);
+          const m = new THREE.Mesh(g, faceMat); m.castShadow = true; m.receiveShadow = true; m.name = 'psRockFace'; sc.add(m);
+          m.userData.feet = []; m.userData.show = Uint8Array.from(shw);      // (for the checks: each row's sample and foot, which vertices show)
           for (let r = c0; r <= c1; r++) { const [x, y, z] = xyz(r, 0); m.userData.feet.push([rows[r].i, s, x, y, z]); }
           info.rock++;
-        }
-        info.rockRows += rows.length;
-        // the netting: in front of the face (NET out from it, never in front of the barrier line) from its first layer's middle to its top
-        for (let q0 = 0; q0 < nets.length; ) {
-          let q1 = q0; while (q1 + 1 < nets.length && nets[q1 + 1][0] === nets[q1][0] + 1) q1++;
-          if (q1 - q0 >= 2) {
-            const pos = [], uv = [], idx = [], K = M - 2;      // (from vertex 1, the first layer's middle, to the face's top before the tuck)
-            for (let q = q0; q <= q1; q++) {
-              const [r, al] = nets[q], i = rows[r].i, bar = t.bar[s][i]; let v = 0, pl = null;
-              for (let k = 1; k <= K; k++) {
-                const y = verts[r][k * 2 + 1], L = Math.max(bar + 0.03, verts[r][k * 2] - 0.1), [nx, nz] = at(i, s, L);
-                if (pl) v += Math.hypot(nx - pl[0], y - pl[1], nz - pl[2]); pl = [nx, y, nz];
-                pos.push(nx, y + 0.02, nz); uv.push(al / 0.6, v / 0.6);
-              }
-              if (q > q0) for (let k = 0; k < K - 1; k++) { const a = (q - q0 - 1) * K + k, b = a + K; idx.push(a, b, a + 1, a + 1, b, b + 1); }
-              if (q === q0 || al - nets[q - 1][1] >= 0 && Math.floor(al / 4) !== Math.floor(nets[q - 1][1] / 4)) posts.push([pl[0], pl[1] - 0.2, pl[2], -t.yaw[i], 1]);
+          // the netting: on the face where it shows, 3 cm off it along the face's own normals, over the netted rows
+          const nor = g.attributes.normal, npos = [], nuv = [], nidx = [], map = new Map();
+          for (const [r, al] of nets) {
+            if (r < c0 || r > c1) continue; const R = r - c0;
+            for (let k = 1; k < M - 1; k++) {
+              const v = R * M + k; if (!shw[v]) continue;
+              map.set(v, npos.length / 3); npos.push(pos[v * 3] + nor.getX(v) * 0.03, pos[v * 3 + 1] + nor.getY(v) * 0.03, pos[v * 3 + 2] + nor.getZ(v) * 0.03); nuv.push(al / 0.6, pos[v * 3 + 1] / 0.6);
             }
-            const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
-            const m = new THREE.Mesh(g, netMat); m.receiveShadow = true; m.name = 'psRockNet'; sc.add(m); info.rockNets++;
           }
-          q0 = q1 + 1;
+          for (let q = 0; q < idx.length; q += 3) { const a = map.get(idx[q]), b = map.get(idx[q + 1]), c = map.get(idx[q + 2]); if (a !== undefined && b !== undefined && c !== undefined) nidx.push(a, b, c); }
+          if (nidx.length) {
+            const ng = new THREE.BufferGeometry(); ng.setAttribute('position', new THREE.Float32BufferAttribute(npos, 3)); ng.setAttribute('uv', new THREE.Float32BufferAttribute(nuv, 2)); ng.setIndex(nidx); ng.computeVertexNormals(); ng.computeBoundingSphere();
+            const nm = new THREE.Mesh(ng, netMat); nm.receiveShadow = true; nm.name = 'psRockNet'; sc.add(nm); info.rockNets++;
+          }
         }
+        // posts along the top of the netting every 4 m: on the highest vertex of the row that shows
+        for (let q = 0; q < nets.length; q++) {
+          const [r, al] = nets[q]; if (q && Math.floor(al / 4) === Math.floor(nets[q - 1][1] / 4)) continue;
+          let kt = -1; for (let k = 1; k < M - 1; k++) if (show[r][k]) kt = k; if (kt < 2) continue;
+          const [x, y, z] = xyz(r, kt); posts.push([x, y - 0.2, z, -t.yaw[rows[r].i], 1]);
+        }
+        info.rockRows += rows.length; for (const sh of show) for (let k = 1; k < M - 1; k++) if (!sh[k]) info.rockBuried++;
       }
       const postG = new THREE.BoxGeometry(0.09, 1.7, 0.09); postG.translate(0, 0.85, 0);
       inst(postG, new THREE.MeshStandardMaterial({ color: 0x3c3e41, roughness: 0.6, metalness: 0.4 }), posts, 'psRockNetPost');
@@ -1344,7 +1407,57 @@ ${DIRT_COL}` : `
       const face = { p: [], st: [], i: [] }, cap = { p: [], i: [] }, strip = { p: [], r: [], i: [] }, back = { p: [], i: [] };
       const capM = new THREE.MeshStandardMaterial({ color: P.cap, roughness: 0.95, side: THREE.DoubleSide });
       const quadRow = (o, a, bq, flip) => { if (flip) o.push(a, a + 1, bq, a + 1, bq + 1, bq); else o.push(a, bq, a + 1, a + 1, bq, bq + 1); };
+      // a triangle of o (vertex indices a, b, c) turned so its front faces away from the point m (or along the direction m when dir)
+      const outTri = (o, m, a, b, c, dir) => {
+        const p = o.p, A = a * 3, B = b * 3, C = c * 3, ux = p[B] - p[A], uy = p[B + 1] - p[A + 1], uz = p[B + 2] - p[A + 2], vx = p[C] - p[A], vy = p[C + 1] - p[A + 1], vz = p[C + 2] - p[A + 2];
+        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        const wx = dir ? m[0] : (p[A] + p[B] + p[C]) / 3 - m[0], wy = dir ? m[1] : (p[A + 1] + p[B + 1] + p[C + 1]) / 3 - m[1], wz = dir ? m[2] : (p[A + 2] + p[B + 2] + p[C + 2]) / 3 - m[2];
+        if (nx * wx + ny * wy + nz * wz >= 0) o.i.push(a, b, c); else o.i.push(a, c, b);
+      };
       const NC = 6;
+      /* (Task 11f) a real road's retaining wall ends in its pier and a bank: the ground over the wall top (the strip's end row) comes
+         down along the road to the hillside, so nothing under the strip can be looked into. Each of the strip's NC columns runs
+         out BQ points to A = 2.2 x its height over the road + 0.3 m, never above the drawn ground there (RW.drawnAt; the old
+         straight bank floated over a hollow hillside and showed a dark gap under it). Its front column stands on the wall's face
+         line, and a stone wing - the wall's face going on - closes it down to the road from the pier to where the bank meets
+         the ground. Grass on the bank where it stands above the hill */
+      const BQ = 8, drawn = RW && RW.drawnAt ? (x, z) => RW.drawnAt(x, z) : (x, z) => surf(x, z).y;
+      const atRock = (sd, i, dir) => i + dir >= 0 && i + dir < N && t.barType[sd][i + dir] === 3;      // (a wall's end that a rock run goes on from)
+      const endBanks = (run, sd, s0) => {
+        const sg = sd ? 1 : -1;
+        for (const [r, dir] of [[0, -1], [run.length - 1, 1]]) {
+          if (atRock(sd, run[r], dir)) continue;      // (the pier and the rock close that end)
+          const i = run[r], base = strip.p.length / 3, y = t.py[i], nx = t.nx[i] * sg, nz = t.nz[i] * sg, bar = t.bar[sd][i];
+          const ex = Math.cos(t.yaw[i]) * dir, ez = Math.sin(t.yaw[i]) * dir, G = []; let A0 = 0;
+          for (let k = 0; k < NC; k++) {
+            const o = (s0 + r * NC + k) * 3, sy = strip.p[o + 1], A = Math.max(0, sy - y) * 2.2 + 0.3, col = []; if (!k) A0 = A;
+            // (the front column: from the strip's edge behind the cap forward onto the wall's face line)
+            const x0 = k ? strip.p[o] : t.px[i] + nx * (bar + 0.02), z0 = k ? strip.p[o + 2] : t.pz[i] + nz * (bar + 0.02);
+            const xe = x0 + ex * A, ze = z0 + ez * A, ye = Math.min(sy - 0.05, drawn(xe, ze) - 0.25);
+            for (let q = 0; q <= BQ; q++) {
+              const f = q / BQ, x = q ? x0 + ex * A * f : strip.p[o], z = q ? z0 + ez * A * f : strip.p[o + 2];
+              const yy = q ? Math.min(sy + (ye - sy) * f, drawn(x, z) - 0.03) : sy;
+              strip.p.push(x, yy, z); strip.r.push(6); col.push([x, yy, z]);
+            }
+            G.push(col);
+          }
+          const away = [ex, 0, ez];      // (the bank faces away from the wall, up)
+          for (let k = 0; k < NC - 1; k++) for (let q = 0; q < BQ; q++) {
+            const a = base + k * (BQ + 1) + q, b = a + 1, c = a + BQ + 1, d = c + 1;
+            outTri(strip, [away[0], 1, away[2]], a, b, c, true); outTri(strip, [away[0], 1, away[2]], b, d, c, true);
+            // grass on the bank, wherever it stands above the hill
+            const P = [G[k][q], G[k][q + 1], G[k + 1][q], G[k + 1][q + 1]], area = Math.hypot(P[2][0] - P[0][0], P[2][2] - P[0][2]) * Math.hypot(P[1][0] - P[0][0], P[1][2] - P[0][2]);
+            for (let n = Math.round(area * 9); n > 0; n--) {
+              const u = rng(), v = rng(), lp = (e) => lerp(lerp(P[0][e], P[1][e], v), lerp(P[2][e], P[3][e], v), u), x = lp(0), yy = lp(1), z = lp(2);
+              if (yy > surf(x, z).y + 0.02) { stripGrass.push([x, yy - 0.04, z]); stripCov.add(ckey(x, z)); }
+            }
+          }
+          // the wing: stone on the wall's face line under the bank's front column, from the road's ditch to its top
+          const f0 = face.p.length / 3, lean = 0.06 * t.wallH[sd][i];
+          G[0].forEach(([, yy], q) => { const a = A0 * q / BQ; face.p.push(t.px[i] + nx * bar + ex * a, y - 0.45, t.pz[i] + nz * bar + ez * a, t.px[i] + nx * (bar + lean) + ex * a, yy + 0.02, t.pz[i] + nz * (bar + lean) + ez * a); face.st.push(a, 0, a, yy + 0.47 - y); });
+          for (let q = 0; q < BQ; q++) { const a = f0 + q * 2; outTri(face, [-nx, 0, -nz], a, a + 1, a + 2, true); outTri(face, [-nx, 0, -nz], a + 1, a + 3, a + 2, true); }
+        }
+      };
       for (const sd of [0, 1]) {
         const sg = sd ? 1 : -1; let run = [];
         const flush = () => {
@@ -1362,7 +1475,10 @@ ${DIRT_COL}` : `
             if (V) {
               let fy = y - 0.3; for (const d of [0.3, 1, 2]) { const q = P2(bar + VT + d, 0); fy = Math.min(fy, surf(q[0], q[2]).y - 0.3); }
               foot.set(i, fy);
-              face.p.push(...P2(bar, y - 0.15), ...P2(bar, top), ...P2(bar + VT, top), ...P2(bar + VT, fy)); face.st.push(along, 0, along, wh + 0.15, along, top - fy, along, 0);
+              // (its road face reaches 15 cm under the drawn ground at its foot - at a run's ends the ground there eases away from the
+              // road's level, and a face ending at the road's level left a gap under it, Task 11f)
+              const qf = P2(bar - 0.02, 0), fb = Math.min(y - 0.15, drawn(qf[0], qf[2]) - 0.15);
+              face.p.push(...P2(bar, fb), ...P2(bar, top), ...P2(bar + VT, top), ...P2(bar + VT, fy)); face.st.push(along, 0, along, top - fb, along, top - fy, along, 0);
               cap.p.push(...P2(bar - 0.05, top - 0.04), ...P2(bar - 0.05, top + 0.1), ...P2(bar + VT + 0.05, top + 0.1), ...P2(bar + VT + 0.05, top - 0.04));
               if (r) {
                 const a = f0 + (r - 1) * 4; quadRow(face.i, a, a + 4, sd === 1); quadRow(face.i, a + 2, a + 6, sd === 1);
@@ -1393,16 +1509,28 @@ ${DIRT_COL}` : `
           // It covers the open end of the face and of the cap, so no wall can be looked into
           for (const [r, dir, u0] of [[0, -1, 0], [run.length - 1, 1, along]]) {
             const i = run[r], nx = t.nx[i] * sg, nz = t.nz[i] * sg, ex = Math.cos(t.yaw[i]) * dir, ez = Math.sin(t.yaw[i]) * dir, y = t.py[i], wh = t.wallH[sd][i], bar = t.bar[sd][i], lean = 0.06 * wh;
-            const L0 = bar - 0.06, L1 = V ? bar + VT + 0.12 : bar + lean + 0.62, a0 = -0.22, a1 = 0.55, y0 = V ? foot.get(i) : y - 0.45, y1 = y + wh + 0.1;
+            let L1 = V ? bar + VT + 0.12 : bar + lean + 0.62, a1 = 0.55;
+            const L0 = bar - 0.06, a0 = -0.22, y0 = V ? foot.get(i) : y - 0.45, y1 = y + wh + 0.1;
+            // (Task 11f) a real road's retaining wall that meets a rock face: its pier reaches on to the rock's first row and back
+            // into the hillside (to where the drawn ground there stands over the wall's top), a buttress the rock rises behind -
+            // nothing between the two to look into, and no bank on that side
+            if (REAL && !V && atRock(sd, i, dir)) {
+              const j = i + dir, jx = t.nx[j] * sg, jz = t.nz[j] * sg; a1 = 1.08;
+              for (let L = bar + 0.5; L < bar + 4; L += 0.25) { L1 = L + 0.3; if (drawn(t.px[j] + jx * L, t.pz[j] + jz * L) >= y1 + 0.1) break; }
+              L1 = Math.max(L1, bar + lean + 0.62);
+            }
             const Cn = (L, a, h) => [t.px[i] + nx * L + ex * a, h, t.pz[i] + nz * L + ez * a];
+            // (Task 11f: on a real road each face of the box is turned outward, whichever side and end it stands at - a face turned in
+            // showed its back. The pass's walls keep their triangles as they were)
+            const quad = (o, mid, b, b1, b2, b3) => { if (REAL) { outTri(o, mid, b, b1, b2); outTri(o, mid, b1, b3, b2); } else o.i.push(b, b1, b2, b1, b3, b2); };
             const box = (o, Ls, Le, as, ae, hb, ht, st) => {
-              const ring = [[Ls, as], [Ls, ae], [Le, ae], [Le, as]]; let u = u0;
+              const ring = [[Ls, as], [Ls, ae], [Le, ae], [Le, as]], mid = Cn((Ls + Le) / 2, (as + ae) / 2, (hb + ht) / 2); let u = u0;
               for (let k = 0; k < 4; k++) {
                 const [La, aa] = ring[k], [Lb, ab] = ring[(k + 1) % 4], len = Math.hypot(Lb - La, ab - aa), b = o.p.length / 3;
-                o.p.push(...Cn(La, aa, hb), ...Cn(La, aa, ht), ...Cn(Lb, ab, hb), ...Cn(Lb, ab, ht)); o.i.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+                o.p.push(...Cn(La, aa, hb), ...Cn(La, aa, ht), ...Cn(Lb, ab, hb), ...Cn(Lb, ab, ht)); quad(o, mid, b, b + 1, b + 2, b + 3);
                 if (st) st.push(u, 0, u, ht - hb, u + len, 0, u + len, ht - hb); u += len;
               }
-              for (const h of [hb, ht]) { const b = o.p.length / 3; o.p.push(...Cn(Ls, as, h), ...Cn(Ls, ae, h), ...Cn(Le, as, h), ...Cn(Le, ae, h)); o.i.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); if (st) st.push(u0, 0, u0, 0.6, u0 + 0.7, 0, u0 + 0.7, 0.6); }
+              for (const h of [hb, ht]) { const b = o.p.length / 3; o.p.push(...Cn(Ls, as, h), ...Cn(Ls, ae, h), ...Cn(Le, as, h), ...Cn(Le, ae, h)); quad(o, mid, b, b + 1, b + 2, b + 3); if (st) st.push(u0, 0, u0, 0.6, u0 + 0.7, 0, u0 + 0.7, 0.6); }
             };
             box(face, L0, L1, a0, a1, y0, y1, face.st);
             box(cap, L0 - 0.07, L1 + 0.07, a0 - 0.07, a1 + 0.07, y1, y1 + 0.14, null);
@@ -1421,6 +1549,7 @@ ${DIRT_COL}` : `
             for (let u = 0.05; u < 1; u += 0.15) for (let v = 0.05; v < 1; v += 0.15) { const lp = (o) => (sp[A * 3 + o] * (1 - u) + sp[B * 3 + o] * u) * (1 - v) + (sp[Cc * 3 + o] * (1 - u) + sp[D * 3 + o] * u) * v; stripCov.add(ckey(lp(0), lp(2))); }
           }
           // end walls: the cut slope shows as a little rock face where a wall run starts and ends
+          if (REAL) { endBanks(run, sd, s0); run = []; return; }
           for (const [r, dir] of [[0, -1], [run.length - 1, 1]]) {
             const i = run[r], base = strip.p.length / 3, y = t.py[i];
             const ex = Math.cos(t.yaw[i]) * dir, ez = Math.sin(t.yaw[i]) * dir;
@@ -1705,6 +1834,7 @@ ${DIRT_COL}` : `
       // where a plant may stand: on the corridor, at least eMin past the barrier line (the verge's end), clear of the gates, not on
       // water or paved ground
       const sx = t.px[t.startIdx], sz = t.pz[t.startIdx], fx = t.px[t.finishIdx], fz = t.pz[t.finishIdx];
+      const TRUNK = 0.45;      // (a trunk's radius at its foot, the largest tree's, with room)
       const spot = (x, z, eMin) => {
         if (!RW.inCorridor(x, z) || fenceAt.has(fkey(x, z)) || covered(x, z) || noTree.has(ckey(x, z))) return null;
         const c = RW.cover(x, z); if (c === 11 || c === 13) return null;
@@ -1714,7 +1844,9 @@ ${DIRT_COL}` : `
         // where a narrow verge widens)
         if (e < 15) { const j = t.nearest(x, z, -1), l = t.lateral(j, x, z); if (Math.abs(t.along(j, x, z)) <= 2.5 && Math.abs(l) - t.bar[l < 0 ? 0 : 1][j] < eMin) return null; }
         if (Math.hypot(surf(x + 1.5, z).y - y, surf(x, z + 1.5).y - y) / 1.5 > 1.8) return null;      // (the Kesselberg's forest stands on slopes up to 60 degrees)
-        return { e, y };
+        // (Task 11f) on a slope the trunk stands on the lowest ground round its foot, so its downhill side does not float
+        let low = y; for (let a = 0; a < 6; a++) low = Math.min(low, surf(x + Math.cos(a * 1.047) * TRUNK, z + Math.sin(a * 1.047) * TRUNK).y);
+        return { e, y: low };
       };
       const size = () => 0.78 + fr() * 0.5;
       // the tree line: every 4-7 m along each side where the ground behind the verge's end is forest, a trunk half a metre to a
