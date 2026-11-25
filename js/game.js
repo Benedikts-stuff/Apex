@@ -322,6 +322,7 @@
     const data = { v: 1, build: build ? build[1] : null, when: d.toISOString(), track: S.track, bike: S.bike, mode: S.mode, assist: S.assist, elec: t.elec0, device: t.pad ? 'pad' : 'keys', steerAssist: S.kbAssist, dt: H,
       done: !!done, time: result || null, seconds: r3(t.n * H), events: t.ev,
       inpFields: ['steer', 'throttle', 'brake', 'rearBrake', 'bodyX', 'bodyY'], inp: t.inp, inpFlags: t.fl, level: t.level, snap: t.snap,
+      ...(t.weather === 'wet' ? { weather: 'wet' } : {}),      // only in the wet (like the packed tape): a dry file stays as it was, and old files without it are dry
       stEvery: 4, stFields: ['x', 'z', 'y', 'yaw', 'speed', 'lean', 'pitch', 'slipAngle', 'gear', 'steerOut', 'throttleOut', 'brakeOut', 'hang', 'fb', 'surf'], st: t.st.map(r3) };
     try {
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
