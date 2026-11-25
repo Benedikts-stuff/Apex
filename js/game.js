@@ -95,7 +95,7 @@
     welcome: 'WILLKOMMEN BEI APEX', nameWhy: 'Unter diesem Namen stehen deine Zeiten in der Bestenliste. Deine Freunde sehen ihn dort.', nameLater: 'Enter: OK · Esc: später',
     raceNext: 'GEGEN PLATZ %n FAHREN', raceNextNote: 'Die Zeit direkt vor dir fährt als Geist mit. Schlag sie, und du rückst einen Platz vor.',
     boardSub: 'Die schnellsten Zeiten aller Spieler. Du fährst im Zeitfahren mit, jede Zielankunft zählt.', setNameHint: 'Noch ohne Namen: deine Zeiten zählen erst mit Namen.', topL: 'BESTENLISTE #1',
-    why: { time: 'Zeit passt nicht', drift: 'Lauf weicht ab', 'no finish': 'nicht im Ziel', tape: 'Aufzeichnung fehlerhaft', level: 'Fahrhilfen', elec: 'Elektronik', events: 'Aufzeichnung fehlerhaft', track: 'Strecke', bike: 'Bike' } });
+    why: { time: 'Zeit passt nicht', drift: 'Lauf weicht ab', 'no finish': 'nicht im Ziel', tape: 'Aufzeichnung fehlerhaft', level: 'Fahrhilfen', weather: 'Wetter', elec: 'Elektronik', events: 'Aufzeichnung fehlerhaft', track: 'Strecke', bike: 'Bike' } });
   Object.assign(STR.en, { board: 'LEADERBOARD', boardNote: 'The fastest times of all players on this track. The server rode every one of them again from its recording.', allBikes: 'ALL BIKES', bikeL: 'BIKE',
     nameL: 'NAME', nameSet: 'SET NAME', nameAsk: 'Your name for the leaderboard', nameHint: '2 to 16 characters · Enter: OK · Esc: cancel', nameErr: 'That did not work. Another name, or no connection?',
     raceRec: 'RACE #1', raceRecNote: 'The record run rides up the pass with you as a ghost.', offline: 'The leaderboard is online only, on the game’s Vercel page.', loadingB: 'Loading …', emptyB: 'No times yet. Set the first!',
@@ -120,7 +120,7 @@
     welcome: 'WELCOME TO APEX', nameWhy: 'Your times go on the leaderboard under this name. Your friends see it there.', nameLater: 'Enter: OK · Esc: later',
     raceNext: 'RACE PLACE %n', raceNextNote: 'The time just ahead of you rides along as a ghost. Beat it and you move up a place.',
     boardSub: 'The fastest times of all players. Every time trial you finish counts.', setNameHint: 'No name yet: your times count once you have one.', topL: 'LEADERBOARD #1',
-    why: { time: 'time does not match', drift: 'run drifts off', 'no finish': 'did not finish', tape: 'recording broken', level: 'assists', elec: 'electronics', events: 'recording broken', track: 'track', bike: 'bike' } });
+    why: { time: 'time does not match', drift: 'run drifts off', 'no finish': 'did not finish', tape: 'recording broken', level: 'assists', weather: 'weather', elec: 'electronics', events: 'recording broken', track: 'track', bike: 'bike' } });
   STR.de.ctlM.splice(2, 0, ['1 2 3 4', 'Traktion · ABS · Wheelie · Motorbremse umschalten']); STR.en.ctlM.splice(2, 0, ['1 2 3 4', 'Traction · ABS · wheelie · engine brake']);
   const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', sky: 'violet', rec: 'off', pick: 'tt' },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
