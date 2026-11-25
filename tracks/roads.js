@@ -2,8 +2,9 @@
    them with the server (api/_lib.js). A road file that throws on load is logged and skipped: the other roads and every route keep
    working, and that track answers 400. Needs AX (js/core.js) to be loaded first. */
 'use strict';
-const FILES = ['kesselberg.road.js'];
+const FILES = ['kesselberg.road.js', 'oberjoch.road.js'];
 const loaded = [];
 function add(name, load) { const before = Object.keys(AX.TRACKS || {}); try { load(); loaded.push(name); } catch (e) { for (const k of Object.keys(AX.TRACKS || {})) if (!before.includes(k)) delete AX.TRACKS[k]; console.error('road file ' + name + ' did not load: ' + e.message); } }
 add('kesselberg.road.js', () => require('./kesselberg.road.js'));
+add('oberjoch.road.js', () => require('./oberjoch.road.js'));
 module.exports = { FILES, loaded, add };

@@ -77,3 +77,14 @@ tiles with NaN, and the world step fills the missing cells from Copernicus GLO-3
 is 2.86 km from the border, so no corridor cell needs it: 0 cells filled from GLO-30 in the 149 corridor tiles, and
 none of the 505 505 corridor nodes within 300 m of the road has a NaN in the raw DGM1. The far rings (3 km and beyond) take
 GLO-30 over the border as designed.
+
+## Bays seen in the images, not in OSM
+
+From the Mapillary survey (`oberjoch.survey.json`); baked s, about ±20 m; side riding uphill.
+
+| s (m) | side | surface |
+| ----- | ---- | ------- |
+| 1450 | left | asphalt |
+| 1595–1635 | right | concrete grass pavers |
+| 2210 | right | asphalt |
+| 3320 | right | gravel |
