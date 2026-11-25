@@ -5,6 +5,8 @@
 -- The old server code keeps working against this: the old 10-argument apex_submit stays (it writes 'dry' rows, the column's default),
 -- apex_board only gains a column (the old code reads columns by name) and apex_rank's new argument has a default.
 -- AFTERWARDS (once the new server code is live): run the commented 'drop function' at the very end.
+-- NO ROLLBACK of the server code once this is live: the old apex_submit does not know the weather, so a dry run sent through it
+-- would take a player's wet row as his best on that bike and delete it (from the deploy until the old overload is dropped).
 
 begin;
 
@@ -34,7 +36,7 @@ $$;
 -- A new argument is a new function: the old 4-argument one goes (a call without p_weather finds this one and gets 'dry'; with both
 -- there the call would be ambiguous).
 drop function if exists public.apex_rank(text, text, text, uuid);
-create function public.apex_rank(p_track text, p_hash text, p_bike text, p_player uuid, p_weather text default 'dry')
+create or replace function public.apex_rank(p_track text, p_hash text, p_bike text, p_player uuid, p_weather text default 'dry')
 returns table (rank bigint, total bigint, run_id bigint, time_ms integer)
 language sql stable as $$
   with best as (
@@ -80,6 +82,9 @@ grant execute on function public.apex_rank(text, text, text, uuid, text) to serv
 grant execute on function public.apex_submit(uuid, text, text, text, text, jsonb, integer, text, integer, text, text) to service_role;
 
 commit;
+
+-- PostgREST picks up the changed functions now, not only at its next schema reload
+notify pgrst, 'reload schema';
 
 -- AFTER the new server code is live (nothing calls the old overload any more), run this line:
 -- drop function if exists public.apex_submit(uuid, text, text, text, text, jsonb, integer, text, integer, text);
