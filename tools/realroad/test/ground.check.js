@@ -5,7 +5,8 @@
    topmost ground triangle over it, found in the meshes' own triangles (a 2 m bucket index, no raycaster: ~1.2 M queries).
      holes    a point where no ground is drawn at all (no corridor tile, verge drape, road, parking bay, wall-top or lake over it):
               the sky, the haze or the far terrain shows through
-     phys     on the rideable band (past the asphalt, inside bar, within the ground strip) the drawn ground is the physics ground
+     phys     on the rideable band (past the asphalt, inside bar - past the ground strip's edge too, where a verge reaches it and
+              the physics holds the strip's last value level) the drawn ground is the physics ground
               (track.roadY) within 5 cm - points another leg of the road owns are skipped
      step     at the outer edge of the verge drape (the last point out from the road where the drape is hit, found to 0.4 mm), at
               every sample and every quarter between, the drape and the corridor grid under it are within 5 cm: no floating
@@ -90,7 +91,7 @@
             const x = x0 + nx * sg * d, z = z0 + nz * sg * d; n++;
             const y = any(x, z); if (!isFinite(y)) { holes.push([f, sg * d]); continue; }
             // the rideable band of this sample (a point the road's other leg owns, or past the road's ends, is not)
-            if (last || d < hw + 0.05 || d > Math.min(t.bar[s][i], W) - 0.05) continue;
+            if (last || d < hw + 0.05 || d > t.bar[s][i] - 0.05) continue;      // (Task 7 fix round: out to the verge's end, past W too)
             const j = t.nearest(x, z, i); if (Math.abs(j - i) > 2 || Math.abs(t.along(j, x, z)) > 1.2) continue;
             np++; const g = ground(x, z), e = g - t.roadY(x, z, i), a = Math.abs(e); if (isFinite(a)) worst = Math.max(worst, a);
             if (!(a <= 0.05)) phys.push([f, R2(sg * d), R3(e)]);

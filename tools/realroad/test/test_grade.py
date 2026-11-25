@@ -143,8 +143,6 @@ class GradeTest(unittest.TestCase):
         self.assertEqual(S[0]["side"], -1)
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class LotsTogetherTest(unittest.TestCase):
@@ -182,3 +180,7 @@ class LotsTogetherTest(unittest.TestCase):
         S = grade.surfaces([box(1, 6, 12, 26)], xz, np.zeros(26), self.W, lambda x, z: np.zeros(np.shape(x)))
         self.assertTrue(S[0]["near"] and S[0]["bend"] > grade.BEND)
         self.assertEqual(grade.clashes(S), [0])
+
+
+if __name__ == "__main__":
+    unittest.main()

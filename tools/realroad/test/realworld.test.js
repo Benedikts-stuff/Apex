@@ -52,12 +52,13 @@ function check(id, K) {
       // it ends at the barrier and the reach is a metre past it)
       const i = t.startIdx + Math.floor(r() * (t.finishIdx - t.startIdx)), s = r() < 0.5 ? 0 : 1, sg = s ? 1 : -1, Ei = Math.min(FG.E[s][i], FG.E[s][i + 1]), d = r() * (Ei - 0.5), x = t.px[i] + t.nx[i] * sg * d, z = t.pz[i] + t.nz[i] * sg * d;
       if (Math.abs(t.nearest(x, z, -1) - i) > 6) continue; n++;
-      const want = t.roadY(x, z, i); if (d <= Math.min(t.bar[s][i], 16)) worst = Math.max(worst, Math.abs(FG.surf(x, z).y - want));
-      // (past the strip's edge, 16 m, the drape runs from the physics' ground onto the grid, Task 7: there under the drape as drawn,
+      // (the whole rideable verge, past the strip's edge too where a verge reaches it: Task 7 fix round)
+      const want = t.roadY(x, z, i), Wd = t.strip.w, vEnd = Math.max(t.bar[s][Math.max(0, i - 1)], t.bar[s][i], t.bar[s][i + 1]); if (d <= t.bar[s][i]) worst = Math.max(worst, Math.abs(FG.surf(x, z).y - want));
+      // (past the strip's edge and the verge the drape runs from the physics' ground onto the grid, Task 7: there under the drape as drawn,
       // to a centimetre - it bends from the physics' level value down or up onto the grid there, metres at times, and between
       // its 25 cm columns the grid's creases stand a few millimetres over its chords; its polygon offset draws it over that)
-      const top = d > 16 ? RW.drapeAt(x, z, i) + 0.01 : want;
-      if (d > t.hw && gridY(x, z) > top - (d > Ei - 1 || d > 16 ? 0 : 0.02)) poke++;      // (it keeps 5 mm more: its test points lie 25 cm apart)
+      const past = d > Math.max(Wd, vEnd), top = past ? RW.drapeAt(x, z, i) + 0.01 : want;
+      if (d > t.hw && gridY(x, z) > top - (d > Ei - 1 || past ? 0 : 0.02)) poke++;      // (it keeps 5 mm more: its test points lie 25 cm apart)
     }
     assert.ok(n > 15000); assert.ok(worst < 0.05, 'surf on the rideable verge off by ' + worst);
     assert.strictEqual(poke, 0, 'grid above the drape at ' + poke + ' points');

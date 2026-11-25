@@ -163,18 +163,22 @@
     // (XN: its next column, the first on the grid)
     const COLS = drapeCols(hw, W), XR = [new Float32Array(N), new Float32Array(N)], XN = [new Float32Array(N), new Float32Array(N)];
     const XC = [new Int16Array(N), new Int16Array(N)];      // (XN's column)
-    for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) { let c = 0; while (c < COLS.length - 2 && COLS[c] < E[s][i] - 0.5 - 1e-6) c++; XR[s][i] = Math.min(COLS[c], W); XN[s][i] = COLS[c + 1]; XC[s][i] = c + 1; }
-    // (Task 7) exact no further than the ground strip's edge W: past it the physics holds the strip's last value level, which is
-    // no ground. A drape reaching past it (a verge out to the strip's edge, a parking lot) runs from the physics' ground at W onto
-    // the grid at its reach over its columns between (blend; elsewhere XR and XN are neighbouring columns and nothing changes)
+    // (a rideable verge's end, a row's own or its neighbours': between two rows the drape is the physics' ground out to the wider one)
+    const vergeEnd = (s, i) => Math.max(t.bar[s][Math.max(0, i - 1)], t.bar[s][i], t.bar[s][Math.min(N - 1, i + 1)]);
+    for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) { let c = 0; while (c < COLS.length - 2 && COLS[c] < E[s][i] - 0.5 - 1e-6) c++; XR[s][i] = Math.min(COLS[c], Math.max(W, vergeEnd(s, i))); XN[s][i] = COLS[c + 1]; XC[s][i] = c + 1; }
+    // (Task 7) exact no further than the ground strip's edge W or the rideable verge's end, whichever is further: past both the
+    // physics holds the strip's last value level, which is no ground and no bike reaches. A drape reaching past them (a verge out
+    // to the strip's edge, a parking lot) runs from the physics' ground there onto the grid at its reach over its columns between
+    // (blend; elsewhere XR and XN are neighbouring columns and nothing changes). On the verge itself, past W too, it is the
+    // physics' ground: what the bikes ride
     const blend = (sd, k, d) => { const a = XR[sd][k], b = XN[sd][k]; return d >= b - 1e-6 ? 1 : smoothstep(a, b, d); };
-    // (between the two the drape keeps the grid's own shape, offset by how far the physics' ground at W stands from the grid there,
-    // the offset fading out: blended straight from the level value it dipped under a lot rising past the edge, and the grid there
-    // was sunk under that dip)
+    // (between the two the ground the grid's nodes take there, below: from the physics' level value into the baked ground over 8 m
+    // past the strip's edge and the verge - so drape and grid have one shape and the grid need hardly be sunk under it - and onto
+    // the grid as drawn at its reach)
     const blendY = (sd, k, d, g) => {
       const f = blend(sd, k, d); if (f === 1) return g;
-      const sg = sd ? 1 : -1, L = XR[sd][k], gW = gridY(t.px[k] + t.nx[k] * sg * L, t.pz[k] + t.nz[k] * sg * L), yW = t.groundAt(k, sg * L);
-      return gW === gW ? g + (yW - gW) * (1 - f) : lerp(t.groundAt(k, sg * d), g, f);
+      const sg = sd ? 1 : -1, x = t.px[k] + t.nx[k] * sg * d, z = t.pz[k] + t.nz[k] * sg * d, P = Math.max(W, vergeEnd(sd, k));
+      return lerp(lerp(t.groundAt(k, sg * d), RW.natAt(x, z), smoothstep(P, P + 8, d)), g, f);
     };
     // per tile: ground height GH, metres past the barrier GE (99 far from the road), the terrain shader's distance from the
     // road RD, and the nearest road sample NI (-1 far from the road) for surf()'s exact answer next to the road
@@ -199,10 +203,12 @@
              beyond; it eases back into the tile's own ground over the next 8 m. So where the drape ends, the grid it is laid onto
              is the same ground: no step, no gap to look through. Under the asphalt it lies a little below the road. Where the
              grid's 2 m triangles would stand above the drape, they are lowered just enough (sinkUnderDrape, after all nodes) */
-          /* (Task 7) past the ground strip's edge W the baked ground itself: there the physics holds the strip's last value
-             level, which is no ground - drawn out to the drape's reach and eased from there, that level shelf stood over a parking
-             lot past the edge (the Oberjoch's lot on the outside of hairpin 3198, a metre over its graded surface) */
-          const phys = a > W ? GH[v] : t.roadY(x, z, i), L0 = Math.max(Es, Math.min(t.bar[s][i], W));
+          /* (Task 7) past the ground strip's edge W and the rideable verge the baked ground: there the physics holds the
+             strip's last value level, which is no ground - drawn out to the drape's reach and eased from there, that level shelf
+             stood over a parking lot past the edge (the Oberjoch's lot on the outside of hairpin 3198, a metre over its graded
+             surface). Eased into it over 8 m from there, so the drape running onto the grid past them does not bend. On a verge
+             reaching past W the physics' level value, which the bikes ride */
+          const P = Math.max(W, vergeEnd(s, i)), p0 = t.roadY(x, z, i), phys = a > P ? lerp(p0, GH[v], smoothstep(P, P + 8, a)) : p0, L0 = Math.max(Es, Math.min(t.bar[s][i], W));
           GH[v] = a <= hw + 0.15 ? phys - 0.12 : a <= L0 + 2 ? phys : lerp(phys, GH[v], smoothstep(L0 + 2, L0 + 10, a));
           if (d <= R) { GE[v] = a - t.bar[s][i]; RD[v] = a - (hw + 0.8); }
           if (a <= Math.max(E[s][Math.max(0, i - 1)], Es, E[s][Math.min(N - 1, i + 1)]) + 2) { NI[v] = i; near++; }
@@ -283,7 +289,7 @@
       const i = t.nearest(x, z, hint == null ? -1 : hint), y = Math.abs(t.lateral(i, x, z)) < hw + 22 ? drapeAt(x, z, i) : NaN;
       return y === y && !(g > y) ? y : g === g ? g : y === y ? y : RW.natAt(x, z);
     };
-    sinkUnderDrape(RW, t, E, XR, COLS, drapeAt);
+    sinkUnderDrape(RW, t, E, XR, COLS, drapeAt, XN);
     for (const T of tiles) for (let v = 0; v < T.GH.length; v++) { if (T.GH[v] < yLo) yLo = T.GH[v]; if (T.GH[v] > yHi) yHi = T.GH[v]; }
     // the height at grid node (ix, iz) counted from the box's corner, across tile edges (for normals without seams)
     const gh = (x, z) => { const T = RW.tileAt(x, z); if (!T) return NaN; const k = clamp(Math.round((x - T.x0) / step), 0, NN - 1), j = clamp(Math.round((z - T.z0) / step), 0, NN - 1); return T.GH[j * NN + k]; };
@@ -394,7 +400,7 @@
      (half a centimetre in the drape's last exact metre; past that the drape runs onto the grid). Each node by the most any of
      its triangles needs, a node on a tile's edge in both tiles alike (no crack between them). Lowering only ever lowers: it
      cannot push another triangle through anything */
-  function sinkUnderDrape(RW, t, E, XR, COLS, drapeAt) {
+  function sinkUnderDrape(RW, t, E, XR, COLS, drapeAt, XN) {
     const { NN, step, tiles } = RW, N = t.n, low = new Map(), key = (x, z) => (Math.round(x / step) + 5e5) * 1e6 + Math.round(z / step) + 5e5;
     // the drape's (or the ribbon's) height less the room the grid must keep under it at (x, z), NaN where neither lies over it
     // (the drape where it is drawn; under the ribbon the drape's own ground, the ribbon lies 2 cm over it)
@@ -402,10 +408,10 @@
       const i = t.nearest(x, z, hint), al = t.along(i, x, z); if ((i === 0 && al < 0) || (i === N - 1 && al > 0) || Math.abs(al) > 1.5) return NaN;
       const lat = t.lateral(i, x, z), a = Math.abs(lat), Es = E[lat >= 0 ? 1 : 0];
       if (a > reachOut(t, Es, i, al) - 0.5) return NaN;
-      // (NaN off the drape; past the exact physics' ground, where the drape runs onto the grid past the strip's edge, 8 mm: it bends
+      // (NaN off the drape; past the exact physics' ground, where the drape runs onto the grid past the strip's edge and the verge, 5 mm as in its last metre: it bends
       // between the test points there)
       const rE = reach(t, Es, i, al), rX = reach(t, XR[lat >= 0 ? 1 : 0], i, al);
-      return drapeAt(x, z, i) - (a > rX && rX < rE - 1 ? 0.008 : a > rE - 1 ? 0.005 : 0.025);
+      return drapeAt(x, z, i) - (a > rE - 1 || (a > rX && rX < rE - 1) ? 0.005 : 0.025);
     };
     const B = []; for (let p = 0; p <= 8; p++) for (let q = 0; q <= 8 - p; q++) B.push([p / 8, q / 8, 1 - (p + q) / 8]);      // 45 points over a triangle, 25 cm apart
     for (const T of tiles) {
@@ -424,16 +430,18 @@
       for (let j = 0; j < NN - 1; j++) for (let k = 0; k < NN - 1; k++) { const a = j * NN + k, bb = a + NN, c = bb + 1, d = a + 1; check(a, bb, d); check(bb, c, d); }
     }
     // the drape is straight between its own vertices: how far a triangle stands over it is largest at one of them (or at a
-    // corner of the triangle, or where their edges cross - the points above). So every exact drape vertex too
+    // corner of the triangle, or where their edges cross - the points above). So every exact drape vertex too, and (Task 7) every
+    // vertex where it runs from the physics' ground onto the grid past the strip's edge and the verge (XR to XN; elsewhere none)
     for (let s = 0; s < 2; s++) for (let i = 0, sg = s ? 1 : -1; i < N; i++) {
       const e = E[s][i];
-      for (let c = 0; c < COLS.length && COLS[c] <= XR[s][i] + 1e-6; c++) {
+      for (let c = 0; c < COLS.length && (COLS[c] <= XR[s][i] + 1e-6 || COLS[c] < XN[s][i] - 1e-6); c++) {
         const d = COLS[c], x = t.px[i] + t.nx[i] * sg * d, z = t.pz[i] + t.nz[i] * sg * d, T = RW.tileAt(x, z); if (!T) continue;
         const fx = clamp((x - T.x0) / step, 0, NN - 1), fz = clamp((z - T.z0) / step, 0, NN - 1), ix = Math.min(NN - 2, Math.floor(fx)), iz = Math.min(NN - 2, Math.floor(fz)), u = fx - ix, v = fz - iz;
         const a = iz * NN + ix, bb = a + NN, cc = bb + 1, dd = a + 1, V = u + v <= 1 ? [a, bb, dd] : [bb, cc, dd];
         if ((T.CV[V[0]] && T.CV[V[1]] && T.CV[V[2]]) || (T.wet[V[0]] && T.wet[V[1]] && T.wet[V[2]])) continue;
         const G = T.GH, y = u + v <= 1 ? G[a] + (G[dd] - G[a]) * u + (G[bb] - G[a]) * v : G[cc] + (G[bb] - G[cc]) * (1 - u) + (G[dd] - G[cc]) * (1 - v);
-        const ex = y - (t.groundAt(i, sg * d) - (d > e - 1 ? 0.005 : 0.025)); if (ex <= 0) continue;
+        const top = d <= XR[s][i] + 1e-6 ? t.groundAt(i, sg * d) - (d > e - 1 ? 0.005 : 0.025) : drapeAt(x, z, i) - 0.005; if (!(top === top)) continue;
+        const ex = y - top; if (ex <= 0) continue;
         for (const q of V) { const k = key(T.x0 + (q % NN) * step, T.z0 + Math.floor(q / NN) * step); if (!(low.get(k) >= ex)) low.set(k, ex); }
       }
     }

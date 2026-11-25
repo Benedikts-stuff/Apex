@@ -190,12 +190,13 @@ def survey_at(survey, s):
     return out, h, net
 
 
-def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parking=(), survey=()):
+def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parking=(), survey=(), strip_half=STRIP_HALF):
     """Per sample and side: types, off, surf, wall_h, hold (arrays [2, n]).
 
     xz [n, 2] metres, y [n] road height (same datum as ground), ground(x, z) and cover(x, z) vectorised,
     rails / walls: LineStrings, buildings: Polygons, parking: [(Polygon, surf)] (surf 0 asphalt, 3 gravel),
-    survey: [{s0, s1, side, kind}] (s in metres along xz)."""
+    survey: [{s0, s1, side, kind}] (s in metres along xz), strip_half: the ground strip's half width (strip, the track's config
+    `strip_half`, default STRIP_HALF)."""
     from scipy.spatial import cKDTree
 
     xz, y = np.asarray(xz, float), np.asarray(y, float)
@@ -307,7 +308,7 @@ def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parki
                         hits.append((seg[-1], psurf[kk]))
             if hits:
                 far, sf = max(hits)
-                park_off[side, i], park_surf[side, i] = min(hw + far, STRIP_HALF, fold[i]), sf
+                park_off[side, i], park_surf[side, i] = min(hw + far, strip_half, fold[i]), sf
                 continue          # cand stays NONE
             ray = _ray(p, nrm[i], side, hw, hw + max(HOUSE_REACH, RAIL_REACH))
             hb = _first_hit(_ray(p, nrm[i], side, hw, hw + HOUSE_REACH), bl, bt)

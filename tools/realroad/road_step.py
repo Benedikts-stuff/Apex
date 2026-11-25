@@ -56,11 +56,14 @@ def run(cfg, cd, out_dir):
         with open(sp) as f:
             survey = json.load(f)["stretches"]
         print("survey: %d stretches, %.0f m of road side" % (len(survey), sum(st["s1"] - st["s0"] for st in survey)))
+    # the ground strip's half width: 16 m (edges.STRIP_HALF) unless the track says (Task 7: the Oberjoch's 20 m covers its widest
+    # rideable verge, 15 m past a 4.1 m half width - past the strip the physics holds its last value level, which is no ground)
+    half = cfg.get("strip_half", 16)
     res = edges.compute(xz, y, cfg["width"], lambda x, z: ground.at(x, z), lambda x, z: cover.nearest(x, z).astype(np.uint8),
                         rails, walls, [Polygon(b["poly"]) for b in feat["buildings"]],
-                        [(Polygon(p["poly"]), 0 if p["surf"] == "asphalt" else 3) for p in feat["parking"]], survey)
+                        [(Polygon(p["poly"]), 0 if p["surf"] == "asphalt" else 3) for p in feat["parking"]], survey, half)
     runs = edges.runs(res, ds, float(s[-1]))
-    st = edges.strip(xz, y, cfg["width"], lambda x, z: ground.at(x, z))
+    st = edges.strip(xz, y, cfg["width"], lambda x, z: ground.at(x, z), half=half)
     ph = edges.photo(cfg["photo"], res, ds)
 
     # the race runs from startIdx 70 to finishIdx n-150 (js/track.js), so 220 m less than the baked line (the game resamples to ds ~1 m): the card shows the same
@@ -69,7 +72,7 @@ def run(cfg, cd, out_dir):
     obj = {"id": cfg["id"], "name": cfg["name"].upper(), "sub": sub, "width": cfg["width"], "open": True, "real": True,
            "styled": True, "region": cfg["region"], "seed": cfg["seed"], "alt0": round(alt0, 3),
            "pts": [[round(float(a), 2), round(float(b), 2), round(float(c), 2)] for (a, b), c in zip(xz, y)],
-           "edges": runs, "strip": {"ds": ds, "step": 1, "w": 16, "y": writejs.b64(st)}, "photo": ph}
+           "edges": runs, "strip": {"ds": ds, "step": 1, "w": half, "y": writejs.b64(st)}, "photo": ph}
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, cfg["id"] + ".road.js")
     writejs.write(path, "AX.TRACKS.%s" % cfg["id"], obj, HEADER % (cfg["id"], dem.LICENCE + ("; " + MAPILLARY if survey else "")))

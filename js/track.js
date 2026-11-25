@@ -468,15 +468,17 @@
        flatB[s][i] where the flat part ends. has[s]: the side has baked edges at all (a side without any keeps the strip) */
     _flatShoulder(has) {
       const N = this.n, RAMP = 2;
-      this.flatW = [new Float32Array(N), new Float32Array(N)]; this.flatB = [new Float32Array(N), new Float32Array(N)];
+      this.flatW = [new Float32Array(N), new Float32Array(N)]; this.flatB = [new Float32Array(N), new Float32Array(N)]; this.flatH = [new Uint8Array(N), new Uint8Array(N)];
       const flat = (s, i) => has[s] && this.barType[s][i] <= 3, PAST = [0.2, 0.6, 0.5, 0.6];
       for (let s = 0; s < 2; s++) for (let i0 = 0; i0 < N; ) {
         if (!flat(s, i0)) { i0++; continue; }
         let i1 = i0; while (i1 + 1 < N && flat(s, i1 + 1)) i1++;
         for (let i = i0; i <= i1; i++) {
-          // (Task 7: a retaining wall holds it to its first and last sample - eased in over its first and last samples where a verge
-          // or a bank goes on from it, the hillside the wall holds rose right behind its face and showed through it in slivers)
-          this.flatW[s][i] = this.barType[s][i] === 2 && this.wallHold && this.wallHold[s][i] ? 1 : Math.min(1, (i - i0 + 1) / (RAMP + 1), (i1 - i + 1) / (RAMP + 1));
+          this.flatW[s][i] = Math.min(1, (i - i0 + 1) / (RAMP + 1), (i1 - i + 1) / (RAMP + 1));
+          // (Task 7: behind a retaining wall's face - past its barrier line and its neighbours', where no bike goes - it holds whole
+          // to the wall's first and last sample: eased in there with the verge in front, the hillside the wall holds rose right
+          // behind its face and showed through it in slivers. In front of the face, on the rideable verge, the ramp stays as it was)
+          this.flatH[s][i] = this.barType[s][i] === 2 && this.wallHold && this.wallHold[s][i] ? 1 : 0;
           this.flatB[s][i] = this.bar[s][i] + PAST[this.barType[s][i]];
         }
         i0 = i1 + 1;
@@ -490,9 +492,12 @@
       const cc = clamp((d + S.w) / S.step, 0, S.cols - 1), c0 = Math.floor(cc), c1 = Math.min(c0 + 1, S.cols - 1), fc = cc - c0, v = S.v;
       const a = v[r0 * S.cols + c0] * (1 - fc) + v[r0 * S.cols + c1] * fc, b = v[r1 * S.cols + c0] * (1 - fc) + v[r1 * S.cols + c1] * fc;
       // a shoulder over the first 1.5 m past the asphalt: the strip steps up to a metre there, a bike riding off must not be kicked
-      const A = Math.abs(d), F = this.flatW ? this.flatW[d < 0 ? 0 : 1][i] : 0;
+      const A = Math.abs(d), sd = d < 0 ? 0 : 1; let F = this.flatW ? this.flatW[sd][i] : 0;
+      // (behind a retaining wall's face, and past its neighbours' barrier lines too: where a verge goes on from the wall's end, the
+      // ground between the two lines is that verge's, ridden, and stays as it was)
+      if (F > 0 && F < 1 && this.flatH[sd][i]) { const Bn = Math.max(this.bar[sd][Math.max(0, i - 1)], this.bar[sd][i], this.bar[sd][Math.min(this.n - 1, i + 1)]); F += (1 - F) * smoothstep(Bn, Bn + 0.3, A); }
       let k = smoothstep(this.hw, this.hw + 1.5, A);
-      if (F > 0) { const B = this.flatB[d < 0 ? 0 : 1][i]; k += (smoothstep(B, B + 1.5, A) - k) * F; }      // (a rail, bales, a wall or rock: flat to them, _flatShoulder)
+      if (F > 0) { const B = this.flatB[sd][i]; k += (smoothstep(B, B + 1.5, A) - k) * F; }      // (a rail, bales, a wall or rock: flat to them, _flatShoulder)
       return y + (a * (1 - fr) + b * fr) / 100 * k;
     }
     /* terrain under a world point on a real road: the strip's ground near the road, the strip's edge value beyond it (the browser world's corridor grid replaces this) */

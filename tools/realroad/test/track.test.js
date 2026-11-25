@@ -121,9 +121,9 @@ function check(id, K) {
         others++; continue;
       }
       let k0 = 0, k1 = 0; while (flat(sd, i - k0 - 1)) k0++; while (flat(sd, i + k1 + 1)) k1++;      // (samples of the run before and after it)
-      // (Task 7: a retaining wall holds it to its first and last sample)
-      const T = t.barType[sd][i], w = T === 2 && t.wallHold[sd][i] ? 1 : Math.min(1, (k0 + 1) / 3, (k1 + 1) / 3), B = t.bar[sd][i] + [0.2, 0.6, 0.5, 0.6][T];
-      for (let d = t.hw; d <= B; d += 0.1) { const want = t.py[i] + (g0(i, sg * d) - t.py[i]) * (1 - w); assert.ok(Math.abs(t.groundAt(i, sg * d) - want) < 1e-4, 'shoulder at ' + i + ' ' + sd + ' ' + d.toFixed(1) + ' (w ' + w.toFixed(2) + ')'); }
+      // (Task 7: behind a retaining wall's face, past its and its neighbours' barrier lines, it holds whole to its first and last sample)
+      const T = t.barType[sd][i], w = Math.min(1, (k0 + 1) / 3, (k1 + 1) / 3), B = t.bar[sd][i] + [0.2, 0.6, 0.5, 0.6][T], hold = T === 2 && t.wallHold[sd][i];
+      for (let d = t.hw; d <= B; d += 0.1) { const Bn = Math.max(t.bar[sd][Math.max(0, i - 1)], t.bar[sd][i], t.bar[sd][Math.min(t.n - 1, i + 1)]), wd = hold ? w + (1 - w) * sm(Bn, Bn + 0.3, d) : w, want = t.py[i] + (g0(i, sg * d) - t.py[i]) * (1 - wd); assert.ok(Math.abs(t.groundAt(i, sg * d) - want) < 1e-4, 'shoulder at ' + i + ' ' + sd + ' ' + d.toFixed(1) + ' (w ' + w.toFixed(2) + ')'); }
       for (const d of [B + 1.5, B + 3, t.hw + 9]) assert.ok(Math.abs(t.groundAt(i, sg * d) - (t.py[i] + stripAt(i, sg * d))) < 0.02, 'strip behind the barrier ' + i);
       let prev = t.groundAt(i, sg * t.hw); for (let d = t.hw; d <= t.hw + 6; d += 0.002) { const g = t.groundAt(i, sg * d); assert.ok(Math.abs(g - prev) < 0.06, 'jump at ' + i + ' ' + d.toFixed(2)); prev = g; }
       if (w < 1) ends++; else inner++; if (T === 1) bales++; if (T === 2) walls++; if (T === 3) rock++;

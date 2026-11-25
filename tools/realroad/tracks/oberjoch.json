@@ -12,6 +12,7 @@
     47.51483
   ],
   "width": 8.25,
+  "strip_half": 20,
   "region": "allgaeu",
   "corridor_m": 300,
   "far_km": 40,
