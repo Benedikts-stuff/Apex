@@ -8,12 +8,19 @@ const fs = require('fs');
 const path = require('path');
 
 // the same physics as the game (no rendering in these files)
-require('../js/core.js'); require('../js/track.js'); require('../js/input.js'); require('../js/race.js'); require('../js/physics.js'); require('../js/replay.js');
+require('../js/core.js'); require('../js/track.js');
+// the real roads (tracks/*.road.js, baked from open data): the manifest requires each by a literal path (so Vercel ships them) and each
+// adds itself to AX.TRACKS. A road file that fails to load is logged and skipped there; a missing manifest is logged here.
+let ROADS = { FILES: [], loaded: [] };
+try { ROADS = require('../tracks/roads.js'); } catch (e) { console.error('tracks/roads.js did not load: ' + e.message); }
+const ROAD_DIR = path.join(__dirname, '..', 'tracks');
+require('../js/input.js'); require('../js/race.js'); require('../js/physics.js'); require('../js/replay.js');
 const AX = globalThis.AX;
 
 // which physics checked a time: a fingerprint of the files that decide how a bike rides
 const PHYS_FILES = ['core.js', 'track.js', 'input.js', 'physics.js', 'replay.js'];
-const PHYSICS = (() => { const h = crypto.createHash('sha256'); for (const f of PHYS_FILES) { try { h.update(fs.readFileSync(path.join(__dirname, '..', 'js', f))); } catch (e) { h.update(f); } } return h.digest('hex').slice(0, 12); })();
+// the road files count too: a time is only valid on the very road it was ridden on
+const PHYSICS = (() => { const h = crypto.createHash('sha256'); for (const f of PHYS_FILES) { try { h.update(fs.readFileSync(path.join(__dirname, '..', 'js', f))); } catch (e) { h.update(f); } } for (const f of ROADS.FILES) { h.update(f); try { h.update(fs.readFileSync(path.join(ROAD_DIR, f))); } catch (e) { /* name only */ } } return h.digest('hex').slice(0, 12); })();
 
 const env = (k) => process.env['APEX_' + k] || process.env[k] || process.env['NEXT_PUBLIC_APEX_' + k] || '';
 const SB_URL = env('SUPABASE_URL').replace(/\/+$/, '');
@@ -99,4 +106,4 @@ function track(id) {
   return tracks[id];
 }
 
-module.exports = { AX, PHYSICS, db, send, route, httpErr, sha, player, cleanName, rude, limit, ipKey, track, env, SB_URL };
+module.exports = { ROADS, AX, PHYSICS, db, send, route, httpErr, sha, player, cleanName, rude, limit, ipKey, track, env, SB_URL };

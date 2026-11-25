@@ -1,0 +1,154 @@
+/* APEX — the plant library of the real roads: which plants grow on which land cover per region, and the new kinds built in the
+   style of the pass's own trees (js/passstyle.js pineGeometry / leafTreeGeometry): faceted, vertex-coloured, a trunk and a
+   crown of tiers or clumps, a cheaper far version with the same height and colours. Early autumn everywhere.
+
+   AX.Flora.REGIONS[region][coverClass] = [[kind, share], ...]   the mix per land cover class (cover classes: js/realworld.js)
+   AX.Flora.pick(region, coverClass, rng) -> kind | null          one draw from the mix; null where no tree grows
+   AX.Flora.geometry(kind, rng, h, opt) -> THREE.BufferGeometry   kind in KINDS; opt.far: the far version, opt.tone: the colour
+                                                                  of the near one (geometry().userData.flora.tone) so both match
+   AX.Flora.colours(kind)                                         the kind's colours (linear THREE.Color[]), e.g. for its leaves
+   'spruce' is the pass's own pine and 'leaf' its leaf tree (passstyle.js builds those two); this file builds the rest. Meadow
+   (4) is grass and flowers, rock and scree (9, 10) rocks, as passstyle.js places them: pick() gives no tree there.
+   The materials are the pass's: fir with the pine's (flat-shaded), beech, sycamore and reed with the leaf tree's. */
+(function (root) {
+  'use strict';
+  const AX = root.AX;
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+  const KINDS = ['fir', 'beech', 'sycamore', 'reed'];
+  const REGIONS = {
+    // Kesselberg: mountain mixed forest. OSM rarely says which leaves a forest has (class 1): the mix carries the species
+    voralpen: {
+      1: [['spruce', 0.45], ['beech', 0.30], ['sycamore', 0.15], ['fir', 0.10]],
+      2: [['spruce', 0.7], ['fir', 0.3]],
+      3: [['beech', 0.7], ['sycamore', 0.3]],
+      7: [['reed', 1]]
+    }
+  };
+  // the same in every region: the odd garden tree between the houses (passstyle.js places them sparsely)
+  const ANY = { 12: [['leaf', 1]] };
+  function pick(region, cls, rng) {
+    const mix = (REGIONS[region] || REGIONS.voralpen)[cls] || ANY[cls];
+    if (!mix) return null;
+    let r = rng();
+    for (const [kind, share] of mix) { if (r < share) return kind; r -= share; }
+    return mix[mix.length - 1][0];
+  }
+
+  /* ------------------------------------------------------------------ colours (written as on screen, used linear) */
+  let PAL = null;
+  const palette = () => {
+    if (PAL) return PAL;
+    const THREE = root.THREE, C = (h) => new THREE.Color(h).convertSRGBToLinear();
+    PAL = {
+      trunk: C('#4a3426'), firBark: C('#4f4338'), beechBark: C('#8a867c'), sycBark: C('#6e604f'),
+      fir: ['#203c31', '#25423a', '#1c362d', '#294639'].map(C),                   // darker and bluer than the spruce's greens
+      // early autumn: the beeches mostly still green to bronze with the first copper, the sycamores yellow-green with a little gold
+      beech: ['#5f7430', '#728034', '#8a8434', '#a0742e', '#b0642a', '#687a32'].map(C),
+      sycamore: ['#7c983a', '#8aa23c', '#96a83f', '#a6ae44', '#c0a83a'].map(C),
+      reed: ['#a89a5e', '#9a9a58', '#b5a36a', '#8e9450'].map(C), plume: C('#6e5446')
+    };
+    return PAL;
+  };
+  const nA = (x, z) => Math.sin(x + Math.sin(z * 0.73) * 1.7) * Math.cos(z * 0.87 - Math.sin(x * 0.55) * 1.3);
+
+  // triangles straight into arrays (non-indexed, one colour per corner), then one BufferGeometry with normals
+  const builder = () => {
+    const pos = [], col = [];
+    return {
+      pos, col,
+      tri(a, b, c, cl, k2, k3) { pos.push(...a, ...b, ...c); const c2 = k2 || cl, c3 = k3 || cl; col.push(cl.r, cl.g, cl.b, c2.r, c2.g, c2.b, c3.r, c3.g, c3.b); },
+      done(smooth) {
+        const THREE = root.THREE, g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+        g.computeVertexNormals(); return g;
+      }
+    };
+  };
+  // a tapered trunk of `sides` faces from y0 to y1
+  const trunk = (B, r0, r1, y0, y1, sides, cl) => {
+    for (let s = 0; s < sides; s++) {
+      const a0 = (s / sides) * 6.283, a1 = ((s + 1) / sides) * 6.283;
+      const p0 = [Math.cos(a0) * r0, y0, Math.sin(a0) * r0], p1 = [Math.cos(a1) * r0, y0, Math.sin(a1) * r0], q0 = [Math.cos(a0) * r1, y1, Math.sin(a0) * r1], q1 = [Math.cos(a1) * r1, y1, Math.sin(a1) * r1];
+      B.tri(p0, q0, p1, cl); B.tri(p1, q0, q1, cl);
+    }
+  };
+
+  /* silver fir: like the spruce a stack of tiers, but more of them and flat - each a wide, nearly level plate whose rim turns
+     slightly up - darker, and the crown stays broad far up before a short blunt top. Far: 4 tiers of 6 sides */
+  function fir(rng, h, far, tone) {
+    const P = palette(), B = builder(), tc = tone || P.fir[Math.floor(rng() * P.fir.length)], base = tc.clone(), r0 = h * 0.17;
+    const tiers = far ? 4 : 9, n = far ? 6 : 9, tr = h * 0.02 + 0.09;
+    trunk(B, tr, tr * 0.5, -0.8, h * 0.5, far ? 4 : 5, P.firBark);
+    for (let k = 0; k < tiers; k++) {
+      const f = k / tiers, y0 = h * (0.16 + f * 0.74), y1 = y0 + h * (0.1 - f * 0.02) * (9 / tiers) ** 0.5 + (k === tiers - 1 ? h * 0.08 : 0);
+      const rr = r0 * (1 - f * f * 0.75) * (0.88 + rng() * 0.24);
+      base.copy(tc).multiplyScalar(0.72 + f * 0.36);
+      const rim = []; for (let s = 0; s < n; s++) { const a = (s / n) * 6.283 + k * 0.6 + rng() * 0.3, r2 = rr * (0.85 + rng() * 0.3); rim.push([Math.cos(a) * r2, y0 + r2 * 0.05 - rng() * 0.12, Math.sin(a) * r2]); }
+      const tip = [(rng() - 0.5) * 0.12, y1, (rng() - 0.5) * 0.12], under = base.clone().multiplyScalar(0.5);
+      for (let s = 0; s < n; s++) { const p = rim[s], q = rim[(s + 1) % n]; B.tri(p, tip, q, base); B.tri(q, [0, y0 + 0.25, 0], p, under); }
+    }
+    const g = B.done(); g.userData.flora = { kind: 'fir', h, tone: tc }; return g;
+  }
+
+  /* beech and sycamore: the leaf tree's soft clumps on a slim trunk. The beech stands tall with an oval crown and a smooth grey
+     bark, the sycamore broad and round. Far: three plain clumps and a four-sided trunk */
+  function broadleaf(kind, rng, h, far, tone) {
+    const THREE = root.THREE, P = palette(), pal = P[kind], beech = kind === 'beech';
+    const parts = [], bark = beech ? P.beechBark : P.sycBark;
+    const tb = builder(); trunk(tb, h * 0.03 + 0.08, h * 0.018 + 0.04, -0.8, h * 0.7, far ? 4 : 6, bark); parts.push(tb.done());
+    const R0 = h * (beech ? 0.26 : 0.32), cy = h * (beech ? 0.64 : 0.6), sy = beech ? 1.18 : 0.84, tc = tone || pal[Math.floor(rng() * pal.length)];
+    const blobs = [[0, cy, 0, R0]];
+    const nb = far ? 2 : 4;
+    for (let k = 0; k < nb; k++) { const a = (k / nb) * 6.283 + rng() * 0.6, rr = R0 * (0.55 + rng() * 0.3), d = R0 * (0.5 + rng() * 0.35); blobs.push([Math.cos(a) * d, cy + (rng() - 0.35) * R0 * 0.9 * sy, Math.sin(a) * d, rr]); }
+    if (!far || beech) blobs.push([(rng() - 0.5) * R0 * 0.3, cy + R0 * 0.75 * sy, (rng() - 0.5) * R0 * 0.3, R0 * 0.6]);
+    // only the big middle clump is finely rounded; the side clumps and the top are plain twenty-sided ones (the faceted look,
+    // a quarter of the triangles: a real road has thousands of these near it)
+    blobs.forEach(([bx, by, bz, r], bi) => {
+      const g = new THREE.IcosahedronGeometry(1, far || bi ? 0 : 1), p = g.attributes.position, o = rng() * 50;
+      for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k), f = 1 + 0.16 * nA(x * 2.3 + o, z * 2.3 + y * 1.7); p.setXYZ(k, bx + x * r * f, by + y * r * f * 0.86 * sy, bz + z * r * f); }
+      g.computeVertexNormals();
+      const ng = g.index ? g.toNonIndexed() : g, q = ng.attributes.position, c = new Float32Array(q.count * 3), bc = pal[Math.floor(rng() * pal.length)].clone().lerp(tc, 0.5);
+      for (let k = 0; k < q.count; k++) {
+        const ly = (q.getY(k) - (cy - R0 * sy)) / (R0 * 2.2 * sy), out = Math.hypot(q.getX(k), q.getZ(k)) / (R0 * 1.4), sh = clamp(0.62 + 0.42 * ly + 0.12 * out, 0.5, 1.12) * (0.95 + 0.1 * rng());
+        c[k * 3] = bc.r * sh; c[k * 3 + 1] = bc.g * sh; c[k * 3 + 2] = bc.b * sh;
+      }
+      ng.setAttribute('color', new THREE.BufferAttribute(c, 3)); if (ng.attributes.uv) ng.deleteAttribute('uv'); parts.push(ng);
+    });
+    let n = 0; for (const g of parts) n += g.attributes.position.count;
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3); let o = 0;
+    for (const g of parts) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); col.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; g.dispose(); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.userData.flora = { kind, h, tone: tc }; return g;
+  }
+
+  /* reed: a clump of straw-coloured stems, each a thin three-sided spike leaning out a little, every other one with its dark
+     plume. Far: a few bare stems */
+  function reed(rng, h, far, tone) {
+    const P = palette(), B = builder(), tc = tone || P.reed[Math.floor(rng() * P.reed.length)], n = far ? 5 : 15, dark = tc.clone().multiplyScalar(0.55);
+    for (let k = 0; k < n; k++) {
+      const a = rng() * 6.283, d = Math.sqrt(rng()) * 0.45, x0 = Math.cos(a) * d, z0 = Math.sin(a) * d, hh = h * (0.7 + rng() * 0.3), lean = 0.1 + rng() * 0.2;
+      const lx = Math.cos(a) * lean * hh * 0.25, lz = Math.sin(a) * lean * hh * 0.25, w = 0.025, c = P.reed[Math.floor(rng() * P.reed.length)].clone().lerp(tc, 0.5);
+      const top = [x0 + lx, hh, z0 + lz], foot = (s) => { const b = s / 3 * 6.283 + a; return [x0 + Math.cos(b) * w, -0.2, z0 + Math.sin(b) * w]; };
+      for (let s = 0; s < 3; s++) B.tri(foot(s), top, foot(s + 1), dark, c, dark);
+      if (!far && k % 2 === 0) {      // the plume: a slim spindle round the stem's top
+        const m = [x0 + lx * 0.85, hh * 0.86, z0 + lz * 0.85], pw = 0.07, low = [x0 + lx * 0.75, hh * 0.74, z0 + lz * 0.75], hi = [x0 + lx * 1.1, hh * 1.04, z0 + lz * 1.1];
+        const ring = [0, 1, 2].map((s) => { const b = s / 3 * 6.283 + a * 2; return [m[0] + Math.cos(b) * pw, m[1], m[2] + Math.sin(b) * pw]; });
+        for (let s = 0; s < 3; s++) { B.tri(ring[s], hi, ring[(s + 1) % 3], P.plume); B.tri(ring[(s + 1) % 3], low, ring[s], P.plume); }
+      }
+    }
+    const g = B.done(); g.userData.flora = { kind: 'reed', h, tone: tc }; return g;
+  }
+
+  function geometry(kind, rng, h, opt) {
+    const far = !!(opt && opt.far), tone = opt && opt.tone;
+    if (kind === 'fir') return fir(rng, h, far, tone);
+    if (kind === 'beech' || kind === 'sycamore') return broadleaf(kind, rng, h, far, tone);
+    if (kind === 'reed') return reed(rng, h, far, tone);
+    throw new Error('flora: no geometry for ' + kind + ' (spruce and leaf are the pass\'s own)');
+  }
+
+  // a kind's leaf colours (the falling leaves of passstyle.js take them)
+  const colours = (kind) => palette()[kind];
+  AX.Flora = { KINDS, REGIONS, pick, geometry, colours };
+})(typeof globalThis !== 'undefined' ? globalThis : window);

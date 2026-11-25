@@ -13,7 +13,11 @@
 const { AX } = require('./_lib.js');
 
 const H = 1 / 120;
-const MAX_STEPS = 120 * 600;          // ten minutes (the pass from bottom to top; one lap of a circuit)
+/* Most a tape may hold: ten minutes (the pass from bottom to top; one lap of a circuit). Worked out for the Kesselberg, today's longest
+   road: the slowest AI bike there needs 158.10 s (duetto, pace 0.97); a slow rider takes twice that, 316 s = 37900 steps, and 1.5 times
+   that is 474 s = 56900 steps - under 72000, so the limit stays. TODO: the B500 stages are longer; re-check this number (and
+   maxDuration in vercel.json: the Kesselberg's re-ride takes well under a second) when they come. */
+const MAX_STEPS = 120 * 600;
 const MAX_SNAPS = 6, MAX_DRIFT = 1.0;  // corrections back onto the recorded line: at most this many, each at most this far [m]
 const TIME_TOL = 0.05;                // [s] the claimed time may be this far off the one ridden again
 const CHECK = 12;                     // a circuit's checkpoints: every 12th step (where the tape holds the bike's position)
@@ -117,4 +121,4 @@ function verifyLap(trackObj, bikeId, packed, claimed, lapNo, from) {
     ghost: { snap, elec0: e0, lead: lead == null ? 0 : lead } };
 }
 
-module.exports = { verify, verifyLap, readTape, gridBike, H, CHECK };
+module.exports = { verify, verifyLap, readTape, gridBike, H, CHECK, MAX_STEPS };

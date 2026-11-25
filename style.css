@@ -565,3 +565,8 @@ table.bigboard.lobby-t th.c4 { text-align: right; }
 .pg-board { zoom: var(--ui); }
 #menu.sub-mode .m-keys { position: static; justify-content: center; margin-top: clamp(18px, 3vh, 30px); padding-top: clamp(14px, 2.2vh, 22px); border-top: 1px solid rgba(243, 239, 230, 0.08); }
 .pg-row .scard { min-width: clamp(200px, 24vh, 320px); }
+
+/* the data credits of a real track: a muted footer line over the menu's foot (absolute, so nothing else moves) and under the loading text */
+.m-credits { position: absolute; left: 4vw; right: 4vw; bottom: 4px; z-index: 2; text-align: center; font-size: 10px; line-height: 1.35; letter-spacing: 0.03em; color: var(--paper-dim); opacity: 0.7; pointer-events: none; text-shadow: var(--shadow); }
+#loading i { display: block; margin: 26px auto 0; max-width: 640px; padding: 0 16px; font-style: normal; font-size: 10px; line-height: 1.4; letter-spacing: 0.03em; color: var(--paper-dim); opacity: 0.7; }
+@media (max-width: 600px) { .m-credits { left: 8px; right: 8px; bottom: 1px; font-size: 7.5px; line-height: 1.25; letter-spacing: 0; } }

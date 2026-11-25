@@ -175,7 +175,48 @@
   // over everything that faces up; grass and ground keep their colour instead
   const MATTE = (fs) => fs.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular = vec3(0.0); reflectedLight.indirectSpecular = vec3(0.0);');
   /* ------------------------------------------------------------------ materials */
-  function terrainMat(box, wet) {
+  /* real: a real road's ground (js/realworld.js), whose meshes carry aFor, the forest share from the land cover. There the forest
+     floor follows the cover instead of the noise, and from a hundred metres or so off, where the ground between the trunks no
+     longer shows, the forest takes its canopy's colour (dark spruce and fir green flecked with the beeches' copper); the dry
+     high grass stays out of it. real === 'ring': the 20 m ring beyond the corridor, whose forest is all canopy at any distance
+     (its cheap far trees stand on it, and the gaps between them must read as more forest). The other tracks get the very
+     shader they always had */
+  /* (Task 11g) real === true, the corridor's ground: the rock cuts (type-3 edges) where the hillside is too gentle for the rock
+     face to show (it shows only above about 40 degrees, realDressing) are rock in the ground itself - grey limestone and scree in
+     the rock palette, the face's own tone. aRock (0..1, realDressing writes it) marks the cut, from the barrier line to a metre
+     past its top; there the ground turns to rock where it is steeper than about 20-27 degrees (ROCK_BAND, on 1 - normal.y), its
+     edge into the grass soft and a little ragged */
+  const ROCK_BAND = { lo: 0.06, hi: 0.11 };
+  // the grass and the flowers keep off the ground from this rock weight (rb0 in the shader): the shader's edge noise (+-0.28) lifts
+  // patches of scree up from about 0.2, so a tuft standing on rock-coloured ground is not allowed from there, not only in the core
+  const ROCK_NOGRASS = 0.2;
+  const CUT_ROCK = `{
+            float rb0 = vRock * smoothstep(${ROCK_BAND.lo.toFixed(3)}, ${ROCK_BAND.hi.toFixed(3)}, 1.0 - vWN.y);
+            // its edge breaks up into patches of scree and grass (the noise taken with the height too: on xz alone it would be
+            // drawn out into streaks down a steep slope), and round it the grass thins to bare earth
+            vec2 nq = vW.xz + vW.y * vec2(0.6, 0.8);
+            float rb = smoothstep(0.32, 0.68, rb0 + ((nA(nq * 0.37 + vec2(3.0, 11.0)) - 0.5) * 0.3 + (nA(nq * 1.1 + vec2(-7.0, 2.0)) - 0.5) * 0.25) * step(0.001, rb0));
+            g = mix(g, ${v3(P.earth)} * 0.95, smoothstep(0.0, 0.45, rb0) * 0.4);
+            if (rb > 0.0) {
+              float fine = 1.0 - smoothstep(0.1, 0.3, fw2);      // (the scree's grain fades out before it can shimmer)
+              vec3 rc = mix(${v3(P.rock)}, ${v3(P.rockLight)}, smoothstep(0.25, 0.8, nA(nq * 0.21)));
+              // the bedding: a faint darker seam every 1.3 m of height (the face's ledges), wavering a little
+              float bed = smoothstep(0.84, 0.97, fract((vW.y + (nA(nq * 0.12) - 0.5) * 0.7) / 1.3));
+              rc *= 1.0 - 0.16 * bed * (1.0 - smoothstep(0.15, 0.6, fw2));
+              // scree: loose stones lighter and darker, finer up close
+              rc *= 0.86 + 0.24 * mix(0.5, nA(nq * 2.3), fine) + 0.08 * (mix(0.5, nA(nq * 7.0), 1.0 - smoothstep(0.028, 0.07, fw2)) - 0.5);
+              g = mix(g, rc * 0.88, rb);
+            }
+          }`;
+  const CANOPY = C('#2e4a39'), CANOPY_AUT = C('#9a6a30');
+  const FOREST_NOISE = `g = mix(g, ${v3(P.forestFloor)}, smoothstep(0.22, 0.5, forestM(vW.xz)) * smoothstep(8.0, 16.0, vRoad) * 0.55);
+          g = mix(g, ${v3(P.gDry)} * 0.95, smoothstep(230.0, 360.0, vW.y + vAltN) * 0.55);`;
+  const FOREST_COVER = (ring) => `float fo = smoothstep(0.15, 0.85, vFor);
+          g = mix(g, ${v3(P.forestFloor)}, fo * smoothstep(8.0, 16.0, vRoad) * 0.55);
+          g = mix(g, ${v3(P.gDry)} * 0.95, smoothstep(230.0, 360.0, vW.y + vAltN) * 0.55 * (1.0 - fo));
+          vec3 cnp = mix(${v3(CANOPY)}, ${v3(CANOPY_AUT)}, smoothstep(0.3, 0.9, nA(vW.xz * 0.013 + vec2(5.0, -2.0))) * 0.55);
+          g = mix(g, cnp, fo * ${ring ? '0.9' : 'smoothstep(80.0, 320.0, distance(vW, cameraPosition)) * 0.85'});`;
+  function terrainMat(box, wet, real) {
     const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uT = AX.windT; sh.uniforms.uBox = { value: box };
@@ -192,21 +233,21 @@
             float cl = smoothstep(0.05, 0.6, nA(cw * 0.0034) * 0.65 + nA(cw * 0.0012 + vec2(7.0, 3.0)) * 0.35);
             vCld = 0.2 * cl * smoothstep(30.0, 240.0, length(cb));
             vAltN = nA(vW.xz * 0.01) * 40.0;
-          }`);
+          }` + (real ? '\n          vFor = aFor;' : '') + (real === true ? '\n          vRock = aRock;' : ''));
+      if (real) sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFor; varying float vFor;' + (real === true ? ' attribute float aRock; varying float vRock;' : ''));
       sh.fragmentShader = MATTE(sh.fragmentShader).replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vWN; varying float vRoad; varying float vGrav; varying float vCld; varying float vAltN; uniform float uT; uniform vec4 uBox;\n' + GLSL_GROUND + (wet ? '\n' + GLSL_WET : ''))
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec3 g = groundCol(vW.xz);
           // the floor under the forest is darker; the high slopes turn to dry autumn grass
-          g = mix(g, ${v3(P.forestFloor)}, smoothstep(0.22, 0.5, forestM(vW.xz)) * smoothstep(8.0, 16.0, vRoad) * 0.55);
-          g = mix(g, ${v3(P.gDry)} * 0.95, smoothstep(230.0, 360.0, vW.y + vAltN) * 0.55);
-          float steep = smoothstep(0.5, 0.82, 1.0 - vWN.y);
+          ${real ? FOREST_COVER(real === 'ring') : FOREST_NOISE}
+          float steep = smoothstep(0.5, 0.82, 1.0 - vWN.y);${real ? '\n          steep *= 1.0 - 0.8 * fo;      // (a real road: forest grows on the steep slopes too; bare rock only where the cover is not forest)' : ''}
           float rk = nA(vW.xz * 0.09);
           g = mix(g, mix(${v3(P.rock)}, ${v3(P.rockLight)}, 0.5 + 0.5 * rk), steep);
           g = mix(g, ${v3(wet ? wetJS(P.earth, WET.earth) : P.earth)}, smoothstep(0.5, 0.0, vRoad) * 0.45);
           // gravel traps on the circuit: fine grey-beige stones, a soft raked edge into the grass. Only worked out where there can be
           // any: below vGrav -0.61 the edge noise cannot lift it above -0.35, so gm is exactly 0 there and the colour stays as it is
           // the fine stone grain fades out with distance before it can shimmer (taken outside the branch: derivatives need all pixels)
-          float fw2 = max(length(dFdx(vW.xz)), length(dFdy(vW.xz)));      // how much ground one pixel covers, along its longer side [m]
+          float fw2 = max(length(dFdx(vW.xz)), length(dFdy(vW.xz)));      // how much ground one pixel covers, along its longer side [m]${real === true ? '\n          ' + CUT_ROCK : ''}
           if (vGrav > -0.61) {
             float gm = smoothstep(-0.35, 0.35, vGrav + (nA(vW.xz * 0.45) - 0.5) * 0.5);
             float pb = mix(0.5, nA(vW.xz * 1.6), 1.0 - smoothstep(0.12, 0.31, fw2)) * 0.55 + mix(0.5, nA(vW.xz * 7.0), 1.0 - smoothstep(0.028, 0.07, fw2)) * 0.45;
@@ -216,8 +257,10 @@
           g = wetC(g, ${wetV(WET.grass)});      // after the rain: all of it wet (the earth by the road darker still, above)` : ''}
           g *= 1.0 - vCld;      // the cloud shadows (vertex shader)
           diffuseColor.rgb = g;`);
+      if (real) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFor;' + (real === true ? ' varying float vRock;' : ''));
     };
-    m.customProgramCacheKey = () => 'ps-terrain5' + (wet ? '-wet' : '');
+    if (real === true) m.userData.rockBand = ROCK_BAND;      // (for the checks; clones keep it)
+    m.customProgramCacheKey = () => (real === 'ring' ? 'ps-terrain5f' : real ? 'ps-terrain5rk' : 'ps-terrain5') + (wet ? '-wet' : '');
     return m;
   }
   /* the wet road (after the rain) by graphics level. r: the wet asphalt's roughness - it shapes the low sun's streak on the road
@@ -235,7 +278,8 @@
   const MIRB = 8;      // bikes mirrored at once: the length of the road shader's list of their contact patches (uMirrorC)
   // wet: null on a dry road; after the rain { q: the graphics level (WETQ), K: the sky (its colours are mirrored), mir: the
   // uniforms of the bikes' mirror (uMirror...; drawn and set in js/wet.js) }. A dry road's shader is exactly what it was
-  function roadMat(hw, loop, kw, lapLen, dirt, wet) {
+  // dash: [line, period] in metres for the centre line (a real road: the German rural 6 m line, 12 m gap); default the pass's 9 m half and half
+  function roadMat(hw, loop, kw, lapLen, dirt, wet, dash) {
     const m = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const WQ = wet ? WETQ[wet.q] || WETQ.high : null;
     m.onBeforeCompile = (sh) => {
@@ -293,7 +337,9 @@
           c *= 1.0 - 0.06 * (smoothstep(0.55, 0.0, abs(al - 0.95)) + smoothstep(0.55, 0.0, abs(al - 2.4)));
           c *= 1.0 - 0.05 * smoothstep(0.55, 0.9, nA(vec2(vR.y * 0.11, l * 0.35)));
           float edge = smoothstep(${(hw - 0.34).toFixed(2)} - aa, ${(hw - 0.34).toFixed(2)} + aa, al) * (1.0 - smoothstep(${(hw - 0.18).toFixed(2)} - aa, ${(hw - 0.18).toFixed(2)} + aa, al));
-          float dash = ${loop ? '0.0' : 'step(0.5, fract(vR.y / 9.0)) * (1.0 - smoothstep(0.07 - aa, 0.07 + aa, al))'};
+          float dash = ${loop ? '0.0' : (dash ? `step(${(1 - dash[0] / dash[1]).toFixed(4)}, fract(vR.y / ${dash[1].toFixed(1)}))` : 'step(0.5, fract(vR.y / 9.0))') + ' * (1.0 - smoothstep(0.07 - aa, 0.07 + aa, al))'};
+          ${loop ? '' : `// (a real road: a side open to a parking bay, aKb - its edge line broken, a metre painted and a metre left out)
+          float op = l < 0.0 ? vKb.x : vKb.y; edge *= 1.0 - op * step(0.5, fract(vR.y / 2.0));`}
           c = mix(c, ${v3(P.roadLine)}, max(edge, dash) * 0.88);
           vec3 sh2 = ${v3(P.shoulder)} * (0.94 + 0.08 * nA(vec2(vR.y * 0.4, l * 1.3)));
           ${loop ? `
@@ -311,7 +357,7 @@
           float chk = mod(floor((vR.y + 0.6) / 0.4) + floor((l + 20.0) / 0.4), 2.0);
           c = mix(c, mix(${v3(P.kerbWhite)}, vec3(0.03), chk), ln * (1.0 - smoothstep(${hw.toFixed(2)} - aa, ${hw.toFixed(2)} + aa, al)));
 ${DIRT_COL}` : `
-          c = mix(c, sh2, smoothstep(${hw.toFixed(2)} - aa, ${hw.toFixed(2)} + aa, al));`}
+          c = mix(c, sh2, smoothstep(${hw.toFixed(2)} - aa, ${hw.toFixed(2)} + aa, al) * (1.0 - op));`}
           diffuseColor.rgb = c;${!wet ? '' : `
           // after the rain: the asphalt soaked dark, the paint less so (the water lies on it as a film and it gleams). Puddles where
           // the water gathers: calm, closed patches, more toward the edges and in the road's dips (vWd), darker still (not on Trash)
@@ -383,7 +429,7 @@ ${DIRT_COL}` : `
         }`);
       else if (loop) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directSpecular *= 0.4; reflectedLight.indirectSpecular *= 0.55;');
     };
-    m.customProgramCacheKey = () => 'ps-road' + (loop ? '-loop' + hw + '-' + kw + '-' + lapLen.toFixed(2) : '') + (dirt ? '-dirt' : '') + (wet ? '-wet-' + wet.q : '');      // the lap length is baked into the shader
+    m.customProgramCacheKey = () => 'ps-road' + (loop ? '-loop' + hw + '-' + kw + '-' + lapLen.toFixed(2) : '') + (dirt ? '-dirt' : '') + (wet ? '-wet-' + wet.q : '') + (dash ? '-dash' + dash.join('/') : '');      // the lap length is baked into the shader
     return m;
   }
   // dry-stone wall: flat stones laid in courses that rise and dip a little along the wall; every stone its own length and tone,
@@ -628,11 +674,521 @@ ${DIRT_COL}` : `
     return { tex, roll, flush, reset, range: new THREE.Vector4(D[0], D[1], Wd, 0), data };
   }
 
+  // a straw bale, 1.12 m long with its two twines (the circuit's, and a real road's bale edges)
+  const BALE_L = 1.12;
+  function baleGeometry() {
+    const gb = new GeoBuilder();
+    gb.add(roundedBox(BALE_L, 0.42, 0.52, 0.06, 2), M(0, 0.21, 0), P.bale);
+    for (const x of [-0.3, 0.3]) gb.add(roundedBox(0.03, 0.43, 0.53, 0.01, 1), M(x, 0.21, 0), P.baleDark);     // the two twines
+    return gb.build();
+  }
+
+  /* ================================================================== a real road's roadside and race dressing.
+     All by rule from the baked data (nothing hand-placed), with random numbers of its own:
+       edges     by the baked type: rail (0) is drawn with the guardrails; bales (1) two high along the barrier line; rock (3) a
+                 row of boulders in the rock style along the cut, larger where the cut is higher; bank (4), house (5) and the open
+                 verge (6) get nothing - the ground, the house or the tree line is the edge there
+       furniture delineators every 50 m on the open verge, a kilometre stone every kilometre on the right, red and white chevron
+                 boards along the outside of every corner tighter than 40 m, a curve sign 80 m before every hairpin, a marshal
+                 post with its flags at every 3rd hairpin
+       data      the parking bays and the houses of the world file (js/realworld.js)
+     Small things in few draw calls: one instanced mesh per kind for the whole road (never culled, a few hundred instances).
+     o: { sc, t, surf, RW, hw, KW, tm, inst (instChunks0), cover(x, z) (nothing else grows on that 1 m cell), noTree, ckey } */
+  const HAIRPIN = 120 * Math.PI / 180;      // a corner turning this far or more is a hairpin
+  function realDressing(o) {
+    const { sc, t, surf, RW, hw, tm, noTree, ckey } = o, N = t.n, ds = t.ds, dr = AX.RNG(20261125), info = {}, T0 = performance.now();
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), pv = new THREE.Vector3(), sv = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+    const sgn = (s) => (s ? 1 : -1), at = (i, s, d) => [t.px[i] + t.nx[i] * sgn(s) * d, t.pz[i] + t.nz[i] * sgn(s) * d], gy = (i, s, d) => t.groundAt(i, sgn(s) * d);
+    // which bar side is on the traffic's right at sample i (x east, z south: the right of heading (cos, sin) is (-sin, cos))
+    const right = (i) => (-Math.sin(t.yaw[i]) * t.nx[i] + Math.cos(t.yaw[i]) * t.nz[i] > 0 ? 1 : 0);
+    // the turn that faces a board toward the road from side s (its local +z), and the one that faces it back down the road
+    const toRoad = (i, s) => Math.atan2(-sgn(s) * t.nx[i], -sgn(s) * t.nz[i]), toTraffic = (i) => Math.atan2(-Math.cos(t.yaw[i]), -Math.sin(t.yaw[i]));
+    // one instanced mesh for the whole road: items [x, y, z, ry, sx, sy, sz]; tint: random numbers for a light grey tint each
+    const tc = new THREE.Color(), inst = (geo, mat, L, name, cast, tint) => {
+      if (!L.length) return 0;
+      const im = new THREE.InstancedMesh(geo, mat, L.length);
+      L.forEach(([x, y, z, ry, sx, sy, sz], k) => { q.setFromAxisAngle(UP, ry); sv.set(sx || 1, sy || sx || 1, sz || sx || 1); m4.compose(pv.set(x, y, z), q, sv); im.setMatrixAt(k, m4); if (tint) im.setColorAt(k, tc.setHSL(0, 0, 0.88 + tint() * 0.2)); });
+      im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.castShadow = cast !== false; im.receiveShadow = true; im.frustumCulled = false; im.name = name; sc.add(im);
+      return L.length;
+    };
+    const coverDisc = (x, z, r, set) => { for (let a = Math.floor(x - r); a <= x + r; a++) for (let b = Math.floor(z - r); b <= z + r; b++) if (Math.hypot(a + 0.5 - x, b + 0.5 - z) <= r + 0.71) { if (set) set.add(ckey(a + 0.5, b + 0.5)); else o.cover(a + 0.5, b + 0.5); } };
+    /* where a board, sign or stone stands on side s at sample i: never on the rideable verge, where a bike would pass through it -
+       just past its end (an open verge) or just behind the barrier line. Only where the open verge is wider than WIDE past the
+       asphalt (an open meadow, a parking bay) it stands off the asphalt's edge as on a real road, and is listed (info.wide) */
+    const WIDE = 6;
+    const behind = (i, s) => t.bar[s][i] + (t.barType[s][i] === 1 ? 0.9 : t.barType[s][i] === 6 ? 0.3 : 0.4);      // (behind a row of bales: past it)
+    const isWide = (i, s) => t.barType[s][i] === 6 && t.bar[s][i] - hw > WIDE;
+    info.wide = [];
+    const furnD = (i, s, off, kind) => { if (!isWide(i, s)) return behind(i, s); info.wide.push([kind, i, s, +t.bar[s][i].toFixed(1)]); return hw + off; };
+    // nothing of it stands on a parking bay or its access apron (their outlines as drawn), nor within r metres of one
+    const bays = RW.parkingOutlines ? RW.parkingOutlines(t).map(({ O }) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of O) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return { O, x0, x1, z0, z1 }; }) : [];
+    const inBay = (x, z, r) => bays.some(({ O, x0, x1, z0, z1 }) => {
+      if (x < x0 - r || x > x1 + r || z < z0 - r || z > z1 + r) return false;
+      let o = false, e = 1e9;
+      for (let a = 0, b = O.length - 1; a < O.length; b = a++) {
+        const [ax, az] = O[b], [bx, bz] = O[a]; if ((az > z) !== (bz > z) && x < ax + (bx - ax) * (z - az) / (bz - az)) o = !o;
+        const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)); e = Math.min(e, Math.hypot(ax + dx * u - x, az + dz * u - z));
+      }
+      return o || e < r;
+    });
+    // a stone or sign that would stand on a bay moves on down the road (up to 20 m) until it is clear of it
+    const clearOfBays = (i, s, dOf) => { for (let k = 0; k <= 20; k++) { const j = Math.min(N - 1, i + k), [x, z] = at(j, s, dOf(j)); if (!inBay(x, z, 0.6)) return j; } return i; };
+
+    // ---- bales (type 1): two high along the barrier line, their inner face on it
+    {
+      const list = [];
+      for (let s = 0; s < 2; s++) {
+        let acc = 0, x0 = null, z0 = null;
+        for (let i = 0; i < N; i++) {
+          if (t.barType[s][i] !== 1) { x0 = null; acc = 0; continue; }
+          const d = t.bar[s][i] + 0.27, [x, z] = at(i, s, d);
+          if (x0 !== null) acc += Math.hypot(x - x0, z - z0); x0 = x; z0 = z;
+          if (acc !== 0 && acc < BALE_L + 0.04) continue; acc = 0;
+          const y = gy(i, s, d), ry = -t.yaw[i] + (dr() - 0.5) * 0.06;
+          list.push([x, y, z, ry, 1]);
+          if (dr() < 0.92) list.push([x + (dr() - 0.5) * 0.06, y + 0.42, z + (dr() - 0.5) * 0.06, ry + (dr() - 0.5) * 0.08, 1]);
+        }
+      }
+      info.bales = inst(baleGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), list, 'psBale', true, dr);
+    }
+    // ---- (Task 11f) no tree stands against a valley wall (a parapet, wallHold 0): none within 1.5 m behind it, where its crown
+    // would sit on the wall
+    for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) if (t.barType[s][i] === 2 && !t.wallHold[s][i]) for (const L of [0, 0.75, 1.5]) { const [x, z] = at(i, s, t.bar[s][i] + L); coverDisc(x, z, 1, noTree); }
+    // ---- rock (type 3, Task 11e Part E, Task 11f): the cut itself as a rock face - layered limestone in the low-poly style, from
+    // the foot just behind the barrier line up to the top of the cut, fitted to the ground as drawn (RW.drawnAt: the drape or the
+    // corridor grid, whichever is on top). Per sample of a rock run a row across it: the drawn ground's profile behind the foot
+    // (every STEP out to REACH) gives the top of the cut (where the ground, having risen, flattens to SLOPE) and d(h), how far out
+    // the ground first reaches height h. The face rises in J ledged layers of one height for the whole run (the bedding runs
+    // along the road; a lower cut has fewer of them): each layer a near-vertical front, set back at the ledge above it. Blocks of
+    // 2.5-4.5 m along the road stand out a little each, the joints between them set back and darker; the undersides of the
+    // ledges darker too. Physics as before: the bike stops at the barrier line.
+    // Rock only shows where the ground is a cut, from its foot up: where the hillside over a metre of height is gentler than
+    // about 40 degrees (a grassy slope, the rounded top of the cut) the face lies BURY behind and under the ground there, and
+    // so does all of it above, so the grass is the edge and the rock dies into it; over its last TAPER metres at either end of
+    // a run all of it sinks into the hillside (against a wall's pier only what rises above the wall), so no run ends as an
+    // open shell or a staircase up a slope. Where it shows it stands CLEAR in front
+    // of the hillside at every point of its surface (rows, between them, across them), so the ground never pokes through and is
+    // never close enough behind it to draw through it. Its front faces the road on both sides. Over the top it tucks into the
+    // hillside. Where the survey saw rockfall netting (rockNet) a dark net lies on the face where it shows (3 cm off its
+    // surface, its own triangles), with posts along its top; a few fallen stones lie at the foot, behind the barrier line.
+    // Nothing grows on the rock that shows, and no tree stands on it or within TREE metres behind its top
+    {
+      const FOOT = 0.55, REACH = 14, STEP = 0.25, SLOPE = 0.55, CLEAR = 0.2, BURY = 0.35, LAYER = 1.3, CHUNK = 120, TAPER = 4, TAPER_WALL = 3, TREE = 2.5;
+      const faceMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, side: THREE.DoubleSide });
+      const netTex = (() => {
+        const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+        g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 0); g.lineTo(64, 64); g.moveTo(64, 0); g.lineTo(0, 64); g.stroke();
+        const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; return tx;
+      })();
+      // (no specular: thin wires catching the low sun read white. Drawn a little in front of the face it lies on)
+      const netMat = new THREE.MeshLambertMaterial({ map: netTex, color: 0x121315, alphaTest: 0.45, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
+      const posts = [], falls = [], fallG = rockGeometry(dr), tcol = new THREE.Color();
+      info.rock = 0; info.rockRows = 0; info.rockNets = 0; info.rockBuried = 0;
+      const ground = RW.drawnAt ? (x, z, i) => RW.drawnAt(x, z, i) : (x, z) => surf(x, z).y;
+      // (Task 11g) per side and sample of a rock run: how far out its cut reaches (its top + CUT_PAST) and how much of it is rock
+      // along the road (easing in over the run's first and last metres); 0 off the runs. The ground there is rock (below)
+      const CUT_PAST = 1, cutOut = [new Float32Array(N), new Float32Array(N)], cutE = [new Float32Array(N), new Float32Array(N)];
+      for (let s = 0; s < 2; s++) for (let i0 = 0; i0 < N; ) {
+        if (t.barType[s][i0] !== 3) { i0++; continue; }
+        let i1 = i0; while (i1 + 1 < N && t.barType[s][i1 + 1] === 3) i1++;
+        const run = []; for (let i = i0; i <= i1; i++) run.push(i);
+        const wall0 = i0 > 0 && t.barType[s][i0 - 1] === 2, wall1 = i1 + 1 < N && t.barType[s][i1 + 1] === 2;
+        i0 = i1 + 1;
+        if (run.length < 3) continue;
+        // the drawn ground behind each row's foot: [lateral, height, running max] from just behind the barrier line; the top of
+        // the cut and its height over the foot
+        let along = 0;
+        const rows = run.map((i, r) => {
+          if (r) along += Math.hypot(t.px[i] - t.px[run[r - 1]], t.pz[i] - t.pz[run[r - 1]]);
+          const bar = t.bar[s][i], Ls = bar + 0.05, L0 = bar + FOOT, prof = []; let m = -Infinity;
+          for (let d = 0; Ls + d <= L0 + REACH + 1e-6; d += STEP) { const [x, z] = at(i, s, Ls + d), y = ground(x, z, i); m = Math.max(m, y); prof.push([Ls + d, y, m]); }
+          const k0 = Math.round((L0 - Ls) / STEP), y0 = prof[k0][1]; let top = prof.length - 1;
+          for (let k = k0 + 4; k < prof.length; k++) if (prof[k][2] - y0 > 0.8 && (prof[k][1] - prof[k - 4][1]) / (4 * STEP) < SLOPE) { top = k; break; }
+          return { i, bar, L0, prof, y0, top, H: Math.max(0.3, prof[top][2] - y0), along };
+        });
+        const total = along, maxH = Math.max(...rows.map((R) => R.H)), J = clamp(Math.round(maxH / LAYER), 1, 9), LH = maxH / J, M = 3 * J + 2;
+        // blocks along the road: a joint every 2.5-4.5 m, each block's layers standing out by their own amount
+        let next = 0, blk = null;
+        const verts = [], cols = [], show = [], nets = [];
+        // per vertex: where it stands when it shows (Le, ye), where it lies when buried (Lb, yb), and how steep the ground is there
+        const raw = rows.map((R) => {
+          const { i, bar, L0, prof, y0, top, H } = R;
+          const joint = R.along >= next; if (joint) { next = R.along + 2.5 + dr() * 2; blk = Array.from({ length: J }, () => [0.05 + dr() * 0.3, dr()]); }
+          const d = (h) => { for (let k = 0; k <= top; k++) if (prof[k][2] >= h) return k ? prof[k - 1][0] + (prof[k][0] - prof[k - 1][0]) * (h - prof[k - 1][2]) / Math.max(1e-6, prof[k][2] - prof[k - 1][2]) : prof[0][0]; return prof[top][0]; };
+          const gAt = (L) => { const k = clamp((L - prof[0][0]) / STEP, 0, prof.length - 1), k0 = Math.floor(k), k1 = Math.min(k0 + 1, prof.length - 1); return prof[k0][1] + (prof[k1][1] - prof[k0][1]) * (k - k0); };
+          // (how steep the ground is round height h: its mean slope over a metre of height there, from the foot or to the top)
+          const steep = (h) => { const hi = Math.min(y0 + H, Math.max(y0, h - 0.5) + 1), lo = Math.max(y0, hi - 1); return hi - lo < 0.2 ? 0 : (hi - lo) / Math.max(0.02, d(hi) - d(lo)); };
+          const V = [], C = [];
+          const Lf = Math.max(bar + 0.05, L0 - 0.12), yf = ground(...at(i, s, Lf), i) - 0.03;      // (the foot: on the drawn ground)
+          V.push([Lf, yf, Lf, yf - 0.22, 1, yf]); tcol.copy(P.rock).multiplyScalar(0.85 * 0.72); C.push(tcol.r, tcol.g, tcol.b);
+          for (let j = 0; j < J; j++) {
+            const hb = y0 + Math.min(H, LH * j), ht = y0 + Math.min(H, LH * (j + 1)), F = L0 + (d(hb) - L0) * 0.85 - (joint ? -0.3 : blk[j][0]);
+            for (const [f, shade] of [[0, 0.72], [0.5, 1], [1, 1.08]]) {
+              const h = hb + (ht - hb) * f, dh = d(h);
+              const Le = Math.max(bar + 0.05, Math.min(F + (h - hb) * 0.15, dh - CLEAR)), ye = Math.max(h, gAt(Le) + 0.02);
+              const Lb = dh + BURY, yb = Math.min(h, gAt(Lb)) - 0.25;
+              V.push([Le, ye, Lb, yb, smoothstep(0.55, 1.1, steep(h)), h]);
+              tcol.copy(P.rock).lerp(P.rockLight, joint ? 0.1 : blk[j][1]).multiplyScalar(0.85 * (joint ? 0.6 : shade * (0.92 + 0.08 * (j % 2))));
+              C.push(tcol.r, tcol.g, tcol.b);
+            }
+          }
+          // over the top: tucked into the hillside half a metre further out
+          const Lt = Math.max(bar + 0.05, prof[top][0] + 0.5), yt = gAt(Lt) - 0.25; V.push([Lt, yt, Lt, yt, 0, yt]); tcol.copy(P.rock).multiplyScalar(0.85); C.push(tcol.r, tcol.g, tcol.b);
+          cols.push(C);
+          return V;
+        });
+        // whether each vertex shows: the steepness smoothed over five rows and three vertices (no single row pokes out of the
+        // grass), times the ends' taper, at least half; else it lies buried and the face runs into the ground between them.
+        // Against a wall's pier only what rises above the wall tapers, eased in over a metre of height with its middle at the
+        // wall's top: the last row shows no higher than the pier (wall top + 0.24), which closes it
+        const wallTop = (j) => t.py[j] + t.wallH[s][j], top0 = wall0 ? wallTop(run[0] - 1) - 0.5 : -1e9, top1 = wall1 ? wallTop(run[run.length - 1] + 1) - 0.5 : -1e9;
+        const ends = rows.map((R) => [smoothstep(0, wall0 ? TAPER_WALL : TAPER, R.along), smoothstep(0, wall1 ? TAPER_WALL : TAPER, total - R.along)]);
+        rows.forEach((R, r) => {
+          const [e0, e1] = ends[r];
+          // (the rock shows from its foot up as far as it is steep: above a layer laid into the ground none shows again, so no
+          // slab of rock hangs out over a grassy band)
+          const row = [], sh = []; let wBelow = 1;
+          for (let k = 0; k < M; k++) {
+            const [Le, ye, Lb, yb, , h] = raw[r][k], wEnd = (1 + (e0 - 1) * smoothstep(top0, top0 + 1, h)) * (1 + (e1 - 1) * smoothstep(top1, top1 + 1, h));
+            let w = 0, n = 0; for (let q = Math.max(0, r - 2); q <= Math.min(rows.length - 1, r + 2); q++) for (let c = Math.max(1, k - 1); c <= Math.min(M - 2, k + 1); c++) { w += raw[q][c][4]; n++; }
+            w = k === 0 ? 1 : k === M - 1 ? 0 : Math.min(wBelow, (w / n) * wEnd); if (k) wBelow = w;
+            const on = w >= 0.5; row.push(on ? Le : Lb, on ? ye : yb); sh.push(on ? 1 : 0);
+          }
+          verts.push(row); show.push(sh);
+        });
+        // (Task 11i) the end taper buries a row whole, the next to one that shows to the top. Where the ground past the end then
+        // comes out over the face's line (a bank, the hillside climbing along the road) the buried row left a recess between the
+        // face's end and that ground: its own ledge in front of the hillside, set back behind the face - the hill behind the rock,
+        // seen in a dark slot at its foot. So in the rows the taper buries, a vertex shows after all where the row before it (toward
+        // the run's middle) shows it, the foot is on that row's level (not a face stood on a bank) and the drawn ground one sample
+        // further on lies over it: the face runs on into that ground, which covers its end
+        for (const dir of [1, -1]) {
+          for (let q = 1; q < rows.length; q++) {
+            const r = dir > 0 ? q : rows.length - 1 - q, prev = r - dir, R = rows[r];
+            if (ends[r][dir > 0 ? 1 : 0] >= 1 || Math.abs(raw[r][0][1] - raw[prev][0][1]) > 0.3) continue;
+            const i2 = clamp(R.i + dir, 0, N - 1);
+            for (let k = 1; k < M - 1; k++) {
+              if (show[r][k]) continue; if (!show[prev][k] || (k > 1 && !show[r][k - 1])) break;
+              const [Le, ye] = raw[r][k]; if (!(ground(...at(i2, s, Le), i2) > ye + 0.05)) break;
+              show[r][k] = 1; verts[r][k * 2] = Le; verts[r][k * 2 + 1] = ye;
+            }
+          }
+        }
+        rows.forEach((R, r) => {
+          const row = verts[r], sh = show[r];
+          // (Task 11h) the foot shows only under a face that shows: in a row laid into the ground it lies under it too. Left on the
+          // ground, its edges to the next row's foot ran straight over a hillside bending between them - past a run's end, where the
+          // ground climbs off the barrier line, a dark sliver of rock standing out of the slope)
+          if (!sh[1]) { sh[0] = 0; row[1] = raw[r][0][3]; }
+          cutOut[s][R.i] = R.prof[R.top][0] + CUT_PAST; cutE[s][R.i] = smoothstep(-1, 3, Math.min(R.along, total - R.along));
+          if (t.rockNet[s][R.i]) nets.push([r, R.along]);
+          // a fallen stone now and then at the foot, behind the barrier line
+          if (dr() < 0.1) { const k = 0.1 + dr() * 0.08, [x, z] = at(R.i, s, R.bar + 0.32); falls.push([x, gy(R.i, s, R.bar + 0.32) - 0.03, z, dr() * 6.28, k]); }
+          // no grass on the rock that shows (nor on the ground just behind it), no tree on the face or just behind its top
+          for (let k = 1; k < M - 1; k++) if (sh[k]) { const [x, z] = at(R.i, s, row[k * 2]); coverDisc(x, z, 0.6); }
+          for (let L = R.bar; L <= verts[r][(M - 1) * 2] + TREE; L += 0.5) { const [x, z] = at(R.i, s, L); coverDisc(x, z, 1.5, noTree); }
+        });
+        // the face is flat between its vertices: where the hillside bends between them it could still rise through it, or come
+        // within a few centimetres behind it (then the depth test lets the grass draw through the rock). Every triangle that shows
+        // is checked at its corners, edge middles and centre: the drawn ground under the point stays 3 cm below it, and CLEAR/2
+        // further toward the hillside still under it. Where it does not, the triangle's vertices come out toward the road, 6 cm a
+        // time (never in front of the barrier line; up, where they cannot), until it holds. Its lowest 30 cm, where it meets the
+        // ground, are left out. A triangle buried throughout stays under the ground - (Task 11h) 15 cm at points no more than 0.5 m
+        // apart (a buried row can lie metres off the next: between them the hillside dips, and a straight edge stood out of it),
+        // the tuck over the top included
+        const xyz = (r, k) => { const [x, z] = at(rows[r].i, s, verts[r][k * 2]); return [x, verts[r][k * 2 + 1], z]; };
+        const tris = []; for (let r = 0; r + 1 < rows.length; r++) for (let k = 0; k + 1 < M; k++) tris.push([r, k, r + 1, k, r, k + 1], [r, k + 1, r + 1, k, r + 1, k + 1]);
+        const BC = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5], [1 / 3, 1 / 3, 1 / 3]];
+        const grid = (P3) => {
+          const e = Math.max(Math.hypot(P3[1][0] - P3[0][0], P3[1][1] - P3[0][1], P3[1][2] - P3[0][2]), Math.hypot(P3[2][0] - P3[0][0], P3[2][1] - P3[0][1], P3[2][2] - P3[0][2]), Math.hypot(P3[2][0] - P3[1][0], P3[2][1] - P3[1][1], P3[2][2] - P3[1][2]));
+          const n = clamp(Math.ceil(e / 0.5), 2, 32), G = []; for (let a = 0; a <= n; a++) for (let b = 0; b <= n - a; b++) G.push([a / n, b / n, (n - a - b) / n]); return G;
+        };
+        let dirty = tris;
+        for (let pass = 0; pass < 12 && dirty.length; pass++) {
+          const moved = new Set();
+          for (const T of dirty) {
+            const vs = [[T[0], T[1]], [T[2], T[3]], [T[4], T[5]]], P3 = vs.map(([r, k]) => xyz(r, k)), on = vs.map(([r, k]) => show[r][k]);
+            const nOn = on[0] + on[1] + on[2];
+            const i = rows[T[0]].i, ox = t.nx[i] * sgn(s), oz = t.nz[i] * sgn(s), foot = Math.min(verts[T[0]][1], verts[T[2]][1]);
+            let over = 0;
+            // (a triangle running into the ground: only its corners that show are held clear of it)
+            for (const [a, b, c] of nOn === 0 ? grid(P3) : nOn < 3 ? BC.slice(0, 3).filter((q, n) => on[n]) : BC) {
+              const x = P3[0][0] * a + P3[1][0] * b + P3[2][0] * c, y = P3[0][1] * a + P3[1][1] * b + P3[2][1] * c, z = P3[0][2] * a + P3[1][2] * b + P3[2][2] * c;
+              if (nOn === 0) { over = Math.min(over, ground(x, z, i) - y - 0.15); continue; }
+              if (y - foot < 0.3) continue;
+              over = Math.max(over, ground(x, z, i) - (y - 0.03), ground(x + ox * CLEAR / 2, z + oz * CLEAR / 2, i) - y);
+            }
+            if (nOn === 0) { if (over < 0) for (const [r, k] of vs) { verts[r][k * 2 + 1] += over; moved.add(r * M + k); } continue; }
+            if (over <= 0) continue;
+            for (const [r, k] of vs) {
+              if (!k || !show[r][k]) continue; const bar = rows[r].bar, L = verts[r][k * 2];
+              if (L > bar + 0.11) verts[r][k * 2] = Math.max(bar + 0.05, L - 0.06); else verts[r][k * 2 + 1] += over;
+              moved.add(r * M + k);
+            }
+          }
+          dirty = moved.size ? tris.filter((T) => moved.has(T[0] * M + T[1]) || moved.has(T[2] * M + T[3]) || moved.has(T[4] * M + T[5])) : [];
+        }
+        // the mesh, its front toward the road on either side (sgn(s): the rows run the other way round on the left)
+        for (let c0 = 0; c0 < verts.length - 1; c0 += CHUNK) {
+          const c1 = Math.min(verts.length - 1, c0 + CHUNK), pos = [], col = [], idx = [], shw = [];
+          for (let r = c0; r <= c1; r++) for (let k = 0; k < M; k++) { pos.push(...xyz(r, k)); col.push(cols[r][k * 3], cols[r][k * 3 + 1], cols[r][k * 3 + 2]); shw.push(show[r][k]); }
+          for (let r = 0; r < c1 - c0; r++) for (let k = 0; k < M - 1; k++) { const a = r * M + k, b = a + M; if (s) idx.push(a, a + 1, b, a + 1, b + 1, b); else idx.push(a, b, a + 1, a + 1, b, b + 1); }
+          const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
+          const m = new THREE.Mesh(g, faceMat); m.castShadow = true; m.receiveShadow = true; m.name = 'psRockFace'; sc.add(m);
+          m.userData.feet = []; m.userData.show = Uint8Array.from(shw);      // (for the checks: each row's sample and foot, which vertices show)
+          for (let r = c0; r <= c1; r++) { const [x, y, z] = xyz(r, 0); m.userData.feet.push([rows[r].i, s, x, y, z]); }
+          info.rock++;
+          // the netting: on the face where it shows, 3 cm off it along the face's own normals, over the netted rows
+          const nor = g.attributes.normal, npos = [], nuv = [], nidx = [], map = new Map();
+          for (const [r, al] of nets) {
+            if (r < c0 || r > c1) continue; const R = r - c0;
+            for (let k = 1; k < M - 1; k++) {
+              const v = R * M + k; if (!shw[v]) continue;
+              map.set(v, npos.length / 3); npos.push(pos[v * 3] + nor.getX(v) * 0.03, pos[v * 3 + 1] + nor.getY(v) * 0.03, pos[v * 3 + 2] + nor.getZ(v) * 0.03); nuv.push(al / 0.6, pos[v * 3 + 1] / 0.6);
+            }
+          }
+          for (let q = 0; q < idx.length; q += 3) { const a = map.get(idx[q]), b = map.get(idx[q + 1]), c = map.get(idx[q + 2]); if (a !== undefined && b !== undefined && c !== undefined) nidx.push(a, b, c); }
+          if (nidx.length) {
+            const ng = new THREE.BufferGeometry(); ng.setAttribute('position', new THREE.Float32BufferAttribute(npos, 3)); ng.setAttribute('uv', new THREE.Float32BufferAttribute(nuv, 2)); ng.setIndex(nidx); ng.computeVertexNormals(); ng.computeBoundingSphere();
+            const nm = new THREE.Mesh(ng, netMat); nm.receiveShadow = true; nm.name = 'psRockNet'; sc.add(nm); info.rockNets++;
+          }
+        }
+        // posts along the top of the netting every 4 m: on the highest vertex of the row that shows
+        for (let q = 0; q < nets.length; q++) {
+          const [r, al] = nets[q]; if (q && Math.floor(al / 4) === Math.floor(nets[q - 1][1] / 4)) continue;
+          let kt = -1; for (let k = 1; k < M - 1; k++) if (show[r][k]) kt = k; if (kt < 2) continue;
+          const [x, y, z] = xyz(r, kt); posts.push([x, y - 0.2, z, -t.yaw[rows[r].i], 1]);
+        }
+        info.rockRows += rows.length; for (const sh of show) for (let k = 1; k < M - 1; k++) if (!sh[k]) info.rockBuried++;
+      }
+      const postG = new THREE.BoxGeometry(0.09, 1.7, 0.09); postG.translate(0, 0.85, 0);
+      inst(postG, new THREE.MeshStandardMaterial({ color: 0x3c3e41, roughness: 0.6, metalness: 0.4 }), posts, 'psRockNetPost');
+      inst(fallG, new THREE.MeshStandardMaterial({ color: P.rock, roughness: 1 }), falls, 'psRockFall');
+      info.rockFalls = falls.length;
+      /* (Task 11g) the cut's own ground as rock: where the hillside is too gentle for the face (a slope of 20-40 degrees) the
+         terrain shader shades it grey limestone and scree instead of grass (terrainMat, ROCK_BAND). aRock on the ground meshes
+         (the corridor grid and the drape) marks the cut: from the barrier line (soft over half a metre) to its top + CUT_PAST
+         (soft over the last two metres), between two rows as far as the nearer one's, eased in at a run's ends. No grass or
+         flower grows where the ground reads as rock (the slope ramp too, from each vertex's own normal: as the shader has it; from a weight of ROCK_NOGRASS, where the edge's scree starts) */
+      const wRow = (s, k, a) => { const e = cutE[s][k]; if (!e) return 0; const b = t.bar[s][k]; return e * smoothstep(b - 0.15, b + 0.35, a) * (1 - smoothstep(cutOut[s][k] - 1.5, cutOut[s][k] + 0.5, a)); };
+      const cutW = (x, z, hint) => {
+        const i = t.nearest(x, z, hint), al = t.along(i, x, z); if ((i === 0 && al < 0) || (i === N - 1 && al > 0) || Math.abs(al) > 1.5 * ds) return 0;
+        const lat = t.lateral(i, x, z), s = lat >= 0 ? 1 : 0, a = Math.abs(lat), j = clamp(i + (al < 0 ? -1 : 1), 0, N - 1), f = Math.min(1, Math.abs(al) / ds);
+        return wRow(s, i, a) * (1 - f) + wRow(s, j, a) * f;
+      };
+      // the 2 m cells that can lie in a cut, with a sample near them (the hint for t.nearest); only their vertices are looked at
+      const reg = new Map(), rk = (x, z) => Math.floor(x / 2) + ',' + Math.floor(z / 2);
+      for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) if (cutE[s][i]) for (let L = t.bar[s][i] - 1; L <= cutOut[s][i] + 1; L += 1) { const [x, z] = at(i, s, L); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) reg.set(rk(x + 2 * a, z + 2 * b), i); }
+      info.cutRock = 0; const vtx = [];
+      for (const m of sc.children) {
+        if (m.name !== 'rwTile' && m.name !== 'rwVerge') continue;
+        const g = m.geometry, p = g.attributes.position, nr = g.attributes.normal, A = g.attributes.aRock; if (!A) continue;
+        let any = false;
+        for (let v = 0; v < p.count; v++) {
+          const x = p.getX(v), z = p.getZ(v), h = reg.get(rk(x, z)); if (h === undefined) continue;
+          const w = cutW(x, z, h); vtx.push([x, z, w < 0.003 ? 0 : w, nr.getY(v)]); if (w < 0.003) continue;
+          A.array[v] = w; any = true; info.cutRock++;
+          if (w * smoothstep(ROCK_BAND.lo, ROCK_BAND.hi, 1 - nr.getY(v)) >= ROCK_NOGRASS) coverDisc(x, z, 1.5);
+        }
+        if (any) A.needsUpdate = true;
+      }
+      /* the shader interpolates aRock and the normal separately and takes the slope ramp of the product afterwards, so between
+         vertices the painted weight can be above both vertices' own (a rock-marked vertex on flat ground next to a steep one with
+         little mark): the 1 m cells near the cut are weighed as the shader does (the vertices within 1.5 m, by inverse distance)
+         at the centre and the four corners, and the grass keeps off every one that reaches ROCK_NOGRASS */
+      {
+        const VC = new Map(), cKey = (x, z) => Math.floor(x) + ',' + Math.floor(z);
+        for (const q of vtx) (VC.get(cKey(q[0], q[1])) || VC.set(cKey(q[0], q[1]), []).get(cKey(q[0], q[1]))).push(q);
+        const rb0At = (x, z) => {
+          let sw = 0, sa = 0, sn = 0;
+          for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [vx, vz, w, ny] of VC.get(cKey(x + a, z + b)) || []) { const d = Math.hypot(vx - x, vz - z); if (d > 1.5) continue; const k = 1 / (d * d + 0.01); sw += k; sa += k * w; sn += k * ny; }
+          return sw ? (sa / sw) * smoothstep(ROCK_BAND.lo, ROCK_BAND.hi, 1 - sn / sw) : 0;
+        };
+        const seen = new Set();
+        for (const [vx, vz, w] of vtx) if (w) for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
+          const cx = Math.floor(vx) + a, cz = Math.floor(vz) + b, key = cx + ',' + cz; if (seen.has(key)) continue; seen.add(key);
+          if ([[0.5, 0.5], [0.05, 0.05], [0.95, 0.05], [0.05, 0.95], [0.95, 0.95]].some(([u, v]) => rb0At(cx + u, cz + v) >= ROCK_NOGRASS)) o.cover(cx + 0.5, cz + 0.5);
+        }
+      }
+    }
+    // ---- delineators (the German post: white, a black band with its reflector) every 50 m on the open verge
+    {
+      const g = new GeoBuilder(); g.add(roundedBox(0.11, 1.0, 0.13, 0.03, 1), M(0, 0.5, 0), 0xf2f2ee); g.add(roundedBox(0.115, 0.2, 0.135, 0.02, 1), M(0, 0.88, 0), 0x17181b); g.add(roundedBox(0.02, 0.12, 0.06, 0.01, 1), M(-0.06, 0.78, 0), 0xf29a1a);
+      const list = [];
+      for (let k = 1; k * 50 / ds < N - 3; k++) {
+        const i = Math.round(k * 50 / ds);
+        for (const s of [0, 1]) {
+          if (t.barType[s][i] !== 6 || t.bar[s][i] < hw + 0.6) continue;
+          const d = Math.min(hw + 1.0, t.bar[s][i] - 0.1), [x, z] = at(i, s, d); if (inBay(x, z, 0.5)) continue;
+          list.push([x, gy(i, s, d) - 0.05, z, -t.yaw[i]]);      // (reflector on its -x face: back down the road)
+        }
+      }
+      info.delineators = inst(g.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), list, 'psDelineator', false);
+    }
+    // ---- kilometre stones on the right, every kilometre
+    {
+      const g = new GeoBuilder(); g.add(roundedBox(0.28, 0.5, 0.2, 0.06, 2), M(0, 0.25, 0), 0xe9e6de); g.add(roundedBox(0.29, 0.1, 0.21, 0.04, 2), M(0, 0.47, 0), 0xc8281e);
+      const list = [];
+      for (let k = 1; t.startIdx + k * 1000 / ds <= N - 1; k++) {      // (counted from the start line)
+        let i = t.startIdx + Math.round(k * 1000 / ds), s = right(i); if (t.barType[s][i] === 2) s = 1 - s;
+        i = clearOfBays(i, s, (j) => (isWide(j, s) ? hw + 1.1 : behind(j, s)));
+        const d = furnD(i, s, 1.1, 'km'), [x, z] = at(i, s, d); list.push([x, gy(i, s, d) - 0.05, z, toRoad(i, s)]); o.cover(x, z); coverDisc(x, z, 1, noTree);
+      }
+      info.km = inst(g.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), list, 'psKmStone', false);
+    }
+    // the corners (the track's own list) with how far each turns: positive toward the traffic's right
+    const turnOf = (c) => { let a = 0; for (let i = c.from; i < c.to; i++) { const d = t.yaw[i + 1] - t.yaw[i]; a += Math.atan2(Math.sin(d), Math.cos(d)); } return a; };
+    const corners = t.corners.filter((c) => c.to > c.from && c.to < N - 1).map((c) => {
+      const turn = turnOf(c), r = right(c.apex), ins = turn > 0 ? r : 1 - r;      // (heading (cos, sin) turns toward (-sin, cos) - the right - as the yaw grows)
+      return { from: c.from, to: c.to, apex: c.apex, radius: c.radius, turn, inside: ins };
+    });
+    /* boards and signs: the face and its grey back in one geometry and one texture (the back's UVs all sit on a grey patch of
+       it), one instanced mesh per arrow direction; the posts below them one more. None of the small furniture throws a shadow
+       (a draw call each in the near shadow map, for shadows a hand wide) */
+    const GREY = '#7d8186';
+    const merged = (parts) => {      // non-indexed copies of [geometry, uv-or-null (null: keep its own)] in one geometry
+      const pos = [], nor = [], uv = [];
+      for (const [g0, fix] of parts) {
+        const g = g0.index ? g0.toNonIndexed() : g0; g.computeVertexNormals();
+        const Q = g.attributes.position, Nn = g.attributes.normal, U = g.attributes.uv;
+        for (let k = 0; k < Q.count; k++) { pos.push(Q.getX(k), Q.getY(k), Q.getZ(k)); nor.push(Nn.getX(k), Nn.getY(k), Nn.getZ(k)); if (fix) uv.push(fix[0], fix[1]); else uv.push(U.getX(k), U.getY(k)); }
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      return g;
+    };
+    const post = new THREE.CylinderGeometry(0.035, 0.035, 1, 6); post.translate(0, 0.5, 0);
+    const posts = [];
+    // ---- chevron boards: red with white chevrons pointing the way the road goes, along the outside of every corner under 40 m
+    {
+      const BW = 1.0, BH = 0.375;
+      // 256 x 128: the board in the top 96 rows, grey below (the back)
+      const tex = [1, -1].map((dir) => W.canvasTex(256, 128, (g, w) => {
+        const h = 96; g.fillStyle = GREY; g.fillRect(0, 0, w, 128); g.fillStyle = '#c4202b'; g.fillRect(0, 0, w, h); g.fillStyle = '#f3efe6';
+        for (let k = 0; k < 3; k++) {
+          const cx = w * (0.25 + 0.25 * k), X = (v) => cx + dir * v;
+          g.beginPath(); g.moveTo(X(-26), 10); g.lineTo(X(-4), 10); g.lineTo(X(26), h / 2); g.lineTo(X(-4), h - 10); g.lineTo(X(-26), h - 10); g.lineTo(X(4), h / 2); g.closePath(); g.fill();
+        }
+      }));
+      const face = new THREE.PlaneGeometry(BW, BH), fu = face.attributes.uv; for (let k = 0; k < fu.count; k++) fu.setY(k, 0.25 + 0.75 * fu.getY(k));
+      const geo = merged([[face, null], [new THREE.BoxGeometry(BW + 0.02, BH + 0.02, 0.02).translate(0, 0, -0.012), [0.5, 0.1]]]);
+      const lists = [[], []];
+      for (const c of corners) {
+        if (c.radius >= 40) continue;
+        const s = 1 - c.inside, n = Math.max(3, Math.round((c.to - c.from) * ds / 9));
+        for (let k = 0; k < n; k++) {
+          const i = Math.round(c.from + (k + 0.5) * (c.to - c.from) / n), d0 = isWide(i, s) ? hw + 1.3 : behind(i, s);
+          { const [x0, z0] = at(i, s, d0); if (inBay(x0, z0, 0.6)) continue; }
+          const d = furnD(i, s, 1.3, 'chevron');
+          const [x, z] = at(i, s, d), g0 = gy(i, s, d), y = Math.max(g0, t.py[i]) + 1.05, ry = toRoad(i, s);
+          const fwd = Math.cos(t.yaw[i]) * Math.cos(ry) - Math.sin(t.yaw[i]) * Math.sin(ry);      // the road's way along the board's +x
+          lists[fwd > 0 ? 0 : 1].push([x, y, z, ry]); coverDisc(x, z, 1, noTree); posts.push([x - Math.sin(ry) * 0.04, g0 - 0.1, z - Math.cos(ry) * 0.04, ry, 1, y + 0.1 - (g0 - 0.1), 1]);
+        }
+      }
+      info.chevrons = 0; lists.forEach((L, k) => { info.chevrons += inst(geo, new THREE.MeshStandardMaterial({ map: tex[k], roughness: 0.6 }), L, 'psChevron', false); });
+    }
+    // ---- curve signs (white triangle, red rim, the black arrow of the hairpin's way) 80 m before every hairpin, on the right.
+    // The face is the triangle itself (no transparent corners to test away); a grey patch in the texture's corner is its back
+    const hairpins = corners.filter((c) => Math.abs(c.turn) >= HAIRPIN && c.apex > t.startIdx + 10 && c.apex < t.finishIdx - 10);
+    {
+      const SZ = 0.9, tri = [[8, 240], [248, 240], [128, 32]];
+      const tex = [1, -1].map((dir) => W.canvasTex(256, 256, (g) => {
+        g.fillStyle = GREY; g.fillRect(0, 0, 256, 256); g.lineJoin = 'round';
+        g.beginPath(); tri.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fillStyle = '#c4202b'; g.fill();
+        g.beginPath(); g.moveTo(48, 214); g.lineTo(208, 214); g.lineTo(128, 76); g.closePath(); g.fillStyle = '#f5f2ea'; g.fill();
+        g.strokeStyle = '#151515'; g.lineWidth = 13; g.lineCap = 'butt'; g.beginPath(); g.moveTo(128, 202); g.lineTo(128, 160); g.quadraticCurveTo(128, 128, 128 + dir * 26, 122); g.stroke();
+        g.fillStyle = '#151515'; g.beginPath(); g.moveTo(128 + dir * 48, 120); g.lineTo(128 + dir * 22, 104); g.lineTo(128 + dir * 24, 140); g.closePath(); g.fill();
+      }));
+      const P2 = tri.map(([x, y]) => [(x / 256 - 0.5) * SZ, (0.5 - y / 256) * SZ]);
+      const face = new THREE.BufferGeometry(); face.setAttribute('position', new THREE.Float32BufferAttribute(P2.flatMap(([x, y]) => [x, y, 0]), 3));
+      face.setAttribute('uv', new THREE.Float32BufferAttribute(tri.flatMap(([x, y]) => [x / 256, 1 - y / 256]), 2));
+      const back = new THREE.ExtrudeGeometry(new THREE.Shape(P2.map(([x, y]) => new THREE.Vector2(x, y))), { depth: 0.02, bevelEnabled: false }).translate(0, 0, -0.022);
+      const geo = merged([[face, null], [back, [0.02, 0.98]]]);
+      const lists = [[], []];
+      for (const c of hairpins) {
+        let i = c.from - Math.round(80 / ds); if (i < 2) continue;
+        let s = right(i); if (t.barType[s][i] === 2) s = 1 - s;
+        i = clearOfBays(i, s, (j) => (isWide(j, s) ? hw + 1.5 : behind(j, s)));
+        const d = furnD(i, s, 1.5, 'sign'), [x, z] = at(i, s, d), g0 = gy(i, s, d), y = Math.max(g0, t.py[i]) + 2.0, ry = toTraffic(i);
+        lists[c.turn > 0 ? 0 : 1].push([x, y, z, ry]); coverDisc(x, z, 1, noTree); posts.push([x - Math.sin(ry) * 0.04, g0 - 0.1, z - Math.cos(ry) * 0.04, ry, 1, y - (g0 - 0.1), 1]);
+      }
+      info.signs = 0; lists.forEach((L, k) => { info.signs += inst(geo, new THREE.MeshStandardMaterial({ map: tex[k], roughness: 0.55 }), L, 'psCurveSign', false); });
+    }
+    inst(post, new THREE.MeshStandardMaterial({ color: C('#8e9297'), roughness: 0.55, metalness: 0.3 }), posts, 'psPost', false);
+    // ---- marshal posts at every 3rd hairpin: a small open shelter with its back board, a bench, the flags and an extinguisher
+    {
+      const g = new GeoBuilder(), WOODC = 0x6b4b33, WHITE = 0xe9e5dc;
+      for (const [x, z] of [[-0.8, -0.6], [0.8, -0.6], [-0.8, 0.6], [0.8, 0.6]]) g.add(new THREE.BoxGeometry(0.08, 2.2, 0.08), M(x, 1.1, z), WOODC);
+      g.add(new THREE.BoxGeometry(1.95, 0.08, 1.55), M(0, 2.24, 0, 0.06, 0, 0), WHITE);
+      g.add(new THREE.BoxGeometry(1.7, 1.15, 0.04), M(0, 1.0, -0.62), 0xe0661c);
+      g.add(new THREE.BoxGeometry(1.4, 0.06, 0.35), M(0, 0.46, -0.38), WOODC);
+      for (const [x, cl, a] of [[-0.62, 0xf2c51c, 0.18], [0.55, 0xc8261e, -0.14]]) {
+        g.add(new THREE.CylinderGeometry(0.014, 0.014, 1.25, 5), M(x, 0.62, 0.66, 0, 0, a), 0x3a3a3a);
+        g.add(new THREE.BoxGeometry(0.55, 0.42, 0.012), M(x - Math.sin(a) * 0.55 + 0.28, 1.0, 0.66, 0, 0, a), cl);
+      }
+      g.add(new THREE.CylinderGeometry(0.075, 0.075, 0.5, 8), M(0.95, 0.25, 0.25), 0xc0221a);
+      const list = [];
+      hairpins.forEach((c, k) => {
+        if (k % 3 !== 2) return;
+        // a spot a little behind the barrier line, on this leg of the road: one a rider can see first (its roof above the ground
+        // between it and the road's edge, as seen from a rider's eye at the edge), then the flattest
+        let best = null;
+        for (const s of [0, 1]) {
+          if (t.barType[s][c.apex] === 2) continue;
+          const d = t.bar[s][c.apex] + 1.8, [x, z] = at(c.apex, s, d), j = t.nearest(x, z, c.apex); if (Math.abs(j - c.apex) > 10 || inBay(x, z, 1.5)) continue;
+          const y = surf(x, z).y, cost = Math.abs(y - t.py[c.apex]), eye = t.py[c.apex] + 1.4, top = y + 2.2;
+          let seen = top > t.py[c.apex] - 0.5;
+          for (let e = hw + 0.5; seen && e < d - 0.5; e += 0.5) if (gy(c.apex, s, e) > eye + (top - eye) * (e - hw) / (d - hw)) seen = false;
+          if (!best || (seen && !best.seen) || (seen === best.seen && cost < best.cost)) best = { x, z, y, cost, seen, ry: toRoad(c.apex, s) };
+        }
+        if (!best) return;
+        list.push([best.x, best.y, best.z, best.ry]); coverDisc(best.x, best.z, 1.5); coverDisc(best.x, best.z, 4.5, noTree);      // (no grass in it, no crown over it)
+      });
+      info.marshal = inst(g.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), list, 'psMarshal');
+    }
+    info.hairpins = hairpins.length; info.tight = corners.filter((c) => c.radius < 40).length;
+    // ---- parking bays (asphalt a lighter, worn tone than the road's in vertex colours - Task 11e: a lot beside the road must not
+    // read as a second lane -, gravel in the terrain's material) with their stall lines, and houses, from the world
+    // file; nothing grows on either
+    {
+      const am = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+      const gm = tm.clone(); gm.onBeforeCompile = tm.onBeforeCompile; gm.customProgramCacheKey = tm.customProgramCacheKey; gm.polygonOffset = true; gm.polygonOffsetFactor = -1; gm.polygonOffsetUnits = -1;
+      const pm = RW.parkingMeshes(t, surf, { asphalt: am, gravel: gm }); for (const m of pm) sc.add(m);
+      info.parking = pm.reduce((a, m) => a + m.userData.polys, 0);
+      const inPoly = (P, x, z) => { let r = false; for (let a = 0, b = P.length - 1; a < P.length; b = a++) { const za = P[a][1], zb = P[b][1]; if ((za > z) !== (zb > z) && x < P[a][0] + (P[b][0] - P[a][0]) * (z - za) / (zb - za)) r = !r; } return r; };
+      for (const { O } of bays) {      // (the outlines as drawn, with their aprons; no tree within a metre and a half of one either)
+        let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of O) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+        for (let a = Math.floor(x0); a <= x1; a++) for (let b = Math.floor(z0); b <= z1; b++) if (inPoly(O, a + 0.5, b + 0.5) || inPoly(O, a, b) || inPoly(O, a + 1, b + 1)) o.cover(a + 0.5, b + 0.5);
+        for (let a = Math.floor(x0 - 2); a <= x1 + 2; a++) for (let b = Math.floor(z0 - 2); b <= z1 + 2; b++) if (inBay(a + 0.5, b + 0.5, 1.5)) noTree.add(ckey(a + 0.5, b + 0.5));
+      }
+      const H = RW.houses(surf); sc.add(H.mesh); info.houses = H.mesh.userData.count;
+      for (const f of H.foot) {
+        const r = Math.hypot(f.hu, f.hv) + 4;      // the house and its eaves: nothing grows; 3.5 m round it: no tree (its crown would reach in)
+        for (let a = Math.floor(f.ox - r); a <= f.ox + r; a++) for (let b = Math.floor(f.oz - r); b <= f.oz + r; b++) {
+          const dx = a + 0.5 - f.ox, dz = b + 0.5 - f.oz, u = Math.abs(dx * f.ux + dz * f.uz), v = Math.abs(-dx * f.uz + dz * f.ux);
+          if (u <= f.hu + 0.7 && v <= f.hv + 0.7) o.cover(a + 0.5, b + 0.5); else if (u <= f.hu + 3.5 && v <= f.hv + 3.5) noTree.add(ckey(a + 0.5, b + 0.5));
+        }
+      }
+    }
+    // ---- the photographer: no tree on the tripod or in its line of sight to where it fires
+    {
+      const tp = sc.getObjectByName('photoTripod'), ph = t.def.photo;
+      if (tp && ph) {
+        const i = clamp(Math.round(ph.fire / ds), 0, N - 1), x1 = t.px[i], z1 = t.pz[i], L = Math.hypot(x1 - tp.position.x, z1 - tp.position.z);
+        coverDisc(tp.position.x, tp.position.z, 3, noTree);
+        for (let u = 0; u <= L; u += 1) coverDisc(tp.position.x + (x1 - tp.position.x) * u / L, tp.position.z + (z1 - tp.position.z) * u / L, 2.5, noTree);
+      }
+    }
+    info.ms = Math.round(performance.now() - T0);
+    return info;
+  }
+
   /* ================================================================== the world */
   AX.World.prototype._buildStyled = function () {
     const t = this.track, sc = this.scene, N = t.n, hw = t.hw, rng = AX.RNG(20261119), T0 = performance.now(), self = this;
     this.styled = true; this.startLights = this.startLights || [];
     const LOOP = !t.open, KW = t.kerbW;          // a closed circuit (Waldring): kerbs and gravel instead of walls, one start and finish line
+    // a real road (Kesselberg ...): ground, far mountains and lakes from its baked world file (js/realworld.js), nothing procedural
+    const REAL = !!t.def.real, RW = REAL ? AX.RealWorld.of(t) : null;
     // the partner circuit (Waldring <-> its Motard loop) is drawn too, closed off by the ridden one's barriers; the natural ground
     // always comes from the main circuit, so both look the same
     const XT = LOOP && t.def.pair ? AX.trackOf(t.def.pair) : null, TN = XT && t.def.heightsFrom ? XT : t;
@@ -715,13 +1271,16 @@ ${DIRT_COL}` : `
 
     /* ---- the natural ground: the track's terrain, rising to mountain walls around the valley */
     const b = t.bounds, cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2;
+    let natAt, dRoad, carved = false;
+    if (REAL) natAt = RW.natAt;      // a real road: the baked terrain, no ridges, no rise to mountain walls
+    else {
     const DF = 20, dfx0 = b.minX - 900, dfz0 = b.minZ - 900, dfnx = Math.ceil((b.maxX - b.minX + 1800) / DF) + 1, dfnz = Math.ceil((b.maxZ - b.minZ + 1800) / DF) + 1, DR = new Float32Array(dfnx * dfnz);
     for (let j = 0; j < dfnz; j++) for (let i = 0; i < dfnx; i++) {
       const x = dfx0 + i * DF, z = dfz0 + j * DF; let m = 1e18;
       for (const tt of TRKS) for (let k = 0; k < tt.n; k += 3) { const dx = tt.px[k] - x, dz = tt.pz[k] - z, d = dx * dx + dz * dz; if (d < m) m = d; }
       DR[j * dfnx + i] = Math.sqrt(m);
     }
-    const dRoad = (x, z) => {
+    dRoad = (x, z) => {
       const fx = (x - dfx0) / DF, fz = (z - dfz0) / DF;
       if (fx < 0 || fz < 0 || fx >= dfnx - 1 || fz >= dfnz - 1) return 900 + Math.max(0, Math.hypot(Math.max(b.minX - x, 0, x - b.maxX), Math.max(b.minZ - z, 0, z - b.maxZ)) - 900);
       const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * dfnx + i;
@@ -731,24 +1290,33 @@ ${DIRT_COL}` : `
       const d = dRoad(x, z), r = smoothstep(150, 760, d);
       return Math.pow(r, 1.4) * (300 + 70 * nA(x * 0.004, z * 0.004)) + smoothstep(320, 900, d) * (nA(x * 0.011 + 3, z * 0.011) * 45 + nA(x * 0.031, z * 0.031 + 7) * 12);
     };
-    let carved = false;
     const ridge = AX.trackUtil.ridge;
-    const natAt = (x, z) => {
+    natAt = (x, z) => {
       let h = TN.terrainH(x, z); carved = TN.lastCarve;
       const rg = ridge(x * 0.003, z * 0.003) * 70 - 20, dOld = TN.lastRoadD;
       h += rg * (smoothstep(60, 500, dRoad(x, z)) - smoothstep(60, 500, dOld));
       return h + rise(x, z);
     };
+    }
 
-    /* ---- the fine ground: 2 m grid; road bed cut and filled in smoothly, blended between neighbouring legs */
+    /* ---- the fine ground: 2 m grid; road bed cut and filled in smoothly, blended between neighbouring legs.
+       A real road has it only on its corridor tiles, with the verge laid exactly on the physics' ground (js/realworld.js) */
+    const sIdx = t.stream ? t.stream.idx : -999;
+    let gx0, gz0, gx1, gz1, surf, tm, yLo = 1e9, yHi = -1e9;
+    if (REAL) {
+      ({ x0: gx0, z0: gz0, x1: gx1, z1: gz1 } = RW.bounds);
+      tm = terrainMat(new THREE.Vector4(gx0, gz0, gx1, gz1), K.wet, true); tm.userData.box = new THREE.Vector4(gx0, gz0, gx1, gz1); this.terrainMat = tm;
+      const FG = RW.fineGround(t, sc, tm); surf = FG.surf; yLo = FG.yLo; yHi = FG.yHi; this.fineInfo = FG.info;
+      this.surf = surf; this.heightAt = (x, z) => surf(x, z).y;
+    } else {
     const GSTEP = 2, M0 = 170;
-    const gx0 = Math.floor((b.minX - M0) / GSTEP) * GSTEP, gz0 = Math.floor((b.minZ - M0) / GSTEP) * GSTEP;
+    gx0 = Math.floor((b.minX - M0) / GSTEP) * GSTEP; gz0 = Math.floor((b.minZ - M0) / GSTEP) * GSTEP;
     const gnx = Math.ceil((b.maxX + M0 - gx0) / GSTEP) + 1, gnz = Math.ceil((b.maxZ + M0 - gz0) / GSTEP) + 1, NV = gnx * gnz;
-    const gx1 = gx0 + (gnx - 1) * GSTEP, gz1 = gz0 + (gnz - 1) * GSTEP;
+    gx1 = gx0 + (gnx - 1) * GSTEP; gz1 = gz0 + (gnz - 1) * GSTEP;
     const NAT = new Float32Array(NV), CARVE = new Uint8Array(NV);
     for (let j = 0; j < gnz; j++) for (let i = 0; i < gnx; i++) { const v = j * gnx + i; NAT[v] = natAt(gx0 + i * GSTEP, gz0 + j * GSTEP); CARVE[v] = carved ? 1 : 0; }
     const SW = new Float64Array(NV), SF = new Float64Array(NV), BD = new Float32Array(NV).fill(1e9), GE = new Float32Array(NV).fill(99), GW = new Uint8Array(NV), GV = new Float32Array(NV).fill(-9), GR = new Float32Array(NV).fill(99), GIN = new Float32Array(NV).fill(99), RY = new Float32Array(NV).fill(1e9);
-    const R = 22, sIdx = t.stream ? t.stream.idx : -999;
+    const R = 22;
     // circuit gravel traps as drawn: the physics band, but drawn in toward the barrier over the first and last 14 m of each trap
     const bands = (t) => { const N = t.n, GA = [new Float32Array(N), new Float32Array(N)], GB = [new Float32Array(N), new Float32Array(N)];
     if (LOOP) for (const sd of [0, 1]) {
@@ -791,7 +1359,7 @@ ${DIRT_COL}` : `
     const GH = new Float32Array(NV); for (let v = 0; v < NV; v++) GH[v] = SW[v] > 0 ? SF[v] / SW[v] : NAT[v]; capRoad(GH);
     // every query interpolates exactly like the mesh triangles: what is placed with surf() sits on what you see
     const surfE = { y: 0, e: 0, w: 0 };
-    const surf = (x, z) => {
+    surf = (x, z) => {
       const fx = (x - gx0) / GSTEP, fz = (z - gz0) / GSTEP;
       if (fx < 0 || fz < 0 || fx > gnx - 1 || fz > gnz - 1) { surfE.y = natAt(x, z); surfE.e = 99; surfE.w = 0; return surfE; }
       const ix = Math.min(gnx - 2, Math.floor(fx)), iz = Math.min(gnz - 2, Math.floor(fz)), u = fx - ix, v = fz - iz;
@@ -804,7 +1372,7 @@ ${DIRT_COL}` : `
     this.surf = surf; this.heightAt = (x, z) => surf(x, z).y;
     // off the asphalt of a circuit the bikes are drawn standing on this ground, not on the road's plane carried out sideways (js/models.js)
     if (LOOP) t.groundY = this.heightAt;
-    const tm = terrainMat(new THREE.Vector4(gx0, gz0, gx1, gz1), K.wet); this.terrainMat = tm;
+    tm = terrainMat(new THREE.Vector4(gx0, gz0, gx1, gz1), K.wet); this.terrainMat = tm;
     {   // one set of normals for the whole grid, then tiles of 64 x 64 cells (culled one by one, no seams in the shading)
       const pos = new Float32Array(NV * 3), idx = new Uint32Array((gnx - 1) * (gnz - 1) * 6); let k = 0;
       for (let j = 0; j < gnz; j++) for (let i = 0; i < gnx; i++) { const v = j * gnx + i; pos[v * 3] = gx0 + i * GSTEP; pos[v * 3 + 1] = GH[v]; pos[v * 3 + 2] = gz0 + j * GSTEP; }
@@ -860,12 +1428,30 @@ ${DIRT_COL}` : `
       };
       ring(4700, 350, 1350, K.ring[2], 9.1, 0.3); ring(3600, 300, 950, K.ring[1], 4.7, 0.48); ring(2300, 300, 700, K.ring[0], 1.3, 0.66);
     }
+    for (let k = 0; k < NV; k++) { if (GH[k] < yLo) yLo = GH[k]; if (GH[k] > yHi) yHi = GH[k]; }
+    }
+    if (REAL) {   // the real mountains out to the horizon under the same haze, and the lakes (js/realworld.js)
+      /* past the 20 m ring (3 km and more, deep in the haze) the ground's colour is worked out per vertex as the terrain shader
+         would (meadow, forest floor, dry high grass, rock where steep; no cloud shadows) and lit per vertex: the haze does the
+         rest, as it does for the other tracks' far ridges */
+      const farMat = new THREE.MeshLambertMaterial({ vertexColors: true }), FF = r4(P.forestFloor), DY = r4(P.gDry), RK = r4(P.rock), RL = r4(P.rockLight), CN = r4(CANOPY), CA = r4(CANOPY_AUT);
+      // where the 20 m ring's land cover reaches (its overlap with these rings), its forest is the canopy, as the terrain shader
+      // draws it that far off; beyond, the noise's forest floor as before
+      const R0 = RW.rings[0], farColour = (x, y, z, ny, out) => {
+        groundColJS(x, z, out);
+        const fc = RW.farCover(x, z), fo = fc >= 1 && fc <= 3 ? 1 : 0, f = x >= R0.x0 && x <= R0.x1 && z >= R0.z0 && z <= R0.z1 && R0.c ? 0 : smoothstep(0.22, 0.5, forestJS(x, z)) * 0.55, dr = smoothstep(230, 360, y + nA(x * 0.01, z * 0.01) * 40) * 0.55 * (1 - fo), st = smoothstep(0.5, 0.82, 1 - ny) * (1 - 0.8 * fo), rk = 0.5 + 0.5 * nA(x * 0.09, z * 0.09);
+        const au = smoothstep(0.3, 0.9, nA(x * 0.013 + 5, z * 0.013 - 2)) * 0.55;
+        for (let k = 0; k < 3; k++) { let c = out[k] + (FF[k] - out[k]) * f; c += (DY[k] * 0.95 - c) * dr; c += (CN[k] + (CA[k] - CN[k]) * au - c) * fo * 0.85; out[k] = c + (RK[k] + (RL[k] - RK[k]) * rk - c) * st; }
+      };
+      sc.add(RW.farMesh(terrainMat(tm.userData.box, K.wet, 'ring'), { mat: farMat, colour: farColour })); this.farClip = RW.farReach;
+      const wm = new THREE.MeshStandardMaterial({ color: P.water, roughness: 0.22, metalness: 0, envMap: this.env, envMapIntensity: 0.9 });
+      for (const m of RW.waterMeshes(wm)) sc.add(m);
+    }
 
     /* ---- the far shadow map: the whole finely modelled ground in one map, drawn once (see the note on shadows at the top).
        A second sun of no brightness carries it; the shader reads it as the sun's shadow beyond the near map */
     {
       const z = SUN.clone(), r = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), z).normalize(), u = new THREE.Vector3().crossVectors(z, r), v = new THREE.Vector3();
-      let yLo = 1e9, yHi = -1e9; for (let k = 0; k < NV; k++) { if (GH[k] < yLo) yLo = GH[k]; if (GH[k] > yHi) yHi = GH[k]; }
       let r0 = 1e9, r1 = -1e9, u0 = 1e9, u1 = -1e9, z0 = 1e9, z1 = -1e9;
       for (const x of [gx0, gx1]) for (const zz of [gz0, gz1]) for (const y of [yLo - 4, yHi + 34]) { v.set(x, y, zz); const a = v.dot(r), b = v.dot(u), d = v.dot(z); r0 = Math.min(r0, a); r1 = Math.max(r1, a); u0 = Math.min(u0, b); u1 = Math.max(u1, b); z0 = Math.min(z0, d); z1 = Math.max(z1, d); }
       const maxT = this.renderer.capabilities.maxTextureSize || 4096, fw = Math.min(maxT, TR ? 2048 : QL === 2 ? 8192 : 4096), fh = fw / 2;
@@ -926,16 +1512,17 @@ ${DIRT_COL}` : `
       m.renderOrder = -7; m.frustumCulled = false; grp.add(m); sc.add(grp); this.cloudBanks = grp;
     }
 
-    const instChunks0 = (geo, mat, list, cell) => {
-      const groups = new Map(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sv = new THREE.Vector3(1, 1, 1), pv = new THREE.Vector3(), c = new THREE.Color();
+    // (rr, name: a real road's dressing tints with random numbers of its own, so nothing after it moves; and names its meshes)
+    const instChunks0 = (geo, mat, list, cell, rr, name) => {
+      const rnd = rr || rng, groups = new Map(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sv = new THREE.Vector3(1, 1, 1), pv = new THREE.Vector3(), c = new THREE.Color();
       for (const it of list) { const k = Math.floor(it[0] / cell) + ',' + Math.floor(it[2] / cell); (groups.get(k) || groups.set(k, []).get(k)).push(it); }
       let n = 0;
       for (const [, L] of groups) {
         let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
         for (const [x, y, z] of L) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
         const im = new THREE.InstancedMesh(shareGeo(geo, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, y1 - y0 + 2, z1 - z0) / 2 + 2), mat, L.length);
-        L.forEach(([x, y, z, ry, s], k) => { q.setFromAxisAngle(up, ry); sv.set(s, s, s); m4.compose(pv.set(x, y, z), q, sv); im.setMatrixAt(k, m4); im.setColorAt(k, c.setHSL(0, 0, 0.88 + rng() * 0.2)); });
-        im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.castShadow = true; im.receiveShadow = true; sc.add(im); n += L.length;
+        L.forEach(([x, y, z, ry, s], k) => { q.setFromAxisAngle(up, ry); sv.set(s, s, s); m4.compose(pv.set(x, y, z), q, sv); im.setMatrixAt(k, m4); im.setColorAt(k, c.setHSL(0, 0, 0.88 + rnd() * 0.2)); });
+        im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.castShadow = true; im.receiveShadow = true; if (name) im.name = name; sc.add(im); n += L.length;
       }
       return n;
     };
@@ -961,7 +1548,27 @@ ${DIRT_COL}` : `
     const DP = WR ? dips(t) : null;
     {
       const pos = [], rdA = [], nor = [], idx = [], kb = [], wd = []; let s = 0;
-      for (let i = 0; i < N; i++) {
+      /* a real road: the asphalt to 15 cm past its edge whatever stands beside it (between the edge and a barrier the bikes
+         ride the ground, the drape of js/realworld.js); those 15 cm are laid onto the ground (groundAt). (No wider: the ground
+         can rise or fall away steeply there, and a straight line across would stand centimetres off the ground the wheels ride) */
+      /* where a parking bay runs on to the road (a lay-by's road side, a lot's apron: js/realworld.js bayOutline), that side is
+         open (aKb.x left, .y right): the ribbon's 15 cm past the edge is asphalt like the bay, not the lighter shoulder, and the
+         edge line is broken over the mouth (a metre painted, a metre left out), as where a lay-by or a car park leaves the road */
+      const open = [new Float32Array(N), new Float32Array(N)];
+      if (REAL && RW.parkingOutlines) {
+        for (const b of RW.parkingOutlines(t)) for (const [x, z, o] of b.O) {
+          if (!o) continue; const j = t.nearest(x, z, -1), l = t.lateral(j, x, z);
+          if (Math.abs(l) <= hw + 0.15 && Math.abs(t.along(j, x, z)) <= 1.5) open[l < 0 ? 0 : 1][j] = 1;
+        }
+        for (const O of open) { const c = O.slice(); for (let i = 0; i < N; i++) if (c[i]) { if (i > 0) O[i - 1] = 1; if (i < N - 1) O[i + 1] = 1; } }      // (between the outline's points, a metre apart)
+      }
+      if (REAL) for (let i = 0, CS = [-hw - 0.15, -hw, hw, hw + 0.15], NC = CS.length; i < N; i++) {
+        const nx = t.nx[i], nz = t.nz[i], y = t.py[i] + 0.02;
+        if (i) s += Math.hypot(t.px[i] - t.px[i - 1], t.pz[i] - t.pz[i - 1]);
+        for (const d of CS) { pos.push(t.px[i] + nx * d, Math.abs(d) > hw ? t.groundAt(i, d) + 0.02 : y, t.pz[i] + nz * d); rdA.push(d, s); nor.push(0, 1, 0); kb.push(open[0][i], open[1][i], 0); if (DP) wd.push(DP[i]); }
+        if (i) { const a = (i - 1) * NC; for (let c = 0; c < NC - 1; c++) idx.push(a + c, a + c + 1, a + c + NC, a + c + 1, a + c + NC + 1, a + c + NC); }
+      }
+      else for (let i = 0; i < N; i++) {
         let L0 = t.bar[0][i] + (t.barType[0][i] === 2 ? 0.05 : 0.3), L1 = t.bar[1][i] + (t.barType[1][i] === 2 ? 0.05 : 0.3); const nx = t.nx[i], nz = t.nz[i], y = t.py[i] + 0.02;
         if (LOOP) { L0 = t.kerb[0][i] ? hw + KW + 0.05 : hw + 0.35; L1 = t.kerb[1][i] ? hw + KW + 0.05 : hw + 0.35; }
         if (i) s += Math.hypot(t.px[i] - t.px[i - 1], t.pz[i] - t.pz[i - 1]);
@@ -979,7 +1586,7 @@ ${DIRT_COL}` : `
       this.lapLen = s;
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aRd', new THREE.Float32BufferAttribute(rdA, 2)); g.setAttribute('aKb', new THREE.Float32BufferAttribute(kb, 3)); g.setIndex(idx);
       if (DP) g.setAttribute('aWd', new THREE.Float32BufferAttribute(wd, 1));
-      const m = new THREE.Mesh(g, roadMat(hw, LOOP, KW, s, DT === t ? DW : null, WR)); m.receiveShadow = true; sc.add(m);
+      const m = new THREE.Mesh(g, roadMat(hw, LOOP, KW, s, DT === t ? DW : null, WR, REAL ? [6, 18] : null)); m.receiveShadow = true; m.name = 'psRoad'; sc.add(m);
       if (XT) {   // the partner's own road: only where it leaves the ridden circuit, a centimetre lower, drawn under it where they meet
         const p2 = [], r2 = [], n2 = [], i2 = [], k2 = [], w2 = [], DX = WR ? dips(XT) : null; let s2 = 0, rows = 0, prev = false;
         // left out only where the partner runs on the ridden road itself (same line, same direction). Where it turns off, its road
@@ -1010,7 +1617,7 @@ ${DIRT_COL}` : `
       for (const sd of [0, 1]) {
         const sg = sd ? 1 : -1; let prev = false;
         for (let i = 0; i < N; i++) {
-          const on = !LOOP && t.barType[sd][i] !== 2 && !(Math.abs(i - sIdx) < 13);
+          const on = !LOOP && !REAL && t.barType[sd][i] !== 2 && !(Math.abs(i - sIdx) < 13);      // (a real road's verge is the drape)
           if (on) {
             const L = t.bar[sd][i] + 0.3, nx = t.nx[i] * sg, nz = t.nz[i] * sg, y = t.py[i];
             sp.push(t.px[i] + nx * L, y + 0.0, t.pz[i] + nz * L, t.px[i] + nx * (L + 0.7), y - 1.2, t.pz[i] + nz * (L + 0.7)); sr.push(1.5, 1.5);
@@ -1021,6 +1628,7 @@ ${DIRT_COL}` : `
         }
       }
       const sg2 = new THREE.BufferGeometry(); sg2.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg2.setAttribute('aRoad', new THREE.Float32BufferAttribute(sr, 1)); sg2.setIndex(si); sg2.computeVertexNormals();
+      if (REAL) { sg2.setAttribute('aFor', new THREE.Float32BufferAttribute(new Float32Array(sr.length), 1)); sg2.setAttribute('aRock', new THREE.Float32BufferAttribute(new Float32Array(sr.length), 1)); }
       const sm = new THREE.Mesh(sg2, tm); sm.receiveShadow = true; sc.add(sm);
     }
 
@@ -1031,17 +1639,87 @@ ${DIRT_COL}` : `
       const face = { p: [], st: [], i: [] }, cap = { p: [], i: [] }, strip = { p: [], r: [], i: [] }, back = { p: [], i: [] };
       const capM = new THREE.MeshStandardMaterial({ color: K.wet ? wetJS(P.cap, WET.stone) : P.cap, roughness: 0.95, side: THREE.DoubleSide });
       const quadRow = (o, a, bq, flip) => { if (flip) o.push(a, a + 1, bq, a + 1, bq + 1, bq); else o.push(a, bq, a + 1, a + 1, bq, bq + 1); };
+      // a triangle of o (vertex indices a, b, c) turned so its front faces away from the point m (or along the direction m when dir)
+      const outTri = (o, m, a, b, c, dir) => {
+        const p = o.p, A = a * 3, B = b * 3, C = c * 3, ux = p[B] - p[A], uy = p[B + 1] - p[A + 1], uz = p[B + 2] - p[A + 2], vx = p[C] - p[A], vy = p[C + 1] - p[A + 1], vz = p[C + 2] - p[A + 2];
+        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        const wx = dir ? m[0] : (p[A] + p[B] + p[C]) / 3 - m[0], wy = dir ? m[1] : (p[A + 1] + p[B + 1] + p[C + 1]) / 3 - m[1], wz = dir ? m[2] : (p[A + 2] + p[B + 2] + p[C + 2]) / 3 - m[2];
+        if (nx * wx + ny * wy + nz * wz >= 0) o.i.push(a, b, c); else o.i.push(a, c, b);
+      };
       const NC = 6;
+      /* (Task 11f) a real road's retaining wall ends in its pier and a bank: the ground over the wall top (the strip's end row) comes
+         down along the road to the hillside, so nothing under the strip can be looked into. Each of the strip's NC columns runs
+         out BQ points to A = 2.2 x its height over the road + 0.3 m, never above the drawn ground there (RW.drawnAt; the old
+         straight bank floated over a hollow hillside and showed a dark gap under it). Its front column stands on the wall's face
+         line, and a stone wing - the wall's face going on - closes it down to the road from the pier to where the bank meets
+         the ground. Grass on the bank where it stands above the hill */
+      const BQ = 8, drawn = RW && RW.drawnAt ? (x, z) => RW.drawnAt(x, z) : (x, z) => surf(x, z).y;
+      const atRock = (sd, i, dir) => i + dir >= 0 && i + dir < N && t.barType[sd][i + dir] === 3;      // (a wall's end that a rock run goes on from)
+      const endBanks = (run, sd, s0) => {
+        const sg = sd ? 1 : -1;
+        for (const [r, dir] of [[0, -1], [run.length - 1, 1]]) {
+          if (atRock(sd, run[r], dir)) continue;      // (the pier and the rock close that end)
+          const i = run[r], base = strip.p.length / 3, y = t.py[i], nx = t.nx[i] * sg, nz = t.nz[i] * sg, bar = t.bar[sd][i];
+          const ex = Math.cos(t.yaw[i]) * dir, ez = Math.sin(t.yaw[i]) * dir, G = []; let A0 = 0;
+          for (let k = 0; k < NC; k++) {
+            const o = (s0 + r * NC + k) * 3, sy = strip.p[o + 1], A = Math.max(0, sy - y) * 2.2 + 0.3, col = []; if (!k) A0 = A;
+            // (the front column: from the strip's edge behind the cap forward onto the wall's face line)
+            const x0 = k ? strip.p[o] : t.px[i] + nx * (bar + 0.02), z0 = k ? strip.p[o + 2] : t.pz[i] + nz * (bar + 0.02);
+            const xe = x0 + ex * A, ze = z0 + ez * A, ye = Math.min(sy - 0.05, drawn(xe, ze) - 0.25);
+            for (let q = 0; q <= BQ; q++) {
+              const f = q / BQ, x = q ? x0 + ex * A * f : strip.p[o], z = q ? z0 + ez * A * f : strip.p[o + 2];
+              const yy = q ? Math.min(sy + (ye - sy) * f, drawn(x, z) - 0.03) : sy;
+              strip.p.push(x, yy, z); strip.r.push(6); col.push([x, yy, z]);
+            }
+            G.push(col);
+          }
+          const away = [ex, 0, ez];      // (the bank faces away from the wall, up)
+          for (let k = 0; k < NC - 1; k++) for (let q = 0; q < BQ; q++) {
+            const a = base + k * (BQ + 1) + q, b = a + 1, c = a + BQ + 1, d = c + 1;
+            outTri(strip, [away[0], 1, away[2]], a, b, c, true); outTri(strip, [away[0], 1, away[2]], b, d, c, true);
+            // grass on the bank, wherever it stands above the hill
+            const P = [G[k][q], G[k][q + 1], G[k + 1][q], G[k + 1][q + 1]], area = Math.hypot(P[2][0] - P[0][0], P[2][2] - P[0][2]) * Math.hypot(P[1][0] - P[0][0], P[1][2] - P[0][2]);
+            for (let n = Math.round(area * 9); n > 0; n--) {
+              const u = rng(), v = rng(), lp = (e) => lerp(lerp(P[0][e], P[1][e], v), lerp(P[2][e], P[3][e], v), u), x = lp(0), yy = lp(1), z = lp(2);
+              if (yy > surf(x, z).y + 0.02) { stripGrass.push([x, yy - 0.04, z]); stripCov.add(ckey(x, z)); }
+            }
+          }
+          // the wing: stone on the wall's face line under the bank's front column, from the road's ditch to its top. (Task 11i) Its
+          // top runs under that column (2 cm behind the line) past the pier: leaned back as the wall's own top it lay 16 cm behind
+          // the bank's front edge, and low over the road, where the bank comes down, the bank's underside showed over it
+          const f0 = face.p.length / 3, lean = 0.06 * t.wallH[sd][i];
+          G[0].forEach(([, yy], q) => { const a = A0 * q / BQ, L = q ? bar + 0.02 : bar + lean; face.p.push(t.px[i] + nx * bar + ex * a, y - 0.45, t.pz[i] + nz * bar + ez * a, t.px[i] + nx * L + ex * a, yy + 0.02, t.pz[i] + nz * L + ez * a); face.st.push(a, 0, a, yy + 0.47 - y); });
+          for (let q = 0; q < BQ; q++) { const a = f0 + q * 2; outTri(face, [-nx, 0, -nz], a, a + 1, a + 2, true); outTri(face, [-nx, 0, -nz], a + 1, a + 3, a + 2, true); }
+        }
+      };
       for (const sd of [0, 1]) {
         const sg = sd ? 1 : -1; let run = [];
         const flush = () => {
           if (run.length < 3) { run = []; return; }
           let along = 0;
           const f0 = face.p.length / 3, c0 = cap.p.length / 3, s0 = strip.p.length / 3, b0 = back.p.length / 3;
+          // (Task 11e) a real road's wall on the valley side (its survey: wallHold 0) is a parapet: it stands on the road's level,
+          // VT thick, stone on both faces with a cap stone on top, and its back face reaches down to the ground falling away
+          // behind it. No ground over its top. A retaining wall (and every wall of the pass) holds the hillside as below
+          const V = REAL && !t.wallHold[sd][run[0]], VT = 0.4, foot = new Map();
           run.forEach((i, r) => {
             if (r) along += Math.hypot(t.px[i] - t.px[run[r - 1]], t.pz[i] - t.pz[run[r - 1]]);
             const nx = t.nx[i] * sg, nz = t.nz[i] * sg, y = t.py[i], wh = t.wallH[sd][i], bar = t.bar[sd][i], top = y + wh, lean = 0.06 * wh;
             const P2 = (L, h) => [t.px[i] + nx * L, h, t.pz[i] + nz * L];
+            if (V) {
+              let fy = y - 0.3; for (const d of [0.3, 1, 2]) { const q = P2(bar + VT + d, 0); fy = Math.min(fy, surf(q[0], q[2]).y - 0.3); }
+              foot.set(i, fy);
+              // (its road face reaches 15 cm under the drawn ground at its foot - at a run's ends the ground there eases away from the
+              // road's level, and a face ending at the road's level left a gap under it, Task 11f)
+              const qf = P2(bar - 0.02, 0), fb = Math.min(y - 0.15, drawn(qf[0], qf[2]) - 0.15);
+              face.p.push(...P2(bar, fb), ...P2(bar, top), ...P2(bar + VT, top), ...P2(bar + VT, fy)); face.st.push(along, 0, along, top - fb, along, top - fy, along, 0);
+              cap.p.push(...P2(bar - 0.05, top - 0.04), ...P2(bar - 0.05, top + 0.1), ...P2(bar + VT + 0.05, top + 0.1), ...P2(bar + VT + 0.05, top - 0.04));
+              if (r) {
+                const a = f0 + (r - 1) * 4; quadRow(face.i, a, a + 4, sd === 1); quadRow(face.i, a + 2, a + 6, sd === 1);
+                const cA = c0 + (r - 1) * 4; for (let k = 0; k < 3; k++) quadRow(cap.i, cA + k, cA + 4 + k, sd === 1);
+              }
+              return;
+            }
             face.p.push(...P2(bar, y - 0.45), ...P2(bar + lean, top)); face.st.push(along, 0, along, wh + 0.45);
             for (const d of [0.5, 2.2]) back.p.push(...P2(bar + d, y - 0.8), ...P2(bar + lean + d, top + 0.04));      // the wall's body, for shadows only (see below)
             const cb = bar + lean + 0.55;
@@ -1065,20 +1743,33 @@ ${DIRT_COL}` : `
           // It covers the open end of the face and of the cap, so no wall can be looked into
           for (const [r, dir, u0] of [[0, -1, 0], [run.length - 1, 1, along]]) {
             const i = run[r], nx = t.nx[i] * sg, nz = t.nz[i] * sg, ex = Math.cos(t.yaw[i]) * dir, ez = Math.sin(t.yaw[i]) * dir, y = t.py[i], wh = t.wallH[sd][i], bar = t.bar[sd][i], lean = 0.06 * wh;
-            const L0 = bar - 0.06, L1 = bar + lean + 0.62, a0 = -0.22, a1 = 0.55, y0 = y - 0.45, y1 = y + wh + 0.1;
+            let L1 = V ? bar + VT + 0.12 : bar + lean + 0.62, a1 = 0.55;
+            const L0 = bar - 0.06, a0 = -0.22, y0 = V ? foot.get(i) : y - 0.45, y1 = y + wh + 0.1;
+            // (Task 11f) a real road's retaining wall that meets a rock face: its pier reaches on to the rock's first row and back
+            // into the hillside (to where the drawn ground there stands over the wall's top), a buttress the rock rises behind -
+            // nothing between the two to look into, and no bank on that side
+            if (REAL && !V && atRock(sd, i, dir)) {
+              const j = i + dir, jx = t.nx[j] * sg, jz = t.nz[j] * sg; a1 = 1.08;
+              for (let L = bar + 0.5; L < bar + 4; L += 0.25) { L1 = L + 0.3; if (drawn(t.px[j] + jx * L, t.pz[j] + jz * L) >= y1 + 0.1) break; }
+              L1 = Math.max(L1, bar + lean + 0.62);
+            }
             const Cn = (L, a, h) => [t.px[i] + nx * L + ex * a, h, t.pz[i] + nz * L + ez * a];
+            // (Task 11f: on a real road each face of the box is turned outward, whichever side and end it stands at - a face turned in
+            // showed its back. The pass's walls keep their triangles as they were)
+            const quad = (o, mid, b, b1, b2, b3) => { if (REAL) { outTri(o, mid, b, b1, b2); outTri(o, mid, b1, b3, b2); } else o.i.push(b, b1, b2, b1, b3, b2); };
             const box = (o, Ls, Le, as, ae, hb, ht, st) => {
-              const ring = [[Ls, as], [Ls, ae], [Le, ae], [Le, as]]; let u = u0;
+              const ring = [[Ls, as], [Ls, ae], [Le, ae], [Le, as]], mid = Cn((Ls + Le) / 2, (as + ae) / 2, (hb + ht) / 2); let u = u0;
               for (let k = 0; k < 4; k++) {
                 const [La, aa] = ring[k], [Lb, ab] = ring[(k + 1) % 4], len = Math.hypot(Lb - La, ab - aa), b = o.p.length / 3;
-                o.p.push(...Cn(La, aa, hb), ...Cn(La, aa, ht), ...Cn(Lb, ab, hb), ...Cn(Lb, ab, ht)); o.i.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+                o.p.push(...Cn(La, aa, hb), ...Cn(La, aa, ht), ...Cn(Lb, ab, hb), ...Cn(Lb, ab, ht)); quad(o, mid, b, b + 1, b + 2, b + 3);
                 if (st) st.push(u, 0, u, ht - hb, u + len, 0, u + len, ht - hb); u += len;
               }
-              for (const h of [hb, ht]) { const b = o.p.length / 3; o.p.push(...Cn(Ls, as, h), ...Cn(Ls, ae, h), ...Cn(Le, as, h), ...Cn(Le, ae, h)); o.i.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); if (st) st.push(u0, 0, u0, 0.6, u0 + 0.7, 0, u0 + 0.7, 0.6); }
+              for (const h of [hb, ht]) { const b = o.p.length / 3; o.p.push(...Cn(Ls, as, h), ...Cn(Ls, ae, h), ...Cn(Le, as, h), ...Cn(Le, ae, h)); quad(o, mid, b, b + 1, b + 2, b + 3); if (st) st.push(u0, 0, u0, 0.6, u0 + 0.7, 0, u0 + 0.7, 0.6); }
             };
             box(face, L0, L1, a0, a1, y0, y1, face.st);
             box(cap, L0 - 0.07, L1 + 0.07, a0 - 0.07, a1 + 0.07, y1, y1 + 0.14, null);
           }
+          if (V) { run = []; return; }
           // grass on the wall-top ground (sampled on the strip itself, so it sits on it)
           for (let r = 1; r < run.length; r++) for (let k = 0; k < NC - 1; k++) {
             const A = s0 + (r - 1) * NC + k, B = A + 1, Cc = A + NC, D = Cc + 1, sp = strip.p;
@@ -1092,6 +1783,7 @@ ${DIRT_COL}` : `
             for (let u = 0.05; u < 1; u += 0.15) for (let v = 0.05; v < 1; v += 0.15) { const lp = (o) => (sp[A * 3 + o] * (1 - u) + sp[B * 3 + o] * u) * (1 - v) + (sp[Cc * 3 + o] * (1 - u) + sp[D * 3 + o] * u) * v; stripCov.add(ckey(lp(0), lp(2))); }
           }
           // end walls: the cut slope shows as a little rock face where a wall run starts and ends
+          if (REAL) { endBanks(run, sd, s0); run = []; return; }
           for (const [r, dir] of [[0, -1], [run.length - 1, 1]]) {
             const i = run[r], base = strip.p.length / 3, y = t.py[i];
             const ex = Math.cos(t.yaw[i]) * dir, ez = Math.sin(t.yaw[i]) * dir;
@@ -1113,59 +1805,68 @@ ${DIRT_COL}` : `
           }
           run = [];
         };
-        for (let i = 0; i < N; i++) { if (!LOOP && t.barType[sd][i] === 2 && Math.abs(i - sIdx) >= 11) run.push(i); else flush(); }
+        for (let i = 0; i < N; i++) {
+          if (!LOOP && t.barType[sd][i] === 2 && Math.abs(i - sIdx) >= 11) { if (REAL && run.length && t.wallHold[sd][run[run.length - 1]] !== t.wallHold[sd][i]) flush(); run.push(i); }      // (a real road: a parapet and a retaining wall are runs of their own)
+          else flush();
+        }
         flush();
       }
       const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(face.p, 3)); fg.setAttribute('aSt', new THREE.Float32BufferAttribute(face.st, 2)); fg.setIndex(face.i); fg.computeVertexNormals();
-      sc.add(Object.assign(new THREE.Mesh(fg, stoneMat(this.renderer, K.wet)), { castShadow: true, receiveShadow: true }));
+      sc.add(Object.assign(new THREE.Mesh(fg, stoneMat(this.renderer, K.wet)), { castShadow: true, receiveShadow: true, name: 'psWall' }));
       const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cap.p, 3)); cg.setIndex(cap.i); cg.computeVertexNormals();
-      sc.add(Object.assign(new THREE.Mesh(cg, capM), { castShadow: true, receiveShadow: true }));
+      sc.add(Object.assign(new THREE.Mesh(cg, capM), { castShadow: true, receiveShadow: true, name: 'psWallCap' }));
       {   // the wall face is a thin sheet with the hill behind it, and the hill throws no shadow. Two unseen sheets inside the hill
           // stand in for the wall's body, so no sliver of sunlight slips in along the foot of the wall
         const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(back.p, 3)); bg.setIndex(back.i);
         sc.add(Object.assign(new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide })), { castShadow: true, receiveShadow: false, name: 'psWallBody' }));
       }
       const sgm = new THREE.BufferGeometry(); sgm.setAttribute('position', new THREE.Float32BufferAttribute(strip.p, 3)); sgm.setAttribute('aRoad', new THREE.Float32BufferAttribute(strip.r, 1)); sgm.setIndex(strip.i); sgm.computeVertexNormals();
-      const stm = tm.clone(); stm.onBeforeCompile = tm.onBeforeCompile; stm.customProgramCacheKey = tm.customProgramCacheKey; stm.polygonOffset = true; stm.polygonOffsetFactor = -1; stm.polygonOffsetUnits = -2; stm.side = THREE.DoubleSide;
-      sc.add(Object.assign(new THREE.Mesh(sgm, stm), { receiveShadow: true, castShadow: true }));
+      if (REAL) { sgm.setAttribute('aFor', new THREE.Float32BufferAttribute(new Float32Array(strip.r.length), 1)); sgm.setAttribute('aRock', new THREE.Float32BufferAttribute(new Float32Array(strip.r.length), 1)); }      // (the real terrain shader reads them: no forest, no cut rock on a wall top)
+      // (Task 11h) on a real road with no slope term in the offset: the wall top and its end banks lie a few centimetres under the
+      // hillside where it covers them, and seen at a grazing angle the slope term reached past that - the wall top drew through
+      // the hill beside a wall's end pier, a dashed dark hairline along the bank's top. Where a real wall top runs out into the
+      // hillside behind it the two lie a centimetre or more apart, which the depth test tells apart on its own
+      const stm = tm.clone(); stm.onBeforeCompile = tm.onBeforeCompile; stm.customProgramCacheKey = tm.customProgramCacheKey; stm.polygonOffset = true; stm.polygonOffsetFactor = REAL ? 0 : -1; stm.polygonOffsetUnits = -2; stm.side = THREE.DoubleSide;
+      sc.add(Object.assign(new THREE.Mesh(sgm, stm), { receiveShadow: true, castShadow: true, name: 'psWallTop' }));
     }
 
-    /* ---- W-beam guardrails on the open side, matt so they never glow */
+    /* ---- W-beam guardrails on the open side, matt so they never glow. A real road has them only where its baked edge says rail
+       (type 0); elsewhere its verge, bank, bales or rock stand there (below) */
     {
       const profile = [[0.0, 0.52], [0.07, 0.56], [0.03, 0.645], [0.08, 0.71], [0.03, 0.775], [0.07, 0.86], [0.0, 0.9]];
       const pos = [], idx = [], NPf = profile.length;
-      const postGB = new GeoBuilder(); postGB.add(new THREE.BoxGeometry(0.1, 1.35, 0.14), M(0.07, 0.25, 0), 0x9a9da2); postGB.add(new THREE.BoxGeometry(0.15, 0.32, 0.12), M(-0.045, 0.71, 0), 0x86898e);
+      // (a real road: the posts reach 2.5 m down - where a run of rail starts or ends its shoulder eases into the ground falling
+      // away beside it, and a post there still stands in the ground)
+      const POST_FOOT = REAL ? -2.5 : -0.425, postGB = new GeoBuilder(); postGB.add(new THREE.BoxGeometry(0.1, 0.925 - POST_FOOT, 0.14), M(0.07, (0.925 + POST_FOOT) / 2, 0), 0x9a9da2); postGB.add(new THREE.BoxGeometry(0.15, 0.32, 0.12), M(-0.045, 0.71, 0), 0x86898e);
       const postGeo = postGB.build(), posts = [];
       for (const t of TRKS) for (const sd of [0, 1]) {
         const N = t.n, X = t !== TRKS[0]; const sg = sd ? 1 : -1; let prev = false;
         for (let ii = 0; ii < (LOOP ? N + 1 : N); ii++) {
           const i = ii % N;
-          let near = LOOP; for (let o = -3; o <= 3 && !near; o++) { const j = i + o; if (j >= 0 && j < N && t.barType[sd][j] !== 2) near = true; }
+          let near = LOOP; if (REAL) near = t.barType[sd][i] === 0; else for (let o = -3; o <= 3 && !near; o++) { const j = i + o; if (j >= 0 && j < N && t.barType[sd][j] !== 2) near = true; }
           const on = near && (LOOP || (i > 6 && i < N - 6 && Math.abs(i - sIdx) > 10)) && !(X && onT(t.px[i] + t.nx[i] * sg * t.bar[sd][i], t.pz[i] + t.nz[i] * sg * t.bar[sd][i], 0.6)), inWall = !LOOP && t.barType[sd][i] === 2;
           if (on) {
             const base = pos.length / 3;
-            const bx = t.px[i] + t.nx[i] * sg * t.bar[sd][i], bz = t.pz[i] + t.nz[i] * sg * t.bar[sd][i], by = LOOP ? surf(bx, bz).y + 0.12 : X ? xY(i, bx, bz) : t.py[i];
+            const bx = t.px[i] + t.nx[i] * sg * t.bar[sd][i], bz = t.pz[i] + t.nz[i] * sg * t.bar[sd][i], by = LOOP ? surf(bx, bz).y + 0.12 : X ? xY(i, bx, bz) : t.py[i];      // (a real road: the ground in front of a rail is a flat shoulder at the road's height, Track._flatShoulder)
             for (const [dl, h] of profile) { const L = t.bar[sd][i] - (inWall ? 0.14 : 0.1) - dl; pos.push(t.px[i] + t.nx[i] * sg * L, by + h, t.pz[i] + t.nz[i] * sg * L); }
             if (prev) for (let k = 0; k < NPf - 1; k++) { const a = base - NPf + k, bb = base + k; if (sd) idx.push(a, a + 1, bb, a + 1, bb + 1, bb); else idx.push(a, bb, a + 1, a + 1, bb, bb + 1); }
-            if (i % 4 === 0 && !inWall && ii < N) posts.push([bx, by, bz, -t.yaw[i] + Math.PI / 2 + (sd ? Math.PI : 0)]);
+            // (a real road's short runs: a post at either end too)
+            if ((i % 4 === 0 || (REAL && (!prev || i + 1 >= N || t.barType[sd][i + 1] !== 0))) && !inWall && ii < N) posts.push([bx, by, bz, -t.yaw[i] + Math.PI / 2 + (sd ? Math.PI : 0)]);
           }
           prev = on;
         }
       }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-      sc.add(Object.assign(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: P.rail, roughness: 0.8, metalness: 0.1, side: THREE.DoubleSide })), { castShadow: true, receiveShadow: true }));
+      sc.add(Object.assign(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: P.rail, roughness: 0.8, metalness: 0.1, side: THREE.DoubleSide })), { castShadow: true, receiveShadow: true, name: 'psRail' }));
       const pm = new THREE.InstancedMesh(postGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 }), posts.length);
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), pv = new THREE.Vector3();
       posts.forEach(([x, y, z, ry], k) => { q.setFromAxisAngle(up, ry); m4.compose(pv.set(x, y, z), q, one); pm.setMatrixAt(k, m4); });
-      pm.castShadow = true; pm.receiveShadow = true; pm.frustumCulled = false; sc.add(pm);
+      pm.castShadow = true; pm.receiveShadow = true; pm.frustumCulled = false; pm.name = 'psRailPost'; pm.userData.foot = POST_FOOT; sc.add(pm);      // (foot: the post's bottom below its base point)
     }
 
     /* ---- circuit: straw bales stacked two high in front of the rails behind every gravel trap (the outside of the corners) */
     if (LOOP) {
-      const BL = 1.12, gb = new GeoBuilder();
-      gb.add(roundedBox(BL, 0.42, 0.52, 0.06, 2), M(0, 0.21, 0), P.bale);
-      for (const x of [-0.3, 0.3]) gb.add(roundedBox(0.03, 0.43, 0.53, 0.01, 1), M(x, 0.21, 0), P.baleDark);     // the two twines
-      const geo = gb.build(), list = [];
+      const BL = BALE_L, geo = baleGeometry(), list = [];
       for (const t of TRKS) for (const sd of [0, 1]) {
         const N = t.n, X = t !== TRKS[0]; const sg = sd ? 1 : -1; let acc = 0, px0 = null, pz0 = null;
         for (let i = 0; i < N; i++) {
@@ -1201,10 +1902,21 @@ ${DIRT_COL}` : `
     }
 
     /* ---- start gantry with its lights, finish arch, both plain and dark */
+    const gateWide = [];      // (a real road's gantry posts on an open verge wider than 6 m: listed with the dressing's)
     const gate = (i, isStart, label) => {
-      const f = new THREE.Group(); f.position.set(t.px[i], t.py[i], t.pz[i]); f.rotation.y = -t.yaw[i]; const gb = new GeoBuilder(), span = hw + 1.6;
-      for (const z of [-span, span]) gb.add(roundedBox(0.4, 5.6, 0.4, 0.06, 2), M(0, 2.8, z), 0x34363b);
-      gb.add(roundedBox(0.5, 1.1, span * 2 + 0.4, 0.08, 2), M(0, 5.4, 0), 0x2c2e33);
+      const f = new THREE.Group(); f.position.set(t.px[i], t.py[i], t.pz[i]); f.rotation.y = -t.yaw[i]; f.name = isStart ? 'psGateStart' : 'psGateFinish'; const gb = new GeoBuilder(), span = hw + 1.6;
+      // (a real road: each post reaches down to the ground beside the road, wherever it falls away; rs: the group's +z on the track's side axis)
+      // On an open verge up to 6 m wide the post stands just past its end, never on the rideable verge (wider: as everywhere, listed)
+      const rs = Math.sign(-Math.sin(t.yaw[i]) * t.nx[i] + Math.cos(t.yaw[i]) * t.nz[i]) || 1, zs = [], wp = [];
+      for (const q of [-1, 1]) {
+        const sd = q * rs > 0 ? 1 : 0, open = REAL && t.barType[sd][i] === 6, wide = open && t.bar[sd][i] - hw > 6;
+        const d = open && !wide ? Math.max(span, t.bar[sd][i] + 0.3) : span; zs.push(q * d);
+        if (wide) gateWide.push([isStart ? 'gateStart' : 'gateFinish', i, sd, +t.bar[sd][i].toFixed(1)]);
+        wp.push([t.px[i] + t.nx[i] * q * rs * d, t.pz[i] + t.nz[i] * q * rs * d]);
+      }
+      for (const z of zs) { const lo = REAL ? Math.min(0, t.groundAt(i, z * rs) - t.py[i]) - 0.3 : 0; gb.add(roundedBox(0.4, 5.6 - lo, 0.4, 0.06, 2), M(0, (5.6 + lo) / 2, z), 0x34363b); }
+      f.userData.posts = wp;
+      gb.add(roundedBox(0.5, 1.1, zs[1] - zs[0] + 0.4, 0.08, 2), M(0, 5.4, (zs[0] + zs[1]) / 2), 0x2c2e33);
       const m = new THREE.Mesh(gb.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 })); m.castShadow = true; f.add(m);
       const banner = new THREE.Mesh(new THREE.PlaneGeometry(span * 2 - 0.6, 0.9), new THREE.MeshStandardMaterial({ map: W.textTex(label || (isStart ? 'START' : 'ZIEL · FINISH'), isStart ? '#b8322c' : '#26282c', '#f4efe6', 1024, 128), roughness: 0.8, side: THREE.DoubleSide }));
       banner.position.set(-0.27, 5.4, 0); banner.rotation.y = -Math.PI / 2; f.add(banner);
@@ -1213,6 +1925,9 @@ ${DIRT_COL}` : `
     };
     if (LOOP) gate(t.startIdx, true, 'START · ZIEL'); else { gate(t.startIdx, true); gate(t.finishIdx, false); }
     if (AX.Photo) AX.Photo.place(this, t, surf);      // the photographer's tripod (js/photo.js) - on every world: one with no photo point clears the last one's
+    // a real road's roadside and race dressing (below): barriers by their baked type, road furniture, parking bays and houses
+    const noTree = new Set();      // (1 m cells where a real road's trees must not stand: round the houses and marshal posts, the photographer's line of sight)
+    if (REAL) { this.dressInfo = realDressing({ sc, t, surf, RW, hw, KW, tm, inst: instChunks0, cover: (x, z) => stripCov.add(ckey(x, z)), noTree, ckey }); this.dressInfo.wide.push(...gateWide); }
 
     /* ---- the stone bridge over the stream, and the water */
     if (t.stream) {
@@ -1250,7 +1965,7 @@ ${DIRT_COL}` : `
 
     /* ---- vegetation and rocks, all standing on surf() */
     const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), sv = new THREE.Vector3(), pv = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color(), eu = new THREE.Euler();
-    const instChunks = (geo, mat, list, cell, cast, hMax, tintOn, receive, far) => {
+    const instChunks = (geo, mat, list, cell, cast, hMax, tintOn, receive, far, name) => {
       const groups = new Map();
       for (const it of list) { const k = Math.floor(it[0] / cell) + ',' + Math.floor(it[2] / cell); (groups.get(k) || groups.set(k, []).get(k)).push(it); }
       let n = 0;
@@ -1260,7 +1975,7 @@ ${DIRT_COL}` : `
         const r = Math.hypot(x1 - x0, y1 - y0 + hMax, z1 - z0) / 2 + hMax * 0.6;
         const im = new THREE.InstancedMesh(shareGeo(geo, (x0 + x1) / 2, (y0 + y1) / 2 + hMax * 0.4, (z0 + z1) / 2, r), mat, L.length);
         L.forEach(([x, y, z, ry, s], k) => { qq.setFromAxisAngle(up, ry); sv.set(s, s, s); pv.set(x, y, z); m4.compose(pv, qq, sv); im.setMatrixAt(k, m4); if (tintOn) im.setColorAt(k, tint.setHSL(0, 0, 0.86 + rng() * 0.26)); });
-        im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.castShadow = cast; im.receiveShadow = receive !== false; im.frustumCulled = true; sc.add(im); n += L.length;
+        im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.castShadow = cast; im.receiveShadow = receive !== false; im.frustumCulled = true; if (name) im.name = name; sc.add(im); n += L.length;
         if (far) {      // the same trees in a simpler shape, for when the whole cell is far away (update() switches): same places, same tints
           const fm = new THREE.InstancedMesh(shareGeo(far.geo, (x0 + x1) / 2, (y0 + y1) / 2 + hMax * 0.4, (z0 + z1) / 2, r), mat, L.length);
           fm.instanceMatrix = im.instanceMatrix; fm.instanceColor = im.instanceColor; fm.castShadow = false; fm.receiveShadow = im.receiveShadow; fm.frustumCulled = true; fm.visible = false; sc.add(fm);
@@ -1270,7 +1985,7 @@ ${DIRT_COL}` : `
       return n;
     };
     // where something may stand: clear of the road and the barriers by its radius; never on the wall-top ground (that is its own mesh)
-    const clearAt = (x, z, rad) => { if (fenceAt.has(Math.floor(x / 3) + ',' + Math.floor(z / 3))) return null; const g = surf(x, z); if (g.e < rad + 0.6) return null; if (covered(x, z) || covered(x + rad, z) || covered(x - rad, z) || covered(x, z + rad) || covered(x, z - rad)) return null; if (Math.abs(x - t.px[t.startIdx]) < 9 && Math.abs(z - t.pz[t.startIdx]) < 9) return null; if (Math.abs(x - t.px[t.finishIdx]) < 9 && Math.abs(z - t.pz[t.finishIdx]) < 9) return null; return g; };
+    const clearAt = (x, z, rad) => { if (REAL && !RW.inCorridor(x, z)) return null; if (fenceAt.has(Math.floor(x / 3) + ',' + Math.floor(z / 3))) return null; const g = surf(x, z); if (g.e < rad + 0.6) return null; if (covered(x, z) || covered(x + rad, z) || covered(x - rad, z) || covered(x, z + rad) || covered(x, z - rad)) return null; if (Math.abs(x - t.px[t.startIdx]) < 9 && Math.abs(z - t.pz[t.startIdx]) < 9) return null; if (Math.abs(x - t.px[t.finishIdx]) < 9 && Math.abs(z - t.pz[t.finishIdx]) < 9) return null; return g; };
     const nearStream = (x, z) => t.stream && t.streamDist(x, z) < t.stream.W + 2.5;
     // wooden fences along a few open meadows: round, slightly leaning posts, two rails per span, weathered wood
     const fenceAt = new Set(), fkey = (x, z) => Math.floor(x / 3) + ',' + Math.floor(z / 3);
@@ -1324,7 +2039,7 @@ ${DIRT_COL}` : `
     // Ultra low drops just over half of the trees beyond 40 m from the road (fewer from 18 m on), none closer: the road keeps its
     // trees, the forest stays a forest. The choice has random numbers of its own (thin)
     const thin = AX.RNG(6161);
-    for (let x = gx0 + 6; x < gx1 - 6; x += 5.2) for (let z = gz0 + 6; z < gz1 - 6; z += 5.2) {
+    if (!REAL) for (let x = gx0 + 6; x < gx1 - 6; x += 5.2) for (let z = gz0 + 6; z < gz1 - 6; z += 5.2) {      // (a real road: by its land cover, below)
       const px = x + (rng() - 0.5) * 4.4, pz = z + (rng() - 0.5) * 4.4, f = forestJS(px, pz), s = 0.78 + rng() * 0.5;
       const g = clearAt(px, pz, 2.4 * s + 1.2); if (!g || nearStream(px, pz)) continue;
       const e = g.e, y = g.y, lone = rng() < 0.05 && e < 45;
@@ -1336,6 +2051,95 @@ ${DIRT_COL}` : `
       const into = leaf && e < 110 ? leafs[Math.floor(rng() * leafs.length)] : pines[Math.floor(rng() * pines.length)];
       const tree = leaf && e < 110 ? [px, y - 0.15, pz, rng() * 6.283, s * 0.95] : [px, y - 0.2, pz, rng() * 6.283, s];
       if (!UL || (TR ? e < 10 || thin() > 0.75 * smoothstep(10, 30, e) : e < 18 || thin() > 0.55 * smoothstep(18, 40, e))) into.push(tree);      // Trash: three in four gone beyond 30 m
+    }
+    /* a real road: what grows is what the land cover says, in the region's mix (js/flora.js). Where forest meets the road the
+       trees stand right at the verge's end - the crash line - a row of trunks along it; the forest fills in behind. Reed lines
+       the lake shores. All with random numbers of their own (fr), so nothing on the other tracks moves */
+    const FLORA = REAL ? { kinds: {}, n: {}, fr: AX.RNG(20261124), region: t.def.region || 'voralpen' } : null;
+    const FORESTC = (c) => c >= 1 && c <= 3;
+    if (REAL) {
+      const F = AX.Flora, fr = FLORA.fr, region = FLORA.region;
+      const SIZES = { fir: [14, 17], beech: [10.5, 13], sycamore: [9.5, 11.5], reed: [1.9] };
+      for (const k of F.KINDS) FLORA.kinds[k] = SIZES[k].map((h) => ({ g: F.geometry(k, fr, h), list: [] }));
+      const put = (kind, x, y, z, s, e) => {
+        if (UL && !(TR ? e < 10 || thin() > 0.75 * smoothstep(10, 30, e) : e < 18 || thin() > 0.55 * smoothstep(18, 40, e))) return;
+        const ry = fr() * 6.283;
+        if (kind === 'spruce') pines[Math.floor(fr() * pines.length)].push([x, y - 0.2, z, ry, s]);
+        else if (kind === 'leaf') leafs[Math.floor(fr() * leafs.length)].push([x, y - 0.15, z, ry, s * 0.95]);
+        else { const V = FLORA.kinds[kind]; V[Math.floor(fr() * V.length)].list.push([x, y - (kind === 'reed' ? 0.1 : 0.2), z, ry, s]); }
+        FLORA.n[kind] = (FLORA.n[kind] || 0) + 1;
+      };
+      // where a plant may stand: on the corridor, at least eMin past the barrier line (the verge's end), clear of the gates, not on
+      // water or paved ground
+      const sx = t.px[t.startIdx], sz = t.pz[t.startIdx], fx = t.px[t.finishIdx], fz = t.pz[t.finishIdx];
+      const TRUNK = 0.45;      // (a trunk's radius at its foot, the largest tree's, with room)
+      const spot = (x, z, eMin) => {
+        if (!RW.inCorridor(x, z) || fenceAt.has(fkey(x, z)) || covered(x, z) || noTree.has(ckey(x, z))) return null;
+        const c = RW.cover(x, z); if (c === 11 || c === 13) return null;
+        if ((Math.abs(x - sx) < 9 && Math.abs(z - sz) < 9) || (Math.abs(x - fx) < 9 && Math.abs(z - fz) < 9)) return null;
+        const g = surf(x, z), e = g.e, y = g.y; if (e < eMin) return null;
+        // near the road the exact distance past the barrier line (surf's is interpolated over the 2 m grid, which blurs the step
+        // where a narrow verge widens)
+        if (e < 15) { const j = t.nearest(x, z, -1), l = t.lateral(j, x, z); if (Math.abs(t.along(j, x, z)) <= 2.5 && Math.abs(l) - t.bar[l < 0 ? 0 : 1][j] < eMin) return null; }
+        if (Math.hypot(surf(x + 1.5, z).y - y, surf(x, z + 1.5).y - y) / 1.5 > 1.8) return null;      // (the Kesselberg's forest stands on slopes up to 60 degrees)
+        // (Task 11f) on a slope the trunk stands on the lowest ground round its foot, so its downhill side does not float
+        let low = y; for (let a = 0; a < 6; a++) low = Math.min(low, surf(x + Math.cos(a * 1.047) * TRUNK, z + Math.sin(a * 1.047) * TRUNK).y);
+        return { e, y: low };
+      };
+      const size = () => 0.78 + fr() * 0.5;
+      // the tree line: every 4-7 m along each side where the ground behind the verge's end is forest, a trunk half a metre to a
+      // metre and a half past it (the crowns reach over the verge, as they do). A spruce's or fir's lowest tiers are never let hang
+      // over the asphalt (they would fill the camera): behind a rail or a narrow verge such a trunk stands a crown's radius off
+      // the road's edge. A beech or sycamore stays at the verge's end and may arch over the road, as on the real one, as long as
+      // nothing of its crown over the road hangs lower than 3 m above it (else it steps back like the conifers)
+      const CROWN = 2.4, BL_LOW = 0.3, BL_REACH = 0.45;
+      const archOk = (kind, i, o, y, s) => {
+        const H = SIZES[kind]; if (o - BL_REACH * H[H.length - 1] * s >= hw) return true;      // its crown does not reach the asphalt
+        return y - 0.2 + BL_LOW * H[0] * s - t.py[i] >= 3;
+      };
+      for (let sd = 0; sd < 2; sd++) {
+        const sg = sd ? 1 : -1;
+        for (let i = 2; i < N - 2; i += Math.max(1, Math.round((4.2 + fr() * 3) / t.ds))) {
+          const bar = t.bar[sd][i], ox = t.nx[i] * sg, oz = t.nz[i] * sg, c = RW.cover(t.px[i] + ox * (bar + 2.5), t.pz[i] + oz * (bar + 2.5));
+          if (!FORESTC(c)) continue;
+          const kind = F.pick(region, c, fr), s = size(), base = bar + 0.45 + fr() * 1.05, clamp = Math.max(base, hw + 0.5 + CROWN * s), al = (fr() - 0.5) * 1.6, cy = Math.cos(t.yaw[i]), syw = Math.sin(t.yaw[i]);
+          const broad = kind === 'beech' || kind === 'sycamore';
+          // (the 4 m cover raster can call the trunk's spot paved, from the road's own strip: then a metre further out)
+          for (const o of broad ? [base, base + 1.2, clamp, clamp + 1.2] : [clamp, clamp + 1.2]) {
+            const x = t.px[i] + ox * o + cy * al, z = t.pz[i] + oz * o + syw * al, g = spot(x, z, 0.35);
+            if (g && broad && !archOk(kind, i, o, g.y, s)) continue;
+            if (g) { if (kind) put(kind, x, g.y, z, s, g.e); break; }
+          }
+        }
+      }
+      // the forest behind it, and what grows elsewhere: forest dense, the odd tree between the houses, reed in the wetland
+      const DENS = 0.36;
+      for (let x = gx0 + 6; x < gx1 - 6; x += 5.2) for (let z = gz0 + 6; z < gz1 - 6; z += 5.2) {
+        const px = x + (fr() - 0.5) * 4.4, pz = z + (fr() - 0.5) * 4.4, c = RW.cover(px, pz);
+        const kind = F.pick(region, c, fr); if (!kind) continue;
+        if (fr() > (FORESTC(c) ? DENS : kind === 'reed' ? 0.6 : 0.07)) continue;
+        const g = spot(px, pz, kind === 'reed' ? 0.3 : 2.6); if (!g) continue;
+        put(kind, px, g.y, pz, kind === 'reed' ? 0.8 + fr() * 0.4 : size(), g.e);
+      }
+      // reed along the lake shores: within 6 m outside every water outline that runs through the corridor
+      const inPoly = (P, x, z) => { let o = false; for (let a = 0, b = P.length - 1; a < P.length; b = a++) { const za = P[a][1], zb = P[b][1]; if ((za > z) !== (zb > z) && x < P[a][0] + (P[b][0] - P[a][0]) * (z - za) / (zb - za)) o = !o; } return o; };
+      for (const w of RW.water) {
+        const P = w.poly;
+        for (let a = 0, b = P.length - 1; a < P.length; b = a++) {
+          const ax = P[b][0], az = P[b][1], dx = P[a][0] - ax, dz = P[a][1] - az, L = Math.hypot(dx, dz); if (L < 0.1) continue;
+          if (!RW.inCorridor(ax, az) && !RW.inCorridor(P[a][0], P[a][1])) continue;
+          for (let d = fr() * 2.5; d < L; d += 2.2 + fr() * 1.6) {
+            const off = 0.6 + fr() * 5.2, ex = ax + dx * d / L, ez = az + dz * d / L;
+            for (const sgn of [1, -1]) {      // the side of the edge that lies outside the water
+              const x = ex - dz / L * off * sgn, z = ez + dx / L * off * sgn;
+              if (inPoly(P, x, z)) continue;
+              const c = RW.cover(x, z); if (c === 11 || c === 12 || c === 13) break;
+              const g = spot(x, z, 0.3); if (g) put('reed', x, g.y, z, 0.8 + fr() * 0.4, g.e);
+              break;
+            }
+          }
+        }
+      }
     }
     // Ultra low: three kinds of pine instead of five and two leaf trees instead of four (each joins its neighbour of the same
     // width or colour), so every cell draws them in fewer calls
@@ -1350,8 +2154,18 @@ ${DIRT_COL}` : `
        it is beyond PINE_FAR, far outside the near shadow map, and the far shadow map was drawn with the full trees */
     const PINE_FAR = TR ? 230 : UL ? 320 : 450;
     const pineFar = pineG.map((g, k) => { const q = g.userData.pine; return pineGeometry(AX.RNG(7100 + k), q.h, q.r0, 4, 6, q.tc); });
-    pineG.forEach((g, k) => { nP += instChunks(g, pm, pines[k], 130, true, 24, true, false, { geo: pineFar[k], d: PINE_FAR }); });
-    leafG.forEach((g, k) => { nL += instChunks(g, lm, leafs[k], 130, true, 14, true, false); });
+    pineG.forEach((g, k) => { nP += instChunks(g, pm, pines[k], 130, true, 24, true, false, { geo: pineFar[k], d: PINE_FAR }, 'psPine'); });
+    // (a real road's leaf trees stand few and far between along kilometres of road: bigger cells, fewer draw calls)
+    leafG.forEach((g, k) => { nL += instChunks(g, lm, leafs[k], REAL ? 260 : 130, true, 14, true, false, null, 'psLeaf'); });
+    // the real road's own kinds (js/flora.js): the fir in the pine's material, the broadleaves and the reed in the leaf tree's;
+    // each with its far version from FLORA_FAR on (the fir's and the reed's nearer): thousands of them stand along the road, where
+    // the pass has a few hundred leaf trees. Cells of 220 m: fewer draw calls
+    let nFl = 0; const FLORA_FAR = TR ? 110 : UL ? 130 : 300, FIR_FAR = TR ? 110 : UL ? 130 : 150;
+    if (REAL) for (const kind of AX.Flora.KINDS) FLORA.kinds[kind].forEach((V, k) => {
+      if (!V.list.length) return;
+      const q = V.g.userData.flora, fg = AX.Flora.geometry(kind, AX.RNG(7200 + k), q.h, { far: true, tone: q.tone }), reed = kind === 'reed';
+      nFl += instChunks(V.g, kind === 'fir' ? pm : lm, V.list, 220, !reed, reed ? 3 : 24, true, false, { geo: fg, d: reed ? 140 : kind === 'fir' ? FIR_FAR : FLORA_FAR }, 'fl' + kind[0].toUpperCase() + kind.slice(1));
+    });
     /* ---- leaves of the golden trees near the road: falling, lying underneath, whirled up by passing bikes.
        Medium has fewer, Low none. Counts are fixed per level; the camera's distance plays no part */
     this.leafFx = null;
@@ -1359,10 +2173,23 @@ ${DIRT_COL}` : `
       const lr = AX.RNG(9091), LG = leafGeometry(), dens = QL === 2 ? 1 : 0.55, WIND = [0.83, 0.55];
       const trees = [];
       leafs.forEach((L, k) => { const h = 7.5 + k * 1.3, pal = k % 2 ? P.maple : P.gold; for (const [x, y, z, , sc2] of L) { const e = surf(x, z).e; if (e < 55) trees.push({ x, y, z, cy: y + h * 0.66 * sc2, r: h * 0.3 * sc2, pal, e }); } });
+      // a real road: its beeches and sycamores near the road let go of their leaves - about as many trees as the pass has golden ones
+      if (REAL) {
+        const cand = [];
+        for (const kind of ['beech', 'sycamore']) for (const V of FLORA.kinds[kind]) {
+          const h = V.g.userData.flora.h, pal = AX.Flora.colours(kind);
+          for (const [x, y, z, , sc2] of V.list) { const e = surf(x, z).e; if (e < 30) cand.push({ x, y, z, cy: y + h * 0.62 * sc2, r: h * 0.28 * sc2, pal, e }); }
+        }
+        const keep = Math.min(1, 280 / Math.max(1, cand.length)); for (const c of cand) if (lr() < keep) trees.push(c);
+      }
       // where a leaf comes to rest: on the road ribbon inside the barriers, on the ground outside; null where it must not lie
       const rest = (x, z) => {
         if (covered(x, z) || nearStream(x, z)) return null; const g = surf(x, z);
-        if (g.e < 0.3) { const i = t.nearest(x, z, -1), lat = Math.abs(t.lateral(i, x, z)); return { y: t.py[i] + 0.05, i, road: true, lane: lat < hw - 0.15 }; }
+        if (g.e < 0.3) {
+          const i = t.nearest(x, z, -1), lat = Math.abs(t.lateral(i, x, z));
+          if (REAL && lat > hw + 0.15) return { y: g.y + 0.04, i: -1, road: false, lane: false };      // a real road's verge: on its ground
+          return { y: t.py[i] + 0.05, i, road: true, lane: lat < hw - 0.15 };
+        }
         return { y: g.y + 0.3, i: -1, road: false, lane: false };      // in the meadow a leaf rests on top of the grass
       };
       const tone = new THREE.Color(), pick = (pal, dull) => tone.copy(pal[Math.floor(lr() * pal.length)]).lerp(P.trunk, dull).multiplyScalar(0.82 + lr() * 0.3);
@@ -1458,7 +2285,7 @@ ${DIRT_COL}` : `
     }
     // far forest on the slopes of the outer ground: simple firs, no shadows
     const farG = [0, 1, 2].map((k) => pineGeometry(rng, 14 + k * 2, 3.2, 3, 6)), far = farG.map(() => []);
-    for (let x = cx - 1400; x < cx + 1400; x += 9) for (let z = cz - 1400; z < cz + 1400; z += 9) {
+    if (!REAL) for (let x = cx - 1400; x < cx + 1400; x += 9) for (let z = cz - 1400; z < cz + 1400; z += 9) {      // (a real road: no forest made up beyond its data)
       if (x > gx0 + 10 && x < gx1 - 10 && z > gz0 + 10 && z < gz1 - 10) continue;
       const px = x + (rng() - 0.5) * 8, pz = z + (rng() - 0.5) * 8, d = dRoad(px, pz); if (d > 1100) continue;
       const f = forestJS(px, pz), y = natAt(px, pz); if (f < 0.05 + 0.4 * smoothstep(500, 1100, d)) continue;
@@ -1467,6 +2294,38 @@ ${DIRT_COL}` : `
       if (!UL || thin() > (TR ? 0.7 : 0.45)) into.push(tree);      // Ultra low: about half of the far firs, Trash: under a third
     }
     let nF = 0; farG.forEach((g, k) => { nF += instChunks(g, pm, far[k], 320, false, 26, true, false); });
+    /* a real road: the forest beyond the corridor's fine ground, on the 20 m ring's land cover (the world file's far cover), out to
+       FAR_REACH from the road - cheap trees (the far versions, no shadows) on the ring's ground as drawn, so the slopes read as
+       wooded; past them the ring's canopy colour (terrainMat) carries the forest on */
+    const farN = {};
+    if (REAL && RW.rings[0].c) {
+      const F = AX.Flora, fr = FLORA.fr, R = RW.rings[0], FAR_REACH = 450, INNER = 200, SP = TR ? 30 : UL ? 24 : 16, SPO = TR ? 38 : UL ? 30 : 21;
+      // metres from the road on the ring's nodes round it (every 4th sample is close enough at 20 m)
+      let bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9; for (let i = 0; i < N; i++) { bx0 = Math.min(bx0, t.px[i]); bx1 = Math.max(bx1, t.px[i]); bz0 = Math.min(bz0, t.pz[i]); bz1 = Math.max(bz1, t.pz[i]); }
+      const i0 = Math.max(0, Math.floor((bx0 - FAR_REACH - 40 - R.x0) / R.step)), i1 = Math.min(R.nx - 1, Math.ceil((bx1 + FAR_REACH + 40 - R.x0) / R.step));
+      const j0 = Math.max(0, Math.floor((bz0 - FAR_REACH - 40 - R.z0) / R.step)), j1 = Math.min(R.nz - 1, Math.ceil((bz1 + FAR_REACH + 40 - R.z0) / R.step)), dw = i1 - i0 + 1;
+      const D = new Float32Array(dw * (j1 - j0 + 1));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const x = R.x0 + i * R.step, z = R.z0 + j * R.step; let m = 1e18;
+        for (let k = 0; k < N; k += 4) { const dx = t.px[k] - x, dz = t.pz[k] - z, d = dx * dx + dz * dz; if (d < m) m = d; }
+        D[(j - j0) * dw + (i - i0)] = Math.sqrt(m);
+      }
+      const dAt = (x, z) => { const i = clamp(Math.round((x - R.x0) / R.step), i0, i1), j = clamp(Math.round((z - R.z0) / R.step), j0, j1); return D[(j - j0) * dw + (i - i0)]; };
+      // one shape per kind (the instance tints and sizes vary them): every list is a draw call per cell
+      const FAR_SIZES = { fir: [15.5], beech: [12], sycamore: [10.5] }, farK = { spruce: [{ g: farG[1], list: [] }] };
+      for (const k in FAR_SIZES) farK[k] = FAR_SIZES[k].map((h, q) => ({ g: F.geometry(k, AX.RNG(7300 + q), h, { far: true }), list: [] }));
+      for (let x = R.x0 + i0 * R.step; x < R.x0 + i1 * R.step; x += SP) for (let z = R.z0 + j0 * R.step; z < R.z0 + j1 * R.step; z += SP) {
+        const px = x + (fr() - 0.5) * SP * 0.8, pz = z + (fr() - 0.5) * SP * 0.8;
+        // a denser band next to the corridor (where the near forest ends), sparser beyond INNER metres from the road
+        const dr = dAt(px, pz); if (RW.inCorridor(px, pz) || dr > FAR_REACH || (dr > INNER && fr() > (SP / SPO) ** 2)) continue;
+        const c = RW.farCover(px, pz); if (!FORESTC(c)) continue;
+        const y = RW.farGround(px, pz); if (isNaN(y)) continue;
+        const ys = RW.farGround(px + 6, pz), yz = RW.farGround(px, pz + 6); if (isNaN(ys) || isNaN(yz) || Math.hypot(ys - y, yz - y) / 6 > 1.6) continue;
+        const kind = F.pick(FLORA.region, c, fr), V = farK[kind]; if (!V) continue;
+        V[Math.floor(fr() * V.length)].list.push([px, y - 0.6, pz, fr() * 6.283, 1.1 + fr() * 0.6]);      // (larger than near: a few of them must close the canopy)
+      }
+      for (const k in farK) { farN[k] = 0; for (const V of farK[k]) farN[k] += instChunks(V.g, k === 'spruce' || k === 'fir' ? pm : lm, V.list, 480, false, 26, true, false, null, 'flFar' + k[0].toUpperCase() + k.slice(1)); nF += farN[k]; }
+    }
     // rocks: groups in the meadows, half sunk into the ground; bigger ones on the steep bits
     const rockG = [0, 1, 2, 3].map(() => rockGeometry(rng)), rocks = rockG.map(() => []);
     for (let k = 0; k < 260; k++) {
@@ -1474,6 +2333,18 @@ ${DIRT_COL}` : `
       for (let j = 0; j < ng; j++) {
         const x = cx2 + (rng() - 0.5) * 8, z = cz2 + (rng() - 0.5) * 8, s = 0.45 + rng() * (j ? 0.9 : 1.9), g = clearAt(x, z, s * 1.4 + 0.3); if (!g || nearStream(x, z)) continue;
         rocks[k % 4].push([x, g.y - s * 0.3, z, rng() * 6.283, s]);
+      }
+    }
+    // a real road: more groups where the land cover is rock or scree, on a fifteenth of those 4 m cells
+    if (REAL) {
+      const fr = FLORA.fr;
+      for (const T of RW.tiles) for (let j = 0, CN = (T.x1 - T.x0) / 4 + 1; j < CN; j++) for (let k = 0; k < CN; k++) {
+        const c = T.c[j * CN + k]; if ((c !== 9 && c !== 10) || fr() > 1 / 15) continue;
+        const ng = 1 + Math.floor(fr() * 4);
+        for (let q = 0; q < ng; q++) {
+          const x = T.x0 + k * 4 + (fr() - 0.5) * 8, z = T.z0 + j * 4 + (fr() - 0.5) * 8, s2 = 0.45 + fr() * (q ? 0.9 : 1.9), g = clearAt(x, z, s2 * 1.4 + 0.3); if (!g) continue;
+          rocks[(j + k + q) % 4].push([x, g.y - s2 * 0.3, z, fr() * 6.283, s2]);
+        }
       }
     }
     const rm = new THREE.MeshStandardMaterial({ color: K.wet ? wetJS(P.rock, WET.stone) : P.rock, roughness: 1 });
@@ -1491,6 +2362,7 @@ ${DIRT_COL}` : `
     const cellOf = new Map(); for (const g of stripGrass) { const k = Math.floor((g[0] - gx0) / CELL) + ',' + Math.floor((g[2] - gz0) / CELL); (cellOf.get(k) || cellOf.set(k, []).get(k)).push(g); }
     let total = 0;
     for (let x0 = gx0; x0 < gx1; x0 += CELL) for (let z0 = gz0; z0 < gz1; z0 += CELL) {
+      if (REAL && !RW.inCorridor(x0, z0) && !RW.inCorridor(x0 + CELL, z0) && !RW.inCorridor(x0, z0 + CELL) && !RW.inCorridor(x0 + CELL, z0 + CELL)) continue;
       const mid = surf(x0 + CELL / 2, z0 + CELL / 2), sg = cellOf.get(Math.round((x0 - gx0) / CELL) + ',' + Math.round((z0 - gz0) / CELL));
       if (mid.e > 130 + CELL && !sg) continue;
       const mats = [], fl = [], fc = [], gn = []; let y0 = 1e9, y1 = -1e9;
@@ -1507,12 +2379,19 @@ ${DIRT_COL}` : `
       const tall = (x, z) => (0.45 + 0.35 * (0.5 + 0.5 * patchJS(x, z)) + 0.2 * rng()) * (1 - 0.35 * smoothstep(0.5, 1, dryJS(x, z)));
       for (let k = 0; k < cnt; k++) {
         const x = x0 + rng() * CELL, z = z0 + rng() * CELL, g = surf(x, z), e = g.e;
-        if (e < 0.32 || covered(x, z)) continue;
+        // a real road: over the grass verge too (riding through it is fine), by the room surf() gives (g.v): from half a metre
+        // past the asphalt (the beaten earth at its edge stays bare), mown - short, and half as thick as the meadow beside it
+        // (the verge runs along the whole road in full view: full grass there cost a millisecond at the hairpins)
+        const gv = REAL ? g.v : NaN, room = gv === gv;
+        if ((room ? gv < 0.45 || rng() < 0.5 : e < 0.32) || covered(x, z) || (REAL && !RW.inCorridor(x, z))) continue;
         // denser along the road, thinning into the forest; nothing deep in the woods or on bare rock
-        const keep = e < 20 ? 1 : e < 45 ? 0.55 : e < 80 ? 0.3 : e < 130 ? 0.16 : 0; if (rng() > keep * (1 - 0.6 * smoothstep(0.3, 0.6, forestJS(x, z)) * smoothstep(10, 25, e))) continue;
+        // (a real road: the forest is where the land cover says; under it hardly any grass, and none on water or paved ground)
+        const keep = e < 20 ? 1 : e < 45 ? 0.55 : e < 80 ? 0.3 : e < 130 ? 0.16 : 0, rc = REAL ? RW.cover(x, z) : 0;
+        if (REAL && (rc === 11 || rc === 13)) continue;
+        if (rng() > keep * (1 - (REAL ? (FORESTC(rc) ? 0.8 : 0) : 0.6 * smoothstep(0.3, 0.6, forestJS(x, z))) * smoothstep(10, 25, e))) continue;
         if (nearStream(x, z) && g.y < natAt(x, z) - 0.2) continue;
         const y = g.y, gx = surf(x + 0.8, z).y - y, gz = surf(x, z + 0.8).y - y; if (Math.hypot(gx, gz) / 0.8 > 1.5) continue;
-        const l = Math.hypot(gx / 0.8, 1, gz / 0.8); put(x, y - 0.02, z, tall(x, z) * (0.45 + 0.55 * smoothstep(0.32, 1.2, e)), -gx / 0.8 / l, 1 / l, -gz / 0.8 / l);
+        const l = Math.hypot(gx / 0.8, 1, gz / 0.8); put(x, y - 0.02, z, tall(x, z) * (0.45 + 0.55 * (room ? 0.25 * smoothstep(0.45, 1.4, gv) : smoothstep(0.32, 1.2, e))), -gx / 0.8 / l, 1 / l, -gz / 0.8 / l);
       }
       if (sg) for (const [x, y, z] of sg) put(x, y, z, tall(x, z) * 0.9, 0, 1, 0);
       if (!mats.length) continue;
@@ -1543,7 +2422,8 @@ ${DIRT_COL}` : `
       chunks.push({ x: cx, z: cz, hd: Math.hypot(hx, hz), im, cap: n, fim, fcap: g.f.length });
     }
     this.styleChunks = chunks; this.grassCut = TR ? 100 : UL ? 145 : 235;      // where a group stops being drawn (the shader has flattened it by then)
-    this.styleInfo = { ms: Math.round(performance.now() - T0), grid: [gnx, gnz], grass: total, chunks: chunks.length, pines: nP, leafs: nL, far: nF, rocks: nR, shadows: this.shadowInfo, leaves: this.leafFx ? [this.leafFx.trees, this.leafFx.falling, this.leafFx.lying] : 0 };
+    this.styleInfo = { ms: Math.round(performance.now() - T0), grid: REAL ? this.fineInfo : [gx1 - gx0, gz1 - gz0].map((v) => Math.round(v / 2) + 1), grass: total, chunks: chunks.length, pines: nP, leafs: nL, far: nF, rocks: nR, shadows: this.shadowInfo, leaves: this.leafFx ? [this.leafFx.trees, this.leafFx.falling, this.leafFx.lying] : 0 };
+    if (REAL) this.styleInfo.flora = { near: FLORA.n, far: farN, nearInstances: nFl };      // (counts by kind, for the checks)
     {   // draw the far shadow map now, while only the landscape is in the scene: no bike's shadow gets fixed into it
       const rd = this.renderer, rt = new THREE.WebGLRenderTarget(4, 4), c0 = new THREE.PerspectiveCamera(10, 1, 0.1, 1), prev = rd.getRenderTarget();
       c0.position.set(cx, -9000, cz); c0.updateMatrixWorld(); rd.shadowMap.type = THREE.PCFSoftShadowMap;

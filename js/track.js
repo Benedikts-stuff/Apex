@@ -77,7 +77,7 @@
       return P.slice(0, ib + 1).concat(inf.slice(1, -1), P.slice(ir));
     }
   };
-  AX.TRACK_ORDER = ['pass', 'waldring', 'waldmoto'];
+  AX.TRACK_ORDER = ['pass', 'waldring', 'waldmoto', 'kesselberg'];
 
   let OPEN = false;   // set while an open (A-to-B) road is being built
   const wr = (i, n) => (OPEN ? (i < 0 ? 0 : i >= n ? n - 1 : i) : mod(i, n));
@@ -145,12 +145,12 @@
       const def = AX.TRACKS[id] || AX.TRACKS.pass;
       if (def.build && !def.pts) def.pts = def.build();
       this.def = def; this.id = def.id; this.name = def.name; this.open = !!def.open;
-      this.hw = def.width / 2;
+      this.hw = def.width / 2; this.real = !!def.real;   // a real road: heights, barriers and ground come baked from the data
       this.kerbW = this.open ? 0.8 : 1.35;
       OPEN = this.open;
       try {
         this._sample();
-        if (this.open) { this._heights(); this._terrainSetup(); if (this.def.stream) this._streamSetup(); }
+        if (this.open) { if (this.real) this._heightsGiven(); else this._heights(); this._terrainSetup(); if (this.def.stream) this._streamSetup(); }
         else if (this.def.elev) { this._heightsLoop(); this._terrainSetup(); }
         else if (this.def.heightsFrom) { this._heightsFrom(); this._terrainSetup(); }
         this._zones();
@@ -363,7 +363,14 @@
       if (this.along(i, x, z) < 0) i = this.open ? Math.max(i - 1, 0) : this.wr(i - 1);
       const j = this.open ? Math.min(i + 1, N - 1) : this.wr(i + 1);
       const d0 = Math.max(0, this.along(i, x, z)), d1 = Math.max(0, -this.along(j, x, z)), f = d0 + d1 > 1e-6 ? d0 / (d0 + d1) : 0;
-      return this.py[i] + (this.py[j] - this.py[i]) * f;
+      const y = this.py[i] + (this.py[j] - this.py[i]) * f;
+      return this.real ? y + this._offRoad(i, j, f, x, z) : y;
+    }
+    /* a real road: off the asphalt the wheels ride the ground (groundAt) - how far it lies above or below the road's own height, on the
+       point's own side of each of the two cross-sections, eased between them like the road (0 on the asphalt) */
+    _offRoad(i, j, f, x, z) {
+      const a = this.groundAt(i, this.lateral(i, x, z)) - this.py[i], b = this.groundAt(j, this.lateral(j, x, z)) - this.py[j];
+      return a + (b - a) * f;
     }
     heightAt(i, along) { if (!this.py) return 0; i = this.wr(i); const j = this.open ? Math.min(i + 1, this.n - 1) : this.wr(i + 1), k = this.open ? Math.max(i - 1, 0) : this.wr(i - 1), t = clamp((along || 0) / this.ds, -1, 1); return t >= 0 ? this.py[i] + (this.py[j] - this.py[i]) * t : this.py[i] + (this.py[i] - this.py[k]) * t; }
 
@@ -397,6 +404,102 @@
       }
     }
 
+    /* ---------- a real road: everything below comes from the baked def (tools/realroad), nothing is derived ---------- */
+    /* The baked line has a point every 2 m; Track resamples the line to its own length, so baked distance s_b maps to
+       s = s_b / bk with bk = bakedLength / length (baked length = (points - 1) * 2). Edges, strip and photo all go through it. */
+    _heightsGiven() {
+      const P = this.def.pts, N = this.n, ds = this.ds, bk = this.bk = ((P.length - 1) * 2) / this.length;
+      const py = new Float32Array(N), g = new Float32Array(N);
+      for (let i = 0; i < N; i++) {
+        const f = Math.min(i * ds * bk / 2, P.length - 1), a = Math.floor(f), b = Math.min(a + 1, P.length - 1);
+        py[i] = P[a][2] + (P[b][2] - P[a][2]) * (f - a);
+      }
+      for (let i = 0; i < N; i++) g[i] = (py[Math.min(i + 1, N - 1)] - py[i]) / ds;
+      this.py = py; this.gr = smoothLoop(g, 10, 3);
+      const S = this.def.strip;
+      if (S) {
+        const bin = typeof Buffer !== 'undefined' ? Uint8Array.from(Buffer.from(S.y, 'base64')) : Uint8Array.from(atob(S.y), (c) => c.charCodeAt(0));
+        const dv = new DataView(bin.buffer), n = bin.length >> 1, v = new Int16Array(n);
+        for (let q = 0; q < n; q++) v[q] = dv.getInt16(q * 2, true);          // little-endian, whatever the machine
+        this.strip = { ds: S.ds, step: S.step, w: S.w, cols: Math.round(2 * S.w / S.step) + 1, rows: Math.floor(n / (Math.round(2 * S.w / S.step) + 1)), v };
+      }
+      if (this.def.photo) { const ph = this.def.photo; this.def = Object.assign({}, this.def, { photo: Object.assign({}, ph, { fire: ph.fire / bk, stand: ph.stand / bk }) }); }
+    }
+    /* barriers from the baked edge runs [s0, s1, side, type, off, verge, surf]; type 6 is a rideable verge and ends at off. A wall's
+       run (type 2) carries two more, its height and whether it holds the hillside (1) or stands on the valley side (0): wallH, wallHold;
+       a rock run (type 3) one more, 1 where rockfall netting hangs over the face: rockNet */
+    _zonesReal() {
+      const N = this.n, w = this.hw, bk = this.bk, E = this.def.edges;
+      this.kerb = [new Uint8Array(N), new Uint8Array(N)];
+      this.bar = [new Float32Array(N), new Float32Array(N)];
+      this.g0 = [new Float32Array(N), new Float32Array(N)]; this.g1 = [new Float32Array(N), new Float32Array(N)];
+      this.barType = [new Uint8Array(N), new Uint8Array(N)];
+      this.cut = [new Float32Array(N), new Float32Array(N)]; this.wallH = [new Float32Array(N), new Float32Array(N)];
+      this.wallHold = [new Uint8Array(N), new Uint8Array(N)]; this.rockNet = [new Uint8Array(N), new Uint8Array(N)];
+      this.verge = [new Float32Array(N), new Float32Array(N)]; this.vergeSurf = [new Uint8Array(N), new Uint8Array(N)];
+      for (let s = 0; s < 2; s++) {
+        const runs = E.filter((e) => e[2] === s).sort((a, b) => a[0] - b[0]); let r = 0;
+        for (let i = 0; i < N; i++) {
+          const sb = i * this.ds * bk;
+          while (r < runs.length - 1 && sb >= runs[r][1]) r++;
+          const e = runs[r];
+          if (!e) { this.bar[s][i] = w + 1.05; this.vergeSurf[s][i] = SURF.GRASS; continue; }
+          this.barType[s][i] = e[3]; this.bar[s][i] = e[4]; this.vergeSurf[s][i] = e[6];
+          this.verge[s][i] = e[3] === 6 ? e[4] : 0;
+          if (e[3] === 2 && e.length > 8) { this.wallH[s][i] = e[7]; this.wallHold[s][i] = e[8]; }
+          if (e[3] === 3 && e.length > 7) this.rockNet[s][i] = e[7];
+        }
+      }
+      const has = [0, 1].map((s) => E.some((e) => e[2] === s));
+      this._flatShoulder(has);
+      for (let s = 0; s < 2; s++) for (let i = 0; i < N && has[s]; i++) {
+        const c = this.groundAt(i, (s ? 1 : -1) * this.bar[s][i]) - this.py[i]; this.cut[s][i] = c;
+        if (this.barType[s][i] === 2 && !this.wallH[s][i]) { this.wallH[s][i] = clamp(0.7 + c * 0.9, 0.9, 3.4); this.wallHold[s][i] = c > 0 ? 1 : 0; }      // (a wall baked without its height)
+      }
+    }
+    /* in front of a guard rail (type 0), a row of bales (1), a wall (2) or a rock face (3) the ground stays at the road's height out to
+       the barrier and a little past it (its posts, the bales' depth, the wall's body, the foot of the rock face): a flat shoulder; only behind it does the strip's ground take
+       over, eased in over 1.5 m as at the asphalt's edge. The strip there is often a slope or a wall falling metres away right at the
+       road (the road was built out over it), which the rail must not follow down. (A valley wall stands on the road's level with the
+       ground falling away behind it, as a rail does; a retaining wall's foot is the road's ditch, the cut it holds starts behind it;
+       so is a rock face's - the DEM smears the cliff out over the verge, which would stand as a grass bank in front of the rock.)
+       Only on the samples of a rail, bale, wall or rock run: everywhere else the ground is exactly the strip as before (the rideable verge beside a run is untouched). flatW[s][i] is how much of it holds
+       (1 inside a run, easing in over its first and last RAMP samples, so the ground does not jump where a run starts),
+       flatB[s][i] where the flat part ends. has[s]: the side has baked edges at all (a side without any keeps the strip) */
+    _flatShoulder(has) {
+      const N = this.n, RAMP = 2;
+      this.flatW = [new Float32Array(N), new Float32Array(N)]; this.flatB = [new Float32Array(N), new Float32Array(N)];
+      const flat = (s, i) => has[s] && this.barType[s][i] <= 3, PAST = [0.2, 0.6, 0.5, 0.6];
+      for (let s = 0; s < 2; s++) for (let i0 = 0; i0 < N; ) {
+        if (!flat(s, i0)) { i0++; continue; }
+        let i1 = i0; while (i1 + 1 < N && flat(s, i1 + 1)) i1++;
+        for (let i = i0; i <= i1; i++) {
+          this.flatW[s][i] = Math.min(1, (i - i0 + 1) / (RAMP + 1), (i1 - i + 1) / (RAMP + 1));
+          this.flatB[s][i] = this.bar[s][i] + PAST[this.barType[s][i]];
+        }
+        i0 = i1 + 1;
+      }
+    }
+    /* ground height at (i, d): the road's own height across the road, else the baked ground strip (bilinear in s and d) added to it, eased in over 1.5 m. (Named groundAt: trk.groundY(x, z) is a different hook, js/models.js standY.) */
+    groundAt(i, d) {
+      i = this.wr(i); const S = this.strip, y = this.py[i];
+      if (!S || Math.abs(d) <= this.hw) return y;
+      const rr = clamp(i * this.ds * this.bk / S.ds, 0, S.rows - 1), r0 = Math.floor(rr), r1 = Math.min(r0 + 1, S.rows - 1), fr = rr - r0;
+      const cc = clamp((d + S.w) / S.step, 0, S.cols - 1), c0 = Math.floor(cc), c1 = Math.min(c0 + 1, S.cols - 1), fc = cc - c0, v = S.v;
+      const a = v[r0 * S.cols + c0] * (1 - fc) + v[r0 * S.cols + c1] * fc, b = v[r1 * S.cols + c0] * (1 - fc) + v[r1 * S.cols + c1] * fc;
+      // a shoulder over the first 1.5 m past the asphalt: the strip steps up to a metre there, a bike riding off must not be kicked
+      const A = Math.abs(d), F = this.flatW ? this.flatW[d < 0 ? 0 : 1][i] : 0;
+      let k = smoothstep(this.hw, this.hw + 1.5, A);
+      if (F > 0) { const B = this.flatB[d < 0 ? 0 : 1][i]; k += (smoothstep(B, B + 1.5, A) - k) * F; }      // (a rail, bales, a wall or rock: flat to them, _flatShoulder)
+      return y + (a * (1 - fr) + b * fr) / 100 * k;
+    }
+    /* terrain under a world point on a real road: the strip's ground near the road, the strip's edge value beyond it (the browser world's corridor grid replaces this) */
+    _terrainReal(x, z) {
+      const i = this.nearest(x, z, -1), d = this.lateral(i, x, z);
+      this.lastRoadD = Math.hypot(this.px[i] - x, this.pz[i] - z); this.lastCarve = false;
+      return this.groundAt(i, d);
+    }
+
     /* ---------- terrain around the road: best-fit plane + inverse-distance blend of the road heights + noise */
     _terrainSetup() {
       const N = this.n; let sx = 0, sz = 0, sh = 0, sxx = 0, szz = 0, sxz = 0, sxh = 0, szh = 0;
@@ -419,6 +522,7 @@
     }
     /* terrain height at any (x, z); the distance to the road is left in this.lastRoadD */
     terrainH(x, z) {
+      if (this.real) return this._terrainReal(x, z);
       const R = 55, cell = this.tcell, cx = Math.floor(x / cell), cz = Math.floor(z / cell);
       let ws = 0, rs = 0, dmin = 1e9, hNear = 0;
       for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
@@ -484,6 +588,7 @@
     }
 
     _zones() {
+      if (this.real) return this._zonesReal();
       if (this.open) return this._zonesOpen();
       const N = this.n, w = this.hw, kw = this.kerbW, K = this.k;
       const ka = new Float32Array(N); for (let i = 0; i < N; i++) ka[i] = Math.abs(K[i]);
@@ -573,6 +678,7 @@
     dirtAt(i) { const D = this.def.dirt; if (!D) return false; const s = i * this.ds; return s >= D[0] && s <= D[1]; }
     surfaceAt(i, d) {
       const s = d < 0 ? 0 : 1, a = Math.abs(d), w = this.hw;
+      if (this.real) return a <= w ? SURF.ROAD : this.vergeSurf[s][i];
       if (a <= w) return this.dirtAt(i) ? SURF.DIRT : SURF.ROAD;
       if (a <= w + this.kerbW) return this.kerb[s][i] ? SURF.KERB : SURF.GRASS;
       const g0 = this.g0[s][i];
