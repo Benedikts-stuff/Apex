@@ -232,6 +232,7 @@
     if (AX.PassStyle) AX.PassStyle.applyRenderer(renderer, post, !!G.world.styled, G.world.skyK);
     if (G.world.styled) console.log('style', JSON.stringify(G.world.styleInfo));
     G.skid = new AX.SkidMarks(G.world.scene, 9000); G.smoke = new AX.Particles(G.world.scene, 1600, false); G.sparks = new AX.Particles(G.world.scene, 500, true);
+    G.spray = G.world.wet ? new AX.Particles(G.world.scene, 1200, false, { crisp: true }) : null;      // after the rain: the spray off the tyres (a dry world has none, and pays nothing for it)
     if (G.speedLines) G.speedLines.dispose(); G.speedLines = new AX.SpeedLines(G.world.scene, 40);
     buildMinimap(); G.camInit = false; resize();
   }
@@ -246,7 +247,7 @@
     b.rider = rider; G.bikes.push(b); G.vis.push(v); return b;
   }
   function setupSession() {
-    buildWorld(S.track); clearBikes(); G.skid.clear(); G.smoke.clear(); G.sparks.clear();
+    buildWorld(S.track); clearBikes(); G.skid.clear(); G.smoke.clear(); G.sparks.clear(); if (G.spray) G.spray.clear();
     if (G.world.dirtWear) G.world.dirtWear.reset();      // fresh dirt and a fresh photo for every race (the world itself stays when the track does)
     if (AX.Photo) AX.Photo.reset();
     const spec = AX.BIKES[S.bike], t = G.track; const race = S.mode === 'race';
@@ -494,6 +495,7 @@
       return;
     }
     if (G.world.leafFx) G.world.leafFx.ride(b, rx, rz, ys);       // leaves lying on the road whirl up behind the rear wheel
+    if (G.spray && b.weather === 'wet') spray(b, vis, cx, sz, rx, rz, ys);
     if ((b.surf === SURF.GRASS || b.surf === SURF.GRAVEL) && b.speed > 5 && r() < 0.7) {
       // on the styled pass the strip beside the lane is a grey gravel shoulder, not turf: pale stone dust and grit, not green
       // on a circuit grass is turf: a low spray, no cloud; gravel kicks up dust that stays low (it rose over the rider's head)
@@ -514,6 +516,27 @@
       vis.pop(0.6 + r() * 0.3); vis.exhaustPos(_v);
       for (let k = 0, n = 3 + (r() < 0.5 ? 1 : 0); k < n; k++) { const sp = 2.5 + r() * 4.5; G.sparks.spawn(_v.x, _v.y, _v.z, b.vx * 0.8 - cx * sp + (r() - 0.5) * 1.8, 0.5 + r() * 1.6, b.vz * 0.8 - sz * sp + (r() - 0.5) * 1.8, 0.22 + r() * 0.26, 0.036 + r() * 0.022, 1, 0.68 + r() * 0.18, 0.26, 1, 0, 2.2, 5.5); }
       if (f.backfire > 0 && b === G.player) G.pop = 0.55;
+    }
+  }
+  /* after the rain: a fine spray off the wet tyres, on asphalt (road, kerbs, run-off; grass, gravel and dirt keep their own). From
+     30 km/h, growing with speed, more on the power and in a slide; a little off the front from 120 km/h. Small bright droplets in a
+     thin fan back and up, thrown outward when leaned - never a cloud. How many per step is carried over from step to step, not
+     rolled: the spray's density does not flicker (vis.sprayN: not on the bike, whose numbers a tape's snapshot keeps). Each droplet starts where it would be had it left the tyre somewhere within the step
+     (the bike covers up to half a metre a step: thrown all from one point they would stand in rows). A droplet lives no longer than
+     its flight (2 vy / g, a little less for the drag): it has faded as it comes down, it never hops along the road */
+  function spray(b, vis, cx, sz, rx, rz, ys) {
+    const v = b.speed, on = (b.surf <= SURF.KERB || b.surf === SURF.RUNOFF) && !b.airR ? smoothstep(8.3, 12, v) : 0;
+    if (on <= 0) { vis.sprayN = 0; return; }
+    const k = clamp((v - 8.3) / 47, 0, 1), slide = clamp(Math.max(b.mark || 0, Math.abs(b.slipAngle || 0) / 0.2), 0, 1);      // k: 30 -> 200 km/h
+    const out = -Math.sign(b.omega || 0) * clamp(Math.abs(b.lean) / 0.8, 0, 1);      // outward: away from the turn's centre, as far as the bike leans
+    const fr = b.airF ? 0 : smoothstep(33, 45, v) * 0.22, rate = on * (40 + 170 * k) * (1 + 0.5 * clamp(b.throttle, 0, 1) + 0.8 * slide);      // droplets a second (rear; the front adds its share)
+    vis.sprayN = (vis.sprayN || 0) + rate * (1 + fr) * H; const n = Math.floor(vis.sprayN); vis.sprayN -= n;
+    const sp = G.spray, r = Math.random; sp.floor = ys - 0.01;
+    for (let j = 0; j < n; j++) {
+      const front = r() * (1 + fr) > 1, a = front ? 0.72 + r() * 0.1 : 0.56 + r() * 0.14, back = (1 - a) * v;      // a: how much of the bike's speed it keeps
+      const lat = ((r() - 0.5) * 0.12 + out * (0.1 + r() * 0.12)) * back, vy = front ? 0.5 + 0.8 * k * r() : (1.3 + 2.2 * k) * (0.6 + 0.4 * r()) * (1 + 0.25 * slide);
+      const vx = b.vx * a - sz * lat, vz = b.vz * a + cx * lat, u = r() * H, x0 = front ? 2 * b.x - rx : rx, z0 = front ? 2 * b.z - rz : rz;
+      sp.spawn(x0 + (vx - b.vx) * u, ys + 0.04 + vy * u, z0 + (vz - b.vz) * u, vx, vy, vz, Math.min(front ? 0.25 + r() * 0.1 : 0.25 + r() * 0.35, vy * 0.19), 0.018 + r() * 0.016, 0.86, 0.89, 0.92, 0.85, 0, 0.9, 9.81);
     }
   }
   function burst(b) {
@@ -1439,7 +1462,7 @@
   }
   function startReplay() {
     const t = G.lastTape; if (!t || !t.snap) return;
-    G.skid.clear(); G.smoke.clear(); G.sparks.clear(); G.ai[0] = null; G.replayEnd = 0;
+    G.skid.clear(); G.smoke.clear(); G.sparks.clear(); if (G.spray) G.spray.clear(); G.ai[0] = null; G.replayEnd = 0;
     G.replay = new AX.Replayer(t, G.player); G.replayT = 0; G.watch = null;
     G.replayNet = !!(G.net && G.netRec);      // an online race: the others too, from the recording
     if (G.replayNet) for (const id in G.netRec.riders) {
@@ -1488,7 +1511,7 @@
       const id = S.bike; AX.Assets.ensureBike(id).then(() => { if (G.state === 'menu' && S.bike === id) menuPreview(keepWorld); });
       if (G.player) return;
     }
-    buildWorld(tr); clearBikes(); G.skid.clear(); G.smoke.clear(); G.sparks.clear();
+    buildWorld(tr); clearBikes(); G.skid.clear(); G.smoke.clear(); G.sparks.clear(); if (G.spray) G.spray.clear();
     const p = addBike(AX.BIKES[S.bike], AX.RIDERS[0], { isPlayer: true, weather: AX.weatherOf(S.sky) }); p.placeOnGrid(0); G.player = p; G.ai.push(null); G.order = [0]; G.camInit = false;
     AX.Models.syncBike(G.vis[0], p, 0.016, 0); G.world.setStartLights(0);
   }
@@ -2009,7 +2032,7 @@
     if (G.net) { netSend(); netRecSelf(); if (G.state === 'replay' && G.replayNet) replayRiders(dt); else drawRemotes(dt); }
     if (G.state !== 'paused') {
       const sc = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
-      G.smoke.update(dt, sc); G.sparks.update(dt, sc);
+      G.smoke.update(dt, sc); G.sparks.update(dt, sc); if (G.spray) G.spray.update(dt, sc);
     }
     G.skid.flush(); updateCamera(dt);
     // speed lines: from about 70 km/h, fully there from about 160; not in the TV camera, looking back, or lying on the road
