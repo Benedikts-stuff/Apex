@@ -49,27 +49,27 @@ Gullies: five bridges are tagged in OSM (s about 254-281, 1133-1168, 3461-3500, 
 5 m deep gully (about s = 4355-4370) is not; in the DGM1 these show as deep gullies with steep flanks. The heights step
 replaces each, plus 8 m on either side, with a straight line between the road on both sides (report key `filled_dips`).
 
-## Height scale ×1.2 (25.11.2026)
+## Height scale ×1.3 (26.11.2026; ×1.2 on 25.11.2026)
 
-The Kesselberg is baked with `"vscale": 1.2` (heights, terrain and lake levels scaled about the start altitude, 620.7 m).
+The Kesselberg is baked with `"vscale": 1.3` (×1.2 at first; the owner asked for ×1.3 after a test ride on 26.11.2026): heights, terrain and lake levels scaled about the start altitude, 620.7 m.
 It was steepened at the owner's request so the climb feels as steep as the real road does; the real road is steeper
 in places than our smoothed centre line (see the max grade note above). Re-baking at ×1.0 first reproduced the
 committed files byte for byte (same OSM snapshot and DGM1 tiles); only then was the scale set.
 
-| figure | real (×1.0) | scaled (×1.2) |
-| ------ | ----------- | ------------- |
-| length | 4692 m | 4692 m |
-| altitude at the start | 620.6 m | 620.6 m |
-| altitude at the finish | 858.5 m | 906.0 m |
-| gain | 238.0 m | 285.6 m |
-| max grade | 7.67 % | 9.20 % |
-| max grade change over 10 m | 0.0161 | 0.0194 |
-| pitch loss over 50 m | 0.0018 | 0.0022 |
-| left edge: rail / wall / rock / bank / none | 20.9 / 4.6 / 21.6 / 18.8 / 34.0 % | 21.0 / 4.6 / 21.6 / 19.8 / 33.0 % |
-| right edge: rail / bales / wall / rock / bank / none | 38.3 / 0.4 / 2.6 / 3.0 / 11.8 / 43.8 % | 39.8 / 0.3 / 2.6 / 3.0 / 12.3 / 41.9 % |
-| edge runs | 672 | 657 |
-| world file | 3 290 408 bytes | 3 290 412 bytes |
+| figure | real (×1.0) | ×1.2 | ×1.3 (baked) |
+| ------ | ----------- | ---- | ------------ |
+| length | 4692 m | 4692 m | 4692 m |
+| altitude at the start | 620.6 m | 620.6 m | 620.6 m |
+| altitude at the finish | 858.5 m | 906.0 m | 929.9 m |
+| gain | 238.0 m | 285.6 m | 309.4 m |
+| max grade | 7.67 % | 9.20 % | 9.97 % |
+| max grade change over 10 m | 0.0161 | 0.0194 | 0.0209 |
+| pitch loss over 50 m | 0.0018 | 0.0022 | 0.0023 |
+| left edge: rail / wall / rock / bank / none | 20.9 / 4.6 / 21.6 / 18.8 / 34.0 % | 21.0 / 4.6 / 21.6 / 19.8 / 33.0 % | 21.3 / 4.6 / 21.6 / 20.2 / 32.2 % |
+| right edge: rail / bales / wall / rock / bank / none | 38.3 / 0.4 / 2.6 / 3.0 / 11.8 / 43.8 % | 39.8 / 0.3 / 2.6 / 3.0 / 12.3 / 41.9 % | 41.1 / 0.3 / 2.6 / 3.0 / 12.7 / 40.3 % |
+| edge runs | 672 | 657 | 636 |
+| world file | 3 290 408 bytes | 3 290 412 bytes | 3 290 451 bytes |
 
-Cells filled from GLO-30 where DGM1 had no data: 0 in the corridor at both scales. The steeper terrain turns some
+Cells filled from GLO-30 where DGM1 had no data: 0 in the corridor at every scale. The ×1.3 figures for grade and altitude are the ×1.0 ones scaled (the scale is linear about the start altitude). The steeper terrain turns some
 unprotected stretches into bank and rail (the none share drops by about one to two points per side). The test server's
 Kesselberg leaderboard starts fresh because the track print changes.

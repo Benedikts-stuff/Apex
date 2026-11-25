@@ -12,7 +12,7 @@ require(path.join(R, 'js/realworld.js'));
 // (vscale: the world's height scale; peak: [x, z, real height in m] of a peak in the far rings - the Karwendel's Birkkarspitze
 // 2749 m, the Gaishorn 2247 m)
 const K = {
-  kesselberg: { lakes: true, PARKS: [0, 2, 3, 10], PLAIN: [1, 4, 5, 6, 9], minLines: 8, gap: 4, big: [[0, 20], [10, 15]], wet: 1000, vscale: 1.2, peak: [6240, 24960, 2749] },
+  kesselberg: { lakes: [-28.79, 233.98], PARKS: [0, 2, 3, 10], PLAIN: [1, 4, 5, 6, 9], minLines: 8, gap: 4, big: [[0, 20], [10, 15]], wet: 1000, vscale: 1.3, peak: [6240, 24960, 2749] },
   // (the Oberjoch's lots renumbered since Task 7 left three out, grade.clashes: the lot past the finish 90 m off, the one inside
   // the 16 m bend at s 240, the small one on the hillside by hairpin 3198)
   oberjoch: { lakes: false, PARKS: [0, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15], PLAIN: [1, 6], minLines: 4, gap: 6, big: [[0, 50], [10, 25]], wet: 300, vscale: 1.3, peak: [-480, 7260, 2247] }
@@ -35,8 +35,8 @@ function check(id, K) {
   // outside the corridor the far rings answer, and the lakes sit below their water
   {
     if (K.lakes) {
-      assert.ok(!RW.inCorridor(-1201, -1236) && RW.natAt(-1201, -1236) <= -26.58 - 1.4, 'Kochelsee bed under its water');
-      assert.ok(RW.natAt(-364, 5154) <= 215.98 - 1.4, 'Walchensee bed under its water');
+      assert.ok(!RW.inCorridor(-1201, -1236) && RW.natAt(-1201, -1236) <= K.lakes[0] - 1.4, 'Kochelsee bed under its water');
+      assert.ok(RW.natAt(-364, 5154) <= K.lakes[1] - 1.4, 'Walchensee bed under its water');
     }
     assert.strictEqual(RW.cover(-20000, 0), 0); assert.ok(RW.COVER[RW.cover(t.px[I2], t.pz[I2])] !== undefined);
   }

@@ -72,7 +72,7 @@
       const names = {}; sc.traverse((o) => { if (o.name) names[o.name] = (names[o.name] || 0) + 1; });
       const water = new Set(); let wm = 0; sc.traverse((o) => { if (o.isMesh && o.name === 'rwWater') { wm++; const p = o.geometry.attributes.position; for (let k = 0; k < p.count; k++) water.add(+p.getY(k).toFixed(1)); } });
       // (the levels relative to the start, per track: Kochelsee -22.15 and Walchensee +180 at x1.0, x1.2 since Task 2)
-      const LAKES = { kesselberg: { kochel: -26.58, walchen: 215.98 } }, want = LAKES[t.def.id] || {}, lakes = {};
+      const LAKES = { kesselberg: { kochel: -28.79, walchen: 233.98 } }, want = LAKES[t.def.id] || {}, lakes = {};
       for (const [name, y0] of Object.entries(want)) lakes[name] = [...water].some((y) => Math.abs(y - y0) < 1);
       const undrawn = RW ? RW.water.filter((w) => ![...water].some((y) => Math.abs(y - w.y) < 0.1)).length : 0;
       out.c = { pass: !!names.rwFar && Object.values(lakes).every(Boolean) && !undrawn, far: names.rwFar || 0, farChunks: names.rwFarChunk || 0, waterMeshes: wm, levels: water.size, lakes, worldWater: RW ? RW.water.length : 0, undrawn };
