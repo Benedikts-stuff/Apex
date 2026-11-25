@@ -40,7 +40,7 @@ Published figures:
 | source | length | gain | other |
 | ------ | ------ | ---- | ----- |
 | [Jochpass Memorial 2023, Ausschreibung](https://tw-sportsoft.de/Jochpass_Memorial_2023_196696/docs/1_Ausschreibung.pdf) | 5.49 km (Kurhaus Bad Hindelang to Oberjoch Ortseingang) | 300 m | 105 corners |
-| [quaeldich.de](https://www.quaeldich.de/paesse/oberjochpass/) | see page | see page | pass 1 178 m |
+| [quaeldich.de](https://www.quaeldich.de/paesse/oberjochpass/) | not quoted here | not quoted here | cited as a source for the pass, not for a figure used |
 | [ADAC](https://maps.adac.de/poi/oberjochpass) | not given | not given | nine tight serpentines |
 | [climbfinder](https://climbfinder.com/en/climbs/oberjochpass-bad-hindelang) | see page | see page | steepest segment average 8.8 % |
 
