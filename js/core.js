@@ -226,5 +226,12 @@
     { name: 'dirt',   grip: 0.74, drag: 0.35, dragV: 0.01 }      // packed dirt on the Motard loop: slides early, still drives
   ];
 
+  /* the weather: what the road is like (the sky it goes with is only a look; a wet road is the one thing the physics knows).
+     grip scales the tyres' friction, the bike's (physics.js Bike.gripScale) and the AI's plan (track.speedProfile, ai.js) alike */
+  AX.WEATHER = { dry: { grip: 1 }, wet: { grip: 0.8 } };
+  AX.SKY_WEATHER = { violet: 'dry', blue: 'dry', rain: 'wet' };
+  AX.weatherOf = (sky) => (AX.SKY_WEATHER[sky] === 'wet' ? 'wet' : 'dry');      // (a sky we do not know is a dry one)
+  AX.gripOf = (weather) => (AX.WEATHER[weather] ? AX.WEATHER[weather].grip : 1);
+
   if (typeof module !== 'undefined' && module.exports) module.exports = AX;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -632,11 +632,12 @@
     }
 
     /* target speed along the racing line for a given bike; returns Float32Array[N] in m/s.
-       lk: the curvature of another line to ride (default: the racing line's) */
-    speedProfile(spec, pace, lk) {
+       lk: the curvature of another line to ride (default: the racing line's)
+       grip: the road's grip (AX.gripOf: 0.8 wet) - less of it, lower corner speeds; the lean limit stays what it is */
+    speedProfile(spec, pace, lk, grip = 1) {
       const N = this.n, g = AX.G, ds = this.ds; lk = lk || this.lk;
       pace = pace || 1;
-      const aLat = Math.min(spec.mu * g, g * Math.tan(spec.maxLean * Math.PI / 180)) * 0.90 * pace * pace;
+      const aLat = Math.min(spec.mu * g * grip, g * Math.tan(spec.maxLean * Math.PI / 180)) * 0.90 * pace * pace;
       const aBrk = Math.min(spec.brake, g * (spec.wheelbase - spec.cgB) / spec.cgH) * 0.86 * pace;
       const vTop = spec.dragTop * 0.995;
       const v = new Float32Array(N);
