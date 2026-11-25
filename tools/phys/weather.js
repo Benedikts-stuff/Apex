@@ -79,6 +79,52 @@ test('AI climbs the pass wet without falling', () => {
   ok(wet <= dry, 'wet AI crashed more than dry: ' + wet + ' > ' + dry);
 });
 
+/* the AI as the game races it: on the pass most opponents ride one of your runs (AX.PROFILES, a style: its line and its speeds,
+   scaled by sqrt(grip) in the wet), with the style assist. That path plans differently from the plain one above */
+require('../../js/profiles.js');
+const aiCrashes = (trkId, specId, weather, seed, style, T) => {
+  const trk = L.track(trkId);
+  const b = new AX.Bike(AX.BIKES[specId], trk, { assist: style ? AX.AI_STYLE_ASSIST : AX.ASSISTS.ai, weather }); b.placeOnGrid(0);
+  const ai = new AX.AIRider(b, trk, 0.97, seed, style); ai.react = 0; let n = 0, was = false, laps = 0, last = b.idx, t = null; const i0 = b.idx;
+  for (let i = 0; i < Math.round(T / H); i++) {
+    b.step(H, ai.update(H, [b], i * H)); if (b.crashed && !was) n++; was = b.crashed;
+    if (b.idx < last - trk.n / 2) laps++; last = b.idx;
+    if (trk.open && b.idx * trk.ds >= trk.finishS) { t = i * H; break; }      // the pass: up to the finish (past it the road ends; the game stops the bike there)
+  }
+  return { n, laps: laps + (b.idx - i0) / trk.n, t, ai };
+};
+test('styled AI on the pass: wet slower and no more crashes than dry', () => {
+  const P = AX.PROFILES && AX.PROFILES.pass; ok(P, 'no AX.PROFILES.pass');
+  let dry = 0, wet = 0, runs = 0, tD = 0, tW = 0;
+  for (const specId of Object.keys(P)) {
+    P[specId].forEach((style, k) => {
+      const seed = 5 + 2 * k;
+      const d = aiCrashes('pass', specId, 'dry', seed, style, 150), w = aiCrashes('pass', specId, 'wet', seed, style, 150);
+      ok(d.ai.vStyle && w.ai.vStyle, specId + ' style ' + k + ': no vStyle');
+      // every style speed lower in the wet, by sqrt(0.8) exactly
+      for (let i = 0; i < w.ai.vStyle.length; i += 97) ok(Math.abs(w.ai.vStyle[i] - d.ai.vStyle[i] * Math.sqrt(0.8)) < 1e-3 * (1 + d.ai.vStyle[i]), specId + ' style ' + k + ': wet style speed at ' + i + ' is ' + w.ai.vStyle[i] + ', dry ' + d.ai.vStyle[i]);
+      let below = 0, pos = 0; for (let i = 0; i < w.ai.vStyle.length; i++) if (d.ai.vStyle[i] > 0) { pos++; if (w.ai.vStyle[i] < d.ai.vStyle[i]) below++; }
+      eq(below, pos, specId + ' style ' + k + ': style speeds below dry');
+      ok(d.t && w.t, specId + ' style ' + k + ': did not reach the finish (dry ' + d.t + ', wet ' + w.t + ')');
+      dry += d.n; wet += w.n; tD += d.t; tW += w.t; runs++;
+    });
+  }
+  console.log('     ' + runs + ' styled runs to the finish: crashes dry ' + dry + ', wet ' + wet + '; mean time dry ' + (tD / runs).toFixed(1) + ' s, wet ' + (tW / runs).toFixed(1) + ' s');
+  ok(tW > tD, 'the styled AI was not slower wet');
+  ok(wet <= dry, 'styled wet AI crashed more than dry: ' + wet + ' > ' + dry);
+});
+test('AI on the dirt loop (Waldmoto) wet: no more crashes than dry', () => {
+  const trk = L.track('waldmoto'); ok(trk.def.dirt, 'waldmoto has no dirt section');
+  let dry = 0, wet = 0, lapsD = 0, lapsW = 0;
+  for (const specId of ['supermoto', 'corsa']) for (const seed of [5, 7, 11]) {
+    const d = aiCrashes('waldmoto', specId, 'dry', seed, null, 120), w = aiCrashes('waldmoto', specId, 'wet', seed, null, 120);
+    dry += d.n; wet += w.n; lapsD += d.laps; lapsW += w.laps;
+  }
+  console.log('     2 bikes x 3 seeds x 120 s: crashes dry ' + dry + ', wet ' + wet + '; laps dry ' + lapsD.toFixed(1) + ', wet ' + lapsW.toFixed(1));
+  ok(lapsW > 6 * 1.5, 'the wet AI did not get round (through the dirt): ' + lapsW.toFixed(1) + ' laps');
+  ok(wet <= dry, 'wet AI on the dirt loop crashed more than dry: ' + wet + ' > ' + dry);
+});
+
 /* tapes carry the weather: record a ride the way game.js tapeStep does, then replay it on a bike built in the other weather */
 require('../../js/replay.js');
 function record(weather, T) {
