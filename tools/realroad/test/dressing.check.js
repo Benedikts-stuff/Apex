@@ -11,6 +11,8 @@
                their side - except on an open verge wider than 6 m past the asphalt (meadow, parking bay), where they stand off the
                asphalt (|lateral| >= hw + 0.5); those are counted and listed (wide)
      parking   every parking polygon of the world file has a ground patch (a ray down inside it hits rwParking)
+     rockFace  (Task 11e Part E) the rock face on type-3 runs: its foot on the drawn ground within 5 cm, nothing of it in front
+               of the barrier line, the hillside not poking through it; fallen stones behind the barrier line
      lots      (Task 11e) the lots' asphalt a worn tone 1.25-1.5 x the road's luminance (the road material's own colour), the
                stall lines of RW.lotMarks (rwLotLines) on the bays, and no parked cars (rwCars) anywhere
      parkFree  no chevron, curve sign, kilometre stone, delineator or marshal post stands on a bay or its apron
@@ -34,7 +36,7 @@
       if (!o.name) return; (named[o.name] || (named[o.name] = [])).push(o);
       const L = pts[o.name] || (pts[o.name] = []);
       if (o.isInstancedMesh) for (let k = 0; k < o.count; k++) { o.getMatrixAt(k, m4); p.setFromMatrixPosition(m4); L.push([p.x, p.y, p.z]); }
-      else if (o.isMesh && (o.name === 'psRail' || o.name === 'psWall')) { const a = o.geometry.attributes.position, st = o.name === 'psRail' ? 7 : 1; for (let k = 0; k < a.count; k += st) L.push([a.getX(k), a.getY(k), a.getZ(k)]); }
+      else if (o.isMesh && (o.name === 'psRail' || o.name === 'psWall' || o.name === 'psRockFace')) { const a = o.geometry.attributes.position, st = o.name === 'psRail' ? 7 : 1; for (let k = 0; k < a.count; k += st) L.push([a.getX(k), a.getY(k), a.getZ(k)]); }
       else if (!o.isInstancedMesh) { o.updateMatrixWorld(); L.push([o.matrixWorld.elements[12], o.matrixWorld.elements[13], o.matrixWorld.elements[14]]); }
     });
     const list = (n) => pts[n] || [];
@@ -57,6 +59,32 @@
         else for (const nm of BLOCK) if (near(nm, x, z, 2, i).length) bad.push([s, i, nm]);
       }
       out['edge' + T] = { pass: !bad.length, n: pick.length, bad: bad.slice(0, 5) };
+    }
+    // (rockFace, Task 11e Part E) the rock face along a type-3 run sits on the drawn ground: every row's foot (userData.feet) within
+    // 5 cm of the drawn ground (world.surf) under it; none of its vertices in front of the barrier line (on its own leg); and the
+    // hillside does not poke through it: at each face vertex and halfway to the next row, the drawn ground at that point lies no
+    // higher than the face there (2 cm slack; the tuck over the top, the last vertex of a row, lies in the ground on purpose).
+    // Fallen stones (psRockFall) lie behind the barrier line too
+    {
+      const F = named.psRockFace || [], surfY = (x, z) => G.world.surf(x, z).y, bad = { foot: [], front: [], poke: [], fall: [] }; let feet = 0, verts = 0;
+      for (const m of F) {
+        for (const [i, s, x, y, z] of m.userData.feet || []) { feet++; const g = surfY(x, z); if (Math.abs(y + 0.03 - g) > 0.05) bad.foot.push([i, s, +(y - g).toFixed(3)]); }
+        const p = m.geometry.attributes.position, rows = (m.userData.feet || []).length, M = rows ? p.count / rows : 0;
+        for (let r = 0; r < rows; r++) {
+          const [i, s] = m.userData.feet[r];
+          for (let k = 0; k < M; k++) {
+            const v = r * M + k, x = p.getX(v), y = p.getY(v), z = p.getZ(v); verts++;
+            if (Math.abs(t.nearest(x, z, i) - i) <= 3 && Math.abs(t.lateral(i, x, z)) < t.bar[s][i] - 0.01) bad.front.push([i, s, k, +(Math.abs(t.lateral(i, x, z)) - t.bar[s][i]).toFixed(2)]);
+            if (k === 0 || k === M - 1) continue;
+            if (surfY(x, z) > y + 0.02) bad.poke.push([i, s, k, +(surfY(x, z) - y).toFixed(2)]);
+            if (r + 1 < rows) { const w = v + M, mx = (x + p.getX(w)) / 2, my = (y + p.getY(w)) / 2, mz = (z + p.getZ(w)) / 2; if (surfY(mx, mz) > my + 0.02) bad.poke.push([i, s, k, 'mid', +(surfY(mx, mz) - my).toFixed(2)]); }
+          }
+        }
+      }
+      for (const [x, , z] of list('psRockFall')) { const j = t.nearest(x, z, -1), l = t.lateral(j, x, z), s = l < 0 ? 0 : 1; if (Math.abs(l) < t.bar[s][j] + 0.25) bad.fall.push([j, +l.toFixed(2)]); }
+      let rockRows = 0; for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) if (t.barType[s][i] === 3) rockRows++;
+      const nBad = bad.foot.length + bad.front.length + bad.poke.length + bad.fall.length;
+      out.rockFace = { pass: (rockRows === 0 || feet >= 0.95 * rockRows) && !nBad, rows: rockRows, feet, verts, nets: (named.psRockNet || []).length, foot: bad.foot.length, front: bad.front.length, poke: bad.poke.length, fall: bad.fall.length, first: [...bad.foot, ...bad.front, ...bad.poke, ...bad.fall].slice(0, 6) };
     }
     // (delineators) on the open verge only, and about one per 50 m of it
     {

@@ -182,6 +182,16 @@ class EdgeTest(unittest.TestCase):
         r = self.run_edges(straight(), high, survey=[dict(survey[0], h=1.5)])
         np.testing.assert_allclose(r["wall_h"][0, mid], 1.5)
 
+    def test_survey_rock_carries_its_netting(self):
+        # (Part E) a rock stretch the survey saw rockfall netting on: its runs say so ([.., net]), the others carry net 0
+        survey = [{"s0": 0, "s1": 60, "side": 0, "kind": "rock", "net": True}, {"s0": 60, "s1": 200, "side": 0, "kind": "rock"}]
+        r = self.run_edges(straight(), survey=survey)
+        self.assertTrue((r["type"][0, 5:55] == edges.ROCK).all())
+        self.assertTrue((r["net"][0, 5:28] == 1).all() and (r["net"][0, 32:55] == 0).all())
+        rock = [x for x in edges.runs(r) if x[3] == edges.ROCK]
+        self.assertTrue(rock and all(len(x) == 8 for x in rock))
+        self.assertEqual(sorted({x[7] for x in rock}), [0, 1])
+
     def test_parking_wins_over_the_survey(self):
         lot = box(-10, HW - 0.5, 150, 12.0)
         r = self.run_edges(straight(), parking=[(lot, 0)], survey=[{"s0": 0, "s1": 200, "side": 1, "kind": "rail"}])

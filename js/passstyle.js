@@ -616,21 +616,121 @@ ${DIRT_COL}` : `
       }
       info.bales = inst(baleGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), list, 'psBale', true, dr);
     }
-    // ---- rock (type 3): boulders in the rock style along the cut, as big as the cut is high
+    // ---- rock (type 3, Task 11e Part E): the cut itself as a rock face - layered limestone in the low-poly style, from the foot
+    // just behind the barrier line up to the top of the cut, on the drawn ground. Per sample of a rock run a row across it: the
+    // drawn ground's profile behind the foot (surf, every STEP out to REACH) gives the top of the cut (where the ground, having
+    // risen, flattens to SLOPE) and d(h), how far out the ground first reaches height h. The face rises in J ledged layers (J
+    // for the run, from its highest cut): each layer a near-vertical front, set back at the ledge above it toward the ground;
+    // wherever that would lie behind the ground it is drawn MARGIN in front of it, so the hillside never pokes through, and
+    // never in front of the barrier line. Blocks of 2.5-4.5 m along the road stand out a little each, the joints between them
+    // set back and darker; the undersides of the ledges darker too. Over the top it tucks into the hillside. Where the survey
+    // saw rockfall netting (rockNet) a dark mesh hangs in front of the face with posts along its top; a few fallen stones lie
+    // at the foot, behind the barrier line. Nothing grows on it and no tree stands in it. Physics as before: the bike stops at
+    // the barrier line
     {
-      const rg = [0, 1, 2].map(() => rockGeometry(dr)), lists = rg.map(() => []);
-      for (let s = 0; s < 2; s++) {
-        let p0 = null;
-        for (let i = 0; i < N; i++) {
-          if (t.barType[s][i] !== 3) { p0 = null; continue; }
-          // (long side along the road, its face about on the barrier line; close enough that the row reads as one face)
-          const k = clamp(0.8 + Math.max(0, t.cut[s][i]) * 0.45, 0.8, 1.7), d = t.bar[s][i] + 0.2 + k * 0.7, [x, z] = at(i, s, d);
-          if (p0 && Math.hypot(x - p0[0], z - p0[1]) < 1.5 * k) continue; p0 = [x, z];
-          lists[(i + s) % 3].push([x, gy(i, s, d) - k * 0.25, z, -t.yaw[i] + (dr() - 0.5) * 0.6, k]);
+      const FOOT = 0.55, REACH = 14, STEP = 0.25, SLOPE = 0.55, MARGIN = 0.12, LAYER = 1.3, CHUNK = 120;
+      const faceMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, side: THREE.DoubleSide });
+      const netTex = (() => {
+        const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+        g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 0); g.lineTo(64, 64); g.moveTo(64, 0); g.lineTo(0, 64); g.stroke();
+        const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; return tx;
+      })();
+      const netMat = new THREE.MeshLambertMaterial({ map: netTex, color: 0x121315, alphaTest: 0.45, side: THREE.DoubleSide });      // (no specular: thin wires catching the low sun read white)
+      const posts = [], falls = [], fallG = rockGeometry(dr), tcol = new THREE.Color();
+      info.rock = 0; info.rockRows = 0; info.rockNets = 0;
+      const ground = (x, z) => surf(x, z).y;
+      for (let s = 0; s < 2; s++) for (let i0 = 0; i0 < N; ) {
+        if (t.barType[s][i0] !== 3) { i0++; continue; }
+        let i1 = i0; while (i1 + 1 < N && t.barType[s][i1 + 1] === 3) i1++;
+        const run = []; for (let i = i0; i <= i1; i++) run.push(i); i0 = i1 + 1;
+        if (run.length < 3) continue;
+        // the ground behind each row's foot: [lateral, height, running max]; the top of the cut and its height
+        const rows = run.map((i) => {
+          const L0 = t.bar[s][i] + FOOT, prof = []; let m = -Infinity;
+          for (let d = 0; d <= REACH + 1e-6; d += STEP) { const [x, z] = at(i, s, L0 + d), y = ground(x, z); m = Math.max(m, y); prof.push([L0 + d, y, m]); }
+          const y0 = prof[0][1]; let top = prof.length - 1;
+          for (let k = 4; k < prof.length; k++) if (prof[k][2] - y0 > 0.8 && (prof[k][1] - prof[k - 4][1]) / (4 * STEP) < SLOPE) { top = k; break; }
+          return { i, L0, prof, y0, top, H: Math.max(0.3, prof[top][2] - y0) };
+        });
+        const J = clamp(Math.round(Math.max(...rows.map((r) => r.H)) / LAYER), 1, 9);
+        // blocks along the road: a joint every 2.5-4.5 m, each block's layers standing out by their own amount
+        let next = 0, along = 0, blk = null;
+        const verts = [], cols = [], nets = [];
+        rows.forEach((R, r) => {
+          const { i, L0, prof, y0, top, H } = R, bar = t.bar[s][i];
+          if (r) along += Math.hypot(t.px[i] - t.px[rows[r - 1].i], t.pz[i] - t.pz[rows[r - 1].i]);
+          const joint = along >= next; if (joint) { next = along + 2.5 + dr() * 2; blk = Array.from({ length: J }, () => [0.05 + dr() * 0.3, dr()]); }
+          const d = (h) => { for (let k = 0; k <= top; k++) if (prof[k][2] >= h) return k ? prof[k - 1][0] + (prof[k][0] - prof[k - 1][0]) * (h - prof[k - 1][2]) / Math.max(1e-6, prof[k][2] - prof[k - 1][2]) : prof[0][0]; return prof[top][0]; };
+          const gAt = (L) => { const k = clamp((L - L0) / STEP, 0, prof.length - 1), k0 = Math.floor(k), k1 = Math.min(k0 + 1, prof.length - 1); return prof[k0][1] + (prof[k1][1] - prof[k0][1]) * (k - k0); };
+          const row = [], rc = [];
+          for (let j = 0; j < J; j++) {
+            const hb = y0 + H * j / J, ht = y0 + H * (j + 1) / J, F = L0 + (d(hb) - L0) * 0.85 - (joint ? -0.3 : blk[j][0]);
+            for (const [f, shade] of [[0, 0.72], [0.5, 1], [1, 1.08]]) {
+              const h = hb + (ht - hb) * f, want = F + (h - hb) * 0.15;
+              let L = Math.min(want, d(h) - MARGIN); L = Math.max(L, bar + 0.05);
+              let y = h; if (j === 0 && f === 0) { L = Math.max(bar + 0.05, L0 - MARGIN); y = ground(...at(i, s, L)) - 0.03; }      // (the foot: on the drawn ground)
+              else y = Math.max(y, gAt(L) + 0.02);                                                                    // (never under the ground in front of it)
+              row.push(L, y); tcol.copy(P.rock).lerp(P.rockLight, joint ? 0.1 : blk[j][1]).multiplyScalar(0.85 * (joint ? 0.6 : shade * (0.92 + 0.08 * (j % 2))));
+              rc.push(tcol.r, tcol.g, tcol.b);
+            }
+          }
+          // over the top: tucked into the hillside half a metre further out
+          const Lt = Math.max(bar + 0.05, prof[top][0] + 0.5); row.push(Lt, gAt(Lt) - 0.05); tcol.copy(P.rock).multiplyScalar(0.85); rc.push(tcol.r, tcol.g, tcol.b);
+          verts.push(row); cols.push(rc);
+          if (t.rockNet[s][i]) nets.push([r, along]);
+          // a fallen stone now and then at the foot, behind the barrier line
+          if (dr() < 0.1) { const k = 0.1 + dr() * 0.08, [x, z] = at(i, s, bar + 0.32); falls.push([x, gy(i, s, bar + 0.32) - 0.03, z, dr() * 6.28, k]); }
+          for (let L = bar; L <= Lt + 0.5; L += 0.5) { const [x, z] = at(i, s, L); coverDisc(x, z, 0.6); coverDisc(x, z, 1.5, noTree); }
+        });
+        // between two rows the face is a flat triangle: where the hillside bends between them (a joint set back next to a block
+        // standing out) it could rise through it. Both rows' vertices there come out toward the road, 15 cm at a time (never in
+        // front of the barrier line; up, where they cannot come out further), until the ground stays under the face halfway
+        const M = verts[0].length / 2, xyz = (r, k) => { const [x, z] = at(rows[r].i, s, verts[r][k * 2]); return [x, verts[r][k * 2 + 1], z]; };
+        for (let pass = 0; pass < 8; pass++) {
+          let moved = 0;
+          for (let r = 0; r + 1 < rows.length; r++) for (let k = 1; k < M - 1; k++) {
+            const a = xyz(r, k), b = xyz(r + 1, k), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, mz = (a[2] + b[2]) / 2, over = ground(mx, mz) - (my - 0.03);
+            if (over <= 0) continue;
+            for (const q of [r, r + 1]) { const bar = t.bar[s][rows[q].i], L = verts[q][k * 2]; if (L > bar + 0.2) verts[q][k * 2] = Math.max(bar + 0.05, L - 0.15); else verts[q][k * 2 + 1] += over; }
+            moved++;
+          }
+          if (!moved) break;
+        }
+        for (let c0 = 0; c0 < verts.length - 1; c0 += CHUNK) {
+          const c1 = Math.min(verts.length - 1, c0 + CHUNK), pos = [], col = [], idx = [];
+          for (let r = c0; r <= c1; r++) for (let k = 0; k < M; k++) { pos.push(...xyz(r, k)); col.push(cols[r][k * 3], cols[r][k * 3 + 1], cols[r][k * 3 + 2]); }
+          for (let r = 0; r < c1 - c0; r++) for (let k = 0; k < M - 1; k++) { const a = r * M + k, b = a + M; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+          const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
+          const m = new THREE.Mesh(g, faceMat); m.castShadow = true; m.receiveShadow = true; m.name = 'psRockFace'; m.userData.feet = []; sc.add(m);
+          for (let r = c0; r <= c1; r++) { const [x, y, z] = xyz(r, 0); m.userData.feet.push([rows[r].i, s, x, y, z]); }
+          info.rock++;
+        }
+        info.rockRows += rows.length;
+        // the netting: in front of the face (NET out from it, never in front of the barrier line) from its first layer's middle to its top
+        for (let q0 = 0; q0 < nets.length; ) {
+          let q1 = q0; while (q1 + 1 < nets.length && nets[q1 + 1][0] === nets[q1][0] + 1) q1++;
+          if (q1 - q0 >= 2) {
+            const pos = [], uv = [], idx = [], K = M - 2;      // (from vertex 1, the first layer's middle, to the face's top before the tuck)
+            for (let q = q0; q <= q1; q++) {
+              const [r, al] = nets[q], i = rows[r].i, bar = t.bar[s][i]; let v = 0, pl = null;
+              for (let k = 1; k <= K; k++) {
+                const y = verts[r][k * 2 + 1], L = Math.max(bar + 0.03, verts[r][k * 2] - 0.1), [nx, nz] = at(i, s, L);
+                if (pl) v += Math.hypot(nx - pl[0], y - pl[1], nz - pl[2]); pl = [nx, y, nz];
+                pos.push(nx, y + 0.02, nz); uv.push(al / 0.6, v / 0.6);
+              }
+              if (q > q0) for (let k = 0; k < K - 1; k++) { const a = (q - q0 - 1) * K + k, b = a + K; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+              if (q === q0 || al - nets[q - 1][1] >= 0 && Math.floor(al / 4) !== Math.floor(nets[q - 1][1] / 4)) posts.push([pl[0], pl[1] - 0.2, pl[2], -t.yaw[i], 1]);
+            }
+            const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
+            const m = new THREE.Mesh(g, netMat); m.receiveShadow = true; m.name = 'psRockNet'; sc.add(m); info.rockNets++;
+          }
+          q0 = q1 + 1;
         }
       }
-      const rm = new THREE.MeshStandardMaterial({ color: P.rock, roughness: 1 }); info.rock = 0;
-      rg.forEach((g, k) => { info.rock += o.inst(g, rm, lists[k], 200, dr, 'psRockFace'); });
+      const postG = new THREE.BoxGeometry(0.09, 1.7, 0.09); postG.translate(0, 0.85, 0);
+      inst(postG, new THREE.MeshStandardMaterial({ color: 0x3c3e41, roughness: 0.6, metalness: 0.4 }), posts, 'psRockNetPost');
+      inst(fallG, new THREE.MeshStandardMaterial({ color: P.rock, roughness: 1 }), falls, 'psRockFall');
+      info.rockFalls = falls.length;
     }
     // ---- delineators (the German post: white, a black band with its reflector) every 50 m on the open verge
     {

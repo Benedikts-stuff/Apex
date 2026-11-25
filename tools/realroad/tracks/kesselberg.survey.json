@@ -1,5 +1,5 @@
 {
-  "about": "Edges of the Kesselberg (B11) read by eye from Mapillary street-level images (tools/realroad/mapillary.py picks about one per 50 m and direction). s in metres along the baked line (the image position projected onto it, about +-20 m), side 0 left and 1 right riding up. kind: rail, wall (low wall on the valley side), retaining (wall holding the hillside), rock, bank, none. Stretches not listed are left to the terrain rule (tools/realroad/edges.py): no flat images 1800-2380 and 3060-3125, and stretches where images disagreed.",
+  "about": "Edges of the Kesselberg (B11) read by eye from Mapillary street-level images (tools/realroad/mapillary.py picks about one per 50 m and direction). s in metres along the baked line (the image position projected onto it, about +-20 m), side 0 left and 1 right riding up. kind: rail, wall (low wall on the valley side), retaining (wall holding the hillside), rock, bank, none; h: a wall height the image shows; net: rockfall netting over a rock face. Stretches not listed are left to the terrain rule (tools/realroad/edges.py): no flat images 1800-2380 and 3060-3125, and stretches where images disagreed.",
   "attribution": "Street-level imagery (c) Mapillary contributors, CC BY-SA 4.0 (https://www.mapillary.com, https://creativecommons.org/licenses/by-sa/4.0/). The facts in this file are derived from the images listed; this file is offered under CC BY-SA 4.0 as well as the ODbL of tracks/*.",
   "stretches": [
     {"s0": 10, "s1": 235, "side": 0, "kind": "none", "note": "grass verge, open forest, a hut and a gravel area", "images": ["1469952681837198", "1540239540984003", "1181923115657219", "286506963179163", "1302703311941092", "1737813014158404", "929220751200080", "2433453527149010"]},
@@ -11,7 +11,7 @@
     {"s0": 725, "s1": 815, "side": 0, "kind": "none", "note": "grass verge, flat forest", "images": ["2822036563423835", "299507241685531", "1040698261707766"]},
     {"s0": 820, "s1": 865, "side": 0, "kind": "rail", "note": "guard rail, red-white sleeves", "images": ["1455902946298213", "136763648432549"]},
     {"s0": 865, "s1": 890, "side": 0, "kind": "bank", "note": "bank rising", "images": ["664254011080565"]},
-    {"s0": 890, "s1": 1133, "side": 0, "kind": "rock", "note": "rock faces and steep cuts with rockfall nets, a kerb at the foot", "images": ["193364415959934", "2574451166181997", "4551261038528192", "173199098021487", "4401959826710428", "487032475679352", "1093412419683539", "571338534257003", "2320229402135927"]},
+    {"s0": 890, "s1": 1133, "side": 0, "kind": "rock", "net": true, "note": "rock faces and steep cuts with rockfall nets, a kerb at the foot", "images": ["193364415959934", "2574451166181997", "4551261038528192", "173199098021487", "4401959826710428", "487032475679352", "1093412419683539", "571338534257003", "2320229402135927"]},
     {"s0": 1133, "s1": 1168, "side": 0, "kind": "rail", "note": "bridge: stone piers and railing", "images": ["1203490123419888", "1034507082792322"]},
     {"s0": 1170, "s1": 1305, "side": 0, "kind": "bank", "note": "steep grass bank with rock outcrops, kerb", "images": ["4435405800080620", "546612482991216", "1809714330185675", "1351367940543033"]},
     {"s0": 1310, "s1": 1555, "side": 0, "kind": "rock", "note": "limestone rock face beside the road, kerb", "images": ["1017322197671495", "1333899460324491", "2899167920429915", "363681955072234", "1544525280496732", "1025445560080006"]},
@@ -23,7 +23,7 @@
     {"s0": 2710, "s1": 2860, "side": 0, "kind": "bank", "note": "grass bank rising, rock above, kerb", "images": ["1019666400936483", "3724542334510443", "1521632266658823", "185998126706437"]},
     {"s0": 2860, "s1": 2960, "side": 0, "kind": "rock", "note": "rock face, kerb", "images": ["1046244577898581", "219327616209112", "1057732053275436"]},
     {"s0": 2960, "s1": 3025, "side": 0, "kind": "retaining", "h": 2.5, "note": "masonry retaining wall about 2-2.5 m, rock and a fence above", "images": ["331092255110387", "2574334613014684"]},
-    {"s0": 3025, "s1": 3060, "side": 0, "kind": "rock", "note": "rock face with nets, a memorial plaque", "images": ["3685871298190167", "1387240843280243"]},
+    {"s0": 3025, "s1": 3060, "side": 0, "kind": "rock", "net": true, "note": "rock face with nets, a memorial plaque", "images": ["3685871298190167", "1387240843280243"]},
     {"s0": 3125, "s1": 3160, "side": 0, "kind": "bank", "note": "grass bank rising into forest", "images": ["2619862635078639"]},
     {"s0": 3165, "s1": 3205, "side": 0, "kind": "none", "note": "grass verge then forest", "images": ["1817486155903670"]},
     {"s0": 3210, "s1": 3255, "side": 0, "kind": "bank", "note": "rocky slope behind a grass verge", "images": ["2130251727540586"]},
@@ -39,7 +39,7 @@
     {"s0": 4275, "s1": 4305, "side": 0, "kind": "retaining", "h": 3.0, "note": "stepped block retaining wall about 3 m behind a verge", "images": ["465296264547998"]},
     {"s0": 4340, "s1": 4372, "side": 0, "kind": "bank", "note": "grass and rock bank rising", "images": ["3354980234674285"]},
     {"s0": 4372, "s1": 4390, "side": 0, "kind": "rail", "note": "a short railing over the culvert", "images": ["3354980234674285"]},
-    {"s0": 4390, "s1": 4610, "side": 0, "kind": "rock", "note": "tall rock faces with rockfall nets, kerb", "images": ["2569673036769426", "1473642049633803", "1019586880986208", "298309385244522", "2365608137579485", "2454174248439302", "1054291253712644", "323963562574529", "304589581244980"]},
+    {"s0": 4390, "s1": 4610, "side": 0, "kind": "rock", "net": true, "note": "tall rock faces with rockfall nets, kerb", "images": ["2569673036769426", "1473642049633803", "1019586880986208", "298309385244522", "2365608137579485", "2454174248439302", "1054291253712644", "323963562574529", "304589581244980"]},
     {"s0": 4610, "s1": 4653, "side": 0, "kind": "retaining", "h": 1.5, "note": "masonry retaining wall about 1.5 m, grass slope above", "images": ["1921344581888639"]},
     {"s0": 4655, "s1": 4692, "side": 0, "kind": "rock", "note": "rock face", "images": ["779587396095551", "2965870957071997"]},
     {"s0": 10, "s1": 85, "side": 1, "kind": "rail", "note": "railing on a footway over the drop", "images": ["1469952681837198", "1181923115657219", "1540239540984003"]},

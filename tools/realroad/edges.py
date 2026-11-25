@@ -19,7 +19,8 @@ The rule, first match wins (at the sample's edge, half width hw):
             covers the sample: its kind - rail, wall (a low wall on the valley side, VALLEY_WALL_H high), retaining (a wall
             holding the hillside, as high as the cut it holds: the ground's rise within 3 m behind it, RETAINING_MIN to
             RETAINING_MAX, or the height `h` the stretch gives where the image shows it), rock, bank or none (type 6 by the
-            verge rules below). Where no stretch covers a sample the terrain rule decides
+            verge rules below). A rock stretch may say `net`: rockfall netting hangs over the face. Where no stretch covers a
+            sample the terrain rule decides
   drop      the ground falls more than 1.5 m within 4 m of the edge: rail
   rise      the ground rises more than 2 m within 3 m: rock where the cover is rock or scree, else bank
   none      type 6 with a verge: the distance until the ground slope exceeds 0.6 m/m, or another leg of the road comes
@@ -172,16 +173,17 @@ def _median(a, n):
 
 
 def survey_at(survey, s):
-    """The survey's kind per side and sample ([2, n] of kind names, None where no stretch covers it) and the wall height
-    read from the image (NaN where none is given). A later stretch wins where two overlap."""
-    out, h = np.full((2, len(s)), None, object), np.full((2, len(s)), np.nan)
+    """The survey's kind per side and sample ([2, n] of kind names, None where no stretch covers it), the wall height read from
+    the image (NaN where none is given) and whether it saw rockfall netting (0/1). A later stretch wins where two overlap."""
+    out, h, net = np.full((2, len(s)), None, object), np.full((2, len(s)), np.nan), np.zeros((2, len(s)), np.int64)
     for st in survey:
         if st["kind"] not in SURVEY_KINDS:
             raise ValueError("survey kind %r" % st["kind"])
         on = (s >= st["s0"]) & (s <= st["s1"])
         out[int(st["side"]), on] = st["kind"]
         h[int(st["side"]), on] = st.get("h", np.nan)
-    return out, h
+        net[int(st["side"]), on] = 1 if st.get("net") else 0
+    return out, h, net
 
 
 def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parking=(), survey=()):
@@ -196,7 +198,7 @@ def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parki
     n, hw = len(xz), width / 2
     t, nrm = _normals(xz)
     s = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(xz, axis=0).T))])
-    sv, sv_h = survey_at(survey, s)
+    sv, sv_h, net = survey_at(survey, s)
     # the road resampled at 1 m: nearest point of another leg, for hairpin insides
     sd = np.arange(0, s[-1] + 1e-9, 1.0)
     dense = np.stack([np.interp(sd, s, xz[:, 0]), np.interp(sd, s, xz[:, 1])], 1)
@@ -364,12 +366,13 @@ def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parki
             if seen.any() and not seen.all():
                 wall_h[side, i:j + 1][~seen] = np.median(sv_h[side, i:j + 1][seen])
             i = j + 1
-    return {"type": types, "off": off, "surf": surf, "s": s, "hw": hw, "wall_h": wall_h, "hold": hold}
+    return {"type": types, "off": off, "surf": surf, "s": s, "hw": hw, "wall_h": wall_h, "hold": hold, "net": net}
 
 
 def runs(res, ds=2.0, length=None):
     """Merge samples into runs [s0, s1, side, type, off, verge, surf], equal (side, type, verge, surf), the verge to 0.1 m and off = hw + verge.
-    A wall's run carries two more: [..., wall height (0.1 m), hold] (hold 1: it holds the hillside, 0: on the valley side).
+    A wall's run carries two more: [..., wall height (0.1 m), hold] (hold 1: it holds the hillside, 0: on the valley side); a
+    rock run one more: [..., net] (1: the survey saw rockfall netting over the face).
     A sample covers half a step either way; the first run starts at 0, the last ends at the road's end."""
     s, hw = res["s"], res["hw"]
     end = length if length is not None else float(s[-1])
@@ -384,6 +387,8 @@ def runs(res, ds=2.0, length=None):
             key = (side, ty, round(hw + verge, 3), verge, int(res["surf"][side, i]))
             if ty == WALL and "wall_h" in res:
                 key += (round(float(res["wall_h"][side, i]), 1), int(res["hold"][side, i]))
+            if ty == ROCK and "net" in res:
+                key += (int(res["net"][side, i]),)
             s0 = 0.0 if i == 0 else (i - 0.5) * ds     # the profile's own grid (every ds), not the chord sums
             s1 = end if i == len(s) - 1 else (i + 0.5) * ds
             if cur is not None and cur[2:] == list(key):
