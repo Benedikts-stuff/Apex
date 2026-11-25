@@ -25,6 +25,7 @@ for (const f of files) {
     const kind = brk > 0.25 * (i1 - i0) ? 'brake' : str > 0.3 * (i1 - i0) ? 'steer' : 'drive';
     for (const eng of ['alt']) {
       const b = L.ENGINES[eng].make(j.bike, trk, j.assist), v = st[r + F.speed];
+      b.setWeather(j.weather || 'dry');      // a wet run is ridden wet (files without a weather are dry)
       b.reset(st[r + F.x], st[r + F.z], st[r + F.yaw], trk.nearest(st[r + F.x], st[r + F.z]));
       // the gear that fits the speed (the recording's gear number need not exist any more, or sit elsewhere, once the gearbox changes)
       const gs = b.spec.gears; let g = 0; while (g < gs.length - 1 && v > gs[g] * 0.9) g++;

@@ -304,7 +304,26 @@
         float tyUse = tyW.r * tyM, tyG = tyW.g * tyM * mix(0.5, 0.18 + 0.82 * smoothstep(0.3, 0.68, tyN), tyF);
         diffuseColor.rgb *= mix(1.5, 0.66, tyUse);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.05, 0.056), tyG * 0.8);`;
-  function tyreSkin(wheel, base, Rc, W) {
+  /* after the rain the bikes are on rain tyres (looks only; the grip is the weather's): a cut tread like a racing wet - long grooves
+     that start almost along the tyre beside the centre and sweep out to the shoulder, staggered left and right, and a straight
+     groove each side of the centre. A groove further off than a pixel melts into a slightly darker band; on a spinning wheel the
+     swept grooves blur into it as well, the straight ones stay. Only built for a wet world: a dry one compiles the shader above as it was. */
+  const RAIN_FRAG = `
+        float tyA = abs(tyU), tyX = (tyA - 0.17) / 0.76, tyT = clamp(tyX, 0.02, 1.0), tyAng = atan(vTy.y, vTy.x);
+        float tyNg = floor(6.2832 * uTy.x / 0.06 + 0.5), tyPit = 6.2832 * uTy.x / tyNg;      // a whole number of grooves round the tyre
+        float tyM1 = 0.13 * 0.5 / sqrt(tyT) / (0.76 * uTy.y), tyCs = inversesqrt(1.0 + tyM1 * tyM1);      // slope of the groove against the tread
+        float tyPh = tyAng / 6.2832 * tyNg - 0.13 * sqrt(tyT) / tyPit + (tyU > 0.0 ? 0.5 : 0.0);
+        float tyD1 = abs(fract(tyPh) - 0.5) * tyPit * tyCs, tyH1 = 0.0028 * smoothstep(0.0, 0.12, tyX) * (1.0 - smoothstep(0.86, 1.0, tyX));
+        float tyF1 = max(fwidth(tyD1), 1e-5), tyO1 = smoothstep(0.6, 2.0, tyF1 / 0.0028);
+        float tyG1 = mix(mix(clamp((tyH1 - tyD1) / tyF1 + 0.5, 0.0, 1.0), 2.0 * tyH1 / (tyPit * tyCs), tyO1), 2.0 * tyH1 / (tyPit * tyCs), uTy.z);
+        float tyD2 = abs(tyA - 0.09) * uTy.y, tyF2 = max(fwidth(tyD2), 1e-5), tyO2 = smoothstep(0.6, 2.0, tyF2 / 0.002);
+        float tyG2 = mix(clamp((0.002 - tyD2) / tyF2 + 0.5, 0.0, 1.0), 0.004 / (uTy.y * 0.4), tyO2);
+        float tyRg = max(tyG1, tyG2) * tyM, tyRb = max(tyG1 * (1.0 - max(smoothstep(0.2, 0.6, tyF1 / 0.0028), uTy.z)), tyG2 * (1.0 - smoothstep(0.2, 0.6, tyF2 / 0.002))) * tyM;      // how much groove; the part sharp enough to cut a relief
+        diffuseColor.rgb *= mix(1.0, 0.3, tyRg);`;
+  const RAIN_NORMAL = `
+  { float tyHh = -tyRb * 0.0015; vec3 tySx = dFdx(-vViewPosition), tySy = dFdy(-vViewPosition), tyR1 = cross(tySy, normal), tyR2 = cross(normal, tySx);      // the grooves' edges catch the light (a bump, as three's perturbNormalArb)
+    float tyDet = dot(tySx, tyR1) * (gl_FrontFacing ? 1.0 : -1.0); normal = normalize(abs(tyDet) * normal - sign(tyDet) * (dFdx(tyHh) * tyR1 + dFdy(tyHh) * tyR2)); }`;
+  function tyreSkin(wheel, base, Rc, W, rain) {
     const N = 32, data = new Uint8Array(N * 4), tex = new THREE.DataTexture(data, N, 1, THREE.RGBAFormat); tex.magFilter = tex.minFilter = THREE.LinearFilter;
     const use = new Float32Array(N), grain = new Float32Array(N), mat = base.clone(), u = { uWear: { value: tex }, uTy: { value: new THREE.Vector3(Rc, W, 0) } };
     for (let k = 0; k < N; k++) { const x = ((k + 0.5) / N - 0.5) / 0.4844; use[k] = 0.8 * (1 - smoothstep(0.34, 0.6, Math.abs(x))); data[k * 4] = use[k] * 255; data[k * 4 + 3] = 255; }   // run in down the middle, untouched on the shoulders
@@ -313,9 +332,11 @@
       sh.uniforms.uWear = u.uWear; sh.uniforms.uTy = u.uTy;
       sh.vertexShader = 'varying vec3 vTy;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vTy = position;');
       sh.fragmentShader = 'uniform sampler2D uWear; uniform vec3 uTy; varying vec3 vTy;\nfloat tyHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat tyNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(tyHash(i), tyHash(i + vec2(1.0, 0.0)), f.x), mix(tyHash(i + vec2(0.0, 1.0)), tyHash(i + vec2(1.0, 1.0)), f.x), f.y); }\n'
-        + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>' + TYRE_FRAG).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor * mix(1.0, 0.82, tyUse), 1.0, tyG);');
+        + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>' + TYRE_FRAG + (rain ? RAIN_FRAG : '')).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor * mix(1.0, 0.82, tyUse), 1.0, tyG);'
+          + (rain ? '\n  roughnessFactor = mix(roughnessFactor * 0.8, 0.95, tyRg);' : ''))      // (wet rubber has a little sheen; the grooves stay dull)
+          .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + (rain ? RAIN_NORMAL : ''));
     };
-    mat.customProgramCacheKey = () => 'apexTyre'; mat.extensions = { derivatives: true };
+    mat.customProgramCacheKey = () => rain ? 'apexTyreRain' : 'apexTyre'; mat.extensions = { derivatives: true };
     for (const c of wheel.children) if (c.isMesh && c.material === base) c.material = mat;
     return { N, data, tex, use, grain, mat, u, acc: 0 };
   }
@@ -686,7 +707,8 @@
       for (const q of HT.glow) { const ex = put(new THREE.CircleGeometry(q[2], 20), mE, susG, q[0][0] * wb / BWB, q[0][1], q[0][2]); ex.quaternion.setFromUnitVectors(V3(0, 0, 1), V3(q[1][0], q[1][1], q[1][2]).normalize()); }
       heat = { mF, mR, mE, tf: 0, tr: 0, te: 0, flash: 0 };
     }
-    const wear = MD && BMOD ? [tyreSkin(wheelF, mats.matte, Rf - MD.tyre.af, MD.tyre.bf + 0.001), tyreSkin(wheelR, mats.matte, Rr - MD.tyre.ar, MD.tyre.br + 0.0016)] : null;
+    const rain = !!opts.rain && mdl !== 'rally';      // after the rain: rain tyres (the rally bike keeps its knobblies)
+    const wear = MD && BMOD ? [tyreSkin(wheelF, mats.matte, Rf - MD.tyre.af, MD.tyre.bf + 0.001, rain), tyreSkin(wheelR, mats.matte, Rr - MD.tyre.ar, MD.tyre.br + 0.0016, rain)] : null;
     // where the pipe ends, which way it points and how wide it is (in the sprung body's own frame)
     const EX = MD && BMOD ? [V3(MD.ex[0][0] * wb / BWB, MD.ex[0][1], MD.ex[0][2]), V3(MD.ex[1][0], MD.ex[1][1], MD.ex[1][2]), MD.ex[2]] : CORSA ? [V3(-0.87 * wb / 1.42, 0.876, 0), V3(-1, 0.12, 0), 0.028] : SUP ? [V3(-0.73 * wb / 1.42, 0.55, 0.205), V3(-0.9, 0.42, 0.04), 0.034] : st.exhaust === 'under' ? [V3(-0.78, 0.82, 0), V3(-1, 0.12, 0), 0.028]
       : [V3(-0.5, 0.6, 0.16), V3(-0.9, 0.4, 0), 0.04];

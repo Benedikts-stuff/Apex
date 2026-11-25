@@ -39,7 +39,7 @@
     const n = t.n, ch = [[], [], [], [], [], [], []];
     for (let k = 0; k < 7; k++) { let last = NaN; for (let i = 0; i < n; i++) { const v = k < 6 ? t.inp[i * 6 + k] : t.fl[i]; if (v !== last) { ch[k].push(i, v); last = v; } } }
     const st = []; for (let j = 0; j * 4 < n; j += 3) for (let f = 0; f < 8; f++) st.push(Math.round(t.st[j * 15 + f] * 1000) / 1000);
-    return { n, snap: t.snap, ch, ev: t.ev.filter((e) => e.type === 'respawn' || e.type === 'elec'), st, stEvery: 12, level: t.level, elec0: t.elec0, flying: t.flying ? 1 : 0, push: t.push || 0 };      // flying / push: how a lap on a circuit began
+    return { n, snap: t.snap, ch, ev: t.ev.filter((e) => e.type === 'respawn' || e.type === 'elec'), st, stEvery: 12, level: t.level, elec0: t.elec0, flying: t.flying ? 1 : 0, push: t.push || 0, ...(t.weather === 'wet' ? { weather: 'wet' } : {}) };      // flying / push: how a lap on a circuit began; weather only when wet (a dry tape packs as it always did)
   };
   /* steps [a, b) of a live tape, packed: one lap of a circuit session for the server (api/_verify.js verifyLap). a is a checkpoint
      (a multiple of 12), so the positions to check against line up with the piece's own steps */
@@ -48,13 +48,13 @@
     for (let k = 0; k < 7; k++) { let last = NaN; for (let i = a; i < b; i++) { const v = k < 6 ? t.inp[i * 6 + k] : t.fl[i]; if (v !== last) { ch[k].push(i - a, v); last = v; } } }
     const st = []; for (let s = a; s < b; s += 12) for (let f = 0; f < 8; f++) st.push(Math.round(t.st[(s / 4) * 15 + f] * 1000) / 1000);
     const ev = t.ev.filter((e) => (e.type === 'respawn' || e.type === 'elec') && e.n >= a && e.n < b).map((e) => Object.assign({}, e, { n: e.n - a }));
-    return { n, snap: a === 0 ? t.snap : null, ch, ev, st, stEvery: 12, level: t.level, elec0: t.elec0, flying: t.flying ? 1 : 0, push: t.push || 0, from: a };
+    return { n, snap: a === 0 ? t.snap : null, ch, ev, st, stEvery: 12, level: t.level, elec0: t.elec0, flying: t.flying ? 1 : 0, push: t.push || 0, from: a, ...(t.weather === 'wet' ? { weather: 'wet' } : {}) };
   };
   AX.unpackTape = function (p) {
     const n = p.n, inp = new Array(n * 6), fl = new Array(n);
     for (let k = 0; k < 7; k++) { const c = p.ch[k]; let j = 0, v = 0; for (let i = 0; i < n; i++) { while (j < c.length && c[j] <= i) { v = c[j + 1]; j += 2; } if (k < 6) inp[i * 6 + k] = v; else fl[i] = v; } }
     const st = []; for (let j = 0; j * 8 < p.st.length; j++) { for (let f = 0; f < 8; f++) st.push(p.st[j * 8 + f]); for (let f = 8; f < 15; f++) st.push(0); }
-    return { n, snap: p.snap, inp, fl, ev: p.ev || [], st, stEvery: p.stEvery || 12, level: p.level, elec0: p.elec0 };
+    return { n, snap: p.snap, inp, fl, ev: p.ev || [], st, stEvery: p.stEvery || 12, level: p.level, elec0: p.elec0, weather: p.weather || 'dry' };
   };
 
   class Replayer {
@@ -65,6 +65,7 @@
       this.t = tape; this.b = bike; this.i = 0; this.e = 0; this.inp = {}; this.snaps = 0; this.maxDrift = 0; this.strict = !!(opts && opts.strict);
       this.evs = (tape.ev || []).filter((e) => e.n != null).sort((a, b) => a.n - b.n);
       AX.restoreBike(bike, tape.snap);
+      bike.setWeather(tape.weather || 'dry');      // after restoreBike: a snap from after the weather work carries its own, a tape's word wins
       if (tape.level) bike.assist = AX.makeAssist(tape.level, tape.elec0);
     }
     get done() { return this.i >= this.t.n; }
@@ -106,6 +107,8 @@
     let h1 = 0x811c9dc5, h2 = 0x9e3779b9;
     const mix = (v) => { const q = Math.round(v * 100) | 0; h1 = Math.imul(h1 ^ q, 0x01000193) >>> 0; h2 = Math.imul(h2 ^ (q + 0x7f4a7c15), 0x85ebca6b) >>> 0; };
     mix(t.n); for (let i = 0; i < t.n; i += 2) { mix(t.px[i]); mix(t.pz[i]); if (t.py) mix(t.py[i]); }
+    if (t.def && t.def.real) for (let i = 0; i < t.n; i += 2) { mix(t.bar[0][i]); mix(t.bar[1][i]); mix(t.barType[0][i]); mix(t.barType[1][i]); mix(t.vergeSurf[0][i]); mix(t.vergeSurf[1][i]); }   // a real road's barriers and the verge's grip are baked data, so they count
+    if (t.def && t.def.real && t.strip) for (let q = 0; q < t.strip.v.length; q++) mix(t.strip.v[q]);   // so does every ground height of the verge strip (a re-bake of only those must not share a board with the old times)
     mix(t.hw); if (t.finishS != null) mix(t.finishS);
     return ('00000000' + h1.toString(16)).slice(-8) + ('00000000' + h2.toString(16)).slice(-8);
   };

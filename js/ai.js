@@ -12,17 +12,17 @@
     constructor(bike, track, pace, seed, style) {
       this.bike = bike; this.track = track; this.pace = pace;
       this.rng = AX.RNG(seed || 7);
-      this.profile = track.speedProfile(bike.spec, pace);
+      this.profile = track.speedProfile(bike.spec, pace, null, bike.gripScale);
       this.ld = track.ld;
       if (style && style.d && style.v) {
         // laid onto the track's own points; the speeds scaled so that the hardest AI level rides them as you did
-        const N = track.n, DS = AX.PROFILES_DS || 2, nb = style.d.length, ld = new Float32Array(N), vs = new Float32Array(N), k = pace / AI_PACE_TOP;
-        for (let i = 0; i < N; i++) { const f = Math.min(nb - 1.001, i * track.ds / DS), a = Math.floor(f), w = f - a; ld[i] = style.d[a] + (style.d[a + 1] - style.d[a]) * w; vs[i] = (style.v[a] + (style.v[a + 1] - style.v[a]) * w) * k; }
+        const N = track.n, DS = AX.PROFILES_DS || 2, nb = style.d.length, ld = new Float32Array(N), vs = new Float32Array(N), k = pace / AI_PACE_TOP, kw = Math.sqrt(bike.gripScale);      // (a wet road: your speeds scaled down as the corner speeds are, with the square root of the grip)
+        for (let i = 0; i < N; i++) { const f = Math.min(nb - 1.001, i * track.ds / DS), a = Math.floor(f), w = f - a; ld[i] = style.d[a] + (style.d[a + 1] - style.d[a]) * w; vs[i] = (style.v[a] + (style.v[a + 1] - style.v[a]) * w) * k * kw; }
         // smoothed (a slide or a brush with the wall is not his line) and kept off the edges
         const lim = track.hw - AI_STYLE_EDGE; let a = ld, c = new Float32Array(N);
         for (let pass = 0; pass < 3; pass++) { for (let i = 0; i < N; i++) { let sm = 0, n = 0; for (let o = -6; o <= 6; o++) { const j = i + o; if (j >= 0 && j < N) { sm += a[j]; n++; } } c[i] = clamp(sm / n, -lim, lim); } const t2 = a; a = c; c = t2; }
         this.ld = a; this.vStyle = vs; this.style = style.run;
-        if (track.lineCurvature) this.profile = track.speedProfile(bike.spec, pace, track.lineCurvature(a));      // what it can ride itself, on this line
+        if (track.lineCurvature) this.profile = track.speedProfile(bike.spec, pace, track.lineCurvature(a), bike.gripScale);      // what it can ride itself, on this line
       }
       this.lane = 0; this.laneT = 0;
       this.react = 0.12 + this.rng() * 0.3;     // reaction to the start lights
@@ -70,7 +70,7 @@
       const dist2 = lf * lf + ll * ll;
       const kappa = dist2 > 1 ? 2 * ll / dist2 : 0;
       const sd = AX.SURF_DATA[b.surf];
-      const Gr = b.spec.mu * G * sd.grip;
+      const Gr = b.spec.mu * G * sd.grip * b.gripScale;
       let lm = b.spec.maxLean * Math.PI / 180 * smoothstep(0.8, 8.5, v);
       lm = Math.min(lm, Math.atan(0.985 * Gr / G));
       const leanDes = Math.atan(v * v * kappa / G);

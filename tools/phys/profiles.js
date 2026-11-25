@@ -15,6 +15,7 @@ const runs = {};
 for (const f of files) {
   const base = path.basename(f); if (seen.has(base)) continue; seen.add(base);
   const j = JSON.parse(fs.readFileSync(path.join(dir, f))); if (!j.done || !(+j.build >= 111) || !AX.BIKES[j.bike]) continue;
+  if (j.weather && j.weather !== 'dry') continue;      // a wet run is no dry style (the AI scales the dry speeds for the wet itself)
   const t = L.track(j.track), n = j.stFields.length, F = {}; j.stFields.forEach((k, i) => (F[k] = i)); const per = j.stEvery;
   const NB = Math.ceil(t.n * t.ds / DS), sd = new Float64Array(NB), sv = new Float64Array(NB), cnt = new Float64Array(NB);
   const bad = (j.events || []).filter((e) => e.type !== 'elec').map((e) => e.t);       // crashes and restarts: 2 s before and 3 s after each are not riding
