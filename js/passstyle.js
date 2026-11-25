@@ -162,6 +162,30 @@
      high grass stays out of it. real === 'ring': the 20 m ring beyond the corridor, whose forest is all canopy at any distance
      (its cheap far trees stand on it, and the gaps between them must read as more forest). The other tracks get the very
      shader they always had */
+  /* (Task 11g) real === true, the corridor's ground: the rock cuts (type-3 edges) where the hillside is too gentle for the rock
+     face to show (it shows only above about 40 degrees, realDressing) are rock in the ground itself - grey limestone and scree in
+     the rock palette, the face's own tone. aRock (0..1, realDressing writes it) marks the cut, from the barrier line to a metre
+     past its top; there the ground turns to rock where it is steeper than about 20-27 degrees (ROCK_BAND, on 1 - normal.y), its
+     edge into the grass soft and a little ragged */
+  const ROCK_BAND = { lo: 0.06, hi: 0.11 };
+  const CUT_ROCK = `{
+            float rb0 = vRock * smoothstep(${ROCK_BAND.lo.toFixed(3)}, ${ROCK_BAND.hi.toFixed(3)}, 1.0 - vWN.y);
+            // its edge breaks up into patches of scree and grass (the noise taken with the height too: on xz alone it would be
+            // drawn out into streaks down a steep slope), and round it the grass thins to bare earth
+            vec2 nq = vW.xz + vW.y * vec2(0.6, 0.8);
+            float rb = smoothstep(0.32, 0.68, rb0 + ((nA(nq * 0.37 + vec2(3.0, 11.0)) - 0.5) * 0.3 + (nA(nq * 1.1 + vec2(-7.0, 2.0)) - 0.5) * 0.25) * step(0.001, rb0));
+            g = mix(g, ${v3(P.earth)} * 0.95, smoothstep(0.0, 0.45, rb0) * 0.4);
+            if (rb > 0.0) {
+              float fine = 1.0 - smoothstep(0.1, 0.3, fw2);      // (the scree's grain fades out before it can shimmer)
+              vec3 rc = mix(${v3(P.rock)}, ${v3(P.rockLight)}, smoothstep(0.25, 0.8, nA(nq * 0.21)));
+              // the bedding: a faint darker seam every 1.3 m of height (the face's ledges), wavering a little
+              float bed = smoothstep(0.84, 0.97, fract((vW.y + (nA(nq * 0.12) - 0.5) * 0.7) / 1.3));
+              rc *= 1.0 - 0.16 * bed * (1.0 - smoothstep(0.15, 0.6, fw2));
+              // scree: loose stones lighter and darker, finer up close
+              rc *= 0.86 + 0.24 * mix(0.5, nA(nq * 2.3), fine) + 0.08 * (mix(0.5, nA(nq * 7.0), 1.0 - smoothstep(0.028, 0.07, fw2)) - 0.5);
+              g = mix(g, rc * 0.88, rb);
+            }
+          }`;
   const CANOPY = C('#2e4a39'), CANOPY_AUT = C('#9a6a30');
   const FOREST_NOISE = `g = mix(g, ${v3(P.forestFloor)}, smoothstep(0.22, 0.5, forestM(vW.xz)) * smoothstep(8.0, 16.0, vRoad) * 0.55);
           g = mix(g, ${v3(P.gDry)} * 0.95, smoothstep(230.0, 360.0, vW.y + vAltN) * 0.55);`;
@@ -187,8 +211,8 @@
             float cl = smoothstep(0.05, 0.6, nA(cw * 0.0034) * 0.65 + nA(cw * 0.0012 + vec2(7.0, 3.0)) * 0.35);
             vCld = 0.2 * cl * smoothstep(30.0, 240.0, length(cb));
             vAltN = nA(vW.xz * 0.01) * 40.0;
-          }` + (real ? '\n          vFor = aFor;' : ''));
-      if (real) sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFor; varying float vFor;');
+          }` + (real ? '\n          vFor = aFor;' : '') + (real === true ? '\n          vRock = aRock;' : ''));
+      if (real) sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFor; varying float vFor;' + (real === true ? ' attribute float aRock; varying float vRock;' : ''));
       sh.fragmentShader = MATTE(sh.fragmentShader).replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vWN; varying float vRoad; varying float vGrav; varying float vCld; varying float vAltN; uniform float uT; uniform vec4 uBox;\n' + GLSL_GROUND)
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec3 g = groundCol(vW.xz);
@@ -202,6 +226,7 @@
           // any: below vGrav -0.61 the edge noise cannot lift it above -0.35, so gm is exactly 0 there and the colour stays as it is
           // the fine stone grain fades out with distance before it can shimmer (taken outside the branch: derivatives need all pixels)
           float fw2 = max(length(dFdx(vW.xz)), length(dFdy(vW.xz)));      // how much ground one pixel covers, along its longer side [m]
+          ${real === true ? CUT_ROCK : ''}
           if (vGrav > -0.61) {
             float gm = smoothstep(-0.35, 0.35, vGrav + (nA(vW.xz * 0.45) - 0.5) * 0.5);
             float pb = mix(0.5, nA(vW.xz * 1.6), 1.0 - smoothstep(0.12, 0.31, fw2)) * 0.55 + mix(0.5, nA(vW.xz * 7.0), 1.0 - smoothstep(0.028, 0.07, fw2)) * 0.45;
@@ -210,9 +235,10 @@
           }
           g *= 1.0 - vCld;      // the cloud shadows (vertex shader)
           diffuseColor.rgb = g;`);
-      if (real) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFor;');
+      if (real) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFor;' + (real === true ? ' varying float vRock;' : ''));
     };
-    m.customProgramCacheKey = () => (real === 'ring' ? 'ps-terrain5f' : real ? 'ps-terrain5r' : 'ps-terrain5');
+    if (real === true) m.userData.rockBand = ROCK_BAND;      // (for the checks; clones keep it)
+    m.customProgramCacheKey = () => (real === 'ring' ? 'ps-terrain5f' : real ? 'ps-terrain5rk' : 'ps-terrain5');
     return m;
   }
   // dash: [line, period] in metres for the centre line (a real road: the German rural 6 m line, 12 m gap); default the pass's 9 m half and half
@@ -650,6 +676,9 @@ ${DIRT_COL}` : `
       const posts = [], falls = [], fallG = rockGeometry(dr), tcol = new THREE.Color();
       info.rock = 0; info.rockRows = 0; info.rockNets = 0; info.rockBuried = 0;
       const ground = RW.drawnAt ? (x, z, i) => RW.drawnAt(x, z, i) : (x, z) => surf(x, z).y;
+      // (Task 11g) per side and sample of a rock run: how far out its cut reaches (its top + CUT_PAST) and how much of it is rock
+      // along the road (easing in over the run's first and last metres); 0 off the runs. The ground there is rock (below)
+      const CUT_PAST = 1, cutOut = [new Float32Array(N), new Float32Array(N)], cutE = [new Float32Array(N), new Float32Array(N)];
       for (let s = 0; s < 2; s++) for (let i0 = 0; i0 < N; ) {
         if (t.barType[s][i0] !== 3) { i0++; continue; }
         let i1 = i0; while (i1 + 1 < N && t.barType[s][i1 + 1] === 3) i1++;
@@ -716,6 +745,7 @@ ${DIRT_COL}` : `
             const on = w >= 0.5; row.push(on ? Le : Lb, on ? ye : yb); sh.push(on ? 1 : 0);
           }
           verts.push(row); show.push(sh);
+          cutOut[s][R.i] = R.prof[R.top][0] + CUT_PAST; cutE[s][R.i] = smoothstep(-1, 3, Math.min(R.along, total - R.along));
           if (t.rockNet[s][R.i]) nets.push([r, R.along]);
           // a fallen stone now and then at the foot, behind the barrier line
           if (dr() < 0.1) { const k = 0.1 + dr() * 0.08, [x, z] = at(R.i, s, R.bar + 0.32); falls.push([x, gy(R.i, s, R.bar + 0.32) - 0.03, z, dr() * 6.28, k]); }
@@ -794,6 +824,33 @@ ${DIRT_COL}` : `
       inst(postG, new THREE.MeshStandardMaterial({ color: 0x3c3e41, roughness: 0.6, metalness: 0.4 }), posts, 'psRockNetPost');
       inst(fallG, new THREE.MeshStandardMaterial({ color: P.rock, roughness: 1 }), falls, 'psRockFall');
       info.rockFalls = falls.length;
+      /* (Task 11g) the cut's own ground as rock: where the hillside is too gentle for the face (a slope of 20-40 degrees) the
+         terrain shader shades it grey limestone and scree instead of grass (terrainMat, ROCK_BAND). aRock on the ground meshes
+         (the corridor grid and the drape) marks the cut: from the barrier line (soft over half a metre) to its top + CUT_PAST
+         (soft over the last two metres), between two rows as far as the nearer one's, eased in at a run's ends. No grass or
+         flower grows where the ground reads as rock (the slope ramp too, from each vertex's own normal: as the shader has it) */
+      const wRow = (s, k, a) => { const e = cutE[s][k]; if (!e) return 0; const b = t.bar[s][k]; return e * smoothstep(b - 0.15, b + 0.35, a) * (1 - smoothstep(cutOut[s][k] - 1.5, cutOut[s][k] + 0.5, a)); };
+      const cutW = (x, z, hint) => {
+        const i = t.nearest(x, z, hint), al = t.along(i, x, z); if ((i === 0 && al < 0) || (i === N - 1 && al > 0) || Math.abs(al) > 1.5 * ds) return 0;
+        const lat = t.lateral(i, x, z), s = lat >= 0 ? 1 : 0, a = Math.abs(lat), j = clamp(i + (al < 0 ? -1 : 1), 0, N - 1), f = Math.min(1, Math.abs(al) / ds);
+        return wRow(s, i, a) * (1 - f) + wRow(s, j, a) * f;
+      };
+      // the 2 m cells that can lie in a cut, with a sample near them (the hint for t.nearest); only their vertices are looked at
+      const reg = new Map(), rk = (x, z) => Math.floor(x / 2) + ',' + Math.floor(z / 2);
+      for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) if (cutE[s][i]) for (let L = t.bar[s][i] - 1; L <= cutOut[s][i] + 1; L += 1) { const [x, z] = at(i, s, L); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) reg.set(rk(x + 2 * a, z + 2 * b), i); }
+      info.cutRock = 0;
+      for (const m of sc.children) {
+        if (m.name !== 'rwTile' && m.name !== 'rwVerge') continue;
+        const g = m.geometry, p = g.attributes.position, nr = g.attributes.normal, A = g.attributes.aRock; if (!A) continue;
+        let any = false;
+        for (let v = 0; v < p.count; v++) {
+          const x = p.getX(v), z = p.getZ(v), h = reg.get(rk(x, z)); if (h === undefined) continue;
+          const w = cutW(x, z, h); if (w < 0.003) continue;
+          A.array[v] = w; any = true; info.cutRock++;
+          if (w * smoothstep(ROCK_BAND.lo, ROCK_BAND.hi, 1 - nr.getY(v)) >= 0.5) coverDisc(x, z, 1.5);
+        }
+        if (any) A.needsUpdate = true;
+      }
     }
     // ---- delineators (the German post: white, a black band with its reflector) every 50 m on the open verge
     {
@@ -1396,7 +1453,7 @@ ${DIRT_COL}` : `
         }
       }
       const sg2 = new THREE.BufferGeometry(); sg2.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg2.setAttribute('aRoad', new THREE.Float32BufferAttribute(sr, 1)); sg2.setIndex(si); sg2.computeVertexNormals();
-      if (REAL) sg2.setAttribute('aFor', new THREE.Float32BufferAttribute(new Float32Array(sr.length), 1));
+      if (REAL) { sg2.setAttribute('aFor', new THREE.Float32BufferAttribute(new Float32Array(sr.length), 1)); sg2.setAttribute('aRock', new THREE.Float32BufferAttribute(new Float32Array(sr.length), 1)); }
       const sm = new THREE.Mesh(sg2, tm); sm.receiveShadow = true; sc.add(sm);
     }
 
@@ -1587,7 +1644,7 @@ ${DIRT_COL}` : `
         sc.add(Object.assign(new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide })), { castShadow: true, receiveShadow: false, name: 'psWallBody' }));
       }
       const sgm = new THREE.BufferGeometry(); sgm.setAttribute('position', new THREE.Float32BufferAttribute(strip.p, 3)); sgm.setAttribute('aRoad', new THREE.Float32BufferAttribute(strip.r, 1)); sgm.setIndex(strip.i); sgm.computeVertexNormals();
-      if (REAL) sgm.setAttribute('aFor', new THREE.Float32BufferAttribute(new Float32Array(strip.r.length), 1));      // (the real terrain shader reads it: no forest on a wall top)
+      if (REAL) { sgm.setAttribute('aFor', new THREE.Float32BufferAttribute(new Float32Array(strip.r.length), 1)); sgm.setAttribute('aRock', new THREE.Float32BufferAttribute(new Float32Array(strip.r.length), 1)); }      // (the real terrain shader reads them: no forest, no cut rock on a wall top)
       const stm = tm.clone(); stm.onBeforeCompile = tm.onBeforeCompile; stm.customProgramCacheKey = tm.customProgramCacheKey; stm.polygonOffset = true; stm.polygonOffsetFactor = -1; stm.polygonOffsetUnits = -2; stm.side = THREE.DoubleSide;
       sc.add(Object.assign(new THREE.Mesh(sgm, stm), { receiveShadow: true, castShadow: true, name: 'psWallTop' }));
     }

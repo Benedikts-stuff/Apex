@@ -14,6 +14,8 @@
      rockFace  (Task 11e Part E) the rock face on type-3 runs: its foot on the drawn ground within 5 cm, nothing of it in front
                of the barrier line, the hillside not poking through it where it shows (its lowest 30 cm left out); fallen stones behind the barrier line;
                (Task 11f) the netting on the face where it shows (every net vertex within 5 cm of a shown face vertex)
+     rockCover (Task 11g) the type-3 rows that read as rock from the road (the face where it shows, or the cut's ground shaded as
+               rock by the terrain shader's band), at least 85 % of them; no grass tuft or flower on that rock
      lots      (Task 11e) the lots' asphalt a worn tone 1.25-1.5 x the road's luminance (the road material's own colour), the
                stall lines of RW.lotMarks (rwLotLines) on the bays, and no parked cars (rwCars) anywhere
      parkFree  no chevron, curve sign, kilometre stone, delineator or marshal post stands on a bay or its apron
@@ -101,6 +103,71 @@
       let rockRows = 0; for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) if (t.barType[s][i] === 3) rockRows++;
       const nBad = bad.foot.length + bad.front.length + bad.poke.length + bad.fall.length + bad.net.length;
       out.rockFace = { pass: (rockRows === 0 || feet >= 0.95 * rockRows) && !nBad && (!rockRows || (named.psRockNet || []).length > 0), rows: rockRows, feet, verts, shown, nets: (named.psRockNet || []).length, netV, foot: bad.foot.length, front: bad.front.length, poke: bad.poke.length, fall: bad.fall.length, net: bad.net.length, first: [...bad.foot, ...bad.front, ...bad.poke, ...bad.fall, ...bad.net].slice(0, 6) };
+    }
+    // (rockCover, Task 11g) how much of each rock row reads as rock from the road: the face where it shows, or the ground of the
+    // cut shaded as rock (the terrain shader's band: the ground meshes' aRock times its slope ramp, userData.rockBand of their
+    // material, read off the meshes' own vertices and normals). Per type-3 row the drawn ground's profile from the barrier line
+    // to the top of the cut (where, having risen 0.8 m, it flattens to a slope of 0.55, as the face finds it; at most 14.5 m
+    // out), every 25 cm: a step reads as rock where the face shows at its height or the ground there is rock (weight >= 0.5). The
+    // row reads as rock where that is at least min(1 m, half the cut's rise) of its rise; a row with less than 0.3 m of cut
+    // has no cut to show and counts as rock. Floor: 85 % of the type-3 rows. And no grass tuft or flower stands on the rock
+    {
+      const RW = AX.RealWorld.of(t), drawn = (x, z, i) => RW.drawnAt(x, z, i), sgn = (s) => (s ? 1 : -1);
+      const at = (i, s, d) => [t.px[i] + t.nx[i] * sgn(s) * d, t.pz[i] + t.nz[i] * sgn(s) * d];
+      // the face's shown height per row: [lowest, highest] shown vertex (and the foot) by (s, i)
+      const face = new Map();
+      for (const m of named.psRockFace || []) {
+        const p = m.geometry.attributes.position, F = m.userData.feet || [], M = F.length ? p.count / F.length : 0, SH = m.userData.show;
+        F.forEach(([i, s], r) => { let hi = -1e9; for (let k = 1; k < M - 1; k++) if (SH[r * M + k]) hi = Math.max(hi, p.getY(r * M + k)); if (hi > -1e9) face.set(s * N + i, [p.getY(r * M), hi]); });
+      }
+      // the ground meshes' rock weight near the rock rows, per 1 m cell: [x, z, weight] of every vertex
+      const near = new Set(), ck = (x, z) => Math.floor(x) + ',' + Math.floor(z);
+      for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) if (t.barType[s][i] === 3) for (let L = t.bar[s][i] - 2; L <= t.bar[s][i] + 20; L += 0.5) { const [x, z] = at(i, s, L); for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) near.add(ck(x + a, z + b)); }
+      const V = new Map(); let band = null;
+      for (const nm of ['rwTile', 'rwVerge']) for (const m of named[nm] || []) {
+        const g = m.geometry, p = g.attributes.position, nr = g.attributes.normal, ar = g.attributes.aRock, rb = m.material.userData && m.material.userData.rockBand; if (rb) band = rb;
+        for (let v = 0; v < p.count; v++) {
+          const x = p.getX(v), z = p.getZ(v), key = ck(x, z); if (!near.has(key)) continue;
+          const u = rb ? Math.min(1, Math.max(0, ((1 - nr.getY(v)) - rb.lo) / (rb.hi - rb.lo))) : 0;      // (the shader's smoothstep)
+          (V.get(key) || V.set(key, []).get(key)).push([x, z, ar && rb ? ar.getX(v) * u * u * (3 - 2 * u) : 0]);
+        }
+      }
+      const rockW = (x, z) => {
+        let sw = 0, sv = 0;
+        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [vx, vz, w] of V.get(ck(x + a, z + b)) || []) { const d = Math.hypot(vx - x, vz - z); if (d > 1.5) continue; const q = 1 / (d * d + 0.01); sw += q; sv += q * w; }
+        return sw ? sv / sw : 0;
+      };
+      const runs = [], bad = []; let rows = 0, rock = 0, byFace = 0, noCut = 0;
+      for (let s = 0; s < 2; s++) for (let i = 0; i < N; ) {
+        if (t.barType[s][i] !== 3) { i++; continue; }
+        let j = i; while (j + 1 < N && t.barType[s][j + 1] === 3) j++;
+        const run = { s, i0: i, i1: j, rows: j - i + 1, rock: 0, face: 0 };
+        for (let k = i; k <= j; k++) {
+          const bar = t.bar[s][k], prof = []; let m = -1e9;
+          for (let L = bar + 0.05; L <= bar + 14.6; L += 0.25) { const [x, z] = at(k, s, L), y = drawn(x, z, k); m = Math.max(m, y); prof.push([x, y, z, m]); }
+          const y0 = prof[2][1]; let top = prof.length - 1;
+          for (let q = 6; q < prof.length; q++) if (prof[q][3] - y0 > 0.8 && (prof[q][1] - prof[q - 4][1]) < 0.55) { top = q; break; }
+          const rise = prof[top][3] - prof[0][1], F = face.get(s * N + k); let rr = 0, fr = 0;
+          if (F && F[1] - F[0] >= 1) fr = 1;
+          for (let q = 1; q <= top; q++) {
+            const dy = prof[q][1] - prof[q - 1][1]; if (dy <= 0) continue;
+            const y = (prof[q][1] + prof[q - 1][1]) / 2, onFace = F && y >= F[0] - 0.05 && y <= F[1];
+            if (onFace || rockW((prof[q][0] + prof[q - 1][0]) / 2, (prof[q][2] + prof[q - 1][2]) / 2) >= 0.5) rr += dy;
+          }
+          rows++; if (fr) { run.face++; byFace++; }
+          const ok = rise < 0.3 || rr >= Math.min(1, 0.5 * rise); if (rise < 0.3) noCut++;
+          if (ok) { rock++; run.rock++; } else if (bad.length < 12) bad.push([k, s, +rise.toFixed(2), +rr.toFixed(2)]);
+        }
+        runs.push(run); i = j + 1;
+      }
+      // grass and flowers off the rock: every tuft (instanced meshes with aRk) and flower (ps-flower) on ground of weight < 0.5
+      const onRock = []; let tufts = 0; const m4b = new THREE.Matrix4(), pb = new THREE.Vector3();
+      sc.traverse((o) => {
+        if (!o.isInstancedMesh || !(o.geometry.attributes.aRk || (o.material.customProgramCacheKey && o.material.customProgramCacheKey() === 'ps-flower'))) return;
+        for (let k = 0; k < o.count; k++) { o.getMatrixAt(k, m4b); pb.setFromMatrixPosition(m4b); if (!near.has(ck(pb.x, pb.z))) continue; tufts++; if (rockW(pb.x, pb.z) >= 0.5) onRock.push([t.nearest(pb.x, pb.z, -1), +pb.x.toFixed(1), +pb.z.toFixed(1)]); }
+      });
+      out.rockCover = { pass: (!rows || rock >= 0.85 * rows) && !onRock.length, rows, rock, share: rows ? +(rock / rows).toFixed(3) : 1, face1m: byFace, noCut, band, tufts, onRock: onRock.length, firstOnRock: onRock.slice(0, 5), bad,
+        runs: runs.map((r) => [r.s, r.i0, r.i1, r.rows, r.face, r.rock, +(r.rock / r.rows).toFixed(2)]) };
     }
     // (delineators) on the open verge only, and about one per 50 m of it
     {

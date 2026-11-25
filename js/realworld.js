@@ -14,7 +14,8 @@
      RW.fineGround(t, scene, mat)  the fine ground on the corridor tiles with the road bed on top, and the verge drape: meshes
                              into the scene, surf(x, z) -> {y, e, w, v} as passstyle.js uses it (v: room for grass on the
                              verge). Every ground mesh of a real road carries aFor
-                             (0..1, forest by the land cover) for the terrain shader's forest tint. After it: RW.E (the drape's
+                             (0..1, forest by the land cover) for the terrain shader's forest tint, and aRock (0 here;
+                             js/passstyle.js marks the ground of the rock cuts in it, Task 11g). After it: RW.E (the drape's
                              reach per side and sample), RW.drapeAt(x, z, hint) and RW.drawnAt(x, z, hint) (the drape / the
                              topmost ground exactly as drawn)
      RW.farMesh(mat, coarse) the far terrain (a group of culled chunks, named rwFar): the 20 m ring in the terrain material, the
@@ -288,7 +289,7 @@
           }
         }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-        g.setAttribute('aRoad', new THREE.Float32BufferAttribute(rd, 1)); g.setAttribute('aGrav', new THREE.Float32BufferAttribute(new Float32Array(rd.length).fill(-9), 1)); g.setAttribute('aFor', new THREE.Float32BufferAttribute(fo, 1)); g.setIndex(idx); g.computeBoundingSphere();
+        g.setAttribute('aRoad', new THREE.Float32BufferAttribute(rd, 1)); g.setAttribute('aGrav', new THREE.Float32BufferAttribute(new Float32Array(rd.length).fill(-9), 1)); g.setAttribute('aFor', new THREE.Float32BufferAttribute(fo, 1)); g.setAttribute('aRock', new THREE.Float32BufferAttribute(new Float32Array(rd.length), 1)); g.setIndex(idx); g.computeBoundingSphere();
         const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.name = 'rwTile'; sc.add(m);
       }
       drape(RW, t, XR, COLS, CM, ringOf, sc, mat, gridY, gridFo);
@@ -467,7 +468,7 @@
         }
         const nv = P.length / 3, gg = new THREE.BufferGeometry();
         gg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); gg.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3));
-        gg.setAttribute('aRoad', new THREE.Float32BufferAttribute(Rd, 1)); gg.setAttribute('aGrav', new THREE.BufferAttribute(new Float32Array(nv).fill(-9), 1)); gg.setAttribute('aFor', new THREE.Float32BufferAttribute(Fo, 1));
+        gg.setAttribute('aRoad', new THREE.Float32BufferAttribute(Rd, 1)); gg.setAttribute('aGrav', new THREE.BufferAttribute(new Float32Array(nv).fill(-9), 1)); gg.setAttribute('aFor', new THREE.Float32BufferAttribute(Fo, 1)); gg.setAttribute('aRock', new THREE.BufferAttribute(new Float32Array(nv), 1));
         gg.setIndex(idx.splice(0, idx.length)); gg.computeBoundingSphere();
         const m = new THREE.Mesh(gg, mat); m.receiveShadow = true; m.name = 'rwVerge'; sc.add(m);
       }
@@ -736,7 +737,7 @@
         }
         g.setAttribute('color', new THREE.BufferAttribute(col, 3));
       } else {      // the terrain shader: gravel all over, no forest tint, no road earth
-        g.setAttribute('aRoad', new THREE.BufferAttribute(new Float32Array(nv).fill(99), 1)); g.setAttribute('aGrav', new THREE.BufferAttribute(new Float32Array(nv).fill(1), 1)); g.setAttribute('aFor', new THREE.BufferAttribute(new Float32Array(nv), 1));
+        g.setAttribute('aRoad', new THREE.BufferAttribute(new Float32Array(nv).fill(99), 1)); g.setAttribute('aGrav', new THREE.BufferAttribute(new Float32Array(nv).fill(1), 1)); g.setAttribute('aFor', new THREE.BufferAttribute(new Float32Array(nv), 1)); g.setAttribute('aRock', new THREE.BufferAttribute(new Float32Array(nv), 1));
       }
       g.computeBoundingSphere();
       const m = new THREE.Mesh(g, mats[kind]); m.receiveShadow = true; m.name = 'rwParking'; m.userData.polys = by[kind].length; meshes.push(m);
