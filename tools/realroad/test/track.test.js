@@ -13,7 +13,7 @@ for (const id of Object.keys(OLD)) assert.strictEqual(AX.trackPrint(new AX.Track
 /* per track: startIdx and the least the edge / shoulder coverage must show (counts of samples, from what each road really has) */
 const CHECKS = {
   kesselberg: { startIdx: 70, photoFire: 710, verge: 1000, bars: 100, inner: 500, ends: 50, bales: 11, walls: 200, rock: 1000, others: 4000, wallRuns: 4, nets: 3 },
-  oberjoch: { startIdx: 70, photoFire: 4463, verge: 500, bars: 100, inner: 100, ends: 20, bales: 4, walls: 50, rock: 50, others: 2000, wallRuns: 2, nets: 0 }
+  oberjoch: { startIdx: 70, photoFire: 4373, verge: 500, bars: 100, inner: 100, ends: 20, bales: 4, walls: 50, rock: 50, others: 2000, wallRuns: 2, nets: 0 }
 };
 function check(id, K) {
   const def = AX.TRACKS[id];

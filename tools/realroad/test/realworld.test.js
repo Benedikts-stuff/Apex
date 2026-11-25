@@ -11,7 +11,7 @@ require(path.join(R, 'js/realworld.js'));
    spacing of the stall lines' starts along a far outline that runs oblique to them) */
 const K = {
   kesselberg: { lakes: true, PARKS: [0, 2, 3, 10], PLAIN: [1, 4, 5, 6, 9], minLines: 8, gap: 4, big: [[0, 20], [10, 15]], wet: 1000 },
-  oberjoch: { lakes: false, PARKS: [0, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17], PLAIN: [1, 6, 15, 18], minLines: 4, gap: 5, big: [[0, 50], [11, 25]], wet: 300 }
+  oberjoch: { lakes: false, PARKS: [0, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17], PLAIN: [1, 6, 15, 18], minLines: 4, gap: 6, big: [[0, 50], [11, 25]], wet: 300 }
 };
 function check(id, K) {
   const t = new AX.Track(id), RW = AX.RealWorld.of(t), I2 = 2000;      // (a sample up the road)

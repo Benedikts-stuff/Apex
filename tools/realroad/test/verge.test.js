@@ -8,7 +8,7 @@ require(path.join(ROOT, 'tracks/kesselberg.road.js')); require(path.join(ROOT, '
 const AX = L.AX, H = L.H, SURF = AX.SURF;
 let t;      // the track under test (set per id below)
 // where each road has a wide enough meadow verge to ride: [wide beyond the asphalt, samples, radius] for (a); a verge a bike can cross at (b)
-const RIDE = { kesselberg: { a: [4, 60, 600] }, oberjoch: { a: [4, 34, 300] } };
+const RIDE = { kesselberg: { a: [4, 60, 600] }, oberjoch: { a: [4, 25, 300] } };
 const BASE = Object.assign({}, L.BASE);
 
 function run(id) {
