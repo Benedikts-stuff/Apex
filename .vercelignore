@@ -18,3 +18,5 @@ assets/*
 *.py
 *.command
 supabase/
+!tracks/LICENSE-DATA.md
+!CREDITS.md

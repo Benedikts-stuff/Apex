@@ -1,0 +1,111 @@
+{
+ "elements": [
+  {
+   "type": "node",
+   "id": 1,
+   "lat": 47.64,
+   "lon": 11.3
+  },
+  {
+   "type": "node",
+   "id": 2,
+   "lat": 47.64,
+   "lon": 11.301
+  },
+  {
+   "type": "node",
+   "id": 3,
+   "lat": 47.64,
+   "lon": 11.302000000000001
+  },
+  {
+   "type": "node",
+   "id": 4,
+   "lat": 47.64,
+   "lon": 11.303
+  },
+  {
+   "type": "node",
+   "id": 5,
+   "lat": 47.64,
+   "lon": 11.304
+  },
+  {
+   "type": "node",
+   "id": 6,
+   "lat": 47.64,
+   "lon": 11.305000000000001
+  },
+  {
+   "type": "node",
+   "id": 7,
+   "lat": 47.64,
+   "lon": 11.306000000000001
+  },
+  {
+   "type": "node",
+   "id": 8,
+   "lat": 47.641,
+   "lon": 11.303
+  },
+  {
+   "type": "node",
+   "id": 9,
+   "lat": 47.642,
+   "lon": 11.303
+  },
+  {
+   "type": "way",
+   "id": 101,
+   "nodes": [
+    1,
+    2,
+    3
+   ],
+   "tags": {
+    "highway": "primary",
+    "ref": "B 11"
+   }
+  },
+  {
+   "type": "way",
+   "id": 102,
+   "nodes": [
+    5,
+    4,
+    3
+   ],
+   "tags": {
+    "highway": "primary",
+    "ref": "B 11",
+    "bridge": "yes"
+   }
+  },
+  {
+   "type": "way",
+   "id": 103,
+   "nodes": [
+    5,
+    6,
+    7
+   ],
+   "tags": {
+    "highway": "primary",
+    "ref": "B 11"
+   }
+  },
+  {
+   "type": "way",
+   "id": 104,
+   "nodes": [
+    4,
+    8,
+    9
+   ],
+   "tags": {
+    "highway": "residential",
+    "name": "Seeweg"
+   }
+  }
+ ]
+}

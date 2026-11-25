@@ -1,0 +1,44 @@
+{
+  "id": "kesselberg",
+  "name": "Kesselberg",
+  "ref": "B 11",
+  "start": [
+    11.35166,
+    47.63749
+  ],
+  "end": [
+    11.3492,
+    47.62157
+  ],
+  "width": 8.25,
+  "region": "voralpen",
+  "corridor_m": 300,
+  "far_km": 40,
+  "seed": 71,
+  "dgm": "bayern",
+  "photo": {
+    "s": 720,
+    "side": 1,
+    "name": {
+      "de": "KEHRE 4",
+      "en": "HAIRPIN 4"
+    }
+  },
+  "photo_candidates": [
+    {
+      "id": "A",
+      "s": 720,
+      "side": -1
+    },
+    {
+      "id": "B",
+      "s": 1665,
+      "side": -1
+    },
+    {
+      "id": "C",
+      "s": 550,
+      "side": 1
+    }
+  ]
+}

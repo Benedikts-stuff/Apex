@@ -37,16 +37,20 @@
 
   /* ---------------------------------------------------------------- particles */
   class Particles {
-    constructor(scene, max, additive) {
-      const N = this.N = max || 1400; this.cur = 0;
+    /* opts.crisp: hard-edged droplets (the spray off a wet road) instead of soft puffs. Below two pixels a droplet is drawn at two and
+       fainter by as much (a one-pixel dot would twinkle as it crosses pixels), and close to the lens it fades out */
+    constructor(scene, max, additive, opts) {
+      const N = this.N = max || 1400; this.cur = 0; const crisp = !!(opts && opts.crisp);
       this.p = new Float32Array(N * 3); this.c = new Float32Array(N * 4); this.s = new Float32Array(N);
       this.v = new Float32Array(N * 3); this.life = new Float32Array(N); this.max = new Float32Array(N); this.grow = new Float32Array(N); this.drag = new Float32Array(N); this.grav = new Float32Array(N); this.a0 = new Float32Array(N); this.fl = new Float32Array(N); this.floor = null;
       const g = this.geo = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); g.setAttribute('aColor', new THREE.BufferAttribute(this.c, 4)); g.setAttribute('aSize', new THREE.BufferAttribute(this.s, 1));
       this.mat = new THREE.ShaderMaterial({
         uniforms: { uScale: { value: 600 } }, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-        vertexShader: 'attribute vec4 aColor; attribute float aSize; uniform float uScale; varying vec4 vC; void main(){ vC=aColor; vec4 mv=modelViewMatrix*vec4(position,1.0); gl_PointSize=aSize*uScale/max(0.1,-mv.z); gl_Position=projectionMatrix*mv; }',
-        fragmentShader: 'varying vec4 vC; void main(){ vec2 d=gl_PointCoord-0.5; float r=dot(d,d)*4.0; if(r>1.0) discard; float a=' + (additive ? '(1.0-r)' : 'smoothstep(1.0,0.25,r)') + '; gl_FragColor=vec4(vC.rgb, vC.a*a); }'
+        vertexShader: crisp ? 'attribute vec4 aColor; attribute float aSize; uniform float uScale; varying vec4 vC; void main(){ vC=aColor; vec4 mv=modelViewMatrix*vec4(position,1.0); float s=aSize*uScale/max(0.1,-mv.z); vC.a*=clamp(s*0.5,0.0,1.0)*smoothstep(0.6,2.0,-mv.z); gl_PointSize=max(s,2.0); gl_Position=projectionMatrix*mv; }'
+          : 'attribute vec4 aColor; attribute float aSize; uniform float uScale; varying vec4 vC; void main(){ vC=aColor; vec4 mv=modelViewMatrix*vec4(position,1.0); gl_PointSize=aSize*uScale/max(0.1,-mv.z); gl_Position=projectionMatrix*mv; }',
+        fragmentShader: crisp ? 'varying vec4 vC; void main(){ float r=length(gl_PointCoord-0.5)*2.0; float a=1.0-smoothstep(0.62,1.0,r); if(a<=0.0) discard; gl_FragColor=vec4(vC.rgb*(1.1-0.2*r), vC.a*a); }'
+          : 'varying vec4 vC; void main(){ vec2 d=gl_PointCoord-0.5; float r=dot(d,d)*4.0; if(r>1.0) discard; float a=' + (additive ? '(1.0-r)' : 'smoothstep(1.0,0.25,r)') + '; gl_FragColor=vec4(vC.rgb, vC.a*a); }'
       });
       this.mesh = new THREE.Points(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; scene.add(this.mesh); this.live = 0;
     }

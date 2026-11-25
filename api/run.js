@@ -3,7 +3,7 @@
    A circuit: { player, track, bike, time, lap, chain, tape, best } - one lap of a session of free laps, each lap in turn (the chain:
    api/_chain.js). Every lap is checked, so the next can start where the server's bike was; only the ones the browser marks as its best
    are written down. The answer carries the chain's next link.
-   The tape may come compressed (tz: gzip, base64). Only a player's best per track and bike is kept, with its tape (the ghost). */
+   The tape may come compressed (tz: gzip, base64). Only a player's best per track, bike and weather (a tape's own: dry unless it says wet) is kept, with its tape (the ghost). */
 'use strict';
 const zlib = require('zlib');
 const { route, send, db, player, track, httpErr, limit, ipKey, PHYSICS } = require('./_lib.js');
@@ -44,11 +44,12 @@ module.exports = route(['POST'], async (req, res, body) => {
 
   // kept only if it beats this player's best here (supabase/schema.sql apex_submit: run, tape and the old one in one go)
   const [k] = await db('rpc/apex_submit', { method: 'POST', body: { p_player: p.id, p_track: tr.t.id, p_hash: tr.hash, p_bike: bike, p_level: String(keep.level || 'pro'),
-    p_elec: keep.elec0 || null, p_time_ms: timeMs, p_physics: PHYSICS, p_snaps: v.snaps, p_tape: zip(keep) } }) || [];
+    p_elec: keep.elec0 || null, p_time_ms: timeMs, p_physics: PHYSICS, p_snaps: v.snaps, p_tape: zip(keep), p_weather: keep.weather || 'dry' } }) || [];
   if (!k) throw httpErr(502, 'database');
   const improved = k.o_improved, best = k.o_best_ms, runId = k.o_run_id;
-  const [rb] = await db('rpc/apex_rank', { method: 'POST', body: { p_track: tr.t.id, p_hash: tr.hash, p_bike: bike, p_player: p.id } }) || [];
-  const [ra] = await db('rpc/apex_rank', { method: 'POST', body: { p_track: tr.t.id, p_hash: tr.hash, p_bike: null, p_player: p.id } }) || [];
+  const weather = keep.weather || 'dry';      // a dry and a wet best of one bike are two entries on the board: the place is that of the run just ridden
+  const [rb] = await db('rpc/apex_rank', { method: 'POST', body: { p_track: tr.t.id, p_hash: tr.hash, p_bike: bike, p_player: p.id, p_weather: weather } }) || [];
+  const [ra] = await db('rpc/apex_rank', { method: 'POST', body: { p_track: tr.t.id, p_hash: tr.hash, p_bike: null, p_player: p.id, p_weather: weather } }) || [];
   send(res, 200, Object.assign({ ok: true, time: v.time, kept: true, improved, best, runId, snaps: v.snaps,
     rank: rb ? { place: rb.rank, of: rb.total } : null, rankAll: ra ? { place: ra.rank, of: ra.total } : null }, out));
 });

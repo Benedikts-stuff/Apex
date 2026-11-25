@@ -13,13 +13,19 @@
 const { AX } = require('./_lib.js');
 
 const H = 1 / 120;
-const MAX_STEPS = 120 * 600;          // ten minutes (the pass from bottom to top; one lap of a circuit)
+/* Most a tape may hold: ten minutes (the pass from bottom to top; one lap of a circuit). Worked out for the Kesselberg, today's longest
+   road: the slowest AI bike there needs 158.10 s (duetto, pace 0.97); a slow rider takes twice that, 316 s = 37900 steps, and 1.5 times
+   that is 474 s = 56900 steps - under 72000, so the limit stays. TODO: the B500 stages are longer; re-check this number (and
+   maxDuration in vercel.json: the Kesselberg's re-ride takes well under a second) when they come. */
+const MAX_STEPS = 120 * 600;
 const MAX_SNAPS = 6, MAX_DRIFT = 1.0;  // corrections back onto the recorded line: at most this many, each at most this far [m]
 const TIME_TOL = 0.05;                // [s] the claimed time may be this far off the one ridden again
 const CHECK = 12;                     // a circuit's checkpoints: every 12th step (where the tape holds the bike's position)
 
 const LEVELS = { easy: 1, sport: 1, pro: 1 };
 const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+// the weather a tape was ridden in: absent = dry; anything that is not one of AX.WEATHER's own keys is refused (before unpacking: that does not check it)
+const weatherOf = (packed) => (packed.weather === undefined ? 'dry' : typeof packed.weather === 'string' && Object.prototype.hasOwnProperty.call(AX.WEATHER, packed.weather) ? packed.weather : null);
 const elecOk = (e) => !!e && int(e.tc, 0, 3) && int(e.abs, 0, 2) && int(e.wc, 0, 3) && int(e.eb, 1, 3);
 
 /* the tape itself: sizes, numbers, events; then unpacked, inputs clamped to what keys and pads can give. null if it will not do */
@@ -43,8 +49,8 @@ function readTape(packed, maxSteps) {
 }
 
 /* a fresh bike on the start line - the server's, with only the countdown's throttle and revs from the tape */
-function gridBike(t, spec, level, e0, packed, circuitStart) {
-  const b = new AX.Bike(spec, t, { assist: AX.makeAssist(level, e0), isPlayer: true }); b.placeOnGrid(0);
+function gridBike(t, spec, level, e0, packed, circuitStart, weather) {
+  const b = new AX.Bike(spec, t, { assist: AX.makeAssist(level, e0), isPlayer: true, weather }); b.placeOnGrid(0);
   // a time trial on a circuit starts flying (the lap counts from the first crossing) with a little roll
   if (circuitStart) { b.flying = !!packed.flying; if (packed.push) { b.vx = Math.cos(b.yaw) * 8; b.vz = Math.sin(b.yaw) * 8; } }
   const snap = AX.snapBike(b), S = packed.snap || {};
@@ -61,8 +67,9 @@ function verify(trackObj, bikeId, packed, claimed) {
   const tape = readTape(packed, MAX_STEPS); if (!tape || tape.n < 120) return fail('tape');
   if (!LEVELS[packed.level]) return fail('level');
   const e0 = packed.elec0 || {}; if (!elecOk(e0)) return fail('elec');
+  const weather = weatherOf(packed); if (!weather) return fail('weather');
 
-  const { b, snap } = gridBike(t, spec, packed.level, e0, packed, false);
+  const { b, snap } = gridBike(t, spec, packed.level, e0, packed, false, weather);
   tape.snap = snap; tape.level = packed.level; tape.elec0 = e0;
   const R = new AX.Replayer(tape, b, { strict: true });
   let time = null;
@@ -76,7 +83,8 @@ function verify(trackObj, bikeId, packed, claimed) {
 }
 
 /* a circuit: one lap of a session. from: null for the session's first piece (the grid), else the chain's state
-   { at, lap, snap, elec, level } - the server's own bike at the checkpoint the piece starts from (global step 'at').
+   { at, lap, snap, elec, level, weather } - the server's own bike at the checkpoint the piece starts from (global step 'at'); the weather is
+   the session's: a piece in another one is refused.
    returns { ok, time, lap, next: the state for the next piece, ghost: { snap, elec0, lead } to keep with the tape, reason } */
 function verifyLap(trackObj, bikeId, packed, claimed, lapNo, from) {
   const t = trackObj.t, spec = AX.BIKES[bikeId];
@@ -88,10 +96,11 @@ function verifyLap(trackObj, bikeId, packed, claimed, lapNo, from) {
   const tape = readTape(packed, MAX_STEPS); if (!tape) return fail('tape');
   const level = from ? from.level : packed.level; if (!LEVELS[level] || packed.level !== level) return fail('level');
   const e0 = from ? from.elec : packed.elec0 || {}; if (!elecOk(e0)) return fail('elec');
+  const weather = weatherOf(packed); if (!weather || (from && weather !== (from.weather || 'dry'))) return fail('weather');      // (a chain link from before the weather has none: dry)
 
   let b, snap;
-  if (from) { b = new AX.Bike(spec, t, { assist: AX.makeAssist(level, e0), isPlayer: true }); snap = from.snap; }
-  else ({ b, snap } = gridBike(t, spec, level, e0, packed, true));
+  if (from) { b = new AX.Bike(spec, t, { assist: AX.makeAssist(level, e0), isPlayer: true, weather }); snap = from.snap; }
+  else ({ b, snap } = gridBike(t, spec, level, e0, packed, true, weather));
   const at0 = from ? from.at : 0;
   tape.snap = snap; tape.level = level; tape.elec0 = e0;
   const R = new AX.Replayer(tape, b, { strict: true });
@@ -108,8 +117,8 @@ function verifyLap(trackObj, bikeId, packed, claimed, lapNo, from) {
   if (R.snaps > MAX_SNAPS || R.maxDrift > MAX_DRIFT) return Object.assign(fail('drift'), { snaps: R.snaps, drift: R.maxDrift });
   if (claimed != null && Math.abs(claimed - time) > TIME_TOL) return Object.assign(fail('time'), { time });
   return { ok: true, time, lap: lapNo, snaps: R.snaps, drift: R.maxDrift, hash: trackObj.hash,
-    next: { at: ck.at, lap: lapNo, snap: ck.snap, elec: ck.elec, level },
+    next: { at: ck.at, lap: lapNo, snap: ck.snap, elec: ck.elec, level, weather },
     ghost: { snap, elec0: e0, lead: lead == null ? 0 : lead } };
 }
 
-module.exports = { verify, verifyLap, H, CHECK };
+module.exports = { verify, verifyLap, readTape, gridBike, H, CHECK, MAX_STEPS };

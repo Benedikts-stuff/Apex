@@ -223,6 +223,7 @@ td.fl { color: var(--purple); }
 .info table.board td { padding: 4px 6px 4px 0; color: var(--paper-dim); white-space: nowrap; }
 .info table.board td:first-child { width: 22px; color: var(--paper-faint, var(--paper-dim)); }
 .info table.board td:nth-child(2) { color: var(--paper); overflow: hidden; text-overflow: ellipsis; max-width: 130px; }
+.wet { margin-left: 0.5em; font-size: 0.8em; letter-spacing: 0.14em; color: #7fb6d8; }      /* the wet mark on a board row (After the rain) */
 .info table.board td.bk { font-size: 11px; letter-spacing: 0.12em; }
 .info table.board td.t { text-align: right; color: var(--paper); }
 .info table.board tr.me td { color: var(--accent); }
@@ -599,3 +600,8 @@ table.bigboard.lobby-t th.c4 { text-align: right; }
 .pg-row .pbtn { font-size: clamp(12px, 1.5vh, 17px); padding: 1.1em 2em; }
 #menu.sub-mode .m-keys { position: static; justify-content: center; margin-top: clamp(18px, 3vh, 30px); padding-top: clamp(14px, 2.2vh, 22px); border-top: 1px solid rgba(243, 239, 230, 0.08); }
 .pg-row .scard { min-width: clamp(200px, 24vh, 320px); }
+
+/* the data credits of a real track: a muted footer line over the menu's foot (absolute, so nothing else moves) and under the loading text */
+.m-credits { position: absolute; left: 4vw; right: 4vw; bottom: 4px; z-index: 2; text-align: center; font-size: 10px; line-height: 1.35; letter-spacing: 0.03em; color: var(--paper-dim); opacity: 0.7; pointer-events: none; text-shadow: var(--shadow); }
+#loading i { display: block; margin: 26px auto 0; max-width: 640px; padding: 0 16px; font-style: normal; font-size: 10px; line-height: 1.4; letter-spacing: 0.03em; color: var(--paper-dim); opacity: 0.7; }
+@media (max-width: 600px) { .m-credits { left: 8px; right: 8px; bottom: 1px; font-size: 7.5px; line-height: 1.25; letter-spacing: 0; } }

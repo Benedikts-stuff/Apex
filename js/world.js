@@ -81,6 +81,7 @@
     dispose() {
       this.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { for (const k in m) { const v = m[k]; if (v && v.isTexture && v !== this.env) v.dispose(); } m.dispose(); }); } });
       if (this.env) this.env.dispose();
+      if (this.track && this.track.real && AX.RealWorld) AX.RealWorld.release();      // the decoded world file and its fine ground (js/realworld.js)
     }
   }
   AX.World = World; AX.worldTex = { canvasTex, pixelTex, fbm, hash2, hexRGB, textTex, decalMaterial };
