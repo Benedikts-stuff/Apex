@@ -466,6 +466,8 @@
     //        anyway, a dashed dark hairline along the bank's top beside the pier. The reach along the ray is the offset factor
     //        times the depth the surface spans over one pixel there (60 degrees over 720 px), less the ground's own:
     //        |F| * distance * pixel * tan(the angle between the ray and the normal)
+    // Plainly: the wallTop half is only a regression guard for the wall-top polygonOffset factor (with factor 0 it passes vacuously);
+    // the rock half is the geometric check.
     // Each point counts once a camera of the road (as above, at the nearest sample) sees it: nothing else first on its ray.
     {
       const bad = { rock: [], wallTop: [] }, PIX = (60 * Math.PI / 180) / 720; let nR = 0, nB = 0;

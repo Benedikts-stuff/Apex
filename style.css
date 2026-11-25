@@ -411,6 +411,7 @@ table.bigboard.lobby-t th.c4 { text-align: right; }
 /* the name across the card on one line, the map and the numbers below it */
 .track-card h3 { font-size: clamp(15px, 2vh, 21px); letter-spacing: 0.08em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
 .track-card .tc-head { margin-top: 4px; }
+.track-card .tc-credits { margin-top: 6px; font-size: 9px; line-height: 1.35; letter-spacing: 0.03em; color: var(--paper-dim); opacity: 0.7; }
 .track-card .tc-head canvas { width: clamp(40px, 6.4vh, 76px); }
 .track-card .tc-head .fact { margin: 0; }
 /* the chevrons beside the carousels */

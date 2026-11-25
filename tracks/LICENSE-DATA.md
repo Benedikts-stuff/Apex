@@ -17,7 +17,15 @@ The files `tracks/*.world.js` (and the other baked data in this folder derived f
 - **Mapillary** (what stands beside the road: guard rail, wall, retaining wall, rock, bank or open verge, per stretch and side):
   Street-level imagery (c) Mapillary contributors, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/),
   https://www.mapillary.com . The facts were read by eye from the images into `tools/realroad/tracks/<id>.survey.json`, which
-  lists every image id used; the bake turns them into the edge runs of `tracks/<id>.road.js`. No image is shipped. Those
-  survey files and the edges derived from them are offered under CC BY-SA 4.0 as well (keep this attribution).
+  lists every image id used; the bake turns them into the edge runs of `tracks/<id>.road.js`. No image is shipped. The facts
+  read from the imagery (the survey files, and the edge runs derived from them) are attributed under CC BY-SA 4.0: keep this
+  attribution.
+
+Which file contains what:
+
+- `tracks/<id>.world.js`: OSM-derived data (ODbL, attribution above) together with DGM1 and Copernicus heights.
+- `tracks/<id>.road.js`: the OSM road line with DGM1 heights (ODbL for the OSM part), plus edge runs that come from the
+  Mapillary facts (CC BY-SA 4.0 attribution for those).
+- `tools/realroad/tracks/<id>.survey.json`: Mapillary facts only (CC BY-SA 4.0).
 
 Google Street View is used as eye reference only; nothing in these files is derived from it.
