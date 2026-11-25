@@ -2,7 +2,7 @@
    Only the bikes are mirrored - trees, walls and rails are not. Each bike is drawn a second time, seen from below its own patch of
    road: the camera mirrored about the road's plane under that bike. That is a real view from beneath the road, so the light,
    the shadows and the bike's own sheen all fall as they would in a mirror, and each bike's mirror image touches its tyres even
-   where the bikes stand at different heights. The picture is a half, a quarter or an eighth of the frame (by graphics level),
+   where the bikes stand at different heights. The picture is a half or a quarter of the frame (by graphics level),
    with its depth; the road shader alone reads it, at its own place on the screen, so a mirrored bike can only ever appear on the
    road. It shows it only where the mirrored bike lies beneath that road (not on a road further down the hill that happens to be
    behind it on the screen), softer and fainter the further the road is from the nearest bike's contact patch, by Fresnel, most
@@ -11,12 +11,13 @@
   const AX = window.AX;
   /* by graphics level. div: the picture's size, a fraction of the frame. blur: [at the contact patch, growing per metre away from
      it] in metres on the road. fade: [m] from the contact patch, where the mirror image has faded out. k: its strength.
-     Trash has none (no mirror, no puddles) */
+     n: at most this many bikes mirrored (the nearest; the rest fade out at the cut, see GAP), else as many as the road shader takes.
+     Ultra and trash have none: each mirrored bike is one more full draw of it, too dear for ultra's faint hint (ultra keeps the
+     sky and the sun's streak, trash only the darker road) */
   const Q = {
     high: { div: 2, blur: [0.012, 0.05], fade: 6, k: 1 },
     medium: { div: 2, blur: [0.02, 0.07], fade: 6, k: 1 },
-    low: { div: 4, blur: [0.06, 0.2], fade: 5, k: 0.85 },
-    ultra: { div: 8, blur: [0.2, 0.45], fade: 3.5, k: 0.35 }
+    low: { div: 4, blur: [0.06, 0.2], fade: 5, k: 0.85, n: 3 }
   };
   const FAR = [90, 140];      // [m] from the camera: a far bike's mirror image fades out over this (a few pixels by then)
   // more bikes than the road shader takes (a race of ten): the nearest are mirrored, and a bike near the cut fades with its lead
@@ -71,7 +72,7 @@
     u.uMirrorPx.value.set(1 / _s.x, 1 / _s.y, 1 / W, 1 / H);
     // the bikes to mirror and how much (w): shown, not too far, at most as many as the road shader takes - the nearest, those near
     // the cut fading (GAP). Drawn the farthest first (see the dimming below)
-    const A = m.all, L = m.list, C = u.uMirrorC.value, CA = u.uMirrorA.value, MAXB = C.length; A.length = 0; L.length = 0; camera.updateMatrixWorld(); const cp = camera.position;
+    const A = m.all, L = m.list, C = u.uMirrorC.value, CA = u.uMirrorA.value, MAXB = Math.min(C.length, q.n || C.length); A.length = 0; L.length = 0; camera.updateMatrixWorld(); const cp = camera.position;
     for (const v of bikes) {
       if (!v || !v.root.visible || !v.root.parent) continue;
       const e = m.pool[A.length] || (m.pool[A.length] = {}); e.v = v; e.rv = v.rider.group.visible; e.d = v.root.position.distanceTo(cp); A.push(e);
@@ -79,7 +80,7 @@
     A.sort((a, b) => a.d - b.d); const dCut = A.length > MAXB ? A[MAXB].d : Infinity;
     for (const e of A) { e.w = (1 - smooth(FAR[0], FAR[1], e.d)) * smooth(0, GAP, dCut - e.d); m.w.set(e.v, e.w); if (e.w > 0.002) L.push(e); }
     L.reverse();
-    for (let k = 0; k < MAXB; k++) C[k].set(0, 0, -1e5, 0);
+    for (let k = 0; k < C.length; k++) C[k].set(0, 0, -1e5, 0);
     if (!L.length) { for (const e of A) e.v = null; u.uMirrorOn.value = 0; return; }
     // the camera's lens, mirrored left to right: a mirrored view turns every triangle over, and so it is drawn the right way round
     // (the road reads the picture flipped back). And what the road shader needs to turn the depth back into metres

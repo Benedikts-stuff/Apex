@@ -229,7 +229,7 @@
     high: { r: 0.18, p: 0.09, line: 0.15, g: 0.3, m: 1.0, pud: 1, bk: 1 },
     medium: { r: 0.2, p: 0.11, line: 0.17, g: 0.28, m: 1.0, pud: 1, bk: 1 },
     low: { r: 0.25, p: 0.15, line: 0.21, g: 0.22, m: 0.9, pud: 1, bk: 1 },
-    ultra: { r: 0.34, p: 0.24, line: 0.3, g: 0.12, m: 0.75, pud: 1, bk: 1 },
+    ultra: { r: 0.34, p: 0.24, line: 0.3, g: 0.12, m: 0.75, pud: 1, bk: 0 },      // (no mirrored bikes: js/wet.js)
     trash: { r: 0.45, p: 0.45, line: 0.45, g: 0.06, m: 0, pud: 0, bk: 0 }
   };
   const MIRB = 8;      // bikes mirrored at once: the length of the road shader's list of their contact patches (uMirrorC)
