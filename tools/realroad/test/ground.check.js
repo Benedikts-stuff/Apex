@@ -9,7 +9,10 @@
               (track.roadY) within 5 cm - points another leg of the road owns are skipped
      step     at the outer edge of the verge drape (the last point out from the road where the drape is hit, found to 0.4 mm), at
               every sample and every quarter between, the drape and the corridor grid under it are within 5 cm: no floating
-              verge, no ledge, no grid poking through. Every drape mesh counts (rwVerge*)
+              verge, no ledge, no grid poking through. Every drape mesh counts (rwVerge*). Each sample's own drape only: the scan
+              stops at its first gap, and an edge whose nearest sample is another leg's is that leg's (two legs within W + 5 m of
+              each other, the Oberjoch's hairpins: the other leg's drape ends at its asphalt, no verge edge). Not the last
+              cross-section (the drape's end across the road, as for phys)
      rail     every cross-section of the rail mesh (psRail) has its top 0.6-0.9 m above the road at its sample, and stands at bar
      post     every rail post (psRailPost) reaches down to the drawn ground at its foot
      parking  over every parking bay triangle (rwParking: its centroid and the middles of its edges) the bay is on the ground under
@@ -101,13 +104,15 @@
     // (step) at the drape's outer edge
     {
       const bad = []; let n = 0, worst = 0;
-      for (let f = 0; f <= N - 1; f += 0.25) for (const sg of [-1, 1]) {
+      for (let f = 0; f < N - 1; f += 0.25) for (const sg of [-1, 1]) {      // (not the last cross-section: the drape's own end there, across the road, as for phys)
         const i = Math.round(f), [x0, z0, nx, nz] = sec(f); let last = -1;
-        for (let d = hw; d <= W + 5; d += 0.1) if (isFinite(gVerge(x0 + nx * sg * d, z0 + nz * sg * d))) last = d;
+        // (this sample's own drape: out from the asphalt until it ends - past a gap of half a metre the drape hit is another leg's,
+        // where two legs of the road run within W + 5 m of each other: its far edge is the asphalt of that leg, no verge edge)
+        for (let d = hw; d <= W + 5; d += 0.1) { if (isFinite(gVerge(x0 + nx * sg * d, z0 + nz * sg * d))) last = d; else if (last >= 0 && d - last > 0.5) break; }
         if (last < 0) continue;
         // the edge itself to half a millimetre (halving the 10 cm step eight times)
         let hi = last + 0.1; for (let q = 0; q < 8; q++) { const m = (last + hi) / 2; if (isFinite(gVerge(x0 + nx * sg * m, z0 + nz * sg * m))) last = m; else hi = m; }
-        const d = last, x = x0 + nx * sg * d, z = z0 + nz * sg * d, j = t.nearest(x, z, i); if (Math.abs(j - i) > 2) continue;
+        const d = last, x = x0 + nx * sg * d, z = z0 + nz * sg * d, j = t.nearest(x, z, -1); if (Math.abs(j - i) > 2) continue;      // (an edge another leg owns: its own scan)
         const v = gVerge(x, z), g = gTile(x, z); if (!isFinite(g)) continue;
         n++; const e = v - g; worst = Math.max(worst, Math.abs(e)); if (!(Math.abs(e) <= 0.05)) bad.push([f, R2(sg * d), R3(e)]);
       }

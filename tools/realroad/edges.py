@@ -60,6 +60,8 @@ MIN_BEYOND_EDGE = 0.3
 VALLEY_WALL_H = 0.7   # m: a low stone or concrete wall on the valley side (the survey's "wall")
 RETAINING_MIN, RETAINING_MAX = 1.0, 3.0  # m: a retaining wall is as high as the cut behind it, within these
 WALL_REAR = 3.0       # m behind a wall in which the cut it holds is measured
+WALL_RAMP = 20.0      # m over which a wall's top runs from one surveyed height to the next along one wall
+FOLD, FOLD_GAP = 0.8, 1.0  # on the inside of a bend a parking verge ends FOLD x its radius less FOLD_GAP m out (sections fold)
 SURVEY_KINDS = {"rail": RAIL, "wall": WALL, "retaining": WALL, "rock": ROCK, "bank": BANK, "none": NONE}
 PARK_REACH = 8.0      # a parking lot this close to the edge is reached from the road (js/realworld.js draws the apron)
 STRIP_HALF = 16.0     # the ground strip's half width (strip below): the physics has no ground past it, no verge ends past it
@@ -212,6 +214,11 @@ def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parki
         a, b = max(0, i - m), min(n - 1, i + m)
         # a heading that grows with a right turn in x-east/z-south axes: left turn is a falling angle
         k[i] = -(th[b] - th[a]) / max(s[b] - s[a], 1e-6)
+    # the same over +-2 samples (the bend's own curvature, for where the cross-sections fold: a parking verge, below)
+    k2 = np.zeros(n)
+    for i in range(n):
+        a, b = max(0, i - 2), min(n - 1, i + 2)
+        k2[i] = -(th[b] - th[a]) / max(s[b] - s[a], 1e-6)
 
     offs = hw + STEP * np.arange(int(VERGE_MAX / STEP) + 1)          # [K] lateral offsets of the ground probes
     K = len(offs)
@@ -253,6 +260,11 @@ def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parki
         inside = (k > 0) == (side == 0)
         centre = np.where(inside & (np.abs(k) > 1e-3), 1.0 / np.maximum(np.abs(k), 1e-9), np.inf)
         bound[side] = np.minimum(bound[side], centre)
+        # a verge out to a parking lot: short of where the cross-sections fold on the inside of a bend, by the bend's curvature
+        # over +-2 samples (js/realworld.js drapeReach pulls the verge mesh in at 0.9 of the radius, and there the physics' ground
+        # is no ground any more). The lot on the inside of the 16 m bend at the Oberjoch's s 240 put the verge at its centre
+        inside2 = (k2 > 0) == (side == 0)
+        fold = np.where(inside2 & (np.abs(k2) > 1e-3), FOLD / np.maximum(np.abs(k2), 1e-9) - FOLD_GAP, np.inf)
         # verge band: stops at steep ground, water, the other leg
         steep = np.zeros_like(G, bool)
         steep[:, 1:] = np.abs(np.diff(G, axis=1)) / STEP > SLOPE_MAX
@@ -293,7 +305,7 @@ def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parki
                         hits.append((seg[-1], psurf[kk]))
             if hits:
                 far, sf = max(hits)
-                park_off[side, i], park_surf[side, i] = min(hw + far, STRIP_HALF), sf
+                park_off[side, i], park_surf[side, i] = min(hw + far, STRIP_HALF, fold[i]), sf
                 continue          # cand stays NONE
             ray = _ray(p, nrm[i], side, hw, hw + max(HOUSE_REACH, RAIL_REACH))
             hb = _first_hit(_ray(p, nrm[i], side, hw, hw + HOUSE_REACH), bl, bt)
@@ -364,7 +376,20 @@ def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parki
                 j += 1
             seen = np.isfinite(sv_h[side, i:j + 1])
             if seen.any() and not seen.all():
-                wall_h[side, i:j + 1][~seen] = np.median(sv_h[side, i:j + 1][seen])
+                # (the nearest sample the image gave a height for: where a run spans two stretches of different heights, their
+                # median put the lower one's last samples back up to the taller one's height, a step at the run's end)
+                k = np.flatnonzero(seen)
+                near = k[np.abs(np.arange(j + 1 - i)[:, None] - k[None, :]).argmin(axis=1)]
+                wall_h[side, i:j + 1][~seen] = sv_h[side, i:j + 1][near[~seen]]
+            # where the images give two heights along one wall (a tall cutting, then a lower wall) its top runs from one to the other
+            # over WALL_RAMP metres: a step of a metre and more within a sample stood as a ledge in the ground carried over its top
+            # (one kind of wall only: a parapet and a retaining wall are drawn as runs of their own)
+            h, sw, hd = wall_h[side, i:j + 1].copy(), s[i:j + 1], hold[side, i:j + 1]
+            for m in np.flatnonzero(seen[1:] & seen[:-1] & (hd[1:] == hd[:-1]) & (np.abs(np.diff(sv_h[side, i:j + 1])) > 1e-6)):
+                a, b, mid = sv_h[side, i + m], sv_h[side, i + m + 1], (sw[m] + sw[m + 1]) / 2
+                on = np.abs(sw - mid) <= WALL_RAMP / 2
+                h[on] = a + (b - a) * (sw[on] - mid + WALL_RAMP / 2) / WALL_RAMP
+            wall_h[side, i:j + 1] = h
             i = j + 1
     return {"type": types, "off": off, "surf": surf, "s": s, "hw": hw, "wall_h": wall_h, "hold": hold, "net": net}
 

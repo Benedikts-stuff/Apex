@@ -474,7 +474,9 @@
         if (!flat(s, i0)) { i0++; continue; }
         let i1 = i0; while (i1 + 1 < N && flat(s, i1 + 1)) i1++;
         for (let i = i0; i <= i1; i++) {
-          this.flatW[s][i] = Math.min(1, (i - i0 + 1) / (RAMP + 1), (i1 - i + 1) / (RAMP + 1));
+          // (Task 7: a retaining wall holds it to its first and last sample - eased in over its first and last samples where a verge
+          // or a bank goes on from it, the hillside the wall holds rose right behind its face and showed through it in slivers)
+          this.flatW[s][i] = this.barType[s][i] === 2 && this.wallHold && this.wallHold[s][i] ? 1 : Math.min(1, (i - i0 + 1) / (RAMP + 1), (i1 - i + 1) / (RAMP + 1));
           this.flatB[s][i] = this.bar[s][i] + PAST[this.barType[s][i]];
         }
         i0 = i1 + 1;

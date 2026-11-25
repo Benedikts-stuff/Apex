@@ -41,6 +41,7 @@ UNDER = 2.5          # m under the asphalt's edge, on the lot's side, that is gr
 FAR_CLEAR = 3.0      # m past the asphalt's edge that a lot away from the road leaves alone
 MARGIN = 30.0        # m round a lot that may be graded (a 12 m deep gully needs 25 m of fill slope)
 SMOOTH = 3           # samples either way: the line the stations are read from is a moving average of the road's points
+TOUCH = 2 * SHOULDER  # m: lots closer than this to each other are graded as one (their shoulders would overlap)
 
 
 def _road(line, s_line, y_line):
@@ -74,8 +75,31 @@ def _road(line, s_line, y_line):
     return at
 
 
+def groups(lots):
+    """The lots in groups that are graded as one: lots closer than TOUCH to each other (one car park mapped as two or three
+    areas). Graded one after the other, each one's shoulder and slope cut into its neighbour's surface and tilted it (the
+    Oberjoch's two pairs at the pass). -> [[index, ...], ...] in the order of their first lot; a lone lot is a group of one"""
+    n = len(lots)
+    up = list(range(n))
+
+    def root(a):
+        while up[a] != a:
+            up[a] = up[up[a]]
+            a = up[a]
+        return a
+    for a in range(n):
+        for b in range(a + 1, n):
+            if lots[a].distance(lots[b]) < TOUCH:
+                up[root(b)] = root(a)
+    out = {}
+    for a in range(n):
+        out.setdefault(root(a), []).append(a)
+    return sorted(out.values(), key=lambda g: g[0])
+
+
 def surfaces(lots, xz, y, width, ground):
-    """One graded surface per lot: [{poly, h(P) -> heights of points [k, 2], side, s0, s1, near}].
+    """One graded surface per lot (or group of lots that touch, groups()): [{poly, h(P) -> heights of points [k, 2], side, s0,
+    s1, near}].
 
     lots: [Polygon], xz [n, 2] / y [n] the road line and its heights (the tiles' datum), ground(x, z) the natural ground."""
     xz, y = np.asarray(xz, float), np.asarray(y, float)
@@ -84,13 +108,14 @@ def surfaces(lots, xz, y, width, ground):
     road = _road(line, s_line, y)
     hw = width / 2
     out = []
-    for poly in lots:
+    # (a lone lot is its own polygon as before; a group the union of its lots)
+    for poly in [lots[g[0]] if len(g) == 1 else shapely.unary_union([lots[k] for k in g]) for g in groups(lots)]:
         x0, z0, x1, z1 = poly.bounds
         gx, gz = np.meshgrid(np.arange(np.floor(x0), x1 + 1, 1.0), np.arange(np.floor(z0), z1 + 1, 1.0))
         P = np.stack([gx.ravel(), gz.ravel()], 1)
         P = P[shapely.contains_xy(poly, P[:, 0], P[:, 1])]
         if len(P) < 3:
-            P = np.array(poly.exterior.coords)[:-1]
+            P = np.concatenate([np.array(p.exterior.coords)[:-1] for p in getattr(poly, "geoms", [poly])])
         nat = ground(P[:, 0], P[:, 1])
         ok = np.isfinite(nat)
         P, nat = P[ok], nat[ok]
@@ -117,8 +142,7 @@ def surfaces(lots, xz, y, width, ground):
             # the ground between the road and the lot, wherever the lot lies within REACH of the asphalt's edge: each point of
             # its outline (every metre) that close joined to the asphalt's edge straight in toward the road, a metre either side
             # (js/realworld.js bayOutline pulls a lay-by's road side to the road and lays a lot's access apron somewhere there)
-            ring = poly.exterior.segmentize(1.0)
-            Q = np.array(ring.coords)[:-1]
+            Q = np.concatenate([np.array(p.exterior.segmentize(1.0).coords)[:-1] for p in getattr(poly, "geoms", [poly])])
             pts = shapely.points(Q[:, 0], Q[:, 1])
             dq = shapely.distance(line, pts)
             foot = shapely.line_interpolate_point(line, shapely.line_locate_point(line, pts))

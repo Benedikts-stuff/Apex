@@ -62,7 +62,21 @@
     const key = (ix, iz) => (ix + 32768) * 65536 + (iz + 32768), map = new Map();
     const bounds = { x0: 1e9, z0: 1e9, x1: -1e9, z1: -1e9 };
     const near = (T) => { for (let i = 0; i < track.n; i += 2) { const dx = Math.max(T.x0 - track.px[i], 0, track.px[i] - T.x0 - size), dz = Math.max(T.z0 - track.pz[i], 0, track.pz[i] - T.z0 - size); if (dx * dx + dz * dz <= CORRIDOR * CORRIDOR) return true; } return false; };
-    const tiles = W.tiles.list.filter(near).map((T) => {
+    /* (Task 7) a parking lot partly on that fine ground takes the baked tiles under the rest of it too: the bake grades a lot into
+       its tiles only, and the far ring under its other part is the bare hillside - a lot across the fine ground's edge stood in a
+       step of up to 2.5 m there (the Oberjoch's lots 185 m off at s 395 and past the start) */
+    // (and so on: a lot partly on a tile taken in for another lot takes its tiles in too)
+    const box = (P) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of P) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return [x0, x1, z0, z1]; };
+    const lots = (W.parking || []).map((pk) => ({ P: pk.poly, b: box(pk.poly), on: false })), over = (T, [x0, x1, z0, z1]) => T.x0 < x1 && T.x0 + size > x0 && T.z0 < z1 && T.z0 + size > z0;
+    const take = new Set(W.tiles.list.filter(near));
+    for (let more = true; more;) {
+      more = false;
+      for (const L of lots) {
+        if (L.on || !L.P.some(([x, z]) => [...take].some((T) => x >= T.x0 && x <= T.x0 + size && z >= T.z0 && z <= T.z0 + size))) continue;
+        L.on = more = true; for (const T of W.tiles.list) if (over(T, L.b)) take.add(T);
+      }
+    }
+    const tiles = W.tiles.list.filter((T) => take.has(T)).map((T) => {
       const q = u16(T.h), h = new Float32Array(NN * NN); for (let k = 0; k < h.length; k++) h[k] = T.min + q[k] / 100;
       const wet = new Uint8Array(NN * NN); sinkWater(h, T.x0, T.z0, step, NN, NN, wet);
       const o = { x0: T.x0, z0: T.z0, x1: T.x0 + size, z1: T.z0 + size, min: T.min, h, wet, c: bytes(T.c), ix: Math.round(T.x0 / size), iz: Math.round(T.z0 / size) };
@@ -173,8 +187,11 @@
              beyond; it eases back into the tile's own ground over the next 8 m. So where the drape ends, the grid it is laid onto
              is the same ground: no step, no gap to look through. Under the asphalt it lies a little below the road. Where the
              grid's 2 m triangles would stand above the drape, they are lowered just enough (sinkUnderDrape, after all nodes) */
-          const phys = t.roadY(x, z, i), L0 = Math.max(Es, Math.min(t.bar[s][i], W));
-          GH[v] = a <= hw + 0.15 ? phys - 0.12 : a <= L0 + 2 ? phys : lerp(phys, GH[v], smoothstep(L0 + 2, L0 + 10, a));
+          /* (Task 7) not past the ground strip's edge W: beyond it the physics holds the strip's last value level, which is no
+             ground - drawn out to the drape's reach and eased from there, that level shelf stood over a parking lot past the edge
+             (the Oberjoch's lot on the outside of hairpin 3198, 1 m over its graded surface) */
+          const phys = t.roadY(x, z, i), L0 = Math.max(Es, Math.min(t.bar[s][i], W)), P0 = Math.min(L0 + 2, W);
+          GH[v] = a <= hw + 0.15 ? phys - 0.12 : a <= P0 ? phys : lerp(phys, GH[v], smoothstep(P0, P0 + 8, a));
           if (d <= R) { GE[v] = a - t.bar[s][i]; RD[v] = a - (hw + 0.8); }
           if (a <= Math.max(E[s][Math.max(0, i - 1)], Es, E[s][Math.min(N - 1, i + 1)]) + 2) { NI[v] = i; near++; }
           // under the ribbon and the drape (theirs and the neighbours' reach, less the half metre where it runs onto the grid):
@@ -326,9 +343,9 @@
   }
 
   /* how far out the drape goes, per side and sample: a metre past the barrier (the rideable verge ends at it). A verge that
-     reaches the strip's edge (a parking lot) is ridden on the strip's edge held level beyond it: the drape goes on over it to at
-     least 2.5 m past the edge (and 2 m past the verge, over the lot's own outline), so the crease where the ground turns level
-     lies under it and not in a grid cell at its border. Pulled in where it would reach another leg of the road (hairpin
+     reaches the strip's edge (a parking lot, a meadow verge 15 m wide) ends half a metre past the edge (Task 7): beyond it the
+     physics holds the strip's last value level, which is no ground; there the fine ground eases from that value into the
+     baked tiles (as graded round a parking lot), and the drape lies on it. Pulled in where it would reach another leg of the road (hairpin
      insides) or fold over the next cross-section on the inside of a bend (there the grid, laid on the physics' ground out to
      the barrier, is the verge) */
   function drapeReach(t, W) {
@@ -337,7 +354,7 @@
       const sg = s ? 1 : -1;
       // a row reaches as far as its neighbours' verges too: between two rows the drape is the physics' ground out to the wider
       // one's verge end on both of them (where a rail ends and a wide verge begins, the verge's half of the strip between)
-      const want = (i) => { const b = t.bar[s][clamp(i, 0, N - 1)]; return b < W - 1 ? Math.max(b + 1, MIN) : clamp(b + 2, W + 2.5, W + 4); };
+      const want = (i) => { const b = t.bar[s][clamp(i, 0, N - 1)]; return b < W - 1 ? Math.max(b + 1, MIN) : W + 0.5; };
       for (let i = 0; i < N; i++) {
         let e = Math.max(want(i - 1), want(i), want(i + 1));
         const p = (k, d) => [t.px[k] + t.nx[k] * sg * d, t.pz[k] + t.nz[k] * sg * d];

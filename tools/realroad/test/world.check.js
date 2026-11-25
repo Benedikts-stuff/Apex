@@ -5,7 +5,10 @@
      b      on the asphalt, world.heightAt is the road's height within 3 cm
      verge  on a rideable verge (bar type 6, inside the ground strip) the drawn ground (a ray down onto the ground meshes)
             is the physics ground (track.roadY, which rides groundAt there) within 5 cm
-     c      a far-terrain mesh and the two lakes (Kochelsee near -22 m, Walchensee near +180 m) are in the scene
+     c      a far-terrain mesh and the track's named lakes (LAKES: the Kesselberg's Kochelsee and Walchensee at their levels in
+            its world file, x1.2 since Task 2) are in the scene, and every water body of the world file is drawn at its level (the
+            Oberjoch names none: its one water mesh holds the 21 water areas of its world file - river reaches, the largest
+            0.18 km² some 4.5 km off, the Schmugglersee and the Gund- and Schwand-Speichersee reservoirs at Oberjoch, ponds)
      d      no procedural mountain walls (psRing) and no procedural outer ground (psCoarse)
      trees  no tree stands on the road or on a rideable verge
      flora  (Task 10) the instanced plants by kind - every kind of the region's mix is there - and none stands on water or
@@ -61,8 +64,11 @@
     {
       const names = {}; sc.traverse((o) => { if (o.name) names[o.name] = (names[o.name] || 0) + 1; });
       const water = new Set(); let wm = 0; sc.traverse((o) => { if (o.isMesh && o.name === 'rwWater') { wm++; const p = o.geometry.attributes.position; for (let k = 0; k < p.count; k++) water.add(+p.getY(k).toFixed(1)); } });
-      const kochel = [...water].some((y) => Math.abs(y + 22.15) < 1), walchen = [...water].some((y) => Math.abs(y - 180) < 1);
-      out.c = { pass: !!names.rwFar && kochel && walchen, far: names.rwFar || 0, farChunks: names.rwFarChunk || 0, waterMeshes: wm, levels: water.size, kochel, walchen };
+      // (the levels relative to the start, per track: Kochelsee -22.15 and Walchensee +180 at x1.0, x1.2 since Task 2)
+      const LAKES = { kesselberg: { kochel: -26.58, walchen: 215.98 } }, want = LAKES[t.def.id] || {}, lakes = {};
+      for (const [name, y0] of Object.entries(want)) lakes[name] = [...water].some((y) => Math.abs(y - y0) < 1);
+      const undrawn = RW ? RW.water.filter((w) => ![...water].some((y) => Math.abs(y - w.y) < 0.1)).length : 0;
+      out.c = { pass: !!names.rwFar && Object.values(lakes).every(Boolean) && !undrawn, far: names.rwFar || 0, farChunks: names.rwFarChunk || 0, waterMeshes: wm, levels: water.size, lakes, worldWater: RW ? RW.water.length : 0, undrawn };
       out.d = { pass: !names.psRing && !names.psCoarse, psRing: names.psRing || 0, psCoarse: names.psCoarse || 0 };
     }
     // (trees) never on the road or the rideable verge: every tree stands past the barrier line of its side

@@ -1661,15 +1661,27 @@ ${DIRT_COL}` : `
         for (const [r, dir] of [[0, -1], [run.length - 1, 1]]) {
           if (atRock(sd, run[r], dir)) continue;      // (the pier and the rock close that end)
           const i = run[r], base = strip.p.length / 3, y = t.py[i], nx = t.nx[i] * sg, nz = t.nz[i] * sg, bar = t.bar[sd][i];
-          const ex = Math.cos(t.yaw[i]) * dir, ez = Math.sin(t.yaw[i]) * dir, G = []; let A0 = 0;
+          const ex = Math.cos(t.yaw[i]) * dir, ez = Math.sin(t.yaw[i]) * dir, G = []; let A0 = 0, over0 = null;
           for (let k = 0; k < NC; k++) {
             const o = (s0 + r * NC + k) * 3, sy = strip.p[o + 1], A = Math.max(0, sy - y) * 2.2 + 0.3, col = []; if (!k) A0 = A;
             // (the front column: from the strip's edge behind the cap forward onto the wall's face line)
             const x0 = k ? strip.p[o] : t.px[i] + nx * (bar + 0.02), z0 = k ? strip.p[o + 2] : t.pz[i] + nz * (bar + 0.02);
             const xe = x0 + ex * A, ze = z0 + ez * A, ye = Math.min(sy - 0.05, drawn(xe, ze) - 0.25);
+            // (Task 7: the front column starts where the wing's top starts, on the wall's leaned face at the pier - from the strip's
+            // edge behind the cap it ran diagonally behind the wing's top, and where the bank drops steeply onto a verge past a tall
+            // wall's end a slot opened between the two)
+            const lean = 0.06 * t.wallH[sd][i], xs = k ? strip.p[o] : t.px[i] + nx * (bar + lean), zs = k ? strip.p[o + 2] : t.pz[i] + nz * (bar + lean);
+            // (Task 7: not down into a dip the hillside makes and climbs out of further along - the flat shoulder in front of a
+            // retaining wall eases into the hill behind it, a trough at its end - but over it, as high as the ground further on: a
+            // trough between the pier and a bank rising past the wall's end showed as a slot at its foot)
+            // A column behind the front one no lower than 20 cm under the front's: where the ground past the end falls away from
+            // the road behind a hump along the face line, a bank sunk with it left a recess behind that line
+            const over = new Float64Array(BQ + 2).fill(-Infinity);
+            for (let q = BQ; q >= 1; q--) over[q] = Math.max(over[q + 1], drawn(x0 + ex * A * q / BQ, z0 + ez * A * q / BQ) - 0.03, k ? over0[q] - 0.2 : -Infinity);
+            if (!k) over0 = over;
             for (let q = 0; q <= BQ; q++) {
-              const f = q / BQ, x = q ? x0 + ex * A * f : strip.p[o], z = q ? z0 + ez * A * f : strip.p[o + 2];
-              const yy = q ? Math.min(sy + (ye - sy) * f, drawn(x, z) - 0.03) : sy;
+              const f = q / BQ, x = q ? x0 + ex * A * f : xs, z = q ? z0 + ez * A * f : zs;
+              const yy = q ? Math.min(sy + (ye - sy) * f, over[q]) : sy;
               strip.p.push(x, yy, z); strip.r.push(6); col.push([x, yy, z]);
             }
             G.push(col);
@@ -2074,8 +2086,14 @@ ${DIRT_COL}` : `
       // water or paved ground
       const sx = t.px[t.startIdx], sz = t.pz[t.startIdx], fx = t.px[t.finishIdx], fz = t.pz[t.finishIdx];
       const TRUNK = 0.45;      // (a trunk's radius at its foot, the largest tree's, with room)
-      const spot = (x, z, eMin) => {
+      /* (Task 7) no tree on the ground carried over a retaining wall's top: within a metre and a half along the road of a sample of
+         a drawn retaining-wall run (3 samples or more, as the walls above), from its barrier line to 6.5 m behind it (the wall-top
+         strip reaches 6 m; a trunk just past its end stood on its last metre). Reed is left alone (the check is for trees) */
+      const holdRun = [0, 1].map((s) => { const a = new Uint8Array(N); for (let i = 0; i < N;) { if (t.barType[s][i] !== 2 || !t.wallHold[s][i]) { i++; continue; } let j = i; while (j + 1 < N && t.barType[s][j + 1] === 2 && t.wallHold[s][j + 1]) j++; if (j - i >= 2) a.fill(1, i, j + 1); i = j + 1; } return a; });
+      const onWallTop = (x, z) => { const j = t.nearest(x, z, -1), l = t.lateral(j, x, z), s = l < 0 ? 0 : 1; return !!holdRun[s][j] && Math.abs(t.along(j, x, z)) < 1.5 && Math.abs(l) > t.bar[s][j] - 0.3 && Math.abs(l) < t.bar[s][j] + 6.5; };
+      const spot = (x, z, eMin, tree = true) => {
         if (!RW.inCorridor(x, z) || fenceAt.has(fkey(x, z)) || covered(x, z) || noTree.has(ckey(x, z))) return null;
+        if (tree && onWallTop(x, z)) return null;
         const c = RW.cover(x, z); if (c === 11 || c === 13) return null;
         if ((Math.abs(x - sx) < 9 && Math.abs(z - sz) < 9) || (Math.abs(x - fx) < 9 && Math.abs(z - fz) < 9)) return null;
         const g = surf(x, z), e = g.e, y = g.y; if (e < eMin) return null;
@@ -2122,7 +2140,7 @@ ${DIRT_COL}` : `
         const dn = FORESTC(c) ? undefined : F.density(region, c);
         if (fr() > (FORESTC(c) ? DENS : dn !== undefined ? dn : kind === 'reed' ? 0.6 : 0.07)) continue;
         // lone meadow and scrub trees keep clear of the verge (4 m); scrub is young: smaller
-        const g = spot(px, pz, kind === 'reed' ? 0.3 : dn !== undefined ? 4 : 2.6); if (!g) continue;
+        const g = spot(px, pz, kind === 'reed' ? 0.3 : dn !== undefined ? 4 : 2.6, kind !== 'reed'); if (!g) continue;
         put(kind, px, g.y, pz, kind === 'reed' ? 0.8 + fr() * 0.4 : dn !== undefined && c === 5 ? 0.6 + fr() * 0.5 : size(), g.e);
       }
       // reed along the lake shores: within 6 m outside every water outline that runs through the corridor
@@ -2138,7 +2156,7 @@ ${DIRT_COL}` : `
               const x = ex - dz / L * off * sgn, z = ez + dx / L * off * sgn;
               if (inPoly(P, x, z)) continue;
               const c = RW.cover(x, z); if (c === 11 || c === 12 || c === 13) break;
-              const g = spot(x, z, 0.3); if (g) put('reed', x, g.y, z, 0.8 + fr() * 0.4, g.e);
+              const g = spot(x, z, 0.3, false); if (g) put('reed', x, g.y, z, 0.8 + fr() * 0.4, g.e);
               break;
             }
           }
