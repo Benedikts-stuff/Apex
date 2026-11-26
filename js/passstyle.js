@@ -553,11 +553,14 @@ ${DIRT_COL}` : `
   }
 
   /* ------------------------------------------------------------------ geometry */
-  function tuftGeometry() {
-    const pos = [], nor = [], tt = [], idx = []; let base = 0;
+  /* seg: segments per blade. (Task 8d) A real road's grass farther than GRASS_FAR draws the same five blades in 2 segments (15
+     triangles instead of 25): the blade's lean, a parabola, then departs from the 3-segment one by a pixel and a half at most */
+  const GRASS_FAR = 40;
+  function tuftGeometry(seg) {
+    const pos = [], nor = [], tt = [], idx = []; let base = 0; seg = seg || 3;
     const blades = [[0, 0, 1.0, 0], [0.06, 0.03, 0.82, 2.1], [-0.05, 0.05, 0.9, 4.0], [0.02, -0.06, 0.72, 5.3], [-0.03, -0.02, 0.6, 1.1]];
     for (const [ox, oz, hh, rot] of blades) {
-      const c = Math.cos(rot), sn = Math.sin(rot), seg = 3;
+      const c = Math.cos(rot), sn = Math.sin(rot);
       for (let k = 0; k <= seg; k++) {
         const t = k / seg, w = (1 - t) * 0.04 + 0.004, lean = t * t * 0.32 * hh, y = t * hh;
         const at = (x) => [ox + x * c + lean * Math.cos(rot + 1.3), y, oz + x * sn + lean * Math.sin(rot + 1.3)];
@@ -2570,8 +2573,14 @@ ${DIRT_COL}` : `
     let nR = 0; rockG.forEach((g, k) => { nR += instChunks(g, rm, rocks[k], 200, true, 3, true); });
 
     // grass in 24 m cells near the road, each cell thinned with distance at run time (see update). The cells are made exactly as
-    // they always were; then 2 x 2 of them are drawn as one (see below): a quarter of the draw calls for the very same tufts
-    const tuft = tuftGeometry(), gm = grassMat(TR ? [55, 95] : UL ? [85, 140] : null, K.wet), CELL = 24, GROUP = 2, chunks = [], grng = AX.RNG(555);
+    // they always were; then 2 x 2 of them are drawn as one (see below): a quarter of the draw calls for the very same tufts.
+    /* (Task 8d) A real road draws each cell on its own, and past GRASS_FAR (from the cell's nearest corner) in the 2-segment tuft.
+       Its open meadows hold grass on both sides out to the corridor's edge, and the GPU's time for them went into the tufts'
+       corners: a 48 m group in view was drawn whole, half of it behind or beside the camera (Oberjoch, chase cam: about 97k
+       tufts drawn for 32k standing in the picture). Per cell 60k, and the far ones at 25 instead of 35 corners each: 0.5 ms on
+       average (up to 1.4) of a 10.4 ms frame (M1 Pro, Hoch, 2829 x 1837), for 60-70 more draw calls. The same tufts, the same places */
+    const tuft = tuftGeometry(), gm = grassMat(TR ? [55, 95] : UL ? [85, 140] : null, K.wet), CELL = 24, GROUP = REAL ? 1 : 2, chunks = [], grng = AX.RNG(555);
+    const tuftFar = REAL ? tuftGeometry(2) : null;
     const flGeo = new THREE.PlaneGeometry(0.06, 0.06), flMat = new THREE.MeshStandardMaterial({ roughness: 1, side: THREE.DoubleSide, emissive: new THREE.Color(0x2a2016) });
     // a flower is a few centimetres across: far away it would be a single bright pixel that twinkles as you move. Like the grass it is
     // drawn wider with distance, and it shrinks to nothing between 70 and 105 m, so flowers neither sparkle nor pop in
@@ -2637,10 +2646,12 @@ ${DIRT_COL}` : `
       g.t.forEach(([r, mm, a, b, c], k) => { rk[k] = r; gnA[k * 3] = a; gnA[k * 3 + 1] = b; gnA[k * 3 + 2] = c; im.setMatrixAt(k, mm); groundColJS(mm.elements[12], mm.elements[14], gc); gcA.set(gc, k * 3); });
       tg.setAttribute('aGN', new THREE.InstancedBufferAttribute(gnA, 3)); tg.setAttribute('aRk', new THREE.InstancedBufferAttribute(rk, 1)); tg.setAttribute('aGC', new THREE.InstancedBufferAttribute(gcA, 3));
       im.instanceMatrix.needsUpdate = true; sc.add(im);
+      let far = null; if (tuftFar) { far = shareGeo(tuftFar, cx, (g.y0 + g.y1) / 2, cz, rr); for (const k of ['aGN', 'aRk', 'aGC']) far.setAttribute(k, tg.attributes[k]); }      // (the same tufts: their own attributes, shared)
       let fim = null; if (g.f.length) { fim = new THREE.InstancedMesh(shareGeo(flGeo, cx, (g.y0 + g.y1) / 2, cz, rr), flMat, g.f.length); fim.frustumCulled = true; g.f.forEach(([mm, col], k) => { fim.setMatrixAt(k, mm); fim.setColorAt(k, col); }); fim.instanceMatrix.needsUpdate = true; fim.instanceColor.needsUpdate = true; sc.add(fim); }
-      chunks.push({ x: cx, z: cz, hd: Math.hypot(hx, hz), im, cap: n, fim, fcap: g.f.length });
+      chunks.push({ x: cx, z: cz, hd: Math.hypot(hx, hz), im, cap: n, fim, fcap: g.f.length, near: tg, far });
     }
     this.styleChunks = chunks; this.grassCut = TR ? 100 : UL ? 145 : 235;      // where a group stops being drawn (the shader has flattened it by then)
+    this.grassFar = GRASS_FAR;
     this.styleInfo = { ms: Math.round(performance.now() - T0), grid: REAL ? this.fineInfo : [gx1 - gx0, gz1 - gz0].map((v) => Math.round(v / 2) + 1), grass: total, chunks: chunks.length, pines: nP, leafs: nL, far: nF, rocks: nR, shadows: this.shadowInfo, leaves: this.leafFx ? [this.leafFx.trees, this.leafFx.falling, this.leafFx.lying] : 0 };
     if (REAL) this.styleInfo.flora = { near: FLORA.n, far: farN, nearInstances: nFl };      // (counts by kind, for the checks)
     {   // draw the far shadow map now, while only the landscape is in the scene: no bike's shadow gets fixed into it
@@ -2683,6 +2694,7 @@ ${DIRT_COL}` : `
       const c = L[k], d = Math.max(0, Math.hypot(c.x - cam.x, c.z - cam.z) - (c.hd || 17));      // from the cell's nearest corner: every tuft the shader lets grow is within the count
       const f = d > (world.grassCut || 235) ? 0 : clamp((45 / Math.max(45, d)) ** 1.6, 0.1, 1);
       c.im.visible = f > 0; c.im.count = Math.max(1, Math.min(c.cap, Math.ceil(c.cap * (f + 0.09))));      // a few more than are up: the shader lets each one grow in
+      if (c.far) c.im.geometry = d > world.grassFar ? c.far : c.near;      // (a real road: the 2-segment tuft past GRASS_FAR)
       if (c.fim) c.fim.visible = d < 125;      // all of a cell's flowers or none; the shader has shrunk them away long before
     }
   }
