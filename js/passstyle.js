@@ -2334,8 +2334,13 @@ ${DIRT_COL}` : `
         else if (wall) F = e < bar + 3 ? y - 0.12 : lerp(y + t.wallH[s][i] + 0.06, nat, smoothstep(bar + 3, bar + 14, e));
         else F = lerp(y - 0.1, nat, smoothstep(bar + 0.5, bar + 14, e));
         const q = 1 / (d + 0.5), q2 = q * q, w = q2 * q2 * q2; SW[v] += w; SF[v] += w * F;
-        const beside = Math.abs(dx * t.tx[i] + dz * t.tz[i]) < 1.5;
-        if (LOOP && beside && (e < (t.kerb[s][i] ? t.kerbEdge(s, i) + 0.6 : hw + 0.9) || e < apX[s]) && y - 0.06 < RY[v]) RY[v] = y - 0.06;      // under this road's ribbon (either circuit's): the ground stays below it
+        const al = dx * t.tx[i] + dz * t.tz[i], beside = Math.abs(al) < 1.5;
+        // under this road's ribbon (either circuit's): the ground stays below it - 6 cm under the ribbon where this grid point lies
+        // along the road, not under this sample's own height: up to 1.5 m along on a steep grade that put the bed a grade x 1.5 m
+        // lower (Il Tuffo's 17 %: 25 cm, the ground 36 cm under the ribbon's edge - Task 11b). (The partner near the ridden road:
+        // y is its height at the point already, xY)
+        const yr = nearT && e < bar + 14 ? y : t.heightAt(i, al);
+        if (LOOP && beside && (e < (t.kerb[s][i] ? t.kerbEdge(s, i) + 0.6 : hw + 0.9) || e < apX[s]) && yr - 0.06 < RY[v]) RY[v] = yr - 0.06;
         if (!X && beside && e - bar < GIN[v]) GIN[v] = e - bar;      // beside this sample of the ridden circuit: how far past its barrier
         if (d < BD[v]) { BD[v] = d; GE[v] = e - bar; GW[v] = wall ? 1 : 0; if (LOOP) { const g0 = GA[s][i]; GV[v] = g0 > 0 ? Math.min(e - g0, GB[s][i] + 0.6 - e) : -9; GR[v] = e - (apX[s] || t.kerbEdge(s, i) + 0.6); } }
       }
@@ -2605,6 +2610,7 @@ ${DIRT_COL}` : `
     const apD = (sd, i) => { const a = t.apronW[sd][i]; return !(a > 0) ? 0 : t.kerb[sd][i] ? a : a + t.kerbW * smoothstep(0, 3, a); };
     {
       const pos = [], rdA = [], nor = [], idx = [], kb = [], wd = [], apA = []; let s = 0;
+      const EL = LOOP && !REAL ? [new Float32Array(N), new Float32Array(N)] : null;      // (a circuit: how far out the ribbon reaches per sample and side, for its edge skirt below)
       /* a real road: the asphalt to 15 cm past its edge whatever stands beside it (between the edge and a barrier the bikes
          ride the ground, the drape of js/realworld.js); those 15 cm are laid onto the ground (groundAt). (No wider: the ground
          can rise or fall away steeply there, and a straight line across would stand centimetres off the ground the wheels ride) */
@@ -2633,6 +2639,7 @@ ${DIRT_COL}` : `
           if (a0 > 0) L0 = Math.max(L0, hw + t.kerbWd[0][i] + a0 + 0.05); if (a1 > 0) L1 = Math.max(L1, hw + t.kerbWd[1][i] + a1 + 0.05);
         }
         if (i) s += Math.hypot(t.px[i] - t.px[i - 1], t.pz[i] - t.pz[i - 1]);
+        if (EL) { EL[0][i] = L0; EL[1][i] = L1; }
         pos.push(t.px[i] - nx * L0, y, t.pz[i] - nz * L0, t.px[i] + nx * L1, y, t.pz[i] + nz * L1); rdA.push(-L0, s, L1, s); nor.push(0, 1, 0, 0, 1, 0);
         const dt = LOOP ? dirtF(t, i) : 0; const k0 = LOOP ? t.kerbWd[0][i] : 0, k1 = LOOP ? t.kerbWd[1][i] : 0; kb.push(k0, k1, dt, k0, k1, dt);      // (how wide each side's kerb is, 0: none)
         if (DP) wd.push(DP[i], DP[i]);
@@ -2649,6 +2656,7 @@ ${DIRT_COL}` : `
       if (DP) g.setAttribute('aWd', new THREE.Float32BufferAttribute(wd, 1));
       if (APR) g.setAttribute('aAp', new THREE.Float32BufferAttribute(apA, 2));
       const m = new THREE.Mesh(g, roadMat(hw, LOOP, KW, s, DT === t ? DW : null, WR, REAL ? [6, 18] : null, APR)); m.receiveShadow = true; m.name = 'psRoad'; sc.add(m);
+      const XE = XT ? { L: [new Float32Array(XT.n), new Float32Array(XT.n)], y: [new Float32Array(XT.n), new Float32Array(XT.n)], on: new Uint8Array(XT.n) } : null;      // (the partner's ribbon edges as drawn, for its edge skirt below)
       if (XT) {   // the partner's own road: only where it leaves the ridden circuit, a centimetre lower, drawn under it where they meet
         // (and without an apron: the Waldring's, seen from its Motard loop beyond the barriers, ends at its kerbs; grass behind them, its gravel where it is)
         const p2 = [], r2 = [], n2 = [], i2 = [], k2 = [], w2 = [], DX = WR ? dips(XT) : null; let s2 = 0, rows = 0, prev = false;
@@ -2665,7 +2673,9 @@ ${DIRT_COL}` : `
           if (!KEEP[i]) { prev = false; continue; }
           const L0 = XT.kerb[0][i] ? XT.kerbEdge(0, i) + 0.05 : hw + 0.35, L1 = XT.kerb[1][i] ? XT.kerbEdge(1, i) + 0.05 : hw + 0.35, nx = XT.nx[i], nz = XT.nz[i], dt = dirtF(XT, i);
           const xl = XT.px[i] - nx * L0, zl = XT.pz[i] - nz * L0, xr = XT.px[i] + nx * L1, zr = XT.pz[i] + nz * L1;
-          p2.push(xl, xY(i, xl, zl) - 0.012, zl, xr, xY(i, xr, zr) - 0.012, zr); r2.push(-L0, s2, L1, s2); n2.push(0, 1, 0, 0, 1, 0);
+          const yl = xY(i, xl, zl) - 0.012, yr = xY(i, xr, zr) - 0.012;
+          p2.push(xl, yl, zl, xr, yr, zr); r2.push(-L0, s2, L1, s2); n2.push(0, 1, 0, 0, 1, 0);
+          XE.L[0][i] = L0; XE.L[1][i] = L1; XE.y[0][i] = yl; XE.y[1][i] = yr; XE.on[i] = 1;
           k2.push(XT.kerbWd[0][i], XT.kerbWd[1][i], dt, XT.kerbWd[0][i], XT.kerbWd[1][i], dt); if (DX) w2.push(DX[i], DX[i]);
           if (prev) { const a = (rows - 1) * 2; i2.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
           rows++; prev = true;
@@ -2690,9 +2700,62 @@ ${DIRT_COL}` : `
           prev = on;
         }
       }
+      /* (Task 11b) a circuit: its ribbon is a sheet 2 cm over the centre line's height, and the fine ground beside and under it lies
+         8-14 cm lower - the road bed (py - 0.12), kept under the ribbon so the 2 m triangles never poke through the asphalt - and on
+         the inside of Il Tuffo's corkscrew up to 36 cm (the bed there is blended mostly from the lower samples further round). The
+         earth skirt above is the open roads' only, so nothing closed that step: from a low eye you looked into the slot under the
+         asphalt. Here the earth runs on from the ribbon's edge itself, out over SKW and down to SKD under the drawn ground there:
+         a low shoulder of the same ground (its aRoad counted as the corridor's GR counts it), never a gap
+         (tools/circuit/edge.check.js) */
+      const sgv = [], sk0 = sp.length;      // (sk0: where the circuit skirt's vertices start)
+      if (EL) {
+        const SKW = 0.5, SKD = 0.06;
+        // one cross-section of the skirt: the ribbon's edge (L out from track T's sample i on side sd, at height y), and w further out
+        // SKD under the drawn ground. ref: where the ground's own aRoad counts from on that side
+        const row = (T, i, sd, L, y, ref, w) => {
+          const sg = sd ? 1 : -1, nx = T.nx[i] * sg, nz = T.nz[i] * sg, xb = T.px[i] + nx * (L + w), zb = T.pz[i] + nz * (L + w);
+          sp.push(T.px[i] + nx * L, y, T.pz[i] + nz * L, xb, Math.min(surf(xb, zb).y, y - 0.05) - SKD, zb); sr.push(L - ref, L + w - ref); sgv.push(-9, -9);
+        };
+        const quad = (sd) => { const a = (rows - 1) * 2; if (sd) si.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); else si.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); };      // (wound to face up and out)
+        // the partner's road drawn at (x, z) (its quad between two drawn rows): where it leaves the ridden one it lies right by the
+        // ridden edge, about 3 cm lower (a centimetre under the ridden plane). There the ridden skirt drops at once (5 cm out), under
+        // that asphalt, not over it - eased over 3 rows either way, so its foot never jumps
+        const onX = XE ? (x, z) => {
+          const j = XT.nearest(x, z, -1), k = XT.along(j, x, z) >= 0 ? j : (j - 1 + XT.n) % XT.n, k1 = (k + 1) % XT.n;
+          if (!XE.on[k] || !XE.on[k1]) return false; const l = XT.lateral(j, x, z), sd = l < 0 ? 0 : 1; return Math.abs(l) < Math.min(XE.L[sd][k], XE.L[sd][k1]);
+        } : () => false;
+        const SW = [new Float32Array(N).fill(SKW), new Float32Array(N).fill(SKW)];
+        if (XE) for (const sd of [0, 1]) {
+          const sg = sd ? 1 : -1, cov = new Uint8Array(N);
+          for (let i = 0; i < N; i++) { const d = EL[sd][i] + 0.1; cov[i] = onX(t.px[i] + t.nx[i] * sg * d, t.pz[i] + t.nz[i] * sg * d) ? 1 : 0; }
+          for (let i = 0; i < N; i++) for (let o = -3; o <= 3; o++) if (cov[(i + o + N) % N]) SW[sd][i] = Math.min(SW[sd][i], SKW - (SKW - 0.05) * (1 - Math.abs(o) / 4));
+        }
+        for (const sd of [0, 1]) for (let k = 0; k <= N; k++) {      // (k = N: the first sample again, closing the lap)
+          const i = k % N, ref = t.kerbEdge(sd, i) + (t.def.apron && t.apronW && t.apronW[sd][i] > 0 ? t.apronW[sd][i] : 0) + 0.6;
+          row(t, i, sd, EL[sd][i], t.py[i] + 0.02, ref, SW[sd][i]); if (k) quad(sd); rows++;
+        }
+        // the partner's own road has the same edge: its skirt too, wherever its ribbon is drawn
+        if (XE) for (const sd of [0, 1]) {
+          let prev = false;
+          for (let i = 0; i < XT.n; i++) {
+            if (!XE.on[i]) { prev = false; continue; }
+            row(XT, i, sd, XE.L[sd][i], XE.y[sd][i], XT.kerbEdge(sd, i) + 0.6, SKW); if (prev) quad(sd); rows++; prev = true;
+          }
+        }
+      }
       const sg2 = new THREE.BufferGeometry(); sg2.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg2.setAttribute('aRoad', new THREE.Float32BufferAttribute(sr, 1)); sg2.setIndex(si); sg2.computeVertexNormals();
       if (REAL) { sg2.setAttribute('aFor', new THREE.Float32BufferAttribute(new Float32Array(sr.length), 1)); sg2.setAttribute('aRock', new THREE.Float32BufferAttribute(new Float32Array(sr.length), 1)); }
-      const sm = new THREE.Mesh(sg2, tm); sm.receiveShadow = true; sc.add(sm);
+      if (EL) {
+        sg2.setAttribute('aGrav', new THREE.Float32BufferAttribute(sgv, 1));      // (no gravel on it)
+        // shaded as the ground it runs into, not as the slope it is: each cross-section takes the ground's normal at its foot (over
+        // 2 m, as the fine grid's vertex normals are), so the shoulder does not stand out as a lighter or darker band
+        const NA = sg2.attributes.normal;
+        for (let v = sk0 / 3; v < NA.count; v += 2) {
+          const x = sp[v * 3 + 3], z = sp[v * 3 + 5], hx = (surf(x + 1, z).y - surf(x - 1, z).y) / 2, hz = (surf(x, z + 1).y - surf(x, z - 1).y) / 2, l = Math.hypot(hx, 1, hz);
+          NA.setXYZ(v, -hx / l, 1 / l, -hz / l); NA.setXYZ(v + 1, -hx / l, 1 / l, -hz / l);
+        }
+      }
+      const sm = new THREE.Mesh(sg2, tm); sm.receiveShadow = true; if (EL) sm.name = 'psEdgeSkirt'; sc.add(sm);
     }
 
     /* ---- dry-stone retaining walls on the hill side, with the ground carried over their top */
