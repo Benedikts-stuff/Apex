@@ -77,33 +77,35 @@
       return P.slice(0, ib + 1).concat(inf.slice(1, -1), P.slice(ir));
     }
   };
-  /* Capo Vento: a closed circuit on a cliff-top coast, driven clockwise (mostly right-handers). The long main straight has a kink and,
-     at its braking point, a crest (Il Faro's swell); a hard stop into a right hairpin, a climb to a blind crest and the left-right
-     plunge of Il Tuffo, the two quick downhill rights of I Gemelli, down along the cliff to the harbour and Il Porto, a right-left
-     that can be cut over its kerbs and apron. Solved so the lap closes (tools/circuit/lib.js closeLap: the climb after La Vela and
-     the straight from Il Porto to the line). elevLen is the built length, so elev, swells, cut and turns are metres from the line */
+  /* Capo Vento: a closed circuit on a cliff-top coast, driven clockwise. The long main straight has a kink and, before its braking point, a
+     crest (Il Faro's swell); a hard stop into a right hairpin, La Vela (a medium left) down the east side, Il Carrubo (right) and a steep
+     climb (12 %) through the sweeper La Scogliera to the blind crest of Il Tuffo, a left and at once a right plunging 16 m; downhill to the
+     two quick rights of I Gemelli, back up the west side through Lo Scoglio (left) and La Salina (right) to the harbour and Il Porto, a
+     right-left that can be cut over its kerbs and the apron on its insides. Solved so the lap closes (tools/circuit/lib.js closeLap: the run
+     from I Gemelli to Lo Scoglio and the straight from Il Porto to the line). elevLen is the built length, so elev, swells, cut and turns
+     are metres from the line */
   AX.TRACKS.capovento = {
     id: 'capovento', name: 'CAPO VENTO', sub: { de: 'Rundkurs · 3,2 km · 9 Kurven', en: 'Circuit · 3.2 km · 9 corners' },
     width: 12, theme: 'forest', seed: 71, styled: true,
-    elevLen: 3192.4,
-    elev: [[0, 8], [150, 9], [265, 13], [400, 9.5], [527, 5.5], [600, 4], [700, 5.5], [882, 15], [1123, 29], [1199, 33], [1322, 40], [1367, 43.15], [1392, 44],
-      [1427, 42.25], [1442, 40.5], [1467, 36.7], [1497, 31.7], [1532, 27.5], [1567, 25.4], [1662, 21.5], [1822, 16.5], [1952, 12.5], [2092, 9],
-      [2282, 5], [2482, 2], [2672, 0.5], [2832, 0], [2932, 1.5], [3062, 5.5], [3142, 7.6]],
+    elevLen: 3163.7,
+    elev: [[0, 8], [150, 9], [265, 13], [400, 9.5], [527, 5.5], [600, 4], [690, 5], [971, 20], [1084, 24], [1130, 27], [1230, 38], [1330, 43],
+      [1482, 45], [1527, 48.15], [1552, 49], [1587, 47.25], [1602, 45.5], [1627, 41.7], [1657, 36.7], [1692, 32.5], [1727, 30.4], [1907, 25],
+      [2100, 20], [2290, 15], [2463, 8], [2608, 2], [2789, 0.3], [2853, 0], [2930, 1.2], [3050, 5], [3115, 7.6]],
     // Il Faro's crest before the braking point ([where, height, half-width]), on top of the brow of the main straight: the bikes go light,
     // the quickest lift the front for a moment (tools/circuit/ai.check.js). Higher or narrower and they fly: 0.7 m over 14 m throws
     // every bike 0.5-0.9 s with both wheels off at 55-60 m/s
     rough: { base: 0.004, baseLam: [14, 31], swells: [[265, 0.4, 40]] },
     kerbs: { in: [2.0, 3.0], out: [1.5, 2.4] }, apron: 5,
-    cut: [[2819, 2899]],      // Il Porto, entry to exit
-    turns: [[527, 'IL FARO'], [620, 'LA VELA'], [1123, 'IL CARRUBO'], [1416, 'IL TUFFO'], [1582, 'I GEMELLI'], [1949, 'LA SCOGLIERA'], [2480, 'LO SCOGLIO'],
-      [2675, 'LA SALINA'], [2824, 'IL PORTO']],
+    cut: [[2784, 2858]],      // Il Porto, entry to exit
+    turns: [[527, 'IL FARO'], [620, 'LA VELA'], [971, 'IL CARRUBO'], [1322, 'LA SCOGLIERA'], [1580, 'IL TUFFO'], [1907, 'I GEMELLI'], [2463, 'LO SCOGLIO'],
+      [2608, 'LA SALINA'], [2789, 'IL PORTO']],
     // tools/circuit/check.js: icons = [name, from, to, rise min, max [m], steepest grade min, max (signed, - = down)]
-    target: { km: 3.2, relief: 45, icons: [['IL FARO', 265, 560, -10, -4, -0.07, -0.01], ['IL TUFFO', 1392, 1532, -18, -15, -0.18, -0.12],
-      ['I GEMELLI', 1582, 1819, -14, -4, -0.08, -0.01]] },
+    target: { km: 3.2, relief: 45, icons: [['IL FARO', 265, 560, -10, -4, -0.07, -0.01], ['IL TUFFO', 1552, 1692, -18, -15, -0.18, -0.12],
+      ['I GEMELLI', 1907, 2290, -14, -4, -0.08, -0.01]] },
     build: () => turtle(0, 0, 0, [
-      ['S', 120], ['T', 8, 600], ['S', 330], ['T', 175, 16], ['S', 40], ['T', -80, 55], ['S', 422.17], ['T', 50, 90], ['S', 220],
-      ['T', -50, 35], ['S', 6], ['T', 35, 35], ['S', 100], ['T', 40, 110], ['S', 80], ['T', 45, 110], ['S', 130],
-      ['T', 50, 160], ['S', 390], ['T', -30, 70], ['S', 160], ['T', 117, 45], ['S', 60], ['T', 60, 19], ['S', 20], ['T', -60, 19], ['S', 302.89]
+      ['S', 120], ['T', 8, 600], ['S', 330], ['T', 175, 16], ['S', 40], ['T', -82, 47], ['S', 281], ['T', 110, 59], ['S', 238], ['T', -53, 164], ['S', 106],
+      ['T', -82, 35], ['S', 10], ['T', 82, 35], ['S', 217], ['T', 78, 119], ['S', 63], ['T', 78, 116], ['S', 173.11], ['T', -91, 66], ['S', 40],
+      ['T', 137, 38], ['S', 90], ['T', 70, 20], ['S', 15], ['T', -70, 20], ['S', 310.63]
     ]).slice(0, -1)
   };
   AX.TRACK_ORDER = ['pass', 'waldring', 'waldmoto', 'capovento', 'kesselberg', 'oberjoch'];

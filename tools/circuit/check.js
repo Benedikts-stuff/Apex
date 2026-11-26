@@ -123,8 +123,8 @@ function checkTrack(id) {
 
   // a cut of a chicane must still bend, and must gain 0.2-0.5 s on the strada. The cut line: relaxed with its bounds widened over the span to
   // the road, kerb and apron (0.5 m short of their edge, as surfaceAt has them: RUNOFF out to kerbEdge + apronW where there is a kerb or an
-  // apron, else grass from the road's edge; the racing line's 1.5 m inside the road elsewhere). cut_still_bends: its sharpest curvature
-  // inside the span is at least 1/60 (the cut does not straighten the chicane out); cut_gain: its time against the racing line's, over the
+  // apron, else grass from the road's edge; the racing line's 1.5 m inside the road elsewhere). cut_still_bends: inside the span it still
+  // turns at least 1/60 both ways, one for each of the chicane's bends (the cut does not straighten the chicane out); cut_gain: its time against the racing line's, over the
   // span and 80 m either side of it (the braking before, the drive out)
   const cuts = def.cut || [];
   if (!cuts.length) { skip('cut_still_bends', 'no def.cut'); skip('cut_gain', 'no def.cut'); }
@@ -136,8 +136,9 @@ function checkTrack(id) {
       const i0 = idxAt(t, s0), i1 = idxAt(t, s1) + (idxAt(t, s1) < idxAt(t, s0) ? N : 0), wlo = Float64Array.from(lo), whi = Float64Array.from(hi);
       for (let i = i0; i <= i1; i++) { const j = wrapI(t, i); wlo[j] = Math.min(lo[j], -(edge(0, j) - 0.5)); whi[j] = Math.max(hi[j], edge(1, j) - 0.5); }
       const kCut = t.lineCurvature(U.smoothLoop(U.relaxLine(t, wlo, whi), 3, 2));
-      let kmax = 0; for (let i = i0; i <= i1; i++) kmax = Math.max(kmax, Math.abs(kCut[wrapI(t, i)]));
-      test('cut_still_bends ' + fmt(s0) + '-' + fmt(s1), kmax >= 1 / 60, 'tightest radius ' + fmt(1 / Math.max(kmax, 1e-6)) + ' m', '<= 60 m');
+      let kR = 0, kL = 0; for (let i = i0; i <= i1; i++) { const k = kCut[wrapI(t, i)]; kR = Math.max(kR, k); kL = Math.max(kL, -k); }
+      const rad = (k) => fmt(1 / Math.max(k, 1e-6));
+      test('cut_still_bends ' + fmt(s0) + '-' + fmt(s1), kR >= 1 / 60 && kL >= 1 / 60, 'tightest right ' + rad(kR) + ' m, left ' + rad(kL) + ' m', 'both <= 60 m');
       const gain = spanTime(t, vBase, i0 - m, i1 + m) - spanTime(t, t.speedProfile(AX.BIKES.strada, 1, kCut), i0 - m, i1 + m);
       test('cut_gain ' + fmt(s0) + '-' + fmt(s1), gain >= 0.2 && gain <= 0.5, gain, '0.2-0.5 s');
     }
