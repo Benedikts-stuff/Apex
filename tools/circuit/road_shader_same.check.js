@@ -3,6 +3,9 @@
 // does for the terrain) with apron undefined, from both versions, and compares: loop and open roads, dry and wet (every graphics
 // level), dirt on and off, the real road's dash. Also the program's cache key, the uniforms and the material's own settings.
 // Then, on the working tree only: apron false / 0 is the same as undefined, and an apron changes the loop road's shader (aAp, vAp).
+// Sand (the canyon's drifts, roadMat's 9th argument): without it (undefined, null, false) every case above, with and without an
+// apron, is byte-identical to SAND_BASE (0c94bda, the last commit before the sand); sand on an open road changes nothing (it is a
+// circuit's); sand on a loop road adds aSd / vSd / vPw and uT and gets its own cache key, dry and at every wet level.
 // Usage: node tools/circuit/road_shader_same.check.js [baseline-rev]      (default 1f5576d: the spec commit, before Task 6, while that
 // commit still exists, else the merge-base with main - as tools/realroad/test/terrain_shader_same.check.js does)
 'use strict';
@@ -17,8 +20,8 @@ function loadRoadMat(src) {
   assert(a > 0 && b > a && c > b, 'markers');
   const P = new Proxy({}, { get: (_, k) => ({ toString: () => 'P_' + String(k), r: 'P_' + String(k) }) });
   const THREE = { DoubleSide: 'DoubleSide', MeshStandardMaterial: function (o) { this.params = o; this.userData = {}; } };
-  const f = new Function('THREE', 'P', 'C', 'v3', 'GLSL_NOISE', 'SUNV', 'MATTE', src.slice(a, c) + '\nreturn roadMat;');
-  return f(THREE, P, (h) => ({ hex: h }), (x) => 'V3(' + (x && x.hex ? 'C_' + x.hex : String(x)) + ')', '/*NOISE*/', 'SUNV', (s) => 'MATTE(' + s + ')');
+  const f = new Function('THREE', 'P', 'C', 'v3', 'GLSL_NOISE', 'SUNV', 'MATTE', 'AX', src.slice(a, c) + '\nreturn roadMat;');
+  return f(THREE, P, (h) => ({ hex: h }), (x) => 'V3(' + (x && x.hex ? 'C_' + x.hex : String(x)) + ')', '/*NOISE*/', 'SUNV', (s) => 'MATTE(' + s + ')', { windT: { value: 0 } });
 }
 const SH = () => ({
   uniforms: {},
@@ -56,4 +59,24 @@ for (const wet of [null, WET('high')]) {
   assert(JSON.parse(y)[3] !== JSON.parse(x)[3], 'an apron needs its own program cache key');
 }
 console.log('with an apron: the loop road gets aAp and its own cache key, dry and wet: ok');
+// sand: pinned against the last commit before it (when that commit exists: else skipped, with a note)
+const SAND_BASE = '0c94bda', hasSB = (() => { try { cp.execFileSync('git', ['cat-file', '-e', SAND_BASE + '^{commit}'], { cwd: root, stdio: 'ignore' }); return true; } catch (e) { return false; } })();
+const SAND = { col: { hex: '#c4a974' }, wind: [0.7071, 0.7071] };
+if (hasSB) {
+  const SB = loadRoadMat(srcOf(SAND_BASE)); let k = 0;
+  for (const [name, args] of cases) for (const ap of [undefined, true]) {
+    const x = build(SB, [...args.slice(0, 6), args[6], ap]);
+    for (const sd of [undefined, null, false]) assert.strictEqual(build(W, [...args.slice(0, 6), args[6], ap, sd]), x, 'sand=' + sd + ' differs from ' + SAND_BASE + ' for ' + name + ' apron=' + !!ap + ' wet=' + (args[5] ? args[5].q : 'dry') + ' dirt=' + (args[4] ? 'on' : 'off'));
+    k++;
+  }
+  console.log(k + ' cases (every case above, with and without an apron): without sand identical to ' + SAND_BASE);
+} else console.log('note: ' + SAND_BASE + ' not in this repository: the no-sand pin against it skipped');
+for (const [name, args] of cases) if (!args[1]) assert.strictEqual(build(W, [...args.slice(0, 6), args[6], undefined, SAND]), build(W, args), 'sand on an open road must change nothing (' + name + ')');
+for (const wet of [null, 'high', 'medium', 'low', 'ultra', 'trash']) for (const ap of [undefined, true]) {
+  const a = [6, true, 1.35, 3379.99, null, wet && WET(wet), null, ap], x = build(W, a), y = build(W, [...a, SAND]);
+  assert(y !== x && /attribute vec3 aSd/.test(y) && /vSd/.test(y) && /vPw/.test(y) && !/aSd|vSd|vPw/.test(x), 'sand must add aSd / vSd / vPw (wet=' + wet + ')');
+  assert(JSON.parse(y)[2].includes('uT') && !JSON.parse(x)[2].includes('uT'), 'sand needs uT (the veil), and only sand');
+  assert(JSON.parse(y)[3] !== JSON.parse(x)[3], 'sand needs its own program cache key');
+}
+console.log('with sand: open roads unchanged; the loop road gets aSd, uT and its own cache key, dry and at every wet level: ok');
 console.log('road shader same ok');
