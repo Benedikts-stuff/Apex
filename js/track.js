@@ -134,6 +134,10 @@
     rough: { base: 0.004, baseLam: [14, 31], swells: [[2344, 0.45, 30]] },
     kerbs: { in: [2.0, 3.0], out: [1.5, 2.4] }, apron: 5,
     cut: [[290, 359]],      // La Mesa, entry to exit
+    // the canyon look (js/passstyle.js LOOKS.canyon) and its land (Track._landSetup): a sandy floor with low rock steps near the road, the
+    // far ground terraced into mesas of 1-3 levels 40 m apart from 155 m out, and behind the outside barrier of Los Buitres' fast right
+    // (the -n side) the ground falling 32 m under the road into a gorge
+    look: 'canyon', land: { steps: 2.6, mesas: { step: 40, levels: [1, 3], rise: 0.22 }, edge: [2330, 2480, -1, 32] },
     turns: [[290, 'LA MESA'], [449, 'EL COYOTE'], [706, 'LA PARED'], [1146, 'EL MIRADOR'], [1551, 'LA CUEVA'], [1682, 'EL SALTO'], [1975, 'LAS AGUJAS'],
       [2154, 'LOS BUITRES'], [2697, 'EL ARROYO'], [2964, 'LA CANTERA']],
     // tools/circuit/check.js: icons = [name, from, to, rise min, max [m], steepest grade min, max (signed, - = down)]
@@ -289,6 +293,7 @@
         this._aprons();
         this._corners();
         if (this.def.land && this.def.land.sea) this._seaSetup();      // (after the zones: the coast keeps clear of the barriers)
+        if (this.def.land && (this.def.land.mesas || this.def.land.edge || this.def.land.steps)) this._landSetup();      // (so does the canyon's land)
       } finally { OPEN = false; }
       this.startIdx = this.open ? 70 : 0;
       this.finishIdx = this.open ? this.n - 150 : 0; this.finishS = this.finishIdx * this.ds;
@@ -747,22 +752,25 @@
     terrainH(x, z) {
       if (this.real) return this._terrainReal(x, z);
       const R = 55, cell = this.tcell, cx = Math.floor(x / cell), cz = Math.floor(z / cell);
-      let ws = 0, rs = 0, dmin = 1e9, hNear = 0, iN = -1;
+      let ws = 0, rs = 0, dmin = 1e9, hNear = 0, iN = -1, gmin = 1e9;
+      const LB = this.land ? this.land.B : null;
       for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
         const list = this.tg.get((cx + a) + ',' + (cz + b)); if (!list) continue;
         for (let q = 0; q < list.length; q++) {
           const i = list[q], dx = this.px[i] - x, dz = this.pz[i] - z, d2 = dx * dx + dz * dz; if (d2 > R * R) continue;
           const d = Math.sqrt(d2); if (d < dmin) { dmin = d; hNear = this.py[i]; iN = i; }
+          if (LB && d - LB[i] < gmin) gmin = d - LB[i];      // (the canyon's land: metres past the nearest widest barrier)
           const f = 1 - d / R, w = f * f / (d2 + 6); ws += w; rs += w * this.res[i];
         }
       }
-      if (dmin === 1e9 && this.sea) dmin = this._dRoad(x, z);      // (a sea track: the far ridge by the road's distance as the browser's ground has it)
+      if (dmin === 1e9 && (this.sea || this.land)) dmin = this._dRoad(x, z);      // (a sea or canyon track: the far ridge by the road's distance as the browser's ground has it)
       const base = this.planeH(x, z); this.lastRoadD = dmin;
       let h = base + (ws > 0 ? rs / ws * clamp(ws * 400, 0, 1) : 0);
       const amp = smoothstep(this.hw + 2, 45, dmin);
       h += (vnoise2(x * 0.022, z * 0.022) - 0.5) * 12 * amp + (vnoise2(x * 0.09 + 7, z * 0.09 + 3) - 0.5) * 1.6 * amp;
       const far = smoothstep(60, 500, dmin); h += (ridge(x * 0.003, z * 0.003) * 70 - 20) * far;
       if (this.sea) h = this._seaH(x, z, h);      // (def.land.sea: the coast; never near the road, see _seaSetup)
+      if (this.land) h = this._landH(x, z, h, dmin, gmin);      // (the canyon's steps, gorge and mesas; never within 4 m past a barrier, see _landSetup)
       // flat by the road; a circuit with an apron (def.apron) out past the widest outside kerb (2.4 m) and the apron, the ease moved out as far.
       // There the flat is the road's own height beside the point (the grid holds every third sample: on a 17 % grade the nearest of
       // those can be 25 cm off), so the ground under the apron stays 12 cm under it all the way out
@@ -801,21 +809,24 @@
         C[b] = m + 14 * vnoise2(v * 0.006 + 3.1, 7.7) + 4 * vn(v * 0.031, 2.3);      // coves and points: outward only
       }
       const CL = new Float32Array(N); for (let i = 0; i < N; i++) CL[i] = Math.max(S.from, Math.max(this.bar[0][i], this.bar[1][i]) + 15) + 1.5;
-      /* the distance to the road on a 20 m grid out to 900 m round the bounds, every third sample, interpolated: exactly js/passstyle.js
-         dRoad. terrainH takes it where no sample lies within 55 m, so its far ridge is the one the browser's ground (natAt) draws: there
-         the two agree, and what is checked here (tools/circuit/sea.check.js) is what is seen */
-      const b = this.bounds, DF = 20, x0 = b.minX - 900, z0 = b.minZ - 900, nx = Math.ceil((b.maxX - b.minX + 1800) / DF) + 1, nz = Math.ceil((b.maxZ - b.minZ + 1800) / DF) + 1, DR = new Float32Array(nx * nz);
+      this.sea = { dx, dz, level: S.level, v0, bin: BIN, nb, C, CL, DR: this._dRoadGrid() };
+      this.lastSea = -1e9;
+      if (this.def.land.head) this._headSetup();
+    }
+    /* the distance to the road on a 20 m grid out to 900 m round the bounds, every third sample, interpolated: exactly js/passstyle.js
+       dRoad. terrainH takes it (a sea or canyon track) where no sample lies within 55 m, so its far ridge is the one the browser's ground
+       (natAt) draws: there the two agree, and what is checked (tools/circuit/sea.check.js, canyon.check.js) is what is seen */
+    _dRoadGrid() {
+      const N = this.n, b = this.bounds, DF = 20, x0 = b.minX - 900, z0 = b.minZ - 900, nx = Math.ceil((b.maxX - b.minX + 1800) / DF) + 1, nz = Math.ceil((b.maxZ - b.minZ + 1800) / DF) + 1, DR = new Float32Array(nx * nz);
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
         const x = x0 + i * DF, z = z0 + j * DF; let m = 1e18;
         for (let k = 0; k < N; k += 3) { const ex = this.px[k] - x, ez = this.pz[k] - z, d = ex * ex + ez * ez; if (d < m) m = d; }
         DR[j * nx + i] = Math.sqrt(m);
       }
-      this.sea = { dx, dz, level: S.level, v0, bin: BIN, nb, C, CL, DR: { x0, z0, nx, nz, DF, v: DR } };
-      this.lastSea = -1e9;
-      if (this.def.land.head) this._headSetup();
+      return { x0, z0, nx, nz, DF, v: DR };
     }
     _dRoad(x, z) {
-      const G = this.sea.DR, b = this.bounds, fx = (x - G.x0) / G.DF, fz = (z - G.z0) / G.DF;
+      const G = (this.sea || this.land).DR, b = this.bounds, fx = (x - G.x0) / G.DF, fz = (z - G.z0) / G.DF;
       if (fx < 0 || fz < 0 || fx >= G.nx - 1 || fz >= G.nz - 1) return 900 + Math.max(0, Math.hypot(Math.max(b.minX - x, 0, x - b.maxX), Math.max(b.minZ - z, 0, z - b.maxZ)) - 900);
       const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * G.nx + i, D = G.v;
       return (D[k] * (1 - u) + D[k + 1] * u) * (1 - v) + (D[k + G.nx] * (1 - u) + D[k + G.nx + 1] * u) * v;
@@ -881,6 +892,63 @@
     seaLift(h) {
       const L = this.sea.level, d = h - (L + 3);
       return d >= 2 ? h : d <= -2 ? L + 3 : L + 3 + (d + 2) * (d + 2) / 8;
+    }
+
+    /* ---------- the canyon's land (def.land = { steps, mesas, edge }: Mesa Roja, js/passstyle.js LOOKS.canyon). Nothing of it comes nearer
+       than 4 m past a sample's widest barrier (+ 1.5 m, as only every third sample is asked: Track.tg; eased in over the next 8 m): the
+       flat band, the apron and the ground by the barriers stay exactly as without it (tools/circuit/canyon.check.js). Built in node too.
+         steps  the floor near the road terraced in patches into low steps of `steps` m (each riser over the top third of its step, steep:
+                the terrain shader draws it as rock), fading out between 130 and 160 m from the road
+         mesas  { step, levels: [lo, hi], rise }: from 155 m from the road (eased in to 240 m) the ground terraced into tablelands - flat
+                treads `step` m apart in world height (from the lowest road - 4 m), each riser over the top `rise` of its step (cliffs),
+                no higher than lo ... hi steps (a slow noise picks the cap, steep where it changes): flat-topped mesas of 1-3 levels. In the
+                browser the mountains' rise comes on before the terracing (mesaShape on lastPre, the height before it: js/passstyle.js natAt)
+         edge   [s0, s1, side, depth] (Los Buitres): behind the barrier on side `side` (-1 the -n side, +1 the +n side) from s0 to s1, eased in
+                and out over 50 m before and after, the ground falls to `depth` m under the road: from 4 m past that barrier over 14 m (a
+                cliff), a floor out to 42 m past it, up again by 66 m - a gorge between the road and the land beyond */
+    _landSetup() {
+      const L = this.def.land, N = this.n, B = new Float32Array(N); let yMin = 1e9;
+      for (let i = 0; i < N; i++) { B[i] = Math.max(this.bar[0][i], this.bar[1][i]); yMin = Math.min(yMin, this.py[i]); }
+      const M = L.mesas ? { step: L.mesas.step, levels: L.mesas.levels, rise: L.mesas.rise, y0: yMin - 4 } : null;
+      let E = null;
+      if (L.edge) {
+        const [s0, s1, side, depth] = L.edge, T = 50, i0 = Math.round((s0 - T) / this.ds), i1 = Math.round((s1 + T) / this.ds), bb = [1e9, 1e9, -1e9, -1e9];
+        for (let k = i0; k <= i1; k++) { const j = this.wr(k); bb[0] = Math.min(bb[0], this.px[j]); bb[1] = Math.min(bb[1], this.pz[j]); bb[2] = Math.max(bb[2], this.px[j]); bb[3] = Math.max(bb[3], this.pz[j]); }
+        const R = 140; bb[0] -= R; bb[1] -= R; bb[2] += R; bb[3] += R;
+        E = { s0, s1, side, depth, sd: side > 0 ? 1 : 0, T, i0, i1, bb };
+      }
+      this.land = { DR: this._dRoadGrid(), B, steps: L.steps || 0, mesas: M, edge: E };
+      this.lastPre = 0;
+    }
+    // (x, z) on the canyon's land: h the ground so far, d the distance to the road, gmin metres past the nearest widest barrier (55 m round)
+    _landH(x, z, h, d, gmin) {
+      const L = this.land, gw = smoothstep(5.5, 13.5, gmin); let g = h;
+      if (gw > 0) {
+        if (L.edge) { const E = this._edgeAt(x, z); if (E) g = lerpN(g, Math.min(g, E.y + 3 * vn(x * 0.04 + 2, z * 0.04 + 6)), E.w * gw); }
+        if (L.steps) {
+          const m = gw * smoothstep(0.45, 0.6, vnoise2(x * 0.011 + 5.3, z * 0.011 - 2.1)) * (1 - smoothstep(130, 160, d));
+          if (m > 0) { const S = L.steps, u = g / S, k = Math.floor(u); g = lerpN(g, (k + smoothstep(0.66, 1, u - k)) * S, m); }
+        }
+      }
+      this.lastPre = g;
+      return L.mesas ? this.mesaShape(g, x, z, d) : g;
+    }
+    // the gorge at (x, z): { w: how much of it, y: its floor } or null (off its span, on the other side, or not behind that barrier)
+    _edgeAt(x, z) {
+      const E = this.land.edge, bb = E.bb; if (x < bb[0] || z < bb[1] || x > bb[2] || z > bb[3]) return null;
+      let kb = E.i0, db = 1e18;
+      for (let k = E.i0; k <= E.i1; k += 2) { const j = this.wr(k), dx = this.px[j] - x, dz = this.pz[j] - z, d2 = dx * dx + dz * dz; if (d2 < db) { db = d2; kb = k; } }
+      for (const k of [kb - 1, kb + 1]) { if (k < E.i0 || k > E.i1) continue; const j = this.wr(k), dx = this.px[j] - x, dz = this.pz[j] - z, d2 = dx * dx + dz * dz; if (d2 < db) { db = d2; kb = k; } }
+      const j = this.wr(kb), sj = kb * this.ds, A = smoothstep(E.s0 - E.T, E.s0, sj) * (1 - smoothstep(E.s1, E.s1 + E.T, sj)); if (A <= 0) return null;
+      const e = this.lateral(j, x, z) * E.side - this.bar[E.sd][j], P = smoothstep(4, 18, e) * (1 - smoothstep(42, 66, e));
+      return P > 0 ? { w: A * P, y: this.py[j] - E.depth } : null;
+    }
+    // the mesas: the ground h at (x, z), d metres from the road, terraced (def.land.mesas; exactly h nearer than 155 m)
+    mesaShape(h, x, z, d) {
+      const M = this.land && this.land.mesas, w = M ? smoothstep(155, 240, d) : 0; if (w <= 0) return h;
+      const u = (h - M.y0) / M.step, k = Math.floor(u), cap = M.levels[0] + (M.levels[1] - M.levels[0]) * smoothstep(0.4, 0.6, vnoise2(x * 0.004 + 1.7, z * 0.004 - 3.3));
+      const t = Math.min(k + smoothstep(1 - M.rise, 1, u - k), cap);
+      return lerpN(h, M.y0 + t * M.step, w);
     }
 
     /* ---------- a mountain stream crossing under the road (stone bridge) */

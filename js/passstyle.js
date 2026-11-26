@@ -260,11 +260,25 @@
           vec3 cnp = mix(${v3(CANOPY)}, ${v3(CANOPY_AUT)}, smoothstep(0.3, 0.9, nA(vW.xz * 0.013 + vec2(5.0, -2.0))) * 0.55);
           g = mix(g, cnp, fo * ${ring ? '0.9' : 'smoothstep(80.0, 320.0, distance(vW, cameraPosition)) * 0.85'});`;
   // alt (real === 'ring' only): [a, b], the real altitude a + b * y of a world height y (RW.alt)
-  /* look (a circuit with def.look, never a real road): { id, pal, sea } - the look's palette (LOOKS) in place of P for the meadow, the
-     forest floor, the earth by the road and the rock, and where the sea is (its level, or null): a band of surf where the cliffs meet
-     the water. Without one the shader is exactly what it was (tools/realroad/test/terrain_shader_same.check.js) */
+  /* (a look with bands: the canyon) its rock in horizontal layers by world height, 7.5 m to a set: a deep red, an orange red and a pale
+     buff band, the lines wavering a little over the land (a metre or two) and finely striated. bandJS below is the same in JS (the
+     landmarks' vertex colours) */
+  const BAND = { per: 7.5, a: [0.4, 0.46], p: [0.74, 0.79, 0.93, 0.98] };
+  const bandGLSL = (Q) => `
+    vec3 bandC(vec3 w, float rk){
+      float by = w.y + nA(w.xz * 0.011) * 2.2 + nA(w.xz * 0.05 + vec2(3.0, 1.0)) * 0.5;
+      float f = fract(by / ${BAND.per.toFixed(1)});
+      vec3 c = mix(${v3(Q.band1)}, ${v3(Q.band2)}, smoothstep(${BAND.a[0].toFixed(2)}, ${BAND.a[1].toFixed(2)}, f));
+      c = mix(c, ${v3(Q.bandPale)}, smoothstep(${BAND.p[0].toFixed(2)}, ${BAND.p[1].toFixed(2)}, f) * (1.0 - smoothstep(${BAND.p[2].toFixed(2)}, ${BAND.p[3].toFixed(2)}, f)));
+      return c * (0.93 + 0.04 * sin(by * 2.6) + 0.06 * rk);
+    }`;
+  /* look (a circuit with def.look, never a real road): { id, pal, sea, bands } - the look's palette (LOOKS) in place of P for the meadow,
+     the forest floor, the earth by the road and the rock, and where the sea is (its level, or null): a band of surf where the cliffs meet
+     the water. bands (the canyon): the rock is the banded rock (bandGLSL), and away from the road anything steeper than about 35 degrees
+     is rock (the mesas' cliffs on the outer ground's 20 m cells, the low steps by the road). Without a look the shader is exactly what it
+     was, and the coast's is what it was before the canyon came (tools/realroad/test/terrain_shader_same.check.js) */
   function terrainMat(box, wet, real, alt, look) {
-    const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), Q = look ? Object.assign(Object.create(P), look.pal) : P, SY = look && look.sea != null;
+    const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), Q = look ? Object.assign(Object.create(P), look.pal) : P, SY = look && look.sea != null, BD = !!(look && look.bands);
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uT = AX.windT; sh.uniforms.uBox = { value: box };
       if (SY) sh.uniforms.uSeaY = { value: look.sea };
@@ -284,14 +298,15 @@
             vAltN = nA(vW.xz * 0.01) * 40.0;
           }` + (real ? '\n          vFor = aFor;' : '') + (real === true ? '\n          vRock = aRock;' : ''));
       if (real) sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFor; varying float vFor;' + (real === true ? ' attribute float aRock; varying float vRock;' : ''));
-      sh.fragmentShader = MATTE(sh.fragmentShader).replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vWN; varying float vRoad; varying float vGrav; varying float vCld; varying float vAltN; uniform float uT; uniform vec4 uBox;\n' + (look ? groundGLSL(Q) : GLSL_GROUND) + (wet ? '\n' + GLSL_WET : '') + (SY ? '\nuniform float uSeaY;' : ''))
+      sh.fragmentShader = MATTE(sh.fragmentShader).replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vWN; varying float vRoad; varying float vGrav; varying float vCld; varying float vAltN; uniform float uT; uniform vec4 uBox;\n' + (look ? groundGLSL(Q) : GLSL_GROUND) + (wet ? '\n' + GLSL_WET : '') + (SY ? '\nuniform float uSeaY;' : '') + (BD ? bandGLSL(Q) : ''))
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec3 g = groundCol(vW.xz);
           // the floor under the forest is darker; the high slopes turn to dry autumn grass
           ${real ? FOREST_COVER(real === 'ring') : look ? forestNoise(Q) : FOREST_NOISE}
           float steep = smoothstep(0.5, 0.82, 1.0 - vWN.y);${real ? '\n          steep *= 1.0 - 0.8 * fo;      // (a real road: forest grows on the steep slopes too; bare rock only where the cover is not forest)' : ''}
           float rk = nA(vW.xz * 0.09);
-          g = mix(g, mix(${v3(Q.rock)}, ${v3(Q.rockLight)}, 0.5 + 0.5 * rk), steep);${real === 'ring' ? '\n          ' + ALPINE_RING : ''}
+          ${BD ? `steep = max(steep, smoothstep(0.17, 0.34, 1.0 - vWN.y) * smoothstep(2.0, 8.0, vRoad));      // (the canyon: the cliffs and steps away from the road)
+          g = mix(g, bandC(vW, rk), steep);` : `g = mix(g, mix(${v3(Q.rock)}, ${v3(Q.rockLight)}, 0.5 + 0.5 * rk), steep);`}${real === 'ring' ? '\n          ' + ALPINE_RING : ''}
           g = mix(g, ${v3(wet ? wetJS(Q.earth, WET.earth) : Q.earth)}, smoothstep(0.5, 0.0, vRoad) * 0.45);
           // gravel traps on the circuit: fine grey-beige stones, a soft raked edge into the grass. Only worked out where there can be
           // any: below vGrav -0.61 the edge noise cannot lift it above -0.35, so gm is exactly 0 there and the colour stays as it is
@@ -740,11 +755,63 @@ ${DIRT_COL}` : `
     gb.add(new THREE.ConeGeometry(1.5, 1.7, 14), M(x, y + 16.45, z), red);
     gb.add(new THREE.CylinderGeometry(0.05, 0.13, 0.7, 6), M(x, y + 17.65, z), grey);
   }
+  // a dead tree (the canyon): a bare, weathered trunk leaning a little, forking into 3-5 crooked branches with a twig or two; silver-grey
+  // wood, darker at the foot. h metres high, its foot 0.6 m in the ground; flat-shaded prisms of 5 sides
+  function deadTreeGeometry(rng, h) {
+    const pos = [], col = [], V = THREE.Vector3, base = C('#857a70'), dark = C('#5b4f46'), c = new THREE.Color(), up = new V(0, 1, 0);
+    const limb = (a, b, r0, r1, f) => {      // a tapered 5-sided prism from a to b; f: how far up the tree (colour)
+      const d = new V().subVectors(b, a).normalize(), u = Math.abs(d.y) > 0.9 ? new V(1, 0, 0) : up, e1 = new V().crossVectors(d, u).normalize(), e2 = new V().crossVectors(d, e1);
+      const ring = (p, r) => [0, 1, 2, 3, 4].map((k) => { const t = k / 5 * 6.283; return p.clone().addScaledVector(e1, Math.cos(t) * r).addScaledVector(e2, Math.sin(t) * r); });
+      const A = ring(a, r0), B = ring(b, r1); c.copy(dark).lerp(base, clamp(f, 0, 1)).multiplyScalar(0.9 + rng() * 0.2);
+      for (let k = 0; k < 5; k++) { const k1 = (k + 1) % 5; for (const q of [A[k], B[k], A[k1], A[k1], B[k], B[k1]]) { pos.push(q.x, q.y, q.z); col.push(c.r, c.g, c.b); } }
+      for (let k = 1; k < 4; k++) for (const q of [B[0], B[k], B[k + 1]]) { pos.push(q.x, q.y, q.z); col.push(c.r, c.g, c.b); }      // (a cut end)
+    };
+    const r0 = 0.11 + h * 0.022, top = new V((rng() - 0.5) * h * 0.12, h * 0.58, (rng() - 0.5) * h * 0.12);
+    limb(new V(0, -0.6, 0), top, r0, r0 * 0.62, 0.2);
+    const nb = 3 + Math.floor(rng() * 3);
+    for (let k = 0; k < nb; k++) {
+      const f = k === 0 ? 1 : 0.45 + rng() * 0.5, a = new V(top.x * f, -0.6 + (top.y + 0.6) * f, top.z * f), az = k / nb * 6.283 + rng() * 0.8, el = 0.45 + rng() * 0.7, L = h * (0.22 + rng() * 0.2);
+      const b = a.clone().add(new V(Math.cos(az) * Math.cos(el) * L, Math.sin(el) * L, Math.sin(az) * Math.cos(el) * L));
+      limb(a, b, r0 * 0.5, 0.035, 0.6 + f * 0.3);
+      if (rng() < 0.7) { const b2 = b.clone().add(new V(Math.cos(az + 0.9) * L * 0.35, L * (0.15 + rng() * 0.25), Math.sin(az + 0.9) * L * 0.35)); limb(b, b2, 0.04, 0.02, 1); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+    g.userData.dead = { h }; return g;
+  }
+  // the banded rock of the canyon in JS (bandGLSL): the colour at world height y, (x, z) for the wavering of the lines; rk the weathering
+  const bandJS = (Q, x, y, z, rk, out) => {
+    const by = y + nA(x * 0.011, z * 0.011) * 2.2 + nA(x * 0.05 + 3, z * 0.05 + 1) * 0.5, f = by / BAND.per - Math.floor(by / BAND.per);
+    out.copy(Q.band1).lerp(Q.band2, smoothstep(BAND.a[0], BAND.a[1], f)).lerp(Q.bandPale, smoothstep(BAND.p[0], BAND.p[1], f) * (1 - smoothstep(BAND.p[2], BAND.p[3], f)));
+    return out.multiplyScalar(0.93 + 0.04 * Math.sin(by * 2.6) + 0.06 * rk);
+  };
+  /* rock pieces (the canyon's arch, towers and cairns): each a lumpy icosahedron (as rockGeometry) set on its own axes - (ex, ey, ez) its
+     three half-extents as world vectors - round centre (cx, cy, cz), coloured by the banded rock at each corner's height. clamp(v): may
+     move a corner (a Vector3, world) before it is coloured. mesh(): one flat-shaded mesh of all of them */
+  class RockSet {
+    constructor(Q, wet) { this.Q = Q; this.wet = wet; this.pos = []; this.col = []; this.n = 0; }
+    add(rng, cx, cy, cz, ex, ey, ez, clamp2, tone) {
+      const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, o = rng() * 100, v = new THREE.Vector3(), c = new THREE.Color(), tn = tone || 1;
+      for (let k = 0; k < p.count; k++) {
+        const x = p.getX(k), y = p.getY(k), z = p.getZ(k), s = 1 + 0.2 * nA(x * 2.1 + o, z * 2.1 - o + y * 1.3) + 0.1 * nA(y * 3.3 + o, x * 2.7);
+        v.set(cx, cy, cz).addScaledVector(ex, x * s).addScaledVector(ey, y * s).addScaledVector(ez, z * s); if (clamp2) clamp2(v);
+        this.pos.push(v.x, v.y, v.z); bandJS(this.Q, v.x, v.y, v.z, nA(v.x * 0.9 + o, v.z * 0.9), c).multiplyScalar(tn); if (this.wet) c.copy(wetJS(c, WET.stone)); this.col.push(c.r, c.g, c.b);
+      }
+      g.dispose(); this.n++;
+    }
+    mesh(name, cast) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3)); g.computeVertexNormals(); g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true })); m.castShadow = !!cast; m.receiveShadow = true; m.name = name; return m;
+    }
+  }
   const CYPRESS = ['#2a3d2b', '#30452f', '#263829'].map(C), OLIVE = ['#7f8c66', '#8b9772', '#727f5c', '#97a07f'].map(C);
-  /* LOOKS[id]: pal - the ground's colours in place of P's (terrainMat, the grass, the rocks); trees(rng, x, z, e, sea) - what grows on a
-     5.2 m grid point e metres past the barriers, sea metres from the cliff's brow (negative inland; -1e9 without a sea): null, 0 a
-     cypress, 1 an olive; farTrees - the far slopes carry far cypresses; leaves - falling and lying leaves; marks - the landmark at each
-     named turn (def.turns), placed by props(ctx) in _buildStyled */
+  const SCRUB_C = ['#76805f', '#8d9476', '#8b8a64'].map((h) => r4(C(h)));      // (the canyon's scrub: grey-green, some of it drier)
+  /* LOOKS[id]: pal - the ground's colours in place of P's (terrainMat, the grass, the rocks); kinds(rng) - { pines, leafs }: the tree
+     shapes in the place of the pines' and the leaf trees'; farOf(g, k) - a pine kind's far shape (none: no far twins); trees(rng, x, z,
+     e, sea) - what grows on a 5.2 m grid point e metres past the barriers, sea metres from the cliff's brow (negative inland; -1e9 without
+     a sea): null, 0 a pine kind, 1 a leaf kind; lines - tree lines along the road here and there; farTrees - the far slopes carry far
+     cypresses; leaves - falling and lying leaves; marks - the landmark at each named turn (def.turns), placed by props(ctx) in
+     _buildStyled. The canyon also: bands (terrainMat's banded rock), scrub ({ dens(x, z, e), col(x, z, out) }: the grass tufts as low
+     bushes, sparse), rockGroups (groups of boulders, else 260), mesaRing (the far ridges' silhouettes terraced into mesas) */
   const LOOKS = {
     /* Capo Vento: the Mediterranean coast in the golden hour. Ochre dry grass, pale limestone where it is steep, dark cypresses in
        clumps and in lines along the road, grey-green olives on the meadows; no forest, no leaves on the road. The sea below the cliffs
@@ -760,9 +827,31 @@ ${DIRT_COL}` : `
         if (gr > 0.3 && rng() < 0.14 * far) return 1;      // an olive grove, the trees loosely spaced
         const r = rng(); return r < 0.004 ? 0 : r < 0.013 ? 1 : null;      // a lone cypress or olive on the open meadow
       },
-      farTrees: true, leaves: false,
+      kinds: (rng) => ({ pines: [9, 10.5, 12, 13].map((h, k) => cypressGeometry(rng, h, 7, CYPRESS[k % 3])), leafs: [4.6, 5.6].map((h) => leafTreeGeometry(rng, h, OLIVE).scale(1.3, 0.88, 1.3)) }),
+      farOf: (g, k) => { const q = g.userData.cypress; return cypressGeometry(AX.RNG(7100 + k), q.h, 5, q.tc, true); },      // (5 sides, 3 rings)
+      lines: true, farTrees: true, leaves: false,
       marks: { 'IL FARO': 'lighthouse', 'IL TUFFO': 'cypress', 'I GEMELLI': 'needles' },
       props: (ctx) => lookMarks(ctx, LOOKS.coast.marks, 4)
+    },
+    /* Mesa Roja: a red sandstone canyon in the golden hour. Sand and ochre ground, red rock in bands wherever it is steep (the low steps
+       by the road, the gorge behind Los Buitres, the mesas far off: js/track.js _landSetup), low grey-green scrub in clumps, a few dead
+       trees, many boulders; no forest anywhere, no leaves. Its landmarks: the rock arch over the crest of La Pared, rock towers and cairns
+       either side of El Salto's lip; Los Buitres has its gorge */
+    canyon: {
+      id: 'canyon', bands: true,
+      pal: { gDeep: C('#b07c50'), gWarm: C('#c99a64'), gDry: C('#dcb684'), earth: C('#a2633e'), forestFloor: C('#9a5f3b'), rock: C('#a5502f'), rockLight: C('#bf6a42'),
+        band1: C('#983f26'), band2: C('#b95f39'), bandPale: C('#d6b48e') },
+      kinds: (rng) => ({ pines: [4.6, 6, 7.4].map((h) => deadTreeGeometry(rng, h)), leafs: [] }),
+      trees: (rng, x, z, e) => (e > 6 && rng() < 0.0016 ? 0 : null),      // (a dead tree now and then: some fifty in all)
+      scrub: {
+        // bushes to a tuft: thickest near the road, in loose patches, none past 130 m
+        dens: (x, z, e) => (e < 30 ? 0.05 : e < 80 ? 0.03 : e < 130 ? 0.016 : 0) * (0.25 + 0.75 * smoothstep(-0.3, 0.5, nA(x * 0.031 + 4, z * 0.031 - 1))),
+        col: (x, z, out) => { const f = 0.5 + 0.5 * nA(x * 0.13, z * 0.13), g = 0.5 + 0.5 * nA(x * 0.021 - 6, z * 0.021 + 2), a = SCRUB_C[0], b = SCRUB_C[1], c = SCRUB_C[2];
+          for (let k = 0; k < 3; k++) { const v = a[k] + (b[k] - a[k]) * f; out[k] = v + (c[k] - v) * g * 0.5; } return out; }
+      },
+      rockGroups: 520, mesaRing: true, lines: false, farTrees: false, leaves: false,
+      marks: { 'LA PARED': 'arch', 'EL SALTO': 'cairns', 'LOS BUITRES': 'edge' },
+      props: (ctx) => lookMarks(ctx, LOOKS.canyon.marks, 0)
     }
   };
   /* a look's landmarks, each by rule at the turn def.turns names (marks: { name: kind }), with random numbers of their own; and n white
@@ -774,10 +863,20 @@ ${DIRT_COL}` : `
                    60 m before and 40 m after its name), on the inside of the first bend after it, 3.5 m behind the barrier
        needles     a limestone needle of 12-15 m inside each of the two bends of the turn (its two runs of curvature over half the
                    strongest), 7 m behind the barrier
-     ctx: { t, sc, surf, clearAt, cover(x, z, r), natAt, inFine(x, z), K }. Returns { trees: [[kind, x, y, z, ry, s]], info, views }:
+       arch        (the canyon) a rock arch over the crest the turn climbs to (the first sample from its name on where the road, having
+                   climbed at 8 % or more, levels to under 1.5 %), across the road. Its feet stand 2 m past the barriers either side
+                   (the widest within 8 m along); its inner face is a squarish arch (superellipse of power 4), 15 m over the road's
+                   highest point there at the middle, 9 m or more over everything inside the barriers; about 20 rock pieces along it,
+                   thicker and deeper at the feet, banded as the canyon's rock, no corner inside that face (moved out to it). It casts
+                   no shadow: the low sun would lay it across the road just past the blind crest, a dark band like a hole. Seen from
+                   the chase camera all the way up: no tree within 4 m of the lines from it to the arch's top
+       cairns      (the canyon) at the lip of def.jump (or at the turn), on both sides: a rock tower of 8-10 m (a narrowing stack with a
+                   wider cap) 3 m past the barrier, and a cairn of flat stones about 2 m high 9 m before it
+       edge        (the canyon) nothing placed: the gorge of def.land.edge (js/track.js) is the landmark; reported where it is
+     ctx: { t, sc, surf, clearAt, cover(x, z, r), natAt, inFine(x, z), K, PQ (the look's palette) }. Returns { trees: [[kind, x, y, z, ry, s]], info, views }:
      views [[x0, z0, x1, z1, w]], lines of sight no tree may stand within w metres of (the lighthouse seen from the crest) */
   function lookMarks(ctx, marks, nHouses) {
-    const { t, sc, surf, clearAt, cover, natAt, inFine, K } = ctx, N = t.n, r = AX.RNG(20261126), info = {}, trees = [], views = [], W = (k) => t.wr(k);
+    const { t, sc, surf, clearAt, cover, natAt, inFine, K, PQ } = ctx, N = t.n, r = AX.RNG(20261126), info = {}, trees = [], views = [], W = (k) => t.wr(k);
     const wc = (h) => (K.wet ? wetJS(C(h), WET.stone) : C(h)), white = wc('#efebe2'), red = wc('#b0362c'), grey = wc('#8a8c8d'), roof = wc('#b5643f');
     const gb = new GeoBuilder(), rocks = new GeoBuilder();
     const iOf = (name) => { const T = (t.def.turns || []).find((q) => q[1] === name); return T ? W(Math.round(T[0] / t.ds)) : -1; };
@@ -828,6 +927,82 @@ ${DIRT_COL}` : `
         const sd = inside(iB), i = W(iC + 8), sp = spot(i, sd, t.bar[sd][i] + 3.5, 2.2); if (!sp) continue;
         trees.push([3, sp.x, sp.y - 0.2, sp.z, r() * 6.283, 16 / 13]); cover(sp.x, sp.z, 4);
         info[name] = { kind, ...where(sp.x, sp.y, sp.z), h: 16, crestS: Math.round(iC * t.ds) };
+      } else if (kind === 'arch') {
+        let iC = -1, up = false;
+        for (let k = i0; k <= i0 + 450; k++) { const gr = (t.py[W(k + 10)] - t.py[W(k - 10)]) / (20 * t.ds); if (gr > 0.08) up = true; else if (up && gr < 0.015) { iC = W(k); break; } }
+        if (iC < 0) continue;
+        const nx = t.nx[iC], nz = t.nz[iC], tx = t.tx[iC], tz = t.tz[iC], ox = t.px[iC], oz = t.pz[iC]; let B0 = 0, B1 = 0, yr = -1e9;
+        for (let k = -8; k <= 8; k++) { const j = W(iC + k); B0 = Math.max(B0, t.bar[0][j]); B1 = Math.max(B1, t.bar[1][j]); yr = Math.max(yr, t.py[j]); }
+        const l0 = -(B0 + 2), l1 = B1 + 2, c = (l0 + l1) / 2, a = (l1 - l0) / 2, H = 15;
+        // the inner face: at lateral l (from the centre line) it stands yIn(l) high; at height y it is wIn(y) to either side of c
+        const yIn = (l) => { const u = Math.abs(l - c) / a; return u >= 1 ? -1e9 : yr + H * Math.pow(1 - u ** 4, 0.25); };
+        const wIn = (y) => (y <= yr ? a : y >= yr + H ? 0 : a * Math.pow(1 - ((y - yr) / H) ** 4, 0.25));
+        const at = (l, y, sAl) => new THREE.Vector3(ox + nx * l + tx * sAl, y, oz + nz * l + tz * sAl);
+        // a corner inside the face goes out to it, the shorter way: up (near the crown) or sideways (near the feet)
+        const out = (v) => {
+          const l = (v.x - ox) * nx + (v.z - oz) * nz, s2 = (v.x - ox) * tx + (v.z - oz) * tz, yi = yIn(l); if (v.y >= yi) return;
+          const dV = yi - v.y, dH = wIn(v.y) - Math.abs(l - c);
+          if (dH < dV) { const l2 = c + Math.sign(l - c || 1) * (Math.abs(l - c) + dH + 0.02); v.set(ox + nx * l2 + tx * s2, v.y, oz + nz * l2 + tz * s2); } else v.y = yi + 0.02;
+        };
+        const R = new RockSet(PQ, K.wet), N3 = new THREE.Vector3(nx, 0, nz), T3 = new THREE.Vector3(tx, 0, tz), UP = new THREE.Vector3(0, 1, 0);
+        // along the inner face (its arc length, densely sampled), a piece every 3.4 m: the face point, its outward normal, the piece's centre
+        // half its thickness out (4.6 m thick at the crown, 7.6 at the feet), 6-8.5 m deep along the road
+        const P2 = []; for (let k = 0; k <= 400; k++) { const th = Math.PI * k / 400, cs = Math.cos(th), sn = Math.sin(th); P2.push([c - a * Math.sign(cs) * Math.sqrt(Math.abs(cs)), H * Math.sqrt(sn)]); }
+        const Ls = [0]; for (let k = 1; k < P2.length; k++) Ls.push(Ls[k - 1] + Math.hypot(P2[k][0] - P2[k - 1][0], P2[k][1] - P2[k - 1][1]));
+        const NP = Math.round(Ls[Ls.length - 1] / 3.4);
+        for (let q = 0; q <= NP; q++) {
+          const Lq = Ls[Ls.length - 1] * q / NP; let k = 1; while (k < Ls.length - 1 && Ls[k] < Lq) k++;
+          const [l, y] = P2[k], gl = 4 * (l - c) ** 3 / a ** 4, gy = 4 * Math.max(y, 0) ** 3 / H ** 4, gn = Math.hypot(gl, gy) || 1, nl = gl / gn, ny = gy / gn;
+          const f = y / H, th = 4.6 + 3.0 * (1 - f), dp = 6 + 2.5 * (1 - f), cl = l + nl * th / 2, cy = yr + y + ny * th / 2;
+          const ex = new THREE.Vector3().addScaledVector(N3, -ny).addScaledVector(UP, nl).multiplyScalar(3.4 * 0.72), ey = new THREE.Vector3().addScaledVector(N3, nl).addScaledVector(UP, ny).multiplyScalar(th / 2 * 1.05), ez = T3.clone().multiplyScalar(dp / 2);
+          const p = at(cl, cy, (r() - 0.5) * 0.8); R.add(r, p.x, p.y, p.z, ex, ey, ez, out, 0.92 + r() * 0.16);
+        }
+        // the feet: down from the road's height to under the ground, wider as they go
+        const feet = [];
+        for (const sg of [-1, 1]) {
+          const lf = (sg < 0 ? l0 : l1) + sg * 3.8, pf = at(lf, 0, 0), gy = foot(pf.x, pf.z, 4.5); feet.push(+(Math.abs(lf) - 3.8 - (sg < 0 ? B0 : B1)).toFixed(2));
+          for (let y = yr - 1.5, k = 0; y > gy - 4 && k < 8; y -= 3, k++) { const p = at(lf + sg * 0.4 * k, y, (r() - 0.5) * 0.8); R.add(r, p.x, p.y, p.z, N3.clone().multiplyScalar(4.2 + 0.3 * k), UP.clone().multiplyScalar(2.4), T3.clone().multiplyScalar(4.4 + 0.3 * k), out, 0.9 + r() * 0.14); }
+        }
+        sc.add(R.mesh('psArch', false));
+        // the least clearance over the ride (road, kerbs and apron) and inside the barriers, from its corners; the lowest corner's
+        // metres past the barrier (on its own side) of all those under 9 m over the road
+        const ride = [0, 1].map((sd) => { let m = 0; for (let k = -8; k <= 8; k++) { const j = W(iC + k); m = Math.max(m, t.kerbEdge(sd, j) + (t.apronW ? t.apronW[sd][j] : 0) + 0.6); } return m; });
+        let clrRide = 1e9, clrBar = 1e9, low = 1e9; const pp = R.pos;
+        for (let k = 0; k < pp.length; k += 3) {
+          const j = t.nearest(pp[k], pp[k + 2], iC), l = t.lateral(j, pp[k], pp[k + 2]), sd = l < 0 ? 0 : 1, hy = pp[k + 1] - t.py[j];
+          if (Math.abs(l) <= ride[sd]) clrRide = Math.min(clrRide, hy); if (Math.abs(l) <= t.bar[sd][j]) clrBar = Math.min(clrBar, hy);
+          if (hy < 9) low = Math.min(low, Math.abs(l) - t.bar[sd][j]);
+        }
+        // seen on the climb: from the chase camera every 20 m from the foot of the turn to 30 m before the crest, the lines to the arch's top
+        // and to the middle of its underside, over the ground as drawn (tools/circuit/canyon.check.js asks the same of terrainH)
+        const top = at(c, yr + H + 4.6, 0), sight = [1e9, 1e9];
+        for (let sm = i0 * t.ds; sm <= iC * t.ds - 30; sm += 20) {
+          const j = W(Math.round((sm - 6) / t.ds)), ex = t.px[j], ey = t.py[j] + 2.5, ez = t.pz[j], L = Math.hypot(top.x - ex, top.z - ez);
+          [top.y, yr + H].forEach((ty, q) => { for (let d = 1; d < L - 6; d += 1) { const f2 = d / L; sight[q] = Math.min(sight[q], ey + (ty - ey) * f2 - ground(ex + (top.x - ex) * f2, ez + (top.z - ez) * f2)); } });
+          views.push([ex, ez, top.x, top.z, 4]);
+        }
+        cover(ox, oz, 4); for (const sg of [-1, 1]) { const pf = at((sg < 0 ? l0 : l1) + sg * 4, 0, 0); cover(pf.x, pf.z, 7); }
+        info[name] = { kind, ...where(ox + nx * c, yr, oz + nz * c), crestS: Math.round(iC * t.ds), span: +(l1 - l0).toFixed(1), h: H, bars: [+B0.toFixed(1), +B1.toFixed(1)], ride: ride.map((v) => +v.toFixed(1)),
+          clearRide: +clrRide.toFixed(2), clearBar: +clrBar.toFixed(2), lowPastBar: +low.toFixed(2), feetPastBar: feet, pieces: R.n, shadow: false, sightTop: +sight[0].toFixed(2), sightUnder: +sight[1].toFixed(2) };
+      } else if (kind === 'cairns') {
+        const J = t.def.jump, iL = J ? W(Math.round((J[0] + J[1] + J[2]) / t.ds)) : i0, its = []; info[name] = { lipS: Math.round(iL * t.ds), items: its };
+        const R = new RockSet(PQ, K.wet), UP = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
+        for (const sd of [0, 1]) {
+          const sp = spot(iL, sd, t.bar[sd][iL] + 3 + 2.6, 2.6); if (!sp) continue;
+          // the tower: four pieces narrowing up, 2 m each and overlapping, then a wider, flatter cap
+          const hT = 8 + r() * 2, n = 4, y0 = foot(sp.x, sp.z, 2.4) - 0.6, hp = (hT - 1.4) / n; let y = y0;
+          for (let k = 0; k < n; k++) { const rr = 2.3 - k * 0.3 + (r() - 0.5) * 0.2, a2 = r() * 6.283; R.add(r, sp.x + (r() - 0.5) * 0.3, y + hp * 0.5, sp.z + (r() - 0.5) * 0.3, new THREE.Vector3(Math.cos(a2), 0, Math.sin(a2)).multiplyScalar(rr), UP.clone().multiplyScalar(hp * 0.68), new THREE.Vector3(-Math.sin(a2), 0, Math.cos(a2)).multiplyScalar(rr * 0.85), null, 0.9 + r() * 0.16); y += hp; }
+          R.add(r, sp.x, y + 0.5, sp.z, X.clone().multiplyScalar(2.5), UP.clone().multiplyScalar(0.75), Z.clone().multiplyScalar(2.2), null, 1.05); cover(sp.x, sp.z, 4);
+          its.push({ kind: 'tower', ...where(sp.x, y0, sp.z), h: +(y + 1.25 - y0).toFixed(1) });
+          // the cairn: five flat stones, each smaller, a little askew, 9 m before the tower
+          const cp = spot(W(iL - 9), sd, t.bar[sd][W(iL - 9)] + 2 + 1.2, 1.2); if (!cp) continue;
+          let yc = foot(cp.x, cp.z, 1) - 0.15;
+          for (let k = 0; k < 5; k++) { const rr = 0.95 - k * 0.14, ht = 0.24 + r() * 0.06, a2 = r() * 6.283; R.add(r, cp.x + (r() - 0.5) * 0.12, yc + ht, cp.z + (r() - 0.5) * 0.12, new THREE.Vector3(Math.cos(a2), 0, Math.sin(a2)).multiplyScalar(rr), UP.clone().multiplyScalar(ht), new THREE.Vector3(-Math.sin(a2), 0, Math.cos(a2)).multiplyScalar(rr * 0.8), null, 1.12 + r() * 0.1); yc += ht * 1.7; }
+          cover(cp.x, cp.z, 2); its.push({ kind: 'cairn', ...where(cp.x, cp.y, cp.z), h: +(yc - cp.y).toFixed(1) });
+        }
+        if (R.n) sc.add(R.mesh('psTowers', true));
+      } else if (kind === 'edge') {
+        const E = t.land && t.land.edge; if (E) info[name] = { kind, s0: E.s0, s1: E.s1, side: E.side > 0 ? '+n' : '-n', depth: E.depth };
       } else if (kind === 'needles') {
         const ks = []; for (let k = i0 - 10; k <= i0 + 420; k++) ks.push(t.k[W(k)]);
         const sg = Math.sign(ks.reduce((a, b) => a + b, 0)) || 1, km = Math.max(...ks.map((v) => v * sg)), runs = [];
@@ -1614,6 +1789,8 @@ ${DIRT_COL}` : `
     const TRKS = XT ? [t, XT] : [t];
     // (def.look: the circuit's own landscape, LOOKS; PQ its palette - P itself without one. SEA: the sea of def.land, js/track.js _seaSetup)
     const LK = !REAL && t.def.look ? LOOKS[t.def.look] || null : null, PQ = LK ? Object.assign(Object.create(P), LK.pal) : P, SEA = !REAL && TN.sea ? TN.sea : null;
+    // (LAND: the canyon's land of def.land, js/track.js _landSetup - its mesas take the mountains' rise too: natAt)
+    const LAND = !REAL && TN.land ? TN.land : null;
     /* the partner's road where it meets the ridden one: as far out as a bike on the ridden circuit gets - across the ridden road
        and over the mouth of the junction, up to just behind the wall of bales that closes it (WALL) - it lies in the ridden road's
        own plane, a centimetre under its surface; over the next 8 m it eases back to its own height. So a bike that runs wide onto
@@ -1719,6 +1896,12 @@ ${DIRT_COL}` : `
         const q = TN.lastSea, add = rg * (smoothstep(60, 500, dRoad(x, z)) - smoothstep(60, 500, dOld)) + rise(x, z) * smoothstep(0, 250, -q);
         return TN.seaFar(x, z, q > -12 ? TN.seaShape(TN.lastNat + add, q, x, z) : TN.seaLift(h + add));      // (seaFar: the outer ground ends in the sea)
       }
+      /* (the canyon: from 155 m from the road the mesas terrace the ground with the mountains' rise on it - Track.mesaShape on the height
+         before the terracing; nearer, where it does nothing, as everywhere) */
+      if (LAND && LAND.mesas) {
+        const dr = dRoad(x, z), add = rg * (smoothstep(60, 500, dr) - smoothstep(60, 500, dOld)) + rise(x, z);
+        return dr > 150 ? TN.mesaShape(TN.lastPre + add, x, z, dr) : h + add;
+      }
       h += rg * (smoothstep(60, 500, dRoad(x, z)) - smoothstep(60, 500, dOld));
       return h + rise(x, z);
     };
@@ -1800,7 +1983,7 @@ ${DIRT_COL}` : `
     this.surf = surf; this.heightAt = (x, z) => surf(x, z).y;
     // off the asphalt of a circuit the bikes are drawn standing on this ground, not on the road's plane carried out sideways (js/models.js)
     if (LOOP) t.groundY = this.heightAt;
-    tm = terrainMat(new THREE.Vector4(gx0, gz0, gx1, gz1), K.wet, undefined, undefined, LK ? { id: LK.id, pal: LK.pal, sea: SEA ? SEA.level : null } : undefined); this.terrainMat = tm;
+    tm = terrainMat(new THREE.Vector4(gx0, gz0, gx1, gz1), K.wet, undefined, undefined, LK ? { id: LK.id, pal: LK.pal, sea: SEA ? SEA.level : null, bands: !!LK.bands } : undefined); this.terrainMat = tm;
     {   // one set of normals for the whole grid, then tiles of 64 x 64 cells (culled one by one, no seams in the shading)
       const pos = new Float32Array(NV * 3), idx = new Uint32Array((gnx - 1) * (gnz - 1) * 6); let k = 0;
       for (let j = 0; j < gnz; j++) for (let i = 0; i < gnx; i++) { const v = j * gnx + i; pos[v * 3] = gx0 + i * GSTEP; pos[v * 3 + 1] = GH[v]; pos[v * 3 + 2] = gz0 + j * GSTEP; }
@@ -1835,7 +2018,9 @@ ${DIRT_COL}` : `
         for (let k = 0; k <= n; k++) {
           const a = (k / n) * 6.283, ca = Math.cos(a), sa = Math.sin(a);
           const pk = (f, o) => 1 - Math.abs(nA(ca * f + o + seed, sa * f - o));
-          const rid = hMin + (hMax - hMin) * clamp(Math.pow(pk(4.0, 0.3), 1.6) * 0.55 + Math.pow(pk(11.0, 2.1), 2.0) * 0.32 + pk(29.0, 5.7) * 0.13, 0, 1);
+          let rid = hMin + (hMax - hMin) * clamp(Math.pow(pk(4.0, 0.3), 1.6) * 0.55 + Math.pow(pk(11.0, 2.1), 2.0) * 0.32 + pk(29.0, 5.7) * 0.13, 0, 1);
+          // (the canyon: the ridges' line in flat-topped steps, a third of their height each - far mesas)
+          if (LK && LK.mesaRing) { const S = (hMax - hMin) / 3, u = (rid - hMin) / S, k = Math.floor(u); rid = hMin + S * Math.min(k + smoothstep(0.8, 1, u - k), 3); }
           // (the sea: over it the ridges sink below the horizon, from 600 m before the coast line; the sea plane covers them)
           const top = SEA ? lerp(y0 + rid, SEA.level - 40, smoothstep(-600, 0, TN.seaQ(cx + Math.cos(a) * R2, cz + Math.sin(a) * R2))) : y0 + rid;
           pos.push(cx + Math.cos(a) * R2, y0 - 100, cz + Math.sin(a) * R2, cx + Math.cos(a) * R2 * 0.97, top, cz + Math.sin(a) * R2 * 0.97);
@@ -2522,12 +2707,14 @@ ${DIRT_COL}` : `
       this.fenceRuns = runs;
     }
     /* (a look) its landmarks, before the trees: they keep clear of them (stripCov, as under a wall's top) */
-    const MK = LK && LK.props ? LK.props({ t, sc, surf, clearAt, natAt, dRoad, K, inFine: (x, z) => x > gx0 && x < gx1 && z > gz0 && z < gz1,
+    const MK = LK && LK.props ? LK.props({ t, sc, surf, clearAt, natAt, dRoad, K, PQ, inFine: (x, z) => x > gx0 && x < gx1 && z > gz0 && z < gz1,
       cover: (x, z, r) => { for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (a * a + b * b <= r * r) stripCov.add(ckey(x + a, z + b)); } }) : null;
     // trees: forest by noise, meadows open along much of the road, a few golden larches and maples nearer the road
     // (a look: its own kinds in their place - the coast's cypresses of 9-13 m for the pines, its olives of about 4.5-5.5 m for the leaf trees)
-    const pineG = LK ? [9, 10.5, 12, 13].map((h, k) => cypressGeometry(rng, h, 7, CYPRESS[k % 3])) : [0, 1, 2, 3, 4].map((k) => pineGeometry(rng, 12 + k * 1.9, 2.6 + (k % 3) * 0.3, 7, 9));
-    const leafG = LK ? [4.6, 5.6].map((h) => leafTreeGeometry(rng, h, OLIVE).scale(1.3, 0.88, 1.3)) : [0, 1, 2, 3].map((k) => leafTreeGeometry(rng, 7.5 + k * 1.3, k % 2 ? P.maple : P.gold));
+    // (the canyon's: three dead trees of 4.6-7.4 m for the pines, no leaf trees)
+    const KD = LK ? LK.kinds(rng) : null;
+    const pineG = KD ? KD.pines : [0, 1, 2, 3, 4].map((k) => pineGeometry(rng, 12 + k * 1.9, 2.6 + (k % 3) * 0.3, 7, 9));
+    const leafG = KD ? KD.leafs : [0, 1, 2, 3].map((k) => leafTreeGeometry(rng, 7.5 + k * 1.3, k % 2 ? P.maple : P.gold));
     const pines = pineG.map(() => []), leafs = leafG.map(() => []);
     // Ultra low drops just over half of the trees beyond 40 m from the road (fewer from 18 m on), none closer: the road keeps its
     // trees, the forest stays a forest. The choice has random numbers of its own (thin)
@@ -2543,7 +2730,7 @@ ${DIRT_COL}` : `
         const tree = kd ? [px, y - 0.15, pz, rng() * 6.283, 0.9 + rng() * 0.2] : [px, y - 0.2, pz, rng() * 6.283, 0.9 + rng() * 0.18];
         if (!UL || (TR ? e < 10 || thin() > 0.75 * smoothstep(10, 30, e) : e < 18 || thin() > 0.55 * smoothstep(18, 40, e))) (kd ? leafs : pines)[Math.floor(rng() * (kd ? leafs : pines).length)].push(tree);
       }
-      for (const sd of [0, 1]) for (let i = 30; i < N - 30; i += 8) {
+      if (LK.lines) for (const sd of [0, 1]) for (let i = 30; i < N - 30; i += 8) {
         const sg = sd ? 1 : -1; if (nA(i * t.ds * 0.0045 + 1.3, 0.7 + sd * 3.1) < 0.4) continue;      // (stretches of a few hundred metres)
         if (SEA && (t.nx[i] * SEA.dx + t.nz[i] * SEA.dz) * sg > -0.3) continue;      // (never between the road and the sea)
         const d = t.bar[sd][i] + 5 + (rng() - 0.5), x = t.px[i] + t.nx[i] * sg * d, z = t.pz[i] + t.nz[i] * sg * d, g = clearAt(x, z, 1.8); if (!g || inView(x, z)) continue;
@@ -2691,9 +2878,9 @@ ${DIRT_COL}` : `
        Same height, width, colours and tint; its own random numbers, so nothing else in the world moves. A cell switches once all of
        it is beyond PINE_FAR, far outside the near shadow map, and the far shadow map was drawn with the full trees */
     const PINE_FAR = TR ? 230 : UL ? 320 : 450;
-    const pineFar = LK ? pineG.map((g, k) => { const q = g.userData.cypress; return cypressGeometry(AX.RNG(7100 + k), q.h, 5, q.tc, true); })      // (a look's cypresses: 5 sides, 3 rings)
+    const pineFar = LK ? (LK.farOf ? pineG.map(LK.farOf) : null)      // (a look's own far shapes; the canyon's few dead trees have none)
       : pineG.map((g, k) => { const q = g.userData.pine; return pineGeometry(AX.RNG(7100 + k), q.h, q.r0, 4, 6, q.tc); });
-    pineG.forEach((g, k) => { nP += instChunks(g, pm, pines[k], 130, true, 24, true, false, { geo: pineFar[k], d: PINE_FAR }, 'psPine'); });
+    pineG.forEach((g, k) => { nP += instChunks(g, pm, pines[k], 130, true, 24, true, false, pineFar ? { geo: pineFar[k], d: PINE_FAR } : null, 'psPine'); });
     // (a real road's leaf trees stand few and far between along kilometres of road: bigger cells, fewer draw calls)
     leafG.forEach((g, k) => { nL += instChunks(g, lm, leafs[k], REAL ? 260 : 130, true, 14, true, false, null, 'psLeaf'); });
     // the real road's own kinds (js/flora.js): the fir in the pine's material, the broadleaves and the reed in the leaf tree's;
@@ -2823,8 +3010,8 @@ ${DIRT_COL}` : `
       };
     }
     // far forest on the slopes of the outer ground: simple firs, no shadows
-    const farG = LK ? [11, 12.5, 14].map((h, k) => cypressGeometry(rng, h, 5, CYPRESS[k], true)) : [0, 1, 2].map((k) => pineGeometry(rng, 14 + k * 2, 3.2, 3, 6)), far = farG.map(() => []);
-    if (!REAL) for (let x = cx - 1400; x < cx + 1400; x += 9) for (let z = cz - 1400; z < cz + 1400; z += 9) {      // (a real road: no forest made up beyond its data)
+    const farG = LK ? (LK.farTrees ? [11, 12.5, 14].map((h, k) => cypressGeometry(rng, h, 5, CYPRESS[k], true)) : []) : [0, 1, 2].map((k) => pineGeometry(rng, 14 + k * 2, 3.2, 3, 6)), far = farG.map(() => []);
+    if (!REAL && farG.length) for (let x = cx - 1400; x < cx + 1400; x += 9) for (let z = cz - 1400; z < cz + 1400; z += 9) {      // (a real road: no forest made up beyond its data; a look without far trees: none)
       if (x > gx0 + 10 && x < gx1 - 10 && z > gz0 + 10 && z < gz1 - 10) continue;
       const px = x + (rng() - 0.5) * 8, pz = z + (rng() - 0.5) * 8, d = dRoad(px, pz); if (d > 1100) continue;
       // (a look: its far cypresses in loose clumps, fewer than the forest's firs, none on the sea; none at all without farTrees)
@@ -2868,7 +3055,7 @@ ${DIRT_COL}` : `
     }
     // rocks: groups in the meadows, half sunk into the ground; bigger ones on the steep bits
     const rockG = [0, 1, 2, 3].map(() => rockGeometry(rng)), rocks = rockG.map(() => []);
-    for (let k = 0; k < 260; k++) {
+    for (let k = 0, NG = (LK && LK.rockGroups) || 260; k < NG; k++) {
       const i = Math.floor(rng() * N), sd = rng() < 0.5 ? 1 : -1, d = 6 + rng() * 70, cx2 = t.px[i] + t.nx[i] * sd * d, cz2 = t.pz[i] + t.nz[i] * sd * d, ng = 1 + Math.floor(rng() * 4);
       for (let j = 0; j < ng; j++) {
         const x = cx2 + (rng() - 0.5) * 8, z = cz2 + (rng() - 0.5) * 8, s = 0.45 + rng() * (j ? 0.9 : 1.9), g = clearAt(x, z, s * 1.4 + 0.3); if (!g || nearStream(x, z)) continue;
@@ -2904,7 +3091,7 @@ ${DIRT_COL}` : `
     // drawn wider with distance, and it shrinks to nothing between 70 and 105 m, so flowers neither sparkle nor pop in
     flMat.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat fcd = distance(instanceMatrix[3].xyz, cameraPosition); transformed *= (1.0 + fcd / 45.0) * (1.0 - smoothstep(70.0, 105.0, fcd));'); };
     flMat.customProgramCacheKey = () => 'ps-flower';
-    const groups = new Map();
+    const groups = new Map(), SCRUB = LK && LK.scrub ? LK.scrub : null;      // (SCRUB: a look whose grass is low bushes - the canyon)
     const cellOf = new Map(); for (const g of stripGrass) { const k = Math.floor((g[0] - gx0) / CELL) + ',' + Math.floor((g[2] - gz0) / CELL); (cellOf.get(k) || cellOf.set(k, []).get(k)).push(g); }
     let total = 0;
     for (let x0 = gx0; x0 < gx1; x0 += CELL) for (let z0 = gz0; z0 < gz1; z0 += CELL) {
@@ -2913,11 +3100,11 @@ ${DIRT_COL}` : `
       if (mid.e > 130 + CELL && !sg) continue;
       const mats = [], fl = [], fc = [], gn = []; let y0 = 1e9, y1 = -1e9;
       const cnt = Math.round(CELL * CELL * 9 * (TR ? 0.1 : UL ? 0.25 : QL === 0 ? 0.5 : QL === 1 ? 0.75 : 1));   // a fixed share per graphics level, the same at every distance
-      const put = (x, y, z, hgt, nx, ny, nz) => {
+      const put = (x, y, z, hgt, nx, ny, nz, ws) => {      // (ws: the tuft drawn that much wider - a bush of the scrub)
         gn.push(nx, ny, nz);
-        eu.set((rng() - 0.5) * 0.2, rng() * 6.283, (rng() - 0.5) * 0.2); qq.setFromEuler(eu); const wd = 0.9 + rng() * 0.35; sv.set(wd, hgt, wd); pv.set(x, y, z); m4.compose(pv, qq, sv); mats.push(m4.clone());
+        eu.set((rng() - 0.5) * 0.2, rng() * 6.283, (rng() - 0.5) * 0.2); qq.setFromEuler(eu); const wd = (0.9 + rng() * 0.35) * (ws || 1); sv.set(wd, hgt, wd); pv.set(x, y, z); m4.compose(pv, qq, sv); mats.push(m4.clone());
         y0 = Math.min(y0, y); y1 = Math.max(y1, y);
-        if (rng() < Math.pow(clamp((nA(x * 0.07 + 40, z * 0.07 - 13) - 0.2) * 1.6, 0, 1), 2) * 0.12 && !TR) {      // (Trash: no flowers)
+        if (rng() < Math.pow(clamp((nA(x * 0.07 + 40, z * 0.07 - 13) - 0.2) * 1.6, 0, 1), 2) * 0.12 && !TR && !SCRUB) {      // (Trash: no flowers; nor in the scrub)
           eu.set(-Math.PI / 2 + (rng() - 0.5) * 0.5, rng() * 6.283, 0); qq.setFromEuler(eu); const fs = 0.8 + rng() * 0.7; sv.set(fs, fs, fs); pv.set(x, y + hgt * 0.75 + 0.05, z); m4.compose(pv, qq, sv);
           fl.push(m4.clone()); fc.push(P.flowers[Math.floor(Math.pow(rng(), 1.5) * P.flowers.length)]);
         }
@@ -2931,6 +3118,13 @@ ${DIRT_COL}` : `
         // (the verge runs along the whole road in full view: full grass there cost a millisecond at the hairpins)
         const gv = REAL ? g.v : NaN, room = gv === gv;
         if ((room ? gv < 0.45 || rng() < 0.5 : e < 0.32) || covered(x, z) || (REAL && !RW.inCorridor(x, z))) continue;
+        if (SCRUB) {      // (the scrub: here and there a low bush of 2-4 tufts drawn wide and short, on gentle ground past the barriers)
+          if (e < 1.5 || rng() > SCRUB.dens(x, z, e)) continue;
+          const y = g.y, gx = surf(x + 0.8, z).y - y, gz = surf(x, z + 0.8).y - y; if (Math.hypot(gx, gz) / 0.8 > 0.8) continue;
+          const nb = 2 + Math.floor(rng() * 3), hb = 0.45 + rng() * 0.4;
+          for (let c = 0; c < nb; c++) { const a = rng() * 6.283, r = c ? 0.35 + rng() * 0.45 : 0, bx = x + Math.cos(a) * r, bz = z + Math.sin(a) * r; put(bx, surf(bx, bz).y - 0.03, bz, hb * (0.7 + rng() * 0.4), 0, 1, 0, 2.1 + rng() * 0.8); }
+          continue;
+        }
         // denser along the road, thinning into the forest; nothing deep in the woods or on bare rock
         // (a real road: the forest is where the land cover says; under it hardly any grass, and none on water or paved ground)
         const keep = e < 20 ? 1 : e < 45 ? 0.55 : e < 80 ? 0.3 : e < 130 ? 0.16 : 0, rc = REAL ? RW.cover(x, z) : 0;
@@ -2962,7 +3156,7 @@ ${DIRT_COL}` : `
       const n = g.t.length, cx = (g.x0 + g.x1) / 2, cz = (g.z0 + g.z1) / 2, hx = (g.x1 - g.x0) / 2, hz = (g.z1 - g.z0) / 2, rr = Math.hypot(hx, hz, (g.y1 - g.y0) / 2) + 2;
       const tg = shareGeo(tuft, cx, (g.y0 + g.y1) / 2, cz, rr), gnA = new Float32Array(n * 3), rk = new Float32Array(n), gcA = new Float32Array(n * 3), gc = [0, 0, 0];
       const im = new THREE.InstancedMesh(tg, gm, n); im.receiveShadow = true; im.frustumCulled = true;
-      g.t.forEach(([r, mm, a, b, c], k) => { rk[k] = r; gnA[k * 3] = a; gnA[k * 3 + 1] = b; gnA[k * 3 + 2] = c; im.setMatrixAt(k, mm); groundColJS(mm.elements[12], mm.elements[14], gc, PQ); gcA.set(gc, k * 3); });
+      g.t.forEach(([r, mm, a, b, c], k) => { rk[k] = r; gnA[k * 3] = a; gnA[k * 3 + 1] = b; gnA[k * 3 + 2] = c; im.setMatrixAt(k, mm); if (SCRUB) SCRUB.col(mm.elements[12], mm.elements[14], gc); else groundColJS(mm.elements[12], mm.elements[14], gc, PQ); gcA.set(gc, k * 3); });
       tg.setAttribute('aGN', new THREE.InstancedBufferAttribute(gnA, 3)); tg.setAttribute('aRk', new THREE.InstancedBufferAttribute(rk, 1)); tg.setAttribute('aGC', new THREE.InstancedBufferAttribute(gcA, 3));
       im.instanceMatrix.needsUpdate = true; sc.add(im);
       let fim = null; if (g.f.length) { fim = new THREE.InstancedMesh(shareGeo(flGeo, cx, (g.y0 + g.y1) / 2, cz, rr), flMat, g.f.length); fim.frustumCulled = true; g.f.forEach(([mm, col], k) => { fim.setMatrixAt(k, mm); fim.setColorAt(k, col); }); fim.instanceMatrix.needsUpdate = true; fim.instanceColor.needsUpdate = true; sc.add(fim); }

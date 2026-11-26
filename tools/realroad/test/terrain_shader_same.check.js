@@ -93,4 +93,26 @@ const r1 = build(w0, true); assert(/vRock/.test(r1) && r1 !== build(w0, false));
   assert(/groundCol/.test(gW) && /forestM/.test(gW)); assert.strictEqual(gW, gB, 'GLSL_GROUND (groundGLSL(P)) differs from the baseline');
   console.log('GLSL_GROUND = groundGLSL(P): identical to the baseline (' + gW.length + ' chars): ok');
 }
+// (Task 8 of the circuits) the canyon (a look with bands) must not change the coast: its shader text, dry and wet, with its sea and without,
+// is the one of 8faa606 (the coast before the canyon came) while that commit exists, else the merge-base with main. The canyon's own:
+// the banded rock (bandC) in place of the plain rock, its own palette and cache key, no surf; no other look or none has bandC
+{
+  const bC = srcOf((() => { try { cp.execFileSync('git', ['cat-file', '-e', '8faa606^{commit}'], { cwd: root, stdio: 'ignore' }); return '8faa606'; } catch (e) { return cp.execFileSync('git', ['merge-base', 'main', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(); } })());
+  const PAL = { gDeep: 'L_gDeep', gWarm: 'L_gWarm', gDry: 'L_gDry', earth: 'L_earth', forestFloor: 'L_forestFloor', rock: 'L_rock', rockLight: 'L_rockLight' };
+  const COAST = { id: 'coast', pal: PAL, sea: -12 }, CANYON = { id: 'canyon', pal: { ...PAL, band1: 'L_band1', band2: 'L_band2', bandPale: 'L_bandPale' }, sea: null, bands: true };
+  let n = 0;
+  for (const wet of [0, 1]) {
+    for (const sea of [-12, null]) for (const bands of [undefined, false]) {
+      const x = build(bC, false, { ...COAST, sea }, wet), y = build(w0, false, { ...COAST, sea, bands }, wet);
+      assert.strictEqual(y, x, 'the coast\'s shader (sea ' + sea + ', bands ' + bands + ', wet=' + wet + ') must be the one of 8faa606'); assert(!/bandC/.test(y)); n++;
+    }
+    const z = build(w0, false, CANYON, wet), keyOf = (j) => JSON.parse(j)[2];
+    assert(/vec3 bandC\(vec3 w, float rk\)/.test(z) && /g = mix\(g, bandC\(vW, rk\), steep\);/.test(z), 'the canyon has the banded rock');
+    for (const k of ['band1', 'band2', 'bandPale']) assert(z.includes('V3(L_' + k + ')'), 'the canyon\'s ' + k);
+    assert(!z.includes('mix(V3(L_rock), V3(L_rockLight), 0.5 + 0.5 * rk), steep)'), 'the canyon\'s steep ground is the banded rock, not the plain');
+    assert(!/uSeaY/.test(z), 'no surf without a sea'); assert.strictEqual(keyOf(z), 'ps-terrain5-canyon' + (wet ? '-wet' : ''));
+    for (const none of [undefined, null]) assert(!/bandC/.test(build(w0, false, none, wet)), 'no look has no bands');
+  }
+  console.log('look coast: identical to 8faa606 (' + n + ' cases: dry and wet, with and without its sea); look canyon: banded rock, own palette and keys: ok');
+}
 console.log('terrain shader same ok');
