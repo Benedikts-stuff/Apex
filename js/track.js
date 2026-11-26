@@ -77,7 +77,36 @@
       return P.slice(0, ib + 1).concat(inf.slice(1, -1), P.slice(ir));
     }
   };
-  AX.TRACK_ORDER = ['pass', 'waldring', 'waldmoto', 'kesselberg', 'oberjoch'];
+  /* Capo Vento: a closed circuit on a cliff-top coast, driven clockwise (mostly right-handers). The long main straight has a kink and,
+     at its braking point, a crest (Il Faro's swell); a hard stop into a right hairpin, a climb to a blind crest and the left-right
+     plunge of Il Tuffo, the two quick downhill rights of I Gemelli, down along the cliff to the harbour and Il Porto, a right-left
+     that can be cut over its kerbs and apron. Solved so the lap closes (tools/circuit/lib.js closeLap: the climb after La Vela and
+     the straight from Il Porto to the line). elevLen is the built length, so elev, swells, cut and turns are metres from the line */
+  AX.TRACKS.capovento = {
+    id: 'capovento', name: 'CAPO VENTO', sub: { de: 'Rundkurs · 3,2 km · 9 Kurven', en: 'Circuit · 3.2 km · 9 corners' },
+    width: 12, theme: 'forest', seed: 71, styled: true,
+    elevLen: 3183.8,
+    elev: [[0, 8], [150, 9], [265, 13], [400, 9.5], [527, 5.5], [600, 4], [700, 5.5], [855, 15], [1096, 29], [1172, 33], [1295, 40], [1340, 43.15], [1365, 44],
+      [1400, 42.25], [1415, 40.5], [1440, 36.7], [1470, 31.7], [1505, 27.5], [1540, 25.4], [1635, 21.5], [1795, 16.5], [1925, 12.5], [2065, 9],
+      [2255, 5], [2455, 2], [2645, 0.5], [2805, 0], [2905, 1.5], [3035, 5.5], [3115, 7.6]],
+    // Il Faro's crest before the braking point ([where, height, half-width]), on top of the brow of the main straight: the bikes go light,
+    // the quickest lift the front for a moment (tools/circuit/ai.check.js). Higher or narrower and they fly: 0.7 m over 14 m throws
+    // every bike 0.5-0.9 s with both wheels off at 55-60 m/s
+    rough: { base: 0.004, baseLam: [14, 31], swells: [[265, 0.4, 40]] },
+    kerbs: { in: [2.0, 3.0], out: [1.5, 2.4] }, apron: 5,
+    cut: [[2772, 2918]],      // Il Porto, entry to exit
+    turns: [[527, 'IL FARO'], [620, 'LA VELA'], [1096, 'IL CARRUBO'], [1389, 'IL TUFFO'], [1555, 'I GEMELLI'], [1922, 'LA SCOGLIERA'], [2453, 'LO SCOGLIO'],
+      [2648, 'LA SALINA'], [2797, 'IL PORTO']],
+    // tools/circuit/check.js: icons = [name, from, to, rise min, max [m], steepest grade min, max (signed, - = down)]
+    target: { km: 3.2, relief: 45, icons: [['IL FARO', 265, 560, -10, -4, -0.07, -0.01], ['IL TUFFO', 1365, 1505, -18, -15, -0.18, -0.12],
+      ['I GEMELLI', 1555, 1792, -14, -4, -0.08, -0.01]] },
+    build: () => turtle(0, 0, 0, [
+      ['S', 120], ['T', 8, 600], ['S', 330], ['T', 175, 16], ['S', 40], ['T', -80, 55], ['S', 395.24], ['T', 50, 90], ['S', 220],
+      ['T', -50, 35], ['S', 6], ['T', 35, 35], ['S', 100], ['T', 40, 110], ['S', 80], ['T', 45, 110], ['S', 130],
+      ['T', 50, 160], ['S', 390], ['T', -30, 70], ['S', 160], ['T', 117, 45], ['S', 60], ['T', 80, 20], ['S', 30], ['T', -80, 20], ['S', 295.15]
+    ]).slice(0, -1)
+  };
+  AX.TRACK_ORDER = ['pass', 'waldring', 'waldmoto', 'capovento', 'kesselberg', 'oberjoch'];
 
   let OPEN = false;   // set while an open (A-to-B) road is being built
   const wr = (i, n) => (OPEN ? (i < 0 ? 0 : i >= n ? n - 1 : i) : mod(i, n));
@@ -895,7 +924,8 @@
     }
     /* the apron (def.apron [m]): asphalt run-off (SURF.RUNOFF) behind the kerb, apronW[s][i] wide (0 where there is none). Behind every
        kerb that is not a bend's inside kerb, and in the def.cut spans on both sides, at full width; from there it eases out over 15 m
-       (past a kerb's end, along an inside kerb, past a span's end). Never nearer than 1.2 m to the barrier. Gravel starts 0.5 m behind it */
+       (past a kerb's end, along an inside kerb, past a span's end). Never nearer than 1.2 m to the barrier. Gravel starts 0.5 m behind it;
+       where no gravel is left it goes, and so does the tyre barrier (barType 1) there, and any piece of gravel shorter than 16 samples */
     _aprons() {
       const N = this.n, A = this.def.apron, EASE = 15;
       this.apronW = [new Float32Array(N), new Float32Array(N)];
@@ -918,7 +948,15 @@
           const ke = this.kerbEdge(s, i), a = Math.min(A * (1 - smoothstep(0, EASE, D)), this.bar[s][i] - ke - 1.2);
           if (a <= 0) continue;
           this.apronW[s][i] = a;
-          if (this.g0[s][i] > 0) { this.g0[s][i] = Math.max(this.g0[s][i], ke + a + 0.5); if (this.g0[s][i] > this.g1[s][i] - 0.5) this.g0[s][i] = this.g1[s][i] = 0; }
+          if (this.g0[s][i] > 0) { this.g0[s][i] = Math.max(this.g0[s][i], ke + a + 0.5); if (this.g0[s][i] > this.g1[s][i] - 0.5) { this.g0[s][i] = this.g1[s][i] = 0; if (this.barType[s][i] === 1) this.barType[s][i] = 0; } }
+        }
+        // what is left of a gravel trap shorter than 16 samples goes too (its tyre barrier with it), round the lap
+        const gv = (i) => this.g0[s][mod(i, N)] > 0; let i0 = 0; while (i0 < N && gv(i0)) i0++;
+        if (i0 < N) for (let k = 0; k < N; ) {
+          if (!gv(i0 + k)) { k++; continue; }
+          let e = k; while (e < N && gv(i0 + e)) e++;
+          if (e - k < 16) for (let q = k; q < e; q++) { const j = mod(i0 + q, N); this.g0[s][j] = this.g1[s][j] = 0; if (this.barType[s][j] === 1) this.barType[s][j] = 0; }
+          k = e;
         }
       }
     }

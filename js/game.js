@@ -124,7 +124,7 @@
   STR.de.ctlM.splice(2, 0, ['1 2 3 4', 'Traktion · ABS · Wheelie · Motorbremse umschalten']); STR.en.ctlM.splice(2, 0, ['1 2 3 4', 'Traction · ABS · wheelie · engine brake']);
   const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', sky: 'violet', rec: 'off', pick: 'tt' },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
-  const MENU_TRACKS = ['pass', 'waldring', 'waldmoto', 'kesselberg', 'oberjoch'].filter((id) => AX.TRACKS[id]);      // (a road file that failed to load is not offered)      // the tracks you can choose (the old circuits are out); a new track goes in here
+  const MENU_TRACKS = ['pass', 'waldring', 'waldmoto', 'capovento', 'kesselberg', 'oberjoch'].filter((id) => AX.TRACKS[id]);      // (a road file that failed to load is not offered)      // the tracks you can choose (the old circuits are out); a new track goes in here
   if (!MENU_TRACKS.includes(S.track)) S.track = MENU_TRACKS[0];
   if (!AX.BIKES[S.bike]) S.bike = 'strada';      // a bike that is no longer in the game (a saved choice from an old build)
   delete S.look;      // (the classic art style is gone: one look for everyone)

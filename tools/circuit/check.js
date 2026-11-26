@@ -2,6 +2,7 @@
      node tools/circuit/check.js <id>      one line per check, "ok|FAIL|skip <name> <value> <target>"; exit 1 when one fails
    The def's targets:  target = { km, relief, icons: [[name, s0, s1, minRise, maxRise, minGrade, maxGrade], ...] }, turns = [[s, 'NAME'], ...].
    def.cut = [[s0, s1], ...] (metres from the line, the chicane's span).
+   With def.kerbs also: every kerb at least 0.8 m inside the barrier (kerb_clear_of_barrier).
    Checks that need something a def does not have (no target, no kerbs, no apron, no cut) print "skip" and do not fail. */
 'use strict';
 const { AX } = require('./lib.js');
@@ -69,6 +70,18 @@ function checkTrack(id) {
     test('kerb_widths', bad === 0, bad, 'inside 2.0-3.0, outside 1.5-2.4' + (first ? ' first at ' + first : ''));
   }
 
+  // a kerb never runs into the barrier: wherever there is one, its outer edge at least 0.8 m inside it (a def with def.kerbs)
+  if (!def.kerbs) skip('kerb_clear_of_barrier', 'no def.kerbs');
+  else {
+    let bad = 0, worst = 1e9, first = null;
+    for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) {
+      if (!t.kerb[s][i]) continue;
+      const room = t.bar[s][i] - t.kerbEdge(s, i); worst = Math.min(worst, room);
+      if (room < 0.8 - 1e-6) { bad++; if (first == null) first = fmt(sAt(t, i)) + ' m side ' + s; }
+    }
+    test('kerb_clear_of_barrier', bad === 0, bad, 'bar - kerbEdge >= 0.8 (least ' + fmt(worst) + ')' + (first ? ' first at ' + first : ''));
+  }
+
   // the apron behind every outside kerb (5 m), but for 15 m at each end of the kerb where it eases in and out
   if (def.apron) {
     let bad = 0, first = null; const near = Math.ceil(15 / ds);
@@ -121,7 +134,7 @@ function checkTrack(id) {
       const i0 = idxAt(t, s0), i1 = idxAt(t, s1) + (idxAt(t, s1) < idxAt(t, s0) ? N : 0), wlo = Float64Array.from(lo), whi = Float64Array.from(hi);
       for (let i = i0; i <= i1; i++) {
         const j = wrapI(t, i);
-        wlo[j] = Math.min(lo[j], -(t.hw + t.kerbWd[0][j] + t.apronW[0][j] - 0.5)); whi[j] = Math.max(hi[j], t.hw + t.kerbWd[1][j] + t.apronW[1][j] - 0.5);
+        wlo[j] = Math.min(lo[j], -(t.kerbEdge(0, j) + t.apronW[0][j] - 0.5)); whi[j] = Math.max(hi[j], t.kerbEdge(1, j) + t.apronW[1][j] - 0.5);      // (surfaceAt: RUNOFF out to kerbEdge + apronW)
       }
       const gain = spanTime(t, vBase, i0 - m, i1 + m) - spanTime(t, lineSpeeds(t, wlo, whi), i0 - m, i1 + m);
       test('cut_gain ' + fmt(s0) + '-' + fmt(s1), gain >= 0.2 && gain <= 0.5, gain, '0.2-0.5 s');

@@ -96,12 +96,16 @@ M.wheelie = (eng, bike) => {
 };
 
 /* a whole lap (or the whole climb) with the AI on the bike */
-M.aiLap = (eng, bike, trackId) => {
+/* o (optional, tools/circuit/ai.check.js): o.weather 'wet' rides it on a wet road (set before the AI plans its speeds, as the game
+   does), o.onStep(b) is called after every step. Without o the ride is exactly as before */
+M.aiLap = (eng, bike, trackId, o) => {
   const E = L.ENGINES[eng], trk = L.track(trackId || 'kiefern'), b = E.make(bike, trk, 'ai'); b.placeOnGrid(0);
+  if (o && o.weather) b.setWeather(o.weather);
   const ai = new AX.AIRider(b, trk, 0.97, 5); ai.react = 0;
   let lapT = null, crashes = 0, vmax = 0, was = false; b.onLap = (bb, lap, time) => { if (lap >= 1 && lapT == null) lapT = time; };
   for (let i = 0; i < 120 * 300 && lapT == null; i++) {
     b.step(H, ai.update(H, [b], i * H)); vmax = Math.max(vmax, b.speed);
+    if (o && o.onStep) o.onStep(b);
     if (b.crashed && !was) crashes++; was = b.crashed;
     if (trk.open && b.sPrev >= trk.finishS) lapT = b.time;
   }
