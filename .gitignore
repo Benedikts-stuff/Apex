@@ -11,3 +11,4 @@ __pycache__/
 tools/realroad/cache/
 tools/realroad/.venv/
 tools/realroad/.mapillary_token
+tools/circuit/out/

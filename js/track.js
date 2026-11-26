@@ -951,6 +951,6 @@
   // shared, read-only copies (a variant's partner circuit). While one is built it does not look for its own partner (no endless pair)
   const TRK = {}; let PAIRING = 0;
   AX.trackOf = (id) => { if (!TRK[id]) { PAIRING++; try { TRK[id] = new Track(id); } finally { PAIRING--; } } return TRK[id]; };
-  AX.trackUtil = { smoothLoop, minLoop, maxLoop, curv3, vnoise2, ridge };
+  AX.trackUtil = { smoothLoop, minLoop, maxLoop, curv3, vnoise2, ridge, turtle };
   if (typeof module !== 'undefined' && module.exports) module.exports = AX;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
