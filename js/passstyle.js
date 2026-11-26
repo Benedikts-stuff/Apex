@@ -78,21 +78,23 @@
   // groundCol() of GLSL_GROUND in JS, with the very numbers the shader is given (v3 rounds them to 4 places): the grass takes its
   // meadow colour from here, once per tuft, instead of working it out in the shader
   const r4 = (c) => [+c.r.toFixed(4), +c.g.toFixed(4), +c.b.toFixed(4)];
-  const groundColJS = (x, z, out) => {
-    const D = r4(P.gDeep), W = r4(P.gWarm), Y = r4(P.gDry), a = smoothstep(-0.55, 0.75, patchJS(x, z)), b = smoothstep(0.45, 0.95, dryJS(x, z)) * 0.55;
+  // (Q: a look's palette, LOOKS below; default the one every track had)
+  const groundColJS = (x, z, out, Q) => {
+    const q = Q || P, D = r4(q.gDeep), W = r4(q.gWarm), Y = r4(q.gDry), a = smoothstep(-0.55, 0.75, patchJS(x, z)), b = smoothstep(0.45, 0.95, dryJS(x, z)) * 0.55;
     for (let k = 0; k < 3; k++) { const c = D[k] + (W[k] - D[k]) * a; out[k] = c + (Y[k] - c) * b; }
     return out;
   };
   const forestJS = (x, z) => nA(x * 0.016 + 11, z * 0.016 - 4) * 0.7 + nA(x * 0.05, z * 0.05) * 0.3;
-  const GLSL_GROUND = `${GLSL_NOISE}
+  const groundGLSL = (Q) => `${GLSL_NOISE}
     vec3 groundCol(vec2 w){
       float pt = nA(w * 0.021) * 0.65 + nA(w * 0.057 + vec2(3.1, -1.7)) * 0.35;
       float dr = nA(w * 0.043 + vec2(-7.0, 2.0));
-      vec3 c = mix(${v3(P.gDeep)}, ${v3(P.gWarm)}, smoothstep(-0.55, 0.75, pt));
-      c = mix(c, ${v3(P.gDry)}, smoothstep(0.45, 0.95, dr) * 0.55);
+      vec3 c = mix(${v3(Q.gDeep)}, ${v3(Q.gWarm)}, smoothstep(-0.55, 0.75, pt));
+      c = mix(c, ${v3(Q.gDry)}, smoothstep(0.45, 0.95, dr) * 0.55);
       return c;
     }
     float forestM(vec2 w){ return nA(w * 0.016 + vec2(11.0, -4.0)) * 0.7 + nA(w * 0.05) * 0.3; }`;
+  const GLSL_GROUND = groundGLSL(P);      // (a look's terrain takes groundGLSL of its own palette: terrainMat)
   /* wet (after the rain): grass, stone and earth a shade darker and a little richer, as when they have just been rained on.
      [saturation round the colour's own brightness, brightness] on linear colours; earth darkens most, as wet soil does.
      Only a wet world's materials carry it (in their shader text and cache key): the dry skies run exactly what they ran before */
@@ -215,7 +217,7 @@
               g = mix(g, rc * 0.88, rb);
             }
           }`;
-  const CANOPY = C('#2e4a39'), CANOPY_AUT = C('#9a6a30');
+  const CANOPY = C('#2e4a39'), CANOPY_AUT = C('#9a6a30'), SURF_COL = C('#e6e9e4');      // (SURF_COL: the surf at the foot of a look's sea cliffs)
   /* (Task 7b) the real roads' mountains by their REAL altitude (m above sea, the track's height scale taken out: js/realworld.js
      RW.alt): above the tree line (blending in from tree[0] to tree[1]) grey rock comes through the high grass in patches (some
      alpine grass stays), and from snow[0] to snow[1] the first early-autumn snow lies on them, only where the ground is gentle
@@ -250,18 +252,22 @@
     for (let k = 0; k < 3; k++) { let c = out[k] + (RK[k] + (RL[k] - RK[k]) * rk - out[k]) * tl; out[k] = c + (SN[k] - c) * sn; }
     out[3] = ALPINE.keep[0] * sn + ALPINE.keep[1] * tl * (1 - sn); out[4] = ALPINE.grey * tl * (1 - sn);      // (aKeep: the haze held off, the rock's grey; hazeKeep)
   };
-  const FOREST_NOISE = `g = mix(g, ${v3(P.forestFloor)}, smoothstep(0.22, 0.5, forestM(vW.xz)) * smoothstep(8.0, 16.0, vRoad) * 0.55);
-          g = mix(g, ${v3(P.gDry)} * 0.95, smoothstep(230.0, 360.0, vW.y + vAltN) * 0.55);`;
+  const forestNoise = (Q) => `g = mix(g, ${v3(Q.forestFloor)}, smoothstep(0.22, 0.5, forestM(vW.xz)) * smoothstep(8.0, 16.0, vRoad) * 0.55);
+          g = mix(g, ${v3(Q.gDry)} * 0.95, smoothstep(230.0, 360.0, vW.y + vAltN) * 0.55);`, FOREST_NOISE = forestNoise(P);
   const FOREST_COVER = (ring) => `float fo = smoothstep(0.15, 0.85, vFor);
           g = mix(g, ${v3(P.forestFloor)}, fo * smoothstep(8.0, 16.0, vRoad) * 0.55);
           g = mix(g, ${v3(P.gDry)} * 0.95, smoothstep(230.0, 360.0, vW.y + vAltN) * 0.55 * (1.0 - fo));
           vec3 cnp = mix(${v3(CANOPY)}, ${v3(CANOPY_AUT)}, smoothstep(0.3, 0.9, nA(vW.xz * 0.013 + vec2(5.0, -2.0))) * 0.55);
           g = mix(g, cnp, fo * ${ring ? '0.9' : 'smoothstep(80.0, 320.0, distance(vW, cameraPosition)) * 0.85'});`;
   // alt (real === 'ring' only): [a, b], the real altitude a + b * y of a world height y (RW.alt)
-  function terrainMat(box, wet, real, alt) {
-    const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
+  /* look (a circuit with def.look, never a real road): { id, pal, sea } - the look's palette (LOOKS) in place of P for the meadow, the
+     forest floor, the earth by the road and the rock, and where the sea is (its level, or null): a band of surf where the cliffs meet
+     the water. Without one the shader is exactly what it was (tools/realroad/test/terrain_shader_same.check.js) */
+  function terrainMat(box, wet, real, alt, look) {
+    const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), Q = look ? Object.assign(Object.create(P), look.pal) : P, SY = look && look.sea != null;
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uT = AX.windT; sh.uniforms.uBox = { value: box };
+      if (SY) sh.uniforms.uSeaY = { value: look.sea };
       if (real === 'ring') sh.uniforms.uAlt = { value: alt || [0, 1] };
       // what changes only over hundreds of metres is worked out per vertex (the outer ground's vertices are 20 m apart): the cloud
       // shadows (kilometres; and nothing inside the modelled ground) and the wobble of the dry-grass line on the high slopes
@@ -278,15 +284,15 @@
             vAltN = nA(vW.xz * 0.01) * 40.0;
           }` + (real ? '\n          vFor = aFor;' : '') + (real === true ? '\n          vRock = aRock;' : ''));
       if (real) sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFor; varying float vFor;' + (real === true ? ' attribute float aRock; varying float vRock;' : ''));
-      sh.fragmentShader = MATTE(sh.fragmentShader).replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vWN; varying float vRoad; varying float vGrav; varying float vCld; varying float vAltN; uniform float uT; uniform vec4 uBox;\n' + GLSL_GROUND + (wet ? '\n' + GLSL_WET : ''))
+      sh.fragmentShader = MATTE(sh.fragmentShader).replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vWN; varying float vRoad; varying float vGrav; varying float vCld; varying float vAltN; uniform float uT; uniform vec4 uBox;\n' + (look ? groundGLSL(Q) : GLSL_GROUND) + (wet ? '\n' + GLSL_WET : '') + (SY ? '\nuniform float uSeaY;' : ''))
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec3 g = groundCol(vW.xz);
           // the floor under the forest is darker; the high slopes turn to dry autumn grass
-          ${real ? FOREST_COVER(real === 'ring') : FOREST_NOISE}
+          ${real ? FOREST_COVER(real === 'ring') : look ? forestNoise(Q) : FOREST_NOISE}
           float steep = smoothstep(0.5, 0.82, 1.0 - vWN.y);${real ? '\n          steep *= 1.0 - 0.8 * fo;      // (a real road: forest grows on the steep slopes too; bare rock only where the cover is not forest)' : ''}
           float rk = nA(vW.xz * 0.09);
-          g = mix(g, mix(${v3(P.rock)}, ${v3(P.rockLight)}, 0.5 + 0.5 * rk), steep);${real === 'ring' ? '\n          ' + ALPINE_RING : ''}
-          g = mix(g, ${v3(wet ? wetJS(P.earth, WET.earth) : P.earth)}, smoothstep(0.5, 0.0, vRoad) * 0.45);
+          g = mix(g, mix(${v3(Q.rock)}, ${v3(Q.rockLight)}, 0.5 + 0.5 * rk), steep);${real === 'ring' ? '\n          ' + ALPINE_RING : ''}
+          g = mix(g, ${v3(wet ? wetJS(Q.earth, WET.earth) : Q.earth)}, smoothstep(0.5, 0.0, vRoad) * 0.45);
           // gravel traps on the circuit: fine grey-beige stones, a soft raked edge into the grass. Only worked out where there can be
           // any: below vGrav -0.61 the edge noise cannot lift it above -0.35, so gm is exactly 0 there and the colour stays as it is
           // the fine stone grain fades out with distance before it can shimmer (taken outside the branch: derivatives need all pixels)
@@ -296,7 +302,9 @@
             float pb = mix(0.5, nA(vW.xz * 1.6), 1.0 - smoothstep(0.12, 0.31, fw2)) * 0.55 + mix(0.5, nA(vW.xz * 7.0), 1.0 - smoothstep(0.028, 0.07, fw2)) * 0.45;
             vec3 gc = mix(${v3(P.gravelDark)}, ${v3(P.gravel)}, smoothstep(0.2, 0.85, pb));
             g = mix(g, gc, gm);
-          }${wet ? `
+          }${SY ? `
+          // (a look with the sea) surf where the cliffs meet the water: a broken pale band from the waterline to 60 cm up, on the steep rock only
+          g = mix(g, ${v3(SURF_COL)}, (1.0 - smoothstep(0.15, 0.6, vW.y - uSeaY)) * step(uSeaY - 0.3, vW.y) * smoothstep(0.35, 0.6, 1.0 - vWN.y) * (0.45 + 0.4 * nA(vW.xz * 0.7 + vec2(uT * 0.6, 0.0))));` : ''}${wet ? `
           g = wetC(g, ${wetV(WET.grass)});      // after the rain: all of it wet (the earth by the road darker still, above)` : ''}${real === 'ring' ? '\n          ' + ALPINE_SNOW : ''}
           g *= 1.0 - vCld;      // the cloud shadows (vertex shader)
           diffuseColor.rgb = g;`);
@@ -304,7 +312,7 @@
       if (real === 'ring') sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', hazeKeep('psKeep', 'psGrey'));
     };
     if (real === true) m.userData.rockBand = ROCK_BAND;      // (for the checks; clones keep it)
-    m.customProgramCacheKey = () => (real === 'ring' ? 'ps-terrain5fa' : real ? 'ps-terrain5rk' : 'ps-terrain5') + (wet ? '-wet' : '');
+    m.customProgramCacheKey = () => (real === 'ring' ? 'ps-terrain5fa' : real ? 'ps-terrain5rk' : 'ps-terrain5') + (look ? '-' + look.id + (SY ? '-sea' : '') : '') + (wet ? '-wet' : '');
     return m;
   }
   /* the wet road (after the rain) by graphics level. r: the wet asphalt's roughness - it shapes the low sun's streak on the road
@@ -680,6 +688,160 @@ ${DIRT_COL}` : `
   function shareGeo(geo, cx, cy, cz, r) {
     const g = new THREE.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); if (geo.index) g.setIndex(geo.index);
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, cy, cz), r); return g;
+  }
+
+  /* ------------------------------------------------------------------ looks (def.look): one circuit's landscape in the same style.
+     Only the land changes - palette, what grows, the landmarks; sky, light, haze, road and kerbs are those of every track. A circuit
+     without def.look gets the forest exactly as before (the shader, the trees, the leaves) */
+  // a cypress: one narrow faceted spindle on a short trunk, widest a third of the way up, drawn to a point (n sides; far: fewer rings)
+  function cypressGeometry(rng, h, n, tc, far) {
+    const pos = [], col = [], R = h * (0.085 + rng() * 0.02), base = new THREE.Color(), dark = P.trunk;
+    const tri = (a, b, c, cl) => { pos.push(...a, ...b, ...c); for (let k = 0; k < 3; k++) col.push(cl.r, cl.g, cl.b); };
+    const tr = 0.14 + h * 0.008;
+    for (let s = 0; s < 5; s++) { const a0 = (s / 5) * 6.283, a1 = ((s + 1) / 5) * 6.283, p0 = [Math.cos(a0) * tr, -0.8, Math.sin(a0) * tr], p1 = [Math.cos(a1) * tr, -0.8, Math.sin(a1) * tr], q0 = [Math.cos(a0) * tr * 0.7, h * 0.12, Math.sin(a0) * tr * 0.7], q1 = [Math.cos(a1) * tr * 0.7, h * 0.12, Math.sin(a1) * tr * 0.7]; tri(p0, q0, p1, dark); tri(p1, q0, q1, dark); }
+    const PROF = far ? [[0.07, 0.7], [0.32, 1.0], [0.66, 0.6]] : [[0.05, 0.6], [0.15, 0.93], [0.33, 1.0], [0.52, 0.86], [0.71, 0.6], [0.87, 0.3]];
+    const rings = PROF.map(([fy, fr], k) => { const r = []; for (let s = 0; s < n; s++) { const a = (s / n) * 6.283 + k * 0.45 + rng() * 0.25, rr = R * fr * (0.88 + rng() * 0.22); r.push([Math.cos(a) * rr, h * fy + (rng() - 0.5) * 0.2, Math.sin(a) * rr]); } return r; });
+    const tip = [(rng() - 0.5) * 0.12, h, (rng() - 0.5) * 0.12], shade = (f) => base.copy(tc).multiplyScalar((0.68 + 0.46 * f) * (0.93 + 0.14 * rng()));
+    for (let s = 0; s < n; s++) tri(rings[0][(s + 1) % n], [0, h * 0.03, 0], rings[0][s], base.copy(tc).multiplyScalar(0.45));      // underneath
+    for (let k = 0; k < rings.length; k++) for (let s = 0; s < n; s++) {
+      const a = rings[k][s], a1 = rings[k][(s + 1) % n], f = PROF[k][0];
+      if (k === rings.length - 1) { tri(a, tip, a1, shade(f)); continue; }
+      const b = rings[k + 1][s], b1 = rings[k + 1][(s + 1) % n], cl = shade(f).clone(); tri(a, b, a1, cl); tri(a1, b, b1, cl);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+    g.userData.cypress = { h, tc }; return g;
+  }
+  // a limestone needle: a rock drawn up to h metres, w wide at its foot, narrowing to a ragged tip; its foot 2.2 m in the ground
+  function needleGeometry(rng, h, w) {
+    const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, o = rng() * 100, lx = (rng() - 0.5) * 0.1, lz = (rng() - 0.5) * 0.1;
+    for (let k = 0; k < p.count; k++) {
+      const x = p.getX(k), y = p.getY(k), z = p.getZ(k), f = (y + 1) / 2, l = Math.hypot(x, z), s = 1 + 0.2 * nA(x * 2.1 + o, z * 2.1 - o + y * 3.1) + 0.12 * nA(y * 6.3 + o, x * 2.7);
+      const r = l < 1e-6 ? 0 : w * (1 - 0.74 * Math.pow(f, 0.85)) * s * Math.min(1, l * 3) / l;
+      p.setXYZ(k, x * r + lx * f * h, f * h - 2.2, z * r * 0.85 + lz * f * h);
+    }
+    g.computeVertexNormals(); return g;
+  }
+  // a white house with a terracotta roof (w x d, walls ht high), into a GeoBuilder; (x, y, z) its foot, ry its turn
+  function houseInto(gb, x, y, z, ry, w, d, ht, white, roof) {
+    gb.add(new THREE.BoxGeometry(w, ht + 1.5, d), M(x, y + (ht - 1.5) / 2, z, 0, ry, 0), white);
+    gb.add(new THREE.ConeGeometry(Math.SQRT2, 1.6, 4, 1).rotateY(Math.PI / 4), M(x, y + ht + 0.8, z, 0, ry, 0, w / 2 + 0.3, 1, d / 2 + 0.3), roof);      // (a hip roof: the square pyramid drawn out over w x d)
+  }
+  // the lighthouse, 18 m: a white tower narrowing up, a red band under its gallery, the lantern (glow: its own mesh), a red cap
+  function lighthouseInto(gb, x, y, z, white, red, grey) {
+    const V2 = THREE.Vector2;
+    gb.add(new THREE.LatheGeometry([new V2(0, -1.5), new V2(2.45, -1.5), new V2(2.45, 0.35), new V2(2.1, 3.5), new V2(1.72, 12.6), new V2(1.62, 13.3), new V2(0.01, 13.3)], 14), M(x, y, z), white);
+    gb.add(new THREE.CylinderGeometry(1.69, 1.76, 1.3, 14, 1, true), M(x, y + 11.5, z), red);
+    gb.add(new THREE.CylinderGeometry(2.3, 2.3, 0.3, 14), M(x, y + 13.45, z), grey);
+    for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; gb.add(new THREE.BoxGeometry(0.12, 2.0, 0.12), M(x + Math.cos(a) * 1.18, y + 14.6, z + Math.sin(a) * 1.18), grey); }
+    gb.add(new THREE.ConeGeometry(1.5, 1.7, 14), M(x, y + 16.45, z), red);
+    gb.add(new THREE.CylinderGeometry(0.05, 0.13, 0.7, 6), M(x, y + 17.65, z), grey);
+  }
+  const CYPRESS = ['#2a3d2b', '#30452f', '#263829'].map(C), OLIVE = ['#7f8c66', '#8b9772', '#727f5c', '#97a07f'].map(C);
+  /* LOOKS[id]: pal - the ground's colours in place of P's (terrainMat, the grass, the rocks); trees(rng, x, z, e, sea) - what grows on a
+     5.2 m grid point e metres past the barriers, sea metres from the cliff's brow (negative inland; -1e9 without a sea): null, 0 a
+     cypress, 1 an olive; farTrees - the far slopes carry far cypresses; leaves - falling and lying leaves; marks - the landmark at each
+     named turn (def.turns), placed by props(ctx) in _buildStyled */
+  const LOOKS = {
+    /* Capo Vento: the Mediterranean coast in the golden hour. Ochre dry grass, pale limestone where it is steep, dark cypresses in
+       clumps and in lines along the road, grey-green olives on the meadows; no forest, no leaves on the road. The sea below the cliffs
+       on one side (js/track.js _seaSetup). Its landmarks: the lighthouse behind Il Faro, one tall cypress on the crest of Il Tuffo,
+       a limestone needle inside each of I Gemelli's two rights */
+    coast: {
+      id: 'coast',
+      pal: { gDeep: C('#857a42'), gWarm: C('#b2954b'), gDry: C('#cfae68'), earth: C('#9b7d58'), forestFloor: C('#6f6639'), rock: C('#b0a898'), rockLight: C('#d2cbbc') },
+      trees: (rng, x, z, e, sea) => {
+        if (sea > -45) return rng() < 0.015 ? 1 : null;      // (the sea's side kept open: only now and then an olive near the cliffs)
+        const far = e > 110 ? 0.6 : 1, cy = nA(x * 0.027 + 2, z * 0.027 - 5) * 0.7 + nA(x * 0.07, z * 0.07) * 0.3, gr = nA(x * 0.011 - 3, z * 0.011 + 6);
+        if (cy > 0.52 && rng() < 0.6 * far) return 0;      // a clump of cypresses
+        if (gr > 0.3 && rng() < 0.14 * far) return 1;      // an olive grove, the trees loosely spaced
+        const r = rng(); return r < 0.004 ? 0 : r < 0.013 ? 1 : null;      // a lone cypress or olive on the open meadow
+      },
+      farTrees: true, leaves: false,
+      marks: { 'IL FARO': 'lighthouse', 'IL TUFFO': 'cypress', 'I GEMELLI': 'needles' },
+      props: (ctx) => lookMarks(ctx, LOOKS.coast.marks, 4)
+    }
+  };
+  /* a look's landmarks, each by rule at the turn def.turns names (marks: { name: kind }), with random numbers of their own; and n white
+     houses far off on the land side. Nothing inside the barrier line or on the apron: every spot is asked of clearAt.
+       lighthouse  18 m, on the level cliff top (2.5-4.5 m from the brow) behind the turn's apex, on the line from the crest before it (the highest road in the 350 m
+                   before the turn) through the apex, or as little off it as the cliff allows (up to 12 degrees)
+       cypress     one cypress of 16 m (into the cypress list, kind 3 scaled), just past the crest at the turn (the highest road within
+                   60 m before and 40 m after its name), on the inside of the first bend after it, 3.5 m behind the barrier
+       needles     a limestone needle of 12-15 m inside each of the two bends of the turn (its two runs of curvature over half the
+                   strongest), 7 m behind the barrier
+     ctx: { t, sc, surf, clearAt, cover(x, z, r), natAt, inFine(x, z), K }. Returns { trees: [[kind, x, y, z, ry, s]], info, views }:
+     views [[x0, z0, x1, z1, w]], lines of sight no tree may stand within w metres of (the lighthouse seen from the crest) */
+  function lookMarks(ctx, marks, nHouses) {
+    const { t, sc, surf, clearAt, cover, natAt, inFine, K } = ctx, N = t.n, r = AX.RNG(20261126), info = {}, trees = [], views = [], W = (k) => t.wr(k);
+    const wc = (h) => (K.wet ? wetJS(C(h), WET.stone) : C(h)), white = wc('#efebe2'), red = wc('#b0362c'), grey = wc('#8a8c8d'), roof = wc('#b5643f');
+    const gb = new GeoBuilder(), rocks = new GeoBuilder();
+    const iOf = (name) => { const T = (t.def.turns || []).find((q) => q[1] === name); return T ? W(Math.round(T[0] / t.ds)) : -1; };
+    // the inside of the bend at sample i (0: the -n side, 1: the +n side): where the road's direction turns to
+    const inside = (i) => { const a = W(i - 6), b = W(i + 6); return (t.tx[b] - t.tx[a]) * t.nx[i] + (t.tz[b] - t.tz[a]) * t.nz[i] > 0 ? 1 : 0; };
+    // the first clear spot for something of radius rad on side sd of sample i, from d0 metres out
+    const spot = (i, sd, d0, rad) => { const sg = sd ? 1 : -1; for (let d = d0; d < d0 + 30; d += 0.5) { const x = t.px[i] + t.nx[i] * sg * d, z = t.pz[i] + t.nz[i] * sg * d, g = clearAt(x, z, rad); if (g) return { x, z, y: g.y }; } return null; };
+    const ground = (x, z) => (inFine(x, z) ? surf(x, z).y : natAt(x, z));
+    const foot = (x, z, rr) => { let y = ground(x, z); for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; y = Math.min(y, ground(x + Math.cos(a) * rr, z + Math.sin(a) * rr)); } return y; };
+    // where it stands, for the report: the nearest sample's distance along the lap, the side as ridden, metres from the centre line
+    const where = (x, y, z) => { const j = t.nearest(x, z, -1), ox = x - t.px[j], oz = z - t.pz[j]; return { s: Math.round(j * t.ds), side: t.tx[j] * oz - t.tz[j] * ox > 0 ? 'right' : 'left', d: +Math.abs(t.lateral(j, x, z)).toFixed(1), x: +x.toFixed(1), y: +y.toFixed(1), z: +z.toFixed(1) }; };
+    for (const name in marks) {
+      const kind = marks[name], i0 = iOf(name); if (i0 < 0) continue;
+      if (kind === 'lighthouse') {
+        let iC = W(i0 - 350); for (let k = i0 - 350; k <= i0 - 40; k++) if (t.py[W(k)] > t.py[iC]) iC = W(k);
+        let iA = i0; for (let k = i0; k <= i0 + 120; k++) if (Math.abs(t.k[W(k)]) > Math.abs(t.k[iA])) iA = W(k);
+        const ux = t.px[iA] - t.px[iC], uz = t.pz[iA] - t.pz[iC], ul = Math.hypot(ux, uz) || 1; let best = null;
+        for (const da of [0, 2, -2, 4, -4, 6, -6, 8, -8, 10, -10, 12, -12]) {
+          const a = da * Math.PI / 180, dx = (ux * Math.cos(a) - uz * Math.sin(a)) / ul, dz = (ux * Math.sin(a) + uz * Math.cos(a)) / ul;
+          for (let L = 20; L < 300 && !best; L += 1.5) {
+            const x = t.px[iA] + dx * L, z = t.pz[iA] + dz * L, q = t.sea ? t.seaQ(x, z) : -1e9;
+            if (q > -2.5) break;      // (at the brow: no further on this line)
+            if ((!t.sea ? L > 45 : q > -4.5 && q < -2.5) && clearAt(x, z, 6)) best = { x, z, da };      // (with a sea: on the level cliff top, 2.5-4.5 m from the brow)
+          }
+          if (best) break;
+        }
+        if (!best) continue;
+        const { x, z } = best, y = foot(x, z, 2.5) - 0.1; lighthouseInto(gb, x, y, z, white, red, grey); cover(x, z, 7);
+        const lamp = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 1.9, 10).translate(x, y + 14.6, z), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.75, 1.0) }));
+        lamp.name = 'psLantern'; sc.add(lamp);
+        if (t.sea) {      // the keeper's house beside it, on the land side
+          const hx = x - t.sea.dx * 7.5 + t.sea.dz * 2, hz = z - t.sea.dz * 7.5 - t.sea.dx * 2;
+          if (clearAt(hx, hz, 3.6)) { houseInto(gb, hx, foot(hx, hz, 3) - 0.1, hz, Math.atan2(t.sea.dx, t.sea.dz), 5, 6, 3.1, white, roof); cover(hx, hz, 5); }
+        }
+        // seen from the crest? the line from a rider's eyes there (1.2 m) to the lantern, over the ground drawn between
+        const ex = t.px[iC], ey = t.py[iC] + 1.2, ez = t.pz[iC]; let clear = 1e9;
+        for (let f = 0.02; f < 0.97; f += 0.01) { const px = ex + (x - ex) * f, pz = ez + (z - ez) * f; clear = Math.min(clear, ey + (y + 14.6 - ey) * f - ground(px, pz)); }
+        info[name] = { kind, ...where(x, y, z), offLine: best.da, crestS: Math.round(iC * t.ds), apexS: Math.round(iA * t.ds), sightClear: +clear.toFixed(1) };
+        views.push([ex, ez, x, z, 7]);
+      } else if (kind === 'cypress') {
+        let iC = i0; for (let k = i0 - 60; k <= i0 + 40; k++) if (t.py[W(k)] > t.py[iC]) iC = W(k);
+        let iB = W(iC + 80); for (let k = iC; k <= iC + 80; k++) if (Math.abs(t.k[W(k)]) > 1 / 90) { iB = W(k); break; }
+        const sd = inside(iB), i = W(iC + 8), sp = spot(i, sd, t.bar[sd][i] + 3.5, 2.2); if (!sp) continue;
+        trees.push([3, sp.x, sp.y - 0.2, sp.z, r() * 6.283, 16 / 13]); cover(sp.x, sp.z, 4);
+        info[name] = { kind, ...where(sp.x, sp.y, sp.z), h: 16, crestS: Math.round(iC * t.ds) };
+      } else if (kind === 'needles') {
+        const ks = []; for (let k = i0 - 10; k <= i0 + 420; k++) ks.push(t.k[W(k)]);
+        const sg = Math.sign(ks.reduce((a, b) => a + b, 0)) || 1, km = Math.max(...ks.map((v) => v * sg)), runs = [];
+        for (let k = 0; k < ks.length; k++) if (ks[k] * sg > km * 0.5) { const last = runs[runs.length - 1]; if (last && last[1] === k - 1) last[1] = k; else runs.push([k, k]); }
+        runs.sort((a, b) => (b[1] - b[0]) - (a[1] - a[0])); const two = runs.slice(0, 2).sort((a, b) => a[0] - b[0]); info[name] = [];
+        for (const [a, b] of two) {
+          const iA = W(i0 - 10 + Math.round((a + b) / 2)), sd = inside(iA), sp = spot(iA, sd, t.bar[sd][iA] + 7, 3.4); if (!sp) continue;
+          const h = 12 + r() * 3; rocks.add(needleGeometry(r, h, 2.3 + r() * 0.6), M(sp.x, sp.y, sp.z, 0, r() * 6.283, 0), wc('#cfc8b8')); cover(sp.x, sp.z, 5);
+          info[name].push({ kind: 'needle', ...where(sp.x, sp.y, sp.z), h: +h.toFixed(1) });
+        }
+      }
+    }
+    // white houses far off: on the land side, 220-600 m from the road and 60 m from the brow or more, 160 m apart, on gentle ground
+    const hs = [];
+    for (let k = 0; k < 600 && hs.length < nHouses; k++) {
+      const i = Math.floor(r() * N), sg = r() < 0.5 ? 1 : -1, d = 220 + r() * 380, x = t.px[i] + t.nx[i] * sg * d, z = t.pz[i] + t.nz[i] * sg * d;
+      if ((t.sea && t.seaQ(x, z) > -60) || ctx.dRoad(x, z) < 200 || hs.some(([a, b]) => Math.hypot(a - x, b - z) < 160)) continue;
+      const y = ground(x, z), fy = foot(x, z, 8); if (y - fy > 2.5) continue;
+      const w = 6 + r() * 3, dd = 5 + r() * 3; houseInto(gb, x, fy - 0.3, z, r() * 6.283, w, dd, 3 + r() * 2.5, white, roof); hs.push([x, z]);
+    }
+    info.houses = hs.map(([x, z]) => ({ x: Math.round(x), z: Math.round(z), road: Math.round(ctx.dRoad(x, z)) }));
+    if (!gb.empty) { const m = new THREE.Mesh(gb.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })); m.castShadow = m.receiveShadow = true; m.name = 'psMarks'; sc.add(m); }
+    if (!rocks.empty) { const m = new THREE.Mesh(rocks.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true })); m.castShadow = m.receiveShadow = true; m.name = 'psNeedles'; sc.add(m); }
+    return { trees, info, views };
   }
 
   /* ------------------------------------------------------------------ dirt that remembers: the wear of the Motard's dirt section.
@@ -1440,6 +1602,8 @@ ${DIRT_COL}` : `
     const onT = (x, z, pad) => { const j = t.nearest(x, z, -1), l = t.lateral(j, x, z); return Math.abs(t.along(j, x, z)) < 2.5 && Math.abs(l) < t.bar[l < 0 ? 0 : 1][j] + (pad || 0); };
     const onRoadT = (x, z) => { const j = t.nearest(x, z, -1); return Math.abs(t.along(j, x, z)) < 2.5 && Math.abs(t.lateral(j, x, z)) < hw + KW; };
     const TRKS = XT ? [t, XT] : [t];
+    // (def.look: the circuit's own landscape, LOOKS; PQ its palette - P itself without one. SEA: the sea of def.land, js/track.js _seaSetup)
+    const LK = !REAL && t.def.look ? LOOKS[t.def.look] || null : null, PQ = LK ? Object.assign(Object.create(P), LK.pal) : P, SEA = !REAL && TN.sea ? TN.sea : null;
     /* the partner's road where it meets the ridden one: as far out as a bike on the ridden circuit gets - across the ridden road
        and over the mouth of the junction, up to just behind the wall of bales that closes it (WALL) - it lies in the ridden road's
        own plane, a centimetre under its surface; over the next 8 m it eases back to its own height. So a bike that runs wide onto
@@ -1506,7 +1670,7 @@ ${DIRT_COL}` : `
       const pm = new THREE.PMREMGenerator(this.renderer), es = new THREE.Scene();
       const hor = K.hazeCool.clone().lerp(K.hazeWarm, 0.5), envTop = K.top.clone().lerp(K.topSun, 0.35);
       const dome = new THREE.Mesh(new THREE.SphereGeometry(50, 16, 10), new THREE.ShaderMaterial({
-        uniforms: { uTop: { value: envTop }, uHor: { value: hor }, uG: { value: P.gDeep } }, side: THREE.BackSide,
+        uniforms: { uTop: { value: envTop }, uHor: { value: hor }, uG: { value: PQ.gDeep } }, side: THREE.BackSide,
         vertexShader: 'varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
         fragmentShader: 'uniform vec3 uTop; uniform vec3 uHor; uniform vec3 uG; varying vec3 vP; void main(){ float h=normalize(vP).y; vec3 up=mix(uHor,uTop,pow(max(h,0.0),0.5)); vec3 dn=mix(uHor,uG*0.6,clamp(-h*4.0,0.0,1.0)); vec3 c=mix(dn,up,step(0.0,h)); gl_FragColor=vec4(c,1.0);\n#include <encodings_fragment>\n}'
       })); es.add(dome);
@@ -1539,6 +1703,12 @@ ${DIRT_COL}` : `
     natAt = (x, z) => {
       let h = TN.terrainH(x, z); carved = TN.lastCarve;
       const rg = ridge(x * 0.003, z * 0.003) * 70 - 20, dOld = TN.lastRoadD;
+      /* (the sea: nothing rises out of it, the mountains keep 250 m back from the cliffs' brow, no sea inland. Within 12 m of the brow
+         and past it the coast is shaped again from this ground's own natural height, so the cliff top and its face meet: Track.seaShape) */
+      if (SEA) {
+        const q = TN.lastSea, add = rg * (smoothstep(60, 500, dRoad(x, z)) - smoothstep(60, 500, dOld)) + rise(x, z) * smoothstep(0, 250, -q);
+        return q > -12 ? TN.seaShape(TN.lastNat + add, q, x, z) : TN.seaLift(h + add);
+      }
       h += rg * (smoothstep(60, 500, dRoad(x, z)) - smoothstep(60, 500, dOld));
       return h + rise(x, z);
     };
@@ -1620,7 +1790,7 @@ ${DIRT_COL}` : `
     this.surf = surf; this.heightAt = (x, z) => surf(x, z).y;
     // off the asphalt of a circuit the bikes are drawn standing on this ground, not on the road's plane carried out sideways (js/models.js)
     if (LOOP) t.groundY = this.heightAt;
-    tm = terrainMat(new THREE.Vector4(gx0, gz0, gx1, gz1), K.wet); this.terrainMat = tm;
+    tm = terrainMat(new THREE.Vector4(gx0, gz0, gx1, gz1), K.wet, undefined, undefined, LK ? { id: LK.id, pal: LK.pal, sea: SEA ? SEA.level : null } : undefined); this.terrainMat = tm;
     {   // one set of normals for the whole grid, then tiles of 64 x 64 cells (culled one by one, no seams in the shading)
       const pos = new Float32Array(NV * 3), idx = new Uint32Array((gnx - 1) * (gnz - 1) * 6); let k = 0;
       for (let j = 0; j < gnz; j++) for (let i = 0; i < gnx; i++) { const v = j * gnx + i; pos[v * 3] = gx0 + i * GSTEP; pos[v * 3 + 1] = GH[v]; pos[v * 3 + 2] = gz0 + j * GSTEP; }
@@ -1656,7 +1826,9 @@ ${DIRT_COL}` : `
           const a = (k / n) * 6.283, ca = Math.cos(a), sa = Math.sin(a);
           const pk = (f, o) => 1 - Math.abs(nA(ca * f + o + seed, sa * f - o));
           const rid = hMin + (hMax - hMin) * clamp(Math.pow(pk(4.0, 0.3), 1.6) * 0.55 + Math.pow(pk(11.0, 2.1), 2.0) * 0.32 + pk(29.0, 5.7) * 0.13, 0, 1);
-          pos.push(cx + Math.cos(a) * R2, y0 - 100, cz + Math.sin(a) * R2, cx + Math.cos(a) * R2 * 0.97, y0 + rid, cz + Math.sin(a) * R2 * 0.97);
+          // (the sea: over it the ridges sink below the horizon, from 600 m before the coast line; the sea plane covers them)
+          const top = SEA ? lerp(y0 + rid, SEA.level - 40, smoothstep(-600, 0, TN.seaQ(cx + Math.cos(a) * R2, cz + Math.sin(a) * R2))) : y0 + rid;
+          pos.push(cx + Math.cos(a) * R2, y0 - 100, cz + Math.sin(a) * R2, cx + Math.cos(a) * R2 * 0.97, top, cz + Math.sin(a) * R2 * 0.97);
           if (k < n) { const bb = k * 2; idx.push(bb, bb + 1, bb + 2, bb + 1, bb + 3, bb + 2); }
         }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
@@ -1675,6 +1847,15 @@ ${DIRT_COL}` : `
         })); m.renderOrder = -5; m.name = 'psRing'; sc.add(m);
       };
       ring(4700, 350, 1350, K.ring[2], 9.1, 0.3); ring(3600, 300, 950, K.ring[1], 4.7, 0.48); ring(2300, 300, 700, K.ring[0], 1.3, 0.66);
+    }
+    /* the sea (def.land.sea): one plane at its level, 6 km out every way, past the haze. Its colour is the water's, shaded toward the
+       sky's haze; the low sun's glitter on it is the sun's own light and the sky's environment (no texture, no reflection pass). It
+       meets the ground where the cliffs fall below it (js/track.js _seaH: the ground past the brow lies 8 m under it, the land never
+       under 3 m above it) */
+    if (SEA) {
+      const hz = K.hazeCool.clone().lerp(K.hazeWarm, 0.5), g = new THREE.PlaneGeometry(12000, 12000); g.rotateX(-Math.PI / 2); g.translate(cx, SEA.level, cz);
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: P.water.clone().lerp(hz, 0.3), roughness: 0.3, metalness: 0, envMap: this.env, envMapIntensity: 0.9 }));
+      m.name = 'psSea'; sc.add(m);
     }
     for (let k = 0; k < NV; k++) { if (GH[k] < yLo) yLo = GH[k]; if (GH[k] > yHi) yHi = GH[k]; }
     }
@@ -2283,7 +2464,7 @@ ${DIRT_COL}` : `
       return n;
     };
     // where something may stand: clear of the road and the barriers by its radius; never on the wall-top ground (that is its own mesh)
-    const clearAt = (x, z, rad) => { if (REAL && !RW.inCorridor(x, z)) return null; if (fenceAt.has(Math.floor(x / 3) + ',' + Math.floor(z / 3))) return null; const g = surf(x, z); if (g.e < rad + 0.6) return null; if (covered(x, z) || covered(x + rad, z) || covered(x - rad, z) || covered(x, z + rad) || covered(x, z - rad)) return null; if (Math.abs(x - t.px[t.startIdx]) < 9 && Math.abs(z - t.pz[t.startIdx]) < 9) return null; if (Math.abs(x - t.px[t.finishIdx]) < 9 && Math.abs(z - t.pz[t.finishIdx]) < 9) return null; return g; };
+    const clearAt = (x, z, rad) => { if (REAL && !RW.inCorridor(x, z)) return null; if (fenceAt.has(Math.floor(x / 3) + ',' + Math.floor(z / 3))) return null; const g = surf(x, z); if (g.e < rad + 0.6 || (SEA && g.y < SEA.level + 1.5)) return null; if (covered(x, z) || covered(x + rad, z) || covered(x - rad, z) || covered(x, z + rad) || covered(x, z - rad)) return null; if (Math.abs(x - t.px[t.startIdx]) < 9 && Math.abs(z - t.pz[t.startIdx]) < 9) return null; if (Math.abs(x - t.px[t.finishIdx]) < 9 && Math.abs(z - t.pz[t.finishIdx]) < 9) return null; return g; };
     const nearStream = (x, z) => t.stream && t.streamDist(x, z) < t.stream.W + 2.5;
     // wooden fences along a few open meadows: round, slightly leaning posts, two rails per span, weathered wood
     const fenceAt = new Set(), fkey = (x, z) => Math.floor(x / 3) + ',' + Math.floor(z / 3);
@@ -2303,7 +2484,7 @@ ${DIRT_COL}` : `
         const pts = [];
         for (let i = i0; i < Math.min(N - 100, i0 + 140); i += 3) {
           const x = t.px[i] + t.nx[i] * sg * off, z = t.pz[i] + t.nz[i] * sg * off, g = surf(x, z), gy = g.y;
-          if (g.e < 5 || covered(x, z) || nearStream(x, z) || forestJS(x, z) > 0.3) break;
+          if (g.e < 5 || covered(x, z) || nearStream(x, z) || forestJS(x, z) > 0.3 || (SEA && gy < SEA.level + 1.5)) break;
           const sl = Math.hypot(surf(x + 1, z).y - gy, surf(x, z + 1).y - gy); if (sl > 0.45) break;
           if (pts.length && Math.hypot(x - pts[pts.length - 1][0], z - pts[pts.length - 1][2]) < 1.8) continue;
           pts.push([x, gy, z]);
@@ -2330,14 +2511,38 @@ ${DIRT_COL}` : `
       }
       this.fenceRuns = runs;
     }
+    /* (a look) its landmarks, before the trees: they keep clear of them (stripCov, as under a wall's top) */
+    const MK = LK && LK.props ? LK.props({ t, sc, surf, clearAt, natAt, dRoad, K, inFine: (x, z) => x > gx0 && x < gx1 && z > gz0 && z < gz1,
+      cover: (x, z, r) => { for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (a * a + b * b <= r * r) stripCov.add(ckey(x + a, z + b)); } }) : null;
     // trees: forest by noise, meadows open along much of the road, a few golden larches and maples nearer the road
-    const pineG = [0, 1, 2, 3, 4].map((k) => pineGeometry(rng, 12 + k * 1.9, 2.6 + (k % 3) * 0.3, 7, 9));
-    const leafG = [0, 1, 2, 3].map((k) => leafTreeGeometry(rng, 7.5 + k * 1.3, k % 2 ? P.maple : P.gold));
+    // (a look: its own kinds in their place - the coast's cypresses of 9-13 m for the pines, its olives of about 4.5-5.5 m for the leaf trees)
+    const pineG = LK ? [9, 10.5, 12, 13].map((h, k) => cypressGeometry(rng, h, 7, CYPRESS[k % 3])) : [0, 1, 2, 3, 4].map((k) => pineGeometry(rng, 12 + k * 1.9, 2.6 + (k % 3) * 0.3, 7, 9));
+    const leafG = LK ? [4.6, 5.6].map((h) => leafTreeGeometry(rng, h, OLIVE).scale(1.3, 0.88, 1.3)) : [0, 1, 2, 3].map((k) => leafTreeGeometry(rng, 7.5 + k * 1.3, k % 2 ? P.maple : P.gold));
     const pines = pineG.map(() => []), leafs = leafG.map(() => []);
     // Ultra low drops just over half of the trees beyond 40 m from the road (fewer from 18 m on), none closer: the road keeps its
     // trees, the forest stays a forest. The choice has random numbers of its own (thin)
     const thin = AX.RNG(6161);
-    if (!REAL) for (let x = gx0 + 6; x < gx1 - 6; x += 5.2) for (let z = gz0 + 6; z < gz1 - 6; z += 5.2) {      // (a real road: by its land cover, below)
+    /* (a look) what grows is its trees() on the same 5.2 m grid, and a cypress line along the road here and there, 5 m behind the
+       barrier on the land side; the landmarks' trees join their lists. None in a landmark's line of sight (MK.views) */
+    const inView = (x, z) => MK && MK.views.some(([ax, az, bx, bz, w]) => { const ux = bx - ax, uz = bz - az, f = clamp(((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz), 0, 1); return Math.hypot(ax + ux * f - x, az + uz * f - z) < w; });
+    if (LK) {
+      for (let x = gx0 + 6; x < gx1 - 6; x += 5.2) for (let z = gz0 + 6; z < gz1 - 6; z += 5.2) {
+        const px = x + (rng() - 0.5) * 4.4, pz = z + (rng() - 0.5) * 4.4, g = clearAt(px, pz, 2.4); if (!g) continue;
+        const e = g.e, y = g.y, gx = surf(px + 1.5, pz).y - y, gz = surf(px, pz + 1.5).y - y; if (Math.hypot(gx, gz) / 1.5 > 0.9) continue;
+        const kd = LK.trees(rng, px, pz, e, SEA ? TN.seaQ(px, pz) : -1e9); if (kd == null || inView(px, pz)) continue;
+        const tree = kd ? [px, y - 0.15, pz, rng() * 6.283, 0.9 + rng() * 0.2] : [px, y - 0.2, pz, rng() * 6.283, 0.9 + rng() * 0.18];
+        if (!UL || (TR ? e < 10 || thin() > 0.75 * smoothstep(10, 30, e) : e < 18 || thin() > 0.55 * smoothstep(18, 40, e))) (kd ? leafs : pines)[Math.floor(rng() * (kd ? leafs : pines).length)].push(tree);
+      }
+      for (const sd of [0, 1]) for (let i = 30; i < N - 30; i += 8) {
+        const sg = sd ? 1 : -1; if (nA(i * t.ds * 0.0045 + 1.3, 0.7 + sd * 3.1) < 0.4) continue;      // (stretches of a few hundred metres)
+        if (SEA && (t.nx[i] * SEA.dx + t.nz[i] * SEA.dz) * sg > -0.3) continue;      // (never between the road and the sea)
+        const d = t.bar[sd][i] + 5 + (rng() - 0.5), x = t.px[i] + t.nx[i] * sg * d, z = t.pz[i] + t.nz[i] * sg * d, g = clearAt(x, z, 1.8); if (!g || inView(x, z)) continue;
+        const y = g.y, gx = surf(x + 1.5, z).y - y, gz = surf(x, z + 1.5).y - y; if (Math.hypot(gx, gz) / 1.5 > 0.9) continue;
+        pines[1 + (i >> 3) % 2].push([x, y - 0.2, z, rng() * 6.283, 0.95 + rng() * 0.1]);
+      }
+      for (const [k, x, y, z, ry, sc2] of MK.trees) pines[k].push([x, y, z, ry, sc2]);
+    }
+    if (!REAL && !LK) for (let x = gx0 + 6; x < gx1 - 6; x += 5.2) for (let z = gz0 + 6; z < gz1 - 6; z += 5.2) {      // (a real road: by its land cover, below)
       const px = x + (rng() - 0.5) * 4.4, pz = z + (rng() - 0.5) * 4.4, f = forestJS(px, pz), s = 0.78 + rng() * 0.5;
       const g = clearAt(px, pz, 2.4 * s + 1.2); if (!g || nearStream(px, pz)) continue;
       const e = g.e, y = g.y, lone = rng() < 0.05 && e < 45;
@@ -2466,7 +2671,7 @@ ${DIRT_COL}` : `
     if (REAL) this.flora = { region: FLORA.region, n: FLORA.n };      // (read-only: the per-kind counts of the real-road flora)
     // Ultra low: three kinds of pine instead of five and two leaf trees instead of four (each joins its neighbour of the same
     // width or colour), so every cell draws them in fewer calls
-    if (UL) for (const [L, a, b] of [[pines, 0, 1], [pines, 2, 3], [leafs, 0, 2], [leafs, 1, 3]]) { for (const it of L[b]) L[a].push(it); L[b].length = 0; }
+    if (UL) for (const [L, a, b] of [[pines, 0, 1], [pines, 2, 3], [leafs, 0, 2], [leafs, 1, 3]]) { if (!L[b]) continue; for (const it of L[b]) L[a].push(it); L[b].length = 0; }      // (a look may have fewer kinds)
     const pm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true });
     const lm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
     let nP = 0, nL = 0;
@@ -2476,7 +2681,8 @@ ${DIRT_COL}` : `
        Same height, width, colours and tint; its own random numbers, so nothing else in the world moves. A cell switches once all of
        it is beyond PINE_FAR, far outside the near shadow map, and the far shadow map was drawn with the full trees */
     const PINE_FAR = TR ? 230 : UL ? 320 : 450;
-    const pineFar = pineG.map((g, k) => { const q = g.userData.pine; return pineGeometry(AX.RNG(7100 + k), q.h, q.r0, 4, 6, q.tc); });
+    const pineFar = LK ? pineG.map((g, k) => { const q = g.userData.cypress; return cypressGeometry(AX.RNG(7100 + k), q.h, 5, q.tc, true); })      // (a look's cypresses: 5 sides, 3 rings)
+      : pineG.map((g, k) => { const q = g.userData.pine; return pineGeometry(AX.RNG(7100 + k), q.h, q.r0, 4, 6, q.tc); });
     pineG.forEach((g, k) => { nP += instChunks(g, pm, pines[k], 130, true, 24, true, false, { geo: pineFar[k], d: PINE_FAR }, 'psPine'); });
     // (a real road's leaf trees stand few and far between along kilometres of road: bigger cells, fewer draw calls)
     leafG.forEach((g, k) => { nL += instChunks(g, lm, leafs[k], REAL ? 260 : 130, true, 14, true, false, null, 'psLeaf'); });
@@ -2492,7 +2698,7 @@ ${DIRT_COL}` : `
     /* ---- leaves of the golden trees near the road: falling, lying underneath, whirled up by passing bikes.
        Medium has fewer, Low none. Counts are fixed per level; the camera's distance plays no part */
     this.leafFx = null;
-    if (QL > 0) {
+    if (QL > 0 && (!LK || LK.leaves)) {      // (a look without leaves: none at all)
       const lr = AX.RNG(9091), LG = leafGeometry(), dens = QL === 2 ? 1 : 0.55, WIND = [0.83, 0.55];
       const trees = [];
       leafs.forEach((L, k) => { const h = 7.5 + k * 1.3, pal = k % 2 ? P.maple : P.gold; for (const [x, y, z, , sc2] of L) { const e = surf(x, z).e; if (e < 55) trees.push({ x, y, z, cy: y + h * 0.66 * sc2, r: h * 0.3 * sc2, pal, e }); } });
@@ -2607,11 +2813,12 @@ ${DIRT_COL}` : `
       };
     }
     // far forest on the slopes of the outer ground: simple firs, no shadows
-    const farG = [0, 1, 2].map((k) => pineGeometry(rng, 14 + k * 2, 3.2, 3, 6)), far = farG.map(() => []);
+    const farG = LK ? [11, 12.5, 14].map((h, k) => cypressGeometry(rng, h, 5, CYPRESS[k], true)) : [0, 1, 2].map((k) => pineGeometry(rng, 14 + k * 2, 3.2, 3, 6)), far = farG.map(() => []);
     if (!REAL) for (let x = cx - 1400; x < cx + 1400; x += 9) for (let z = cz - 1400; z < cz + 1400; z += 9) {      // (a real road: no forest made up beyond its data)
       if (x > gx0 + 10 && x < gx1 - 10 && z > gz0 + 10 && z < gz1 - 10) continue;
       const px = x + (rng() - 0.5) * 8, pz = z + (rng() - 0.5) * 8, d = dRoad(px, pz); if (d > 1100) continue;
-      const f = forestJS(px, pz), y = natAt(px, pz); if (f < 0.05 + 0.4 * smoothstep(500, 1100, d)) continue;
+      // (a look: its far cypresses in loose clumps, fewer than the forest's firs, none on the sea; none at all without farTrees)
+      const f = forestJS(px, pz), y = natAt(px, pz); if (LK ? !LK.farTrees || (SEA && y < SEA.level + 2) || f < 0.32 + 0.3 * smoothstep(500, 1100, d) : f < 0.05 + 0.4 * smoothstep(500, 1100, d)) continue;
       const gy = natAt(px + 6, pz) - y, gz = natAt(px, pz + 6) - y; if (Math.hypot(gy, gz) / 6 > 0.9) continue;
       const into = far[Math.floor(rng() * far.length)], tree = [px, y - 0.6, pz, rng() * 6.283, 0.85 + rng() * 0.5];
       if (!UL || thin() > (TR ? 0.7 : 0.45)) into.push(tree);      // Ultra low: about half of the far firs, Trash: under a third
@@ -2670,7 +2877,7 @@ ${DIRT_COL}` : `
         }
       }
     }
-    const rm = new THREE.MeshStandardMaterial({ color: K.wet ? wetJS(P.rock, WET.stone) : P.rock, roughness: 1 });
+    const rm = new THREE.MeshStandardMaterial({ color: K.wet ? wetJS(PQ.rock, WET.stone) : PQ.rock, roughness: 1 });
     let nR = 0; rockG.forEach((g, k) => { nR += instChunks(g, rm, rocks[k], 200, true, 3, true); });
 
     // grass in 24 m cells near the road, each cell thinned with distance at run time (see update). The cells are made exactly as
@@ -2708,6 +2915,7 @@ ${DIRT_COL}` : `
       const tall = (x, z) => (0.45 + 0.35 * (0.5 + 0.5 * patchJS(x, z)) + 0.2 * rng()) * (1 - 0.35 * smoothstep(0.5, 1, dryJS(x, z)));
       for (let k = 0; k < cnt; k++) {
         const x = x0 + rng() * CELL, z = z0 + rng() * CELL, g = surf(x, z), e = g.e;
+        if (SEA && g.y < SEA.level + 1) continue;      // (none under the sea)
         // a real road: over the grass verge too (riding through it is fine), by the room surf() gives (g.v): from half a metre
         // past the asphalt (the beaten earth at its edge stays bare), mown - short, and half as thick as the meadow beside it
         // (the verge runs along the whole road in full view: full grass there cost a millisecond at the hairpins)
@@ -2744,7 +2952,7 @@ ${DIRT_COL}` : `
       const n = g.t.length, cx = (g.x0 + g.x1) / 2, cz = (g.z0 + g.z1) / 2, hx = (g.x1 - g.x0) / 2, hz = (g.z1 - g.z0) / 2, rr = Math.hypot(hx, hz, (g.y1 - g.y0) / 2) + 2;
       const tg = shareGeo(tuft, cx, (g.y0 + g.y1) / 2, cz, rr), gnA = new Float32Array(n * 3), rk = new Float32Array(n), gcA = new Float32Array(n * 3), gc = [0, 0, 0];
       const im = new THREE.InstancedMesh(tg, gm, n); im.receiveShadow = true; im.frustumCulled = true;
-      g.t.forEach(([r, mm, a, b, c], k) => { rk[k] = r; gnA[k * 3] = a; gnA[k * 3 + 1] = b; gnA[k * 3 + 2] = c; im.setMatrixAt(k, mm); groundColJS(mm.elements[12], mm.elements[14], gc); gcA.set(gc, k * 3); });
+      g.t.forEach(([r, mm, a, b, c], k) => { rk[k] = r; gnA[k * 3] = a; gnA[k * 3 + 1] = b; gnA[k * 3 + 2] = c; im.setMatrixAt(k, mm); groundColJS(mm.elements[12], mm.elements[14], gc, PQ); gcA.set(gc, k * 3); });
       tg.setAttribute('aGN', new THREE.InstancedBufferAttribute(gnA, 3)); tg.setAttribute('aRk', new THREE.InstancedBufferAttribute(rk, 1)); tg.setAttribute('aGC', new THREE.InstancedBufferAttribute(gcA, 3));
       im.instanceMatrix.needsUpdate = true; sc.add(im);
       let fim = null; if (g.f.length) { fim = new THREE.InstancedMesh(shareGeo(flGeo, cx, (g.y0 + g.y1) / 2, cz, rr), flMat, g.f.length); fim.frustumCulled = true; g.f.forEach(([mm, col], k) => { fim.setMatrixAt(k, mm); fim.setColorAt(k, col); }); fim.instanceMatrix.needsUpdate = true; fim.instanceColor.needsUpdate = true; sc.add(fim); }
@@ -2752,6 +2960,7 @@ ${DIRT_COL}` : `
     }
     this.styleChunks = chunks; this.grassCut = TR ? 100 : UL ? 145 : 235;      // where a group stops being drawn (the shader has flattened it by then)
     this.styleInfo = { ms: Math.round(performance.now() - T0), grid: REAL ? this.fineInfo : [gx1 - gx0, gz1 - gz0].map((v) => Math.round(v / 2) + 1), grass: total, chunks: chunks.length, pines: nP, leafs: nL, far: nF, rocks: nR, shadows: this.shadowInfo, leaves: this.leafFx ? [this.leafFx.trees, this.leafFx.falling, this.leafFx.lying] : 0 };
+    if (LK) { this.styleInfo.look = LK.id; this.styleInfo.marks = MK.info; }      // (where the landmarks stand)
     if (REAL) this.styleInfo.flora = { near: FLORA.n, far: farN, nearInstances: nFl };      // (counts by kind, for the checks)
     {   // draw the far shadow map now, while only the landscape is in the scene: no bike's shadow gets fixed into it
       const rd = this.renderer, rt = new THREE.WebGLRenderTarget(4, 4), c0 = new THREE.PerspectiveCamera(10, 1, 0.1, 1), prev = rd.getRenderTarget();

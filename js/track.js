@@ -97,6 +97,9 @@
     rough: { base: 0.004, baseLam: [14, 31], swells: [[265, 0.4, 40]] },
     kerbs: { in: [2.0, 3.0], out: [1.5, 2.4] }, apron: 5,
     cut: [[2784, 2858]],      // Il Porto, entry to exit
+    // the coast look (js/passstyle.js LOOKS.coast) and the sea below the cliffs on the downhill (south) side, 12 m under the harbour
+    // (Track._seaSetup: the brow at least 40 m from the centre line, and 15 m past every barrier)
+    look: 'coast', land: { sea: { side: -1, level: -12, from: 40 } },
     turns: [[527, 'IL FARO'], [620, 'LA VELA'], [971, 'IL CARRUBO'], [1322, 'LA SCOGLIERA'], [1580, 'IL TUFFO'], [1907, 'I GEMELLI'], [2463, 'LO SCOGLIO'],
       [2608, 'LA SALINA'], [2789, 'IL PORTO']],
     // tools/circuit/check.js: icons = [name, from, to, rise min, max [m], steepest grade min, max (signed, - = down)]
@@ -283,6 +286,7 @@
         if (this.def.dirt) for (let i = 0; i < this.n; i++) if (this.dirtAt(i)) { this.kerb[0][i] = this.kerb[1][i] = 0; this.kerbWd[0][i] = this.kerbWd[1][i] = 0; }
         this._aprons();
         this._corners();
+        if (this.def.land && this.def.land.sea) this._seaSetup();      // (after the zones: the coast keeps clear of the barriers)
       } finally { OPEN = false; }
       this.startIdx = this.open ? 70 : 0;
       this.finishIdx = this.open ? this.n - 150 : 0; this.finishS = this.finishIdx * this.ds;
@@ -755,6 +759,7 @@
       const amp = smoothstep(this.hw + 2, 45, dmin);
       h += (vnoise2(x * 0.022, z * 0.022) - 0.5) * 12 * amp + (vnoise2(x * 0.09 + 7, z * 0.09 + 3) - 0.5) * 1.6 * amp;
       const far = smoothstep(60, 500, dmin); h += (ridge(x * 0.003, z * 0.003) * 70 - 20) * far;
+      if (this.sea) h = this._seaH(x, z, h);      // (def.land.sea: the coast; never near the road, see _seaSetup)
       // flat by the road; a circuit with an apron (def.apron) out past the widest outside kerb (2.4 m) and the apron, the ease moved out as far.
       // There the flat is the road's own height beside the point (the grid holds every third sample: on a 17 % grade the nearest of
       // those can be 25 cm off), so the ground under the apron stays 12 cm under it all the way out
@@ -768,6 +773,66 @@
       else if (dmin < this.hw + 4 + fw) h = lerpN(hNear - 0.12, h, smoothstep(this.hw + 1.2 + fw, this.hw + 4 + fw, dmin));
       this.lastCarve = false; if (this.stream) h = this._carve(x, z, h);
       return h;
+    }
+
+    /* ---------- the sea on one side (def.land.sea = { side, level, from }): side -1 the downhill side of the track's fitted plane, +1 the
+       uphill one; level the sea's height; from the least distance from the centre line to the cliff's brow [m].
+       Sea is where both hold:
+         - the point lies seaward of the track's sea-side outline: w (metres toward the sea) past max_i(w_i - REC |v - v_i|) over the
+           samples i, v the metres across (C: that outline in 4 m bins of v, the recession capped at REC x RMAX): it runs along the
+           track's sea side and bends back landward past its ends, round them - a cape;
+         - it is at least the clearance from every sample: the larger of `from` and the sample's widest barrier + 15 m (3 m clear, then
+           12 m where the land eases to the cliff top), + 1.5 m as only every third sample is asked (Track.tg).
+       q (seaQ) is the smaller of the two margins, less a ragged 0-3 m: so the brow never comes nearer than the clearance, and nothing
+       that shapes the land (12 m inside the brow) nearer than the widest barrier + 3 m. A slow wobble (coves and points) only ever
+       pushes the outline further out. Built in node too (only core.js and track.js) */
+    _seaSetup() {
+      const S = this.def.land.sea, p = this.plane, g = Math.hypot(p.a, p.b) || 1, N = this.n;
+      const dx = S.side * p.a / g, dz = S.side * p.b / g, REC = 0.5, RMAX = 500, BIN = 4;
+      const W = [], V = []; let v0 = 1e9, v1 = -1e9;
+      for (let i = 0; i < N; i += 2) { const w = this.px[i] * dx + this.pz[i] * dz, v = -this.px[i] * dz + this.pz[i] * dx; W.push(w); V.push(v); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+      v0 -= 3000; v1 += 3000; const nb = Math.ceil((v1 - v0) / BIN) + 1, C = new Float32Array(nb);
+      for (let b = 0; b < nb; b++) {
+        const v = v0 + b * BIN; let m = -1e9;
+        for (let k = 0; k < W.length; k++) { const c = W[k] - REC * Math.min(Math.abs(v - V[k]), RMAX); if (c > m) m = c; }
+        C[b] = m + 14 * vnoise2(v * 0.006 + 3.1, 7.7) + 4 * vn(v * 0.031, 2.3);      // coves and points: outward only
+      }
+      const CL = new Float32Array(N); for (let i = 0; i < N; i++) CL[i] = Math.max(S.from, Math.max(this.bar[0][i], this.bar[1][i]) + 15) + 1.5;
+      this.sea = { dx, dz, level: S.level, v0, bin: BIN, nb, C, CL };
+      this.lastSea = -1e9;
+    }
+    /* the ground shaped by the coast at (x, z), from the natural height h (kept in this.lastNat). q: metres past the brow toward the sea
+       (this.lastSea). On land within 12 m of the brow the ground eases to the cliff top, 8-15 m above the sea, level for its last 4 m;
+       past the brow it falls as a cliff, 5-8 m across (steep: the terrain shader draws rock there), to the sea floor 8 m under the water.
+       Elsewhere on land it is left as it was, except that it never dips under level + 3 (seaLift) */
+    _seaH(x, z, h) {
+      const q = this.lastSea = this.seaQ(x, z); this.lastNat = h;
+      return this.seaShape(h, q, x, z);
+    }
+    // the shaping alone, from a natural height h at q (the browser's ground calls it again on its own natural height: js/passstyle.js natAt)
+    seaShape(h, q, x, z) {
+      const L = this.sea.level, top = clamp(h, L + 8, L + 15);
+      if (q >= 0) return lerpN(top, L - 8, smoothstep(0, 5 + 3 * vn(x * 0.03 + 1, z * 0.03 + 4), q));
+      return this.seaLift(q > -12 ? lerpN(h, top, smoothstep(-12, -4, q)) : h);
+    }
+    // metres past the brow toward the sea at (x, z) (negative inland); the brow ragged, only ever further out than the coast line
+    seaQ(x, z) {
+      const S = this.sea, w = x * S.dx + z * S.dz, v = -x * S.dz + z * S.dx;
+      const f = clamp((v - S.v0) / S.bin, 0, S.nb - 1.001), b = Math.floor(f), qa = w - (S.C[b] + (S.C[b + 1] - S.C[b]) * (f - b));
+      let qd = 1e9;
+      if (qa > -40) {      // (only near or past the outline: the distance to the samples within 75 m, less each one's clearance)
+        const cell = this.tcell, cx = Math.floor(x / cell), cz = Math.floor(z / cell);
+        for (let a = -3; a <= 3; a++) for (let c = -3; c <= 3; c++) {
+          const list = this.tg.get((cx + a) + ',' + (cz + c)); if (!list) continue;
+          for (let k = 0; k < list.length; k++) { const i = list[k], d = Math.hypot(this.px[i] - x, this.pz[i] - z) - S.CL[i]; if (d < qd) qd = d; }
+        }
+      }
+      return Math.min(qa, qd) - 3 * vn(x * 0.11 + 5, z * 0.11 + 9);
+    }
+    // land never under level + 3 (no sea inland): eased in over 2 m either side, and exactly h wherever h stands 5 m or more above it
+    seaLift(h) {
+      const L = this.sea.level, d = h - (L + 3);
+      return d >= 2 ? h : d <= -2 ? L + 3 : L + 3 + (d + 2) * (d + 2) / 8;
     }
 
     /* ---------- a mountain stream crossing under the road (stone bridge) */

@@ -14,9 +14,13 @@
 const assert = require('assert'), cp = require('child_process'), fs = require('fs'), path = require('path');
 const root = path.resolve(__dirname, '../../..'), base = process.argv[2] || (() => { try { cp.execFileSync('git', ['cat-file', '-e', '330d54f^{commit}'], { cwd: root, stdio: 'ignore' }); return '330d54f'; } catch (e) { return cp.execFileSync('git', ['merge-base', 'main', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(); } })();
 const srcOf = (rev) => (rev === 'work' ? fs.readFileSync(path.join(root, 'js/passstyle.js'), 'utf8') : cp.execFileSync('git', ['show', rev + ':js/passstyle.js'], { cwd: root, encoding: 'utf8', maxBuffer: 1e8 }));
+// (Task 7 of the circuits) terrainMat(box, wet, real, alt, look): a circuit's look (js/passstyle.js LOOKS, def.look) brings its own palette
+// and the surf where its sea meets the cliffs. Without a look (undefined or null), dry and wet, the shader must be byte-identical to the
+// baseline; with one it differs and has its own cache key. build(src, real, look, wet). That baseline is d492c60 (the commit before the
+// looks; it has the wet argument, 330d54f has not) while it exists, else the merge-base with main
 // the shared haze chunk as the stub has it: only its mix line matters (js/passstyle.js hazeKeep looks for it)
 const FOG = '/*HAZE*/ gl_FragColor.rgb = mix(gl_FragColor.rgb, hzC, clamp(hzF, 0.0, 0.86)); /*END*/';
-function build(src, real) {
+function build(src, real, look, wet) {
   const a = src.indexOf('  const ROCK_BAND'), c = src.indexOf('  function terrainMat'), d = src.indexOf('  function roadMat');
   let b = src.indexOf('  const CANOPY'); if (b < 0 || b > c) b = c;      // a baseline from before the canopy constants moved above terrainMat (main) has none
   assert(b > 0 && c >= b && d > c, 'markers');
@@ -24,10 +28,12 @@ function build(src, real) {
   const code = rockDefs + src.slice(b, d) + '\nreturn terrainMat;';
   const P = new Proxy({}, { get: (_, k) => 'P_' + String(k) });
   const stub = { MeshStandardMaterial: function () { this.userData = {}; }, ShaderChunk: { fog_fragment: FOG } };
-  const f = new Function('THREE', 'C', 'v3', 'P', 'MATTE', 'GLSL_NOISE', 'GLSL_GROUND', 'AX', 'GLSL_WET', 'WET', 'wetJS', 'wetV', code);
-  const tm = f({ ...stub }, (h) => 'C_' + h, (x) => 'V3(' + x + ')', P, (s) => s, '/*NOISE*/', '/*GROUND*/', { windT: 1 }, '/*WET*/', P, (c) => 'WETJS(' + c + ')', (w) => 'WETV(' + w + ')');
-  // (since the merge with the weather: terrainMat(box, wet, real); before it terrainMat(box, real). Always dry here)
-  const m = /function terrainMat\(box, wet, real(, alt)?\)/.test(src) ? tm(null, 0, real) : tm(null, real);
+  const f = new Function('THREE', 'C', 'v3', 'P', 'MATTE', 'GLSL_NOISE', 'GLSL_GROUND', 'AX', 'GLSL_WET', 'WET', 'wetJS', 'wetV', 'groundGLSL', code);
+  const tm = f({ ...stub }, (h) => 'C_' + h, (x) => 'V3(' + x + ')', P, (s) => s, '/*NOISE*/', '/*GROUND*/', { windT: 1 }, '/*WET*/', P, (c) => 'WETJS(' + c + ')', (w) => 'WETV(' + w + ')',
+    (Q) => '/*GROUND ' + ['gDeep', 'gWarm', 'gDry'].map((k) => Q[k]).join(' ') + '*/');
+  // (since the merge with the weather: terrainMat(box, wet, real); before it terrainMat(box, real). Dry unless wet is given; a look only
+  // with the fifth argument, which the baseline does not have)
+  const m = arguments.length > 2 ? (look !== undefined ? tm(null, wet || 0, real, undefined, look) : tm(null, wet || 0, real)) : /function terrainMat\(box, wet, real(, alt)?(, look)?\)/.test(src) ? tm(null, 0, real) : tm(null, real);
   const sh = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <color_fragment>\n#include <fog_fragment>' };
   m.onBeforeCompile(sh);
   return JSON.stringify([sh.vertexShader, sh.fragmentShader, m.customProgramCacheKey()]);
@@ -61,4 +67,19 @@ for (const real of [false, 'ring']) {
   console.log('real=' + real + ': identical (' + x.length + ' chars)' + (real === 'ring' ? ' besides the Task 7b tree line and snow (' + (y0.length - y.length) + ' chars more)' : ''));
 }
 const r1 = build(w0, true); assert(/vRock/.test(r1) && r1 !== build(w0, false)); console.log('real=true differs (has the rock block): ok');
+// (Task 7 of the circuits) no look is the old shader, dry and wet; a look changes the palette, adds the surf only with a sea, keys its own program
+{
+  const bL = srcOf((() => { try { cp.execFileSync('git', ['cat-file', '-e', 'd492c60^{commit}'], { cwd: root, stdio: 'ignore' }); return 'd492c60'; } catch (e) { return cp.execFileSync('git', ['merge-base', 'main', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(); } })());
+  const LOOK = { id: 'coast', pal: { gDeep: 'L_gDeep', gWarm: 'L_gWarm', gDry: 'L_gDry', earth: 'L_earth', forestFloor: 'L_forestFloor', rock: 'L_rock', rockLight: 'L_rockLight' }, sea: -12 };
+  for (const wet of [0, 1]) {
+    const x = build(bL, false, undefined, wet), keyOf = (j) => JSON.parse(j)[2];
+    for (const none of [undefined, null]) assert.strictEqual(build(w0, false, none, wet), x, 'no look (' + none + ') must be the baseline shader, wet=' + wet);
+    const y = build(w0, false, LOOK, wet), z = build(w0, false, { ...LOOK, sea: null }, wet);
+    assert(y !== x && z !== x && y !== z, 'a look changes the shader, the sea adds the surf');
+    for (const k of ['gDeep', 'gWarm', 'gDry', 'earth', 'forestFloor', 'rock', 'rockLight']) assert(y.includes('L_' + k) && !y.includes('P_' + k), 'the look\'s ' + k + ' replaces the palette\'s');
+    assert(/uSeaY/.test(y) && !/uSeaY/.test(z), 'the surf only with a sea');
+    assert.strictEqual(keyOf(y), 'ps-terrain5-coast-sea' + (wet ? '-wet' : '')); assert.strictEqual(keyOf(z), 'ps-terrain5-coast' + (wet ? '-wet' : '')); assert.strictEqual(keyOf(x), 'ps-terrain5' + (wet ? '-wet' : ''));
+  }
+  console.log('no look: identical dry and wet; look coast: own palette, surf with the sea, own cache keys: ok');
+}
 console.log('terrain shader same ok');
