@@ -635,31 +635,41 @@ ${DIRT_COL}` : `
     m.customProgramCacheKey = () => 'ps-sway|' + [k.lean, k.sway, k.h0, k.flut || 0].join(',') + (flat ? '-flat' : '');
     return m;
   }
-  /* the sea of a look (def.land.sea: the coast). The water's colour, its roughness and the sky it mirrors as before; on it, all in the
-     shader on the clock (uT) - no texture, no extra pass, no vertex moved:
-       swell     six trains of waves rolling in toward the coast (uWD), of 70 down to 4 m and 12 down to 4 s ([wavelength, period,
-                 direction off the shoreward line, slope]), their phases bent by a slow noise and their strength in broad patches.
-                 Only their slopes, in the normal; and the faces toward the low sun a little lighter, those away from it darker
-                 (from above, where the water mirrors little, that is what shows them). Each fades out before one pixel covers a
-                 fifth to half of its length along its own direction (none can shimmer: what a pixel cannot draw goes into the
-                 glint's lobe instead), and all of them between 900 and 1800 m, so the far sea lies calm up to the horizon
-       glint     the low sun's glitter, along the path toward it: a narrow lobe round the mirror direction on the waves drawn (the
-                 sparkles), widened by the slopes of those too small to draw (far out a soft band of light instead of sparkles),
-                 times the water's Fresnel. It takes the place of the sun's own highlight on the water (the standard one, a broad
-                 even sheen). uGlint: the sun's light (brighter after the rain). Capped, the sea's colour with it, at 2.4 in the
-                 brightest channel (the hue kept): bright, but no blown-out glow
-       foam      (aCoast: metres from where the drawn ground meets the water - the foam strip, below; 999 on the open sea) a white
-                 band at the foot of the cliffs that breathes in and out between 3 and 8 m on a beat of 8.5 s (its phase wandering
-                 along the coast), lacy at its edge, with flecks drifting behind it out to some 20 m; its lace fades before it is
-                 finer than a pixel, all of it from 700 to 1100 m. Foam is matte (rough, no glint) and flat */
+  /* the sea of a look (def.land.sea: the coast). All in the shader on the clock (uT): no texture, no extra pass, no vertex moved.
+       body      deep blue-green water (SEA_COL: dark, so it reads as sea and not as a milky floor); the sky it mirrors (the
+                 environment, by the water's Fresnel: little from above, nearly all of it at a grazing angle)
+       swell     nine trains of waves from a long swell along the wind (uWD, toward the coast) to a short chop across it
+                 ([wavelength, period, direction off the shoreward line within 65 degrees, slope]: 90 down to 2.6 m, 12 down to 4 s).
+                 Against any lattice: the place they are worked out at is warped by a slow noise (crests bend by some metres), every
+                 train's phase by a noise of a few of its own wavelengths (no crest runs on for long), and its strength comes and
+                 goes in patches of its own size. Only their slopes, in the normal; and the faces toward the low sun a little
+                 lighter, those away from it darker (from above, where the water mirrors little, that shows them). Each fades out before one pixel covers a fifth to half of its length along its own direction (or
+                 twice that across the pixel's longer side: no thin streaks running out toward the horizon); none can shimmer, and
+                 what a pixel cannot draw widens the glint's lobe instead. All of them fade out between 900 and 1800 m
+       haze      the sky's haze (the shared fog chunk) is laid over the water BEFORE the filmic curve, as the sky itself is drawn:
+                 the haze colours are scene colours (toScene), and laid on after the curve, as three r128 does, they come out as a
+                 saturated red stripe where the far sea fills the horizon. So the far sea meets the sky in the sky's own horizon tone
+       glint     the low sun's mirror image on the waves (the sun's direction is SUN, the sky's): a Beckmann lobe of the slopes'
+                 spread - the waves drawn give sparkles, those too small to draw widen it into a soft band far out - times the
+                 water's Fresnel and over 4 x the cosine to the eye (so at a grazing angle, near the horizon, the path is brightest),
+                 broken into drifting patches. It takes the place of the sun's own highlight on the water; laid on after the haze,
+                 with only 40 % of it (the sun's image shines through the haze). uGlint: the sun's light (brighter after the rain).
+                 Capped, the sea's colour with it, at 2.4 in the brightest channel (the hue kept): bright, but no blown-out glow
+       foam      (aCoast: metres from where the drawn ground meets the water - the foam strip; 999 on the open sea) a white band at
+                 the foot of the cliffs that breathes in and out between 3 and 8 m on a beat of 8.5 s (its phase wandering along the
+                 coast), lacy at its edge, with flecks drifting behind it out to some 20 m; its lace fades before it is finer than a
+                 pixel, all of it from 700 to 1100 m. Foam is matte (rough, no glint) and flat */
   const v2 = (v) => { const l = Math.hypot(v.x, v.z); return 'vec2(' + (v.x / l).toFixed(4) + ',' + (v.z / l).toFixed(4) + ')'; };      // (a direction's level part, unit)
-  const SEA_WAVES = [[70, 12, 0.0, 0.08], [38, 10, 0.55, 0.1], [22, 8, -0.45, 0.1], [13, 6, 1.1, 0.09], [7.5, 4.5, -1.0, 0.08], [4.2, 4, 0.3, 0.07]];
-  function seaMat(col, env, wind, glint) {
-    const m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.3, metalness: 0, envMap: env, envMapIntensity: 0.9 }), TAU = Math.PI * 2;
+  const SEA_COL = C('#1f5262');
+  const SEA_WAVES = [[90, 12, 0.0, 0.06], [55, 10, 0.27, 0.06], [33, 8.5, -0.36, 0.07], [19, 7, 0.71, 0.07], [12.5, 5.6, -0.83, 0.065], [8.3, 4.8, 1.05, 0.055],
+    [5.3, 4.2, -0.52, 0.05], [3.7, 4, 0.33, 0.045], [2.6, 4, -1.12, 0.04]];
+  function seaMat(env, wind, glint) {
+    const m = new THREE.MeshStandardMaterial({ color: SEA_COL, roughness: 0.22, metalness: 0, envMap: env, envMapIntensity: 1 }), TAU = Math.PI * 2, F = (x, n) => x.toFixed(n || 4);
     const WV = SEA_WAVES.map(([L, T, an, A], i) => `
-            { vec2 d = uWD * ${Math.cos(an).toFixed(4)} + vec2(-uWD.y, uWD.x) * ${Math.sin(an).toFixed(4)};
-              float f = fd * (1.0 - smoothstep(0.2, 0.5, max(abs(dot(psDx, d)), abs(dot(psDy, d))) / ${L.toFixed(1)})), a = ${A.toFixed(3)} * am;
-              float ph = dot(d, p) * ${(TAU / L).toFixed(5)} - uT * ${(TAU / T).toFixed(5)} + nA(p * 0.011 + vec2(${(i * 1.7).toFixed(1)}, ${(-i * 2.3).toFixed(1)})) * 2.4;
+            { vec2 d = uWD * ${F(Math.cos(an))} + vec2(-uWD.y, uWD.x) * ${F(Math.sin(an))};
+              float f = fd * (1.0 - smoothstep(0.2, 0.5, max(max(abs(dot(psDx, d)), abs(dot(psDy, d))), 0.5 * psFw) / ${F(L, 1)}));
+              float a = ${F(A, 3)} * smoothstep(-0.7, 0.8, nA(p * ${F(1.2 / (L + 12), 5)} + vec2(${F(i * 3.7 + 1.1, 1)}, ${F(-i * 2.9, 1)})));
+              float ph = dot(d, q) * ${F(TAU / L, 5)} - uT * ${F(TAU / T, 5)} + nA(p * ${F(0.5 / L + 0.004, 5)} + vec2(${F(i * 1.7, 1)}, ${F(-i * 2.3, 1)})) * 2.6;
               sl += d * (a * f * cos(ph)); un += a * a * 0.5 * (1.0 - f); }`).join('');
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, { uT: AX.windT, uWD: { value: wind }, uGlint: { value: glint } });
@@ -672,7 +682,8 @@ ${DIRT_COL}` : `
           float psD = distance(vSW, cameraPosition), psFw = max(length(psDx), length(psDy)), psUn = 0.0, psFoam = 0.0;
           vec3 psN = vec3(0.0, 1.0, 0.0);
           {
-            vec2 p = vSW.xz, sl = vec2(0.0); float un = 0.0, fd = 1.0 - smoothstep(900.0, 1800.0, psD), am = 0.75 + 0.25 * nA(p * 0.0035 + vec2(4.0, -1.0));${WV}
+            vec2 p = vSW.xz, q = p + vec2(nA(p * 0.017 + vec2(3.0, 7.0)), nA(p * 0.019 + vec2(-5.0, 2.0))) * 7.0, sl = vec2(0.0);
+            float un = 0.0, fd = 1.0 - smoothstep(900.0, 1800.0, psD);${WV}
             psN = normalize(vec3(-sl.x, 1.0, -sl.y)); psUn = un;
           }
           if (vCoast < 60.0) {
@@ -689,19 +700,26 @@ ${DIRT_COL}` : `
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 1.0, psFoam);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize((viewMatrix * vec4(psN, 0.0)).xyz);')
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular = vec3(0.0);      // (the sun on the water: the glint below)')
+        .replace('#include <fog_fragment>', '')      // (the haze: before the curve, below)
         .replace('#include <tonemapping_fragment>', `{
-            // the swell's faces toward the low sun a little lighter, those away from it darker: seen from above, where the water
-            // mirrors little, this is what shows the waves
-            gl_FragColor.rgb *= 1.0 + 0.8 * dot(psN.xz, ${v2(SUN)});
-            vec3 V = normalize(cameraPosition - vSW), H = normalize(V + ${SUNV});
-            float nh = max(dot(psN, H), 0.05), t2 = (1.0 - nh * nh) / (nh * nh), s2 = 0.0006 + psUn;
+            gl_FragColor.rgb *= 1.0 + 0.6 * dot(psN.xz, ${v2(SUN)});      // (the swell's faces toward the sun lighter)
+            float psHz = 0.0;
+            #ifdef USE_FOG
+            #include <fog_fragment>
+            psHz = clamp((1.0 - exp(-max(fogDepth - 44.5, 0.0) / fogFar)) * (1.0 - 0.5 * smoothstep(70.0, 400.0, vFogWP.y)), 0.0, 0.86);
+            #endif
+            vec3 V = normalize(cameraPosition - vSW), L = ${SUNV}, H = normalize(V + L);
+            float nh = max(dot(psN, H), 0.05), nh2 = nh * nh, m2 = 0.0012 + 2.0 * psUn;
+            float D = exp(-(1.0 - nh2) / (nh2 * m2)) / (3.14159 * m2 * nh2 * nh2);
             float fr = 0.02 + 0.98 * pow(1.0 - clamp(dot(V, H), 0.0, 1.0), 5.0);
-            gl_FragColor.rgb += uGlint * (exp(-t2 / (2.0 * s2)) * 0.0006 / s2 * fr * 3.5 * (1.0 - psFoam));
+            // (broken into patches drifting with the swell; each noise flattens out before a pixel covers a fifth of its size)
+            float br = 0.35 + 0.65 * smoothstep(-0.3, 0.7, nA(vSW.xz * 0.045 + uWD * uT * 0.3) * 0.6 * (1.0 - smoothstep(10.0, 28.0, psFw)) + nA(vSW.xz * 0.11 - uWD * uT * 0.5 + vec2(4.0, 1.0)) * 0.4 * (1.0 - smoothstep(4.0, 11.0, psFw)));
+            gl_FragColor.rgb += uGlint * (max(dot(psN, L), 0.0) * fr * D / (4.0 * max(dot(psN, V), 0.03) * max(dot(psN, L), 0.05)) * br * (1.0 - psFoam) * (1.0 - 0.6 * psHz));
             float gm = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)); gl_FragColor.rgb *= min(1.0, 2.4 / max(gm, 1e-4));
           }
           #include <tonemapping_fragment>`);
     };
-    m.customProgramCacheKey = () => 'ps-sea';
+    m.customProgramCacheKey = () => 'ps-sea2';
     return m;
   }
 
@@ -2247,10 +2265,10 @@ ${DIRT_COL}` : `
        meets the ground where the cliffs fall below it (js/track.js _seaH: the ground past the brow lies 8 m under it, the land never
        under 3 m above it) */
     if (SEA) {
-      const hz = K.hazeCool.clone().lerp(K.hazeWarm, 0.5), g = new THREE.PlaneGeometry(12000, 12000); g.rotateX(-Math.PI / 2); g.translate(cx, SEA.level, cz);
+      const g = new THREE.PlaneGeometry(12000, 12000); g.rotateX(-Math.PI / 2); g.translate(cx, SEA.level, cz);
       g.setAttribute('aCoast', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(999), 1));
       // (seaMat: the swell, the sun's glitter and the foam; the wind - and the swell with it - comes in from the sea)
-      const sm = seaMat(P.water.clone().lerp(hz, 0.3), this.env, new THREE.Vector2(-SEA.dx, -SEA.dz), K.sun.clone().multiplyScalar(K.sunI * (K.wet ? 1.3 : 1)));
+      const sm = seaMat(this.env, new THREE.Vector2(-SEA.dx, -SEA.dz), K.sun.clone().multiplyScalar(K.sunI * (K.wet ? 1.3 : 1)));
       const m = new THREE.Mesh(g, sm); m.name = 'psSea'; sc.add(m);
       /* the foam strip: the sea again, in the same material, over the water within 40 m of the coast on a 3 m grid, carrying aCoast -
          metres from the nearest point where the ground as drawn (the fine ground, else the outer ground) stands at or above the water,
