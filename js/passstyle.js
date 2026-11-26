@@ -784,7 +784,24 @@ ${DIRT_COL}` : `
     out.copy(Q.band1).lerp(Q.band2, smoothstep(BAND.a[0], BAND.a[1], f)).lerp(Q.bandPale, smoothstep(BAND.p[0], BAND.p[1], f) * (1 - smoothstep(BAND.p[2], BAND.p[3], f)));
     return out.multiplyScalar(0.93 + 0.04 * Math.sin(by * 2.6) + 0.06 * rk);
   };
-  /* rock pieces (the canyon's arch, towers and cairns): each a lumpy icosahedron (as rockGeometry) set on its own axes - (ex, ey, ez) its
+  /* the canyon's arch: the banded rock of the terrain (bandGLSL at the pixel's world height, so its layers run on from the cliffs'), times
+     the vertex colour (its weathering, about 0.8-1.1); flat-shaded facets, lit as the terrain is (no specular: MATTE). Plus the warm light
+     the sunlit sand and rock throw back into the shade (uBounce, the colour of lit sandstone at 0.7): a face away from the sun is a darker
+     red-brown, not the grey the lavender sky alone gives so dark a rock (worked out in three r128 with the violet sky's sun and sky:
+     band2 away from the sun #46261f without it, #763b29 with it; in the sun #d48e5e and #dc9764) */
+  function archMat(Q, wet) {
+    const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, vertexColors: true, flatShading: true });
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uBounce = { value: C('#e0a878').multiplyScalar(0.7) };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRW; uniform vec3 uBounce;\n' + GLSL_NOISE + bandGLSL(Q) + (wet ? '\n' + GLSL_WET : ''))
+        .replace('#include <color_fragment>', 'diffuseColor.rgb = bandC(vRW, nA(vRW.xz * 0.09)) * vColor;' + (wet ? ' diffuseColor.rgb = wetC(diffuseColor.rgb, ' + wetV(WET.stone) + ');' : ''))
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular = vec3(0.0); reflectedLight.indirectSpecular = vec3(0.0);\nreflectedLight.indirectDiffuse += diffuseColor.rgb * uBounce;');
+    };
+    m.customProgramCacheKey = () => 'ps-arch' + (wet ? '-wet' : '');
+    return m;
+  }
+  /* rock pieces (the canyon's towers and cairns): each a lumpy icosahedron (as rockGeometry) set on its own axes - (ex, ey, ez) its
      three half-extents as world vectors - round centre (cx, cy, cz), coloured by the banded rock at each corner's height. clamp(v): may
      move a corner (a Vector3, world) before it is coloured. mesh(): one flat-shaded mesh of all of them */
   class RockSet {
@@ -972,17 +989,21 @@ ${DIRT_COL}` : `
           const jr = 1 + 0.1 * (r() - 0.5), sh = (r() - 0.5) * 0.9, Nn = new THREE.Vector3().addScaledVector(N3, nl).addScaledVector(UP, ny), C0 = at(l, yr + y, sh);
           return CS.map(([u, w], j) => { const v = C0.clone().addScaledVector(Nn, u * th / 2 * jr * (1 + 0.09 * nA(k * 1.7 + j * 2.3, j * 0.9 - k))).addScaledVector(T3, w * dp / 2 * (1 + 0.08 * nA(j * 3.1 - k * 0.7, k * 1.3))); out(v); return v; });
         });
-        const pos = [], col = [], cc = new THREE.Color(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), cr = new THREE.Vector3();
-        const tri = (A, B2, C2, mid) => {      // (wound to face away from the section's middle: drawn from outside)
-          e1.subVectors(B2, A); e2.subVectors(C2, A); cr.crossVectors(e1, e2); const o = new THREE.Vector3().add(A).add(B2).add(C2).multiplyScalar(1 / 3).sub(mid);
-          for (const v of cr.dot(o) >= 0 ? [A, B2, C2] : [A, C2, B2]) { pos.push(v.x, v.y, v.z); bandJS(PQ, v.x, v.y, v.z, nA(v.x * 0.7, v.z * 0.7), cc); if (K.wet) cc.copy(wetJS(cc, WET.stone)); col.push(cc.r, cc.g, cc.b); }
+        /* the colour is the canyon's banded rock itself, worked out per pixel at the arch's own heights (archMat: bandGLSL, as the terrain
+           has it); the vertex colour only weathers it - the inner face (the arch's underside) darker, as under the buttes' tiers, the top
+           edge of the deck lighter, and every facet a few per cent lighter or darker */
+        const WT = [1.04, 1.02, 0.92, 0.84, 0.84, 0.92, 1.02, 1.04], wtOf = (k, j) => { const ny = rings[k][3]; return j === 0 || j === 7 ? 1 + 0.04 + 0.05 * Math.max(0, ny) : j === 1 || j === 6 ? 1 + 0.02 * (1 + Math.max(0, ny)) : WT[j]; };
+        const pos = [], col = [], e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), cr = new THREE.Vector3();
+        const tri = (A, B2, C2, mid) => {      // (A, B2, C2: [corner, weathering]; wound to face away from the section's middle: drawn from outside)
+          e1.subVectors(B2[0], A[0]); e2.subVectors(C2[0], A[0]); cr.crossVectors(e1, e2); const o = new THREE.Vector3().add(A[0]).add(B2[0]).add(C2[0]).multiplyScalar(1 / 3).sub(mid), fj = 1 + 0.06 * (r() - 0.5);
+          for (const [v, wt] of cr.dot(o) >= 0 ? [A, B2, C2] : [A, C2, B2]) { pos.push(v.x, v.y, v.z); col.push(wt * fj, wt * fj, wt * fj); }
         };
-        const midOf = (k) => V[k].reduce((m, v) => m.add(v), new THREE.Vector3()).multiplyScalar(1 / 8);
-        for (let k = 0; k + 1 < V.length; k++) { const m = midOf(k).add(midOf(k + 1)).multiplyScalar(0.5); for (let j = 0; j < 8; j++) { const j1 = (j + 1) % 8; tri(V[k][j], V[k][j1], V[k + 1][j1], m); tri(V[k][j], V[k + 1][j1], V[k + 1][j], m); } }
-        for (const k of [0, V.length - 1]) { const m = midOf(k), o = midOf(k ? k - 1 : 1); for (let j = 1; j < 7; j++) tri(V[k][0], V[k][j], V[k][j + 1], o); }      // (the ends, under the ground)
+        const midOf = (k) => V[k].reduce((m, v) => m.add(v), new THREE.Vector3()).multiplyScalar(1 / 8), Vw = (k, j) => [V[k][j], wtOf(k, j)];
+        for (let k = 0; k + 1 < V.length; k++) { const m = midOf(k).add(midOf(k + 1)).multiplyScalar(0.5); for (let j = 0; j < 8; j++) { const j1 = (j + 1) % 8; tri(Vw(k, j), Vw(k, j1), Vw(k + 1, j1), m); tri(Vw(k, j), Vw(k + 1, j1), Vw(k + 1, j), m); } }
+        for (const k of [0, V.length - 1]) { const m = midOf(k), o = midOf(k ? k - 1 : 1); for (let j = 1; j < 7; j++) tri(Vw(k, 0), Vw(k, j), Vw(k, j + 1), o); }      // (the ends, under the ground)
         for (const sg of [-1, 1]) feet.push(+((sg < 0 ? -l0 : l1) - (sg < 0 ? B0 : B1)).toFixed(2));
         const ag = new THREE.BufferGeometry(); ag.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ag.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); ag.computeVertexNormals(); ag.computeBoundingSphere();
-        const am = new THREE.Mesh(ag, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true })); am.castShadow = false; am.receiveShadow = true; am.name = 'psArch'; sc.add(am);
+        const am = new THREE.Mesh(ag, archMat(PQ, K.wet)); am.castShadow = false; am.receiveShadow = true; am.name = 'psArch'; sc.add(am);
         // the least clearance over the ride (road, kerbs and apron) and inside the barriers, from its corners; the lowest corner's
         // metres past the barrier (on its own side) of all those under 9 m over the road
         const ride = [0, 1].map((sd) => { let m = 0; for (let k = -8; k <= 8; k++) { const j = W(iC + k); m = Math.max(m, t.kerbEdge(sd, j) + (t.apronW ? t.apronW[sd][j] : 0) + 0.6); } return m; });

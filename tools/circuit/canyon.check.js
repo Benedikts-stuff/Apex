@@ -17,7 +17,8 @@
               lowers is on that side of its span, past that barrier + 4 m
      arch     (world) the rock arch at La Pared: its corners are 9 m or more over the road across the whole ride (road, kerbs and apron
               on both sides); every corner lower than 9 m over the road stands 1 m or more past the barrier on its side (the feet behind
-              the barriers, nothing low inside them); it reaches past both barriers; it casts no shadow
+              the barriers, nothing low inside them); it reaches past both barriers; it casts no shadow; its colour is the terrain's
+              banded rock (the same bandC, per pixel), weathered by vertex colours of 0.75-1.15, flat-shaded, without specular
      sight    (world) from the chase camera (2.5 m over the road, 6 m behind) every 20 m up the climb from the turn to 30 m before the
               crest, the lines to the arch's top and to the middle of its underside clear terrainH and the drawn ground by 0.3 m or more
      towers   (world) El Salto: rock towers and cairns on both sides of the lip, within 20 m of it along the road, every corner 1 m or
@@ -134,6 +135,14 @@ if (WORLD) {
         ok(cRide >= 9, id + ' arch clearance', 'least ' + cRide.toFixed(2) + ' m over the road across the ride (out to ' + ride.map((v) => v.toFixed(1)).join(' / ') + ' m) at s ' + A.crestS);
         ok(low >= 1 && reach[0] > 1 && reach[1] > 1, id + ' arch feet', 'every corner under 9 m over the road ' + low.toFixed(2) + ' m or more past the barrier; it reaches ' + reach.map((v) => v.toFixed(1)).join(' / ') + ' m past the barriers (' + t.bar[0][iC].toFixed(1) + ' / ' + t.bar[1][iC].toFixed(1) + ')');
         ok(arch.castShadow === false, id + ' arch shadow', 'casts no shadow (receives: ' + arch.receiveShadow + ')');
+        {   // its colour is the terrain's banded rock (bandC at the pixel's height), weathered by the vertex colour, lit without specular
+          const L = W.THREE.ShaderLib.standard, sh = { uniforms: {}, vertexShader: L.vertexShader, fragmentShader: L.fragmentShader }; arch.material.onBeforeCompile(sh);
+          const cv = arch.geometry.attributes.color.array; let lo = 1e9, hi = -1e9; for (let k = 0; k < cv.length; k++) { lo = Math.min(lo, cv[k]); hi = Math.max(hi, cv[k]); }
+          const tm = w.terrainMat, ts = { uniforms: {}, vertexShader: L.vertexShader, fragmentShader: L.fragmentShader }; tm.onBeforeCompile(ts);
+          const band = (f) => (f.match(/vec3 bandC\(vec3 w, float rk\)\{[\s\S]*?\n {4}\}/) || [''])[0];
+          ok(band(sh.fragmentShader) !== '' && band(sh.fragmentShader) === band(ts.fragmentShader) && /bandC\(vRW, nA\(vRW\.xz \* 0\.09\)\) \* vColor/.test(sh.fragmentShader) && /directSpecular = vec3\(0\.0\)/.test(sh.fragmentShader) && arch.material.flatShading && lo >= 0.75 && hi <= 1.15,
+            id + ' arch colour', 'the terrain\'s own bandC per pixel, weathered ' + lo.toFixed(2) + '-' + hi.toFixed(2) + ', flat-shaded, no specular, key ' + arch.material.customProgramCacheKey());
+        }
         // sight lines up the climb, to the top and to the middle of the underside, over terrainH and over the ground as drawn
         const T = (t.def.turns || []).find((q) => q[1] === 'LA PARED'), i0 = t.wr(Math.round(T[0] / t.ds)), cx = A.x, cz = A.z;
         let under = 1e9; for (let k = 0; k < p.length; k += 3) if (Math.hypot(p[k] - cx, p[k + 2] - cz) < 2.5) under = Math.min(under, p[k + 1]);
