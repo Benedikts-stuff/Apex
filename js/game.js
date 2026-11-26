@@ -492,8 +492,8 @@
     const sm = G.smoke, sc = vis.scale, cx = Math.cos(b.yaw), sz = Math.sin(b.yaw), rx = b.x - cx * vis.hx * sc, rz = b.z - sz * vis.hx * sc, r = Math.random;
     if (b.crashed) {
       if (b.speed > 3) {
-        if (b.surf <= SURF.KERB && r() < 0.6) G.sparks.spawn(b.x + (r() - 0.5), 0.1 + ys, b.z + (r() - 0.5), -b.vx * 0.3 + (r() - 0.5) * 6, 1 + r() * 3, -b.vz * 0.3 + (r() - 0.5) * 6, 0.25 + r() * 0.3, 0.12, 1, 0.75, 0.3, 1, 0, 1, 12);
-        if (b.surf >= SURF.GRASS && r() < 0.5) { const g = b.surf === SURF.GRAVEL; sm.spawn(b.x, 0.3 + ys, b.z, (r() - 0.5) * 3, (circ ? 0.2 : 1.5) + r() * (circ ? 0.4 : 2), (r() - 0.5) * 3, circ ? 0.5 : 0.9, circ ? 0.35 : 0.9, g ? 0.72 : 0.36, g ? 0.64 : 0.42, g ? 0.46 : 0.22, 0.55, 2.4, 1.5, 0); }
+        if ((b.surf <= SURF.KERB || b.surf === SURF.RUNOFF) && r() < 0.6) G.sparks.spawn(b.x + (r() - 0.5), 0.1 + ys, b.z + (r() - 0.5), -b.vx * 0.3 + (r() - 0.5) * 6, 1 + r() * 3, -b.vz * 0.3 + (r() - 0.5) * 6, 0.25 + r() * 0.3, 0.12, 1, 0.75, 0.3, 1, 0, 1, 12);
+        if (b.surf >= SURF.GRASS && b.surf !== SURF.RUNOFF && r() < 0.5) { const g = b.surf === SURF.GRAVEL; sm.spawn(b.x, 0.3 + ys, b.z, (r() - 0.5) * 3, (circ ? 0.2 : 1.5) + r() * (circ ? 0.4 : 2), (r() - 0.5) * 3, circ ? 0.5 : 0.9, circ ? 0.35 : 0.9, g ? 0.72 : 0.36, g ? 0.64 : 0.42, g ? 0.46 : 0.22, 0.55, 2.4, 1.5, 0); }
       }
       return;
     }
@@ -547,7 +547,7 @@
     G.smoke.floor = G.sparks.floor = ys;
     const r = Math.random, g = b.surf === SURF.GRAVEL;
     for (let k = 0; k < 14; k++) G.smoke.spawn(b.x, 0.3 + ys, b.z, b.vx * 0.3 + (r() - 0.5) * 7, 1 + r() * 3, b.vz * 0.3 + (r() - 0.5) * 7, 0.9 + r() * 0.5, 0.7, g ? 0.74 : 0.8, g ? 0.66 : 0.8, g ? 0.5 : 0.8, 0.35, 3, 1.6, 0);
-    if (b.surf <= SURF.KERB) for (let k = 0; k < 22; k++) G.sparks.spawn(b.x, 0.3 + ys, b.z, b.vx * 0.5 + (r() - 0.5) * 12, 1 + r() * 5, b.vz * 0.5 + (r() - 0.5) * 12, 0.3 + r() * 0.4, 0.13, 1, 0.78, 0.3, 1, 0, 0.8, 12);
+    if (b.surf <= SURF.KERB || b.surf === SURF.RUNOFF) for (let k = 0; k < 22; k++) G.sparks.spawn(b.x, 0.3 + ys, b.z, b.vx * 0.5 + (r() - 0.5) * 12, 1 + r() * 5, b.vz * 0.5 + (r() - 0.5) * 12, 0.3 + r() * 0.4, 0.13, 1, 0.78, 0.3, 1, 0, 0.8, 12);
   }
 
   /* ------------------------------------------------------------------ camera */

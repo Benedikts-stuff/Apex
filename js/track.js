@@ -139,6 +139,66 @@
     return out;
   }
 
+  /* the K1999 relaxation of a line across the road: offsets d[i] (Float32Array) that make the curvature change as evenly as it can,
+     each within [lo[i], hi[i]] (per-sample bounds; the racing line keeps 1.5 m off the road's edges, tools/circuit widen them over a cut) */
+  function relaxLine(t, lo, hi) {
+    const N = t.n, px = t.px, pz = t.pz, nx = t.nx, nz = t.nz, wr = t.open ? (i) => (i < 0 ? 0 : i >= N ? N - 1 : i) : (i) => mod(i, N);
+    const d = new Float32Array(N);
+    const X = (i) => px[i] + nx[i] * d[i], Z = (i) => pz[i] + nz[i] * d[i];
+    const adjust = (i, p, q, target) => {
+      const ax = X(p), az = Z(p), bx = X(q), bz = Z(q);
+      const ex = bx - ax, ez = bz - az;
+      const den = nx[i] * ez - nz[i] * ex;
+      let t0 = Math.abs(den) < 1e-6 ? d[i] : ((ax - px[i]) * ez - (az - pz[i]) * ex) / den;
+      t0 = clamp(t0, lo[i], hi[i]);
+      const dl = 0.2;
+      const kk = curv3(ax, az, px[i] + nx[i] * (t0 + dl), pz[i] + nz[i] * (t0 + dl), bx, bz);
+      const k0 = curv3(ax, az, px[i] + nx[i] * t0, pz[i] + nz[i] * t0, bx, bz);
+      const dk = (kk - k0) / dl;
+      let tt = t0;
+      if (Math.abs(dk) > 1e-9) tt = t0 + (target - k0) / dk;
+      d[i] = clamp(tt, lo[i], hi[i]);
+    };
+    for (let step = 64; step >= 1; step = step >> 1) {
+      const iters = Math.round(60 * Math.sqrt(step));
+      for (let it = 0; it < iters; it++) {
+        for (let i = 0; i < N - (N % step ? step : 0); i += step) {
+          const p = wr(i - step), q = wr(i + step), pp = wr(i - 2 * step), qq = wr(i + 2 * step);
+          const r0 = curv3(X(pp), Z(pp), X(p), Z(p), X(i), Z(i));
+          const r1 = curv3(X(i), Z(i), X(q), Z(q), X(qq), Z(qq));
+          const lp = Math.hypot(X(i) - X(p), Z(i) - Z(p)), ln = Math.hypot(X(i) - X(q), Z(i) - Z(q));
+          adjust(i, p, q, (ln * r0 + lp * r1) / (lp + ln || 1));
+        }
+      }
+      if (step > 1) { // interpolate to half step
+        const h = step >> 1;
+        for (let i = 0; i < N; i += step) {
+          const q = wr(i + step), mid = wr(i + h);
+          if (mid % step !== 0) d[mid] = clamp((d[i] + d[q]) / 2, lo[mid], hi[mid]);
+        }
+      }
+    }
+    return d;
+  }
+
+  /* can a chicane between s0 and s1 (metres from the line) be cut straight? true when it cannot: no straight chord from a point across the
+     road, kerb or apron at s0 to one at s1 stays on road, kerb and apron (SURF.ROAD, KERB, RUNOFF) the whole way (ends every 0.5 m across,
+     the chord tried every 0.5 m along) */
+  function cutNeedsSteering(t, s0, s1) {
+    const N = t.n, i0 = mod(Math.round(s0 / t.ds), N), i1 = mod(Math.round(s1 / t.ds), N), ok = (v) => v === SURF.ROAD || v === SURF.KERB || v === SURF.RUNOFF;
+    const across = (i) => { const out = []; for (let d = -(t.hw + 12); d <= t.hw + 12; d += 0.5) if (ok(t.surfaceAt(i, d))) out.push(t.pos(i, d)); return out; };
+    const A = across(i0), B = across(i1);
+    for (const a of A) for (const b of B) {
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 0.5)); let hint = i0, clear = true;
+      for (let k = 1; k < n && clear; k++) {
+        const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n, j = t.nearest(x, z, hint); hint = j;
+        if (!ok(t.surfaceAt(j, t.lateral(j, x, z)))) clear = false;
+      }
+      if (clear) return false;
+    }
+    return true;
+  }
+
   class Track {
     wr(i) { return this.open ? clamp(i, 0, this.n - 1) : mod(i, this.n); }
     constructor(id) {
@@ -157,6 +217,7 @@
         this._zones();
         this._closeJunctions();
         if (this.def.dirt) for (let i = 0; i < this.n; i++) if (this.dirtAt(i)) { this.kerb[0][i] = this.kerb[1][i] = 0; this.kerbWd[0][i] = this.kerbWd[1][i] = 0; }
+        this._aprons();
         this._corners();
       } finally { OPEN = false; }
       this.startIdx = this.open ? 70 : 0;
@@ -305,6 +366,7 @@
       const base = new Float32Array(N); for (let i = 0; i < N; i++) base[i] = at(i * ds);
       const sm = smoothLoop(base, 6, 2), py = new Float32Array(N), gs = new Float32Array(N);
       for (let i = 0; i < N; i++) { py[i] = sm[i]; gs[i] = (sm[wr(i + 1, N)] - sm[wr(i - 1, N)]) / (2 * ds); }
+      if (this.def.jump) this._jump(py);      // a tabletop, as on the Motard (gr leaves it out)
       const R = this.def.rough;
       if (R) {
         const rng = AX.RNG(this.def.seed * 31 + 7);
@@ -337,17 +399,7 @@
       }
       const py = smoothLoop(h, 2, 1); for (let i = 0; i < N; i++) if (known[i]) py[i] = h[i];
       const gs = new Float32Array(N); for (let i = 0; i < N; i++) gs[i] = (py[wr(i + 1, N)] - py[wr(i - 1, N)]) / (2 * ds);
-      const J = this.def.jump;
-      if (J) {
-        const [s0, up, top, dn, jh] = J;
-        for (let i = 0; i < N; i++) {
-          const s = i * ds; let f = 0;
-          if (s > s0 && s < s0 + up) f = smoothstep(s0, s0 + up, s) * 0.35 + (s - s0) / up * 0.65;      // a ramp that is mostly straight: a clean lip
-          else if (s >= s0 + up && s <= s0 + up + top) f = 1;
-          else if (s > s0 + up + top && s < s0 + up + top + dn) f = 1 - smoothstep(s0 + up + top, s0 + up + top + dn, s);
-          py[i] += jh * f;
-        }
-      }
+      if (this.def.jump) this._jump(py);
       const R = this.def.rough;
       if (R) {
         const rng = AX.RNG(this.def.seed * 31 + 7), L = this.length;
@@ -355,6 +407,19 @@
         for (let i = 0; i < N; i++) { if (known[i]) continue; let y = 0, a = 0; for (const [k, ph, w] of W) { y += Math.sin(k * i * ds + ph) * w; a += w; } py[i] += R.base * y / a; }
       }
       this.py = py; this.gr = gs;
+    }
+    /* the tabletop def.jump = [start of the ramp, up, flat top, down, height] (metres from the start line) added to the heights py.
+       On a closed lap it runs on across the line (a sample before the ramp's start counts a lap on) */
+    _jump(py) {
+      const [s0, up, top, dn, jh] = this.def.jump, N = this.n, ds = this.ds, L = this.length;
+      for (let i = 0; i < N; i++) {
+        let s = i * ds; if (!this.open && s < s0) s += L;
+        let f = 0;
+        if (s > s0 && s < s0 + up) f = smoothstep(s0, s0 + up, s) * 0.35 + (s - s0) / up * 0.65;      // a ramp that is mostly straight: a clean lip
+        else if (s >= s0 + up && s <= s0 + up + top) f = 1;
+        else if (s > s0 + up + top && s < s0 + up + top + dn) f = 1 - smoothstep(s0 + up + top, s0 + up + top + dn, s);
+        py[i] += jh * f;
+      }
     }
     /* height of the road surface under a world point, exactly as the road ribbon shows it: interpolated between the two cross-sections
        either side of the point. On the inside of a hairpin those sections close up, so the road climbs much faster there than along the centre line. */
@@ -711,6 +776,16 @@
       const lka = new Float32Array(N); for (let i = 0; i < N; i++) lka[i] = Math.abs(this.lk[i]);
       const lkmax = maxLoop(lka, 70);
       for (let i = 0; i < N; i++) fastW[i] = kw + (2.4 - kw) * clamp((1 / Math.max(lkmax[i], 1e-4) - 60) / (120 - 60), 0, 1);
+      // def.kerbs = { in: [min, max], out: [min, max] }: the widths from the def, per side - the inside of a bend's kerb between kerbs.in,
+      // any other between kerbs.out (kLo the narrowest, kHi the widest, kFast the width by the racing line's radius as fastW)
+      const KD = this.def.kerbs, kLo = [], kHi = [], kFast = [];
+      if (KD) for (let s = 0; s < 2; s++) {
+        kLo[s] = new Float32Array(N); kHi[s] = new Float32Array(N); kFast[s] = new Float32Array(N);
+        for (let i = 0; i < N; i++) {
+          const [lo, hi] = this._insideOf(s, i) ? KD.in : KD.out;
+          kLo[s][i] = lo; kHi[s][i] = hi; kFast[s][i] = lo + (hi - lo) * clamp((1 / Math.max(lkmax[i], 1e-4) - 60) / (120 - 60), 0, 1);
+        }
+      }
       for (let s = 0; s < 2; s++) {
         const sg = s ? 1 : -1, ln = new Uint8Array(N);
         for (let i = 0; i < N; i++) {
@@ -727,6 +802,11 @@
         }
         for (let i = 0; i < N; i++) if (ln[i] === 2) for (let o = -8; o <= 12; o++) this.kerb[s][wr(i + o, N)] = 1;      // on the inside a little before and after the line touches
         for (let i = 0; i < N; i++) if (ln[i] === 1) this.kerb[s][i] = 1;
+      }
+      // def.apron: the barriers far enough out for the widest kerb, the apron behind it and 1.5 m (the main straight keeps its walls)
+      if (this.def.apron) {
+        const need = w + (KD ? Math.max(KD.in[1], KD.out[1]) : 2.4) + this.def.apron + 1.5;
+        for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) want[s][i] = Math.max(want[s][i], need);
       }
       // main straight: pit wall on the right, grandstand wall on the left
       this.pitFrom = N - 150; this.pitTo = 170;
@@ -767,11 +847,19 @@
         for (let i = 0; i < N; i++) this.bar[s][i] = Math.min(sm[i], cl[i] + 0.6, CAP[i]);
         // the kerbs: gaps of a few metres closed - in the quick bends up to 30 m (a corner's own kerb and the long one out of it
         // are one) -, tiny fragments gone; the width eased along the kerb (no steps), never nearer than 0.8 m to the barrier
-        this._fillGaps(this.kerb[s], 30, (a, b) => b - a <= 8 || fastW[wr((a + b) >> 1, N)] > kw + 0.4);
-        this._despeckle(this.kerb[s], 10);
-        const kwT = new Float32Array(N); for (let i = 0; i < N; i++) kwT[i] = this.kerb[s][i] ? fastW[i] : kw;
-        const kws = smoothLoop(kwT, 6, 2);
-        for (let i = 0; i < N; i++) this.kerbWd[s][i] = this.kerb[s][i] ? clamp(Math.min(kws[i], this.bar[s][i] - w - 0.8), Math.min(kw, kws[i]), 2.4) : 0;
+        if (KD) {      // (def.kerbs: the same, with the def's widths; never narrower than its narrowest, even by the barrier)
+          this._fillGaps(this.kerb[s], 30, (a, b) => { const m = wr((a + b) >> 1, N); return b - a <= 8 || kFast[s][m] > kLo[s][m] + 0.4; });
+          this._despeckle(this.kerb[s], 10);
+          const kwT = new Float32Array(N); for (let i = 0; i < N; i++) kwT[i] = this.kerb[s][i] ? kFast[s][i] : kLo[s][i];
+          const kws = smoothLoop(kwT, 6, 2);
+          for (let i = 0; i < N; i++) this.kerbWd[s][i] = this.kerb[s][i] ? clamp(Math.min(kws[i], this.bar[s][i] - w - 0.8), kLo[s][i], kHi[s][i]) : 0;
+        } else {
+          this._fillGaps(this.kerb[s], 30, (a, b) => b - a <= 8 || fastW[wr((a + b) >> 1, N)] > kw + 0.4);
+          this._despeckle(this.kerb[s], 10);
+          const kwT = new Float32Array(N); for (let i = 0; i < N; i++) kwT[i] = this.kerb[s][i] ? fastW[i] : kw;
+          const kws = smoothLoop(kwT, 6, 2);
+          for (let i = 0; i < N; i++) this.kerbWd[s][i] = this.kerb[s][i] ? clamp(Math.min(kws[i], this.bar[s][i] - w - 0.8), Math.min(kw, kws[i]), 2.4) : 0;
+        }
         // gravel traps where there is room on the outside of a corner
         const os = smoothLoop(outsideness[s], 10, 1);
         for (let i = 0; i < N; i++) {
@@ -799,57 +887,67 @@
       }
     }
 
+    /* is side s the inside of the bend round sample i? (the tightest curvature within 40 samples either way, if it is a bend at all) */
+    _insideOf(s, i) {
+      const N = this.n, K = this.k; let kc = 0;
+      for (let o = -40; o <= 40; o += 2) { const v = K[mod(i + o, N)]; if (Math.abs(v) > Math.abs(kc)) kc = v; }
+      return Math.abs(kc) > 1 / 450 && (kc > 0) === (s === 1);
+    }
+    /* the apron (def.apron [m]): asphalt run-off (SURF.RUNOFF) behind the kerb, apronW[s][i] wide (0 where there is none). Behind every
+       kerb that is not a bend's inside kerb, and in the def.cut spans on both sides, at full width; from there it eases out over 15 m
+       (past a kerb's end, along an inside kerb, past a span's end). Never nearer than 1.2 m to the barrier. Gravel starts 0.5 m behind it */
+    _aprons() {
+      const N = this.n, A = this.def.apron, EASE = 15;
+      this.apronW = [new Float32Array(N), new Float32Array(N)];
+      if (!A || this.open || this.real) return;
+      const ds = this.ds, cut = new Uint8Array(N);
+      for (let i = 0; i < N; i++) cut[i] = this.cutAt(i) ? 1 : 0;
+      const dist = (on) => {      // metres to the nearest sample that is on, round the lap
+        const D = new Float32Array(N).fill(1e9);
+        for (let i = 0; i < N; i++) if (on[i]) D[i] = 0;
+        for (let r = 0; r < 2; r++) for (let i = 0; i < N; i++) { const b = mod(i - 1, N); if (D[b] + ds < D[i]) D[i] = D[b] + ds; }
+        for (let r = 0; r < 2; r++) for (let i = N - 1; i >= 0; i--) { const b = mod(i + 1, N); if (D[b] + ds < D[i]) D[i] = D[b] + ds; }
+        return D;
+      };
+      const Dc = dist(cut);
+      for (let s = 0; s < 2; s++) {
+        const on = new Uint8Array(N); for (let i = 0; i < N; i++) on[i] = this.kerb[s][i] && !this._insideOf(s, i) ? 1 : 0;
+        const Dk = dist(on);
+        for (let i = 0; i < N; i++) {
+          const D = Math.min(Dk[i], Dc[i]); if (D >= EASE) continue;
+          const ke = this.kerbEdge(s, i), a = Math.min(A * (1 - smoothstep(0, EASE, D)), this.bar[s][i] - ke - 1.2);
+          if (a <= 0) continue;
+          this.apronW[s][i] = a;
+          if (this.g0[s][i] > 0) { this.g0[s][i] = Math.max(this.g0[s][i], ke + a + 0.5); if (this.g0[s][i] > this.g1[s][i] - 0.5) this.g0[s][i] = this.g1[s][i] = 0; }
+        }
+      }
+    }
+    /* def.cut = [[s0, s1], ...] (metres from the line): is sample i inside one of the spans (a chicane that must not be cut)? */
+    cutAt(i) {
+      const C = this.def.cut; if (!C) return false;
+      const s = i * this.ds;
+      for (const [s0, s1] of C) if (s0 <= s1 ? s >= s0 && s <= s1 : s >= s0 || s <= s1) return true;
+      return false;
+    }
     kerbEdge(s, i) { return this.hw + (this.kerb[s][i] ? this.kerbWd[s][i] : this.kerbW); }      // how far out the kerb (or where there is none, the strip it would take) ends on side s
     dirtAt(i) { const D = this.def.dirt; if (!D) return false; const s = i * this.ds; return s >= D[0] && s <= D[1]; }
     surfaceAt(i, d) {
       const s = d < 0 ? 0 : 1, a = Math.abs(d), w = this.hw;
       if (this.real) return a <= w ? SURF.ROAD : this.vergeSurf[s][i];
       if (a <= w) return this.dirtAt(i) ? SURF.DIRT : SURF.ROAD;
-      if (this.kerb[s][i] ? a <= w + this.kerbWd[s][i] : a <= w + this.kerbW) return this.kerb[s][i] ? SURF.KERB : SURF.GRASS;
+      const ap = this.apronW ? this.apronW[s][i] : 0;      // (an apron: asphalt behind the kerb, and where there is no kerb from the road's edge)
+      if (this.kerb[s][i] ? a <= w + this.kerbWd[s][i] : a <= w + this.kerbW) return this.kerb[s][i] ? SURF.KERB : ap > 0 ? SURF.RUNOFF : SURF.GRASS;
+      if (ap > 0 && a <= this.kerbEdge(s, i) + ap) return SURF.RUNOFF;
       const g0 = this.g0[s][i];
       if (g0 > 0 && a >= g0 && a <= this.g1[s][i]) return SURF.GRAVEL;
       return SURF.GRASS;
     }
 
-    /* ---------- racing line (K1999-style curvature relaxation) ---------- */
+    /* ---------- racing line (K1999-style curvature relaxation: relaxLine, before the class) ---------- */
     _racingLine() {
       const N = this.n, px = this.px, pz = this.pz, nx = this.nx, nz = this.nz;
-      const margin = 1.5, lo = -(this.hw - margin), hi = this.hw - margin;
-      const d = new Float32Array(N);
-      const X = (i) => px[i] + nx[i] * d[i], Z = (i) => pz[i] + nz[i] * d[i];
-      const adjust = (i, p, q, target) => {
-        const ax = X(p), az = Z(p), bx = X(q), bz = Z(q);
-        const ex = bx - ax, ez = bz - az;
-        const den = nx[i] * ez - nz[i] * ex;
-        let t0 = Math.abs(den) < 1e-6 ? d[i] : ((ax - px[i]) * ez - (az - pz[i]) * ex) / den;
-        t0 = clamp(t0, lo, hi);
-        const dl = 0.2;
-        const kk = curv3(ax, az, px[i] + nx[i] * (t0 + dl), pz[i] + nz[i] * (t0 + dl), bx, bz);
-        const k0 = curv3(ax, az, px[i] + nx[i] * t0, pz[i] + nz[i] * t0, bx, bz);
-        const dk = (kk - k0) / dl;
-        let t = t0;
-        if (Math.abs(dk) > 1e-9) t = t0 + (target - k0) / dk;
-        d[i] = clamp(t, lo, hi);
-      };
-      for (let step = 64; step >= 1; step = step >> 1) {
-        const iters = Math.round(60 * Math.sqrt(step));
-        for (let it = 0; it < iters; it++) {
-          for (let i = 0; i < N - (N % step ? step : 0); i += step) {
-            const p = wr(i - step, N), q = wr(i + step, N), pp = wr(i - 2 * step, N), qq = wr(i + 2 * step, N);
-            const r0 = curv3(X(pp), Z(pp), X(p), Z(p), X(i), Z(i));
-            const r1 = curv3(X(i), Z(i), X(q), Z(q), X(qq), Z(qq));
-            const lp = Math.hypot(X(i) - X(p), Z(i) - Z(p)), ln = Math.hypot(X(i) - X(q), Z(i) - Z(q));
-            adjust(i, p, q, (ln * r0 + lp * r1) / (lp + ln || 1));
-          }
-        }
-        if (step > 1) { // interpolate to half step
-          const h = step >> 1;
-          for (let i = 0; i < N; i += step) {
-            const q = wr(i + step, N), mid = wr(i + h, N);
-            if (mid % step !== 0) d[mid] = clamp((d[i] + d[q]) / 2, lo, hi);
-          }
-        }
-      }
+      const margin = 1.5, lo = new Float64Array(N).fill(-(this.hw - margin)), hi = new Float64Array(N).fill(this.hw - margin);
+      const d = relaxLine(this, lo, hi);
       if (OPEN) for (let i = 0; i < N; i++) { const e = Math.min(i, N - 1 - i); if (e < 80) d[i] *= e / 80; }
       this.ld = smoothLoop(d, 3, 2);
       this.lx = new Float32Array(N); this.lz = new Float32Array(N); this.lk = new Float32Array(N);
@@ -951,6 +1049,6 @@
   // shared, read-only copies (a variant's partner circuit). While one is built it does not look for its own partner (no endless pair)
   const TRK = {}; let PAIRING = 0;
   AX.trackOf = (id) => { if (!TRK[id]) { PAIRING++; try { TRK[id] = new Track(id); } finally { PAIRING--; } } return TRK[id]; };
-  AX.trackUtil = { smoothLoop, minLoop, maxLoop, curv3, vnoise2, ridge, turtle };
+  AX.trackUtil = { smoothLoop, minLoop, maxLoop, curv3, vnoise2, ridge, turtle, relaxLine, cutNeedsSteering };
   if (typeof module !== 'undefined' && module.exports) module.exports = AX;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

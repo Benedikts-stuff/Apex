@@ -564,8 +564,8 @@
       const kb = clamp(s.kerb || 0, 0, 1); set(this.kerbChop.gain, kb * 0.35, 0.02); set(this.kerbDepth.gain, kb * 0.35, 0.02); this.kerbOsc.frequency.setTargetAtTime(clamp((s.speed || 0) / 2.2, 4, 60), t, 0.03);
       const cr = clamp(s.crowd || 0, 0, 1);
       set(this.crowd.g.gain, cr * 0.07 + cr * sp * 0.08, 0.4); set(this.crowd2.g.gain, cr * cr * sp * 0.05, 0.3);
-      // rolling tyres, echo off nearby walls
-      set(this.roll.g.gain, clamp(sp * 1.4, 0, 1) * 0.11 * (s.surf ? 0.4 : 1)); set(this.roll.f.frequency, 160 + sp * 380);
+      // rolling tyres (the run-off rolls as the road), echo off nearby walls
+      set(this.roll.g.gain, clamp(sp * 1.4, 0, 1) * 0.11 * (s.surf && s.surf !== AX.SURF.RUNOFF ? 0.4 : 1)); set(this.roll.f.frequency, 160 + sp * 380);
       const wv = clamp(s.water || 0, 0, 1); set(this.water.g.gain, wv * wv * 0.09, 0.3); set(this.water2.g.gain, wv * wv * 0.07, 0.3); set(this.water.f.frequency, 900 + 300 * Math.sin(t * 2.3) * Math.sin(t * 0.7), 0.1);
       const env = s.ambient == null ? 0 : s.ambient;
       set(this.echoWet.gain, clamp(s.wall || 0, 0, 1) * 0.42, 0.12); set(this.echo.delayTime, 0.045 + (1 - clamp(s.wall || 0, 0, 1)) * 0.06, 0.2);
