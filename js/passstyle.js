@@ -61,6 +61,8 @@
     gDeep: C('#3d6a2c'), gWarm: C('#93a33a'), gDry: C('#c9a64e'), earth: C('#7a6450'), forestFloor: C('#34502a'),
     road: C('#6c6b6a'), roadLine: C('#f2eee6'), shoulder: C('#8d8a85'),
     rock: C('#716b69'), rockLight: C('#867f7a'), snow: C('#eceaee'),
+    // (Task 8b) a real road's rock cuts: pale limestone, so a face in the shade reads as the same stone as one in the low sun
+    lime: C('#8f877d'), limeLight: C('#a49b8f'),
     stoneA: C('#8a8279'), stoneB: C('#a1978a'), cap: C('#b9b0a2'),
     rail: C('#7b8087'), water: C('#4f8fa0'),
     pine: [C('#2f4f3c'), C('#35563f'), C('#2a4738'), C('#3c5c44')], trunk: C('#4a3426'),
@@ -190,21 +192,27 @@
   // the grass and the flowers keep off the ground from this rock weight (rb0 in the shader): the shader's edge noise (+-0.28) lifts
   // patches of scree up from about 0.2, so a tuft standing on rock-coloured ground is not allowed from there, not only in the core
   const ROCK_NOGRASS = 0.2;
+  /* (Task 8b) the limestone's grain, one for the cut's ground (CUT_ROCK) and the rock face (realDressing's face material), so the
+     two read as one stone: its tone in big patches between lime and limeLight (LIME_TONE: 0..1) and the scree's or the stone's
+     grain lighter and darker, finer up close (LIME_GRAIN: a factor round 1), at world point w (vec3) with fw (how much ground one
+     pixel covers, m). nq: the place, taken with the height too (on xz alone the noise would be drawn out into streaks down a
+     steep slope) */
+  const LIME_NQ = (w) => `${w}.xz + ${w}.y * vec2(0.6, 0.8)`;
+  const LIME_TONE = 'smoothstep(0.25, 0.8, nA(nq * 0.21))';
+  const LIME_GRAIN = '(0.86 + 0.24 * mix(0.5, nA(nq * 2.3), 1.0 - smoothstep(0.1, 0.3, fw)) + 0.08 * (mix(0.5, nA(nq * 7.0), 1.0 - smoothstep(0.028, 0.07, fw)) - 0.5))';
   const CUT_ROCK = `{
             float rb0 = vRock * smoothstep(${ROCK_BAND.lo.toFixed(3)}, ${ROCK_BAND.hi.toFixed(3)}, 1.0 - vWN.y);
-            // its edge breaks up into patches of scree and grass (the noise taken with the height too: on xz alone it would be
-            // drawn out into streaks down a steep slope), and round it the grass thins to bare earth
-            vec2 nq = vW.xz + vW.y * vec2(0.6, 0.8);
+            // its edge breaks up into patches of scree and grass, and round it the grass thins to bare earth
+            vec2 nq = ${LIME_NQ('vW')}; float fw = fw2;
             float rb = smoothstep(0.32, 0.68, rb0 + ((nA(nq * 0.37 + vec2(3.0, 11.0)) - 0.5) * 0.3 + (nA(nq * 1.1 + vec2(-7.0, 2.0)) - 0.5) * 0.25) * step(0.001, rb0));
             g = mix(g, ${v3(P.earth)} * 0.95, smoothstep(0.0, 0.45, rb0) * 0.4);
             if (rb > 0.0) {
-              float fine = 1.0 - smoothstep(0.1, 0.3, fw2);      // (the scree's grain fades out before it can shimmer)
-              vec3 rc = mix(${v3(P.rock)}, ${v3(P.rockLight)}, smoothstep(0.25, 0.8, nA(nq * 0.21)));
+              vec3 rc = mix(${v3(P.lime)}, ${v3(P.limeLight)}, ${LIME_TONE});      // (Task 8b: the face's own limestone)
               // the bedding: a faint darker seam every 1.3 m of height (the face's ledges), wavering a little
               float bed = smoothstep(0.84, 0.97, fract((vW.y + (nA(nq * 0.12) - 0.5) * 0.7) / 1.3));
               rc *= 1.0 - 0.16 * bed * (1.0 - smoothstep(0.15, 0.6, fw2));
               // scree: loose stones lighter and darker, finer up close
-              rc *= 0.86 + 0.24 * mix(0.5, nA(nq * 2.3), fine) + 0.08 * (mix(0.5, nA(nq * 7.0), 1.0 - smoothstep(0.028, 0.07, fw2)) - 0.5);
+              rc *= ${LIME_GRAIN};
               g = mix(g, rc * 0.88, rb);
             }
           }`;
@@ -812,7 +820,36 @@ ${DIRT_COL}` : `
     // Nothing grows on the rock that shows, and no tree stands on it or within TREE metres behind its top
     {
       const FOOT = 0.55, REACH = 14, STEP = 0.25, SLOPE = 0.55, CLEAR = 0.2, BURY = 0.35, LAYER = 1.3, CHUNK = 120, TAPER = 4, TAPER_WALL = 3, TREE = 2.5;
+      const TOP_AHEAD = 2, LEDGE = 0.45;      // (Task 8b: the cut's top, below; a ledge narrower than LEDGE is closed)
       const faceMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, side: THREE.DoubleSide });
+      // (Task 8b) the face is limestone with the cut's ground's grain (LIME_*): its tone in big patches round the vertex colour (the
+      // colours are lime; the patches reach limeLight as on the ground) and the stone's grain at a little over half the scree's
+      // contrast, so no face reads as a flat slab.
+      // And the sky's light (the hemisphere light: lavender from above, the warm dark of the ground from below) reaches it as it
+      // reaches a face: its facets tilted up or down between the layers (a ledge, the lean of a layer, the underside of one
+      // standing out) take it with their normal's up part held to HEMI_UP. In the shade, where nothing but that light falls, they
+      // took the full sky or the full ground - stripes of blue-white or brown between the faces, the rock's layers read as seams
+      const HEMI_UP = 0.25, HEMI = 'irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometry );';
+      faceMat.onBeforeCompile = (sh) => {
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLimeW;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLimeW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        const lfb = THREE.ShaderChunk.lights_fragment_begin;
+        if (lfb.split(HEMI).length !== 2) console.warn('passstyle: hemisphere light line not found, the rock faces take the full sky');
+        sh.fragmentShader = MATTE(sh.fragmentShader).replace('#include <common>', '#include <common>\nvarying vec3 vLimeW;\n' + GLSL_NOISE)
+          .replace('#include <color_fragment>', `#include <color_fragment>
+          {
+            vec2 nq = ${LIME_NQ('vLimeW')}; float fw = max(length(dFdx(vLimeW)), length(dFdy(vLimeW)));
+            diffuseColor.rgb *= mix(vec3(1.0), ${v3a([0, 1, 2].map((k) => P.limeLight.toArray()[k] / P.lime.toArray()[k]))}, ${LIME_TONE}) * mix(1.0, ${LIME_GRAIN}, 0.6);
+          }`)
+          .replace('#include <lights_fragment_begin>', lfb.replace(HEMI, `{
+            GeometricContext psHg = geometry; vec3 psUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+            float psNy = dot(psHg.normal, psUp), psCy = clamp(psNy, -${HEMI_UP.toFixed(2)}, ${HEMI_UP.toFixed(2)});
+            vec3 psH = psHg.normal - psUp * psNy; if (dot(psH, psH) < 1e-6) psH = psHg.viewDir - psUp * dot(psHg.viewDir, psUp);
+            psHg.normal = normalize(normalize(psH) * sqrt(1.0 - psCy * psCy) + psUp * psCy);      // (a ledge flat on: as a face toward the eye)
+            irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], psHg );
+          }`));
+      };
+      faceMat.customProgramCacheKey = () => 'ps-limeface';
       const netTex = (() => {
         const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
         g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 0); g.lineTo(64, 64); g.moveTo(64, 0); g.lineTo(0, 64); g.stroke();
@@ -841,8 +878,25 @@ ${DIRT_COL}` : `
           const bar = t.bar[s][i], Ls = bar + 0.05, L0 = bar + FOOT, prof = []; let m = -Infinity;
           for (let d = 0; Ls + d <= L0 + REACH + 1e-6; d += STEP) { const [x, z] = at(i, s, Ls + d), y = ground(x, z, i); m = Math.max(m, y); prof.push([Ls + d, y, m]); }
           const k0 = Math.round((L0 - Ls) / STEP), y0 = prof[k0][1]; let top = prof.length - 1;
-          for (let k = k0 + 4; k < prof.length; k++) if (prof[k][2] - y0 > 0.8 && (prof[k][1] - prof[k - 4][1]) / (4 * STEP) < SLOPE) { top = k; break; }
+          // (Task 8b) the top is where the ground flattens for good: a bench (the cut's gentle toe off the verge, a step in the
+          // hillside) with the cut climbing on above it over the next TOP_AHEAD metres is not its top. Taken at the first bench,
+          // a row's cut ended a metre up, its face was laid into the ground, its rock-marked ground stopped there - and the next
+          // row's did not: faces and rock ground came and went row by row, stretched between them
+          for (let k = k0 + 4; k < prof.length; k++) {
+            if (!(prof[k][2] - y0 > 0.8 && (prof[k][1] - prof[k - 4][1]) / (4 * STEP) < SLOPE)) continue;
+            const ka = Math.min(prof.length - 1, k + Math.round(TOP_AHEAD / STEP));
+            if (ka > k && (prof[ka][1] - prof[k][1]) / ((ka - k) * STEP) >= SLOPE) continue;
+            top = k; break;
+          }
           return { i, bar, L0, prof, y0, top, H: Math.max(0.3, prof[top][2] - y0), along };
+        });
+        // (Task 8b) and a row's cut reaches at least as far out as its neighbours' two either way: one row whose hillside levels
+        // off for a few metres no longer drops its face to a sliver between two tall ones (the face still shows only where its
+        // own ground is steep, below)
+        const topL = rows.map((R) => R.prof[R.top][0]);
+        rows.forEach((R, r) => {
+          let L = topL[r]; for (let q = Math.max(0, r - 2); q <= Math.min(rows.length - 1, r + 2); q++) L = Math.max(L, topL[q]);
+          const k = clamp(Math.round((L - R.prof[0][0]) / STEP), R.top, R.prof.length - 1); R.top = k; R.H = Math.max(0.3, R.prof[k][2] - R.y0);
         });
         const total = along, maxH = Math.max(...rows.map((R) => R.H)), J = clamp(Math.round(maxH / LAYER), 1, 9), LH = maxH / J, M = 3 * J + 2;
         // blocks along the road: a joint every 2.5-4.5 m, each block's layers standing out by their own amount
@@ -858,7 +912,7 @@ ${DIRT_COL}` : `
           const steep = (h) => { const hi = Math.min(y0 + H, Math.max(y0, h - 0.5) + 1), lo = Math.max(y0, hi - 1); return hi - lo < 0.2 ? 0 : (hi - lo) / Math.max(0.02, d(hi) - d(lo)); };
           const V = [], C = [];
           const Lf = Math.max(bar + 0.05, L0 - 0.12), yf = ground(...at(i, s, Lf), i) - 0.03;      // (the foot: on the drawn ground)
-          V.push([Lf, yf, Lf, yf - 0.22, 1, yf]); tcol.copy(P.rock).multiplyScalar(0.85 * 0.72); C.push(tcol.r, tcol.g, tcol.b);
+          V.push([Lf, yf, Lf, yf - 0.22, 1, yf]); tcol.copy(P.lime).multiplyScalar(0.85 * 0.72); C.push(tcol.r, tcol.g, tcol.b);
           for (let j = 0; j < J; j++) {
             const hb = y0 + Math.min(H, LH * j), ht = y0 + Math.min(H, LH * (j + 1)), F = L0 + (d(hb) - L0) * 0.85 - (joint ? -0.3 : blk[j][0]);
             for (const [f, shade] of [[0, 0.72], [0.5, 1], [1, 1.08]]) {
@@ -866,12 +920,17 @@ ${DIRT_COL}` : `
               const Le = Math.max(bar + 0.05, Math.min(F + (h - hb) * 0.15, dh - CLEAR)), ye = Math.max(h, gAt(Le) + 0.02);
               const Lb = dh + BURY, yb = Math.min(h, gAt(Lb)) - 0.25;
               V.push([Le, ye, Lb, yb, smoothstep(0.55, 1.1, steep(h)), h]);
-              tcol.copy(P.rock).lerp(P.rockLight, joint ? 0.1 : blk[j][1]).multiplyScalar(0.85 * (joint ? 0.6 : shade * (0.92 + 0.08 * (j % 2))));
+              tcol.copy(P.lime).lerp(P.limeLight, joint ? 0.1 : blk[j][1]).multiplyScalar(0.85 * (joint ? 0.6 : shade * (0.92 + 0.08 * (j % 2))));
               C.push(tcol.r, tcol.g, tcol.b);
             }
           }
+          // (Task 8b) where a layer stands less than LEDGE in front of or behind the top of the one below, the step between them
+          // was a sliver a few centimetres deep: seen from the road, a thin line catching the sky and the low sun (from above) or
+          // the warm light off the ground (from below) between two faces in the shade - a light seam, as if the rock were open
+          // there. Such a layer starts where the one below ends (a joint, its darker foot); only a real ledge stays
+          for (let j = 1; j < J; j++) if (Math.abs(V[3 * j + 1][0] - V[3 * j][0]) < LEDGE) { V[3 * j + 1][0] = V[3 * j][0]; V[3 * j + 1][1] = V[3 * j][1]; }
           // over the top: tucked into the hillside half a metre further out
-          const Lt = Math.max(bar + 0.05, prof[top][0] + 0.5), yt = gAt(Lt) - 0.25; V.push([Lt, yt, Lt, yt, 0, yt]); tcol.copy(P.rock).multiplyScalar(0.85); C.push(tcol.r, tcol.g, tcol.b);
+          const Lt = Math.max(bar + 0.05, prof[top][0] + 0.5), yt = gAt(Lt) - 0.25; V.push([Lt, yt, Lt, yt, 0, yt]); tcol.copy(P.lime).multiplyScalar(0.85); C.push(tcol.r, tcol.g, tcol.b);
           cols.push(C);
           return V;
         });
@@ -884,12 +943,14 @@ ${DIRT_COL}` : `
         rows.forEach((R, r) => {
           const [e0, e1] = ends[r];
           // (the rock shows from its foot up as far as it is steep: above a layer laid into the ground none shows again, so no
-          // slab of rock hangs out over a grassy band)
-          const row = [], sh = []; let wBelow = 1;
+          // slab of rock hangs out over a grassy band. (Task 8b) Below the first layer that shows it may lie in the ground: a cut
+          // whose gentle toe off the verge buried its lowest layer showed nothing at all above it, the row next to it all of its
+          // face; now the face rises out of the toe's scree where the cut steepens)
+          const row = [], sh = []; let wBelow = 1, shown = false;
           for (let k = 0; k < M; k++) {
             const [Le, ye, Lb, yb, , h] = raw[r][k], wEnd = (1 + (e0 - 1) * smoothstep(top0, top0 + 1, h)) * (1 + (e1 - 1) * smoothstep(top1, top1 + 1, h));
             let w = 0, n = 0; for (let q = Math.max(0, r - 2); q <= Math.min(rows.length - 1, r + 2); q++) for (let c = Math.max(1, k - 1); c <= Math.min(M - 2, k + 1); c++) { w += raw[q][c][4]; n++; }
-            w = k === 0 ? 1 : k === M - 1 ? 0 : Math.min(wBelow, (w / n) * wEnd); if (k) wBelow = w;
+            w = k === 0 ? 1 : k === M - 1 ? 0 : Math.min(wBelow, (w / n) * wEnd); if (k && w >= 0.5) shown = true; if (k && shown) wBelow = w;
             const on = w >= 0.5; row.push(on ? Le : Lb, on ? ye : yb); sh.push(on ? 1 : 0);
           }
           verts.push(row); show.push(sh);
@@ -966,6 +1027,14 @@ ${DIRT_COL}` : `
           }
           dirty = moved.size ? tris.filter((T) => moved.has(T[0] * M + T[1]) || moved.has(T[2] * M + T[3]) || moved.has(T[4] * M + T[5])) : [];
         }
+        // (Task 8b) a closed ledge stays closed: where the loop above moved one of its two vertices out of the hillside (6 cm a
+        // time) and not the other, both take the one further out toward the road (further from the hillside behind)
+        for (let r = 0; r < rows.length; r++) for (let j = 1; j < J; j++) {
+          const a = 3 * j, b = a + 1, A = raw[r][a], B = raw[r][b];
+          if (!show[r][a] || !show[r][b] || A[0] !== B[0] || A[1] !== B[1]) continue;
+          const v = verts[r], pick = v[a * 2] < v[b * 2] || (v[a * 2] === v[b * 2] && v[a * 2 + 1] >= v[b * 2 + 1]) ? a : b, o = pick === a ? b : a;
+          v[o * 2] = v[pick * 2]; v[o * 2 + 1] = v[pick * 2 + 1];
+        }
         // the mesh, its front toward the road on either side (sgn(s): the rows run the other way round on the left)
         for (let c0 = 0; c0 < verts.length - 1; c0 += CHUNK) {
           const c1 = Math.min(verts.length - 1, c0 + CHUNK), pos = [], col = [], idx = [], shw = [];
@@ -1001,7 +1070,7 @@ ${DIRT_COL}` : `
       }
       const postG = new THREE.BoxGeometry(0.09, 1.7, 0.09); postG.translate(0, 0.85, 0);
       inst(postG, new THREE.MeshStandardMaterial({ color: 0x3c3e41, roughness: 0.6, metalness: 0.4 }), posts, 'psRockNetPost');
-      inst(fallG, new THREE.MeshStandardMaterial({ color: P.rock, roughness: 1 }), falls, 'psRockFall');
+      inst(fallG, new THREE.MeshStandardMaterial({ color: P.lime, roughness: 1 }), falls, 'psRockFall');      // (Task 8b: the face's limestone)
       info.rockFalls = falls.length;
       /* (Task 11g) the cut's own ground as rock: where the hillside is too gentle for the face (a slope of 20-40 degrees) the
          terrain shader shades it grey limestone and scree instead of grass (terrainMat, ROCK_BAND). aRock on the ground meshes
@@ -1009,10 +1078,16 @@ ${DIRT_COL}` : `
          (soft over the last two metres), between two rows as far as the nearer one's, eased in at a run's ends. No grass or
          flower grows where the ground reads as rock (the slope ramp too, from each vertex's own normal: as the shader has it; from a weight of ROCK_NOGRASS, where the edge's scree starts) */
       const wRow = (s, k, a) => { const e = cutE[s][k]; if (!e) return 0; const b = t.bar[s][k]; return e * smoothstep(b - 0.15, b + 0.35, a) * (1 - smoothstep(cutOut[s][k] - 1.5, cutOut[s][k] + 0.5, a)); };
-      const cutW = (x, z, hint) => {
+      /* (Task 8b) under: a vertex of the 2 m grid, which lies under the drape out to its reach (RW.E). A grid triangle reaching
+         out from under the drape onto the cut took the verge's weight 0 from its hidden corner and the cut's 1 from its far one:
+         where it shows, past the drape, a 2 m smear of rock into grass. Hidden under the drape, a grid vertex takes the weight
+         at the drape's reach instead, so what shows of the triangle is the cut's ground */
+      const DE = RW.E;
+      const cutW = (x, z, hint, under) => {
         const i = t.nearest(x, z, hint), al = t.along(i, x, z); if ((i === 0 && al < 0) || (i === N - 1 && al > 0) || Math.abs(al) > 1.5 * ds) return 0;
         const lat = t.lateral(i, x, z), s = lat >= 0 ? 1 : 0, a = Math.abs(lat), j = clamp(i + (al < 0 ? -1 : 1), 0, N - 1), f = Math.min(1, Math.abs(al) / ds);
-        return wRow(s, i, a) * (1 - f) + wRow(s, j, a) * f;
+        const ai = under && DE ? Math.max(a, DE[s][i]) : a, aj = under && DE ? Math.max(a, DE[s][j]) : a;
+        return wRow(s, i, ai) * (1 - f) + wRow(s, j, aj) * f;
       };
       // the 2 m cells that can lie in a cut, with a sample near them (the hint for t.nearest); only their vertices are looked at
       const reg = new Map(), rk = (x, z) => Math.floor(x / 2) + ',' + Math.floor(z / 2);
@@ -1024,9 +1099,11 @@ ${DIRT_COL}` : `
         let any = false;
         for (let v = 0; v < p.count; v++) {
           const x = p.getX(v), z = p.getZ(v), h = reg.get(rk(x, z)); if (h === undefined) continue;
-          const w = cutW(x, z, h); vtx.push([x, z, w < 0.003 ? 0 : w, nr.getY(v)]); if (w < 0.003) continue;
+          // (Task 8b: a grid vertex hidden under the drape paints its triangle as the cut beyond it, but clears no grass round
+          // itself: it lies on the rideable verge, and the drape over it is the verge's own ground)
+          const w = cutW(x, z, h, m.name === 'rwTile'), w0 = m.name === 'rwTile' ? cutW(x, z, h) : w; vtx.push([x, z, w < 0.003 ? 0 : w, nr.getY(v)]); if (w < 0.003) continue;
           A.array[v] = w; any = true; info.cutRock++;
-          if (w * smoothstep(ROCK_BAND.lo, ROCK_BAND.hi, 1 - nr.getY(v)) >= ROCK_NOGRASS) coverDisc(x, z, 1.5);
+          if (w0 * smoothstep(ROCK_BAND.lo, ROCK_BAND.hi, 1 - nr.getY(v)) >= ROCK_NOGRASS) coverDisc(x, z, 1.5);
         }
         if (any) A.needsUpdate = true;
       }
