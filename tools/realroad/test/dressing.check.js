@@ -39,6 +39,8 @@
      signs     every hairpin (a corner turning 120 degrees or more) has a curve sign (psCurveSign) 60-100 m before it
      marshal   a marshal post (psMarshal) at every 3rd hairpin, near its apex
      km        a kilometre stone (psKmStone) for every full kilometre from the start line
+     furnWall  (Task 8f) no curve sign, chevron board, kilometre stone or post (foot and box corners) in a wall's or rock face's band or
+               under the drawn ground behind it; counts per kind, all 0
      photo     the photographer's tripod stands past the barrier line of its sample */
 (function () {
   'use strict';
@@ -345,13 +347,16 @@
     const insideSide = (c) => { const i = c.apex, ix = -Math.sin(t.yaw[i]) * Math.sign(c.turn), iz = Math.cos(t.yaw[i]) * Math.sign(c.turn); return ix * t.nx[i] + iz * t.nz[i] > 0 ? 1 : 0; };
     // (chevrons) on the outside of every corner tighter than 40 m
     {
-      const C = list('psChevron'), bad = [], tight = corners.filter((c) => c.radius < 40);
+      const C = list('psChevron'), bad = [], exempt = [], tight = corners.filter((c) => c.radius < 40);
       for (const c of tight) {
         const outS = 1 - insideSide(c); let n = 0;
         for (const [x, , z] of C) { const j = t.nearest(x, z, -1); if (j < c.from - 5 || j > c.to + 5) continue; const l = t.lateral(j, x, z); if ((l < 0 ? 0 : 1) === outS && Math.abs(l) >= t.hw + 0.5) n++; }
-        if (n < 2) bad.push([c.apex, +c.radius.toFixed(1), n]);
+        if (n < 2) {      // (Task 8f: a corner whose outside is mostly wall or rock has no room for boards - exempt, listed)
+          let w = 0; for (let j = c.from; j <= c.to; j++) { const b = t.barType[outS][j]; if (b === 2 || b === 3) w++; }
+          if (w >= 0.5 * (c.to - c.from + 1)) exempt.push([c.apex, +c.radius.toFixed(1), n, w]); else bad.push([c.apex, +c.radius.toFixed(1), n]);
+        }
       }
-      out.chevrons = { pass: tight.length > 0 && !bad.length, corners: tight.length, boards: C.length, bad: bad.slice(0, 5) };
+      out.chevrons = { pass: tight.length > 0 && !bad.length, corners: tight.length, boards: C.length, bad: bad.slice(0, 5), exempt };
     }
     const hairpins = corners.filter((c) => Math.abs(c.turn) >= 120 * Math.PI / 180);
     // (signs) 60-100 m before each hairpin
@@ -389,6 +394,34 @@
       const tp = (named.photoTripod || [])[0]; let r = { pass: false };
       if (tp) { const x = tp.position.x, z = tp.position.z, j = t.nearest(x, z, -1), l = t.lateral(j, x, z), s = l < 0 ? 0 : 1; r = { pass: Math.abs(l) > t.bar[s][j], j, lateral: +l.toFixed(2), bar: +t.bar[s][j].toFixed(2), type: t.barType[s][j] }; }
       out.photo = r;
+    }
+    // (furnWall, Task 8f) no sign, board, stone or post stands in or behind a retaining wall or a rock face: of every instance of
+    // psCurveSign, psChevron, psKmStone and psPost, the foot point and the corners of its box (the geometry's bounding box through
+    // the instance matrix) - wherever a wall (2) or rock (3) run lies on its side within 3 samples - must not lie in the wall's
+    // band (lateral from 0.1 m before the barrier line to the cap's back, bar + 0.06 wallH + 0.8 m; rock: bar + 0.3 m), and its
+    // face corners not under the drawn ground (RW.drawnAt, 3 cm slack: the bank behind it comes up through the board); counts per
+    // kind (all must be 0)
+    {
+      const RWd = AX.RealWorld.of(t), bad = { sign: [], chevron: [], km: [], post: [] }, KIND = { psCurveSign: 'sign', psChevron: 'chevron', psKmStone: 'km', psPost: 'post' }, c8 = new THREE.Vector3(); let n = 0;
+      for (const nm of Object.keys(KIND)) for (const im of named[nm] || []) {
+        if (!im.isInstancedMesh) continue; im.geometry.computeBoundingBox(); const bb = im.geometry.boundingBox;
+        for (let k = 0; k < im.count; k++) {
+          im.getMatrixAt(k, m4); n++; let hit = null;
+          const foot = c8.set(0, bb.min.y, 0).applyMatrix4(m4).clone();
+          for (let c = 0; c < 9 && !hit; c++) {
+            const q = c === 8 ? foot : c8.set(c & 1 ? bb.max.x : bb.min.x, c & 2 ? bb.max.y : bb.min.y, c & 4 ? bb.max.z : bb.min.z).applyMatrix4(m4);
+            const j = t.nearest(q.x, q.z, -1), l = t.lateral(j, q.x, q.z), s = l < 0 ? 0 : 1, a = Math.abs(l);
+            let T = 0; for (let o = -3; o <= 3; o++) { const ty = t.barType[s][Math.max(0, Math.min(N - 1, j + o))]; if (ty === 2 || ty === 3) T = ty; }
+            if (!T) continue;
+            const lim = T === 2 ? t.bar[s][j] + 0.06 * t.wallH[s][j] + 0.8 : t.bar[s][j] + 0.3;
+            if (a > t.bar[s][j] - 0.1 && a < lim) hit = [j, s, T, 'in ' + a.toFixed(2) + ' bar ' + t.bar[s][j].toFixed(2)];
+            else if (c !== 8 && q.y > foot.y + 0.3 && RWd.drawnAt(q.x, q.z) > q.y + 0.03) hit = [j, s, T, 'under ' + (RWd.drawnAt(q.x, q.z) - q.y).toFixed(2)];
+          }
+          if (hit) bad[KIND[nm]].push(hit);
+        }
+      }
+      R.furnBad = bad;      // (every hit: [sample, side, edge type, what])
+      out.furnWall = { pass: n > 0 && !bad.sign.length && !bad.chevron.length && !bad.km.length && !bad.post.length, n, sign: bad.sign.length, chevron: bad.chevron.length, km: bad.km.length, post: bad.post.length, first: [].concat(bad.sign, bad.chevron, bad.km, bad.post).slice(0, 8) };
     }
     return { pass: Object.values(out).every((c) => c.pass), checks: out };
   };

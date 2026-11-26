@@ -763,7 +763,8 @@ ${DIRT_COL}` : `
     const WIDE = 6;
     const behind = (i, s) => t.bar[s][i] + (t.barType[s][i] === 1 ? 0.9 : t.barType[s][i] === 6 ? 0.3 : 0.4);      // (behind a row of bales: past it)
     const isWide = (i, s) => t.barType[s][i] === 6 && t.bar[s][i] - hw > WIDE;
-    info.wide = [];
+    const kmAt = [];      // (where the kilometre stones stand, so a moved sign does not land on one)
+    info.wide = []; info.moved = []; info.dropped = [];
     const furnD = (i, s, off, kind) => { if (!isWide(i, s)) return behind(i, s); info.wide.push([kind, i, s, +t.bar[s][i].toFixed(1)]); return hw + off; };
     // nothing of it stands on a parking bay or its access apron (their outlines as drawn), nor within r metres of one
     const bays = RW.parkingOutlines ? RW.parkingOutlines(t).map(({ O }) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of O) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return { O, x0, x1, z0, z1 }; }) : [];
@@ -778,6 +779,19 @@ ${DIRT_COL}` : `
     });
     // a stone or sign that would stand on a bay moves on down the road (up to 20 m) until it is clear of it
     const clearOfBays = (i, s, dOf) => { for (let k = 0; k <= 20; k++) { const j = Math.min(N - 1, i + k), [x, z] = at(j, s, dOf(j)); if (!inBay(x, z, 0.6)) return j; } return i; };
+    /* (Task 8f) a board, sign or stone stands in or behind a retaining wall (2) or rock face (3) wherever one lies on its side within
+       2 m (and its end pier) along the road of its sample: at the barrier line is the wall's cap and the bank behind it, the post and the board's corners
+       sink into them. blocked(i, s): such a run there. place(i, s, dOf, maxK, ok): where the thing goes instead - the sample and side it
+       had if clear, else the nearest sample (towards where it was set first, the other way next, up to maxK samples) with a side
+       (the one it had first, then the other) that is clear of walls, rock and bays (and of ok(j), if given); null: leave it out */
+    const FOOT = Math.ceil(2 / ds) + 2;      // (2 m, and the 2 more samples a wall's end pier reaches past its last row)
+    const blocked = (i, s) => { for (let k = -FOOT; k <= FOOT; k++) { const b = t.barType[s][Math.max(0, Math.min(N - 1, i + k))]; if (b === 2 || b === 3) return true; } return false; };
+    const place = (i, s, dOf, maxK, ok) => {
+      const clear = (j, sd) => { if (j < 2 || j > N - 3 || blocked(j, sd) || (ok && !ok(j, sd))) return false; const [x, z] = at(j, sd, dOf(j, sd)); return !inBay(x, z, 0.6); };
+      if (clear(i, s)) return [i, s];
+      for (let k = 1; k <= maxK; k++) for (const j of [i + k, i - k]) for (const sd of [s, 1 - s]) if (clear(j, sd)) return [j, sd];
+      return null;
+    };
 
     // ---- bales (type 1): two high along the barrier line, their inner face on it
     {
@@ -1187,7 +1201,8 @@ ${DIRT_COL}` : `
       for (let k = 1; t.startIdx + k * 1000 / ds <= N - 1; k++) {      // (counted from the start line)
         let i = t.startIdx + Math.round(k * 1000 / ds), s = right(i); if (t.barType[s][i] === 2) s = 1 - s;
         i = clearOfBays(i, s, (j) => (isWide(j, s) ? hw + 1.1 : behind(j, s)));
-        const d = furnD(i, s, 1.1, 'km'), [x, z] = at(i, s, d); list.push([x, gy(i, s, d) - 0.05, z, toRoad(i, s)]); o.cover(x, z); coverDisc(x, z, 1, noTree);
+        if (blocked(i, s)) { const P = place(i, s, (j, sd) => (isWide(j, sd) ? hw + 1.1 : behind(j, sd)), 30); if (!P) { info.dropped.push(['km', i, s]); continue; } info.moved.push(['km', i, s, P[0], P[1]]); [i, s] = P; }
+        const d = furnD(i, s, 1.1, 'km'), [x, z] = at(i, s, d); kmAt.push([x, z]); list.push([x, gy(i, s, d) - 0.05, z, toRoad(i, s)]); o.cover(x, z); coverDisc(x, z, 1, noTree);
       }
       info.km = inst(g.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), list, 'psKmStone', false);
     }
@@ -1231,8 +1246,10 @@ ${DIRT_COL}` : `
         if (c.radius >= 40) continue;
         const s = 1 - c.inside, n = Math.max(3, Math.round((c.to - c.from) * ds / 9));
         for (let k = 0; k < n; k++) {
-          const i = Math.round(c.from + (k + 0.5) * (c.to - c.from) / n), d0 = isWide(i, s) ? hw + 1.3 : behind(i, s);
+          let i = Math.round(c.from + (k + 0.5) * (c.to - c.from) / n), d0 = isWide(i, s) ? hw + 1.3 : behind(i, s);
           { const [x0, z0] = at(i, s, d0); if (inBay(x0, z0, 0.6)) continue; }
+          // (Task 8f) on a wall or rock run it moves on along the outside of the corner (up to 4 m, the same side) to a clear spot, or is left out
+          if (blocked(i, s)) { const j0 = i; i = -1; for (let kk = 1; kk <= 4 && i < 0; kk++) for (const j of [j0 + kk, j0 - kk]) if (j >= c.from && j <= c.to && !blocked(j, s) && !inBay(...at(j, s, isWide(j, s) ? hw + 1.3 : behind(j, s)), 0.6)) { i = j; break; } if (i < 0) { info.dropped.push(['chevron', j0, s]); continue; } info.moved.push(['chevron', j0, s, i, s]); }
           const d = furnD(i, s, 1.3, 'chevron');
           const [x, z] = at(i, s, d), g0 = gy(i, s, d), y = Math.max(g0, t.py[i]) + 1.05, ry = toRoad(i, s);
           const fwd = Math.cos(t.yaw[i]) * Math.cos(ry) - Math.sin(t.yaw[i]) * Math.sin(ry);      // the road's way along the board's +x
@@ -1263,6 +1280,8 @@ ${DIRT_COL}` : `
         let i = c.from - Math.round(80 / ds); if (i < 2) continue;
         let s = right(i); if (t.barType[s][i] === 2) s = 1 - s;
         i = clearOfBays(i, s, (j) => (isWide(j, s) ? hw + 1.5 : behind(j, s)));
+        // (Task 8f) not in a wall or rock face: the other side, or on along the road (60-100 m before the hairpin, so up to 20 m either way), else no sign
+        if (blocked(i, s)) { const i0 = i, P = place(i, s, (j, sd) => (isWide(j, sd) ? hw + 1.5 : behind(j, sd)), 20, (j, sd) => { const [x, z] = at(j, sd, isWide(j, sd) ? hw + 1.5 : behind(j, sd)); return !kmAt.some(([kx, kz]) => Math.hypot(kx - x, kz - z) < 4); }); if (!P) { info.dropped.push(['sign', i0, s]); continue; } info.moved.push(['sign', i0, s, P[0], P[1]]); [i, s] = P; }
         const d = furnD(i, s, 1.5, 'sign'), [x, z] = at(i, s, d), g0 = gy(i, s, d), y = Math.max(g0, t.py[i]) + 2.0, ry = toTraffic(i);
         lists[c.turn > 0 ? 0 : 1].push([x, y, z, ry]); coverDisc(x, z, 1, noTree); posts.push([x - Math.sin(ry) * 0.04, g0 - 0.1, z - Math.cos(ry) * 0.04, ry, 1, y - (g0 - 0.1), 1]);
       }
