@@ -764,7 +764,7 @@ ${DIRT_COL}` : `
     const behind = (i, s) => t.bar[s][i] + (t.barType[s][i] === 1 ? 0.9 : t.barType[s][i] === 6 ? 0.3 : 0.4);      // (behind a row of bales: past it)
     const isWide = (i, s) => t.barType[s][i] === 6 && t.bar[s][i] - hw > WIDE;
     const kmAt = [];      // (where the kilometre stones stand, so a moved sign does not land on one)
-    info.wide = []; info.moved = []; info.dropped = [];
+    info.wide = []; info.moved = []; info.dropped = []; info.mounted = []; info.marshalMoved = [];
     const furnD = (i, s, off, kind) => { if (!isWide(i, s)) return behind(i, s); info.wide.push([kind, i, s, +t.bar[s][i].toFixed(1)]); return hw + off; };
     // nothing of it stands on a parking bay or its access apron (their outlines as drawn), nor within r metres of one
     const bays = RW.parkingOutlines ? RW.parkingOutlines(t).map(({ O }) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of O) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return { O, x0, x1, z0, z1 }; }) : [];
@@ -1259,7 +1259,7 @@ ${DIRT_COL}` : `
     const posts = [];
     // ---- chevron boards: red with white chevrons pointing the way the road goes, along the outside of every corner under 40 m
     {
-      const BW = 1.0, BH = 0.375;
+      const BW = 1.0, BH = 0.375, FACE_GAP = 0.24;
       // 256 x 128: the board in the top 96 rows, grey below (the back)
       const tex = [1, -1].map((dir) => W.canvasTex(256, 128, (g, w) => {
         const h = 96; g.fillStyle = GREY; g.fillRect(0, 0, w, 128); g.fillStyle = '#c4202b'; g.fillRect(0, 0, w, h); g.fillStyle = '#f3efe6';
@@ -1277,9 +1277,17 @@ ${DIRT_COL}` : `
         for (let k = 0; k < n; k++) {
           let i = Math.round(c.from + (k + 0.5) * (c.to - c.from) / n), d0 = isWide(i, s) ? hw + 1.3 : behind(i, s);
           { const [x0, z0] = at(i, s, d0); if (inBay(x0, z0, 0.6)) continue; }
-          // (Task 8f) on a wall or rock run it moves on along the outside of the corner (up to 4 m, the same side) to a clear spot, or is left out
-          if (blocked(i, s)) { const j0 = i; i = -1; for (let kk = 1; kk <= 4 && i < 0; kk++) for (const j of [j0 + kk, j0 - kk]) if (j >= c.from && j <= c.to && !blocked(j, s) && !inBay(...at(j, s, isWide(j, s) ? hw + 1.3 : behind(j, s)), 0.6)) { i = j; break; } if (i < 0) { info.dropped.push(['chevron', j0, s]); continue; } info.moved.push(['chevron', j0, s, i, s]); }
-          const d = furnD(i, s, 1.3, 'chevron');
+          /* (Task 8f) where a wall (2) or rock (3) is the edge at this sample the board is mounted on its face, as on a real pass: its
+             plane FACE_GAP (0.24 m) in front of the barrier line (the wall's face leans back from it, its end pier's cap reaches 0.13 m before
+             it, no rock vertex lies in front of it) on its post just behind it, at the board's height over the road. Where only a
+             wall's end pier or a rock's taper is near (the sample itself is open) it moves on along the corner up to 4 m instead */
+          let mount = false;
+          if (blocked(i, s)) {
+            if (t.barType[s][i] === 2 || t.barType[s][i] === 3) mount = true;
+            else { const j0 = i; i = -1; for (let kk = 1; kk <= 4 && i < 0; kk++) for (const j of [j0 + kk, j0 - kk]) if (j >= c.from && j <= c.to && !blocked(j, s) && !inBay(...at(j, s, isWide(j, s) ? hw + 1.3 : behind(j, s)), 0.6)) { i = j; break; } if (i < 0) { info.dropped.push(['chevron', j0, s]); continue; } info.moved.push(['chevron', j0, s, i, s]); }
+          }
+          const d = mount ? t.bar[s][i] - FACE_GAP : furnD(i, s, 1.3, 'chevron');
+          if (mount) info.mounted.push([i, s, t.barType[s][i]]);
           const [x, z] = at(i, s, d), g0 = gy(i, s, d), y = Math.max(g0, t.py[i]) + 1.05, ry = toRoad(i, s);
           const fwd = Math.cos(t.yaw[i]) * Math.cos(ry) - Math.sin(t.yaw[i]) * Math.sin(ry);      // the road's way along the board's +x
           lists[fwd > 0 ? 0 : 1].push([x, y, z, ry]); coverDisc(x, z, 1, noTree); posts.push([x - Math.sin(ry) * 0.04, g0 - 0.1, z - Math.cos(ry) * 0.04, ry, 1, y + 0.1 - (g0 - 0.1), 1]);
@@ -1334,16 +1342,23 @@ ${DIRT_COL}` : `
         if (k % 3 !== 2) return;
         // a spot a little behind the barrier line, on this leg of the road: one a rider can see first (its roof above the ground
         // between it and the road's edge, as seen from a rider's eye at the edge), then the flattest
+        // (Task 8f) never in or under a wall or rock face: at the apex if a side is clear there (its sample and 4 either way free of
+        // wall and rock), else on along the leg (3 m steps, up to 18 m either way) to the nearest sample where one is
         let best = null;
-        for (const s of [0, 1]) {
-          if (t.barType[s][c.apex] === 2) continue;
-          const d = t.bar[s][c.apex] + 1.8, [x, z] = at(c.apex, s, d), j = t.nearest(x, z, c.apex); if (Math.abs(j - c.apex) > 10 || inBay(x, z, 1.5)) continue;
-          const y = surf(x, z).y, cost = Math.abs(y - t.py[c.apex]), eye = t.py[c.apex] + 1.4, top = y + 2.2;
-          let seen = top > t.py[c.apex] - 0.5;
-          for (let e = hw + 0.5; seen && e < d - 0.5; e += 0.5) if (gy(c.apex, s, e) > eye + (top - eye) * (e - hw) / (d - hw)) seen = false;
-          if (!best || (seen && !best.seen) || (seen === best.seen && cost < best.cost)) best = { x, z, y, cost, seen, ry: toRoad(c.apex, s) };
+        for (const off of [0, 3, -3, 6, -6, 9, -9, 12, -12, 15, -15, 18, -18]) {
+          const ia = c.apex + off; if (ia < 2 || ia > N - 3) continue;
+          for (const s of [0, 1]) {
+            if (blocked(ia, s)) continue;
+            const d = t.bar[s][ia] + 1.8, [x, z] = at(ia, s, d), j = t.nearest(x, z, ia); if (Math.abs(j - ia) > 10 || inBay(x, z, 1.5)) continue;
+            const y = surf(x, z).y, cost = Math.abs(y - t.py[ia]), eye = t.py[ia] + 1.4, top = y + 2.2;
+            let seen = top > t.py[ia] - 0.5;
+            for (let e = hw + 0.5; seen && e < d - 0.5; e += 0.5) if (gy(ia, s, e) > eye + (top - eye) * (e - hw) / (d - hw)) seen = false;
+            if (!best || (seen && !best.seen) || (seen === best.seen && cost < best.cost)) best = { x, z, y, cost, seen, ry: toRoad(ia, s), off };
+          }
+          if (best) break;
         }
-        if (!best) return;
+        if (!best) { info.dropped.push(['marshal', c.apex]); return; }
+        if (best.off) info.marshalMoved.push([c.apex, best.off]);
         list.push([best.x, best.y, best.z, best.ry]); coverDisc(best.x, best.z, 1.5); coverDisc(best.x, best.z, 4.5, noTree);      // (no grass in it, no crown over it)
       });
       info.marshal = inst(g.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), list, 'psMarshal');
