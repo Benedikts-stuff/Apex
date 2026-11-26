@@ -965,8 +965,8 @@ ${DIRT_COL}` : `
     },
     /* Mesa Roja: a red sandstone canyon in the golden hour. Sand and ochre ground, red rock in bands wherever it is steep (the low steps
        by the road, the gorge behind Los Buitres, the mesas far off: js/track.js _landSetup), low grey-green scrub in clumps, a few dead
-       trees, many boulders; no forest anywhere, no leaves. Its landmarks: the rock arch over the crest of La Pared, rock towers and cairns
-       either side of El Salto's lip; Los Buitres has its gorge */
+       trees, many boulders; no forest anywhere, no leaves. Its landmarks: the rock arch over the crest of La Pared, the sandstone ridge El
+       Salto climbs over with a rock tower on it either side of the road and a cairn at its foot; Los Buitres has its gorge */
     canyon: {
       id: 'canyon', bands: true,
       // (albedos worked back from the colours wanted in the low sun, three r128 with this light and curve: the sand flat in the sun about
@@ -1005,7 +1005,13 @@ ${DIRT_COL}` : `
                    hole, and the legs' shadows are long bars over the same road. Seen from
                    the chase camera all the way up: no tree within 4 m of the lines from it to the arch's top
        cairns      (the canyon) at the lip of def.jump (or at the turn), on both sides: a rock tower of 8-10 m (a narrowing stack with a
-                   wider cap) 3 m past the barrier, and a cairn of flat stones about 2 m high 9 m before it
+                   wider cap) 3 m past the barrier, and a cairn of flat stones about 2 m high 9 m before it. With def.land.ridge (js/track.js
+                   _ridgeSetup: the ridge across the crest) the towers stand on the ridge's top: the first spot from 12 m past the barrier
+                   out along its line where the top is 3 m wide either side and the ground under the foot 4 m or more over the road at
+                   the crest. And the ridge's rock (its top, cliffs and ledges, not the scree) is drawn as faceted sandstone over the
+                   ground (psRidge, ridgeRock): a mesh on a 2 m grid along and across the ridge, flat-shaded and coloured as the arch
+                   (archMat: the terrain's own bands per pixel; the top a little lighter, the cliffs darker); no shadow (it would lie
+                   across the road at the crest), and nothing grows on it
        edge        (the canyon) nothing placed: the gorge of def.land.edge (js/track.js) is the landmark; reported where it is
      ctx: { t, sc, surf, clearAt, cover(x, z, r), natAt, inFine(x, z), K, PQ (the look's palette) }. Returns { trees: [[kind, x, y, z, ry, s]], info, views }:
      views [[x0, z0, x1, z1, w]], lines of sight no tree may stand within w metres of (the lighthouse seen from the crest) */
@@ -1022,6 +1028,34 @@ ${DIRT_COL}` : `
     const foot = (x, z, rr) => { let y = ground(x, z); for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; y = Math.min(y, ground(x + Math.cos(a) * rr, z + Math.sin(a) * rr)); } return y; };
     // where it stands, for the report: the nearest sample's distance along the lap, the side as ridden, metres from the centre line
     const where = (x, y, z) => { const j = t.nearest(x, z, -1), ox = x - t.px[j], oz = z - t.pz[j]; return { s: Math.round(j * t.ds), side: t.tx[j] * oz - t.tz[j] * ox > 0 ? 'right' : 'left', d: +Math.abs(t.lateral(j, x, z)).toFixed(1), x: +x.toFixed(1), y: +y.toFixed(1), z: +z.toFixed(1) }; };
+    /* the ridge's rock (def.land.ridge), faceted over the ground: on a 2 m grid along (v) and across (w) its line, a corner is rock where
+       the ridge lifts the ground (terrainH with it against without it, 0.25 m or more) on its top, a cliff or a ledge (Track.lastRidge 0
+       or 1). A cell with a rock corner is drawn; its other corners sink 1 m under the drawn ground, so the rock's edge goes into it. A rock
+       corner stands on the highest drawn ground within 1.2 m (so the ground's own 2 m triangles stay under it at the cliffs' edges)
+       + 0.45-0.8 m (+ 0.6 m beyond the fine ground, over the outer ground's 20 m cells). Nothing grows on it */
+    const ridgeRock = (RG) => {
+      const D = 2, NV = Math.ceil((RG.out + 5) / D), NW = 45, ax = -RG.uz, az = RG.ux, cols = 2 * NW + 1, pts = [];
+      const lift = (x, z) => { t.lastRidge = -1; const h = t.terrainH(x, z), k = t.lastRidge, save = t.land.ridge; t.land.ridge = null; const h0 = t.terrainH(x, z); t.land.ridge = save; return h - h0 > 0.25 && (k === 0 || k === 1) ? k : -1; };
+      for (let a = -NV; a <= NV; a++) for (let b = -NW; b <= NW; b++) {
+        const v = a * D, w = b * D, x = RG.x + RG.ux * v + ax * w, z = RG.z + RG.uz * v + az * w, k = lift(x, z);
+        let y = ground(x, z);
+        if (k >= 0) { for (const [ox, oz] of [[1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2], [0.85, 0.85], [-0.85, 0.85], [0.85, -0.85], [-0.85, -0.85]]) y = Math.max(y, ground(x + ox, z + oz)); y += 0.45 + 0.35 * (0.5 + 0.5 * nA(x * 1.37 + 3.1, z * 1.29 - 7.3)) + (inFine(x, z) ? 0 : 0.6); cover(x, z, 2); }
+        else y -= 1;
+        pts.push([x, y, z, k]);
+      }
+      const pos = [], col = [], P = (a, b) => pts[a * cols + b];
+      const wt = (q) => (q[3] === 0 ? 1.05 : q[3] === 1 ? 0.95 : 0.9) * (1 + 0.04 * nA(q[0] * 0.71 - 2.3, q[2] * 0.67 + 1.1));
+      const tri = (A, B, C2) => { for (const q of [A, B, C2]) { pos.push(q[0], q[1], q[2]); const c = wt(q); col.push(c, c, c); } };
+      let nRock = 0;
+      for (let a = 0; a < 2 * NV; a++) for (let b = 0; b < 2 * NW; b++) {
+        const p00 = P(a, b), p10 = P(a + 1, b), p01 = P(a, b + 1), p11 = P(a + 1, b + 1); if (p00[3] < 0 && p10[3] < 0 && p01[3] < 0 && p11[3] < 0) continue;
+        nRock++; if ((a + b) & 1) { tri(p00, p01, p11); tri(p00, p11, p10); } else { tri(p00, p01, p10); tri(p10, p01, p11); }
+      }
+      if (!nRock) return null;
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, archMat(PQ, K.wet)); m.castShadow = false; m.receiveShadow = true; m.name = 'psRidge'; sc.add(m);
+      return { crestS: Math.round(RG.iC * t.ds), y: +RG.y.toFixed(2), cells: nRock, tris: pos.length / 9 };
+    };
     for (const name in marks) {
       const kind = marks[name], i0 = iOf(name); if (i0 < 0) continue;
       if (kind === 'lighthouse') {
@@ -1138,15 +1172,26 @@ ${DIRT_COL}` : `
         info[name] = { kind, ...where(ox + nx * c, yr, oz + nz * c), crestS: Math.round(iC * t.ds), span: +(l1 - l0).toFixed(1), h: H, bars: [+B0.toFixed(1), +B1.toFixed(1)], ride: ride.map((v) => +v.toFixed(1)),
           clearRide: +clrRide.toFixed(2), clearBar: +clrBar.toFixed(2), lowPastBar: +low.toFixed(2), feetPastBar: feet, rings: rings.length, shadow: false, sightTop: +sight[0].toFixed(2), sightUnder: +sight[1].toFixed(2) };
       } else if (kind === 'cairns') {
-        const J = t.def.jump, iL = J ? W(Math.round((J[0] + J[1] + J[2]) / t.ds)) : i0, its = []; info[name] = { lipS: Math.round(iL * t.ds), items: its };
+        const J = t.def.jump, RG = t.land && t.land.ridge, iL = J ? W(Math.round((J[0] + J[1] + J[2]) / t.ds)) : RG ? RG.iC : i0, its = []; info[name] = { lipS: Math.round(iL * t.ds), items: its };
         const R = new RockSet(PQ, K.wet), UP = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
+        // (the ridge) the tower's spot on its top: out along its line from 12 m past the barrier, the top 3 m wide either side of it and
+        // all the ground under its foot 4 m or more over the road at the crest
+        const onTop = (x, z) => { t._ridgeY(x, z, 0); return t.lastRidge === 0; };
+        const ridgeSpot = (sd) => {
+          const sg = sd ? 1 : -1, ax = -RG.uz, az = RG.ux;
+          for (let v = t.bar[sd][iL] + 12; v < t.bar[sd][iL] + 60; v += 0.5) {
+            const x = RG.x + RG.ux * sg * v, z = RG.z + RG.uz * sg * v; if (!onTop(x, z) || !onTop(x + ax * 3, z + az * 3) || !onTop(x - ax * 3, z - az * 3) || !onTop(x + RG.ux * sg * 3, z + RG.uz * sg * 3)) continue;
+            const g = clearAt(x, z, 2.6); if (g && foot(x, z, 2.4) > RG.y + 4) return { x, z, y: g.y };
+          }
+          return null;
+        };
         for (const sd of [0, 1]) {
-          const sp = spot(iL, sd, t.bar[sd][iL] + 3 + 2.6, 2.6); if (!sp) continue;
+          const sp = RG ? ridgeSpot(sd) : spot(iL, sd, t.bar[sd][iL] + 3 + 2.6, 2.6); if (!sp) continue;
           // the tower: four pieces narrowing up, 2 m each and overlapping, then a wider, flatter cap
           const hT = 8 + r() * 2, n = 4, y0 = foot(sp.x, sp.z, 2.4) - 0.6, hp = (hT - 1.4) / n; let y = y0;
           for (let k = 0; k < n; k++) { const rr = 2.3 - k * 0.3 + (r() - 0.5) * 0.2, a2 = r() * 6.283; R.add(r, sp.x + (r() - 0.5) * 0.3, y + hp * 0.5, sp.z + (r() - 0.5) * 0.3, new THREE.Vector3(Math.cos(a2), 0, Math.sin(a2)).multiplyScalar(rr), UP.clone().multiplyScalar(hp * 0.68), new THREE.Vector3(-Math.sin(a2), 0, Math.cos(a2)).multiplyScalar(rr * 0.85), null, 0.9 + r() * 0.16); y += hp; }
           R.add(r, sp.x, y + 0.5, sp.z, X.clone().multiplyScalar(2.5), UP.clone().multiplyScalar(0.75), Z.clone().multiplyScalar(2.2), null, 1.05); cover(sp.x, sp.z, 4);
-          its.push({ kind: 'tower', ...where(sp.x, y0, sp.z), h: +(y + 1.25 - y0).toFixed(1) });
+          its.push({ kind: 'tower', ...where(sp.x, y0, sp.z), h: +(y + 1.25 - y0).toFixed(1), ...(RG ? { overRoad: +(y0 + 0.6 - RG.y).toFixed(1) } : {}) });
           // the cairn: five flat stones, each smaller, a little askew, 9 m before the tower
           const cp = spot(W(iL - 9), sd, t.bar[sd][W(iL - 9)] + 2 + 1.2, 1.2); if (!cp) continue;
           let yc = foot(cp.x, cp.z, 1) - 0.15;
@@ -1154,6 +1199,7 @@ ${DIRT_COL}` : `
           cover(cp.x, cp.z, 2); its.push({ kind: 'cairn', ...where(cp.x, cp.y, cp.z), h: +(yc - cp.y).toFixed(1) });
         }
         if (R.n) sc.add(R.mesh('psTowers', true));
+        if (RG) info[name].ridge = ridgeRock(RG);      // (after the towers: it covers the ground they would ask for)
       } else if (kind === 'edge') {
         const E = t.land && t.land.edge; if (E) info[name] = { kind, s0: E.s0, s1: E.s1, side: E.side > 0 ? '+n' : '-n', depth: E.depth };
       } else if (kind === 'needles') {

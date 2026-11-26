@@ -21,8 +21,17 @@
               banded rock (the same bandC, per pixel), weathered by vertex colours of 0.75-1.15, flat-shaded, without specular
      sight    (world) from the chase camera (2.5 m over the road, 6 m behind) every 20 m up the climb from the turn to 30 m before the
               crest, the lines to the arch's top and to the middle of its underside clear terrainH and the drawn ground by 0.3 m or more
+     ridge    (def.land.ridge) the sandstone ridge across El Salto's crest (the highest road within 30 m of the turn): along its line on
+              both sides the ground stands 4 m or more over the road at the crest everywhere from 30 to 150 m out from the centre line,
+              and the ridge lifts the ground 2 m or more out to 150 m or more past the barrier on both sides (the ground within bar + 4
+              of the road stays as it was: ground)
      towers   (world) El Salto: rock towers and cairns on both sides of the lip, within 20 m of it along the road, every corner 1 m or
-              more past the barrier on its side (beyond kerb, apron and barrier)
+              more past the barrier on its side (beyond kerb, apron and barrier); with def.land.ridge each tower stands on it: its foot
+              4 m or more over the road at the crest, where the ridge lifts the ground 3 m or more
+     rock     (world, def.land.ridge) the ridge's rock (psRidge): flat-shaded, the terrain's own bandC, no shadow; every corner over the
+              drawn ground 4 m or more past the barrier on its side (nothing in the barrier corridor); and the drawn ground (the fine
+              ground and the outer ground, 10 points on each of their triangles) nowhere above the rock where all three corners of the
+              rock's triangle are rock
      counts   (world, Hoch and Mittel) meshes, instances and the far-LOD twins no more than the Waldring's
      node     the track builds in under 2 s */
 'use strict';
@@ -109,6 +118,19 @@ for (const id of ids) {
     }
     ok(nG > 100 && wrong === 0, id + ' gorge', nG + ' grid points lowered, all on the ' + (E.side > 0 ? '+n' : '-n') + ' side of s ' + (E.s0 - E.T) + '-' + (E.s1 + E.T) + ', the nearest ' + eMin.toFixed(1) + ' m past its barrier');
   }
+  if (LD.ridge) {      // the ridge: over the road at the crest from 30 to 150 m out, and how far out it lifts the ground
+    const Q = LD.ridge, lift = (x, z) => { const h = t.terrainH(x, z); LD.ridge = null; const h0 = t.terrainH(x, z); LD.ridge = Q; return h - h0; };
+    let iTop = Q.iC; const T = (t.def.turns || []).find((q) => q[1] === t.def.land.ridge.at), iT = t.wr(Math.round(T[0] / t.ds));
+    for (let k = -30; k <= 30; k++) if (t.py[t.wr(iT + k)] > t.py[iTop]) iTop = t.wr(iT + k);
+    const res = [0, 1].map((sd) => {
+      const sg = sd ? 1 : -1, B = t.bar[sd][Q.iC]; let lo = 1e9, at = 0, far = 0;
+      for (let v = 30; v <= 150; v += 1) { const y = t.terrainH(Q.x + Q.ux * sg * v, Q.z + Q.uz * sg * v) - Q.y; if (y < lo) { lo = y; at = v; } }
+      for (let v = B; v <= Q.out + 20; v += 2) if (lift(Q.x + Q.ux * sg * v, Q.z + Q.uz * sg * v) >= 2) far = v - B;
+      return { lo, at, far };
+    });
+    ok(iTop === Q.iC && res.every((r) => r.lo >= 4 && r.far >= 150), id + ' ridge', 'across the crest (s ' + Math.round(Q.iC * t.ds) + ', road ' + Q.y.toFixed(2) + ' m): from 30 to 150 m out ' +
+      res.map((r, sd) => (sd ? '+n' : '-n') + ' side ' + r.lo.toFixed(1) + ' m or more over the road (least at ' + r.at + ' m), lifting the ground 2 m or more out to ' + r.far + ' m past the barrier').join('; '));
+  }
   ok(ms < 2000, id + ' node', 'built in ' + ms + ' ms');
 }
 if (WORLD) {
@@ -164,7 +186,54 @@ if (WORLD) {
         const j = t.nearest(p[k], p[k + 2], iL), l = t.lateral(j, p[k], p[k + 2]), sd = l < 0 ? 0 : 1;
         low = Math.min(low, Math.abs(l) - t.bar[sd][j]); sides.add(sd); far = Math.max(far, Math.abs(j - iL) * t.ds);
       }
-      ok(!!tw && sides.size === 2 && low >= 1 && far <= 20, id + ' towers', S.items.map((q) => q.kind + ' ' + q.side + ' ' + q.h + ' m').join(', ') + '; every corner ' + low.toFixed(2) + ' m or more past the barrier, within ' + far.toFixed(0) + ' m of the lip (s ' + S.lipS + ')');
+      // (the ridge) each tower on it: its foot 4 m or more over the road at the crest, where the ridge lifts the ground 3 m or more
+      const Q = t.land.ridge, towers = S.items.filter((q) => q.kind === 'tower'); let onR = '';
+      if (Q) {
+        const lifts = towers.map((q) => { const h = t.terrainH(q.x, q.z); t.land.ridge = null; const h0 = t.terrainH(q.x, q.z); t.land.ridge = Q; return h - h0; });
+        onR = towers.length === 2 && towers.every((q, k) => q.y + 0.6 - Q.y >= 4 && lifts[k] >= 3) ? '' : ' NOT ON THE RIDGE';
+        onR += '; on the ridge: feet ' + towers.map((q, k) => (q.y + 0.6 - Q.y).toFixed(1) + ' m over the road (ridge ' + lifts[k].toFixed(1) + ' m)').join(', ');
+      }
+      ok(!!tw && sides.size === 2 && low >= 1 && far <= 20 && !/NOT/.test(onR), id + ' towers', S.items.map((q) => q.kind + ' ' + q.side + ' ' + q.h + ' m').join(', ') + '; every corner ' + low.toFixed(2) + ' m or more past the barrier, within ' + far.toFixed(0) + ' m of the lip (s ' + S.lipS + ')' + onR);
+    }
+    const rk = w.scene.getObjectByName('psRidge'), Q = t.land.ridge;
+    if (rk || Q) {      // the ridge's rock: drawn as the arch is, nothing of it in the barrier corridor, the ground nowhere through it
+      ok(!!rk && !!Q, id + ' rock', rk ? 'built' : 'missing');
+      if (rk && Q) {
+        const p = rk.geometry.attributes.position.array, D = 2, ax = -Q.uz, az = Q.ux, grid = new Map(); let lowBar = 1e9, nR = 0;
+        for (let k = 0; k < p.length; k += 3) {
+          const dx = p[k] - Q.x, dz = p[k + 2] - Q.z, up = p[k + 1] > w.heightAt(p[k], p[k + 2]) - 0.05;
+          grid.set(Math.round((dx * Q.ux + dz * Q.uz) / D) + ',' + Math.round((dx * ax + dz * az) / D), [p[k + 1], up]);
+          if (up) { nR++; const j = t.nearest(p[k], p[k + 2], Q.iC), l = t.lateral(j, p[k], p[k + 2]); lowBar = Math.min(lowBar, Math.abs(l) - t.bar[l < 0 ? 0 : 1][j]); }
+        }
+        // the rock's height at (x, z) where its triangle there has rock at all three corners (the grid's diagonals as ridgeRock lays them)
+        const rockAt = (x, z) => {
+          const dx = x - Q.x, dz = z - Q.z, v = (dx * Q.ux + dz * Q.uz) / D, u = (dx * ax + dz * az) / D, a = Math.floor(v), b = Math.floor(u), fu = v - a, fv = u - b;
+          const g = (i, j) => grid.get((a + i) + ',' + (b + j)), p00 = g(0, 0), p10 = g(1, 0), p01 = g(0, 1), p11 = g(1, 1); if (!p00 || !p10 || !p01 || !p11) return null;
+          const tri = (a + b) & 1 ? (fv >= fu ? [[p00, 1 - fv], [p01, fv - fu], [p11, fu]] : [[p00, 1 - fu], [p11, fv], [p10, fu - fv]])
+            : (fu + fv <= 1 ? [[p00, 1 - fu - fv], [p01, fv], [p10, fu]] : [[p10, 1 - fv], [p01, 1 - fu], [p11, fu + fv - 1]]);
+          return tri.every((q) => q[0][1]) ? tri.reduce((sum, q) => sum + q[0][0] * q[1], 0) : null;
+        };
+        let nS = 0, poke = 0, worst = 0; const V = new W.THREE.Vector3(), A = new W.THREE.Vector3(), B2 = new W.THREE.Vector3(), C2 = new W.THREE.Vector3();
+        w.scene.traverse((o) => {
+          if (!o.isMesh || (o.name !== 'psFine' && o.name !== 'psCoarse')) return; o.updateMatrixWorld();
+          const P = o.geometry.attributes.position, I = o.geometry.index, nT = (I ? I.count : P.count) / 3, at = (k) => (I ? I.getX(k) : k);
+          for (let f = 0; f < nT; f++) {
+            A.fromBufferAttribute(P, at(f * 3)).applyMatrix4(o.matrixWorld);
+            if (Math.abs((A.x - Q.x) * Q.ux + (A.z - Q.z) * Q.uz) > Q.out + 30 || Math.abs((A.x - Q.x) * ax + (A.z - Q.z) * az) > 120) continue;
+            B2.fromBufferAttribute(P, at(f * 3 + 1)).applyMatrix4(o.matrixWorld); C2.fromBufferAttribute(P, at(f * 3 + 2)).applyMatrix4(o.matrixWorld);
+            for (const [u, v] of [[0, 0], [1, 0], [0, 1], [0.5, 0], [0, 0.5], [0.5, 0.5], [1 / 3, 1 / 3], [0.25, 0.25], [0.5, 0.25], [0.25, 0.5]]) {
+              V.copy(A).addScaledVector(B2.clone().sub(A), u).addScaledVector(C2.clone().sub(A), v); const y = rockAt(V.x, V.z); if (y == null) continue;
+              nS++; if (V.y > y + 0.01) { poke++; worst = Math.max(worst, V.y - y); }
+            }
+          }
+        });
+        const L = W.THREE.ShaderLib.standard, sh = { uniforms: {}, vertexShader: L.vertexShader, fragmentShader: L.fragmentShader }; rk.material.onBeforeCompile(sh);
+        const ts = { uniforms: {}, vertexShader: L.vertexShader, fragmentShader: L.fragmentShader }; w.terrainMat.onBeforeCompile(ts);
+        const band = (f) => (f.match(/vec3 bandC\(vec3 w, float rk\)\{[\s\S]*?\n {4}\}/) || [''])[0];
+        ok(lowBar >= 4 && poke === 0 && nS > 1000 && rk.material.flatShading && rk.castShadow === false && band(sh.fragmentShader) !== '' && band(sh.fragmentShader) === band(ts.fragmentShader),
+          id + ' rock', nR + ' rock corners, the nearest ' + lowBar.toFixed(2) + ' m past the barrier; the drawn ground through it at ' + poke + ' of ' + nS + ' points' + (poke ? ' (by up to ' + worst.toFixed(2) + ' m)' : '') +
+          '; flat-shaded, the terrain\'s bandC, no shadow, ' + (p.length / 9) + ' triangles');
+      }
     }
   }
   for (const q of ['high', 'medium']) {

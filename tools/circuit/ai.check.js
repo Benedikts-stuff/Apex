@@ -10,6 +10,8 @@
                   b.airF && b.airR, that starts between --air-at s0 and s1; default: def.jump, 10 m before the ramp to 30 m past its foot)
                   is shorter than min or longer than max [s]
    --air-max      every bike fails whose flight at the jump is longer than this [s]
+   A def with def.target.air = { at: [s0, s1], flight: [min, max], of: [bikes], max, both } (a jump that is the road's own crest, no
+   def.jump: Mesa Roja's El Salto) gives the defaults of --air-at, --air, --air-bikes, --air-max and --max-both; flags given win.
    Per bike: the lap time, the crashes, the front-off time over each crest (def.rough.swells, 50 m before its top to 80 m after it; and in
    the --at window when one is given) and the longest stretch with both wheels off (and with def.jump or --air-at
    the flight at the jump). Then PAR suggestions: the AI's lap rounded up to 0.5 s.
@@ -27,14 +29,16 @@ const t = L.track(id), def = t.def, sc = def.elev ? t.length / (def.elevLen || 2
 const crests = ((def.rough && def.rough.swells) || []).map((e) => e[0] * sc);
 const rel = (s, c) => { let d = s - c; if (d > t.length / 2) d -= t.length; if (d < -t.length / 2) d += t.length; return d; };
 const inWin = (s, c) => { const d = rel(s, c); return d >= -50 && d <= 80; };
-const maxBoth = arg('max-both') != null ? +arg('max-both') : null;
+const TA = def.target && def.target.air;      // (the def's own gates for its jump, when it is no def.jump)
+const maxBoth = arg('max-both') != null ? +arg('max-both') : TA && TA.both != null ? TA.both : null;
 const frontOff = arg('front-off') != null ? nums(arg('front-off')) : null, frontBikes = (arg('front-bikes') || 'strada,saetta').split(',');
 const at = arg('at') != null ? nums(arg('at')) : crests.length ? [crests[0] - 50, crests[0] + 80] : null;
 if (frontOff && !at) { console.log('--front-off needs --at (the track has no crest)'); process.exit(2); }
 const inAt = (s) => at && (at[0] <= at[1] ? s >= at[0] && s <= at[1] : s >= at[0] || s <= at[1]);
 // the jump: where a flight that counts may start (def.jump: 10 m before the ramp to 30 m past the foot of its down slope)
-const J = def.jump, airAt = arg('air-at') != null ? nums(arg('air-at')) : J ? [J[0] - 10, J[0] + J[1] + J[2] + J[3] + 30] : null;
-const air = arg('air') != null ? nums(arg('air')) : null, airBikes = (arg('air-bikes') || 'strada').split(','), airMax = arg('air-max') != null ? +arg('air-max') : null;
+const J = def.jump, airAt = arg('air-at') != null ? nums(arg('air-at')) : J ? [J[0] - 10, J[0] + J[1] + J[2] + J[3] + 30] : TA ? TA.at : null;
+const air = arg('air') != null ? nums(arg('air')) : TA && TA.flight ? TA.flight : null, airBikes = arg('air-bikes') ? arg('air-bikes').split(',') : TA && TA.of ? TA.of : ['strada'];
+const airMax = arg('air-max') != null ? +arg('air-max') : TA && TA.max != null ? TA.max : null;
 if ((air || airMax != null) && !airAt) { console.log('--air and --air-max need --air-at (the track has no jump)'); process.exit(2); }
 const inAir = (s) => airAt[0] <= airAt[1] ? s >= airAt[0] && s <= airAt[1] : s >= airAt[0] || s <= airAt[1];
 

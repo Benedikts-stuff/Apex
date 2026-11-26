@@ -115,33 +115,47 @@
   /* Mesa Roja: a closed circuit in a red sandstone canyon, driven anticlockwise. The main straight ends in La Mesa, a right-left that can be
      cut over its kerbs and the apron on its insides; El Coyote (a medium left) drops into the dip at the foot of La Pared, a left-right-left
      that climbs 28 m at up to 16 % to a blind crest; the long right El Mirador on the way up to the plateau, the tight left La Cueva and the
-     straight with El Salto, the jump (the landing on its down slope and a road that falls on); Las Agujas (left), then Los Buitres, two lefts
-     and a fast right that falls away over a crest; down through El Arroyo (right) to La Cantera, the long left onto the main straight.
+     straight with El Salto, where the road climbs over a sandstone ridge and the bikes fly off its crest; Las Agujas (left), then Los
+     Buitres, two lefts and a fast right that falls away over a crest; down through El Arroyo (right) to La Cantera, the long left onto the
+     main straight.
      Solved so the lap closes (tools/circuit/lib.js closeLap: the run from Los Buitres to El Arroyo and the one from El Arroyo to La Cantera).
-     elevLen is the built length, so elev, jump, swells, cut and turns are metres from the line */
+     elevLen is the built length, so elev, swells, cut and turns are metres from the line */
   AX.TRACKS.mesaroja = {
     id: 'mesaroja', name: 'MESA ROJA', sub: { de: 'Rundkurs · 3,4 km · 10 Kurven', en: 'Circuit · 3.4 km · 10 corners' },
     width: 12, theme: 'forest', seed: 72, styled: true,
     elevLen: 3379.8,
     elev: [[0, 14], [120, 14], [240, 13], [359, 11.5], [452, 11], [561, 10], [632, 5], [692, 1], [722, 0], [752, 2.5], [802, 9.5], [847, 16.4],
-      [882, 21.6], [917, 25], [952, 27.2], [992, 28.2], [1042, 28.2], [1146, 30], [1302, 38], [1447, 44], [1552, 47.5], [1612, 49.6], [1672, 49],
-      [1732, 48.4], [1792, 47.8], [1852, 47.2], [1975, 44], [2154, 40], [2241, 38.5], [2334, 38.2], [2402, 33], [2484, 26.5], [2595, 20], [2697, 17],
-      [2795, 15.5], [2964, 14], [3120, 14]],
-    // El Salto ([start of the ramp, up, flat top, down, height], on a road falling at 1 %): low and long on purpose. The bikes take it at
-    // 33-42 m/s and fly 0.4-0.5 s with both wheels off (tools/circuit/ai.check.js --air); 0.9 m over a 9 m ramp throws them about 1 s
-    jump: [1682, 12, 0, 15, 0.5],
-    // Los Buitres' crest as the fast right falls away: the bikes go light (to about 0.35-0.5 g), no wheel leaves the road
-    rough: { base: 0.004, baseLam: [14, 31], swells: [[2344, 0.45, 30]] },
+      [882, 21.6], [917, 25], [952, 27.2], [992, 28.2], [1042, 28.2], [1146, 30], [1302, 38], [1447, 44], [1552, 47.5], [1612, 49.6],
+      // El Salto: out of La Cueva the road climbs 7 m onto the ridge (up to 14 %, at 1650-1670), rounds slowly over its crest (1732: so
+      // slowly that the bikes stay on it, their fronts light under the drive) and falls away 7.6 m behind it, first at 5 % (the landing),
+      // then down to 10 %, until 1840. The ridge itself: land.ridge
+      [1640, 49.45], [1650, 49.98], [1660, 51.35], [1670, 52.69], [1680, 53.83], [1690, 54.77], [1700, 55.51], [1710, 56.05], [1720, 56.39],
+      [1730, 56.53], [1740, 56.2], [1750, 55.7], [1760, 55.2], [1770, 54.59], [1780, 53.86], [1790, 53.02], [1800, 52.05], [1810, 51.05],
+      [1820, 50.08], [1830, 49.3], [1840, 48.73],
+      [1975, 44], [2154, 40], [2241, 38.5], [2334, 38.2], [2402, 33], [2484, 26.5], [2595, 20], [2697, 17], [2795, 15.5], [2964, 14], [3120, 14]],
+    // Los Buitres' crest as the fast right falls away: the bikes go light (to about 0.35-0.5 g), no wheel leaves the road. El Salto's
+    // brow (1732, 9.5 cm over 5 m: the edge of the ridge's top layer) where the road starts to fall away: off it the bikes fly 0.1-0.4 s,
+    // the strada about 0.35 s, dry and wet (target.air). Without it nobody leaves the crest; a crest rounded tightly enough that they do
+    // (no brow) throws them anything from nothing to 0.9 s, bike by bike, and keeps their fronts far off the falling road
+    rough: { base: 0.004, baseLam: [14, 31], swells: [[2344, 0.45, 30], [1732, 0.095, 5]] },
     kerbs: { in: [2.0, 3.0], out: [1.5, 2.4] }, apron: 5,
     cut: [[290, 359]],      // La Mesa, entry to exit
     // the canyon look (js/passstyle.js LOOKS.canyon) and its land (Track._landSetup): a sandy floor with low rock steps near the road, a
     // plain beyond with low benches here and there and separate buttes and mesas of 2-3 levels (24-40 m each) from 150 m out, and behind
-    // the outside barrier of Los Buitres' fast right (the -n side) the ground falling 32 m under the road into a gorge
-    look: 'canyon', land: { steps: 2.6, mesas: { step: [24, 40], levels: [2, 3], bench: 9, n: 70 }, edge: [2330, 2480, -1, 32] },
-    turns: [[290, 'LA MESA'], [449, 'EL COYOTE'], [706, 'LA PARED'], [1146, 'EL MIRADOR'], [1551, 'LA CUEVA'], [1682, 'EL SALTO'], [1975, 'LAS AGUJAS'],
+    // the outside barrier of Los Buitres' fast right (the -n side) the ground falling 32 m under the road into a gorge; and across El
+    // Salto's crest the sandstone ridge the road climbs over (Track._ridgeSetup)
+    look: 'canyon', land: { steps: 2.6, mesas: { step: [24, 40], levels: [2, 3], bench: 9, n: 70 }, edge: [2330, 2480, -1, 32],
+      ridge: { at: 'EL SALTO', ang: 15, top: [6, 10], out: 300 } },
+    turns: [[290, 'LA MESA'], [449, 'EL COYOTE'], [706, 'LA PARED'], [1146, 'EL MIRADOR'], [1551, 'LA CUEVA'], [1732, 'EL SALTO'], [1975, 'LAS AGUJAS'],
       [2154, 'LOS BUITRES'], [2697, 'EL ARROYO'], [2964, 'LA CANTERA']],
-    // tools/circuit/check.js: icons = [name, from, to, rise min, max [m], steepest grade min, max (signed, - = down)]
-    target: { km: 3.4, relief: 50, icons: [['LA PARED', 722, 992, 25, 30, 0.15, 0.17], ['LOS BUITRES', 2334, 2484, -14, -8, -0.12, -0.05]] },
+    // tools/circuit/check.js: icons = [name, from, to, rise min, max [m], steepest grade min, max (signed, - = down)]. El Salto twice: the
+    // climb to the crest, and the fall behind it.
+    // tools/circuit/ai.check.js: air = the gates of a jump that is not a def.jump (flags given on the command line win): the flight off
+    // El Salto's crest (taking off at 1715-1775) 0.2-0.5 s for the strada, under 0.8 s for every bike; nowhere both wheels off longer:
+    //   node tools/circuit/ai.check.js mesaroja [--wet]    (= --air-at 1715,1775 --air 0.2,0.5 --air-max 0.8 --max-both 0.8)
+    target: { km: 3.4, relief: 50, icons: [['LA PARED', 722, 992, 25, 30, 0.15, 0.17], ['EL SALTO', 1640, 1732, 6, 8, 0.12, 0.15],
+      ['EL SALTO', 1732, 1840, -9, -6, -0.12, -0.08], ['LOS BUITRES', 2334, 2484, -14, -8, -0.12, -0.05]],
+      air: { at: [1715, 1775], flight: [0.2, 0.5], of: ['strada'], max: 0.8, both: 0.8 } },
     build: () => turtle(0, 0, 0, [
       ['S', 290], ['T', 70, 20], ['S', 20], ['T', -70, 20], ['S', 90], ['T', -117, 55], ['S', 145],
       ['T', -40, 80], ['S', 19], ['T', 62, 100], ['S', 18], ['T', -42, 100], ['S', 165], ['T', 75, 230], ['S', 104], ['T', -126, 40], ['S', 336],
@@ -293,7 +307,7 @@
         this._aprons();
         this._corners();
         if (this.def.land && this.def.land.sea) this._seaSetup();      // (after the zones: the coast keeps clear of the barriers)
-        if (this.def.land && (this.def.land.mesas || this.def.land.edge || this.def.land.steps)) this._landSetup();      // (so does the canyon's land)
+        if (this.def.land && (this.def.land.mesas || this.def.land.edge || this.def.land.steps || this.def.land.ridge)) this._landSetup();      // (so does the canyon's land)
       } finally { OPEN = false; }
       this.startIdx = this.open ? 70 : 0;
       this.finishIdx = this.open ? this.n - 150 : 0; this.finishS = this.finishIdx * this.ds;
@@ -906,7 +920,9 @@
                 on the lowest plain round it. mesaShape: the plain's benches and the highest butte at a point (exactly h nearer than 155 m)
          edge   [s0, s1, side, depth] (Los Buitres): behind the barrier on side `side` (-1 the -n side, +1 the +n side) from s0 to s1, eased in
                 and out over 50 m before and after, the ground falls to `depth` m under the road: from 4 m past that barrier over 14 m (a
-                cliff), a floor out to 42 m past it, up again by 66 m - a gorge between the road and the land beyond */
+                cliff), a floor out to 42 m past it, up again by 66 m - a gorge between the road and the land beyond
+         ridge  { at, ang, top: [near, far], out } (El Salto): a sandstone ridge across the road at its crest (the highest road within 30 m
+                of the turn named `at`), the road crossing it in a notch: _ridgeSetup, _ridgeY */
     _landSetup() {
       const L = this.def.land, N = this.n, B = new Float32Array(N); let yMin = 1e9;
       for (let i = 0; i < N; i++) { B[i] = Math.max(this.bar[0][i], this.bar[1][i]); yMin = Math.min(yMin, this.py[i]); }
@@ -937,17 +953,54 @@
         }
         this.land.mesas = M;
       }
+      if (L.ridge) this.land.ridge = this._ridgeSetup(L.ridge);      // (after the buttes: they stand where they stood without it)
+    }
+    /* the ridge (def.land.ridge) through the crest: its line turned `ang` degrees off the road's normal (the +n side toward the way the road
+       came from), out to `out` m on both sides. Its top stands near m over the road at the crest by the road (top = [near, far]) and rises
+       to far by 110 m out (wavering 1-2 m); flat, 12 m across by the road and wider further out (to about 50 m), its line wandering a few
+       metres off the straight away from the road. Its sides are sandstone: cliffs of 7 m (61 degrees: the terrain shader's banded rock)
+       with a ledge of 2.5-4 m between them, down to 1.5 m over the plain, then scree at 24 degrees. Over its last 80 m the top sinks 34 m:
+       it runs out into the plain (and on under it). Like everything of the land, nothing of it within 4 m past a barrier, nor in the
+       gorge (_landH) */
+    _ridgeSetup(R) {
+      const T = (this.def.turns || []).find((q) => q[1] === R.at); if (!T) return null;
+      const i0 = this.wr(Math.round(T[0] / this.ds)); let iC = i0;
+      for (let k = -30; k <= 30; k++) if (this.py[this.wr(i0 + k)] > this.py[iC]) iC = this.wr(i0 + k);
+      const a = R.ang * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+      return { iC, x: this.px[iC], z: this.pz[iC], y: this.py[iC], ux: this.nx[iC] * ca - this.tx[iC] * sa, uz: this.nz[iC] * ca - this.tz[iC] * sa,
+        top: R.top, out: R.out, TH: 7, SC: 1.8, TOE: 1.5, ST: 0.45 };
+    }
+    /* the ridge's ground at (x, z) over the plain g there, or -1e9 off it. this.lastRidge: 0 on its top, 1 on a cliff or a ledge (its
+       rock: js/passstyle.js draws it faceted), 2 on the scree, -1 off it. v: metres along its line (+ the +n side), w: across it */
+    _ridgeY(x, z, g) {
+      const Q = this.land.ridge, dx = x - Q.x, dz = z - Q.z, v = dx * Q.ux + dz * Q.uz, w = -dx * Q.uz + dz * Q.ux, av = Math.abs(v);
+      this.lastRidge = -1; if (av > Q.out + 40 || Math.abs(w) > 150) return -1e9;      // (by then far under the plain: no edge)
+      const e = smoothstep(Q.out, Q.out - 80, av);
+      const top = Q.y + Q.top[0] + (Q.top[1] - Q.top[0]) * smoothstep(25, 110, av) + 2.4 * (vn(v * 0.018 + 50, 1.3) - 0.5) * smoothstep(25, 80, av) - (1 - e) * 34 - Math.max(0, av - Q.out);
+      const w0 = 9 * (vn(v * 0.009 + 50, 4.1) - 0.5) * smoothstep(30, 120, av), wt = 7 + 0.07 * av + 4 * vn(v * 0.04 + 50, 7.7);
+      let q = Math.abs(w - w0) - wt, y = top;
+      if (q <= 0) { this.lastRidge = 0; return top + 0.4 * (vn(x * 0.07 + 2.2, z * 0.07) - 0.5); }
+      const toe = g + Q.TOE, lw = 2.5 + 1.5 * vn(v * 0.05 + 50, (w > w0 ? 2 : 5) + y * 0.1);
+      for (let k = 0; k < 8 && y > toe; k++) {      // (a cliff, then a ledge, down to the toe)
+        const c = Math.min(Q.TH, y - toe), qc = c / Q.SC; this.lastRidge = 1;
+        if (q <= qc) return y - q * Q.SC;
+        q -= qc; y -= c; if (y <= toe) break;
+        if (q <= lw) return y - q * 0.12;
+        q -= lw; y -= lw * 0.12;
+      }
+      this.lastRidge = 2; return y - q * Q.ST;
     }
     // (x, z) on the canyon's land: h the ground so far, d the distance to the road, gmin metres past the nearest widest barrier (55 m round)
     _landH(x, z, h, d, gmin) {
-      const L = this.land, gw = smoothstep(5.5, 13.5, gmin); let g = h;
+      const L = this.land, gw = smoothstep(5.5, 13.5, gmin); let g = h, E = null;
       if (gw > 0) {
-        if (L.edge) { const E = this._edgeAt(x, z); if (E) g = lerpN(g, Math.min(g, E.y + 3 * vn(x * 0.04 + 2, z * 0.04 + 6)), E.w * gw); }
+        if (L.edge) { E = this._edgeAt(x, z); if (E) g = lerpN(g, Math.min(g, E.y + 3 * vn(x * 0.04 + 2, z * 0.04 + 6)), E.w * gw); }
         if (L.steps) {
           const m = gw * smoothstep(0.45, 0.6, vnoise2(x * 0.011 + 5.3, z * 0.011 - 2.1)) * (1 - smoothstep(130, 160, d));
           if (m > 0) { const S = L.steps, u = g / S, k = Math.floor(u); g = lerpN(g, (k + smoothstep(0.66, 1, u - k)) * S, m); }
         }
       }
+      if (L.ridge && gw > 0) { const y = this._ridgeY(x, z, g); if (y > g) g = lerpN(g, y, gw * (E ? 1 - E.w : 1)); }      // (never into the gorge)
       this.lastPre = g;
       return L.mesas ? this.mesaShape(g, x, z, d) : g;
     }
