@@ -2,7 +2,8 @@
      node tools/circuit/check.js <id>      one line per check, "ok|FAIL|skip <name> <value> <target>"; exit 1 when one fails
    The def's targets:  target = { km, relief, icons: [[name, s0, s1, minRise, maxRise, minGrade, maxGrade], ...] }, turns = [[s, 'NAME'], ...].
    def.cut = [[s0, s1], ...] (metres from the line, the chicane's span).
-   With def.kerbs also: every kerb at least 0.8 m inside the barrier (kerb_clear_of_barrier).
+   With def.kerbs or def.apron also: every kerb at least 0.8 m inside the barrier (kerb_clear_of_barrier); with def.apron the apron's end
+   at least 1.2 m inside it (apron_clear_of_barrier) and gravel only from 0.5 m behind the apron (gravel_behind_apron).
    Checks that need something a def does not have (no target, no kerbs, no apron, no cut) print "skip" and do not fail. */
 'use strict';
 const { AX } = require('./lib.js');
@@ -70,8 +71,9 @@ function checkTrack(id) {
     test('kerb_widths', bad === 0, bad, 'inside 2.0-3.0, outside 1.5-2.4' + (first ? ' first at ' + first : ''));
   }
 
-  // a kerb never runs into the barrier: wherever there is one, its outer edge at least 0.8 m inside it (a def with def.kerbs)
-  if (!def.kerbs) skip('kerb_clear_of_barrier', 'no def.kerbs');
+  // a kerb never runs into the barrier: wherever there is one, its outer edge at least 0.8 m inside it (a def with def.kerbs, or with
+  // def.apron: the Waldring keeps its old kerbs, and its barriers moved out only)
+  if (!def.kerbs && !def.apron) skip('kerb_clear_of_barrier', 'no def.kerbs or def.apron');
   else {
     let bad = 0, worst = 1e9, first = null;
     for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) {
@@ -92,7 +94,17 @@ function checkTrack(id) {
       if (t.apronW[s][i] < 4.9) { bad++; if (first == null) first = fmt(sAt(t, i)) + ' m side ' + s; }
     }
     test('apron_behind_outside', bad === 0, bad, 'apronW >= 4.9' + (first ? ' first at ' + first : ''));
-  } else skip('apron_behind_outside', 'no def.apron');
+    // the apron's end at least 1.2 m inside the barrier, and gravel only behind it (from 0.5 m past its end)
+    let bc = 0, gb = 0, least = 1e9, fc = null, fg = null;
+    for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) {
+      const a = t.apronW[s][i]; if (!(a > 0)) continue;
+      const end = t.kerbEdge(s, i) + a, room = t.bar[s][i] - end; least = Math.min(least, room);
+      if (room < 1.2 - 1e-4) { bc++; if (fc == null) fc = fmt(sAt(t, i)) + ' m side ' + s; }
+      if (t.g0[s][i] > 0 && t.g0[s][i] < end + 0.5 - 1e-4) { gb++; if (fg == null) fg = fmt(sAt(t, i)) + ' m side ' + s; }
+    }
+    test('apron_clear_of_barrier', bc === 0, bc, 'bar - apron end >= 1.2 (least ' + fmt(least) + ')' + (fc ? ' first at ' + fc : ''));
+    test('gravel_behind_apron', gb === 0, gb, 'g0 >= apron end + 0.5' + (fg ? ' first at ' + fg : ''));
+  } else { skip('apron_behind_outside', 'no def.apron'); skip('apron_clear_of_barrier', 'no def.apron'); skip('gravel_behind_apron', 'no def.apron'); }
 
   // the icons: rise and grade between s0 and s1 (rise signed, negative = drop; grade = the steepest the way the road goes, signed)
   if (T && T.icons) for (const [name, s0, s1, minRise, maxRise, minGrade, maxGrade] of T.icons) {

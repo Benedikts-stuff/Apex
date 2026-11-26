@@ -41,6 +41,9 @@
   AX.TRACKS.waldring = {
     id: 'waldring', name: 'WALDRING', sub: { de: 'Rundkurs · 3,0 km · 10 Kurven', en: 'Circuit · 3.0 km · 10 corners' },
     width: 11, theme: 'forest', seed: 61, styled: true, pair: 'waldmoto',
+    // the asphalt apron (SURF.RUNOFF, its outer half painted green) behind the outside kerbs, as on the new circuits; the kerbs stay as
+    // they were (no def.kerbs), the barriers move out only where an apron needs the room (_zones), the gravel behind it (_aprons)
+    apron: 5,
     // the photo point: a camera on a tripod on the inside of T10, just behind the rail at the exit - the rider leans towards it
     // (fire: where the shutter goes, stand: where the tripod is, side: -1 left / +1 right, back: how far behind the rail)
     photo: { fire: 2512, stand: 2534, side: -1, back: 1.4, name: { de: 'KURVE 10', en: 'TURN 10' } },
@@ -1149,9 +1152,11 @@
         for (let i = 0; i < N; i++) if (ln[i] === 2) for (let o = -8; o <= 12; o++) this.kerb[s][wr(i + o, N)] = 1;      // on the inside a little before and after the line touches
         for (let i = 0; i < N; i++) if (ln[i] === 1) this.kerb[s][i] = 1;
       }
-      // def.apron: the barriers far enough out for the widest kerb, the apron behind it and 1.5 m (the main straight keeps its walls)
-      if (this.def.apron) {
-        const need = w + (KD ? Math.max(KD.in[1], KD.out[1]) : 2.4) + this.def.apron + 1.5;
+      // def.apron: the barriers far enough out for the widest kerb, the apron behind it and 1.5 m (the main straight keeps its walls).
+      // (An apron without def.kerbs - the Waldring, an old circuit given one - moves its barriers out further down, only by its aprons)
+      const NEED = this.def.apron ? w + (KD ? Math.max(KD.in[1], KD.out[1]) : 2.4) + this.def.apron + 1.5 : 0;
+      if (this.def.apron && KD) {
+        const need = NEED;
         for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) want[s][i] = Math.max(want[s][i], need);
       }
       // main straight: pit wall on the right, grandstand wall on the left
@@ -1170,8 +1175,9 @@
         for (let r = 0; r < 2; r++) for (let i = 2 * N; i >= 0; i--) { const a = wr(i, N), b = wr(i + 1, N); D[a] = Math.min(D[a], D[b] + this.ds); }
         for (let i = 0; i < N; i++) CAP[i] = this.def.runoff + 0.6 * D[i];
       }
-      for (let s = 0; s < 2; s++) {
-        let b = smoothLoop(want[s], 14, 2);
+      // the barrier line on side s from the targets W into out; pd(x, z): the distance to some other road it must keep clear of too (or none)
+      const barOf = (s, W, out, pd) => {
+        let b = smoothLoop(W, 14, 2);
         // do not fold over on the inside of tight corners
         for (let i = 0; i < N; i++) {
           const inside = (s === 1) === (K[i] > 0);
@@ -1183,14 +1189,17 @@
           let off = b[i]; const sg = s === 0 ? -1 : 1;
           for (let it = 0; it < 40; it++) {
             const x = this.px[i] + this.nx[i] * off * sg, z = this.pz[i] + this.nz[i] * off * sg;
-            const od = this._otherDist(x, z, i, 90);
+            const od = pd ? Math.min(this._otherDist(x, z, i, 90), pd(x, z)) : this._otherDist(x, z, i, 90);
             if (od >= Math.max(off - 0.4, w + 3.2) || off <= w + 1.8) break;
             off -= 0.75;
           }
           cl[i] = Math.max(off, w + 1.8);
         }
         const sm = smoothLoop(minLoop(cl, 5), 8, 2);
-        for (let i = 0; i < N; i++) this.bar[s][i] = Math.min(sm[i], cl[i] + 0.6, CAP[i]);
+        for (let i = 0; i < N; i++) out[i] = Math.min(sm[i], cl[i] + 0.6, CAP[i]);
+      };
+      for (let s = 0; s < 2; s++) {
+        barOf(s, want[s], this.bar[s], null);
         // the kerbs: gaps of a few metres closed - in the quick bends up to 30 m (a corner's own kerb and the long one out of it
         // are one) -, tiny fragments gone; the width eased along the kerb (no steps), never nearer than 0.8 m to the barrier
         if (KD) {      // (def.kerbs: the same, with the def's widths; never narrower than its narrowest, even by the barrier)
@@ -1206,6 +1215,18 @@
           const kws = smoothLoop(kwT, 6, 2);
           for (let i = 0; i < N; i++) this.kerbWd[s][i] = this.kerb[s][i] ? clamp(Math.min(kws[i], this.bar[s][i] - w - 0.8), Math.min(kw, kws[i]), 2.4) : 0;
         }
+        // def.apron without def.kerbs (the Waldring: its kerbs sized against the barriers as they were, above): the barriers move out
+        // only where an apron goes (_aprons: behind a kerb that is not a bend's inside one, eased out over 15 m) - within 40 m of such
+        // a kerb, to NEED as above, eased in and out along the lap as every barrier target. Still clear of the rest of the lap and of
+        // the partner circuit's own road (_pairDist), never further in than they were, and not on the main straight (its walls)
+        if (this.def.apron && !KD) {
+          const on = new Uint8Array(N); for (let i = 0; i < N; i++) on[i] = this.kerb[s][i] && !this._insideOf(s, i) ? 1 : 0;
+          const near = maxLoop(on, Math.round(40 / this.ds)), W2 = Float32Array.from(want[s]), B2 = new Float32Array(N);
+          const straight = (i) => (i > this.pitFrom || i < this.pitTo) && kmax30[i] < 1 / 400;
+          for (let i = 0; i < N; i++) if (near[i] && !straight(i)) W2[i] = Math.max(W2[i], NEED);
+          barOf(s, W2, B2, this.def.pair && AX.TRACKS[this.def.pair] ? (x, z) => this._pairDist(x, z) : null);
+          for (let i = 0; i < N; i++) if (!straight(i)) this.bar[s][i] = Math.max(this.bar[s][i], B2[i]);
+        }
         // gravel traps where there is room on the outside of a corner
         const os = smoothLoop(outsideness[s], 10, 1);
         for (let i = 0; i < N; i++) {
@@ -1218,6 +1239,28 @@
         // tidy: remove tiny gravel fragments
         this._despeckle(this.barType[s], 16);
       }
+    }
+    /* the distance from (x, z) to the partner circuit's own road (def.pair: the Motard's infield, for the Waldring), its centre line
+       from the def's points where they leave this circuit's road (off it by more than the kerb strip). From the def, not a built
+       Track: that one takes its heights from this circuit (heightsFrom), which is being built */
+    _pairDist(x, z) {
+      if (!this._pair) {
+        const P = AX.TRACKS[this.def.pair].build(), seg = [], CELL = 20, g = new Map();
+        const off = (p) => { const j = this.nearest(p[0], p[1], -1); return Math.abs(this.lateral(j, p[0], p[1])) > this.hw + this.kerbW || Math.abs(this.along(j, p[0], p[1])) > 2.5; };
+        const O = P.map(off);
+        for (let k = 0; k < P.length; k++) { const q = (k + 1) % P.length; if (O[k] || O[q]) seg.push([P[k][0], P[k][1], P[q][0], P[q][1]]); }
+        seg.forEach((S, k) => { const key = Math.floor((S[0] + S[2]) / 2 / CELL) + ',' + Math.floor((S[1] + S[3]) / 2 / CELL); (g.get(key) || g.set(key, []).get(key)).push(k); });
+        this._pair = { seg, g, CELL };
+      }
+      const { seg, g, CELL } = this._pair, cx = Math.floor(x / CELL), cz = Math.floor(z / CELL); let best = 1e9;
+      for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
+        const L = g.get((cx + a) + ',' + (cz + b)); if (!L) continue;
+        for (const k of L) {
+          const [ax, az, bx, bz] = seg[k], dx = bx - ax, dz = bz - az, f = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+          best = Math.min(best, Math.hypot(ax + dx * f - x, az + dz * f - z));
+        }
+      }
+      return best;
     }
     _fillGaps(arr, maxGap, ok) {      // closes runs of 0 no longer than maxGap between two set ones (round the lap); ok(a, b): may the gap a..b go
       const N = arr.length; let last = -1, first = -1;

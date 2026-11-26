@@ -1,5 +1,7 @@
 /* APEX: proof that the old tracks did not change. Records, per track, the track print and a hash of the arrays that the circuits
-   work touches (heights, kerbs, barriers, grip, barrier types) and, for the three built tracks, of the ground beside the road.
+   work touches (heights, kerbs, barriers, grip, barrier types; the apron where a def has one) and, for the three built tracks, of the
+   ground beside the road. (Task 8b gave the Waldring its apron: its bar, g0, g1, barType and terrain were written anew then, with apronW;
+   print, py, kerb and kerbWd stayed as they were.)
      node tools/circuit/oldtracks.check.js --write    store them as the reference (tools/circuit/ref/old_tracks.json), on untouched code
      node tools/circuit/oldtracks.check.js            compare against it; exit 1 and list every track and array that differs */
 'use strict';
@@ -21,6 +23,7 @@ function record(id) {
   const t = new AX.Track(id), o = { print: AX.trackPrint(t) };
   o.py = hashArr(t.py);
   for (const k of ['kerb', 'kerbWd', 'bar', 'g0', 'g1', 'barType']) for (let s = 0; s < 2; s++) o[k + s] = hashArr(t[k][s]);
+  if (t.def.apron) for (let s = 0; s < 2; s++) o['apronW' + s] = hashArr(t.apronW[s]);      // (the Waldring's apron, Task 8b)
   if (BUILT.includes(id)) {      // the ground beside the road: every 8th point, at 3, 20 and 80 m beyond the road edge, both sides
     const v = [];
     for (let i = 0; i < t.n; i += 8) for (const e of [3, 20, 80]) for (const sg of [1, -1]) { const d = sg * (t.hw + e); v.push(t.terrainH(t.px[i] + t.nx[i] * d, t.pz[i] + t.nz[i] * d)); }

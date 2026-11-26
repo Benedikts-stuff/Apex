@@ -2158,8 +2158,9 @@ ${DIRT_COL}` : `
       const px = t.px[i], pz = t.pz[i], nx = t.nx[i], nz = t.nz[i], y0 = t.py[i], nearStream = !X && Math.abs(i - sIdx) < 30, nearT = X && XN.d[i] < FOOT + EASE + R + 2, Ri = LOOP ? Math.min(50, Math.max(R, t.bar[0][i] + 14.5, t.bar[1][i] + 14.5)) : R;
       if (X && onRoadT(px, pz)) continue;      // the partner's road where it runs on the ridden one: that one shapes the ground
       // (def.apron: how far out the apron reaches on either side, + 0.6 m as past a kerb; 0 where there is none. The ground stays
-      // under it as under the road, and the earth by the edge lies past it, not under it)
-      const apX = LOOP && t.def.apron && t.apronW ? [0, 1].map((sd) => t.apronW[sd][i] > 0 ? t.kerbEdge(sd, i) + t.apronW[sd][i] + 0.6 : 0) : [0, 0];
+      // under it as under the road, and the earth by the edge lies past it, not under it. Not on the partner circuit's road (X: the
+      // Waldring seen from its Motard loop), whose ribbon is drawn without its apron - there the earth lies by its kerbs as it is drawn)
+      const apX = LOOP && !X && t.def.apron && t.apronW ? [0, 1].map((sd) => t.apronW[sd][i] > 0 ? t.kerbEdge(sd, i) + t.apronW[sd][i] + 0.6 : 0) : [0, 0];
       const ix0 = Math.max(0, Math.floor((px - Ri - gx0) / GSTEP)), ix1 = Math.min(gnx - 1, Math.ceil((px + Ri - gx0) / GSTEP));
       const iz0 = Math.max(0, Math.floor((pz - Ri - gz0) / GSTEP)), iz1 = Math.min(gnz - 1, Math.ceil((pz + Ri - gz0) / GSTEP));
       for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) {
@@ -2486,6 +2487,7 @@ ${DIRT_COL}` : `
       if (APR) g.setAttribute('aAp', new THREE.Float32BufferAttribute(apA, 2));
       const m = new THREE.Mesh(g, roadMat(hw, LOOP, KW, s, DT === t ? DW : null, WR, REAL ? [6, 18] : null, APR)); m.receiveShadow = true; m.name = 'psRoad'; sc.add(m);
       if (XT) {   // the partner's own road: only where it leaves the ridden circuit, a centimetre lower, drawn under it where they meet
+        // (and without an apron: the Waldring's, seen from its Motard loop beyond the barriers, ends at its kerbs; grass behind them, its gravel where it is)
         const p2 = [], r2 = [], n2 = [], i2 = [], k2 = [], w2 = [], DX = WR ? dips(XT) : null; let s2 = 0, rows = 0, prev = false;
         // left out only where the partner runs on the ridden road itself (same line, same direction). Where it turns off, its road
         // carries on into the ridden one and ends under it, so the two meet without a gap
