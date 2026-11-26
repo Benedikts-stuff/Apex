@@ -42,13 +42,18 @@ function checkTrack(id) {
   let lo = 1e9, hi = -1e9; if (t.py) for (let i = 0; i < N; i++) { lo = Math.min(lo, t.py[i]); hi = Math.max(hi, t.py[i]); }
   if (T && T.relief != null) test('relief', Math.abs(hi - lo - T.relief) <= 10, hi - lo, T.relief + ' +-10 m'); else skip('relief', 'no def.target.relief');
 
-  // the lap seam: no step in height, no change of kerb or apron across s = 0
+  // the lap seam: no step in height; with def.kerbs (whose start line sits on a kerb-free straight) kerb, kerbWd and apronW the same at
+  // samples N-1 and 0 on both sides - any difference fails, so a kerb cut at the seam (_despeckle does not wrap) shows
   {
     let big = 0, seam = Math.abs(t.py[0] - t.py[N - 1]);
     for (let i = 1; i < N; i++) big = Math.max(big, Math.abs(t.py[i] - t.py[i - 1]));
-    // (a kerb that starts or ends exactly at the seam sample is exempt, and so is its apron)
-    let flags = 0; for (let s = 0; s < 2; s++) { if (t.kerb[s][0] !== t.kerb[s][N - 1]) continue; if (t.apronW && Math.abs(t.apronW[s][0] - t.apronW[s][N - 1]) > 0.5) flags++; }
-    test('seam_smooth', seam <= big * 1.5 && flags === 0, seam, '<= ' + fmt(big * 1.5) + ' m, flags ' + flags);
+    const diffs = [];
+    if (def.kerbs) for (let s = 0; s < 2; s++) for (const k of ['kerb', 'kerbWd', 'apronW']) {
+      const a = t[k][s][N - 1], b = t[k][s][0];
+      if (a !== b) diffs.push('side ' + s + ' ' + k + ' ' + fmt(a) + ' -> ' + fmt(b));
+    }
+    const flags = diffs.length;
+    test('seam_smooth', seam <= big * 1.5 && flags === 0, seam, '<= ' + fmt(big * 1.5) + ' m' + (def.kerbs ? ', flags ' + flags + (flags ? ' (' + diffs.join(', ') + ')' : '') : ''));
   }
 
   // kerb widths: inside 2.0-3.0, outside 1.5-2.4, wherever there is a kerb (a def with def.kerbs)
