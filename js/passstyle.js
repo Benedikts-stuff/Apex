@@ -303,8 +303,12 @@
             vec3 gc = mix(${v3(P.gravelDark)}, ${v3(P.gravel)}, smoothstep(0.2, 0.85, pb));
             g = mix(g, gc, gm);
           }${SY ? `
-          // (a look with the sea) surf where the cliffs meet the water: a broken pale band from the waterline to 60 cm up, on the steep rock only
-          g = mix(g, ${v3(SURF_COL)}, (1.0 - smoothstep(0.15, 0.6, vW.y - uSeaY)) * step(uSeaY - 0.3, vW.y) * smoothstep(0.35, 0.6, 1.0 - vWN.y) * (0.45 + 0.4 * nA(vW.xz * 0.7 + vec2(uT * 0.6, 0.0))));` : ''}${wet ? `
+          // (a look with the sea) by the water whatever is steeper than about 25 degrees is cliff: rock (the outer ground's 20 m cells draw a cliff
+          // as a slope of 45 degrees or less, which the steepness above leaves as grass), and away from the road only
+          float cfR = smoothstep(0.08, 0.2, 1.0 - vWN.y) * (1.0 - smoothstep(uSeaY + 14.0, uSeaY + 22.0, vW.y)) * smoothstep(15.0, 30.0, vRoad);
+          g = mix(g, mix(${v3(Q.rock)}, ${v3(Q.rockLight)}, 0.5 + 0.5 * rk), cfR);
+          // surf where the cliffs meet the water: a broken pale band from the waterline to 60 cm up, on the cliffs only
+          g = mix(g, ${v3(SURF_COL)}, (1.0 - smoothstep(0.15, 0.6, vW.y - uSeaY)) * step(uSeaY - 0.3, vW.y) * smoothstep(0.08, 0.2, 1.0 - vWN.y) * (0.45 + 0.4 * nA(vW.xz * 0.7 + vec2(uT * 0.6, 0.0))));` : ''}${wet ? `
           g = wetC(g, ${wetV(WET.grass)});      // after the rain: all of it wet (the earth by the road darker still, above)` : ''}${real === 'ring' ? '\n          ' + ALPINE_SNOW : ''}
           g *= 1.0 - vCld;      // the cloud shadows (vertex shader)
           diffuseColor.rgb = g;`);
@@ -711,13 +715,13 @@ ${DIRT_COL}` : `
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
     g.userData.cypress = { h, tc }; return g;
   }
-  // a limestone needle: a rock drawn up to h metres, w wide at its foot, narrowing to a ragged tip; its foot 2.2 m in the ground
+  // a limestone needle: a rock standing h metres above the ground, w wide at its foot, narrowing to a ragged tip; its foot 2.2 m in the ground
   function needleGeometry(rng, h, w) {
     const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, o = rng() * 100, lx = (rng() - 0.5) * 0.1, lz = (rng() - 0.5) * 0.1;
     for (let k = 0; k < p.count; k++) {
       const x = p.getX(k), y = p.getY(k), z = p.getZ(k), f = (y + 1) / 2, l = Math.hypot(x, z), s = 1 + 0.2 * nA(x * 2.1 + o, z * 2.1 - o + y * 3.1) + 0.12 * nA(y * 6.3 + o, x * 2.7);
       const r = l < 1e-6 ? 0 : w * (1 - 0.74 * Math.pow(f, 0.85)) * s * Math.min(1, l * 3) / l;
-      p.setXYZ(k, x * r + lx * f * h, f * h - 2.2, z * r * 0.85 + lz * f * h);
+      p.setXYZ(k, x * r + lx * f * h, f * (h + 2.2) - 2.2, z * r * 0.85 + lz * f * h);
     }
     g.computeVertexNormals(); return g;
   }
@@ -763,8 +767,9 @@ ${DIRT_COL}` : `
   };
   /* a look's landmarks, each by rule at the turn def.turns names (marks: { name: kind }), with random numbers of their own; and n white
      houses far off on the land side. Nothing inside the barrier line or on the apron: every spot is asked of clearAt.
-       lighthouse  18 m, on the level cliff top (2.5-4.5 m from the brow) behind the turn's apex, on the line from the crest before it (the highest road in the 350 m
-                   before the turn) through the apex, or as little off it as the cliff allows (up to 12 degrees)
+       lighthouse  18 m, on the headland of def.land.head (js/track.js _headSetup) - else on the level cliff top (2.5-4.5 m from the brow)
+                   behind the turn's apex, on the line from the crest before it (the highest road in the 350 m before the turn) through the
+                   apex, or as little off it as the cliff allows (up to 12 degrees)
        cypress     one cypress of 16 m (into the cypress list, kind 3 scaled), just past the crest at the turn (the highest road within
                    60 m before and 40 m after its name), on the inside of the first bend after it, 3.5 m behind the barrier
        needles     a limestone needle of 12-15 m inside each of the two bends of the turn (its two runs of curvature over half the
@@ -789,8 +794,8 @@ ${DIRT_COL}` : `
       if (kind === 'lighthouse') {
         let iC = W(i0 - 350); for (let k = i0 - 350; k <= i0 - 40; k++) if (t.py[W(k)] > t.py[iC]) iC = W(k);
         let iA = i0; for (let k = i0; k <= i0 + 120; k++) if (Math.abs(t.k[W(k)]) > Math.abs(t.k[iA])) iA = W(k);
-        const ux = t.px[iA] - t.px[iC], uz = t.pz[iA] - t.pz[iC], ul = Math.hypot(ux, uz) || 1; let best = null;
-        for (const da of [0, 2, -2, 4, -4, 6, -6, 8, -8, 10, -10, 12, -12]) {
+        const ux = t.px[iA] - t.px[iC], uz = t.pz[iA] - t.pz[iC], ul = Math.hypot(ux, uz) || 1; let best = t.head && t.head.turn === i0 ? { x: t.head.x, z: t.head.z, da: t.head.da } : null;      // (def.land.head: on the headland's top)
+        if (!best) for (const da of [0, 2, -2, 4, -4, 6, -6, 8, -8, 10, -10, 12, -12]) {
           const a = da * Math.PI / 180, dx = (ux * Math.cos(a) - uz * Math.sin(a)) / ul, dz = (ux * Math.sin(a) + uz * Math.cos(a)) / ul;
           for (let L = 20; L < 300 && !best; L += 1.5) {
             const x = t.px[iA] + dx * L, z = t.pz[iA] + dz * L, q = t.sea ? t.seaQ(x, z) : -1e9;
@@ -807,11 +812,16 @@ ${DIRT_COL}` : `
           const hx = x - t.sea.dx * 7.5 + t.sea.dz * 2, hz = z - t.sea.dz * 7.5 - t.sea.dx * 2;
           if (clearAt(hx, hz, 3.6)) { houseInto(gb, hx, foot(hx, hz, 3) - 0.1, hz, Math.atan2(t.sea.dx, t.sea.dz), 5, 6, 3.1, white, roof); cover(hx, hz, 5); }
         }
-        // seen from the crest? the line from a rider's eyes there (1.2 m) to the lantern, over the ground drawn between
-        const ex = t.px[iC], ey = t.py[iC] + 1.2, ez = t.pz[iC]; let clear = 1e9;
-        for (let f = 0.02; f < 0.97; f += 0.01) { const px = ex + (x - ex) * f, pz = ez + (z - ez) * f; clear = Math.min(clear, ey + (y + 14.6 - ey) * f - ground(px, pz)); }
-        info[name] = { kind, ...where(x, y, z), offLine: best.da, crestS: Math.round(iC * t.ds), apexS: Math.round(iA * t.ds), sightClear: +clear.toFixed(1) };
-        views.push([ex, ez, x, z, 7]);
+        /* seen from the main straight? from the chase camera (2.5 m over the road, 6 m behind) every 20 m from 150 m to the turn, the lines
+           to the tower's foot + 2 m and to its lantern, over the ground as drawn (tools/circuit/sea.check.js asks the same of terrainH).
+           No tree may stand within 4 m of any of them */
+        let clear = 1e9;
+        for (let s = 150; s <= i0 * t.ds; s += 20) {
+          const j = W(Math.round((s - 6) / t.ds)), ex = t.px[j], ey = t.py[j] + 2.5, ez = t.pz[j], L = Math.hypot(x - ex, z - ez);
+          for (const ty of [y + 2, y + 14.6]) for (let d = 1; d < L - 3; d += 1) { const f = d / L; clear = Math.min(clear, ey + (ty - ey) * f - ground(ex + (x - ex) * f, ez + (z - ez) * f)); }
+          views.push([ex, ez, x, z, 4]);
+        }
+        info[name] = { kind, ...where(x, y, z), offLine: best.da, crestS: Math.round(iC * t.ds), apexS: Math.round(iA * t.ds), sightClear: +clear.toFixed(2) };
       } else if (kind === 'cypress') {
         let iC = i0; for (let k = i0 - 60; k <= i0 + 40; k++) if (t.py[W(k)] > t.py[iC]) iC = W(k);
         let iB = W(iC + 80); for (let k = iC; k <= iC + 80; k++) if (Math.abs(t.k[W(k)]) > 1 / 90) { iB = W(k); break; }
@@ -1707,7 +1717,7 @@ ${DIRT_COL}` : `
          and past it the coast is shaped again from this ground's own natural height, so the cliff top and its face meet: Track.seaShape) */
       if (SEA) {
         const q = TN.lastSea, add = rg * (smoothstep(60, 500, dRoad(x, z)) - smoothstep(60, 500, dOld)) + rise(x, z) * smoothstep(0, 250, -q);
-        return q > -12 ? TN.seaShape(TN.lastNat + add, q, x, z) : TN.seaLift(h + add);
+        return TN.seaFar(x, z, q > -12 ? TN.seaShape(TN.lastNat + add, q, x, z) : TN.seaLift(h + add));      // (seaFar: the outer ground ends in the sea)
       }
       h += rg * (smoothstep(60, 500, dRoad(x, z)) - smoothstep(60, 500, dOld));
       return h + rise(x, z);
@@ -1809,7 +1819,7 @@ ${DIRT_COL}` : `
     }
     // outer ground out to the mountain walls, sunk a little wherever the fine grid lies over it
     {
-      const S = 1500, st = 20, n = Math.round(S * 2 / st), g = new THREE.PlaneGeometry(S * 2, S * 2, n, n); g.rotateX(-Math.PI / 2); g.translate(cx, 0, cz);
+      const S = AX.trackUtil.COARSE, st = 20, n = Math.round(S * 2 / st), g = new THREE.PlaneGeometry(S * 2, S * 2, n, n); g.rotateX(-Math.PI / 2); g.translate(cx, 0, cz);
       const p = g.attributes.position, rd = new Float32Array(p.count).fill(99);
       for (let k = 0; k < p.count; k++) { const x = p.getX(k), z = p.getZ(k), inside = x > gx0 + 4 && x < gx1 - 4 && z > gz0 + 4 && z < gz1 - 4; let y = natAt(x, z); if (inside) { y -= 8; for (const [ox, oz] of [[0, 0], [10, 0], [-10, 0], [0, 10], [0, -10]]) y = Math.min(y, surf(x + ox, z + oz).y - 3); } p.setY(k, y); }
       g.setAttribute('aRoad', new THREE.BufferAttribute(rd, 1)); g.setAttribute('aGrav', new THREE.BufferAttribute(new Float32Array(p.count).fill(-9), 1)); g.computeVertexNormals();
@@ -2540,7 +2550,7 @@ ${DIRT_COL}` : `
         const y = g.y, gx = surf(x + 1.5, z).y - y, gz = surf(x, z + 1.5).y - y; if (Math.hypot(gx, gz) / 1.5 > 0.9) continue;
         pines[1 + (i >> 3) % 2].push([x, y - 0.2, z, rng() * 6.283, 0.95 + rng() * 0.1]);
       }
-      for (const [k, x, y, z, ry, sc2] of MK.trees) pines[k].push([x, y, z, ry, sc2]);
+      if (MK) for (const [k, x, y, z, ry, sc2] of MK.trees) pines[k].push([x, y, z, ry, sc2]);
     }
     if (!REAL && !LK) for (let x = gx0 + 6; x < gx1 - 6; x += 5.2) for (let z = gz0 + 6; z < gz1 - 6; z += 5.2) {      // (a real road: by its land cover, below)
       const px = x + (rng() - 0.5) * 4.4, pz = z + (rng() - 0.5) * 4.4, f = forestJS(px, pz), s = 0.78 + rng() * 0.5;

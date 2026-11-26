@@ -99,7 +99,8 @@
     cut: [[2784, 2858]],      // Il Porto, entry to exit
     // the coast look (js/passstyle.js LOOKS.coast) and the sea below the cliffs on the downhill (south) side, 12 m under the harbour
     // (Track._seaSetup: the brow at least 40 m from the centre line, and 15 m past every barrier)
-    look: 'coast', land: { sea: { side: -1, level: -12, from: 40 } },
+    // (head: the headland under the lighthouse behind Il Faro, its top 24 m up: seen whole from the main straight, Track._headSetup)
+    look: 'coast', land: { sea: { side: -1, level: -12, from: 40 }, head: { at: 'IL FARO', y: 24 } },
     turns: [[527, 'IL FARO'], [620, 'LA VELA'], [971, 'IL CARRUBO'], [1322, 'LA SCOGLIERA'], [1580, 'IL TUFFO'], [1907, 'I GEMELLI'], [2463, 'LO SCOGLIO'],
       [2608, 'LA SALINA'], [2789, 'IL PORTO']],
     // tools/circuit/check.js: icons = [name, from, to, rise min, max [m], steepest grade min, max (signed, - = down)]
@@ -181,6 +182,7 @@
   function ridge(x, y) { let s = 0, a = 0.6, f = 1; for (let o = 0; o < 4; o++) { s += a * (1 - Math.abs(vn(x * f + o * 13, y * f + o * 7) * 2 - 1)) ** 2; a *= 0.5; f *= 2.1; } return s; }
   function lerpN(a, b, t) { return a + (b - a) * t; }
   function smoothstep(a, b, x) { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+  const COARSE = 1500;      // half the side of the styled world's outer ground (js/passstyle.js psCoarse), round the track's bounds' centre
 
   function smoothLoop(arr, win, passes) {
     const n = arr.length; let a = arr, b = new Float32Array(n);
@@ -754,6 +756,7 @@
           const f = 1 - d / R, w = f * f / (d2 + 6); ws += w; rs += w * this.res[i];
         }
       }
+      if (dmin === 1e9 && this.sea) dmin = this._dRoad(x, z);      // (a sea track: the far ridge by the road's distance as the browser's ground has it)
       const base = this.planeH(x, z); this.lastRoadD = dmin;
       let h = base + (ws > 0 ? rs / ws * clamp(ws * 400, 0, 1) : 0);
       const amp = smoothstep(this.hw + 2, 45, dmin);
@@ -798,8 +801,51 @@
         C[b] = m + 14 * vnoise2(v * 0.006 + 3.1, 7.7) + 4 * vn(v * 0.031, 2.3);      // coves and points: outward only
       }
       const CL = new Float32Array(N); for (let i = 0; i < N; i++) CL[i] = Math.max(S.from, Math.max(this.bar[0][i], this.bar[1][i]) + 15) + 1.5;
-      this.sea = { dx, dz, level: S.level, v0, bin: BIN, nb, C, CL };
+      /* the distance to the road on a 20 m grid out to 900 m round the bounds, every third sample, interpolated: exactly js/passstyle.js
+         dRoad. terrainH takes it where no sample lies within 55 m, so its far ridge is the one the browser's ground (natAt) draws: there
+         the two agree, and what is checked here (tools/circuit/sea.check.js) is what is seen */
+      const b = this.bounds, DF = 20, x0 = b.minX - 900, z0 = b.minZ - 900, nx = Math.ceil((b.maxX - b.minX + 1800) / DF) + 1, nz = Math.ceil((b.maxZ - b.minZ + 1800) / DF) + 1, DR = new Float32Array(nx * nz);
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+        const x = x0 + i * DF, z = z0 + j * DF; let m = 1e18;
+        for (let k = 0; k < N; k += 3) { const ex = this.px[k] - x, ez = this.pz[k] - z, d = ex * ex + ez * ez; if (d < m) m = d; }
+        DR[j * nx + i] = Math.sqrt(m);
+      }
+      this.sea = { dx, dz, level: S.level, v0, bin: BIN, nb, C, CL, DR: { x0, z0, nx, nz, DF, v: DR } };
       this.lastSea = -1e9;
+      if (this.def.land.head) this._headSetup();
+    }
+    _dRoad(x, z) {
+      const G = this.sea.DR, b = this.bounds, fx = (x - G.x0) / G.DF, fz = (z - G.z0) / G.DF;
+      if (fx < 0 || fz < 0 || fx >= G.nx - 1 || fz >= G.nz - 1) return 900 + Math.max(0, Math.hypot(Math.max(b.minX - x, 0, x - b.maxX), Math.max(b.minZ - z, 0, z - b.maxZ)) - 900);
+      const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * G.nx + i, D = G.v;
+      return (D[k] * (1 - u) + D[k + 1] * u) * (1 - v) + (D[k + G.nx] * (1 - u) + D[k + G.nx + 1] * u) * v;
+    }
+    /* (def.land.head = { at, y }) a headland at the turn named `at`, its top at height y: the lighthouse's (js/passstyle.js lookMarks). It
+       stands on the line from the crest before the turn (the highest road in the 350 m before its name) through the turn's apex (its
+       tightest point in the 120 m after it), or as little off it as the coast allows (up to 12 degrees), beyond the apex, 2.5-4.5 m inside
+       the cliff's brow and 30 m or more past every barrier. Its top is level for R0 m round that spot and falls to the land over the next
+       R1 - R0 m; its cliff is the coast's, only taller. High enough that the whole tower stands above the ground between it and the main
+       straight, from the camera all the way from 150 m to the hairpin (tools/circuit/sea.check.js lighthouse) */
+    _headSetup() {
+      const H = this.def.land.head, T = (this.def.turns || []).find((q) => q[1] === H.at); if (!T) return;
+      const W = (k) => this.wr(k), i0 = W(Math.round(T[0] / this.ds));
+      let iC = W(i0 - 350); for (let k = i0 - 350; k <= i0 - 40; k++) if (this.py[W(k)] > this.py[iC]) iC = W(k);
+      let iA = i0; for (let k = i0; k <= i0 + 120; k++) if (Math.abs(this.k[W(k)]) > Math.abs(this.k[iA])) iA = W(k);
+      const ux = this.px[iA] - this.px[iC], uz = this.pz[iA] - this.pz[iC], ul = Math.hypot(ux, uz) || 1;
+      for (const da of [0, 2, -2, 4, -4, 6, -6, 8, -8, 10, -10, 12, -12]) {
+        const a = da * Math.PI / 180, dx = (ux * Math.cos(a) - uz * Math.sin(a)) / ul, dz = (ux * Math.sin(a) + uz * Math.cos(a)) / ul;
+        for (let L = 20; L < 300; L += 1) {
+          const x = this.px[iA] + dx * L, z = this.pz[iA] + dz * L, q = this.seaQ(x, z); if (q > -2.5) break;
+          if (q > -4.5) { const j = this.nearest(x, z, -1); if (Math.hypot(this.px[j] - x, this.pz[j] - z) - Math.max(this.bar[0][j], this.bar[1][j]) < 30) continue;
+            this.head = { x, z, y: H.y, r0: 8, r1: 45, da, crest: iC, apex: iA, turn: i0 }; return; }
+        }
+      }
+    }
+    // (a sea track) the outer ground falls to the sea floor over its last 300 m: where the coast runs out to its square edge the land ends
+    // in the sea, never hanging over it (the browser's natAt; COARSE)
+    seaFar(x, z, h) {
+      const b = this.bounds, d = COARSE - Math.max(Math.abs(x - (b.minX + b.maxX) / 2), Math.abs(z - (b.minZ + b.maxZ) / 2));
+      return d >= 300 ? h : lerpN(this.sea.level - 8, h, smoothstep(0, 300, d));
     }
     /* the ground shaped by the coast at (x, z), from the natural height h (kept in this.lastNat). q: metres past the brow toward the sea
        (this.lastSea). On land within 12 m of the brow the ground eases to the cliff top, 8-15 m above the sea, level for its last 4 m;
@@ -811,9 +857,11 @@
     }
     // the shaping alone, from a natural height h at q (the browser's ground calls it again on its own natural height: js/passstyle.js natAt)
     seaShape(h, q, x, z) {
-      const L = this.sea.level, top = clamp(h, L + 8, L + 15);
+      const L = this.sea.level, hd = this.head, w = hd ? 1 - smoothstep(hd.r0, hd.r1, Math.hypot(x - hd.x, z - hd.z)) : 0;
+      let top = clamp(h, L + 8, L + 15); if (w > 0) top = Math.max(top, lerpN(top, hd.y, w));      // (the headland: its cliff taller)
       if (q >= 0) return lerpN(top, L - 8, smoothstep(0, 5 + 3 * vn(x * 0.03 + 1, z * 0.03 + 4), q));
-      return this.seaLift(q > -12 ? lerpN(h, top, smoothstep(-12, -4, q)) : h);
+      let g = q > -12 ? lerpN(h, top, smoothstep(-12, -4, q)) : h; if (w > 0) g = Math.max(g, lerpN(g, hd.y, w));
+      return this.seaLift(g);
     }
     // metres past the brow toward the sea at (x, z) (negative inland); the brow ragged, only ever further out than the coast line
     seaQ(x, z) {
@@ -1203,6 +1251,6 @@
   // shared, read-only copies (a variant's partner circuit). While one is built it does not look for its own partner (no endless pair)
   const TRK = {}; let PAIRING = 0;
   AX.trackOf = (id) => { if (!TRK[id]) { PAIRING++; try { TRK[id] = new Track(id); } finally { PAIRING--; } } return TRK[id]; };
-  AX.trackUtil = { smoothLoop, minLoop, maxLoop, curv3, vnoise2, ridge, turtle, relaxLine, cutNeedsSteering };
+  AX.trackUtil = { smoothLoop, minLoop, maxLoop, curv3, vnoise2, ridge, turtle, relaxLine, cutNeedsSteering, COARSE };
   if (typeof module !== 'undefined' && module.exports) module.exports = AX;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

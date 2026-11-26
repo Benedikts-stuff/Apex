@@ -81,5 +81,16 @@ const r1 = build(w0, true); assert(/vRock/.test(r1) && r1 !== build(w0, false));
     assert.strictEqual(keyOf(y), 'ps-terrain5-coast-sea' + (wet ? '-wet' : '')); assert.strictEqual(keyOf(z), 'ps-terrain5-coast' + (wet ? '-wet' : '')); assert.strictEqual(keyOf(x), 'ps-terrain5' + (wet ? '-wet' : ''));
   }
   console.log('no look: identical dry and wet; look coast: own palette, surf with the sea, own cache keys: ok');
+  // the ground's colour function (stubbed above as GROUND): GLSL_GROUND = groundGLSL(P) must be the baseline's GLSL_GROUND string byte for byte
+  const groundOf = (src) => {
+    const fn = src.indexOf('  const groundGLSL = '), a = fn >= 0 ? fn : src.indexOf('  const GLSL_GROUND = `'), e = src.indexOf('`;', a) + 2;
+    if (fn >= 0) assert(src.includes('  const GLSL_GROUND = groundGLSL(P);'), 'GLSL_GROUND must be groundGLSL(P)');
+    const code = src.slice(a, e) + (fn >= 0 ? '\nconst GLSL_GROUND = groundGLSL(P);' : ''); assert(a > 0 && /groundCol/.test(code), 'GLSL_GROUND not found');
+    const P = new Proxy({}, { get: (_, k) => 'P_' + String(k) });
+    return new Function('v3', 'P', 'GLSL_NOISE', code + '\nreturn GLSL_GROUND;')((x) => 'V3(' + x + ')', P, '/*NOISE*/');
+  };
+  const gB = groundOf(bL), gW = groundOf(w0);
+  assert(/groundCol/.test(gW) && /forestM/.test(gW)); assert.strictEqual(gW, gB, 'GLSL_GROUND (groundGLSL(P)) differs from the baseline');
+  console.log('GLSL_GROUND = groundGLSL(P): identical to the baseline (' + gW.length + ' chars): ok');
 }
 console.log('terrain shader same ok');
