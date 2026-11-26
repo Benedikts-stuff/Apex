@@ -31,7 +31,9 @@
                0.75 m out, 0.7 m either side) lies more than 0.72 m under its threshold (drop) or comes up to it within 0.5 m
                out (over); no two balconies of one house at one storey overlapping (pairs); no balcony point (along it every
                0.5 m, 0.05 m out to its rail) inside another house's eaves box under its roof (intoNeighbour); every balcony
-               slab 1.8 m and more over the ground under it (clear)
+               slab 1.8 m and more over the ground under it (clear); R13b: per wall (parts.facades) at each of its window slots
+               not against the next building, the tallest blank stretch between the ground, the window/door rows there and the
+               eaves; the tallest of a wall is its blank, and no wall's blank over 3.5 m (blankMax, blankOver)
      gates     the start gantry (psGateStart) at startIdx, the finish gantry (psGateFinish) at finishIdx
      chevrons  every corner of radius < 40 m has chevron boards (psChevron) along its outside, off the asphalt
      signs     every hairpin (a corner turning 120 degrees or more) has a curve sign (psCurveSign) 60-100 m before it
@@ -314,8 +316,23 @@
         }
         if (inN) intoN.push([b.k, +b.yb.toFixed(1)]); if (cl < 1.8) unclear.push([b.k, +cl.toFixed(2)]);
       }
+      const F = [].concat(...parts.map((q) => q.facades || [])), O = [].concat(...parts.map((q) => q.openings || [])), byF = new Map();
+      for (const o of O) { let L = byF.get(o[0]); if (!L) byF.set(o[0], L = []); L.push(o); }
+      let blankMax = 0, blankAt = null; const blankOver = [];
+      F.forEach((f, fi) => {
+        let worst = 0;
+        for (const [s, fr] of f.slots) {
+          if (!fr) continue;
+          const g = gnd(f.ax + f.ex * s + f.nx * 0.05, f.az + f.ez * s + f.nz * 0.05), ops = (byF.get(fi) || []).filter((o) => Math.abs(o[1] - s) < 2.2).sort((a, b) => a[2] - b[2]);
+          let cur = g, bl = 0; for (const o of ops) { if (o[3] <= cur) continue; bl = Math.max(bl, o[2] - cur); cur = Math.max(cur, o[3]); } bl = Math.max(bl, f.eaves - cur);
+          worst = Math.max(worst, bl);
+        }
+        if (worst > blankMax) { blankMax = worst; blankAt = [f.k, fi]; } if (worst > 3.5) blankOver.push([f.k, +worst.toFixed(1)]);
+      });
+      Object.assign(out.houseDetail, { blankMax: +blankMax.toFixed(2), blankAt, blankOver: blankOver.length, facades: F.length });
       Object.assign(out.houseDetail, { drop: drop.length, over: over.length, pairs: pairs.length, intoNeighbour: intoN.length, clear: unclear.length, bad: { drop: drop.slice(0, 5), over: over.slice(0, 5), pairs: pairs.slice(0, 5), intoNeighbour: intoN.slice(0, 5), clear: unclear.slice(0, 5) } });
-      out.houseDetail.pass = out.houseDetail.pass && parts.length > 0 && !drop.length && !over.length && !pairs.length && !intoN.length && !unclear.length;
+      out.houseDetail.bad.blankOver = blankOver.slice(0, 5);
+      out.houseDetail.pass = out.houseDetail.pass && parts.length > 0 && !drop.length && !over.length && !pairs.length && !intoN.length && !unclear.length && F.length > 0 && !blankOver.length;
     }
     // (gates)
     {
