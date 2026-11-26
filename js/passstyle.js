@@ -1259,7 +1259,7 @@ ${DIRT_COL}` : `
     const posts = [];
     // ---- chevron boards: red with white chevrons pointing the way the road goes, along the outside of every corner under 40 m
     {
-      const BW = 1.0, BH = 0.375, FACE_GAP = 0.24;
+      const BW = 1.0, BH = 0.375, FACE_GAP = 0.06;
       // 256 x 128: the board in the top 96 rows, grey below (the back)
       const tex = [1, -1].map((dir) => W.canvasTex(256, 128, (g, w) => {
         const h = 96; g.fillStyle = GREY; g.fillRect(0, 0, w, 128); g.fillStyle = '#c4202b'; g.fillRect(0, 0, w, h); g.fillStyle = '#f3efe6';
@@ -1277,20 +1277,31 @@ ${DIRT_COL}` : `
         for (let k = 0; k < n; k++) {
           let i = Math.round(c.from + (k + 0.5) * (c.to - c.from) / n), d0 = isWide(i, s) ? hw + 1.3 : behind(i, s);
           { const [x0, z0] = at(i, s, d0); if (inBay(x0, z0, 0.6)) continue; }
-          /* (Task 8f) where a wall (2) or rock (3) is the edge at this sample the board is mounted on its face, as on a real pass: its
-             plane FACE_GAP (0.24 m) in front of the barrier line (the wall's face leans back from it, its end pier's cap reaches 0.13 m before
-             it, no rock vertex lies in front of it) on its post just behind it, at the board's height over the road. Where only a
-             wall's end pier or a rock's taper is near (the sample itself is open) it moves on along the corner up to 4 m instead */
+          /* (Task 8f) where a wall (2) or rock (3) is the edge at this sample the board is mounted on its face, as on a real pass, flush:
+             its road-side face FACE_GAP (6 cm) in front of the barrier line, which a leaned rider reaches (physics.js), on a thin pole
+             (a bracket) hidden behind it and 3 cm behind its plane, the pole's back 1 cm before the line. The wall's face leans back from
+             that line and no rock vertex lies in front of it, so nothing intersects; a wall's end pier (its cap reaches 0.13 m before the
+             line) is the exception: within 2 samples of a wall run's end, or where only a rock's taper is near (the sample itself is
+             open), the board moves on along the corner up to 4 m instead */
+          const mountable = (j) => t.barType[s][j] === 3 || (t.barType[s][j] === 2 && [-2, -1, 1, 2].every((o) => t.barType[s][j + o] === 2));
           let mount = false;
           if (blocked(i, s)) {
-            if (t.barType[s][i] === 2 || t.barType[s][i] === 3) mount = true;
-            else { const j0 = i; i = -1; for (let kk = 1; kk <= 4 && i < 0; kk++) for (const j of [j0 + kk, j0 - kk]) if (j >= c.from && j <= c.to && !blocked(j, s) && !inBay(...at(j, s, isWide(j, s) ? hw + 1.3 : behind(j, s)), 0.6)) { i = j; break; } if (i < 0) { info.dropped.push(['chevron', j0, s]); continue; } info.moved.push(['chevron', j0, s, i, s]); }
+            if (mountable(i)) mount = true;
+            else {
+              const j0 = i; i = -1;
+              for (let kk = 1; kk <= 4 && i < 0; kk++) for (const j of [j0 + kk, j0 - kk]) {
+                if (j < c.from || j > c.to) continue;
+                if (mountable(j)) { i = j; mount = true; break; }
+                if (!blocked(j, s) && !inBay(...at(j, s, isWide(j, s) ? hw + 1.3 : behind(j, s)), 0.6)) { i = j; break; }
+              }
+              if (i < 0) { info.dropped.push(['chevron', j0, s]); continue; } info.moved.push(['chevron', j0, s, i, s]);
+            }
           }
           const d = mount ? t.bar[s][i] - FACE_GAP : furnD(i, s, 1.3, 'chevron');
           if (mount) info.mounted.push([i, s, t.barType[s][i]]);
           const [x, z] = at(i, s, d), g0 = gy(i, s, d), y = Math.max(g0, t.py[i]) + 1.05, ry = toRoad(i, s);
           const fwd = Math.cos(t.yaw[i]) * Math.cos(ry) - Math.sin(t.yaw[i]) * Math.sin(ry);      // the road's way along the board's +x
-          lists[fwd > 0 ? 0 : 1].push([x, y, z, ry]); coverDisc(x, z, 1, noTree); posts.push([x - Math.sin(ry) * 0.04, g0 - 0.1, z - Math.cos(ry) * 0.04, ry, 1, y + 0.1 - (g0 - 0.1), 1]);
+          lists[fwd > 0 ? 0 : 1].push([x, y, z, ry]); coverDisc(x, z, 1, noTree); posts.push(mount ? [x - Math.sin(ry) * 0.03, g0 - 0.1, z - Math.cos(ry) * 0.03, ry, 0.4, y + 0.1 - (g0 - 0.1), 0.4] : [x - Math.sin(ry) * 0.04, g0 - 0.1, z - Math.cos(ry) * 0.04, ry, 1, y + 0.1 - (g0 - 0.1), 1]);
         }
       }
       info.chevrons = 0; lists.forEach((L, k) => { info.chevrons += inst(geo, new THREE.MeshStandardMaterial({ map: tex[k], roughness: 0.6 }), L, 'psChevron', false); });
