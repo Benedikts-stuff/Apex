@@ -14,6 +14,8 @@
      rockFace  (Task 11e Part E) the rock face on type-3 runs: its foot on the drawn ground within 5 cm (Task 11h: where its row shows; else 10 cm under it), nothing of it in front
                of the barrier line, the hillside not poking through it where it shows (its lowest 30 cm left out); fallen stones behind the barrier line;
                (Task 11f) the netting on the face where it shows (every net vertex within 5 cm of a shown face vertex)
+               (Task 8b fix) lip: each row's first vertex that shows within 10 cm over the drawn ground (a face rising out of a
+               buried toe stands on it, no lip over the scree)
      rockCover (Task 11g) the type-3 rows that read as rock from the road (the face where it shows, or the cut's ground shaded as
                rock by the terrain shader's band): of the rows with a cut (>= 0.3 m of rise) at least 85 % read as rock (>= 0.8 of
                their rise), each run at least 70 % (two gentle runs exempt, listed); no grass tuft or flower where the painted
@@ -74,20 +76,30 @@
       // (Task 11f: against the ground as drawn, RW.drawnAt; only where the face shows - userData.show - since it is laid into the
       // ground on purpose where the hillside is gentle and at its ends. The netting (psRockNet) lies on the face where it shows:
       // every vertex of it within 5 cm of a vertex of the face that shows - none floats off it, none hangs past its end)
-      const RW = AX.RealWorld.of(t), F = named.psRockFace || [], surfY = (x, z) => RW.drawnAt(x, z), bad = { foot: [], front: [], poke: [], fall: [], net: [] }; let feet = 0, verts = 0, shown = 0;
+      const RW = AX.RealWorld.of(t), F = named.psRockFace || [], surfY = (x, z) => RW.drawnAt(x, z), bad = { foot: [], front: [], poke: [], fall: [], net: [], lip: [] }; let feet = 0, verts = 0, shown = 0;
       const ck = (x, y, z) => Math.floor(x / 0.5) + ',' + Math.floor(y / 0.5) + ',' + Math.floor(z / 0.5), onFace = new Map();
       for (const m of F) {
         const p = m.geometry.attributes.position, rows = (m.userData.feet || []).length, M = rows ? p.count / rows : 0, SH = m.userData.show || new Uint8Array(p.count).fill(1);
         // (Task 11h: where the row is laid into the ground, so is its foot - at least 10 cm under it)
         (m.userData.feet || []).forEach(([i, s, x, y, z], r) => { feet++; const g = surfY(x, z); if (SH[r * M] ? Math.abs(y + 0.03 - g) > 0.05 : y > g - 0.1) bad.foot.push([i, s, +(y - g).toFixed(3)]); });
+        // (Task 8b fix) a face rising out of ground it lies buried in (its foot and lowest layers laid in a gentle toe) starts ON
+        // that ground: its first vertex that shows no more than 10 cm over the drawn ground under it - else it hangs as a lip
+        // over the scree with a dark undercut below
+        for (let r = 0; r < rows; r++) {
+          let k1 = -1; for (let k = 0; k < M - 1; k++) if (SH[r * M + k]) { k1 = k; break; }
+          if (k1 < 0) continue; const v = r * M + k1, x = p.getX(v), y = p.getY(v), z = p.getZ(v), g = surfY(x, z);
+          if (y - g > 0.1) bad.lip.push([m.userData.feet[r][0], m.userData.feet[r][1], k1, +(y - g).toFixed(2)]);
+        }
         for (let r = 0; r < rows; r++) {
           const [i, s] = m.userData.feet[r];
+          // (Task 8b fix: where the foot lies buried and the face rises out of the toe, it meets the ground at its first vertex that shows)
+          let fy = p.getY(r * M); if (!SH[r * M]) for (let k = 1; k < M - 1; k++) if (SH[r * M + k]) { fy = p.getY(r * M + k); break; }
           for (let k = 0; k < M; k++) {
             const v = r * M + k, x = p.getX(v), y = p.getY(v), z = p.getZ(v); verts++;
             if (Math.abs(t.nearest(x, z, i) - i) <= 3 && Math.abs(t.lateral(i, x, z)) < t.bar[s][i] - 0.01) bad.front.push([i, s, k, +(Math.abs(t.lateral(i, x, z)) - t.bar[s][i]).toFixed(2)]);
             if (k === 0 || k === M - 1 || !SH[v]) continue;
             shown++; const key = ck(x, y, z); (onFace.get(key) || onFace.set(key, []).get(key)).push([x, y, z]);
-            if (y - p.getY(r * M) < 0.3) continue;      // (its lowest 30 cm, where it meets the ground at its foot)
+            if (y - fy < 0.3) continue;      // (its lowest 30 cm, where it meets the ground at its foot)
             if (surfY(x, z) > y + 0.02) bad.poke.push([i, s, k, +(surfY(x, z) - y).toFixed(2)]);
             if (r + 1 < rows && SH[v + M]) { const w = v + M, mx = (x + p.getX(w)) / 2, my = (y + p.getY(w)) / 2, mz = (z + p.getZ(w)) / 2; if (surfY(mx, mz) > my + 0.02) bad.poke.push([i, s, k, 'mid', +(surfY(mx, mz) - my).toFixed(2)]); }
           }
@@ -104,8 +116,8 @@
       }
       for (const [x, , z] of list('psRockFall')) { const j = t.nearest(x, z, -1), l = t.lateral(j, x, z), s = l < 0 ? 0 : 1; if (Math.abs(l) < t.bar[s][j] + 0.25) bad.fall.push([j, +l.toFixed(2)]); }
       let rockRows = 0; for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) if (t.barType[s][i] === 3) rockRows++;
-      const nBad = bad.foot.length + bad.front.length + bad.poke.length + bad.fall.length + bad.net.length;
-      out.rockFace = { pass: (rockRows === 0 || feet >= 0.95 * rockRows) && !nBad && (!rockRows || (named.psRockNet || []).length > 0), rows: rockRows, feet, verts, shown, nets: (named.psRockNet || []).length, netV, foot: bad.foot.length, front: bad.front.length, poke: bad.poke.length, fall: bad.fall.length, net: bad.net.length, first: [...bad.foot, ...bad.front, ...bad.poke, ...bad.fall, ...bad.net].slice(0, 6) };
+      const nBad = bad.foot.length + bad.front.length + bad.poke.length + bad.fall.length + bad.net.length + bad.lip.length;
+      out.rockFace = { pass: (rockRows === 0 || feet >= 0.95 * rockRows) && !nBad && (!rockRows || (named.psRockNet || []).length > 0), rows: rockRows, feet, verts, shown, nets: (named.psRockNet || []).length, netV, foot: bad.foot.length, front: bad.front.length, poke: bad.poke.length, fall: bad.fall.length, net: bad.net.length, lip: bad.lip.length, lipWorst: bad.lip.reduce((w, q) => Math.max(w, q[3]), 0), first: [...bad.foot, ...bad.front, ...bad.poke, ...bad.fall, ...bad.net, ...bad.lip].slice(0, 6) };
     }
     // (rockCover, Task 11g) how much of each rock row reads as rock from the road: the face where it shows, or the ground of the
     // cut shaded as rock (the terrain shader's band: the ground meshes' aRock times its slope ramp, userData.rockBand of their

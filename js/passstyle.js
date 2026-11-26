@@ -61,8 +61,6 @@
     gDeep: C('#3d6a2c'), gWarm: C('#93a33a'), gDry: C('#c9a64e'), earth: C('#7a6450'), forestFloor: C('#34502a'),
     road: C('#6c6b6a'), roadLine: C('#f2eee6'), shoulder: C('#8d8a85'),
     rock: C('#716b69'), rockLight: C('#867f7a'), snow: C('#eceaee'),
-    // (Task 8b) a real road's rock cuts: pale limestone, so a face in the shade reads as the same stone as one in the low sun
-    lime: C('#8f877d'), limeLight: C('#a49b8f'),
     stoneA: C('#8a8279'), stoneB: C('#a1978a'), cap: C('#b9b0a2'),
     rail: C('#7b8087'), water: C('#4f8fa0'),
     pine: [C('#2f4f3c'), C('#35563f'), C('#2a4738'), C('#3c5c44')], trunk: C('#4a3426'),
@@ -192,27 +190,28 @@
   // the grass and the flowers keep off the ground from this rock weight (rb0 in the shader): the shader's edge noise (+-0.28) lifts
   // patches of scree up from about 0.2, so a tuft standing on rock-coloured ground is not allowed from there, not only in the core
   const ROCK_NOGRASS = 0.2;
-  /* (Task 8b) the limestone's grain, one for the cut's ground (CUT_ROCK) and the rock face (realDressing's face material), so the
-     two read as one stone: its tone in big patches between lime and limeLight (LIME_TONE: 0..1) and the scree's or the stone's
-     grain lighter and darker, finer up close (LIME_GRAIN: a factor round 1), at world point w (vec3) with fw (how much ground one
-     pixel covers, m). nq: the place, taken with the height too (on xz alone the noise would be drawn out into streaks down a
-     steep slope) */
-  const LIME_NQ = (w) => `${w}.xz + ${w}.y * vec2(0.6, 0.8)`;
-  const LIME_TONE = 'smoothstep(0.25, 0.8, nA(nq * 0.21))';
-  const LIME_GRAIN = '(0.86 + 0.24 * mix(0.5, nA(nq * 2.3), 1.0 - smoothstep(0.1, 0.3, fw)) + 0.08 * (mix(0.5, nA(nq * 7.0), 1.0 - smoothstep(0.028, 0.07, fw)) - 0.5))';
+  /* (Task 8b) the stone's grain, one for the cut's ground (CUT_ROCK) and the rock face (realDressing's face material), so the
+     two read as one stone, at world point w (vec3) with fw (how much ground one pixel covers, m). STONE_NQ: the place, taken
+     with the height too (on xz alone the noise would be drawn out into streaks down a steep slope); STONE_TONE (0..1): its tone
+     in big patches; STONE_GRAIN: the scree's stones lighter and darker, finer up close (a factor, as the ground has always had
+     it); STONE_GRAIN_FACE: the same noises on the face, centred on 1 and at about half the contrast (the face keeps its colour) */
+  const STONE_NQ = (w) => `${w}.xz + ${w}.y * vec2(0.6, 0.8)`;
+  const STONE_TONE = 'smoothstep(0.25, 0.8, nA(nq * 0.21))';
+  const STONE_GRAIN = '(0.86 + 0.24 * mix(0.5, nA(nq * 2.3), 1.0 - smoothstep(0.1, 0.3, fw)) + 0.08 * (mix(0.5, nA(nq * 7.0), 1.0 - smoothstep(0.028, 0.07, fw)) - 0.5))';
+  const STONE_GRAIN_FACE = '(1.0 + 0.13 * nA(nq * 2.3) * (1.0 - smoothstep(0.1, 0.3, fw)) + 0.05 * nA(nq * 7.0) * (1.0 - smoothstep(0.028, 0.07, fw)))';
   const CUT_ROCK = `{
             float rb0 = vRock * smoothstep(${ROCK_BAND.lo.toFixed(3)}, ${ROCK_BAND.hi.toFixed(3)}, 1.0 - vWN.y);
             // its edge breaks up into patches of scree and grass, and round it the grass thins to bare earth
-            vec2 nq = ${LIME_NQ('vW')}; float fw = fw2;
+            vec2 nq = ${STONE_NQ('vW')}; float fw = fw2;
             float rb = smoothstep(0.32, 0.68, rb0 + ((nA(nq * 0.37 + vec2(3.0, 11.0)) - 0.5) * 0.3 + (nA(nq * 1.1 + vec2(-7.0, 2.0)) - 0.5) * 0.25) * step(0.001, rb0));
             g = mix(g, ${v3(P.earth)} * 0.95, smoothstep(0.0, 0.45, rb0) * 0.4);
             if (rb > 0.0) {
-              vec3 rc = mix(${v3(P.lime)}, ${v3(P.limeLight)}, ${LIME_TONE});      // (Task 8b: the face's own limestone)
+              vec3 rc = mix(${v3(P.rock)}, ${v3(P.rockLight)}, ${STONE_TONE});
               // the bedding: a faint darker seam every 1.3 m of height (the face's ledges), wavering a little
               float bed = smoothstep(0.84, 0.97, fract((vW.y + (nA(nq * 0.12) - 0.5) * 0.7) / 1.3));
               rc *= 1.0 - 0.16 * bed * (1.0 - smoothstep(0.15, 0.6, fw2));
               // scree: loose stones lighter and darker, finer up close
-              rc *= ${LIME_GRAIN};
+              rc *= ${STONE_GRAIN};
               g = mix(g, rc * 0.88, rb);
             }
           }`;
@@ -739,7 +738,7 @@ ${DIRT_COL}` : `
                  post with its flags at every 3rd hairpin
        data      the parking bays and the houses of the world file (js/realworld.js)
      Small things in few draw calls: one instanced mesh per kind for the whole road (never culled, a few hundred instances).
-     o: { sc, t, surf, RW, hw, KW, tm, inst (instChunks0), cover(x, z) (nothing else grows on that 1 m cell), noTree, ckey } */
+     o: { sc, t, surf, RW, hw, KW, tm, wet (after the rain), inst (instChunks0), cover(x, z) (nothing else grows on that 1 m cell), noTree, ckey } */
   const HAIRPIN = 120 * Math.PI / 180;      // a corner turning this far or more is a hairpin
   function realDressing(o) {
     const { sc, t, surf, RW, hw, tm, noTree, ckey } = o, N = t.n, ds = t.ds, dr = AX.RNG(20261125), info = {}, T0 = performance.now();
@@ -822,34 +821,46 @@ ${DIRT_COL}` : `
       const FOOT = 0.55, REACH = 14, STEP = 0.25, SLOPE = 0.55, CLEAR = 0.2, BURY = 0.35, LAYER = 1.3, CHUNK = 120, TAPER = 4, TAPER_WALL = 3, TREE = 2.5;
       const TOP_AHEAD = 2, LEDGE = 0.45;      // (Task 8b: the cut's top, below; a ledge narrower than LEDGE is closed)
       const faceMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: true, side: THREE.DoubleSide });
-      // (Task 8b) the face is limestone with the cut's ground's grain (LIME_*): its tone in big patches round the vertex colour (the
-      // colours are lime; the patches reach limeLight as on the ground) and the stone's grain at a little over half the scree's
-      // contrast, so no face reads as a flat slab.
-      // And the sky's light (the hemisphere light: lavender from above, the warm dark of the ground from below) reaches it as it
-      // reaches a face: its facets tilted up or down between the layers (a ledge, the lean of a layer, the underside of one
-      // standing out) take it with their normal's up part held to HEMI_UP. In the shade, where nothing but that light falls, they
-      // took the full sky or the full ground - stripes of blue-white or brown between the faces, the rock's layers read as seams
-      const HEMI_UP = 0.25, HEMI = 'irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometry );';
+      /* (Task 8b) the face is the cut's ground's stone: the ground's grain on it (STONE_GRAIN_FACE, centred on 1: in the low sun a
+         face keeps the colour it always had, the netted cliffs included). Its colour is its vertex colours' (P.rock to
+         P.rockLight per block), taken once.
+         The sky's light (the hemisphere light: lavender from above, the warm dark of the ground from below) reaches it as it
+         reaches a face: its facets tilted up or down between the layers (a ledge, the lean of a layer, the underside of one
+         standing out) take it as if their normal's up part were held to HEMI_UP. In the shade, where nothing but that light
+         falls, they took the full sky or the full ground - stripes of blue-white or brown between the faces, the layers read as
+         seams. (Only the up part matters to that light: worked out from it directly.)
+         And in the shade a face is pale limestone, not a dark purple slab: where the sun's light on it is weak next to the sky's
+         (direct / indirect under HEMI_SUN[1]) the sky's share is lifted, up to HEMI_LIFT where no sun falls (a little more in
+         red than in blue: the sky's lavender, lifted as it is, turned the grey stone mauve). In the sun (the
+         ratio over HEMI_SUN[1]) nothing changes. The lift is a function of the light on the pixel alone, never of time, and a
+         face never gets darker as more sun falls on it (the lift falls more slowly than the sun's light grows) */
+      const HEMI_UP = 0.25, HEMI_LIFT = [1.5, 1.47, 1.32], HEMI_SUN = [0.3, 1.5], HEMI = 'irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometry );';
       faceMat.onBeforeCompile = (sh) => {
-        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLimeW;')
-          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLimeW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vStoneW;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvStoneW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
         const lfb = THREE.ShaderChunk.lights_fragment_begin;
         if (lfb.split(HEMI).length !== 2) console.warn('passstyle: hemisphere light line not found, the rock faces take the full sky');
-        sh.fragmentShader = MATTE(sh.fragmentShader).replace('#include <common>', '#include <common>\nvarying vec3 vLimeW;\n' + GLSL_NOISE)
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vStoneW;\n' + GLSL_NOISE)
           .replace('#include <color_fragment>', `#include <color_fragment>
           {
-            vec2 nq = ${LIME_NQ('vLimeW')}; float fw = max(length(dFdx(vLimeW)), length(dFdy(vLimeW)));
-            diffuseColor.rgb *= mix(vec3(1.0), ${v3a([0, 1, 2].map((k) => P.limeLight.toArray()[k] / P.lime.toArray()[k]))}, ${LIME_TONE}) * mix(1.0, ${LIME_GRAIN}, 0.6);
+            vec2 nq = ${STONE_NQ('vStoneW')}; float fw = max(length(dFdx(vStoneW)), length(dFdy(vStoneW)));
+            diffuseColor.rgb *= ${STONE_GRAIN_FACE};
           }`)
           .replace('#include <lights_fragment_begin>', lfb.replace(HEMI, `{
-            GeometricContext psHg = geometry; vec3 psUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-            float psNy = dot(psHg.normal, psUp), psCy = clamp(psNy, -${HEMI_UP.toFixed(2)}, ${HEMI_UP.toFixed(2)});
-            vec3 psH = psHg.normal - psUp * psNy; if (dot(psH, psH) < 1e-6) psH = psHg.viewDir - psUp * dot(psHg.viewDir, psUp);
-            psHg.normal = normalize(normalize(psH) * sqrt(1.0 - psCy * psCy) + psUp * psCy);      // (a ledge flat on: as a face toward the eye)
-            irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], psHg );
-          }`));
+            float psCy = clamp(dot(geometry.normal, hemisphereLights[ i ].direction), -${HEMI_UP.toFixed(2)}, ${HEMI_UP.toFixed(2)});
+            vec3 psHi = mix(hemisphereLights[ i ].groundColor, hemisphereLights[ i ].skyColor, 0.5 * psCy + 0.5);
+            #ifndef PHYSICALLY_CORRECT_LIGHTS
+              psHi *= PI;
+            #endif
+            irradiance += psHi;
+          }`))
+          .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+          {
+            float psD = dot(reflectedLight.directDiffuse, vec3(0.2126, 0.7152, 0.0722)), psI = dot(reflectedLight.indirectDiffuse, vec3(0.2126, 0.7152, 0.0722));
+            reflectedLight.indirectDiffuse *= mix(${v3a(HEMI_LIFT)}, vec3(1.0), smoothstep(${HEMI_SUN[0].toFixed(2)}, ${HEMI_SUN[1].toFixed(2)}, psD / max(psI, 1e-5)));
+          }`);
       };
-      faceMat.customProgramCacheKey = () => 'ps-limeface';
+      faceMat.customProgramCacheKey = () => 'ps-stoneface';
       const netTex = (() => {
         const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
         g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 0); g.lineTo(64, 64); g.moveTo(64, 0); g.lineTo(0, 64); g.stroke();
@@ -858,6 +869,8 @@ ${DIRT_COL}` : `
       // (no specular: thin wires catching the low sun read white. Drawn a little in front of the face it lies on)
       const netMat = new THREE.MeshLambertMaterial({ map: netTex, color: 0x121315, alphaTest: 0.45, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
       const posts = [], falls = [], fallG = rockGeometry(dr), tcol = new THREE.Color();
+      // (Task 8b fix) after the rain the face is wet stone, as the cut's ground beside it (the terrain shader's wetC) and the walls
+      const wetT = (c) => { if (o.wet) c.copy(wetJS(c, WET.stone)); };
       info.rock = 0; info.rockRows = 0; info.rockNets = 0; info.rockBuried = 0;
       const ground = RW.drawnAt ? (x, z, i) => RW.drawnAt(x, z, i) : (x, z) => surf(x, z).y;
       // (Task 11g) per side and sample of a rock run: how far out its cut reaches (its top + CUT_PAST) and how much of it is rock
@@ -885,7 +898,7 @@ ${DIRT_COL}` : `
           for (let k = k0 + 4; k < prof.length; k++) {
             if (!(prof[k][2] - y0 > 0.8 && (prof[k][1] - prof[k - 4][1]) / (4 * STEP) < SLOPE)) continue;
             const ka = Math.min(prof.length - 1, k + Math.round(TOP_AHEAD / STEP));
-            if (ka > k && (prof[ka][1] - prof[k][1]) / ((ka - k) * STEP) >= SLOPE) continue;
+            if (ka - k >= 4 && (prof[ka][1] - prof[k][1]) / ((ka - k) * STEP) >= SLOPE) continue;      // (within a metre of the profile's end: taken as the top)
             top = k; break;
           }
           return { i, bar, L0, prof, y0, top, H: Math.max(0.3, prof[top][2] - y0), along };
@@ -912,7 +925,7 @@ ${DIRT_COL}` : `
           const steep = (h) => { const hi = Math.min(y0 + H, Math.max(y0, h - 0.5) + 1), lo = Math.max(y0, hi - 1); return hi - lo < 0.2 ? 0 : (hi - lo) / Math.max(0.02, d(hi) - d(lo)); };
           const V = [], C = [];
           const Lf = Math.max(bar + 0.05, L0 - 0.12), yf = ground(...at(i, s, Lf), i) - 0.03;      // (the foot: on the drawn ground)
-          V.push([Lf, yf, Lf, yf - 0.22, 1, yf]); tcol.copy(P.lime).multiplyScalar(0.85 * 0.72); C.push(tcol.r, tcol.g, tcol.b);
+          V.push([Lf, yf, Lf, yf - 0.22, 1, yf]); tcol.copy(P.rock).multiplyScalar(0.85 * 0.72); wetT(tcol); C.push(tcol.r, tcol.g, tcol.b);
           for (let j = 0; j < J; j++) {
             const hb = y0 + Math.min(H, LH * j), ht = y0 + Math.min(H, LH * (j + 1)), F = L0 + (d(hb) - L0) * 0.85 - (joint ? -0.3 : blk[j][0]);
             for (const [f, shade] of [[0, 0.72], [0.5, 1], [1, 1.08]]) {
@@ -920,7 +933,7 @@ ${DIRT_COL}` : `
               const Le = Math.max(bar + 0.05, Math.min(F + (h - hb) * 0.15, dh - CLEAR)), ye = Math.max(h, gAt(Le) + 0.02);
               const Lb = dh + BURY, yb = Math.min(h, gAt(Lb)) - 0.25;
               V.push([Le, ye, Lb, yb, smoothstep(0.55, 1.1, steep(h)), h]);
-              tcol.copy(P.lime).lerp(P.limeLight, joint ? 0.1 : blk[j][1]).multiplyScalar(0.85 * (joint ? 0.6 : shade * (0.92 + 0.08 * (j % 2))));
+              tcol.copy(P.rock).lerp(P.rockLight, joint ? 0.1 : blk[j][1]).multiplyScalar(0.85 * (joint ? 0.6 : shade * (0.92 + 0.08 * (j % 2)))); wetT(tcol);
               C.push(tcol.r, tcol.g, tcol.b);
             }
           }
@@ -930,8 +943,9 @@ ${DIRT_COL}` : `
           // there. Such a layer starts where the one below ends (a joint, its darker foot); only a real ledge stays
           for (let j = 1; j < J; j++) if (Math.abs(V[3 * j + 1][0] - V[3 * j][0]) < LEDGE) { V[3 * j + 1][0] = V[3 * j][0]; V[3 * j + 1][1] = V[3 * j][1]; }
           // over the top: tucked into the hillside half a metre further out
-          const Lt = Math.max(bar + 0.05, prof[top][0] + 0.5), yt = gAt(Lt) - 0.25; V.push([Lt, yt, Lt, yt, 0, yt]); tcol.copy(P.lime).multiplyScalar(0.85); C.push(tcol.r, tcol.g, tcol.b);
+          const Lt = Math.max(bar + 0.05, prof[top][0] + 0.5), yt = gAt(Lt) - 0.25; V.push([Lt, yt, Lt, yt, 0, yt]); tcol.copy(P.rock).multiplyScalar(0.85); wetT(tcol); C.push(tcol.r, tcol.g, tcol.b);
           cols.push(C);
+          V.d = d; V.gAt = gAt;      // (the row's ground, for a face rising out of its toe: below)
           return V;
         });
         // whether each vertex shows: the steepness smoothed over five rows and three vertices (no single row pokes out of the
@@ -952,6 +966,23 @@ ${DIRT_COL}` : `
             let w = 0, n = 0; for (let q = Math.max(0, r - 2); q <= Math.min(rows.length - 1, r + 2); q++) for (let c = Math.max(1, k - 1); c <= Math.min(M - 2, k + 1); c++) { w += raw[q][c][4]; n++; }
             w = k === 0 ? 1 : k === M - 1 ? 0 : Math.min(wBelow, (w / n) * wEnd); if (k && w >= 0.5) shown = true; if (k && shown) wBelow = w;
             const on = w >= 0.5; row.push(on ? Le : Lb, on ? ye : yb); sh.push(on ? 1 : 0);
+          }
+          /* (Task 8b fix) a face rising out of its toe starts ON it. Its first vertex that shows stood where its layer stands, in
+             front of the ground by 15 % of the toe's width and the block's own step (F) - over a gentle toe metres in front of
+             where the ground reaches its height, hanging over the scree with a dark undercut below (up to 5.6 m on the Oberjoch).
+             It now stands where the ground reaches its height (CLEAR in front of it), on that ground; the rest of its layer stands
+             back from there as any layer does (0.15 m per metre up), and nothing above it stands out in front of what is below it
+             (an overhang over the toe would hang the same way) - each never closer to the ground than CLEAR */
+          let k1 = -1; for (let k = 1; k < M - 1; k++) if (sh[k]) { k1 = k; break; }
+          if (k1 > 1) {
+            const V = raw[r], kTop = 3 * Math.floor((k1 - 1) / 3) + 3, h1 = V[k1][5], L1 = Math.max(R.bar + 0.05, V.d(h1) - CLEAR);
+            let Lp = L1;
+            for (let k = k1; k < M - 1; k++) {
+              const h = V[k][5], dc = V.d(h) - CLEAR, Lw = k <= kTop ? L1 + (h - h1) * 0.15 : V[k][0];
+              const Le = k === k1 ? L1 : Math.max(R.bar + 0.05, Math.min(Math.max(Lw, Lp), dc)), ye = k === k1 ? V.gAt(Le) + 0.04 : Math.max(h, V.gAt(Le) + 0.02);
+              V[k][0] = Le; V[k][1] = ye; if (sh[k]) { row[k * 2] = Le; row[k * 2 + 1] = ye; }
+              Lp = Le;
+            }
           }
           verts.push(row); show.push(sh);
         });
@@ -1002,25 +1033,30 @@ ${DIRT_COL}` : `
           const e = Math.max(Math.hypot(P3[1][0] - P3[0][0], P3[1][1] - P3[0][1], P3[1][2] - P3[0][2]), Math.hypot(P3[2][0] - P3[0][0], P3[2][1] - P3[0][1], P3[2][2] - P3[0][2]), Math.hypot(P3[2][0] - P3[1][0], P3[2][1] - P3[1][1], P3[2][2] - P3[1][2]));
           const n = clamp(Math.ceil(e / 0.5), 2, 32), G = []; for (let a = 0; a <= n; a++) for (let b = 0; b <= n - a; b++) G.push([a / n, b / n, (n - a - b) / n]); return G;
         };
+        // (Task 8b fix) where a row's face rises out of its toe, it meets the ground at its first vertex that shows, not at its
+        // buried foot: its lowest 30 cm are counted from there (else the loop pushed that vertex out over the toe again)
+        // That vertex stays where it stands, on the ground, as the foot does
+        const kFoot = rows.map((R, r) => { for (let k = 1; k < M - 1; k++) if (show[r][k]) return k > 1 ? k : 0; return 0; });
+        const footY = kFoot.map((k, r) => verts[r][k * 2 + 1]);
         let dirty = tris;
         for (let pass = 0; pass < 12 && dirty.length; pass++) {
           const moved = new Set();
           for (const T of dirty) {
             const vs = [[T[0], T[1]], [T[2], T[3]], [T[4], T[5]]], P3 = vs.map(([r, k]) => xyz(r, k)), on = vs.map(([r, k]) => show[r][k]);
             const nOn = on[0] + on[1] + on[2];
-            const i = rows[T[0]].i, ox = t.nx[i] * sgn(s), oz = t.nz[i] * sgn(s), foot = Math.min(verts[T[0]][1], verts[T[2]][1]);
+            const i = rows[T[0]].i, ox = t.nx[i] * sgn(s), oz = t.nz[i] * sgn(s);
             let over = 0;
             // (a triangle running into the ground: only its corners that show are held clear of it)
             for (const [a, b, c] of nOn === 0 ? grid(P3) : nOn < 3 ? BC.slice(0, 3).filter((q, n) => on[n]) : BC) {
               const x = P3[0][0] * a + P3[1][0] * b + P3[2][0] * c, y = P3[0][1] * a + P3[1][1] * b + P3[2][1] * c, z = P3[0][2] * a + P3[1][2] * b + P3[2][2] * c;
               if (nOn === 0) { over = Math.min(over, ground(x, z, i) - y - 0.15); continue; }
-              if (y - foot < 0.3) continue;
+              if (y - (footY[T[0]] * a + footY[T[2]] * b + footY[T[4]] * c) < 0.3) continue;      // (Task 8b fix: each corner's row's own foot)
               over = Math.max(over, ground(x, z, i) - (y - 0.03), ground(x + ox * CLEAR / 2, z + oz * CLEAR / 2, i) - y);
             }
             if (nOn === 0) { if (over < 0) for (const [r, k] of vs) { verts[r][k * 2 + 1] += over; moved.add(r * M + k); } continue; }
             if (over <= 0) continue;
             for (const [r, k] of vs) {
-              if (!k || !show[r][k]) continue; const bar = rows[r].bar, L = verts[r][k * 2];
+              if (k <= kFoot[r] || !show[r][k]) continue; const bar = rows[r].bar, L = verts[r][k * 2];
               if (L > bar + 0.11) verts[r][k * 2] = Math.max(bar + 0.05, L - 0.06); else verts[r][k * 2 + 1] += over;
               moved.add(r * M + k);
             }
@@ -1032,7 +1068,7 @@ ${DIRT_COL}` : `
         for (let r = 0; r < rows.length; r++) for (let j = 1; j < J; j++) {
           const a = 3 * j, b = a + 1, A = raw[r][a], B = raw[r][b];
           if (!show[r][a] || !show[r][b] || A[0] !== B[0] || A[1] !== B[1]) continue;
-          const v = verts[r], pick = v[a * 2] < v[b * 2] || (v[a * 2] === v[b * 2] && v[a * 2 + 1] >= v[b * 2 + 1]) ? a : b, o = pick === a ? b : a;
+          const v = verts[r], pick = a === kFoot[r] ? a : v[a * 2] < v[b * 2] || (v[a * 2] === v[b * 2] && v[a * 2 + 1] >= v[b * 2 + 1]) ? a : b, o = pick === a ? b : a;
           v[o * 2] = v[pick * 2]; v[o * 2 + 1] = v[pick * 2 + 1];
         }
         // the mesh, its front toward the road on either side (sgn(s): the rows run the other way round on the left)
@@ -1070,7 +1106,7 @@ ${DIRT_COL}` : `
       }
       const postG = new THREE.BoxGeometry(0.09, 1.7, 0.09); postG.translate(0, 0.85, 0);
       inst(postG, new THREE.MeshStandardMaterial({ color: 0x3c3e41, roughness: 0.6, metalness: 0.4 }), posts, 'psRockNetPost');
-      inst(fallG, new THREE.MeshStandardMaterial({ color: P.lime, roughness: 1 }), falls, 'psRockFall');      // (Task 8b: the face's limestone)
+      inst(fallG, new THREE.MeshStandardMaterial({ color: o.wet ? wetJS(P.rock, WET.stone) : P.rock, roughness: 1 }), falls, 'psRockFall');      // (Task 8b fix: wet after the rain, as the ground)
       info.rockFalls = falls.length;
       /* (Task 11g) the cut's own ground as rock: where the hillside is too gentle for the face (a slope of 20-40 degrees) the
          terrain shader shades it grey limestone and scree instead of grass (terrainMat, ROCK_BAND). aRock on the ground meshes
@@ -2081,7 +2117,7 @@ ${DIRT_COL}` : `
     if (AX.Photo) AX.Photo.place(this, t, surf);      // the photographer's tripod (js/photo.js) - on every world: one with no photo point clears the last one's
     // a real road's roadside and race dressing (below): barriers by their baked type, road furniture, parking bays and houses
     const noTree = new Set();      // (1 m cells where a real road's trees must not stand: round the houses and marshal posts, the photographer's line of sight)
-    if (REAL) { this.dressInfo = realDressing({ sc, t, surf, RW, hw, KW, tm, inst: instChunks0, cover: (x, z) => stripCov.add(ckey(x, z)), noTree, ckey }); this.dressInfo.wide.push(...gateWide); }
+    if (REAL) { this.dressInfo = realDressing({ sc, t, surf, RW, hw, KW, tm, wet: K.wet, inst: instChunks0, cover: (x, z) => stripCov.add(ckey(x, z)), noTree, ckey }); this.dressInfo.wide.push(...gateWide); }
 
     /* ---- the stone bridge over the stream, and the water */
     if (t.stream) {

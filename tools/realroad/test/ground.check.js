@@ -237,6 +237,7 @@
      and over the meshes themselves:
        poke     a rock face's surface where it shows (userData.show: 6 points per triangle, the tuck over its top and its lowest
                 30 cm left out) more than 2 cm under the topmost drawn ground: the hillside pokes through the face
+                (Task 8b fix: a face rising out of a buried toe meets the ground at its first vertex that shows: its 30 cm from there)
        seam     (Task 11h) thin lines where a run meets the hillside, seen from the road: rock laid into the ground standing
                 out of it between its corners, and the wall top drawn through the hill by its polygon offset (below)
        ends     (Task 11i) every run's end close up: cameras on the asphalt's edge and the verge at 0.6-1.5 m, 2-8 m before and
@@ -437,7 +438,8 @@
         for (let q = 0; q < ix.count; q += 3) {
           const A = ix.getX(q), B = ix.getX(q + 1), Cc = ix.getX(q + 2); if (A % M === M - 1 || B % M === M - 1 || Cc % M === M - 1) continue;
           if (SH && !(SH[A] && SH[B] && SH[Cc])) continue;      // (where the face is laid into the ground on purpose: not shown)
-          const [i, s] = F[Math.floor(A / M)], foot = p.getY(Math.floor(A / M) * M);
+          // (Task 8b fix: where a row's foot lies buried and its face rises out of the toe, it meets the ground at its first vertex that shows)
+          const r0 = Math.floor(A / M) * M, [i, s] = F[Math.floor(A / M)]; let foot = p.getY(r0); if (SH && !SH[r0]) for (let k = 1; k < M - 1; k++) if (SH[r0 + k]) { foot = p.getY(r0 + k); break; }
           for (const [a, b, c] of [[1 / 3, 1 / 3, 1 / 3], [0.6, 0.2, 0.2], [0.2, 0.6, 0.2], [0.2, 0.2, 0.6], [0.5, 0.5, 0], [0, 0.5, 0.5]]) {
             const x = p.getX(A) * a + p.getX(B) * b + p.getX(Cc) * c, y = p.getY(A) * a + p.getY(B) * b + p.getY(Cc) * c, z = p.getZ(A) * a + p.getZ(B) * b + p.getZ(Cc) * c;
             if (y - foot < 0.3) continue; const g = gIdx(x, z); if (!isFinite(g)) continue; n++;
