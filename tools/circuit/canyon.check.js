@@ -7,9 +7,10 @@
               is terrainH without it to 0.0000 m (the flat band, the apron and the barriers' ground untouched; nothing rises there either)
      clear    on a 3 m grid round the track: every point the land changes lies 4 m or more past the barrier (the wider side) of every sample
               (beyond 55 m from the road the far ridge also takes the browser's road distance, Track._dRoad, as on a sea track: counted too)
-     mesas    the terracing does nothing nearer than 150 m from the road (any height, every grid point nearer, exact distance); on rising
-              ground beyond (a stand-in for the browser's mountains) half the points or more lie on flat treads `step` m apart, of 2-3
-              levels, nothing over the top level, and the steps between them are steep (cliffs, steeper than 1:1)
+     mesas    the mesas do nothing nearer than 150 m from the road (any height, every grid point nearer, exact distance); 30 buttes or more,
+              every one showing 2-3 tiers (its levels) with a flat top, every point a butte lifts 150 m or more from the road
+     gaps     not a closed ring: a sixth or more of 72 rays from the middle run out past no butte, and buttes stand on 8-55 % of the
+              ground 160-700 m from the road
      edge     (def.land.edge) along its span every 5 m: behind the barrier on its side the ground falls 25-40 m below the ground at the
               barrier, continuously (a steep cliff, never a jump: no step of more than 4 m in 50 cm - no gap, no hanging edge, the drop
               starting on the ground by the barrier, which stays as it was: ground); the gorge is only there - every point it
@@ -21,7 +22,7 @@
               crest, the lines to the arch's top and to the middle of its underside clear terrainH and the drawn ground by 0.3 m or more
      towers   (world) El Salto: rock towers and cairns on both sides of the lip, within 20 m of it along the road, every corner 1 m or
               more past the barrier on its side (beyond kerb, apron and barrier)
-     counts   (world, Hoch) meshes, instances and the far-LOD twins no more than the Waldring's
+     counts   (world, Hoch and Mittel) meshes, instances and the far-LOD twins no more than the Waldring's
      node     the track builds in under 2 s */
 'use strict';
 const path = require('path');
@@ -62,18 +63,31 @@ for (const id of ids) {
   ok(gMin >= 4, id + ' clear', changed + ' of ' + n2 + ' grid points shaped; the nearest ' + (gMin === 1e9 ? '-' : gMin.toFixed(2)) + ' m past a barrier (4 m or more)');
   if (LD.mesas) {
     const M = LD.mesas; ok(mMin === 1e9, id + ' mesas near', mMin === 1e9 ? 'no terracing nearer than 150 m from the road' : 'terracing ' + mMin.toFixed(1) + ' m from the road');
-    // on rising ground (from the road at 150 m, 0.5 m a metre, as the browser's mountains climb) along 36 rays from the bounds' centre
-    const cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2, lev = new Set(); let on = 0, all = 0, top = -1e9, steepest = 0;
-    for (let k = 0; k < 36; k++) {
-      const ux = Math.cos(k * Math.PI / 18), uz = Math.sin(k * Math.PI / 18); let prev = null;
-      for (let R = 0; R < 1400; R += 2) {
-        const x = cx + ux * R, z = cz + uz * R, d = t._dRoad(x, z); if (d < 300) { prev = null; continue; }
-        const h = M.y0 + 10 + (d - 150) * 0.5, g = t.mesaShape(h, x, z, d), u = (g - M.y0) / M.step; all++; top = Math.max(top, u);
-        if (Math.abs(u - Math.round(u)) < 0.0125) { on++; lev.add(Math.round(u)); }
-        if (prev != null) steepest = Math.max(steepest, Math.abs(g - prev) / 2); prev = g;
+    // the buttes: each 2-3 tiers (levels) seen on the ground, its top flat, all of it 150 m and more from the road; gaps between them
+    const BT = M.buttes, cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2; let badL = 0, near = 1e9, flat = 0; const lvN = {};
+    for (const q of BT) {
+      const seen = new Set(); let topLo = 1e9, topHi = -1e9;
+      for (let x = q.x - q.R * 1.45; x <= q.x + q.R * 1.45; x += 3) for (let z = q.z - q.R * 1.45; z <= q.z + q.R * 1.45; z += 3) {
+        const u = t.butteLv(q, x, z); if (u <= 0) continue;
+        const y = q.base + u * q.S, k = Math.round(u); if (Math.abs(u - k) < 0.02 && k >= 1) seen.add(k);
+        if (u > q.nL - 0.001) { topLo = Math.min(topLo, y); topHi = Math.max(topHi, y); }
+        if (u > 0.05) { let d = 1e9; for (let i = 0; i < t.n; i += 2) d = Math.min(d, Math.hypot(t.px[i] - x, t.pz[i] - z)); near = Math.min(near, d); }
       }
+      if (seen.size < 2 || !seen.has(q.nL) || q.nL < M.levels[0] || q.nL > M.levels[1]) badL++;
+      flat = Math.max(flat, topHi - topLo); lvN[q.nL] = (lvN[q.nL] || 0) + 1;
     }
-    ok(on / all > 0.5 && lev.size >= 2 && top <= M.levels[1] + 1e-9 && steepest > 1, id + ' mesas', (100 * on / all).toFixed(0) + ' % of ' + all + ' points on flat treads, levels ' + [...lev].sort().join(', ') + ' (step ' + M.step + ' m), highest ' + top.toFixed(2) + ', steepest riser ' + steepest.toFixed(1) + ' m/m');
+    ok(BT.length >= 30 && badL === 0 && near >= 150 && flat < 0.1, id + ' mesas', BT.length + ' buttes (' + Object.entries(lvN).map(([k, v]) => v + ' of ' + k + ' levels').join(', ') + '), each showing 2-3 tiers ' + (badL ? badL + ' do not' : 'all do') + ', tops flat to ' + flat.toFixed(2) + ' m, the nearest lifted point ' + near.toFixed(1) + ' m from the road');
+    // not a closed ring: of 72 rays from the bounds' centre, from where they leave the road for good out to 1400 m, how many meet no butte; and the
+    // share of the ground 160-700 m from the road a butte stands on
+    let open = 0, cov = 0, all2 = 0;
+    for (let k = 0; k < 72; k++) {
+      const ux = Math.cos(k * Math.PI / 36), uz = Math.sin(k * Math.PI / 36); let hit = false, Rs = 0;
+      for (let Rr = 0; Rr < 1400; Rr += 4) if (t._dRoad(cx + ux * Rr, cz + uz * Rr) < 40) Rs = Rr;
+      for (let Rr = Rs; Rr < 1400 && !hit; Rr += 4) if (t.butteAt(cx + ux * Rr, cz + uz * Rr) > -1e9) hit = true;
+      if (!hit) open++;
+    }
+    for (let x = cx - 1300; x <= cx + 1300; x += 10) for (let z = cz - 1300; z <= cz + 1300; z += 10) { const d = t._dRoad(x, z); if (d < 160 || d > 700) continue; all2++; if (t.butteAt(x, z) > -1e9) cov++; }
+    ok(open >= 12 && cov / all2 > 0.08 && cov / all2 < 0.55, id + ' mesa gaps', open + ' of 72 rays from the middle run out to 1400 m past no butte; buttes on ' + (100 * cov / all2).toFixed(0) + ' % of the ground 160-700 m from the road');
   }
   if (LD.edge) {
     const E = LD.edge, sd = E.sd; let dLo = 1e9, dHi = -1e9, jump = 0, nS = 0, worstAt = '';
@@ -144,8 +158,10 @@ if (WORLD) {
       ok(!!tw && sides.size === 2 && low >= 1 && far <= 20, id + ' towers', S.items.map((q) => q.kind + ' ' + q.side + ' ' + q.h + ' m').join(', ') + '; every corner ' + low.toFixed(2) + ' m or more past the barrier, within ' + far.toFixed(0) + ' m of the lip (s ' + S.lipS + ')');
     }
   }
-  const wr = W.counts(W.build('waldring', 'violet', 'high'));
-  for (const id of ids) { const c = counts[id]; ok(c.meshes <= wr.meshes && c.instances <= wr.instances && c.lodFarMeshes <= wr.lodFarMeshes, id + ' counts', 'Hoch: ' + c.meshes + ' meshes, ' + c.lodFarMeshes + ' far twins, ' + c.instances + ' instances (Waldring ' + wr.meshes + ', ' + wr.lodFarMeshes + ', ' + wr.instances + ')'); }
+  for (const q of ['high', 'medium']) {
+    const wr = W.counts(W.build('waldring', 'violet', q)), name = q === 'high' ? 'Hoch' : 'Mittel';
+    for (const id of ids) { const c = q === 'high' ? counts[id] : W.counts(W.build(id, 'violet', q)); ok(c.meshes <= wr.meshes && c.instances <= wr.instances && c.lodFarMeshes <= wr.lodFarMeshes, id + ' counts', name + ': ' + c.meshes + ' meshes, ' + c.lodFarMeshes + ' far twins, ' + c.instances + ' instances (Waldring ' + wr.meshes + ', ' + wr.lodFarMeshes + ', ' + wr.instances + ')'); }
+  }
 }
 console.log(bad ? 'canyon: ' + bad + ' FAILED' : 'canyon: all ok (' + ids.join(', ') + ', ' + (Date.now() - T0) + ' ms)');
 process.exit(bad ? 1 : 0);

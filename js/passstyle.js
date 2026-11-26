@@ -839,8 +839,10 @@ ${DIRT_COL}` : `
        either side of El Salto's lip; Los Buitres has its gorge */
     canyon: {
       id: 'canyon', bands: true,
-      pal: { gDeep: C('#b07c50'), gWarm: C('#c99a64'), gDry: C('#dcb684'), earth: C('#a2633e'), forestFloor: C('#9a5f3b'), rock: C('#a5502f'), rockLight: C('#bf6a42'),
-        band1: C('#983f26'), band2: C('#b95f39'), bandPale: C('#d6b48e') },
+      // (albedos worked back from the colours wanted in the low sun, three r128 with this light and curve: the sand flat in the sun about
+      // #c4a174-#dcc49c, the rock on a face half turned to the sun #a35a3c-#c27a4f with the pale band #d8c3a4)
+      pal: { gDeep: C('#9e8459'), gWarm: C('#ae9163'), gDry: C('#c4a974'), earth: C('#8b7250'), forestFloor: C('#937f5b'), rock: C('#5d463c'), rockLight: C('#664e43'),
+        band1: C('#583e35'), band2: C('#6b4d3e'), bandPale: C('#858275') },
       kinds: (rng) => ({ pines: [4.6, 6, 7.4].map((h) => deadTreeGeometry(rng, h)), leafs: [] }),
       trees: (rng, x, z, e) => (e > 6 && rng() < 0.0016 ? 0 : null),      // (a dead tree now and then: some fifty in all)
       scrub: {
@@ -866,9 +868,11 @@ ${DIRT_COL}` : `
        arch        (the canyon) a rock arch over the crest the turn climbs to (the first sample from its name on where the road, having
                    climbed at 8 % or more, levels to under 1.5 %), across the road. Its feet stand 2 m past the barriers either side
                    (the widest within 8 m along); its inner face is a squarish arch (superellipse of power 4), 15 m over the road's
-                   highest point there at the middle, 9 m or more over everything inside the barriers; about 20 rock pieces along it,
-                   thicker and deeper at the feet, banded as the canyon's rock, no corner inside that face (moved out to it). It casts
-                   no shadow: the low sun would lay it across the road just past the blind crest, a dark band like a hole. Seen from
+                   highest point there at the middle, 9 m or more over everything inside the barriers. One solid faceted rock swept
+                   along it: a deck 5.2 m thick and 7 m along the road at the crown, 11 m and 11.5 m at the feet, legs widening
+                   into the ground as buttresses; banded as the canyon's rock, no corner inside that face (moved out to it). It casts
+                   no shadow, legs included: the low sun would lay it across the road just past the blind crest, a dark band like a
+                   hole, and the legs' shadows are long bars over the same road. Seen from
                    the chase camera all the way up: no tree within 4 m of the lines from it to the arch's top
        cairns      (the canyon) at the lip of def.jump (or at the turn), on both sides: a rock tower of 8-10 m (a narrowing stack with a
                    wider cap) 3 m past the barrier, and a cairn of flat stones about 2 m high 9 m before it
@@ -944,30 +948,45 @@ ${DIRT_COL}` : `
           const dV = yi - v.y, dH = wIn(v.y) - Math.abs(l - c);
           if (dH < dV) { const l2 = c + Math.sign(l - c || 1) * (Math.abs(l - c) + dH + 0.02); v.set(ox + nx * l2 + tx * s2, v.y, oz + nz * l2 + tz * s2); } else v.y = yi + 0.02;
         };
-        const R = new RockSet(PQ, K.wet), N3 = new THREE.Vector3(nx, 0, nz), T3 = new THREE.Vector3(tx, 0, tz), UP = new THREE.Vector3(0, 1, 0);
-        // along the inner face (its arc length, densely sampled), a piece every 3.4 m: the face point, its outward normal, the piece's centre
-        // half its thickness out (4.6 m thick at the crown, 7.6 at the feet), 6-8.5 m deep along the road
+        const N3 = new THREE.Vector3(nx, 0, nz), T3 = new THREE.Vector3(tx, 0, tz), UP = new THREE.Vector3(0, 1, 0);
+        /* one solid, faceted rock: a cross-section of 8 corners (a box with its edges chamfered: th across the arch's line, dp along the
+           road) swept along the arch - up the left leg from under the ground, over the road along the inner face (its inner side on the
+           face, the deck's top flat), down the right leg. The deck 5.2 m thick and 7 m along the road at the crown, 11 m and 11.5 m at the
+           feet; below them the legs widen on as buttresses into the ground. Every corner wobbles a little (each ring, and each corner by
+           its own noise), corners inside the face go out to it; flat-shaded, coloured by the canyon's bands at their height */
+        const rings = [];      // [l, y (the ring's middle, metres over yr), nl, ny (outward), th, dp]
         const P2 = []; for (let k = 0; k <= 400; k++) { const th = Math.PI * k / 400, cs = Math.cos(th), sn = Math.sin(th); P2.push([c - a * Math.sign(cs) * Math.sqrt(Math.abs(cs)), H * Math.sqrt(sn)]); }
         const Ls = [0]; for (let k = 1; k < P2.length; k++) Ls.push(Ls[k - 1] + Math.hypot(P2[k][0] - P2[k - 1][0], P2[k][1] - P2[k - 1][1]));
-        const NP = Math.round(Ls[Ls.length - 1] / 3.4);
+        const NP = Math.round(Ls[Ls.length - 1] / 2.6), feet = [], gyF = [-1, 1].map((sg) => { const pf = at((sg < 0 ? l0 : l1) + sg * 5, 0, 0); return foot(pf.x, pf.z, 6) - yr; });
+        const thOf = (f) => 5.2 + 6 * Math.pow(1 - f, 2), dpOf = (f) => 7 + 4.5 * Math.pow(1 - f, 1.5);
+        const leg = (sg, down) => { const L = [], th0 = thOf(0), dp0 = dpOf(0), lf = sg < 0 ? l0 : l1; for (let y = -1.6; y > gyF[sg < 0 ? 0 : 1] - 3.5; y -= 2.6) { const g = -y; L.push([lf + sg * (th0 + 0.45 * g) / 2, y, sg, 0, th0 + 0.45 * g, dp0 + 0.55 * g]); } return down ? L : L.reverse(); };
+        rings.push(...leg(-1, false));
         for (let q = 0; q <= NP; q++) {
           const Lq = Ls[Ls.length - 1] * q / NP; let k = 1; while (k < Ls.length - 1 && Ls[k] < Lq) k++;
-          const [l, y] = P2[k], gl = 4 * (l - c) ** 3 / a ** 4, gy = 4 * Math.max(y, 0) ** 3 / H ** 4, gn = Math.hypot(gl, gy) || 1, nl = gl / gn, ny = gy / gn;
-          const f = y / H, th = 4.6 + 3.0 * (1 - f), dp = 6 + 2.5 * (1 - f), cl = l + nl * th / 2, cy = yr + y + ny * th / 2;
-          const ex = new THREE.Vector3().addScaledVector(N3, -ny).addScaledVector(UP, nl).multiplyScalar(3.4 * 0.72), ey = new THREE.Vector3().addScaledVector(N3, nl).addScaledVector(UP, ny).multiplyScalar(th / 2 * 1.05), ez = T3.clone().multiplyScalar(dp / 2);
-          const p = at(cl, cy, (r() - 0.5) * 0.8); R.add(r, p.x, p.y, p.z, ex, ey, ez, out, 0.92 + r() * 0.16);
+          const [l, y] = P2[k], gl = 4 * (l - c) ** 3 / a ** 4, gy = 4 * Math.max(y, 0) ** 3 / H ** 4, gn = Math.hypot(gl, gy) || 1, nl = gl / gn, ny = gy / gn, th = thOf(y / H);
+          rings.push([l + nl * th / 2, y + ny * th / 2, nl, ny, th, dpOf(y / H)]);
         }
-        // the feet: down from the road's height to under the ground, wider as they go
-        const feet = [];
-        for (const sg of [-1, 1]) {
-          const lf = (sg < 0 ? l0 : l1) + sg * 3.8, pf = at(lf, 0, 0), gy = foot(pf.x, pf.z, 4.5); feet.push(+(Math.abs(lf) - 3.8 - (sg < 0 ? B0 : B1)).toFixed(2));
-          for (let y = yr - 1.5, k = 0; y > gy - 4 && k < 8; y -= 3, k++) { const p = at(lf + sg * 0.4 * k, y, (r() - 0.5) * 0.8); R.add(r, p.x, p.y, p.z, N3.clone().multiplyScalar(4.2 + 0.3 * k), UP.clone().multiplyScalar(2.4), T3.clone().multiplyScalar(4.4 + 0.3 * k), out, 0.9 + r() * 0.14); }
-        }
-        sc.add(R.mesh('psArch', false));
+        rings.push(...leg(1, true));
+        const CS = [[1, 0.68], [0.72, 1], [-0.72, 1], [-1, 0.68], [-1, -0.68], [-0.72, -1], [0.72, -1], [1, -0.68]];      // (the section: n, along the road)
+        const V = rings.map(([l, y, nl, ny, th, dp], k) => {
+          const jr = 1 + 0.1 * (r() - 0.5), sh = (r() - 0.5) * 0.9, Nn = new THREE.Vector3().addScaledVector(N3, nl).addScaledVector(UP, ny), C0 = at(l, yr + y, sh);
+          return CS.map(([u, w], j) => { const v = C0.clone().addScaledVector(Nn, u * th / 2 * jr * (1 + 0.09 * nA(k * 1.7 + j * 2.3, j * 0.9 - k))).addScaledVector(T3, w * dp / 2 * (1 + 0.08 * nA(j * 3.1 - k * 0.7, k * 1.3))); out(v); return v; });
+        });
+        const pos = [], col = [], cc = new THREE.Color(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), cr = new THREE.Vector3();
+        const tri = (A, B2, C2, mid) => {      // (wound to face away from the section's middle: drawn from outside)
+          e1.subVectors(B2, A); e2.subVectors(C2, A); cr.crossVectors(e1, e2); const o = new THREE.Vector3().add(A).add(B2).add(C2).multiplyScalar(1 / 3).sub(mid);
+          for (const v of cr.dot(o) >= 0 ? [A, B2, C2] : [A, C2, B2]) { pos.push(v.x, v.y, v.z); bandJS(PQ, v.x, v.y, v.z, nA(v.x * 0.7, v.z * 0.7), cc); if (K.wet) cc.copy(wetJS(cc, WET.stone)); col.push(cc.r, cc.g, cc.b); }
+        };
+        const midOf = (k) => V[k].reduce((m, v) => m.add(v), new THREE.Vector3()).multiplyScalar(1 / 8);
+        for (let k = 0; k + 1 < V.length; k++) { const m = midOf(k).add(midOf(k + 1)).multiplyScalar(0.5); for (let j = 0; j < 8; j++) { const j1 = (j + 1) % 8; tri(V[k][j], V[k][j1], V[k + 1][j1], m); tri(V[k][j], V[k + 1][j1], V[k + 1][j], m); } }
+        for (const k of [0, V.length - 1]) { const m = midOf(k), o = midOf(k ? k - 1 : 1); for (let j = 1; j < 7; j++) tri(V[k][0], V[k][j], V[k][j + 1], o); }      // (the ends, under the ground)
+        for (const sg of [-1, 1]) feet.push(+((sg < 0 ? -l0 : l1) - (sg < 0 ? B0 : B1)).toFixed(2));
+        const ag = new THREE.BufferGeometry(); ag.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ag.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); ag.computeVertexNormals(); ag.computeBoundingSphere();
+        const am = new THREE.Mesh(ag, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true })); am.castShadow = false; am.receiveShadow = true; am.name = 'psArch'; sc.add(am);
         // the least clearance over the ride (road, kerbs and apron) and inside the barriers, from its corners; the lowest corner's
         // metres past the barrier (on its own side) of all those under 9 m over the road
         const ride = [0, 1].map((sd) => { let m = 0; for (let k = -8; k <= 8; k++) { const j = W(iC + k); m = Math.max(m, t.kerbEdge(sd, j) + (t.apronW ? t.apronW[sd][j] : 0) + 0.6); } return m; });
-        let clrRide = 1e9, clrBar = 1e9, low = 1e9; const pp = R.pos;
+        let clrRide = 1e9, clrBar = 1e9, low = 1e9; const pp = pos;
         for (let k = 0; k < pp.length; k += 3) {
           const j = t.nearest(pp[k], pp[k + 2], iC), l = t.lateral(j, pp[k], pp[k + 2]), sd = l < 0 ? 0 : 1, hy = pp[k + 1] - t.py[j];
           if (Math.abs(l) <= ride[sd]) clrRide = Math.min(clrRide, hy); if (Math.abs(l) <= t.bar[sd][j]) clrBar = Math.min(clrBar, hy);
@@ -975,7 +994,7 @@ ${DIRT_COL}` : `
         }
         // seen on the climb: from the chase camera every 20 m from the foot of the turn to 30 m before the crest, the lines to the arch's top
         // and to the middle of its underside, over the ground as drawn (tools/circuit/canyon.check.js asks the same of terrainH)
-        const top = at(c, yr + H + 4.6, 0), sight = [1e9, 1e9];
+        const top = at(c, yr + H + 5, 0), sight = [1e9, 1e9];
         for (let sm = i0 * t.ds; sm <= iC * t.ds - 30; sm += 20) {
           const j = W(Math.round((sm - 6) / t.ds)), ex = t.px[j], ey = t.py[j] + 2.5, ez = t.pz[j], L = Math.hypot(top.x - ex, top.z - ez);
           [top.y, yr + H].forEach((ty, q) => { for (let d = 1; d < L - 6; d += 1) { const f2 = d / L; sight[q] = Math.min(sight[q], ey + (ty - ey) * f2 - ground(ex + (top.x - ex) * f2, ez + (top.z - ez) * f2)); } });
@@ -983,7 +1002,7 @@ ${DIRT_COL}` : `
         }
         cover(ox, oz, 4); for (const sg of [-1, 1]) { const pf = at((sg < 0 ? l0 : l1) + sg * 4, 0, 0); cover(pf.x, pf.z, 7); }
         info[name] = { kind, ...where(ox + nx * c, yr, oz + nz * c), crestS: Math.round(iC * t.ds), span: +(l1 - l0).toFixed(1), h: H, bars: [+B0.toFixed(1), +B1.toFixed(1)], ride: ride.map((v) => +v.toFixed(1)),
-          clearRide: +clrRide.toFixed(2), clearBar: +clrBar.toFixed(2), lowPastBar: +low.toFixed(2), feetPastBar: feet, pieces: R.n, shadow: false, sightTop: +sight[0].toFixed(2), sightUnder: +sight[1].toFixed(2) };
+          clearRide: +clrRide.toFixed(2), clearBar: +clrBar.toFixed(2), lowPastBar: +low.toFixed(2), feetPastBar: feet, rings: rings.length, shadow: false, sightTop: +sight[0].toFixed(2), sightUnder: +sight[1].toFixed(2) };
       } else if (kind === 'cairns') {
         const J = t.def.jump, iL = J ? W(Math.round((J[0] + J[1] + J[2]) / t.ds)) : i0, its = []; info[name] = { lipS: Math.round(iL * t.ds), items: its };
         const R = new RockSet(PQ, K.wet), UP = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
@@ -1896,11 +1915,11 @@ ${DIRT_COL}` : `
         const q = TN.lastSea, add = rg * (smoothstep(60, 500, dRoad(x, z)) - smoothstep(60, 500, dOld)) + rise(x, z) * smoothstep(0, 250, -q);
         return TN.seaFar(x, z, q > -12 ? TN.seaShape(TN.lastNat + add, q, x, z) : TN.seaLift(h + add));      // (seaFar: the outer ground ends in the sea)
       }
-      /* (the canyon: from 155 m from the road the mesas terrace the ground with the mountains' rise on it - Track.mesaShape on the height
-         before the terracing; nearer, where it does nothing, as everywhere) */
+      /* (the canyon: no mountain walls - a plain to the horizon, its benches and buttes from 155 m from the road: Track.mesaShape on the
+         height before them, as terrainH has it; nearer, where the rise is still nothing, as everywhere) */
       if (LAND && LAND.mesas) {
-        const dr = dRoad(x, z), add = rg * (smoothstep(60, 500, dr) - smoothstep(60, 500, dOld)) + rise(x, z);
-        return dr > 150 ? TN.mesaShape(TN.lastPre + add, x, z, dr) : h + add;
+        const dr = dRoad(x, z), cor = rg * (smoothstep(60, 500, dr) - smoothstep(60, 500, dOld));
+        return dr > 150 ? TN.mesaShape(TN.lastPre + cor, x, z, dr) : h + cor + rise(x, z);
       }
       h += rg * (smoothstep(60, 500, dRoad(x, z)) - smoothstep(60, 500, dOld));
       return h + rise(x, z);

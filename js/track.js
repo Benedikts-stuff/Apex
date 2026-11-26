@@ -134,10 +134,10 @@
     rough: { base: 0.004, baseLam: [14, 31], swells: [[2344, 0.45, 30]] },
     kerbs: { in: [2.0, 3.0], out: [1.5, 2.4] }, apron: 5,
     cut: [[290, 359]],      // La Mesa, entry to exit
-    // the canyon look (js/passstyle.js LOOKS.canyon) and its land (Track._landSetup): a sandy floor with low rock steps near the road, the
-    // far ground terraced into mesas of 1-3 levels 40 m apart from 155 m out, and behind the outside barrier of Los Buitres' fast right
-    // (the -n side) the ground falling 32 m under the road into a gorge
-    look: 'canyon', land: { steps: 2.6, mesas: { step: 40, levels: [1, 3], rise: 0.22 }, edge: [2330, 2480, -1, 32] },
+    // the canyon look (js/passstyle.js LOOKS.canyon) and its land (Track._landSetup): a sandy floor with low rock steps near the road, a
+    // plain beyond with low benches here and there and separate buttes and mesas of 2-3 levels (24-40 m each) from 150 m out, and behind
+    // the outside barrier of Los Buitres' fast right (the -n side) the ground falling 32 m under the road into a gorge
+    look: 'canyon', land: { steps: 2.6, mesas: { step: [24, 40], levels: [2, 3], bench: 9, n: 70 }, edge: [2330, 2480, -1, 32] },
     turns: [[290, 'LA MESA'], [449, 'EL COYOTE'], [706, 'LA PARED'], [1146, 'EL MIRADOR'], [1551, 'LA CUEVA'], [1682, 'EL SALTO'], [1975, 'LAS AGUJAS'],
       [2154, 'LOS BUITRES'], [2697, 'EL ARROYO'], [2964, 'LA CANTERA']],
     // tools/circuit/check.js: icons = [name, from, to, rise min, max [m], steepest grade min, max (signed, - = down)]
@@ -899,17 +899,18 @@
        flat band, the apron and the ground by the barriers stay exactly as without it (tools/circuit/canyon.check.js). Built in node too.
          steps  the floor near the road terraced in patches into low steps of `steps` m (each riser over the top third of its step, steep:
                 the terrain shader draws it as rock), fading out between 130 and 160 m from the road
-         mesas  { step, levels: [lo, hi], rise }: from 155 m from the road (eased in to 240 m) the ground terraced into tablelands - flat
-                treads `step` m apart in world height (from the lowest road - 4 m), each riser over the top `rise` of its step (cliffs),
-                no higher than lo ... hi steps (a slow noise picks the cap, steep where it changes): flat-topped mesas of 1-3 levels. In the
-                browser the mountains' rise comes on before the terracing (mesaShape on lastPre, the height before it: js/passstyle.js natAt)
+         mesas  { step: [lo, hi], levels: [lo, hi], bench, n }: the plain from 155 m out (no mountain walls: js/passstyle.js natAt leaves the
+                rise out) with low benches of `bench` m in patches, and on it up to n separate buttes (placed once, with random numbers of
+                their own, so that every one stands 150 m or more from the road and clear of the others): each an irregular, sometimes
+                long outline 45-150 m across, of `levels` flat-topped tiers (a bench, a step, the top) each `step` m high, with steep sides,
+                on the lowest plain round it. mesaShape: the plain's benches and the highest butte at a point (exactly h nearer than 155 m)
          edge   [s0, s1, side, depth] (Los Buitres): behind the barrier on side `side` (-1 the -n side, +1 the +n side) from s0 to s1, eased in
                 and out over 50 m before and after, the ground falls to `depth` m under the road: from 4 m past that barrier over 14 m (a
                 cliff), a floor out to 42 m past it, up again by 66 m - a gorge between the road and the land beyond */
     _landSetup() {
       const L = this.def.land, N = this.n, B = new Float32Array(N); let yMin = 1e9;
       for (let i = 0; i < N; i++) { B[i] = Math.max(this.bar[0][i], this.bar[1][i]); yMin = Math.min(yMin, this.py[i]); }
-      const M = L.mesas ? { step: L.mesas.step, levels: L.mesas.levels, rise: L.mesas.rise, y0: yMin - 4 } : null;
+      const M = L.mesas ? { step: L.mesas.step, levels: L.mesas.levels, bench: L.mesas.bench, buttes: [], cells: new Map(), CELL: 300 } : null;
       let E = null;
       if (L.edge) {
         const [s0, s1, side, depth] = L.edge, T = 50, i0 = Math.round((s0 - T) / this.ds), i1 = Math.round((s1 + T) / this.ds), bb = [1e9, 1e9, -1e9, -1e9];
@@ -917,8 +918,25 @@
         const R = 140; bb[0] -= R; bb[1] -= R; bb[2] += R; bb[3] += R;
         E = { s0, s1, side, depth, sd: side > 0 ? 1 : 0, T, i0, i1, bb };
       }
-      this.land = { DR: this._dRoadGrid(), B, steps: L.steps || 0, mesas: M, edge: E };
+      this.land = { DR: this._dRoadGrid(), B, steps: L.steps || 0, mesas: null, edge: E };
       this.lastPre = 0;
+      if (M) {      // (the buttes stand on the plain as it is without them: placed before land.mesas is set)
+        const r = AX.RNG(2026112672), b = this.bounds, cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2, H = COARSE - 150;
+        for (let k = 0; k < 4000 && M.buttes.length < L.mesas.n; k++) {
+          const x = cx + (r() * 2 - 1) * H, z = cz + (r() * 2 - 1) * H, R = 45 * Math.pow(150 / 45, r()), el = 0.5 + r() * 0.5, ang = r() * Math.PI;
+          const nL = L.mesas.levels[0] + Math.floor(r() * (L.mesas.levels[1] - L.mesas.levels[0] + 1)), S = L.mesas.step[0] + r() * (L.mesas.step[1] - L.mesas.step[0]), seed = r() * 100;
+          if (this._dRoad(x, z) < R * 1.45 + 165) continue;      // (its widest wobble 1.4 R out, then 150 m and more to the road)
+          if (M.buttes.some((q) => Math.hypot(q.x - x, q.z - z) < (q.R + R) * 1.15)) continue;      // (a gap to every other)
+          let base = 1e9; for (const [ox, oz] of [[0, 0], [R, 0], [-R, 0], [0, R], [0, -R]]) base = Math.min(base, this.terrainH(x + ox, z + oz) - 2);
+          const a = [1, 0.62 + r() * 0.12, 0.34 + r() * 0.1].slice(0, nL);      // (the tiers' extents: the bench, the step, the top)
+          const off = a.map((ak, k) => { const t = r() * 6.283, m = k ? (1 - ak) * (0.4 + r() * 0.5) : 0; return [Math.cos(t) * m, Math.sin(t) * m]; });      // (each tier off the middle toward one side)
+          const q = { x, z, R, el, ca: Math.cos(ang), sa: Math.sin(ang), nL, S, seed, base, a, off };
+          M.buttes.push(q);
+          const c0 = Math.floor((x - R * 1.45) / M.CELL), c1 = Math.floor((x + R * 1.45) / M.CELL), d0 = Math.floor((z - R * 1.45) / M.CELL), d1 = Math.floor((z + R * 1.45) / M.CELL);
+          for (let i = c0; i <= c1; i++) for (let j = d0; j <= d1; j++) { const key = i + ',' + j; (M.cells.get(key) || M.cells.set(key, []).get(key)).push(q); }
+        }
+        this.land.mesas = M;
+      }
     }
     // (x, z) on the canyon's land: h the ground so far, d the distance to the road, gmin metres past the nearest widest barrier (55 m round)
     _landH(x, z, h, d, gmin) {
@@ -943,12 +961,26 @@
       const e = this.lateral(j, x, z) * E.side - this.bar[E.sd][j], P = smoothstep(4, 18, e) * (1 - smoothstep(42, 66, e));
       return P > 0 ? { w: A * P, y: this.py[j] - E.depth } : null;
     }
-    // the mesas: the ground h at (x, z), d metres from the road, terraced (def.land.mesas; exactly h nearer than 155 m)
+    // the mesas: the plain h at (x, z), d metres from the road, with its benches and buttes (def.land.mesas; exactly h nearer than 155 m)
     mesaShape(h, x, z, d) {
-      const M = this.land && this.land.mesas, w = M ? smoothstep(155, 240, d) : 0; if (w <= 0) return h;
-      const u = (h - M.y0) / M.step, k = Math.floor(u), cap = M.levels[0] + (M.levels[1] - M.levels[0]) * smoothstep(0.4, 0.6, vnoise2(x * 0.004 + 1.7, z * 0.004 - 3.3));
-      const t = Math.min(k + smoothstep(1 - M.rise, 1, u - k), cap);
-      return lerpN(h, M.y0 + t * M.step, w);
+      const M = this.land && this.land.mesas; if (!M || !(d > 155)) return h;
+      let g = h; const wb = smoothstep(155, 240, d) * smoothstep(0.52, 0.62, vnoise2(x * 0.006 + 8.1, z * 0.006 - 4.4));
+      if (wb > 0) { const u = g / M.bench, k = Math.floor(u); g = lerpN(g, (k + smoothstep(0.7, 1, u - k)) * M.bench, wb); }
+      const y = this.butteAt(x, z); return y > g ? y : g;
+    }
+    // the highest butte at (x, z), or -1e9: each tier k (out to a[k] of the outline, every tier's edge wobbling on its own) S m over the last
+    butteAt(x, z) {
+      const M = this.land.mesas, L = M.cells.get(Math.floor(x / M.CELL) + ',' + Math.floor(z / M.CELL)); if (!L) return -1e9;
+      let best = -1e9;
+      for (const q of L) { const lv = this.butteLv(q, x, z); if (lv > 0) best = Math.max(best, q.base + lv * q.S); }
+      return best;
+    }
+    // how many of butte q's tiers stand at (x, z): 0 off it ... q.nL on its top (in between on the steep sides)
+    butteLv(q, x, z) {
+      const dx = x - q.x, dz = z - q.z, u = (dx * q.ca + dz * q.sa) / q.R, v = (-dx * q.sa + dz * q.ca) / (q.R * q.el); if (Math.hypot(u, v) > 1.45) return 0;
+      const wob = 0.3 * (vnoise2(x * 0.011 + q.seed, z * 0.011 - q.seed) - 0.5); let lv = 0;
+      for (let k = 0; k < q.nL; k++) { const rk = Math.hypot(u - q.off[k][0], v - q.off[k][1]) + wob + 0.1 * (vn(x * 0.03 + q.seed + k * 7.3, z * 0.03 - k * 3.1) - 0.5); lv += smoothstep(q.a[k] + 0.035, q.a[k] - 0.035, rk); }
+      return lv;
     }
 
     /* ---------- a mountain stream crossing under the road (stone bridge) */
