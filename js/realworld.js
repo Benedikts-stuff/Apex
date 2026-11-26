@@ -888,7 +888,7 @@
       const ridge = eaves + hv * PITCH, OE = big ? 1.5 : 0.85, OG = big ? 1.4 : 1.0, ye = eaves - OE * PITCH;
       let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
       for (const i of [-1, 1]) for (const j of [-1, 1]) { const x = ox + i * (hu + OG) * ux - j * (hv + OE) * uz, z = oz + i * (hu + OG) * uz + j * (hv + OE) * ux; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-      H.push({ self, P, ux, uz, hu, hv, ox, oz, ground, sgn, big, edges, fill: area / (4 * hu * hv), h, base, floor, eaves, ns, sh, wood, ridge, OE, OG, ye, x0, x1, z0, z1, px0: Math.min(...P.map((p) => p[0])), px1: Math.max(...P.map((p) => p[0])), pz0: Math.min(...P.map((p) => p[1])), pz1: Math.max(...P.map((p) => p[1])) });
+      H.push({ self, P, ux, uz, hu, hv, ox, oz, ground, sgn, big, edges, h, base, floor, eaves, ns, sh, wood, ridge, OE, OG, ye, x0, x1, z0, z1, px0: Math.min(...P.map((p) => p[0])), px1: Math.max(...P.map((p) => p[0])), pz0: Math.min(...P.map((p) => p[1])), pz1: Math.max(...P.map((p) => p[1])) });
     });
     // another building's footprint at (x, z) (a window or door would face into it); another house's body or eaves box at (x, z)
     // between heights y0 and y1 (a balcony would pierce its wall or roof)
@@ -903,10 +903,10 @@
       return Math.abs(u) <= o.hu + o.OG + 0.1 && Math.abs(v) <= o.hv + o.OE + 0.1 && y1 > o.base && y0 < o.ridge - Math.max(0, Math.abs(v) - 0.1) * PITCH + 0.1;
     });
 
-    // a house's roof rectangles in its frame (u along the box's ridge, v across; .Q the footprint in that frame): the box where the
-    // footprint fills 90 % of it, else the footprint's outline cut on the lines through its corners (corners within 0.75 m of each
-    // other on one line; a round footprint on a 2.5 m grid instead), the cells whose middle is inside it, joined largest
-    // rectangle first. Each: centre cu, cv, its ridge along u (alongU) or v, half length hl along the ridge, half width hw, ridge height
+    // a house's roof rectangles in its frame (u along the box's ridge, v across; .Q the footprint in that frame): the footprint's
+    // outline cut on the lines through its corners (corners within 0.75 m of each other on one line; a round footprint on a 2.5 m
+    // grid instead), the cells inside it, joined largest rectangle first (a plain rectangle: one cell, the box; a box with a corner
+    // missing: an L, not the box over the missing corner). Each: centre cu, cv, its ridge along u (alongU) or v, half length hl along the ridge, half width hw, ridge height
     // More than FLATN rectangles (a round footprint, or long walls slanted across the frame: a stair of small roofs): none, the
     // house gets a flat roof over its footprint instead (a dark fascia round its top, the roof slab a little over the eaves)
     const SNAP = 0.75, CELLIN = 3, FLATN = 16;      // (a cell is roofed when 3 of 9 points over it are inside the footprint: no open wall top at a slanted wall)
@@ -916,7 +916,7 @@
       const mk = (u0, u1, v0, v1) => { const a = (u1 - u0) / 2, b = (v1 - v0) / 2, alongU = a >= b, hw = alongU ? b : a;
         return { u0, u1, v0, v1, cu: (u0 + u1) / 2, cv: (v0 + v1) / 2, alongU, hl: alongU ? a : b, hw, ridge: eaves + hw * PITCH }; };
       let R = [];
-      if (hs.fill < 0.9) {
+      {
         const lines = (k, lo, hi) => {
           const a = Q.map((p) => p[k]).sort((x, y) => x - y), c = [];
           for (const x of a) { if (c.length && x - c[c.length - 1][1] < SNAP) c[c.length - 1][1] = x; else c.push([x, x]); }
@@ -944,6 +944,31 @@
       }
       if (R.length > FLATN) R = [];      // (a round or slanted footprint: no stair of small roofs, a flat roof along its walls instead)
       else if (!R.length) R = [mk(-hu, hu, -hv, hv)];
+      // a rectangle's side on an outside wall that runs slanted (or a box over a notched footprint) is moved in to the wall: the
+      // roof may then stand back from the wall by up to TRIM_G at a gable end (under the gable overhang), not at all along the eaves,
+      // and covers no more ground outside than that leaves (before, it reached to the wall's outermost corner: metres of roof in
+      // the air over a slanted end, a gable and its windows standing out past the house)
+      const TRIM_G = Math.max(0.3, hs.OG - 0.4);
+      R = R.map((r) => {
+        const b = [r.u0, r.u1, r.v0, r.v1], nb = b.slice();
+        for (let s = 0; s < 4; s++) {
+          const onU = s < 2, sg = s % 2 ? 1 : -1, lo = onU ? r.v0 : r.u0, hi = onU ? r.v1 : r.u1, span = onU ? r.u1 - r.u0 : r.v1 - r.v0;
+          if (hi - lo < 1 || span < 2) continue;
+          const pt = (along, depth) => (onU ? [b[s] - sg * depth, along] : [along, b[s] - sg * depth]);
+          const inOther = (p) => R.some((o) => o !== r && p[0] >= o.u0 - 0.05 && p[0] <= o.u1 + 0.05 && p[1] >= o.v0 - 0.05 && p[1] <= o.v1 + 0.05);
+          let dmin = 1e9, dmax = 0, shared = false;
+          for (let k = 0; k < 9; k++) {
+            const al = lo + 0.3 + (hi - lo - 0.6) * k / 8;
+            if (inOther(pt(al, -0.3))) { shared = true; break; }
+            let dd = 0; while (dd < span - 1 && !inPoly(Q, ...pt(al, dd + 0.05))) dd += 0.1;
+            dmin = Math.min(dmin, dd); dmax = Math.max(dmax, dd);
+          }
+          if (shared) continue;
+          const gable = onU === r.alongU, d = Math.min(dmax, dmin + (gable ? TRIM_G : 0));
+          if (d > 0.2) nb[s] = b[s] - sg * d;
+        }
+        return nb[1] - nb[0] >= 1 && nb[3] - nb[2] >= 1 && (nb[0] !== b[0] || nb[1] !== b[1] || nb[2] !== b[2] || nb[3] !== b[3]) ? mk(...nb) : r;
+      });
       R.Q = Q;
       return R;
     }
@@ -964,16 +989,16 @@
         quad([xa, ta, za], [xb, tb, zb], [xb, wood, zb], [xa, wood, za], RENDER);
         if (eaves > wood + 1e-3) quad([xa, wood, za], [xb, wood, zb], [xb, eaves, zb], [xa, eaves, za], WOOD);
       }
-      // the roof over the footprint as rectangles (RR): one, the box, where the footprint fills 90 % of it; an L, T or U (a box
-      // wider than the house) as the rectangles of its outline, each with its own gabled roof over its long side (same eaves, same
+      // the roof over the footprint as rectangles (RR): one, the box, for a rectangular house; an L, T or U (a box wider than the
+      // house) as the rectangles of its outline, each with its own gabled roof over its long side (same eaves, same
       // pitch). A rectangle's end on an outside wall is a gable (with its overhang, and its windows where the whole end is outside);
       // one that runs into a part at least as wide carries its roof on until it meets that part's roof (a cross gable: no gable
       // wall, no window in the air); one that meets a narrower part ends in a gable over that part's roof
       const RR = roofRects(hs), RF = (r, p, q) => (r.alongU ? [r.cu + p, r.cv + q] : [r.cu - q, r.cv + p]), RWp = (r, p, q, y) => { const [u, v] = RF(r, p, q); return W(u, v, y); };
       for (const r of RR) r.ends = [-1, 1].map((sg) => {
-        let out = 0;
-        for (let k = 0; k < 5; k++) { const [u, v] = RF(r, sg * (r.hl + 0.3), (k / 2 - 1) * Math.max(0, r.hw - 0.3)); if (!inPoly(RR.Q, u, v)) out++; }
-        if (out >= 3) return { over: OG, tri: true, win: out === 5 };
+        let out = 0, on = 0;      // (on: the gable stands on the wall, the footprint just inside its end all along it)
+        for (let k = 0; k < 5; k++) { const q = (k / 2 - 1) * Math.max(0, r.hw - 0.3), [u, v] = RF(r, sg * (r.hl + 0.3), q), [ui, vi] = RF(r, sg * (r.hl - 0.3), q); if (!inPoly(RR.Q, u, v)) out++; if (inPoly(RR.Q, ui, vi)) on++; }
+        if (out >= 3) return { over: OG, tri: true, win: out === 5 && on === 5 };
         const [u, v] = RF(r, sg * (r.hl + 0.3), 0), n = RR.find((o) => o !== r && u >= o.u0 && u <= o.u1 && v >= o.v0 && v <= o.v1);
         if (n && n.hw >= r.hw - 0.05) {
           const dep = r.alongU ? (sg > 0 ? n.u1 - (r.cu + r.hl) : r.cu - r.hl - n.u0) : (sg > 0 ? n.v1 - (r.cv + r.hl) : r.cv - r.hl - n.v0);
