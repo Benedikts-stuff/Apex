@@ -323,11 +323,14 @@
   // wet: null on a dry road; after the rain { q: the graphics level (WETQ), K: the sky (its colours are mirrored), mir: the
   // uniforms of the bikes' mirror (uMirror...; drawn and set in js/wet.js) }. A dry road's shader is exactly what it was
   // dash: [line, period] in metres for the centre line (a real road: the German rural 6 m line, 12 m gap); default the pass's 9 m half and half
-  function roadMat(hw, loop, kw, lapLen, dirt, wet, dash) {
+  // apron (a circuit with def.apron only): the ribbon carries aAp, how wide the apron is on either side (left, right) from the kerb's
+  // edge (from the road's edge where there is no kerb; 0: none). Without it the shader is exactly what it was
+  // (tools/circuit/road_shader_same.check.js)
+  function roadMat(hw, loop, kw, lapLen, dirt, wet, dash, apron) {
     const m = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    const WQ = wet ? WETQ[wet.q] || WETQ.high : null;
+    const WQ = wet ? WETQ[wet.q] || WETQ.high : null, AP = !!(loop && apron);
     m.onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aRd; varying vec2 vR; attribute vec3 aKb; varying vec3 vKb;' + (wet ? ' attribute float aWd; varying float vWd;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvR = aRd; vKb = aKb;' + (wet ? ' vWd = aWd;' : ''));
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aRd; varying vec2 vR; attribute vec3 aKb; varying vec3 vKb;' + (wet ? ' attribute float aWd; varying float vWd;' : '') + (AP ? ' attribute vec2 aAp; varying vec2 vAp;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvR = aRd; vKb = aKb;' + (wet ? ' vWd = aWd;' : '') + (AP ? ' vAp = aAp;' : ''));
       if (dirt) { sh.uniforms.uDirt = { value: dirt.tex }; sh.uniforms.uDirtR = { value: dirt.range }; }
       if (wet) {
         const K = wet.K; Object.assign(sh.uniforms, { uWTop: { value: K.top }, uWTopSun: { value: K.topSun }, uWWarm: { value: K.hazeWarm }, uWCool: { value: K.hazeCool }, uWDisc: { value: K.sunDisc }, uWGrad: { value: K.grad } }, wet.mir);
@@ -373,7 +376,20 @@
             dc = mix(dc, ${v3(P.dirtMoist)}, 0.45);      // after the rain: all of it damp and dark (no mirror: it stays dirt)` : ''}
             c = mix(c, dc, dAmt);
           }`;
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vR; varying vec3 vKb;\n' + GLSL_NOISE + '\n' + DIRT_PARS + WET_PARS)
+      // the apron: asphalt run-off behind the kerb (SURF.RUNOFF), a little lighter than the road and of a coarser grain (the grain
+      // fades out with distance before it can shimmer), its outer half painted green; the paint's inner edge wanders a little and
+      // is worn thin in places. It starts where the kerb ends (where none is painted, at the road's edge: the white line stays)
+      // and runs to the ribbon's end. apP: the green paint (wet: it gleams like the lines)
+      const APRON_COL = !AP ? '' : `
+          float apW = l < 0.0 ? vAp.x : vAp.y, apI = ${hw.toFixed(2)} + kb * step(0.3, kb), apO = ${hw.toFixed(2)} + kb + apW;
+          float apF = max(fwidth(l), fwidth(vR.y)), apA = smoothstep(apI - aa, apI + aa, al) * smoothstep(0.0, 0.3, apW);
+          vec3 apC = ${v3(P.road)} * 1.12 * (1.0 + 0.06 * nA(vec2(vR.y * 0.7 + 1.3, l * 0.9)) + 0.07 * nA(vec2(vR.y * 3.7, l * 3.7 - 2.1)) * (1.0 - smoothstep(0.05, 0.14, apF)));
+          float apE = 0.5 * (apI + apO) + 0.07 * nA(vec2(vR.y * 1.3, 0.7)) + 0.03 * nA(vec2(vR.y * 5.3, 2.9));
+          float apP = smoothstep(apE - 0.04 - aa, apE + 0.04 + aa, al);
+          apP *= 1.0 - 0.4 * (1.0 - smoothstep(apE, apE + 0.45, al)) * smoothstep(-0.2, 0.6, nA(vec2(vR.y * 4.1, l * 6.3))) * (1.0 - smoothstep(0.05, 0.14, apF));
+          apC = mix(apC, ${v3(C('#3f7a4a'))} * (0.95 + 0.05 * nA(vec2(vR.y * 0.5, l * 0.6))), apP);
+          c = mix(c, apC, apA); apP *= apA;`;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vR; varying vec3 vKb;\n' + (AP ? 'varying vec2 vAp;\n' : '') + GLSL_NOISE + '\n' + DIRT_PARS + WET_PARS)
         .replace('#include <color_fragment>', `#include <color_fragment>
           float l = vR.x, al = abs(l), aa = fwidth(l) * 1.2;
           vec3 c = ${v3(P.road)};
@@ -395,7 +411,7 @@
           kc *= 0.9 + 0.1 * nA(vec2(vR.y * 0.7, l * 3.0));
           // (kb: how wide this side's kerb is, wider in the quick bends; where one ends it narrows to nothing over the last metre)
           float inK = smoothstep(${hw.toFixed(2)} - aa, ${hw.toFixed(2)} + aa, al) * (1.0 - smoothstep(${hw.toFixed(2)} + kb - aa, ${hw.toFixed(2)} + kb + aa, al));
-          c = mix(c, sh2, smoothstep(${hw.toFixed(2)} - aa, ${hw.toFixed(2)} + aa, al));
+          c = mix(c, sh2, smoothstep(${hw.toFixed(2)} - aa, ${hw.toFixed(2)} + aa, al));${APRON_COL}
           c = mix(c, kc, inK * step(0.3, kb));
           // the start and finish line: a chequered band across the road
           float sd0 = min(vR.y, ${lapLen.toFixed(2)} - vR.y), ln = 1.0 - smoothstep(0.6 - ya, 0.6 + ya, sd0);
@@ -407,7 +423,7 @@ ${DIRT_COL}` : `
           // after the rain: the asphalt soaked dark, the paint less so (the water lies on it as a film and it gleams). Puddles where
           // the water gathers: calm, closed patches, more toward the edges and in the road's dips (vWd), darker still (not on Trash)
           float wDry = ${dirt ? 'dAmt' : '0.0'}, wPud = 0.0;
-          float wPaint = clamp(max(edge, dash)${loop ? ` + inK * step(0.5, kb) + ln * (1.0 - smoothstep(${hw.toFixed(2)} - aa, ${hw.toFixed(2)} + aa, al))` : ''}, 0.0, 1.0);${WQ.pud ? `
+          float wPaint = clamp(max(edge, dash)${loop ? ` + inK * step(0.5, kb) + ln * (1.0 - smoothstep(${hw.toFixed(2)} - aa, ${hw.toFixed(2)} + aa, al))` : ''}${AP ? ' + apP' : ''}, 0.0, 1.0);${WQ.pud ? `
           {
             float pn = nA(vec2(vR.y * 0.15, l * 0.55)) * 0.6 + nA(vec2(vR.y * 0.37 + 3.1, l * 1.3 - 1.7)) * 0.4;
             pn += 0.45 * smoothstep(${(hw * 0.4).toFixed(2)}, ${(hw + 0.3).toFixed(2)}, al) + 0.45 * vWd;
@@ -474,7 +490,7 @@ ${DIRT_COL}` : `
         }`);
       else if (loop) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directSpecular *= 0.4; reflectedLight.indirectSpecular *= 0.55;');
     };
-    m.customProgramCacheKey = () => 'ps-road' + (loop ? '-loop' + hw + '-' + kw + '-' + lapLen.toFixed(2) : '') + (dirt ? '-dirt' : '') + (wet ? '-wet-' + wet.q : '') + (dash ? '-dash' + dash.join('/') : '');      // the lap length is baked into the shader
+    m.customProgramCacheKey = () => 'ps-road' + (loop ? '-loop' + hw + '-' + kw + '-' + lapLen.toFixed(2) : '') + (dirt ? '-dirt' : '') + (wet ? '-wet-' + wet.q : '') + (dash ? '-dash' + dash.join('/') : '') + (AP ? '-apron' : '');      // the lap length is baked into the shader
     return m;
   }
   // dry-stone wall: flat stones laid in courses that rise and dip a little along the wall; every stone its own length and tone,
@@ -1561,6 +1577,9 @@ ${DIRT_COL}` : `
     for (let i = 0; i < N; i++) {
       const px = t.px[i], pz = t.pz[i], nx = t.nx[i], nz = t.nz[i], y0 = t.py[i], nearStream = !X && Math.abs(i - sIdx) < 30, nearT = X && XN.d[i] < FOOT + EASE + R + 2, Ri = LOOP ? Math.min(50, Math.max(R, t.bar[0][i] + 14.5, t.bar[1][i] + 14.5)) : R;
       if (X && onRoadT(px, pz)) continue;      // the partner's road where it runs on the ridden one: that one shapes the ground
+      // (def.apron: how far out the apron reaches on either side, + 0.6 m as past a kerb; 0 where there is none. The ground stays
+      // under it as under the road, and the earth by the edge lies past it, not under it)
+      const apX = LOOP && t.def.apron && t.apronW ? [0, 1].map((sd) => t.apronW[sd][i] > 0 ? t.kerbEdge(sd, i) + t.apronW[sd][i] + 0.6 : 0) : [0, 0];
       const ix0 = Math.max(0, Math.floor((px - Ri - gx0) / GSTEP)), ix1 = Math.min(gnx - 1, Math.ceil((px + Ri - gx0) / GSTEP));
       const iz0 = Math.max(0, Math.floor((pz - Ri - gz0) / GSTEP)), iz1 = Math.min(gnz - 1, Math.ceil((pz + Ri - gz0) / GSTEP));
       for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) {
@@ -1574,9 +1593,9 @@ ${DIRT_COL}` : `
         else F = lerp(y - 0.1, nat, smoothstep(bar + 0.5, bar + 14, e));
         const q = 1 / (d + 0.5), q2 = q * q, w = q2 * q2 * q2; SW[v] += w; SF[v] += w * F;
         const beside = Math.abs(dx * t.tx[i] + dz * t.tz[i]) < 1.5;
-        if (LOOP && beside && e < (t.kerb[s][i] ? t.kerbEdge(s, i) + 0.6 : hw + 0.9) && y - 0.06 < RY[v]) RY[v] = y - 0.06;      // under this road's ribbon (either circuit's): the ground stays below it
+        if (LOOP && beside && (e < (t.kerb[s][i] ? t.kerbEdge(s, i) + 0.6 : hw + 0.9) || e < apX[s]) && y - 0.06 < RY[v]) RY[v] = y - 0.06;      // under this road's ribbon (either circuit's): the ground stays below it
         if (!X && beside && e - bar < GIN[v]) GIN[v] = e - bar;      // beside this sample of the ridden circuit: how far past its barrier
-        if (d < BD[v]) { BD[v] = d; GE[v] = e - bar; GW[v] = wall ? 1 : 0; if (LOOP) { const g0 = GA[s][i]; GV[v] = g0 > 0 ? Math.min(e - g0, GB[s][i] + 0.6 - e) : -9; GR[v] = e - (t.kerbEdge(s, i) + 0.6); } }
+        if (d < BD[v]) { BD[v] = d; GE[v] = e - bar; GW[v] = wall ? 1 : 0; if (LOOP) { const g0 = GA[s][i]; GV[v] = g0 > 0 ? Math.min(e - g0, GB[s][i] + 0.6 - e) : -9; GR[v] = e - (apX[s] || t.kerbEdge(s, i) + 0.6); } }
       }
     }
     };
@@ -1783,8 +1802,14 @@ ${DIRT_COL}` : `
       return d;
     };
     const DP = WR ? dips(t) : null;
+    /* a circuit with an apron (def.apron): behind the kerb (or from the road's edge where there is none) the ribbon runs on over it,
+       the apron drawn as wide as the physics has it (apronW, which eases in and out over 15 m itself) out to its end + 5 cm. Where no
+       kerb stands, the apron covers the strip a kerb would take too (kerbW); that strip eases in over apronW's first 3 m, so the
+       ribbon's edge never jumps 1.35 m from one sample to the next. apD: the apron as drawn, from the kerb's edge */
+    const APR = LOOP && !REAL && !!t.def.apron && !!t.apronW;
+    const apD = (sd, i) => { const a = t.apronW[sd][i]; return !(a > 0) ? 0 : t.kerb[sd][i] ? a : a + t.kerbW * smoothstep(0, 3, a); };
     {
-      const pos = [], rdA = [], nor = [], idx = [], kb = [], wd = []; let s = 0;
+      const pos = [], rdA = [], nor = [], idx = [], kb = [], wd = [], apA = []; let s = 0;
       /* a real road: the asphalt to 15 cm past its edge whatever stands beside it (between the edge and a barrier the bikes
          ride the ground, the drape of js/realworld.js); those 15 cm are laid onto the ground (groundAt). (No wider: the ground
          can rise or fall away steeply there, and a straight line across would stand centimetres off the ground the wheels ride) */
@@ -1808,6 +1833,10 @@ ${DIRT_COL}` : `
       else for (let i = 0; i < N; i++) {
         let L0 = t.bar[0][i] + (t.barType[0][i] === 2 ? 0.05 : 0.3), L1 = t.bar[1][i] + (t.barType[1][i] === 2 ? 0.05 : 0.3); const nx = t.nx[i], nz = t.nz[i], y = t.py[i] + 0.02;
         if (LOOP) { L0 = t.kerb[0][i] ? t.kerbEdge(0, i) + 0.05 : hw + 0.35; L1 = t.kerb[1][i] ? t.kerbEdge(1, i) + 0.05 : hw + 0.35; }
+        if (APR) {
+          const a0 = apD(0, i), a1 = apD(1, i); apA.push(a0, a1, a0, a1);
+          if (a0 > 0) L0 = Math.max(L0, hw + t.kerbWd[0][i] + a0 + 0.05); if (a1 > 0) L1 = Math.max(L1, hw + t.kerbWd[1][i] + a1 + 0.05);
+        }
         if (i) s += Math.hypot(t.px[i] - t.px[i - 1], t.pz[i] - t.pz[i - 1]);
         pos.push(t.px[i] - nx * L0, y, t.pz[i] - nz * L0, t.px[i] + nx * L1, y, t.pz[i] + nz * L1); rdA.push(-L0, s, L1, s); nor.push(0, 1, 0, 0, 1, 0);
         const dt = LOOP ? dirtF(t, i) : 0; const k0 = LOOP ? t.kerbWd[0][i] : 0, k1 = LOOP ? t.kerbWd[1][i] : 0; kb.push(k0, k1, dt, k0, k1, dt);      // (how wide each side's kerb is, 0: none)
@@ -1817,13 +1846,14 @@ ${DIRT_COL}` : `
       if (LOOP) {   // close the lap: one more cross-section on top of the first, at the full lap distance
         s += Math.hypot(t.px[0] - t.px[N - 1], t.pz[0] - t.pz[N - 1]);
         for (let k = 0; k < 2; k++) pos.push(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]);
-        rdA.push(rdA[0], s, rdA[2], s); nor.push(0, 1, 0, 0, 1, 0); kb.push(kb[0], kb[1], kb[2], kb[3], kb[4], kb[5]); if (DP) wd.push(wd[0], wd[1]);
+        rdA.push(rdA[0], s, rdA[2], s); nor.push(0, 1, 0, 0, 1, 0); kb.push(kb[0], kb[1], kb[2], kb[3], kb[4], kb[5]); if (DP) wd.push(wd[0], wd[1]); if (APR) apA.push(apA[0], apA[1], apA[2], apA[3]);
         const a = (N - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
       }
       this.lapLen = s;
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aRd', new THREE.Float32BufferAttribute(rdA, 2)); g.setAttribute('aKb', new THREE.Float32BufferAttribute(kb, 3)); g.setIndex(idx);
       if (DP) g.setAttribute('aWd', new THREE.Float32BufferAttribute(wd, 1));
-      const m = new THREE.Mesh(g, roadMat(hw, LOOP, KW, s, DT === t ? DW : null, WR, REAL ? [6, 18] : null)); m.receiveShadow = true; m.name = 'psRoad'; sc.add(m);
+      if (APR) g.setAttribute('aAp', new THREE.Float32BufferAttribute(apA, 2));
+      const m = new THREE.Mesh(g, roadMat(hw, LOOP, KW, s, DT === t ? DW : null, WR, REAL ? [6, 18] : null, APR)); m.receiveShadow = true; m.name = 'psRoad'; sc.add(m);
       if (XT) {   // the partner's own road: only where it leaves the ridden circuit, a centimetre lower, drawn under it where they meet
         const p2 = [], r2 = [], n2 = [], i2 = [], k2 = [], w2 = [], DX = WR ? dips(XT) : null; let s2 = 0, rows = 0, prev = false;
         // left out only where the partner runs on the ridden road itself (same line, same direction). Where it turns off, its road

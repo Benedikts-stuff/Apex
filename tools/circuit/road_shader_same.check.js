@@ -1,0 +1,58 @@
+// The road shader the tracks without an apron get must be byte-identical to the baseline (before the apron was drawn).
+// Builds roadMat's shader strings (THREE, the palette and the shared GLSL stubbed, as tools/realroad/test/terrain_shader_same.check.js
+// does for the terrain) with apron undefined, from both versions, and compares: loop and open roads, dry and wet (every graphics
+// level), dirt on and off, the real road's dash. Also the program's cache key, the uniforms and the material's own settings.
+// Then, on the working tree only: apron false / 0 is the same as undefined, and an apron changes the loop road's shader (aAp, vAp).
+// Usage: node tools/circuit/road_shader_same.check.js [baseline-rev]      (default 1f5576d: the spec commit, before Task 6)
+'use strict';
+const assert = require('assert'), cp = require('child_process'), fs = require('fs'), path = require('path');
+const root = path.resolve(__dirname, '../..'), base = process.argv[2] || '1f5576d';
+const srcOf = (rev) => (rev === 'work' ? fs.readFileSync(path.join(root, 'js/passstyle.js'), 'utf8') : cp.execFileSync('git', ['show', rev + ':js/passstyle.js'], { cwd: root, encoding: 'utf8', maxBuffer: 1e8 }));
+
+// roadMat and what it reads from around it (WETQ, MIRB), cut out of the source and built with stubs: every colour and shared
+// chunk becomes a marker string, so the comparison sees the shader's own text
+function loadRoadMat(src) {
+  const a = src.indexOf('  const WETQ'), b = src.indexOf('  function roadMat'), c = src.indexOf('\n  // dry-stone wall', b);
+  assert(a > 0 && b > a && c > b, 'markers');
+  const P = new Proxy({}, { get: (_, k) => ({ toString: () => 'P_' + String(k), r: 'P_' + String(k) }) });
+  const THREE = { DoubleSide: 'DoubleSide', MeshStandardMaterial: function (o) { this.params = o; this.userData = {}; } };
+  const f = new Function('THREE', 'P', 'C', 'v3', 'GLSL_NOISE', 'SUNV', 'MATTE', src.slice(a, c) + '\nreturn roadMat;');
+  return f(THREE, P, (h) => ({ hex: h }), (x) => 'V3(' + (x && x.hex ? 'C_' + x.hex : String(x)) + ')', '/*NOISE*/', 'SUNV', (s) => 'MATTE(' + s + ')');
+}
+const SH = () => ({
+  uniforms: {},
+  vertexShader: '#include <common>\n#include <begin_vertex>',
+  fragmentShader: '#include <common>\n#include <color_fragment>\n#include <roughnessmap_fragment>\n#include <normal_fragment_maps>\n#include <lights_fragment_end>'
+});
+function build(roadMat, args) {
+  const m = roadMat(...args), sh = SH(); m.onBeforeCompile(sh);
+  return JSON.stringify([sh.vertexShader, sh.fragmentShader, Object.keys(sh.uniforms).sort(), m.customProgramCacheKey(), m.params]);
+}
+// the cases: [hw, loop, kw, lapLen, dirt, wet, dash]
+const DIRT = { tex: 'TEX', range: 'RANGE' };
+const WET = (q) => ({ q, K: { top: 1, topSun: 2, hazeWarm: 3, hazeCool: 4, sunDisc: 5, grad: 6 }, mir: { uMirror: { value: null } } });
+const cases = [];
+for (const wet of [null, 'high', 'medium', 'low', 'ultra', 'trash']) for (const dirt of [null, DIRT]) {
+  cases.push(['loop', [6, true, 1.35, 3164.37, dirt, wet && WET(wet)]]);
+  cases.push(['loop partner', [6, true, 1.35, 1e6, dirt, wet && WET(wet)]]);
+  cases.push(['open', [4, false, 0.8, 1e6, dirt, wet && WET(wet), null]]);
+  cases.push(['open real', [3.1, false, 0.8, 5123.5, dirt, wet && WET(wet), [6, 18]]]);
+}
+const B = loadRoadMat(srcOf(base)), W = loadRoadMat(srcOf('work'));
+let n = 0;
+for (const [name, args] of cases) {
+  const what = name + ' wet=' + (args[5] ? args[5].q : 'dry') + ' dirt=' + (args[4] ? 'on' : 'off');
+  const x = build(B, args), y = build(W, args);
+  assert.strictEqual(y, x, 'road shader text differs from ' + base + ' for ' + what);
+  for (const ap of [undefined, false, 0, null]) assert.strictEqual(build(W, [...args.slice(0, 6), args[6], ap]), x, 'apron=' + ap + ' differs for ' + what);
+  n++;
+}
+console.log(n + ' cases (loop and open, dry and every wet level, dirt on and off): identical to ' + base + ' with apron undefined, false, 0 and null');
+// an apron changes the loop road's shader, dry and wet, and only by adding to it: what was there stays in order
+for (const wet of [null, WET('high')]) {
+  const x = build(W, [6, true, 1.35, 3164.37, null, wet]), y = build(W, [6, true, 1.35, 3164.37, null, wet, null, true]);
+  assert(y !== x && /attribute vec2 aAp/.test(y) && /vAp/.test(y) && !/aAp/.test(x), 'an apron must add aAp / vAp (wet=' + !!wet + ')');
+  assert(JSON.parse(y)[3] !== JSON.parse(x)[3], 'an apron needs its own program cache key');
+}
+console.log('with an apron: the loop road gets aAp and its own cache key, dry and wet: ok');
+console.log('road shader same ok');

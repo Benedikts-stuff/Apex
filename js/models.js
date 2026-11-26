@@ -1137,10 +1137,10 @@ float axContact( vec3 vp ) {
   const _pin = new Float32Array(220), _m1 = new THREE.Matrix4();
   /* what a bike stands on at (x, z), the way you see it. The physics rides on the road's plane, carried on sideways past its edge;
      off the asphalt of a circuit (trk.groundY) that is the ground you see instead - in the infield it can lie well above or below
-     that plane. Looks only: the bike, its dust and its sparks */
+     that plane. Looks only: the bike, its dust and its sparks. An apron (def.apron) is asphalt too: the ground begins past its end */
   function standY(trk, idx, x, z) {
     const y = trk.roadY(x, z, idx); if (!trk.groundY) return y;
-    const l = trk.lateral(idx, x, z), o = Math.abs(l) - (trk.kerbEdge ? trk.kerbEdge(l < 0 ? 0 : 1, idx) : trk.hw + trk.kerbW); return o > 0.2 ? lerp(y, trk.groundY(x, z), smoothstep(0.2, 1.4, o)) : y;
+    const l = trk.lateral(idx, x, z), s = l < 0 ? 0 : 1, o = Math.abs(l) - (trk.kerbEdge ? trk.kerbEdge(s, idx) + (trk.apronW ? trk.apronW[s][idx] : 0) : trk.hw + trk.kerbW); return o > 0.2 ? lerp(y, trk.groundY(x, z), smoothstep(0.2, 1.4, o)) : y;
   }
   function syncBike(vis, p, dt, time) {
     const spec = vis.spec, maxLean = spec.maxLean * Math.PI / 180;

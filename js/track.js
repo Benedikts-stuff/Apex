@@ -741,12 +741,12 @@
     terrainH(x, z) {
       if (this.real) return this._terrainReal(x, z);
       const R = 55, cell = this.tcell, cx = Math.floor(x / cell), cz = Math.floor(z / cell);
-      let ws = 0, rs = 0, dmin = 1e9, hNear = 0;
+      let ws = 0, rs = 0, dmin = 1e9, hNear = 0, iN = -1;
       for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
         const list = this.tg.get((cx + a) + ',' + (cz + b)); if (!list) continue;
         for (let q = 0; q < list.length; q++) {
           const i = list[q], dx = this.px[i] - x, dz = this.pz[i] - z, d2 = dx * dx + dz * dz; if (d2 > R * R) continue;
-          const d = Math.sqrt(d2); if (d < dmin) { dmin = d; hNear = this.py[i]; }
+          const d = Math.sqrt(d2); if (d < dmin) { dmin = d; hNear = this.py[i]; iN = i; }
           const f = 1 - d / R, w = f * f / (d2 + 6); ws += w; rs += w * this.res[i];
         }
       }
@@ -755,8 +755,17 @@
       const amp = smoothstep(this.hw + 2, 45, dmin);
       h += (vnoise2(x * 0.022, z * 0.022) - 0.5) * 12 * amp + (vnoise2(x * 0.09 + 7, z * 0.09 + 3) - 0.5) * 1.6 * amp;
       const far = smoothstep(60, 500, dmin); h += (ridge(x * 0.003, z * 0.003) * 70 - 20) * far;
-      if (dmin < this.hw + 1.2) h = hNear - 0.12;
-      else if (dmin < this.hw + 4) h = lerpN(hNear - 0.12, h, smoothstep(this.hw + 1.2, this.hw + 4, dmin));
+      // flat by the road; a circuit with an apron (def.apron) out past the widest outside kerb (2.4 m) and the apron, the ease moved out as far.
+      // There the flat is the road's own height beside the point (the grid holds every third sample: on a 17 % grade the nearest of
+      // those can be 25 cm off), so the ground under the apron stays 12 cm under it all the way out
+      const fw = this.def.apron ? 2.4 + this.def.apron : 0;
+      if (fw && iN >= 0 && dmin < this.hw + 4 + fw) {
+        let jb = iN, db = 1e18;
+        for (let o = -2; o <= 2; o++) { const j = this.wr(iN + o), dx = this.px[j] - x, dz = this.pz[j] - z, d2 = dx * dx + dz * dz; if (d2 < db) { db = d2; jb = j; } }
+        hNear = this.heightAt(jb, this.along(jb, x, z));
+      }
+      if (dmin < this.hw + 1.2 + fw) h = hNear - 0.12;
+      else if (dmin < this.hw + 4 + fw) h = lerpN(hNear - 0.12, h, smoothstep(this.hw + 1.2 + fw, this.hw + 4 + fw, dmin));
       this.lastCarve = false; if (this.stream) h = this._carve(x, z, h);
       return h;
     }
