@@ -849,12 +849,25 @@ ${DIRT_COL}` : `
          ratio over HEMI_SUN[1]) nothing changes. The lift is a function of the light on the pixel alone, never of time, and a
          face never gets darker as more sun falls on it (the lift falls more slowly than the sun's light grows) */
       const HEMI_UP = 0.25, HEMI_LIFT = [1.5, 1.47, 1.32], HEMI_SUN = [0.3, 1.5], HEMI = 'irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometry );';
+      /* (Task 8g) the sun reaches a point of the face only where the hillside does not stand between them (aSun, per vertex,
+         from the drawn ground: below). The face casts its own shadow, but the shadow map's depth bias (-0.0003 over its 500 m:
+         15 cm along the light) lets the sun through wherever the rock that shades a facet lies within 15 cm of it along the
+         ray - at every inside corner of a face in the shade whose facet turns toward the low sun (a ledge's top, N.L about
+         0.2; a block's side at a joint): a strip a few centimetres wide along the edge, lit as the sunlit cliffs are, which
+         reads from the road as a pale tan rim along the layers. Where the hillside behind already hides the sun from a
+         vertex, its direct light is taken out (shadow and aSun: the darker wins); where the cliff faces the sun aSun is 1 and
+         the shadow map alone decides, as before */
+      const SUN_DIR = [0.05, 0.15, 0.3, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 11], SUN_PEN = 0.25;
+      const RE_DIR = 'RE_Direct( directLight, geometry, material, reflectedLight );';
       faceMat.onBeforeCompile = (sh) => {
-        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vStoneW;')
-          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvStoneW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-        const lfb = THREE.ShaderChunk.lights_fragment_begin;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vStoneW; attribute float aSun; varying float vPsSun;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvStoneW = (modelMatrix * vec4(transformed, 1.0)).xyz; vPsSun = aSun;');
+        let lfb = THREE.ShaderChunk.lights_fragment_begin;
         if (lfb.split(HEMI).length !== 2) console.warn('passstyle: hemisphere light line not found, the rock faces take the full sky');
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vStoneW;\n' + GLSL_NOISE)
+        const kd = lfb.indexOf(RE_DIR, lfb.indexOf('NUM_DIR_LIGHTS > 0'));
+        if (kd < 0) console.warn('passstyle: directional light line not found, the rock faces keep the sun where the hillside hides it');
+        else lfb = lfb.slice(0, kd) + 'directLight.color *= vPsSun;      // (Task 8g: the hillside hides the sun)\n\t\t' + lfb.slice(kd);
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vStoneW; varying float vPsSun;\n' + GLSL_NOISE)
           .replace('#include <color_fragment>', `#include <color_fragment>
           {
             vec2 nq = ${STONE_NQ('vStoneW')}; float fw = max(length(dFdx(vStoneW)), length(dFdy(vStoneW)));
@@ -885,7 +898,7 @@ ${DIRT_COL}` : `
       const posts = [], falls = [], fallG = rockGeometry(dr), tcol = new THREE.Color();
       // (Task 8b fix) after the rain the face is wet stone, as the cut's ground beside it (the terrain shader's wetC) and the walls
       const wetT = (c) => { if (o.wet) c.copy(wetJS(c, WET.stone)); };
-      info.rock = 0; info.rockRows = 0; info.rockNets = 0; info.rockBuried = 0;
+      info.rock = 0; info.rockRows = 0; info.rockNets = 0; info.rockBuried = 0; info.rockSunV = 0; info.rockSunHid = 0;
       const ground = RW.drawnAt ? (x, z, i) => RW.drawnAt(x, z, i) : (x, z) => surf(x, z).y;
       // (Task 11g) per side and sample of a rock run: how far out its cut reaches (its top + CUT_PAST) and how much of it is rock
       // along the road (easing in over the run's first and last metres); 0 off the runs. The ground there is rock (below)
@@ -1089,12 +1102,28 @@ ${DIRT_COL}` : `
           const pick = a === kFoot[r] ? a : v[a * 2] < v[b * 2] || (v[a * 2] === v[b * 2] && v[a * 2 + 1] >= v[b * 2 + 1]) ? a : b, o = pick === a ? b : a;
           v[o * 2] = v[pick * 2]; v[o * 2 + 1] = v[pick * 2 + 1];
         }
+        // (Task 8g) how much of the sun reaches each vertex past the hillside (faceMat, SUN_DIR): from a vertex that shows,
+        // toward the sun at SUN_DIR metres; the deepest the drawn ground stands over the ray there, from 0 (1: all of the sun)
+        // to SUN_PEN (0: none). A buried vertex takes the most of the ones that show next to it (1 if none): a facet running
+        // into the ground keeps the light of the part that shows
+        const sunV = rows.map((R, r) => Float32Array.from({ length: M }, (_, k) => {
+          if (!show[r][k]) return -1;
+          const [x, y, z] = xyz(r, k); let pen = 0;
+          for (const d of SUN_DIR) { pen = Math.max(pen, ground(x + SUN.x * d, z + SUN.z * d, R.i) - (y + SUN.y * d)); if (pen >= SUN_PEN) break; }
+          return 1 - smoothstep(0, SUN_PEN, pen);
+        }));
+        for (let r = 0; r < rows.length; r++) for (let k = 0; k < M; k++) {
+          if (show[r][k]) continue; let m = -1;
+          for (let q = Math.max(0, r - 1); q <= Math.min(rows.length - 1, r + 1); q++) for (let c = Math.max(0, k - 1); c <= Math.min(M - 1, k + 1); c++) if (show[q][c]) m = Math.max(m, sunV[q][c]);
+          sunV[r][k] = m < 0 ? 1 : m;
+        }
+        for (let r = 0; r < rows.length; r++) for (let k = 1; k < M - 1; k++) if (show[r][k]) { info.rockSunV++; if (sunV[r][k] < 0.5) info.rockSunHid++; }
         // the mesh, its front toward the road on either side (sgn(s): the rows run the other way round on the left)
         for (let c0 = 0; c0 < verts.length - 1; c0 += CHUNK) {
-          const c1 = Math.min(verts.length - 1, c0 + CHUNK), pos = [], col = [], idx = [], shw = [];
-          for (let r = c0; r <= c1; r++) for (let k = 0; k < M; k++) { pos.push(...xyz(r, k)); col.push(cols[r][k * 3], cols[r][k * 3 + 1], cols[r][k * 3 + 2]); shw.push(show[r][k]); }
+          const c1 = Math.min(verts.length - 1, c0 + CHUNK), pos = [], col = [], idx = [], shw = [], sun = [];
+          for (let r = c0; r <= c1; r++) for (let k = 0; k < M; k++) { pos.push(...xyz(r, k)); col.push(cols[r][k * 3], cols[r][k * 3 + 1], cols[r][k * 3 + 2]); shw.push(show[r][k]); sun.push(sunV[r][k]); }
           for (let r = 0; r < c1 - c0; r++) for (let k = 0; k < M - 1; k++) { const a = r * M + k, b = a + M; if (s) idx.push(a, a + 1, b, a + 1, b + 1, b); else idx.push(a, b, a + 1, a + 1, b, b + 1); }
-          const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
+          const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('aSun', new THREE.Float32BufferAttribute(sun, 1)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
           const m = new THREE.Mesh(g, faceMat); m.castShadow = true; m.receiveShadow = true; m.name = 'psRockFace'; sc.add(m);
           m.userData.feet = []; m.userData.show = Uint8Array.from(shw);      // (for the checks: each row's sample and foot, which vertices show)
           for (let r = c0; r <= c1; r++) { const [x, y, z] = xyz(r, 0); m.userData.feet.push([rows[r].i, s, x, y, z]); }
