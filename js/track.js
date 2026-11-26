@@ -1281,15 +1281,19 @@
       for (let r = 0; r < 2; r++) for (let i = N - 1; i >= 0; i--) { const b = mod(i + 1, N); if (D[b] + ds < D[i]) D[i] = D[b] + ds; }
       return D;
     }
-    /* does the kerb at sample i on side s get an apron behind it (def.apron)? Every kerb that is not a bend's inside one (_insideOf).
-       On an apron without def.kerbs (the Waldring) not on the inside of a bend right here either (_apexIn): _insideOf takes the tightest
-       bend within 40 m, so at a chicane the apex kerb of its first bend counts as the outside of the next, tighter one */
-    _apronKerb(s, i) { return !!this.kerb[s][i] && !this._insideOf(s, i) && !(this.def.apron && !this.def.kerbs && this._apexIn(s, i)); }
-    /* (an apron without def.kerbs) is sample i on the inside of a bend on side s by the curvature right there: k smoothed over +-5 m
-       (two passes), tighter than R 60 m, bending toward s. No apron there, and it eases in from there over 15 m (_aprons) */
+    /* does the kerb at sample i on side s get an apron behind it (def.apron)? Every kerb that is not a bend's inside one (_insideOf),
+       and not on the inside of a bend right here either (_apexIn): _insideOf takes the tightest bend within 40 m, so where a tighter
+       one follows (a chicane, an S, Capo Vento's Il Tuffo) the inside kerb of the first counts as the outside of the next */
+    _apronKerb(s, i) { return !!this.kerb[s][i] && !this._insideOf(s, i) && !(this.def.apron && this._apexIn(s, i)); }
+    /* (def.apron) is sample i on the inside of a bend on side s by the curvature right there: k smoothed over +-5 m (two passes),
+       tighter than R 60 m, bending toward s - but not in a def.cut span or within 15 m of one, where the inside is the side being cut
+       and has its apron by design. No apron there, and it eases in from there over 15 m (_aprons) */
     _apexIn(s, i) {
-      if (!this._kLocal) this._kLocal = smoothLoop(this.k, 5, 2);
-      const k = this._kLocal[i]; return Math.abs(k) > 1 / 60 && (k > 0) === (s === 1);
+      if (!this._kLocal) {
+        this._kLocal = smoothLoop(this.k, 5, 2); this._cutNear = new Uint8Array(this.n);
+        const m = Math.ceil(15 / this.ds); for (let j = 0; j < this.n; j++) if (this.cutAt(j)) for (let o = -m; o <= m; o++) this._cutNear[this.wr(j + o)] = 1;
+      }
+      const k = this._kLocal[i]; return !this._cutNear[i] && Math.abs(k) > 1 / 60 && (k > 0) === (s === 1);
     }
     _fillGaps(arr, maxGap, ok) {      // closes runs of 0 no longer than maxGap between two set ones (round the lap); ok(a, b): may the gap a..b go
       const N = arr.length; let last = -1, first = -1;
@@ -1336,11 +1340,11 @@
         const Dc = dist(cs);
         const on = new Uint8Array(N); for (let i = 0; i < N; i++) on[i] = this._apronKerb(s, i) ? 1 : 0;
         const Dk = dist(on);
-        // (an apron without def.kerbs: none on a bend's inside right here, _apexIn, and eased in from there over 15 m)
-        let Da = null; if (!this.def.kerbs) { const ap = new Uint8Array(N); for (let i = 0; i < N; i++) ap[i] = this._apexIn(s, i) ? 1 : 0; Da = dist(ap); }
+        // (none on a bend's inside right here, _apexIn, and eased in from there over 15 m)
+        const apx = new Uint8Array(N); for (let i = 0; i < N; i++) apx[i] = this._apexIn(s, i) ? 1 : 0; const Da = dist(apx);
         for (let i = 0; i < N; i++) {
           const D = Math.min(Dk[i], Dc[i]); if (D >= EASE) continue;
-          const ke = this.kerbEdge(s, i), a = Math.min(A * (1 - smoothstep(0, EASE, D)), Da ? A * smoothstep(0, EASE, Da[i]) : 1e9, this.bar[s][i] - ke - 1.2);
+          const ke = this.kerbEdge(s, i), a = Math.min(A * (1 - smoothstep(0, EASE, D)), A * smoothstep(0, EASE, Da[i]), this.bar[s][i] - ke - 1.2);
           if (a <= 0) continue;
           this.apronW[s][i] = a;
           if (this.g0[s][i] > 0) { this.g0[s][i] = Math.max(this.g0[s][i], ke + a + 0.5); if (this.g0[s][i] > this.g1[s][i] - 0.5) { this.g0[s][i] = this.g1[s][i] = 0; if (this.barType[s][i] === 1) this.barType[s][i] = 0; } }
