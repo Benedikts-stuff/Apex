@@ -1216,16 +1216,19 @@
           for (let i = 0; i < N; i++) this.kerbWd[s][i] = this.kerb[s][i] ? clamp(Math.min(kws[i], this.bar[s][i] - w - 0.8), Math.min(kw, kws[i]), 2.4) : 0;
         }
         // def.apron without def.kerbs (the Waldring: its kerbs sized against the barriers as they were, above): the barriers move out
-        // only where an apron goes (_aprons: behind a kerb that is not a bend's inside one, eased out over 15 m) - within 40 m of such
+        // only where an apron goes (_apronKerb: behind a kerb that is not a bend's inside one, eased out over 15 m) - within 40 m of such
         // a kerb, to NEED as above, eased in and out along the lap as every barrier target. Still clear of the rest of the lap and of
-        // the partner circuit's own road (_pairDist), never further in than they were, and not on the main straight (its walls)
+        // the partner circuit's own road (_pairDist), never further in than they were, and not on the main straight (its walls). Nor
+        // where the partner circuit runs on this road (the Motard's T10): there its own barriers stand, and these as they were in front
+        // of them (moved out they showed as a second rail behind the Motard's); eased back to that over 30 m either side
         if (this.def.apron && !KD) {
-          const on = new Uint8Array(N); for (let i = 0; i < N; i++) on[i] = this.kerb[s][i] && !this._insideOf(s, i) ? 1 : 0;
+          const on = new Uint8Array(N); for (let i = 0; i < N; i++) on[i] = this._apronKerb(s, i) ? 1 : 0;
           const near = maxLoop(on, Math.round(40 / this.ds)), W2 = Float32Array.from(want[s]), B2 = new Float32Array(N);
-          const straight = (i) => (i > this.pitFrom || i < this.pitTo) && kmax30[i] < 1 / 400;
+          const straight = (i) => (i > this.pitFrom || i < this.pitTo) && kmax30[i] < 1 / 400, PR = this.def.pair && AX.TRACKS[this.def.pair];
           for (let i = 0; i < N; i++) if (near[i] && !straight(i)) W2[i] = Math.max(W2[i], NEED);
-          barOf(s, W2, B2, this.def.pair && AX.TRACKS[this.def.pair] ? (x, z) => this._pairDist(x, z) : null);
-          for (let i = 0; i < N; i++) if (!straight(i)) this.bar[s][i] = Math.max(this.bar[s][i], B2[i]);
+          barOf(s, W2, B2, PR ? (x, z) => this._pairDist(x, z) : null);
+          const Ds = PR ? this._lapDist(this._pairSetup().shared) : null;
+          for (let i = 0; i < N; i++) if (!straight(i)) this.bar[s][i] += Math.max(0, B2[i] - this.bar[s][i]) * (Ds ? smoothstep(0, 30, Ds[i]) : 1);
         }
         // gravel traps where there is room on the outside of a corner
         const os = smoothLoop(outsideness[s], 10, 1);
@@ -1243,16 +1246,24 @@
     /* the distance from (x, z) to the partner circuit's own road (def.pair: the Motard's infield, for the Waldring), its centre line
        from the def's points where they leave this circuit's road (off it by more than the kerb strip). From the def, not a built
        Track: that one takes its heights from this circuit (heightsFrom), which is being built */
-    _pairDist(x, z) {
+    /* (shared: 1 on the samples of this circuit whose line the partner's own runs on - within 0.5 m of it, the same way round) */
+    _pairSetup() {
       if (!this._pair) {
-        const P = AX.TRACKS[this.def.pair].build(), seg = [], CELL = 20, g = new Map();
+        const P = AX.TRACKS[this.def.pair].build(), seg = [], CELL = 20, g = new Map(), shared = new Uint8Array(this.n);
         const off = (p) => { const j = this.nearest(p[0], p[1], -1); return Math.abs(this.lateral(j, p[0], p[1])) > this.hw + this.kerbW || Math.abs(this.along(j, p[0], p[1])) > 2.5; };
         const O = P.map(off);
         for (let k = 0; k < P.length; k++) { const q = (k + 1) % P.length; if (O[k] || O[q]) seg.push([P[k][0], P[k][1], P[q][0], P[q][1]]); }
         seg.forEach((S, k) => { const key = Math.floor((S[0] + S[2]) / 2 / CELL) + ',' + Math.floor((S[1] + S[3]) / 2 / CELL); (g.get(key) || g.set(key, []).get(key)).push(k); });
-        this._pair = { seg, g, CELL };
+        for (let k = 0; k < P.length; k++) {      // (the def's points lie about 4 m apart: each marks the samples round it)
+          const p = P[k], q = P[(k + 1) % P.length], j = this.nearest(p[0], p[1], -1), dx = q[0] - p[0], dz = q[1] - p[1], dl = Math.hypot(dx, dz) || 1;
+          if (Math.abs(this.lateral(j, p[0], p[1])) < 0.5 && Math.abs(this.along(j, p[0], p[1])) < 2.5 && (dx * this.tx[j] + dz * this.tz[j]) / dl > 0.995) for (let o = -3; o <= 3; o++) shared[this.wr(j + o)] = 1;
+        }
+        this._pair = { seg, g, CELL, shared };
       }
-      const { seg, g, CELL } = this._pair, cx = Math.floor(x / CELL), cz = Math.floor(z / CELL); let best = 1e9;
+      return this._pair;
+    }
+    _pairDist(x, z) {
+      const { seg, g, CELL } = this._pairSetup(), cx = Math.floor(x / CELL), cz = Math.floor(z / CELL); let best = 1e9;
       for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
         const L = g.get((cx + a) + ',' + (cz + b)); if (!L) continue;
         for (const k of L) {
@@ -1261,6 +1272,24 @@
         }
       }
       return best;
+    }
+    /* metres along the lap to the nearest sample where on[] is set (1e9 when there is none) */
+    _lapDist(on) {
+      const N = this.n, ds = this.ds, D = new Float32Array(N).fill(1e9);
+      for (let i = 0; i < N; i++) if (on[i]) D[i] = 0;
+      for (let r = 0; r < 2; r++) for (let i = 0; i < N; i++) { const b = mod(i - 1, N); if (D[b] + ds < D[i]) D[i] = D[b] + ds; }
+      for (let r = 0; r < 2; r++) for (let i = N - 1; i >= 0; i--) { const b = mod(i + 1, N); if (D[b] + ds < D[i]) D[i] = D[b] + ds; }
+      return D;
+    }
+    /* does the kerb at sample i on side s get an apron behind it (def.apron)? Every kerb that is not a bend's inside one (_insideOf).
+       On an apron without def.kerbs (the Waldring) not on the inside of a bend right here either (_apexIn): _insideOf takes the tightest
+       bend within 40 m, so at a chicane the apex kerb of its first bend counts as the outside of the next, tighter one */
+    _apronKerb(s, i) { return !!this.kerb[s][i] && !this._insideOf(s, i) && !(this.def.apron && !this.def.kerbs && this._apexIn(s, i)); }
+    /* (an apron without def.kerbs) is sample i on the inside of a bend on side s by the curvature right there: k smoothed over +-5 m
+       (two passes), tighter than R 60 m, bending toward s. No apron there, and it eases in from there over 15 m (_aprons) */
+    _apexIn(s, i) {
+      if (!this._kLocal) this._kLocal = smoothLoop(this.k, 5, 2);
+      const k = this._kLocal[i]; return Math.abs(k) > 1 / 60 && (k > 0) === (s === 1);
     }
     _fillGaps(arr, maxGap, ok) {      // closes runs of 0 no longer than maxGap between two set ones (round the lap); ok(a, b): may the gap a..b go
       const N = arr.length; let last = -1, first = -1;
@@ -1305,11 +1334,13 @@
       for (let s = 0; s < 2; s++) {
         const cs = new Uint8Array(N); for (let i = 0; i < N; i++) cs[i] = cut[i] && (ks[i] > 0) === (s === 1) ? 1 : 0;
         const Dc = dist(cs);
-        const on = new Uint8Array(N); for (let i = 0; i < N; i++) on[i] = this.kerb[s][i] && !this._insideOf(s, i) ? 1 : 0;
+        const on = new Uint8Array(N); for (let i = 0; i < N; i++) on[i] = this._apronKerb(s, i) ? 1 : 0;
         const Dk = dist(on);
+        // (an apron without def.kerbs: none on a bend's inside right here, _apexIn, and eased in from there over 15 m)
+        let Da = null; if (!this.def.kerbs) { const ap = new Uint8Array(N); for (let i = 0; i < N; i++) ap[i] = this._apexIn(s, i) ? 1 : 0; Da = dist(ap); }
         for (let i = 0; i < N; i++) {
           const D = Math.min(Dk[i], Dc[i]); if (D >= EASE) continue;
-          const ke = this.kerbEdge(s, i), a = Math.min(A * (1 - smoothstep(0, EASE, D)), this.bar[s][i] - ke - 1.2);
+          const ke = this.kerbEdge(s, i), a = Math.min(A * (1 - smoothstep(0, EASE, D)), Da ? A * smoothstep(0, EASE, Da[i]) : 1e9, this.bar[s][i] - ke - 1.2);
           if (a <= 0) continue;
           this.apronW[s][i] = a;
           if (this.g0[s][i] > 0) { this.g0[s][i] = Math.max(this.g0[s][i], ke + a + 0.5); if (this.g0[s][i] > this.g1[s][i] - 0.5) { this.g0[s][i] = this.g1[s][i] = 0; if (this.barType[s][i] === 1) this.barType[s][i] = 0; } }

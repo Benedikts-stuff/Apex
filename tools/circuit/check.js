@@ -3,7 +3,8 @@
    The def's targets:  target = { km, relief, icons: [[name, s0, s1, minRise, maxRise, minGrade, maxGrade], ...] }, turns = [[s, 'NAME'], ...].
    def.cut = [[s0, s1], ...] (metres from the line, the chicane's span).
    With def.kerbs or def.apron also: every kerb at least 0.8 m inside the barrier (kerb_clear_of_barrier); with def.apron the apron's end
-   at least 1.2 m inside it (apron_clear_of_barrier) and gravel only from 0.5 m behind the apron (gravel_behind_apron).
+   at least 1.2 m inside it (apron_clear_of_barrier) and gravel only from 0.5 m behind the apron (gravel_behind_apron); with def.apron and no
+   def.kerbs no apron on a bend's inside outside the cut spans (apron_not_on_inside).
    Checks that need something a def does not have (no target, no kerbs, no apron, no cut) print "skip" and do not fail. */
 'use strict';
 const { AX } = require('./lib.js');
@@ -84,12 +85,14 @@ function checkTrack(id) {
     test('kerb_clear_of_barrier', bad === 0, bad, 'bar - kerbEdge >= 0.8 (least ' + fmt(worst) + ')' + (first ? ' first at ' + first : ''));
   }
 
-  // the apron behind every outside kerb (5 m), but for 15 m at each end of the kerb where it eases in and out
+  // the apron behind every outside kerb (5 m), but for 15 m at each end of the kerb where it eases in and out. An apron without
+  // def.kerbs (the Waldring) has none on a bend's inside right there (apexIn), so there and for 15 m round it neither
+  const kl = AX.trackUtil.smoothLoop(t.k, 5, 2), apexIn = (s, i) => Math.abs(kl[i]) > 1 / 60 && (kl[i] > 0) === (s === 1);
   if (def.apron) {
     let bad = 0, first = null; const near = Math.ceil(15 / ds);
     for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) {
       if (!t.kerb[s][i] || kerbRole(t, s, i) !== -1) continue;
-      let end = false; for (let o = -near; o <= near && !end; o++) if (!t.kerb[s][wrapI(t, i + o)]) end = true;
+      let end = false; for (let o = -near; o <= near && !end; o++) { const j = wrapI(t, i + o); if (!t.kerb[s][j] || (!def.kerbs && apexIn(s, j))) end = true; }
       if (end) continue;
       if (t.apronW[s][i] < 4.9) { bad++; if (first == null) first = fmt(sAt(t, i)) + ' m side ' + s; }
     }
@@ -104,7 +107,17 @@ function checkTrack(id) {
     }
     test('apron_clear_of_barrier', bc === 0, bc, 'bar - apron end >= 1.2 (least ' + fmt(least) + ')' + (fc ? ' first at ' + fc : ''));
     test('gravel_behind_apron', gb === 0, gb, 'g0 >= apron end + 0.5' + (fg ? ' first at ' + fg : ''));
-  } else { skip('apron_behind_outside', 'no def.apron'); skip('apron_clear_of_barrier', 'no def.apron'); skip('gravel_behind_apron', 'no def.apron'); }
+    // no apron on a bend's inside right there (k smoothed over +-5 m, two passes, tighter than R 60 m toward that side), but in the
+    // def.cut spans and 15 m round them, where the inside is meant to have one. Only for an apron without def.kerbs: the new circuits
+    // keep Task 3's rule (they have such aprons outside their cut spans too, see the Task 8b report)
+    if (def.kerbs) skip('apron_not_on_inside', 'def.kerbs: Task 3 rule');
+    else {
+      const cutNear = new Uint8Array(N); for (let i = 0; i < N; i++) if (t.cutAt(i)) for (let o = -near; o <= near; o++) cutNear[wrapI(t, i + o)] = 1;
+      let ib = 0, fi = null, most = 0;
+      for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) if (!cutNear[i] && apexIn(s, i) && t.apronW[s][i] > 0) { ib++; most = Math.max(most, t.apronW[s][i]); if (fi == null) fi = fmt(sAt(t, i)) + ' m side ' + s; }
+      test('apron_not_on_inside', ib === 0, ib, 'apronW 0 where the bend is tighter than R 60 m toward it' + (fi ? ' first at ' + fi + ', most ' + fmt(most) : ''));
+    }
+  } else { skip('apron_behind_outside', 'no def.apron'); skip('apron_clear_of_barrier', 'no def.apron'); skip('gravel_behind_apron', 'no def.apron'); skip('apron_not_on_inside', 'no def.apron'); }
 
   // the icons: rise and grade between s0 and s1 (rise signed, negative = drop; grade = the steepest the way the road goes, signed)
   if (T && T.icons) for (const [name, s0, s1, minRise, maxRise, minGrade, maxGrade] of T.icons) {
