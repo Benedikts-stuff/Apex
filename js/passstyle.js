@@ -1309,13 +1309,148 @@ ${DIRT_COL}` : `
     return { tex, roll, flush, reset, range: new THREE.Vector4(D[0], D[1], Wd, 0), data };
   }
 
-  // a straw bale, 1.12 m long with its two twines (the circuit's, and a real road's bale edges)
+  // a straw bale, 1.12 m long with its two twines (a real road's bale edges; the circuits have tyre stacks in their place)
   const BALE_L = 1.12;
   function baleGeometry() {
     const gb = new GeoBuilder();
     gb.add(roundedBox(BALE_L, 0.42, 0.52, 0.06, 2), M(0, 0.21, 0), P.bale);
     for (const x of [-0.3, 0.3]) gb.add(roundedBox(0.03, 0.43, 0.53, 0.01, 1), M(x, 0.21, 0), P.baleDark);     // the two twines
     return gb.build();
+  }
+
+  /* a circuit's tyre stack, on the line and in the footprint the straw bales had: two columns of four old tyres side by side (1.12 m along x, 0.56 m deep,
+     0.84 m high), each tyre an eight-sided ring bulging at its middle, so the facets tell one tyre from the next; the top tyre's hole
+     shows dark. The three facets of each tyre that face +z (the road, as placed) carry aPaint = 1: there the instance colour stands in
+     for the rubber's (tyreMat) - the painted face of every second stack, or the rubber's own colour on a plain one */
+  const TYRE_N = 8, TYRE_H = 0.21, TYRE_R = [0.245, 0.28], TYRE_HOLE = 0.13;
+  const RUBBER = ['#2b2c2f', '#323337', '#27282b', '#2f3033'].map(C), RUBBER_PLAIN = C('#2d2e31'), RUBBER_HOLE = C('#151517');
+  function tyreStackGeometry() {
+    const pos = [], nor = [], col = [], pnt = [], idx = [], va = new THREE.Vector3(), vb = new THREE.Vector3(), vn = new THREE.Vector3();
+    // one flat quad a b c d (each [x, y, z]; four corners of its own, indexed), wound to face out (the direction o), its colour and paint
+    const quad = (a, b, c, d, o, cl, pa) => {
+      va.set(c[0] - a[0], c[1] - a[1], c[2] - a[2]); vb.set(d[0] - b[0], d[1] - b[1], d[2] - b[2]); vn.crossVectors(va, vb).normalize();      // (by the diagonals: the hole's floor is a fan, d = a)
+      let Q = [a, b, c, d]; if (vn.x * o[0] + vn.y * o[1] + vn.z * o[2] < 0) { Q = [a, d, c, b]; vn.negate(); }
+      const base = pos.length / 3; for (const q of Q) { pos.push(...q); nor.push(vn.x, vn.y, vn.z); col.push(cl.r, cl.g, cl.b); pnt.push(pa); }
+      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    };
+    const at = (cx, r, y, k) => { const a = (k + 0.5) * 2 * Math.PI / TYRE_N; return [cx + r * Math.sin(a), y, r * Math.cos(a)]; };
+    for (const cx of [-0.28, 0.28]) for (let tl = 0; tl < 4; tl++) {
+      const y0 = tl * TYRE_H, ym = y0 + TYRE_H / 2, y1 = y0 + TYRE_H, cl = RUBBER[(tl + (cx > 0 ? 2 : 0)) % RUBBER.length];
+      for (let k = 0; k < TYRE_N; k++) {
+        const an = (k + 1) * 2 * Math.PI / TYRE_N, o = [Math.sin(an), 0, Math.cos(an)], pa = o[2] > 0.6 ? 1 : 0;      // (facet k + 1 faces angle an)
+        quad(at(cx, TYRE_R[0], y0, k), at(cx, TYRE_R[0], y0, k + 1), at(cx, TYRE_R[1], ym, k + 1), at(cx, TYRE_R[1], ym, k), [o[0], -0.5, o[2]], cl, pa);
+        quad(at(cx, TYRE_R[1], ym, k), at(cx, TYRE_R[1], ym, k + 1), at(cx, TYRE_R[0], y1, k + 1), at(cx, TYRE_R[0], y1, k), [o[0], 0.5, o[2]], cl, pa);
+        if (tl === 3) {      // the top: the tyre's flank round its hole, the hole's wall and its dark floor
+          const yh = y1 - 0.1;
+          quad(at(cx, TYRE_R[0], y1, k), at(cx, TYRE_R[0], y1, k + 1), at(cx, TYRE_HOLE, y1, k + 1), at(cx, TYRE_HOLE, y1, k), [0, 1, 0], cl, 0);
+          quad(at(cx, TYRE_HOLE, y1, k), at(cx, TYRE_HOLE, y1, k + 1), at(cx, TYRE_HOLE, yh, k + 1), at(cx, TYRE_HOLE, yh, k), [-o[0], 0, -o[2]], RUBBER_HOLE, 0);
+          quad([cx, yh, 0], at(cx, TYRE_HOLE, yh, k), at(cx, TYRE_HOLE, yh, k + 1), [cx, yh, 0], [0, 1, 0], RUBBER_HOLE, 0);
+        }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('aPaint', new THREE.Float32BufferAttribute(pnt, 1)); g.setIndex(idx);
+    g.computeBoundingSphere(); return g;
+  }
+  // the tyres' material: the vertex colour (the rubber), and on the painted facets (aPaint) the instance's colour in its place
+  function tyreMat() {
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
+    m.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPaint;')
+        .replace('#include <color_vertex>', 'vColor = color;\n#ifdef USE_INSTANCING_COLOR\n\tvColor = mix(vColor, instanceColor, aPaint);\n#endif');
+    };
+    m.customProgramCacheKey = () => 'psTyre';
+    return m;
+  }
+  // the paint on the stacks, by look (every second stack, the two colours in turn): Capo Vento white and blue, Mesa Roja red and
+  // white, the forest (the Waldring, its Motard) green and white
+  const TYRE_PAINT = { coast: ['#e9e5dc', '#2c5fa6'], canyon: ['#b3302a', '#e9e5dc'], forest: ['#2f6a3b', '#e9e5dc'] };
+
+  /* ------------------------------------------------------------------ ad boards (the circuits): invented local firms only - no real
+     company, product, circuit or sponsor. By look: n the name, s the line under it, bg / fg / ac background, lettering, accent, logo
+     one of the shapes of adLogo */
+  const ADS = {
+    coast: [
+      { n: 'OLIO BRUSCALI', s: 'FRANTOIO · EXTRAVERGINE', bg: '#45602c', fg: '#f3ead2', ac: '#c9b25a', logo: 'olive' },
+      { n: 'MAREVIA', s: 'TRAGHETTI PER LE ISOLE', bg: '#1f3f73', fg: '#ffffff', ac: '#7fc3e6', logo: 'wave' },
+      { n: 'SOLFIORA', s: 'CREMA SOLARE', bg: '#f4b23c', fg: '#3d1d0c', ac: '#fff3c4', logo: 'sun' },
+      { n: 'IL GRONGO', s: 'OSTERIA · PESCE DEL PORTO', bg: '#f3efe6', fg: '#1f4d7a', ac: '#c8452f', logo: 'fish' },
+      { n: 'GIRAVENTO', s: 'NOLEGGIO SCOOTER', bg: '#1f8a86', fg: '#ffffff', ac: '#ffd36b', logo: 'scooter' },
+      { n: 'ORSOLINA', s: 'LIMONCELLO DELLA COSTA', bg: '#f7dd4a', fg: '#2e5a2a', ac: '#ffffff', logo: 'lemon' }
+    ],
+    canyon: [
+      { n: 'LAGARTIJA AZUL', s: 'MOTEL · POOL · VACANCY', bg: '#2a8c8c', fg: '#fff5df', ac: '#f05a3c', logo: 'star' },
+      { n: 'BUITRE GAS', s: 'GASOLINA · DIESEL · 24 H', bg: '#c23a26', fg: '#ffffff', ac: '#ffd24a', logo: 'drop' },
+      { n: 'FUEGO LENTO', s: 'SALSA PICANTE', bg: '#1d1a18', fg: '#f2552c', ac: '#f6c34a', logo: 'chili' },
+      { n: 'SAGUARITO', s: 'BEEF JERKY · CECINA', bg: '#e9d3a6', fg: '#6b2c1a', ac: '#3f6a3a', logo: 'cactus' },
+      { n: 'SIETE SOLES', s: 'LLANTERA · TIRE SHOP', bg: '#f2c230', fg: '#1a1a1a', ac: '#ffffff', logo: 'tyre' }
+    ],
+    forest: [
+      { n: 'FICHTLMOOS', s: 'SÄGEWERK · BAUHOLZ', bg: '#6b4426', fg: '#f3e6cc', ac: '#d8a85a', logo: 'saw' },
+      { n: 'GAMSBÜHL', s: 'SENNEREI · BERGKÄSE', bg: '#f4f0e4', fg: '#2b5a8a', ac: '#7aa7d0', logo: 'mountain' },
+      { n: 'WIPFELBRÄU', s: 'BRAUEREI · HELLES', bg: '#1f4a2e', fg: '#f2c94c', ac: '#9cc25a', logo: 'hop' },
+      { n: 'KNORZ', s: 'MOTORSÄGEN · FORSTBEDARF', bg: '#e8742a', fg: '#1d1d1d', ac: '#ffffff', logo: 'fir' },
+      { n: 'KRUMMHOLZ', s: 'BERGBAHN · SOMMER & WINTER', bg: '#b8322c', fg: '#ffffff', ac: '#f3c9c4', logo: 'lift' }
+    ]
+  };
+  // a logo, simple shapes in the board's colours: centred at (x, y), R its radius, f the lettering's colour, a the accent, b the ground
+  function adLogo(g, kind, x, y, R, f, a, b) {
+    const P2 = Math.PI * 2, path = (pts, col) => { g.beginPath(); pts.forEach(([px, py], k) => (k ? g.lineTo(x + px * R, y + py * R) : g.moveTo(x + px * R, y + py * R))); g.closePath(); g.fillStyle = col; g.fill(); };
+    const disc = (px, py, r, col) => { g.beginPath(); g.arc(x + px * R, y + py * R, r * R, 0, P2); g.fillStyle = col; g.fill(); };
+    const oval = (px, py, rx, ry, rot, col) => { g.beginPath(); g.ellipse(x + px * R, y + py * R, rx * R, ry * R, rot, 0, P2); g.fillStyle = col; g.fill(); };
+    const ring = (r, w, col, px, py) => { g.beginPath(); g.arc(x + (px || 0) * R, y + (py || 0) * R, r * R, 0, P2); g.lineWidth = w * R; g.strokeStyle = col; g.stroke(); };
+    g.save();
+    switch (kind) {
+      case 'olive': oval(-0.15, 0.15, 0.55, 0.38, -0.5, a); oval(0.45, -0.45, 0.42, 0.14, -0.9, f); disc(-0.3, 0.02, 0.1, b); break;
+      case 'wave': g.lineWidth = 0.16 * R; g.lineCap = 'round';
+        for (let k = 0; k < 3; k++) { const yy = y + (k - 1) * 0.5 * R; g.beginPath(); g.moveTo(x - 0.9 * R, yy); g.quadraticCurveTo(x - 0.45 * R, yy - 0.4 * R, x, yy); g.quadraticCurveTo(x + 0.45 * R, yy + 0.4 * R, x + 0.9 * R, yy); g.strokeStyle = k === 1 ? a : f; g.stroke(); }
+        break;
+      case 'sun': for (let k = 0; k < 12; k++) { const t0 = k / 12 * P2, t1 = t0 + 0.12, t2 = t0 - 0.12; path([[Math.cos(t1) * 0.55, Math.sin(t1) * 0.55], [Math.cos(t0) * 0.98, Math.sin(t0) * 0.98], [Math.cos(t2) * 0.55, Math.sin(t2) * 0.55]], f); }
+        disc(0, 0, 0.5, a); break;
+      case 'fish': oval(-0.1, 0, 0.62, 0.36, 0, f); path([[0.45, 0], [0.95, -0.42], [0.95, 0.42]], a); disc(-0.42, -0.08, 0.08, b); break;
+      case 'scooter': ring(0.22, 0.12, f, -0.58, 0.5); ring(0.22, 0.12, f, 0.58, 0.5);
+        path([[-0.85, 0.3], [-0.85, 0.05], [-0.2, 0.05], [0.25, -0.2], [0.45, -0.75], [0.6, -0.75], [0.5, -0.15], [0.85, 0.3]], a); disc(-0.5, -0.12, 0.2, f); break;
+      case 'lemon': oval(0, 0.1, 0.62, 0.42, -0.3, a === '#ffffff' ? '#f3c623' : a); disc(-0.6, 0.28, 0.1, a === '#ffffff' ? '#f3c623' : a); disc(0.6, -0.08, 0.1, a === '#ffffff' ? '#f3c623' : a); oval(0.3, -0.55, 0.36, 0.13, -0.5, f); break;
+      case 'star': { const pts = []; for (let k = 0; k < 10; k++) { const t0 = -Math.PI / 2 + k / 10 * P2, r = k % 2 ? 0.42 : 0.98; pts.push([Math.cos(t0) * r, Math.sin(t0) * r]); } path(pts, a); break; }
+      case 'drop': { g.beginPath(); g.moveTo(x, y - 0.95 * R); g.quadraticCurveTo(x + 0.75 * R, y + 0.05 * R, x + 0.58 * R, y + 0.42 * R); g.arc(x, y + 0.3 * R, 0.6 * R, 0.2, Math.PI - 0.2); g.quadraticCurveTo(x - 0.75 * R, y + 0.05 * R, x, y - 0.95 * R); g.fillStyle = a; g.fill(); break; }
+      case 'chili': g.lineCap = 'round'; g.beginPath(); g.arc(x - 0.6 * R, y - 0.5 * R, 1.1 * R, 0.15, 1.2); g.lineWidth = 0.36 * R; g.strokeStyle = f; g.stroke();
+        g.beginPath(); g.moveTo(x + 0.42 * R, y - 0.38 * R); g.lineTo(x + 0.6 * R, y - 0.85 * R); g.lineWidth = 0.14 * R; g.strokeStyle = a; g.stroke(); break;
+      case 'cactus': g.fillStyle = a; g.fillRect(x - 0.16 * R, y - 0.9 * R, 0.32 * R, 1.8 * R); g.fillRect(x - 0.7 * R, y - 0.1 * R, 0.6 * R, 0.26 * R); g.fillRect(x - 0.7 * R, y - 0.6 * R, 0.24 * R, 0.6 * R);
+        g.fillRect(x + 0.1 * R, y + 0.15 * R, 0.6 * R, 0.24 * R); g.fillRect(x + 0.46 * R, y - 0.4 * R, 0.24 * R, 0.7 * R); break;
+      case 'tyre': ring(0.72, 0.36, f); ring(0.28, 0.12, f); for (let k = 0; k < 12; k++) { const t0 = k / 12 * P2; disc(Math.cos(t0) * 0.72, Math.sin(t0) * 0.72, 0.07, b); } break;
+      case 'saw': { const pts = []; for (let k = 0; k < 32; k++) { const t0 = k / 32 * P2, r = k % 2 ? 0.78 : 0.98; pts.push([Math.cos(t0) * r, Math.sin(t0) * r]); } path(pts, a); disc(0, 0, 0.2, b); break; }
+      case 'mountain': path([[-1, 0.8], [-0.2, -0.8], [0.25, 0.05], [0.5, -0.35], [1, 0.8]], f); path([[-0.47, -0.25], [-0.2, -0.8], [0.07, -0.25]], a); break;
+      case 'hop': for (let k = 0; k < 4; k++) { const w = 0.62 - k * 0.12; oval(0, 0.6 - k * 0.42, w, 0.26, 0, k % 2 ? f : a); } oval(0.25, -0.9, 0.3, 0.1, -0.4, f); break;
+      case 'fir': path([[0, -1], [0.55, -0.2], [-0.55, -0.2]], f); path([[0, -0.55], [0.75, 0.45], [-0.75, 0.45]], f); g.fillStyle = f; g.fillRect(x - 0.12 * R, y + 0.45 * R, 0.24 * R, 0.45 * R); break;
+      case 'lift': path([[-1, 0.9], [0.1, -0.6], [1, 0.9]], a); path([[-0.25, -0.12], [0.1, -0.6], [0.45, -0.12]], f);
+        g.beginPath(); g.moveTo(x - 1 * R, y - 0.95 * R); g.lineTo(x + 1 * R, y - 0.15 * R); g.lineWidth = 0.08 * R; g.strokeStyle = f; g.stroke(); g.fillStyle = f; g.fillRect(x + 0.1 * R, y - 0.5 * R, 0.36 * R, 0.3 * R); break;
+    }
+    g.restore();
+  }
+  /* the boards' atlas, one per world: 2048 x 1024, cells of 512 x 128 (a board of 3.7 x 0.9 m), 4 across and 8 down. Brand k in cells
+     2k (its colours) and 2k + 1 (lettering and ground swapped); the last cell is the boards' plain grey back and edges. Mipmapped, with
+     the renderer's full anisotropy, so a board still reads at a grazing angle 50 m on. Returns { tex, uv(cell) -> [u0, v0, u1, v1] } */
+  const AD_COLS = 4, AD_ROWS = 8, AD_CW = 512, AD_CH = 128, AD_BACK = AD_COLS * AD_ROWS - 1;
+  const AD_FONT = '"Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", "Helvetica Neue", Arial, sans-serif';
+  function adAtlas(brands, aniso) {
+    const tex = W.canvasTex(AD_COLS * AD_CW, AD_ROWS * AD_CH, (g) => {
+      const fit = (txt, x, y, maxW) => { const w = g.measureText(txt).width, sx = w > maxW ? maxW / w : 1; g.save(); g.translate(x, y); g.scale(sx, 1); g.fillText(txt, 0, 0); g.restore(); };
+      brands.forEach((b, k) => [0, 1].forEach((inv) => {
+        const c = 2 * k + inv, x0 = (c % AD_COLS) * AD_CW, y0 = Math.floor(c / AD_COLS) * AD_CH, bg = inv ? b.fg : b.bg, fg = inv ? b.bg : b.fg;
+        g.fillStyle = bg; g.fillRect(x0, y0, AD_CW, AD_CH);
+        g.fillStyle = b.ac; g.fillRect(x0, y0 + AD_CH - 12, AD_CW, 12);      // an accent stripe along the foot
+        adLogo(g, b.logo, x0 + 66, y0 + 58, 44, fg, b.ac, bg);
+        g.fillStyle = fg; g.textAlign = 'left'; g.textBaseline = 'middle';
+        g.font = '800 70px ' + AD_FONT; fit(b.n, x0 + 128, y0 + 46, AD_CW - 128 - 20);
+        g.font = '700 25px ' + AD_FONT; fit(b.s, x0 + 130, y0 + 94, AD_CW - 130 - 20);
+      }));
+      const x0 = (AD_BACK % AD_COLS) * AD_CW, y0 = Math.floor(AD_BACK / AD_COLS) * AD_CH;
+      g.fillStyle = '#7c8086'; g.fillRect(x0, y0, AD_CW, AD_CH); g.fillStyle = '#6c7076'; g.fillRect(x0, y0 + 60, AD_CW, 8);
+    }, aniso);
+    const e = 2;      // (2 texels in from a cell's edge, so the neighbour's colour does not bleed in close up)
+    const uv = (c) => { const col = c % AD_COLS, row = Math.floor(c / AD_COLS); return [(col * AD_CW + e) / (AD_COLS * AD_CW), 1 - ((row + 1) * AD_CH - e) / (AD_ROWS * AD_CH), ((col + 1) * AD_CW - e) / (AD_COLS * AD_CW), 1 - (row * AD_CH + e) / (AD_ROWS * AD_CH)]; };
+    return { tex, uv };
   }
 
   /* ================================================================== a real road's roadside and race dressing.
@@ -2410,8 +2545,9 @@ ${DIRT_COL}` : `
       m.renderOrder = -7; m.frustumCulled = false; grp.add(m); sc.add(grp); this.cloudBanks = grp;
     }
 
-    // (rr, name: a real road's dressing tints with random numbers of its own, so nothing after it moves; and names its meshes)
-    const instChunks0 = (geo, mat, list, cell, rr, name) => {
+    // (rr, name: a real road's dressing tints with random numbers of its own, so nothing after it moves; and names its meshes.
+    // colOf(item): each instance's colour from the item itself instead of a random grey tint - then no random number is drawn)
+    const instChunks0 = (geo, mat, list, cell, rr, name, colOf) => {
       const rnd = rr || rng, groups = new Map(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sv = new THREE.Vector3(1, 1, 1), pv = new THREE.Vector3(), c = new THREE.Color();
       for (const it of list) { const k = Math.floor(it[0] / cell) + ',' + Math.floor(it[2] / cell); (groups.get(k) || groups.set(k, []).get(k)).push(it); }
       let n = 0;
@@ -2419,7 +2555,7 @@ ${DIRT_COL}` : `
         let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
         for (const [x, y, z] of L) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
         const im = new THREE.InstancedMesh(shareGeo(geo, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, y1 - y0 + 2, z1 - z0) / 2 + 2), mat, L.length);
-        L.forEach(([x, y, z, ry, s], k) => { q.setFromAxisAngle(up, ry); sv.set(s, s, s); m4.compose(pv.set(x, y, z), q, sv); im.setMatrixAt(k, m4); im.setColorAt(k, c.setHSL(0, 0, 0.88 + rnd() * 0.2)); });
+        L.forEach((it, k) => { const [x, y, z, ry, s] = it; q.setFromAxisAngle(up, ry); sv.set(s, s, s); m4.compose(pv.set(x, y, z), q, sv); im.setMatrixAt(k, m4); im.setColorAt(k, colOf ? c.copy(colOf(it)) : c.setHSL(0, 0, 0.88 + rnd() * 0.2)); });
         im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.castShadow = true; im.receiveShadow = true; if (name) im.name = name; sc.add(im); n += L.length;
       }
       return n;
@@ -2805,41 +2941,144 @@ ${DIRT_COL}` : `
       pm.castShadow = true; pm.receiveShadow = true; pm.frustumCulled = false; pm.name = 'psRailPost'; pm.userData.foot = POST_FOOT; sc.add(pm);      // (foot: the post's bottom below its base point)
     }
 
-    /* ---- circuit: straw bales stacked two high in front of the rails behind every gravel trap (the outside of the corners) */
+    /* ---- circuit: tyre stacks (four high, two side by side: tyreStackGeometry) in front of the rails behind every gravel trap (the
+       outside of the corners), along the line the straw bales stood on, as a closed row (a stack every 1.15 m). Their painted face toward
+       the road, every second stack in the look's two colours in turn (TYRE_PAINT). The random numbers drawn are those the bales drew
+       (their jitter, the top bale's, the tint of every bale), so nothing built after them moves; the stacks' own come from trng */
     if (LOOP) {
-      const BL = BALE_L, geo = baleGeometry(), list = [];
+      const BL = BALE_L, SP = BALE_L + 0.03, geo = tyreStackGeometry(), list = [], trng = AX.RNG(20261126), PT = TYRE_PAINT[LK ? LK.id : 'forest'].map(C);
+      let nb = 0, nk = 0;      // (nb: how many bales stood here - each drew one random number for its tint; nk: the stacks so far, for their paint)
+      const paint = () => { const k = nk++ % 4, f = 0.9 + trng() * 0.1; return k === 0 ? PT[0].clone().multiplyScalar(f) : k === 2 ? PT[1].clone().multiplyScalar(f) : RUBBER_PLAIN; };
       for (const t of TRKS) for (const sd of [0, 1]) {
-        const N = t.n, X = t !== TRKS[0]; const sg = sd ? 1 : -1; let acc = 0, px0 = null, pz0 = null;
+        const N = t.n, X = t !== TRKS[0]; const sg = sd ? 1 : -1; let acc = 0, px0 = null, pz0 = null, tp = null, need = 0;
         for (let i = 0; i < N; i++) {
-          if (!(t.g0[sd][i] > 0)) { px0 = null; acc = 0; continue; }
+          if (!(t.g0[sd][i] > 0)) { px0 = null; acc = 0; tp = null; continue; }
           const off = t.bar[sd][i] - 0.55, x = t.px[i] + t.nx[i] * sg * off, z = t.pz[i] + t.nz[i] * sg * off;
-          if (X && onT(x, z, 0.8)) { px0 = null; acc = 0; continue; }
+          if (X && onT(x, z, 0.8)) { px0 = null; acc = 0; tp = null; continue; }
+          // the stacks: a closed, bolted row along the bales' line, one every SP metres exactly (the bales stood a metre or so apart);
+          // local +z toward the road (on the right side turned round)
+          const ry = -t.yaw[i] + (sd ? Math.PI : 0);
+          if (!tp) { list.push([x, surf(x, z).y, z, ry + (trng() - 0.5) * 0.03, 1, paint()]); need = SP; }
+          else {
+            const seg = Math.hypot(x - tp[0], z - tp[1]), dr = ry - tp[2] - 2 * Math.PI * Math.round((ry - tp[2]) / (2 * Math.PI)); let u = need;
+            for (; u <= seg; u += SP) { const f = u / seg, fx = lerp(tp[0], x, f), fz = lerp(tp[1], z, f); list.push([fx, surf(fx, fz).y, fz, tp[2] + dr * f + (trng() - 0.5) * 0.03, 1, paint()]); }
+            need = u - seg;
+          }
+          tp = [x, z, ry];
+          // the bales' random numbers, as they were drawn: one bale every 1.16 m or more, its jitter, the one on top 92 % of the time
           if (px0 !== null) acc += Math.hypot(x - px0, z - pz0); px0 = x; pz0 = z;
-          if (acc < BL + 0.04 && list.length && acc !== 0) continue; acc = 0;
-          const y = surf(x, z).y, ry = -t.yaw[i] + (rng() - 0.5) * 0.06;
-          list.push([x, y, z, ry, 1]);
-          if (rng() < 0.92) list.push([x + (rng() - 0.5) * 0.06, y + 0.42, z + (rng() - 0.5) * 0.06, ry + (rng() - 0.5) * 0.08, 1]);
+          if (acc < BL + 0.04 && nb && acc !== 0) continue; acc = 0;
+          rng(); nb++;
+          if (rng() < 0.92) { rng(); rng(); rng(); nb++; }
         }
       }
-      const bm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
-      // where the partner's road leaves the ridden one it is closed off: a wall of bales two high right across it, a few metres out
+      // where the partner's road leaves the ridden one it is closed off: a wall of tyre stacks right across it, a few metres out,
+      // painted face toward the ridden road
       if (XT) {
         const n = XT.n, lim = WALL, on = new Uint8Array(n);
         for (let i = 0; i < n; i++) { const j = t.nearest(XT.px[i], XT.pz[i], -1); on[i] = Math.abs(t.along(j, XT.px[i], XT.pz[i])) < 2.5 && Math.abs(t.lateral(j, XT.px[i], XT.pz[i])) < lim ? 1 : 0; }
-        const wall = (i) => {
-          const nx = XT.nx[i], nz = XT.nz[i], ry = -Math.atan2(nz, nx), half = hw + 0.9, k = Math.ceil(half * 2 / BL);
+        const wall = (i, back) => {
+          const nx = XT.nx[i], nz = XT.nz[i], ry = -Math.atan2(nz, nx) + (back ? Math.PI : 0), half = hw + 0.9, k = Math.ceil(half * 2 / BL);
           for (let q = 0; q < k; q++) {
             const o = -half + (q + 0.5) * (half * 2 / k), x = XT.px[i] + nx * o, z = XT.pz[i] + nz * o, y = surf(x, z).y;
-            list.push([x, y, z, ry + (rng() - 0.5) * 0.05, 1], [x + (rng() - 0.5) * 0.05, y + 0.42, z + (rng() - 0.5) * 0.05, ry + (rng() - 0.5) * 0.06, 1]);
+            list.push([x, y, z, ry + (rng() - 0.5) * 0.05, 1, paint()]); rng(); rng(); rng(); nb += 2;      // (and the bale on top, its jitter)
           }
         };
         for (let i = 0; i < n; i++) {
           const a = on[(i - 1 + n) % n], b = on[i];
-          if (a && !b) wall(i);                         // leaving the ridden road
-          else if (!a && b) wall((i - 1 + n) % n);      // coming back onto it
+          if (a && !b) wall(i, false);                         // leaving the ridden road (local +z points back along the partner's road, to it)
+          else if (!a && b) wall((i - 1 + n) % n, true);       // coming back onto it
         }
       }
-      this.bales = instChunks0(geo, bm, list, 120);
+      for (let k = 0; k < nb; k++) rng();      // (the bales' tints)
+      this.tyres = instChunks0(geo, tyreMat(), list, 120, null, 'psTyre', (it) => it[5]);
+    }
+
+    /* ---- circuit: ad boards of invented local firms (ADS, by look) hung on the guardrail along the straights - on both sides of the
+       main straight, on the outside of the bend at the end of the next two longest. A straight: 100 m or more where the road bends
+       less than 1/300 m within 30 m either way. A board spans two posts (4 m apart), 3.7 x 0.9 m, its face 0.26 m in front of the
+       barrier line (in front of the rail's beam), from 0.34 m to 1.24 m over the ground there; in banks of five, 8 m apart. Never on
+       the apron, a kerb or the gravel, nor over the partner's road, by the start gantry or in the photographer's view. One mesh, one
+       texture (adAtlas): the brands in pairs along each bank, a bank in the brand's colours, the next one swapped. Random numbers:
+       none (nothing after them moves) */
+    if (LOOP && !REAL) {
+      const brands = ADS[LK ? LK.id : 'forest'], at = adAtlas(brands, Math.min(16, this.renderer.capabilities.getMaxAnisotropy()));
+      const wr = (i) => ((i % N) + N) % N, H = Math.round(30 / t.ds), ka = new Float32Array(N), straight = new Uint8Array(N);
+      for (let i = 0; i < N; i++) ka[i] = Math.abs(t.k[i]);
+      for (let i = 0; i < N; i++) { let m = 0; for (let o = -H; o <= H; o++) m = Math.max(m, ka[wr(i + o)]); straight[i] = m < 1 / 300 ? 1 : 0; }
+      const runs = []; let i0 = 0; while (i0 < N && straight[i0]) i0++;
+      if (i0 < N) for (let k = 0, i = i0; k < N; k++, i++) {
+        if (straight[wr(i)] && !straight[wr(i - 1)]) runs.push({ a: i, b: i });
+        else if (straight[wr(i)] && runs.length) runs[runs.length - 1].b = i;
+      }
+      const inRun = (r, i) => wr(i - r.a) <= r.b - r.a;
+      const main = runs.find((r) => inRun(r, t.startIdx)), others = runs.filter((r) => r !== main && (r.b - r.a) * t.ds >= 100).sort((p, q) => q.b - q.a - (p.b - p.a)).slice(0, 2);
+      // the photographer (the ridden circuit's photo point, or its partner's - js/photo.js spotFor): the tripod and its line of sight
+      const PS = t.def.photo ? t : XT && XT.def.photo ? XT : null; let sight = null;
+      if (PS) {
+        const P = PS.def.photo, f = Math.round(P.fire / PS.ds) % PS.n, st = Math.round(P.stand / PS.ds) % PS.n, ps = P.side > 0 ? 1 : 0, off = PS.bar[ps][st] + P.back;
+        sight = [PS.px[st] + PS.nx[st] * (P.side > 0 ? 1 : -1) * off, PS.pz[st] + PS.nz[st] * (P.side > 0 ? 1 : -1) * off, PS.px[f], PS.pz[f]];
+      }
+      const segD = (x, z, S) => { const dx = S[2] - S[0], dz = S[3] - S[1], u = clamp(((x - S[0]) * dx + (z - S[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(x - S[0] - dx * u, z - S[1] - dz * u); };
+      const railAt = (sd, i, d) => { const sg = sd ? 1 : -1, L = t.bar[sd][i] - d; return [t.px[i] + t.nx[i] * sg * L, t.pz[i] + t.nz[i] * sg * L]; };
+      const fits = (sd, i) => {      // may a board's end stand at sample i on side sd?
+        if (t.g0[sd][i] > 0) return false;
+        const ap = t.apronW ? t.apronW[sd][i] : 0;
+        if (t.bar[sd][i] - 0.26 < hw + Math.max(KW, t.kerbWd[sd][i]) + ap + 0.3) return false;
+        const [x, z] = railAt(sd, i, 0.24);
+        if (XT) { const j = XT.nearest(x, z, -1); if (Math.abs(XT.along(j, x, z)) < 2.5 && Math.abs(XT.lateral(j, x, z)) < XT.hw + KW + 2) return false; }
+        if (sight && (segD(x, z, sight) < 4 || Math.hypot(x - sight[0], z - sight[1]) < 8)) return false;
+        const ds0 = Math.min(wr(i - t.startIdx), wr(t.startIdx - i)) * t.ds; if (ds0 < 14) return false;
+        return true;
+      };
+      const pos = [], nor = [], uvs = [], idx = [], vA = new THREE.Vector3(), vB = new THREE.Vector3(), vN = new THREE.Vector3(), info = [];
+      // one flat face: corners a b c d (each [x, y, z]) round its outline, facing o; uv [u0, v0, u1, v1] - u0 at a/d, u1 at b/c, v0 at a/b
+      const face = (a, b, c, d, o, r) => {
+        vA.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); vB.set(d[0] - a[0], d[1] - a[1], d[2] - a[2]); vN.crossVectors(vA, vB).normalize();
+        const base = pos.length / 3; pos.push(...a, ...b, ...c, ...d); uvs.push(r[0], r[1], r[2], r[1], r[2], r[3], r[0], r[3]);
+        const fl = vN.x * o[0] + vN.y * o[1] + vN.z * o[2] < 0; if (fl) vN.negate();
+        for (let k = 0; k < 4; k++) nor.push(vN.x, vN.y, vN.z);
+        if (fl) idx.push(base, base + 2, base + 1, base, base + 3, base + 2); else idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      };
+      const board = (sd, i, j, cell) => {
+        const sg = sd ? 1 : -1, ends = [i, j].map((q) => { const [rx, rz] = railAt(sd, q, 0), y = surf(rx, rz).y + 0.12; return { f: railAt(sd, q, 0.26), b: railAt(sd, q, 0.22), y0: y + 0.22, y1: y + 1.12 }; });
+        const len = Math.hypot(ends[1].f[0] - ends[0].f[0], ends[1].f[1] - ends[0].f[1]), cut = 0.15 / len;
+        for (const e of ['f', 'b']) { const A = ends[0][e], B = ends[1][e], dx = B[0] - A[0], dz = B[1] - A[1]; ends[0][e] = [A[0] + dx * cut, A[1] + dz * cut]; ends[1][e] = [B[0] - dx * cut, B[1] - dz * cut]; }
+        const m = Math.round((i + (j < i ? j + N : j)) / 2) % N, toRoad = [-t.nx[m] * sg, 0, -t.nz[m] * sg], P3 = (k, e, top) => [ends[k][e][0], top ? ends[k].y1 : ends[k].y0, ends[k][e][1]];
+        // the face, read from the road: on the left side (sd 0) from i to j, on the right from j to i
+        const [L, R] = sd ? [1, 0] : [0, 1], grey = at.uv(AD_BACK);
+        face(P3(L, 'f', 0), P3(R, 'f', 0), P3(R, 'f', 1), P3(L, 'f', 1), toRoad, at.uv(cell));
+        face(P3(R, 'b', 0), P3(L, 'b', 0), P3(L, 'b', 1), P3(R, 'b', 1), toRoad.map((v) => -v), grey);
+        face(P3(L, 'f', 1), P3(R, 'f', 1), P3(R, 'b', 1), P3(L, 'b', 1), [0, 1, 0], grey);
+        face(P3(L, 'f', 0), P3(R, 'f', 0), P3(R, 'b', 0), P3(L, 'b', 0), [0, -1, 0], grey);
+        const tg = [t.tx[m], 0, t.tz[m]];
+        for (const [k, s2] of [[0, -1], [1, 1]]) face(P3(k, 'f', 0), P3(k, 'b', 0), P3(k, 'b', 1), P3(k, 'f', 1), tg.map((v) => v * s2), grey);
+      };
+      let nB = 0;
+      const line = (r, sd, tag) => {      // boards along run r on side sd, from post to post (every 4th sample, as the posts stand)
+        let a = r.a + 10, b = r.b - 10; a += wr(4 - wr(a) % 4) % 4;
+        let cb = 0, bank = 0, inBank = 0, gap = 0, first = null, last = null;
+        for (let i = a; i + 4 <= b; i += 4) {
+          const q0 = wr(i), q1 = wr(i + 4);
+          let ok = true; for (let o = 0; o <= 4 && ok; o++) ok = fits(sd, wr(i + o));
+          if (inBank === 5) { bank++; inBank = 0; gap = 2; }
+          if (!ok || gap) { if (gap) gap--; else if (inBank) { bank++; inBank = 0; } continue; }
+          const br = (Math.floor(cb / 2) + (sd ? 2 : 0)) % brands.length; board(sd, q0, q1, 2 * br + (bank % 2)); cb++; inBank++; nB++;
+          if (first === null) first = q0; last = q1;
+        }
+        if (cb) info.push([tag, sd, +(first * t.ds).toFixed(0), +(last * t.ds).toFixed(0), cb]);
+      };
+      if (main) for (const sd of [0, 1]) line(main, sd, 'main');
+      others.forEach((r, k) => {
+        let j = r.b; for (let o = 1; o < 300 && Math.abs(t.k[wr(j)]) < 1 / 200; o++) j = r.b + o;
+        line(r, t.k[wr(j)] > 0 ? 0 : 1, 'straight' + (k + 1));      // (a right-hander (k > 0) has its outside on the left)
+      });
+      if (nB) {
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+        g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeBoundingSphere();
+        sc.add(Object.assign(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: at.tex, roughness: 0.72 })), { castShadow: true, receiveShadow: true, name: 'psAdBoard' }));
+      } else at.tex.dispose();
+      this.adBoards = { n: nB, runs: info };      // ([which straight, side, from s, to s (m), boards] for the report)
     }
 
     /* ---- start gantry with its lights, finish arch, both plain and dark */
