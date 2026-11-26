@@ -570,12 +570,14 @@ ${DIRT_COL}` : `
   }
   // wind (a look with wind, the coast: its direction, a THREE.Vector2): the sway rises and falls with the breeze's gusts (psWind). Without
   // it the shader is exactly what it was
-  function grassMat(fade, wet, wind) {      // fade: where the meadow fades out, [from, to] in metres (130-220 m, less on Ultra low and Trash)
+  // fade: where the meadow fades out, [from, to] in metres (130-220 m, less on Ultra low and Trash); lite: the wind on one noise (WIND_LITE:
+  // Ultra low and Trash)
+  function grassMat(fade, wet, wind, lite) {
     const fd = fade || [130, 220];
     const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide });
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uT = AX.windT; if (wind) sh.uniforms.uWD = { value: wind };
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aT; attribute vec3 aGN; attribute float aRk; attribute vec3 aGC; varying float vT; varying vec3 vGC; uniform float uT;' + (wind ? '\nuniform vec2 uWD;\n' + GLSL_NOISE + WIND_GLSL : ''))
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aT; attribute vec3 aGN; attribute float aRk; attribute vec3 aGC; varying float vT; varying vec3 vGC; uniform float uT;' + (wind ? '\nuniform vec2 uWD;\n' + GLSL_NOISE + (lite ? WIND_LITE : WIND_GLSL) : ''))
         .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalMatrix * aGN;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           vT = aT;
@@ -597,7 +599,7 @@ ${DIRT_COL}` : `
           vec3 g = ${wet ? `wetC(vGC, ${wetV(WET.grass)})` : 'vGC'} * diffuseColor.rgb;
           diffuseColor.rgb = g * mix(0.94, 1.24, vT * vT) + vec3(0.012, 0.01, 0.0) * vT;`);
     };
-    m.customProgramCacheKey = () => 'ps-grass5|' + fd.join(',') + (wet ? '-wet' : '') + (wind ? '-wind' : '');
+    m.customProgramCacheKey = () => 'ps-grass5|' + fd.join(',') + (wet ? '-wet' : '') + (wind ? '-wind' + (lite ? '-lite' : '') : '');
     return m;
   }
   /* (a look with wind: the coast, right by the sea) the breeze off the water, for the vertex shaders of the trees and the grass (needs
@@ -611,17 +613,26 @@ ${DIRT_COL}` : `
       float s = sin(uT * 1.2 - a * 0.05 + nA(p * 0.07 + vec2(3.0, 1.0)) * 3.0 + o) * 0.75 + sin(uT * 2.1 + nA(p * 0.11 + vec2(-2.0, 5.0)) * 5.0 + o * 1.7) * 0.25;
       return vec2(g, s);
     }`;
+  // the same breeze on one noise instead of three (Ultra low and Trash): the gusts as above, the sway's phase moved only by the place
+  // along the wind and by o (a tree's own), not by the two noises across it. As smooth in time and place
+  const WIND_LITE = `
+    vec2 psWind(vec2 p, float o){
+      float a = dot(p, uWD), b = dot(p, vec2(-uWD.y, uWD.x));
+      float g = 0.5 + 0.5 * sin(uT * 0.45 - a * 0.09 + nA(p * 0.013) * 2.0);
+      float s = sin(uT * 1.2 - a * 0.05 + b * 0.031 + o) * 0.75 + sin(uT * 2.1 + b * 0.047 + o * 1.7) * 0.25;
+      return vec2(g, s);
+    }`;
   /* a tree of a look with wind (the coast's cypresses and olives; their far shapes too, so nothing jumps where they switch): it leans
      with the breeze, bending more the higher up (the foot of the trunk stays put): lean + sway * the sway [radians] at full strength,
      times 0.45 ... 1 with the gusts, the bend reaching full at h0 metres over the foot. flut [m]: the crown's leaves stir on their own
      as well, a little, crosswise (the olives). Each tree has its own phase (from where it stands). Drawn in the wind's world direction
      through the instance's turn and scale (a turn about the vertical and a uniform scale: transposed / s^2 is its inverse). The
      shadows stay as they were drawn (the default depth material): the bend is a few tens of centimetres at the top */
-  function swayMat(flat, wind, k) {
+  function swayMat(flat, wind, k, lite) {      // lite: the wind on one noise (WIND_LITE: Ultra low and Trash)
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: flat }), f = (x) => x.toFixed(4);
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uT = AX.windT; sh.uniforms.uWD = { value: wind };
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT; uniform vec2 uWD;\n' + GLSL_NOISE + WIND_GLSL)
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT; uniform vec2 uWD;\n' + GLSL_NOISE + (lite ? WIND_LITE : WIND_GLSL))
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           #ifdef USE_INSTANCING
           {
@@ -635,7 +646,7 @@ ${DIRT_COL}` : `
           }
           #endif`);
     };
-    m.customProgramCacheKey = () => 'ps-sway|' + [k.lean, k.sway, k.h0, k.flut || 0].join(',') + (flat ? '-flat' : '');
+    m.customProgramCacheKey = () => 'ps-sway|' + [k.lean, k.sway, k.h0, k.flut || 0].join(',') + (flat ? '-flat' : '') + (lite ? '-lite' : '');
     return m;
   }
   /* the sea of a look (def.land.sea: the coast). All in the shader on the clock (uT): no texture, no extra pass, no vertex moved.
@@ -661,7 +672,10 @@ ${DIRT_COL}` : `
        foam      (aCoast: metres from where the drawn ground meets the water - the foam strip; 999 on the open sea) a white band at
                  the foot of the cliffs that breathes in and out between 3 and 8 m on a beat of 8.5 s (its phase wandering along the
                  coast), lacy at its edge, with flecks drifting behind it out to some 20 m; its lace fades before it is finer than a
-                 pixel, all of it from 700 to 1100 m. Foam is matte (rough, no glint) and flat */
+                 pixel, all of it from 700 to 1100 m. Foam is matte (rough, no glint) and flat
+     lite (the low graphics levels, QL 0: Low, Ultra low, Trash): four of the trains (SEA_LITE: the long swell, a middle one, two of
+     the chop), the slopes of the five left out always counted in the glint's lobe (as when they fade out far away), and the glint
+     not broken into patches (their mean brightness): the same sea at about half the noise */
   const v2 = (v) => { const l = Math.hypot(v.x, v.z); return 'vec2(' + (v.x / l).toFixed(4) + ',' + (v.z / l).toFixed(4) + ')'; };      // (a direction's level part, unit)
   const SEA_COL = C('#1f5262');
   const SEA_WAVES = [[90, 12, 0.0, 0.06], [55, 10, 0.27, 0.06], [33, 8.5, -0.36, 0.07], [19, 7, 0.71, 0.07], [12.5, 5.6, -0.83, 0.065], [8.3, 4.8, 1.05, 0.055],
@@ -669,9 +683,11 @@ ${DIRT_COL}` : `
   // the slopes' variance when no train is drawn (past 1800 m): each train's slope^2 / 2 times the mean of its patch factor squared
   // (smoothstep(-0.7, 0.8, nA)^2 over the noise: 0.342, measured on 4 million points)
   const SEA_UN = SEA_WAVES.reduce((u, w) => u + w[3] * w[3] * 0.5 * 0.342, 0);
-  function seaMat(env, wind, glint) {
+  const SEA_LITE = [0, 2, 4, 6];      // (lite: the trains drawn)
+  function seaMat(env, wind, glint, lite) {
     const m = new THREE.MeshStandardMaterial({ color: SEA_COL, roughness: 0.22, metalness: 0, envMap: env, envMapIntensity: 1 }), TAU = Math.PI * 2, F = (x, n) => x.toFixed(n || 4);
-    const WV = SEA_WAVES.map(([L, T, an, A], i) => `
+    const UN0 = lite ? SEA_WAVES.reduce((u, w, i) => SEA_LITE.includes(i) ? u : u + w[3] * w[3] * 0.5 * 0.342, 0) : 0;      // (lite: the trains left out)
+    const WV = SEA_WAVES.map(([L, T, an, A], i) => lite && !SEA_LITE.includes(i) ? '' : `
             { vec2 d = uWD * ${F(Math.cos(an))} + vec2(-uWD.y, uWD.x) * ${F(Math.sin(an))};
               float f = fd * (1.0 - smoothstep(0.2, 0.5, max(max(abs(dot(psDx, d)), abs(dot(psDy, d))), 0.5 * psFw) / ${F(L, 1)}));
               float a = ${F(A, 3)} * smoothstep(-0.7, 0.8, nA(p * ${F(1.2 / (L + 12), 5)} + vec2(${F(i * 3.7 + 1.1, 1)}, ${F(-i * 2.9, 1)})));
@@ -692,7 +708,7 @@ ${DIRT_COL}` : `
           psUn = ${F(SEA_UN, 6)};
           if (psD < 1800.0) {
             vec2 p = vSW.xz, q = p + vec2(nA(p * 0.017 + vec2(3.0, 7.0)), nA(p * 0.019 + vec2(-5.0, 2.0))) * 7.0, sl = vec2(0.0);
-            float un = 0.0, fd = 1.0 - smoothstep(900.0, 1800.0, psD);${WV}
+            float un = ${lite ? F(UN0, 6) : '0.0'}, fd = 1.0 - smoothstep(900.0, 1800.0, psD);${WV}
             psN = normalize(vec3(-sl.x, 1.0, -sl.y)); psUn = mix(un, psUn, smoothstep(1500.0, 1800.0, psD));
           }
           if (vCoast < 60.0) {
@@ -723,13 +739,13 @@ ${DIRT_COL}` : `
             float fr = 0.02 + 0.98 * pow(1.0 - clamp(dot(V, H), 0.0, 1.0), 5.0);
             // (broken into patches drifting with the swell; each noise flattens out before a pixel covers a fifth of its size)
             float br = 0.35 + 0.65 * smoothstep(-0.3, 0.7, 0.0);      // (where a pixel covers 28 m or more both noises are flat: exactly this)
-            if (psFw < 28.0) br = 0.35 + 0.65 * smoothstep(-0.3, 0.7, nA(vSW.xz * 0.045 + uWD * uT * 0.3) * 0.6 * (1.0 - smoothstep(10.0, 28.0, psFw)) + nA(vSW.xz * 0.11 - uWD * uT * 0.5 + vec2(4.0, 1.0)) * 0.4 * (1.0 - smoothstep(4.0, 11.0, psFw)));
+            ${lite ? '// (lite: no patches)' : `if (psFw < 28.0) br = 0.35 + 0.65 * smoothstep(-0.3, 0.7, nA(vSW.xz * 0.045 + uWD * uT * 0.3) * 0.6 * (1.0 - smoothstep(10.0, 28.0, psFw)) + nA(vSW.xz * 0.11 - uWD * uT * 0.5 + vec2(4.0, 1.0)) * 0.4 * (1.0 - smoothstep(4.0, 11.0, psFw)));`}
             gl_FragColor.rgb += uGlint * (max(dot(psN, L), 0.0) * fr * D / (4.0 * max(dot(psN, V), 0.03) * max(dot(psN, L), 0.05)) * br * (1.0 - psFoam) * (1.0 - 0.6 * psHz));
             float gm = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)); gl_FragColor.rgb *= min(1.0, 2.4 / max(gm, 1e-4));
           }
           #include <tonemapping_fragment>`);
     };
-    m.customProgramCacheKey = () => 'ps-sea2';
+    m.customProgramCacheKey = () => 'ps-sea2' + (lite ? '-lite' : '');
     return m;
   }
 
@@ -2414,7 +2430,7 @@ ${DIRT_COL}` : `
       const g = new THREE.PlaneGeometry(12000, 12000); g.rotateX(-Math.PI / 2); g.translate(cx, SEA.level, cz);
       g.setAttribute('aCoast', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(999), 1));
       // (seaMat: the swell, the sun's glitter and the foam; the wind - and the swell with it - comes in from the sea)
-      const sm = seaMat(this.env, new THREE.Vector2(-SEA.dx, -SEA.dz), K.sun.clone().multiplyScalar(K.sunI * (K.wet ? 1.3 : 1)));
+      const sm = seaMat(this.env, new THREE.Vector2(-SEA.dx, -SEA.dz), K.sun.clone().multiplyScalar(K.sunI * (K.wet ? 1.3 : 1)), QL === 0);      // (lite on Low, Ultra low, Trash)
       const m = new THREE.Mesh(g, sm); m.name = 'psSea'; sc.add(m);
       /* the foam strip: the sea again, in the same material, over the water within 40 m of the coast on a 3 m grid, carrying aCoast -
          metres from the nearest point where the ground as drawn (the fine ground, else the outer ground) stands at or above the water,
@@ -2546,8 +2562,9 @@ ${DIRT_COL}` : `
     }
 
     // (rr, name: a real road's dressing tints with random numbers of its own, so nothing after it moves; and names its meshes.
-    // colOf(item): each instance's colour from the item itself instead of a random grey tint - then no random number is drawn)
-    const instChunks0 = (geo, mat, list, cell, rr, name, colOf) => {
+    // colOf(item): each instance's colour from the item itself instead of a random grey tint - then no random number is drawn; cast
+    // false: they throw no shadow)
+    const instChunks0 = (geo, mat, list, cell, rr, name, colOf, cast) => {
       const rnd = rr || rng, groups = new Map(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sv = new THREE.Vector3(1, 1, 1), pv = new THREE.Vector3(), c = new THREE.Color();
       for (const it of list) { const k = Math.floor(it[0] / cell) + ',' + Math.floor(it[2] / cell); (groups.get(k) || groups.set(k, []).get(k)).push(it); }
       let n = 0;
@@ -2556,7 +2573,7 @@ ${DIRT_COL}` : `
         for (const [x, y, z] of L) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
         const im = new THREE.InstancedMesh(shareGeo(geo, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, y1 - y0 + 2, z1 - z0) / 2 + 2), mat, L.length);
         L.forEach((it, k) => { const [x, y, z, ry, s] = it; q.setFromAxisAngle(up, ry); sv.set(s, s, s); m4.compose(pv.set(x, y, z), q, sv); im.setMatrixAt(k, m4); im.setColorAt(k, colOf ? c.copy(colOf(it)) : c.setHSL(0, 0, 0.88 + rnd() * 0.2)); });
-        im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.castShadow = true; im.receiveShadow = true; if (name) im.name = name; sc.add(im); n += L.length;
+        im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.castShadow = cast !== false; im.receiveShadow = true; if (name) im.name = name; sc.add(im); n += L.length;
       }
       return n;
     };
@@ -2991,7 +3008,9 @@ ${DIRT_COL}` : `
         }
       }
       for (let k = 0; k < nb; k++) rng();      // (the bales' tints)
-      this.tyres = instChunks0(geo, tyreMat(), list, 120, null, 'psTyre', (it) => it[5]);
+      // (on Low, Ultra low and Trash the stacks throw no shadow: thousands of small faceted tyres in the shadow pass for a darkening
+      // that the smaller shadow maps there barely draw)
+      this.tyres = instChunks0(geo, tyreMat(), list, 120, null, 'psTyre', (it) => it[5], QL > 0);
     }
 
     /* ---- circuit: ad boards of invented local firms (ADS, by look) hung on the guardrail along the straights - on both sides of the
@@ -3377,8 +3396,8 @@ ${DIRT_COL}` : `
     if (UL) for (const [L, a, b] of [[pines, 0, 1], [pines, 2, 3], [leafs, 0, 2], [leafs, 1, 3]]) { if (!L[b]) continue; for (const it of L[b]) L[a].push(it); L[b].length = 0; }      // (a look may have fewer kinds)
     // (a look with wind: the trees sway, the far cypresses and the landmark cypress with them - swayMat; the wind blows off the sea)
     const WD = LK && LK.wind ? (SEA ? new THREE.Vector2(-SEA.dx, -SEA.dz) : new THREE.Vector2(1, 0)) : null;
-    const pm = WD ? swayMat(true, WD, LK.wind.pine) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true });
-    const lm = WD ? swayMat(false, WD, LK.wind.leaf) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+    const pm = WD ? swayMat(true, WD, LK.wind.pine, UL) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true });
+    const lm = WD ? swayMat(false, WD, LK.wind.leaf, UL) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
     let nP = 0, nL = 0;
     // trees throw shadows but take none: a crown is lit by the sun on its own facets alone. Shadow-map shadows on such small, angled
     // faces came out as jagged patches that changed with every step of the map; this way a tree looks the same from any distance
@@ -3593,7 +3612,7 @@ ${DIRT_COL}` : `
        to 0.8) of a 9.4 ms frame (M1 Pro, Hoch, 2829 x 1837), for 60-70 more draw calls. The same tufts, the same places, the
        same picture. (A plainer tuft for the far cells gave 0.27 ms more, but changed every tuft of a cell by 2-3 px in the frame
        it switched: left out) */
-    const tuft = tuftGeometry(), gm = grassMat(TR ? [55, 95] : UL ? [85, 140] : null, K.wet, WD), CELL = 24, GROUP = REAL ? 1 : 2, chunks = [], grng = AX.RNG(555);
+    const tuft = tuftGeometry(), gm = grassMat(TR ? [55, 95] : UL ? [85, 140] : null, K.wet, WD, UL), CELL = 24, GROUP = REAL ? 1 : 2, chunks = [], grng = AX.RNG(555);
     const flGeo = new THREE.PlaneGeometry(0.06, 0.06), flMat = new THREE.MeshStandardMaterial({ roughness: 1, side: THREE.DoubleSide, emissive: new THREE.Color(0x2a2016) });
     // a flower is a few centimetres across: far away it would be a single bright pixel that twinkles as you move. Like the grass it is
     // drawn wider with distance, and it shrinks to nothing between 70 and 105 m, so flowers neither sparkle nor pop in
@@ -3672,7 +3691,7 @@ ${DIRT_COL}` : `
     }
     this.styleChunks = chunks; this.grassCut = TR ? 100 : UL ? 145 : 235;      // where a group stops being drawn (the shader has flattened it by then)
     this.styleInfo = { ms: Math.round(performance.now() - T0), grid: REAL ? this.fineInfo : [gx1 - gx0, gz1 - gz0].map((v) => Math.round(v / 2) + 1), grass: total, chunks: chunks.length, pines: nP, leafs: nL, far: nF, rocks: nR, shadows: this.shadowInfo, leaves: this.leafFx ? [this.leafFx.trees, this.leafFx.falling, this.leafFx.lying] : 0 };
-    if (LK) { this.styleInfo.look = LK.id; this.styleInfo.marks = MK.info; }      // (where the landmarks stand)
+    if (LK) { this.styleInfo.look = LK.id; this.styleInfo.marks = MK && MK.info; }      // (where the landmarks stand)
     if (REAL) this.styleInfo.flora = { near: FLORA.n, far: farN, nearInstances: nFl };      // (counts by kind, for the checks)
     {   // draw the far shadow map now, while only the landscape is in the scene: no bike's shadow gets fixed into it
       const rd = this.renderer, rt = new THREE.WebGLRenderTarget(4, 4), c0 = new THREE.PerspectiveCamera(10, 1, 0.1, 1), prev = rd.getRenderTarget();

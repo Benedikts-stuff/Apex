@@ -24,7 +24,7 @@
       camNote: { chase: 'Hinter dem Motorrad, schwenkt sanft mit.', pov: 'Cockpit-Sicht über dem Tank, ruhig geführt.', chest: 'Kamera auf der Brust: geht mit dem Fahrer mit, Arme und Knie im Bild.', tv: 'Hoch von oben, wie eine Übersichtskarte.' },
       qNote: { trash: 'Für ganz schwache Rechner: kaum Gras, wenige Bäume, feste Schatten (das Motorrad wirft keinen), niedrige Auflösung.', ultra: 'Für schwache Rechner: viel weniger Gras und Bäume abseits der Straße, einfachere Schatten, geringere Auflösung.', low: 'Für ältere Rechner: weniger Gras, kleinere Schatten.', medium: 'Ausgewogen: scharfes Bild, etwas weniger Gras.', high: 'Volle Schärfe, volles Gras, feinste Schatten. Wird es zu langsam, senkt das Spiel die Auflösung selbst.' },
       volNote: 'Gesamtlautstärke. M schaltet im Spiel stumm.', langNote: 'Sprache der Menüs.', oppNote: 'Anzahl der KI-Fahrer.', diffNote: 'Wie schnell die KI fährt.',
-      length: 'LÄNGE', hairpins: 'KEHREN', climb: 'HÖHE', yourBest: 'DEINE BESTZEIT', sector: 'SEKTOR', gold: 'GOLD', silver: 'SILBER', bronze: 'BRONZE', toBest: 'ZUR BESTZEIT', firstRun: 'ERSTE ZEIT',
+      length: 'LÄNGE', hairpins: 'KEHREN', corners: 'KURVEN', climb: 'HÖHE', yourBest: 'DEINE BESTZEIT', sector: 'SEKTOR', gold: 'GOLD', silver: 'SILBER', bronze: 'BRONZE', toBest: 'ZUR BESTZEIT', firstRun: 'ERSTE ZEIT',
       ctlRide: 'FAHREN', ctlBody: 'KÖRPER', ctlMore: 'SONSTIGES',
       ctl: [['W', 'Gas'], ['S', 'Vorderradbremse'], ['Leertaste', 'Hinterradbremse'], ['A D', 'Lenken'], ['Shift', 'gehalten: sanft Gas und Bremse']],
       ctlB: [['← →', 'Hanging-off zur Seite: mehr Grip, mehr Schräglage'], ['↑', 'Gewicht vorne: Wheelie unterdrücken, Windschatten'], ['↓', 'Gewicht hinten: stabiler bremsen, Wheelie mit Gas']],
@@ -46,7 +46,7 @@
       camNote: { chase: 'Behind the bike, swings round gently.', pov: 'Cockpit view over the tank, steady.', chest: 'Camera on the chest: moves with the rider, arms and knees in shot.', tv: 'High overhead, like a map.' },
       qNote: { trash: 'For the weakest computers: hardly any grass, few trees, fixed shadows (the bike throws none), a low resolution.', ultra: 'For weak computers: far less grass and fewer trees away from the road, simpler shadows, a lower resolution.', low: 'For older computers: less grass, smaller shadows.', medium: 'Balanced: a sharp picture, slightly less grass.', high: 'Full sharpness, full grass, finest shadows. If it runs slow, the game lowers the resolution by itself.' },
       volNote: 'Master volume. M mutes in game.', langNote: 'Menu language.', oppNote: 'Number of AI riders.', diffNote: 'How fast the AI rides.',
-      length: 'LENGTH', hairpins: 'HAIRPINS', climb: 'CLIMB', yourBest: 'YOUR BEST', sector: 'SECTOR', gold: 'GOLD', silver: 'SILVER', bronze: 'BRONZE', toBest: 'TO YOUR BEST', firstRun: 'FIRST TIME',
+      length: 'LENGTH', hairpins: 'HAIRPINS', corners: 'CORNERS', climb: 'CLIMB', yourBest: 'YOUR BEST', sector: 'SECTOR', gold: 'GOLD', silver: 'SILVER', bronze: 'BRONZE', toBest: 'TO YOUR BEST', firstRun: 'FIRST TIME',
       ctlRide: 'RIDING', ctlBody: 'BODY', ctlMore: 'MORE',
       ctl: [['W', 'Throttle'], ['S', 'Front brake'], ['Space', 'Rear brake'], ['A D', 'Steer'], ['Shift', 'held: gentle throttle and brakes']],
       ctlB: [['← →', 'Hang off to the side: more grip, more lean'], ['↑', 'Weight forward: keep the front down, tuck in'], ['↓', 'Weight back: steadier braking, wheelie on the gas']],
@@ -1981,9 +1981,10 @@
         [['speed', st.speed], ['accel', st.accel], ['torque', st.torque], ['agility', st.agility], ['lean', st.lean], ['brake', st.brake]].filter((q) => q[1] != null).map((q) => '<span>' + T[q[0]] + '</span><b style="--v:' + Math.round(q[1] * 100) + '%"></b>').join('') + '</div>';
     } else bi.innerHTML = '';
     const d = AX.TRACKS[S.track], tr = thumbTrack(S.track), rec = loadRec(S.track, S.bike), rt = rec && rec.t;
+    // (the facts: a real road counts its hairpins, a circuit with named corners (def.turns) its corners; the pass and the Waldring keep their 10)
     const climb = tr.open ? Math.round(tr.py[tr.finishIdx] - tr.py[tr.startIdx]) : tr.py ? Math.round(Math.max(...tr.py) - Math.min(...tr.py)) : 0, len = tr.open ? (tr.finishS - (tr.startS || 0)) : tr.length;
     ti.innerHTML = '<div class="k">' + T.chooseTrack + '</div><h3>' + d.name + '</h3><p>' + d.sub[S.lang] + '</p>' +
-      '<div class="tmap"><canvas width="192" height="192"></canvas><div class="facts"><span>' + T.length + '</span><b>' + (len / 1000).toFixed(1) + ' km</b><span>' + T.hairpins + '</span><b>' + (d.real ? (tr.corners || []).filter((c) => c.radius < 25).length : 10) + '</b><span>' + T.climb + '</span><b>+' + climb + ' m</b></div></div>' +
+      '<div class="tmap"><canvas width="192" height="192"></canvas><div class="facts"><span>' + T.length + '</span><b>' + (len / 1000).toFixed(1) + ' km</b><span>' + (d.turns ? T.corners : T.hairpins) + '</span><b>' + (d.real ? (tr.corners || []).filter((c) => c.radius < 25).length : d.turns ? d.turns.length : 10) + '</b><span>' + T.climb + '</span><b>+' + climb + ' m</b></div></div>' +
       '<div class="rec"><span class="k">' + T.yourBest + '</span><span class="t">' + (rt ? AX.formatTime(rt) : '–') + '</span></div>' + (scr === 'bike' ? topLine(S.track, S.bike) : '') +
       '<div class="medal-row">' + medalTimes(S.bike, S.track).map(([c, , mt]) => '<span class="' + c + (rt && rt <= mt ? ' got' : '') + '">' + AX.formatTime(mt) + '</span>').join('') + '</div>';
     const c = ti.querySelector('canvas').getContext('2d'); trackPath(c, tr, 192, 14, 7, 'rgba(0,0,0,0.25)'); trackPath(c, tr, 192, 14, 2.5, 'rgba(243,239,230,0.92)');

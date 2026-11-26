@@ -112,6 +112,10 @@
     // (Task 8a) and the ground the wheels ride on it: the strip with the uphill bank laid back (js/track.js _layBack, Track.LAY), to
     // a centimetre - a change to the lay-back moves the verge, so it must not share a board either
     if (t.def && t.def.real && t.strip && t.strip.lay) for (let q = 0; q < t.strip.lay.length; q++) mix(t.strip.lay[q] / 100);
+    // a circuit with its own kerbs (def.kerbs: Capo Vento, Mesa Roja) counts its kerbs (where they are, how wide) and its apron, to a
+    // centimetre: a retune of either changes what can be ridden, so it must not share a board with the old times. Every other track's
+    // print is what it was (tools/circuit/oldtracks.check.js)
+    if (t.def && t.def.kerbs) for (let i = 0; i < t.n; i += 2) for (const s of [0, 1]) { mix(t.kerb[s][i] ? t.kerbWd[s][i] : 0); mix(t.apronW ? t.apronW[s][i] : 0); }
     mix(t.hw); if (t.finishS != null) mix(t.finishS);
     return ('00000000' + h1.toString(16)).slice(-8) + ('00000000' + h2.toString(16)).slice(-8);
   };

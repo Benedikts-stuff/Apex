@@ -106,9 +106,13 @@
     look: 'coast', land: { sea: { side: -1, level: -12, from: 40 }, head: { at: 'IL FARO', y: 24 } },
     turns: [[527, 'IL FARO'], [620, 'LA VELA'], [971, 'IL CARRUBO'], [1322, 'LA SCOGLIERA'], [1580, 'IL TUFFO'], [1907, 'I GEMELLI'], [2463, 'LO SCOGLIO'],
       [2608, 'LA SALINA'], [2789, 'IL PORTO']],
-    // tools/circuit/check.js: icons = [name, from, to, rise min, max [m], steepest grade min, max (signed, - = down)]
+    // tools/circuit/check.js: icons = [name, from, to, rise min, max [m], steepest grade min, max (signed, - = down)].
+    // tools/circuit/ai.check.js: over Il Faro's crest (215-345 m) the strada's and the saetta's fronts lift 0.05-0.3 s; nowhere on the
+    // lap both wheels off longer than 0.3 s (both, crests; flags given on the command line win):
+    //   node tools/circuit/ai.check.js capovento [--wet]    (= --max-both 0.3 --front-off 0.05,0.3 --at 215,345)
     target: { km: 3.2, relief: 45, icons: [['IL FARO', 265, 560, -10, -4, -0.07, -0.01], ['IL TUFFO', 1552, 1692, -18, -15, -0.18, -0.12],
-      ['I GEMELLI', 1907, 2290, -14, -4, -0.08, -0.01]] },
+      ['I GEMELLI', 1907, 2290, -14, -4, -0.08, -0.01]],
+      both: 0.3, crests: [{ name: 'IL FARO', at: [215, 345], front: [0.05, 0.3], of: ['strada', 'saetta'] }] },
     build: () => turtle(0, 0, 0, [
       ['S', 120], ['T', 8, 600], ['S', 330], ['T', 175, 16], ['S', 40], ['T', -82, 47], ['S', 281], ['T', 110, 59], ['S', 238], ['T', -53, 164], ['S', 106],
       ['T', -82, 35], ['S', 10], ['T', 82, 35], ['S', 217], ['T', 78, 119], ['S', 63], ['T', 78, 116], ['S', 173.11], ['T', -91, 66], ['S', 40],
@@ -158,11 +162,15 @@
     // tools/circuit/check.js: icons = [name, from, to, rise min, max [m], steepest grade min, max (signed, - = down)]. El Salto twice: the
     // climb to the crest, and the fall behind it.
     // tools/circuit/ai.check.js: air = the gates of a jump that is not a def.jump (flags given on the command line win): the flight off
-    // El Salto's crest (taking off at 1715-1775) 0.2-0.5 s for the strada, under 0.8 s for every bike; nowhere both wheels off longer:
-    //   node tools/circuit/ai.check.js mesaroja [--wet]    (= --air-at 1715,1775 --air 0.2,0.5 --air-max 0.8 --max-both 0.8)
+    // El Salto's crest (taking off at 1715-1775) 0.2-0.5 s for the strada, under 0.8 s for every bike; nowhere both wheels off longer;
+    // crests: over La Pared's blind crest (its top at about 1000 m: 50 m before it to 80 m after, as ai.check's crest windows) no front
+    // off longer than 0.3 s in all, both wheels off no longer than 0.1 s. (Lower down, at 874-923 m, the strada lifts its front for
+    // about 1.2 s under power on the 16 % climb, the saetta 0.35 s: a wheelie, not the crest, so outside the window):
+    //   node tools/circuit/ai.check.js mesaroja [--wet]    (= --air-at 1715,1775 --air 0.2,0.5 --air-max 0.8 --max-both 0.8, and La Pared)
     target: { km: 3.4, relief: 50, icons: [['LA PARED', 722, 992, 25, 30, 0.15, 0.17], ['EL SALTO', 1640, 1732, 6, 8, 0.12, 0.15],
       ['EL SALTO', 1732, 1840, -9, -6, -0.12, -0.08], ['LOS BUITRES', 2334, 2484, -14, -8, -0.12, -0.05]],
-      air: { at: [1715, 1775], flight: [0.2, 0.5], of: ['strada'], max: 0.8, both: 0.8 } },
+      air: { at: [1715, 1775], flight: [0.2, 0.5], of: ['strada'], max: 0.8, both: 0.8 },
+      crests: [{ name: 'LA PARED', at: [950, 1080], front: [0, 0.3], both: 0.1 }] },
     build: () => turtle(0, 0, 0, [
       ['S', 290], ['T', 70, 20], ['S', 20], ['T', -70, 20], ['S', 90], ['T', -117, 55], ['S', 145],
       ['T', -40, 80], ['S', 19], ['T', 62, 100], ['S', 18], ['T', -42, 100], ['S', 165], ['T', 75, 230], ['S', 104], ['T', -126, 40], ['S', 336],
@@ -275,9 +283,10 @@
     return d;
   }
 
-  /* can a chicane between s0 and s1 (metres from the line) be cut straight? true when it cannot: no straight chord from a point across the
-     road, kerb or apron at s0 to one at s1 stays on road, kerb and apron (SURF.ROAD, KERB, RUNOFF) the whole way (ends every 0.5 m across,
-     the chord tried every 0.5 m along) */
+  /* test-only (tools/circuit/zones.test.js; check.js judges a cut by cut_still_bends and cut_gain instead): can a chicane between s0 and
+     s1 (metres from the line) be cut straight? true when it cannot: no straight chord from a point across the road, kerb or apron at s0 to
+     one at s1 stays on road, kerb and apron (SURF.ROAD, KERB, RUNOFF) the whole way (ends every 0.5 m across, the chord tried every 0.5 m
+     along) */
   function cutNeedsSteering(t, s0, s1) {
     const N = t.n, i0 = mod(Math.round(s0 / t.ds), N), i1 = mod(Math.round(s1 / t.ds), N), ok = (v) => v === SURF.ROAD || v === SURF.KERB || v === SURF.RUNOFF;
     const across = (i) => { const out = []; for (let d = -(t.hw + 12); d <= t.hw + 12; d += 0.5) if (ok(t.surfaceAt(i, d))) out.push(t.pos(i, d)); return out; };
@@ -1359,7 +1368,7 @@
         }
       }
     }
-    /* def.cut = [[s0, s1], ...] (metres from the line): is sample i inside one of the spans (a chicane that must not be cut)? */
+    /* def.cut = [[s0, s1], ...] (metres from the line): is sample i inside one of the spans (a chicane that may be cut: there the apron goes only on the inside of each bend)? */
     cutAt(i) {
       const C = this.def.cut; if (!C) return false;
       const s = i * this.ds;
