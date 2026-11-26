@@ -25,6 +25,8 @@
                stall lines of RW.lotMarks (rwLotLines) on the bays, and no parked cars (rwCars) anywhere
      parkFree  no chevron, curve sign, kilometre stone, delineator or marshal post stands on a bay or its apron
      houses    rwHouses holds as many houses as the world file has buildings, and a ray down inside each footprint hits a roof
+     houseDetail (Task 8c) every house has windows, at least 90 % have a door, and every big house (footprint 300 m2 and more)
+               has balconies (rwHouses userData.parts.per)
      gates     the start gantry (psGateStart) at startIdx, the finish gantry (psGateFinish) at finishIdx
      chevrons  every corner of radius < 40 m has chevron boards (psChevron) along its outside, off the asphalt
      signs     every hairpin (a corner turning 120 degrees or more) has a curve sign (psCurveSign) 60-100 m before it
@@ -278,6 +280,10 @@
       const count = objs.reduce((a, o) => a + ((o.userData && o.userData.count) || 0), 0);
       B.forEach((b, k) => { const q = inside(b.poly, false), y = q ? hit(objs, q[0], q[1]) : NaN; if (!(y > G.world.heightAt(q[0], q[1]) + 2)) bad.push([k, q && q.map((v) => +v.toFixed(1)), +(y || 0).toFixed(1)]); });
       out.houses = { pass: B.length > 0 && count === B.length && !bad.length, baked: B.length, drawn: count, bad: bad.slice(0, 5) };
+      const per = objs.reduce((a, o) => a.concat((o.userData && o.userData.parts && o.userData.parts.per) || []), []);
+      const noWin = per.filter((p) => !p.win).map((p) => p.k), noDoor = per.filter((p) => !p.door).map((p) => p.k), big = per.filter((p) => p.big), bigNoBal = big.filter((p) => !p.bal).map((p) => p.k);
+      out.houseDetail = { pass: per.length === count && count > 0 && !noWin.length && noDoor.length <= 0.1 * count && !bigNoBal.length, houses: per.length, big: big.length,
+        windows: per.reduce((a, p) => a + p.win, 0), doors: per.reduce((a, p) => a + p.door, 0), balconies: per.reduce((a, p) => a + p.bal, 0), noWin: noWin.slice(0, 5), noDoor: noDoor.length, bigNoBal: bigNoBal.slice(0, 5) };
     }
     // (gates)
     {

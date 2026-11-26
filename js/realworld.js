@@ -26,7 +26,7 @@
      RW.parkingMeshes(t, surf, {asphalt, gravel})  the parking bays on the drawn ground, one mesh per surface (named rwParking),
                              their kerbs (rwKerb) and stall lines (rwLotLines); RW.parkingOutlines(t) their outlines as drawn (with
                              the access aprons); RW.lotMarks(t) where the stall lines go
-     RW.houses(surf)         the buildings as alpine houses in one mesh (rwHouses, userData.count) and their footprint boxes
+     RW.houses(surf, t)      the buildings as alpine houses in one mesh (rwHouses, userData.count) and their footprint boxes
                              { ox, oz, ux, uz, hu, hv } (centre, ridge direction, half sizes with the eaves), where nothing grows
      AX.RealWorld.release()  forget the decoded world (js/world.js calls it when a world is disposed) */
 (function (root) {
@@ -143,7 +143,7 @@
     RW.parkingMeshes = (t, surf, mats) => parkingMeshes(RW, t, surf, mats);
     RW.parkingOutlines = (t) => parkingOutlines(RW, t);
     RW.lotMarks = (t) => lotMarks(RW, t);
-    RW.houses = (surf) => houseMesh(RW, surf);
+    RW.houses = (surf, t) => houseMesh(RW, surf, t);
     return RW;
   }
 
@@ -816,19 +816,31 @@
     return (vhash(i, j) * (1 - su) + vhash(i + 1, j) * su) * (1 - sv) + (vhash(i, j + 1) * (1 - su) + vhash(i + 1, j + 1) * su) * sv; };
 
   /* ------------------------------------------------------------------ houses: the world file's buildings as alpine houses -
-     footprint and eaves height from the data, a flat gabled roof (22 degrees) over its long axis with a wide overhang, a white
-     rendered ground floor on a grey plinth, a dark wood upper floor and gables, a wooden balcony on the valley-side gable, small
-     windows with green shutters. All of them in one mesh (vertex colours): one draw call */
-  function houseMesh(RW, surf) {
+     footprint and eaves height from the data, a flat gabled roof (22 degrees) over its long axis with a wide overhang. Storeys of
+     about 2.9 m from the floor (just over the highest ground under the house) up to the eaves: white render over a grey plinth
+     course that follows the ground (on a slope the exposed lower storeys are rendered and have windows too), the top storey (the top
+     two from four storeys up) dark wood, the gables wood. (Task 8c) Every wall of the footprint, not only a box's four faces, has its
+     windows by storey: green shutters on the render, light frames on the wood, a row in each gable; a door (two on a big house)
+     where the ground comes up to the floor, with a step and a little canopy. A big house (a footprint of BIG m2 and more: the
+     hotels of Oberjoch) has a wooden balcony along each wall of 6 m and more on every upper storey, balcony doors behind it, under
+     deeper eaves; a small one keeps its balcony on the valley-side gable. Nothing sits where the ground under it is higher, nor on a
+     wall shared with the next building. All of them in one mesh (vertex colours, flat quads): one draw call */
+  function houseMesh(RW, surf, t) {
     const THREE = root.THREE, pos = [], col = [], C = (h) => new THREE.Color(h).convertSRGBToLinear();
-    const RENDER = C('#ebe4d6'), PLINTH = C('#958e84'), WOOD = C('#5e4029'), WOODD = C('#432d1d'), BAL = C('#6f4d31'), ROOF = C('#655852'), WIN = C('#262322'), SHUT = C('#3e5a3d');
+    const RENDER = C('#ebe4d6'), PLINTH = C('#958e84'), WOOD = C('#5e4029'), WOODD = C('#432d1d'), BAL = C('#8d6038'), ROOF = C('#655852'), WIN = C('#262322'), SHUT = C('#3e5a3d'), FRAME = C('#e3dccb'), DOOR = C('#5a3c25');
     const tri = (a, b, c, cl) => { pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); for (let k = 0; k < 3; k++) col.push(cl.r, cl.g, cl.b); };
     const quad = (a, b, c, d, cl) => { tri(a, b, c, cl); tri(a, c, d, cl); };
-    const PITCH = Math.tan(22 * Math.PI / 180);
-    let count = 0; const foot = [];
-    for (const bd of RW.W.buildings || []) {
+    const PITCH = Math.tan(22 * Math.PI / 180), SH = 2.9, BIG = 300, WP = 3.0, WMIN = 2.6, BD = 1.15, BMIN = 6, BP = 0.3;
+    // the ground as drawn (near the road the drape over the grid, whichever is on top; t, when given, tells which houses are near)
+    let hint = -1, near = true;
+    const ground = (x, z) => { const s = surf(x, z).y, d = near && RW.drawnAt ? RW.drawnAt(x, z, hint) : NaN; return d > s ? d : s; };
+    const inPoly = (Q, x, z) => { let r = false; for (let a = 0, b = Q.length - 1; a < Q.length; b = a++) { const za = Q[a][1], zb = Q[b][1]; if ((za > z) !== (zb > z) && x < Q[a][0] + (Q[b][0] - Q[a][0]) * (z - za) / (zb - za)) r = !r; } return r; };
+    const all = (RW.W.buildings || []).map((b) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of b.poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return { P: b.poly, x0, x1, z0, z1 }; });
+    const covered = (self, x, z) => all.some((o, k) => k !== self && x >= o.x0 && x <= o.x1 && z >= o.z0 && z <= o.z1 && inPoly(o.P, x, z));
+    let count = 0, nWin = 0, nDoor = 0, nBal = 0; const foot = [], per = [];
+    (RW.W.buildings || []).forEach((bd, self) => {
       let P = bd.poly.slice(); if (P.length > 3 && P[0][0] === P[P.length - 1][0] && P[0][1] === P[P.length - 1][1]) P.pop();
-      if (P.length < 3) continue;
+      if (P.length < 3) return;
       // the smallest box round the footprint, lined up with one of its edges; the ridge runs along its long side
       let best = null;
       for (let k = 0; k < P.length; k++) {
@@ -837,21 +849,37 @@
         for (const [x, z] of P) { const u = x * ux + z * uz, v = -x * uz + z * ux; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
         const area = (u1 - u0) * (v1 - v0); if (!best || area < best.area) best = { area, ux, uz, u0, u1, v0, v1 };
       }
-      if (!best) continue;
+      if (!best) return;
+      const n0 = [nWin, nDoor, nBal];
       let { ux, uz, u0, u1, v0, v1 } = best; if (u1 - u0 < v1 - v0) { [ux, uz] = [-uz, ux]; [u0, u1, v0, v1] = [v0, v1, -u1, -u0]; }      // u: the ridge
       const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, hu = (u1 - u0) / 2, hv = (v1 - v0) / 2, ox = cu * ux - cv * uz, oz = cu * uz + cv * ux;
       const W = (u, v, y) => [ox + u * ux - v * uz, y, oz + u * uz + v * ux];      // house frame (u along the ridge, v across) to world
-      let gmin = 1e9, gmax = -1e9; for (const [x, z] of P.concat([[ox, oz]])) { const y = surf(x, z).y; gmin = Math.min(gmin, y); gmax = Math.max(gmax, y); }
-      const h = clamp(bd.h || 6, 3, 14), base = gmin - 0.6, floor = gmax + 0.35, eaves = gmax + h, wood = h >= 5 ? gmax + Math.max(2.8, h * 0.5) : eaves, ridge = eaves + hv * PITCH;
-      // walls along the footprint: plinth, render, wood
+      // the walls (edges of the footprint) with their outward normals, cut in pieces of up to 4 m; the ground under each cut
+      let pa = 0; for (let k = 0, q = P.length - 1; k < P.length; q = k++) pa += (P[q][0] - P[k][0]) * (P[q][1] + P[k][1]);
+      const sgn = pa > 0 ? 1 : -1, area = Math.abs(pa) / 2, big = area >= BIG, edges = [];
+      let gmin = 1e9, gmax = -1e9; const gy = (y) => { gmin = Math.min(gmin, y); gmax = Math.max(gmax, y); return y; };
+      if (t) { hint = t.nearest(ox, oz, -1); near = Math.hypot(t.px[hint] - ox, t.pz[hint] - oz) < Math.hypot(hu, hv) + t.hw + 30; }
+      gy(ground(ox, oz));
       for (let k = 0; k < P.length; k++) {
-        const a = P[k], b = P[(k + 1) % P.length], band = (y0, y1, cl) => { if (y1 > y0 + 1e-3) quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], cl); };
-        band(base, floor, PLINTH); band(floor, wood, RENDER); band(wood, eaves, WOOD);
+        const a = P[k], b = P[(k + 1) % P.length], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L < 1e-3) continue;
+        const ex = dx / L, ez = dz / L, m = Math.max(1, Math.ceil(L / 4)), cuts = [];
+        for (let j = 0; j <= m; j++) { const x = a[0] + dx * j / m, z = a[1] + dz * j / m; cuts.push([x, z, gy(ground(x, z))]); }
+        edges.push({ a, L, ex, ez, nx: sgn * ez, nz: -sgn * ex, cuts });
+      }
+      const h = clamp(bd.h || 6, 3, 14), base = gmin - 0.6, floor = gmax + 0.35, eaves = gmax + h;
+      const ns = Math.max(1, Math.round((eaves - floor) / SH)), sh = (eaves - floor) / ns, wood = ns > 1 ? floor + sh * (ns - (ns >= 4 ? 2 : 1)) : eaves;
+      const ridge = eaves + hv * PITCH, OE = big ? 1.5 : 0.85, OG = big ? 1.4 : 1.0;
+      // walls: the plinth course (half a metre over the ground under it, at most up to the floor), render, wood
+      for (const e of edges) for (let j = 1; j < e.cuts.length; j++) {
+        const [xa, za, ga] = e.cuts[j - 1], [xb, zb, gb] = e.cuts[j], ta = clamp(ga + 0.5, base + 0.2, floor), tb = clamp(gb + 0.5, base + 0.2, floor);
+        quad([xa, base, za], [xb, base, zb], [xb, tb, zb], [xa, ta, za], PLINTH);
+        quad([xa, ta, za], [xb, tb, zb], [xb, wood, zb], [xa, wood, za], RENDER);
+        if (eaves > wood + 1e-3) quad([xa, wood, za], [xb, wood, zb], [xb, eaves, zb], [xa, eaves, za], WOOD);
       }
       // the gables (wood) at both ends of the ridge
       for (const u of [-hu, hu]) tri(W(u, -hv, eaves), W(u, hv, eaves), W(u, 0, ridge), WOOD);
       // the roof: two planes with an overhang, a dark underside and edge boards
-      const OE = 0.85, OG = 1.0, T = 0.2, ye = eaves - OE * PITCH;
+      const T = 0.2, ye = eaves - OE * PITCH;
       for (const s of [-1, 1]) {
         const e0 = W(-hu - OG, s * (hv + OE), ye), e1 = W(hu + OG, s * (hv + OE), ye), r0 = W(-hu - OG, 0, ridge), r1 = W(hu + OG, 0, ridge);
         quad(e0, e1, r1, r0, ROOF);
@@ -860,41 +888,108 @@
         quad(e0, e1, d(e1), d(e0), WOODD);                                    // the board along the eaves
         quad(r0, e0, d(e0), d(r0), WOODD); quad(e1, r1, d(r1), d(e1), WOODD);      // the boards along the gables
       }
-      // a box in the house frame (centre u, v, y; half sizes)
-      const box = (u, v, y, a, b, c, cl) => {
-        const p = (i, j, k) => W(u + i * a, v + j * b, y + k * c);
-        quad(p(-1, -1, -1), p(1, -1, -1), p(1, -1, 1), p(-1, -1, 1), cl); quad(p(-1, 1, -1), p(1, 1, -1), p(1, 1, 1), p(-1, 1, 1), cl);
-        quad(p(-1, -1, -1), p(-1, 1, -1), p(-1, 1, 1), p(-1, -1, 1), cl); quad(p(1, -1, -1), p(1, 1, -1), p(1, 1, 1), p(1, -1, 1), cl);
-        quad(p(-1, -1, 1), p(1, -1, 1), p(1, 1, 1), p(-1, 1, 1), cl); quad(p(-1, -1, -1), p(1, -1, -1), p(1, 1, -1), p(-1, 1, -1), cl);
+      // on a wall: s metres along it, o out from it
+      const at = (e, s, o, y) => [e.a[0] + e.ex * s + e.nx * o, y, e.a[1] + e.ez * s + e.nz * o];
+      const panel = (e, s0, s1, o, y0, y1, cl) => quad(at(e, s0, o, y0), at(e, s1, o, y0), at(e, s1, o, y1), at(e, s0, o, y1), cl);
+      const ebox = (e, s0, s1, o0, o1, y0, y1, cl) => {      // a box against the wall (no back face)
+        const p = (s, o, y) => at(e, s, o, y);
+        quad(p(s0, o1, y0), p(s1, o1, y0), p(s1, o1, y1), p(s0, o1, y1), cl); quad(p(s0, o0, y1), p(s1, o0, y1), p(s1, o1, y1), p(s0, o1, y1), cl);
+        quad(p(s0, o0, y0), p(s1, o0, y0), p(s1, o1, y0), p(s0, o1, y0), cl);
+        quad(p(s0, o0, y0), p(s0, o1, y0), p(s0, o1, y1), p(s0, o0, y1), cl); quad(p(s1, o0, y0), p(s1, o1, y0), p(s1, o1, y1), p(s1, o0, y1), cl);
       };
-      // windows with shutters on the box's four faces (only where the footprint is the box: elsewhere they would float)
-      let pa = 0; for (let k = 0, q = P.length - 1; k < P.length; q = k++) pa += (P[q][0] - P[k][0]) * (P[q][1] + P[k][1]);
-      if (Math.abs(pa) / 2 > 0.9 * best.area) {
-        const floors = [[floor + 1.45, 0.55, 0.45]]; if (wood < eaves - 1.5) floors.push([wood + 1.25, 0.5, 0.42]);
-        for (const [y, hh, hwd] of floors) {
-          for (const s of [-1, 1]) for (let n = Math.max(1, Math.floor(hu * 2 / 3.4)), k = 0; k < n; k++) {      // the long sides
-            const u = -hu + (k + 0.5) * hu * 2 / n, v = s * (hv + 0.03);
-            box(u, v, y, hwd, 0.04, hh, WIN); for (const o of [-1, 1]) box(u + o * hwd * 1.55, s * (hv + 0.05), y, hwd * 0.5, 0.04, hh, SHUT);
+      const gAt = (e, s, o) => { const q = at(e, s, o, 0); return ground(q[0], q[2]); };
+      const free = (e, s, o) => { const q = at(e, s, o || 0.6, 0); return !covered(self, q[0], q[2]); };      // (not against the next building)
+      const HW = 0.48;
+      const win = (e, s, y0, y1, onWood) => {
+        if (onWood) { panel(e, s - HW - 0.09, s + HW + 0.09, 0.04, y0 - 0.09, y1 + 0.09, FRAME); panel(e, s - HW, s + HW, 0.07, y0, y1, WIN); }
+        else { panel(e, s - HW, s + HW, 0.04, y0, y1, WIN); panel(e, s - HW - 0.5, s - HW - 0.03, 0.07, y0, y1, SHUT); panel(e, s + HW + 0.03, s + HW + 0.5, 0.07, y0, y1, SHUT); }
+        nWin++;
+      };
+      // the window slots of each wall, evenly spread; the doors take the ground floor's slots where the ground comes up to the floor
+      const slots = (e) => { const n = e.L < 2.1 ? 0 : Math.max(1, Math.min(Math.round(e.L / WP), Math.floor(e.L / WMIN))), r = []; for (let k = 0; k < n; k++) r.push((k + 0.5) * e.L / n); return r; };
+      const slotG = new Map(), gSlot = (e, s) => { const key = e.a[0] + ',' + e.a[1] + ',' + s; let g = slotG.get(key); if (g === undefined) slotG.set(key, g = Math.max(gAt(e, s - HW - 0.5, 0.05), gAt(e, s, 0.05), gAt(e, s + HW + 0.5, 0.05))); return g; };
+      const doors = new Set(), cand = [];
+      edges.forEach((e, k) => { for (const s of slots(e)) {
+        if (!free(e, s)) continue;
+        const g = Math.max(gAt(e, s - 0.7, 0.05), gAt(e, s, 0.05), gAt(e, s + 0.7, 0.05)); if (floor - g <= 1.0) cand.push({ k, s, e, score: e.L - Math.abs(s - e.L / 2) });
+      } });
+      cand.sort((a, b) => b.score - a.score);
+      const dl = [];
+      for (const c of cand) {
+        if (dl.length >= (big ? 2 : 1)) break;
+        if (dl.some((d) => d.k === c.k)) continue;      // (a second door on another wall)
+        dl.push(c); doors.add(c.k + ':' + c.s);
+        const e = c.e, s = c.s, gd = Math.min(gAt(e, s - 0.8, 0.05), gAt(e, s + 0.8, 0.05), gAt(e, s - 0.8, 0.95), gAt(e, s + 0.8, 0.95), gAt(e, s, 0.5));
+        panel(e, s - 0.66, s + 0.66, 0.03, floor, floor + 2.3, WOODD); panel(e, s - 0.55, s + 0.55, 0.06, floor, floor + 2.18, DOOR);
+        ebox(e, s - 0.9, s + 0.9, 0, 1.0, floor + 2.5, floor + 2.64, WOODD);      // the canopy
+        if (floor - gd > 0.08) ebox(e, s - 0.85, s + 0.85, 0, 0.9, gd - 0.3, floor, PLINTH);      // the step
+        nDoor++;
+      }
+      // windows by storey (from the lowest one standing clear of the ground up to the top one). A big house's balconies: along each
+      // wall of BMIN m and more, on every storey whose floor is 2 m and more over the ground under it (so on a slope down the valley
+      // side too), where it stands free of the next building; the windows behind one are balcony doors
+      const sLo = -Math.floor((floor - base) / sh);
+      edges.forEach((e, k) => {
+        const S = slots(e), F = S.map((s) => free(e, s));
+        let G = null;      // (along a big house's wall every metre or so: the highest ground under a balcony there, Infinity where it is not free)
+        if (big && e.L >= BMIN) { const n = Math.ceil((e.L - 0.4) / 1.0); G = []; for (let q = 0; q <= n; q++) { const s = 0.2 + (e.L - 0.4) * q / n; G.push([s, free(e, s, BD / 2) ? Math.max(gAt(e, s, 0.05), gAt(e, s, BD)) : Infinity]); } }
+        for (let j = sLo; j < ns; j++) {
+          const yb = floor + j * sh, runs = [];
+          if (G && j > sLo) {      // the runs of the wall where the balcony stands 2 m and more over the ground, 3 m and longer
+            let r0 = -1;
+            for (let q = 0; q <= G.length; q++) {
+              const ok = q < G.length && G[q][1] <= yb - 2.0;
+              if (ok && r0 < 0) r0 = q;
+              if (!ok && r0 >= 0) { const a = G[r0][0], b = G[q - 1][0]; if (b - a >= 3) runs.push([a, b]); r0 = -1; }
+            }
           }
-          for (const s of [-1, 1]) for (let n = Math.max(1, Math.floor(hv * 2 / 3.4)), k = 0; k < n; k++) {      // the gable ends
-            const v = -hv + (k + 0.5) * hv * 2 / n, u = s * (hu + 0.03);
-            box(u, v, y, 0.04, hwd, hh, WIN); for (const o of [-1, 1]) box(s * (hu + 0.05), v + o * hwd * 1.55, y, 0.04, hwd * 0.5, hh, SHUT);
+          const y1 = yb + 0.73 * sh, onWood = yb >= wood - 0.01;
+          for (let q = 0; q < S.length; q++) {
+            const s = S[q], onBal = runs.some(([a, b]) => s - HW > a && s + HW < b), y0 = yb + (onBal ? 0.1 : 0.3 * sh);
+            if (!F[q] || (j === 0 && doors.has(k + ':' + s))) continue;
+            if (gSlot(e, s) > y0 - 0.3) continue;      // (the ground under it is higher)
+            win(e, s, y0, y1, onWood);
+          }
+          for (const [s0, s1] of runs) {      // the balcony: a dark slab, a balustrade of light boards with gaps under its handrail, closed at both ends
+            const yt = yb + 1.0, nb = Math.max(1, Math.round((s1 - s0) / BP)), bp = (s1 - s0) / nb;
+            ebox(e, s0, s1, 0, BD, yb - 0.18, yb, WOODD);
+            for (let q = 0; q < nb; q++) panel(e, s0 + q * bp + 0.04, s0 + (q + 1) * bp - 0.04, BD - 0.04, yb, yt, BAL);
+            ebox(e, s0, s1, BD - 0.1, BD + 0.02, yt, yt + 0.07, WOODD);
+            for (const s of [s0, s1]) quad(at(e, s, 0, yb), at(e, s, BD - 0.04, yb), at(e, s, BD - 0.04, yt), at(e, s, 0, yt), BAL);
+            nBal++;
           }
         }
+      });
+      // a row of windows in each gable (light frames on the wood) where the gable is tall enough
+      const gw = (sg, v, y0, y1) => {
+        const g = (vv, o, yy) => W(sg * (hu + o), vv, yy), pq = (va, vb, o, ya, yb, cl) => quad(g(va, o, ya), g(vb, o, ya), g(vb, o, yb), g(va, o, yb), cl);
+        pq(v - HW - 0.09, v + HW + 0.09, 0.04, y0 - 0.09, y1 + 0.09, FRAME); pq(v - HW, v + HW, 0.07, y0, y1, WIN); nWin++;
+      };
+      {
+        const y0 = eaves + 0.4, y1 = eaves + 1.5, room = (v) => (ridge - eaves) * (1 - Math.abs(v) / hv) >= y1 - eaves + 0.35;
+        let n = Math.min(9, Math.floor(hv * 2 / 2.2)); while (n > 0 && !room((n - 1) / 2 * 2.2 + HW + 0.1)) n--;
+        for (const sg of [-1, 1]) for (let k = 0; k < n; k++) gw(sg, (k - (n - 1) / 2) * 2.2, y0, y1);
       }
-      // the balcony on the gable over the lower ground (the valley side), on the upper floor
-      if (wood < eaves - 1.5) {
-        const pa1 = W(hu, 0, 0), pa0 = W(-hu, 0, 0), y1 = surf(pa1[0], pa1[2]).y, y0 = surf(pa0[0], pa0[2]).y, lo = y1 < y0 ? 1 : -1, D = 1.1, bw = hv * 0.85;
-        box(lo * (hu + D / 2), 0, wood + 0.05, D / 2, bw, 0.08, BAL);
-        box(lo * (hu + D - 0.04), 0, wood + 0.55, 0.04, bw, 0.45, BAL);
-        for (const s of [-1, 1]) box(lo * (hu + D / 2), s * (bw - 0.04), wood + 0.55, D / 2, 0.04, 0.45, BAL);
+      // a small house's balcony on the gable over the lower ground (the valley side), on the upper floor
+      if (!big && ns > 1) {
+        const box = (u, v, y, a, b, c, cl) => {      // a box in the house frame (centre u, v, y; half sizes)
+          const p = (i, j, k) => W(u + i * a, v + j * b, y + k * c);
+          quad(p(-1, -1, -1), p(1, -1, -1), p(1, -1, 1), p(-1, -1, 1), cl); quad(p(-1, 1, -1), p(1, 1, -1), p(1, 1, 1), p(-1, 1, 1), cl);
+          quad(p(-1, -1, -1), p(-1, 1, -1), p(-1, 1, 1), p(-1, -1, 1), cl); quad(p(1, -1, -1), p(1, 1, -1), p(1, 1, 1), p(1, -1, 1), cl);
+          quad(p(-1, -1, 1), p(1, -1, 1), p(1, 1, 1), p(-1, 1, 1), cl); quad(p(-1, -1, -1), p(1, -1, -1), p(1, 1, -1), p(-1, 1, -1), cl);
+        };
+        const pa1 = W(hu, 0, 0), pa0 = W(-hu, 0, 0), y1 = surf(pa1[0], pa1[2]).y, y0 = surf(pa0[0], pa0[2]).y, lo = y1 < y0 ? 1 : -1, D = 1.1, bw = hv * 0.85, yb = floor + (ns - 1) * sh;
+        box(lo * (hu + D / 2), 0, yb + 0.05, D / 2, bw, 0.08, BAL);
+        box(lo * (hu + D - 0.04), 0, yb + 0.55, 0.04, bw, 0.45, BAL);
+        for (const s of [-1, 1]) box(lo * (hu + D / 2), s * (bw - 0.04), yb + 0.55, D / 2, 0.04, 0.45, BAL);
       }
-      foot.push({ ox, oz, ux, uz, hu: hu + OG + 0.5, hv: hv + OE + 0.5 });      // (the box with its eaves and balcony: nothing grows in it)
+      foot.push({ ox, oz, ux, uz, hu: hu + OG + 0.5, hv: hv + OE + 0.5 });      // (the box with its eaves and balconies: nothing grows in it)
+      per.push({ k: self, big, win: nWin - n0[0], door: nDoor - n0[1], bal: nBal - n0[2] });
       count++;
-    }
+    });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); g.computeBoundingSphere();
     const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, side: THREE.DoubleSide }));
-    m.name = 'rwHouses'; m.castShadow = true; m.receiveShadow = true; m.userData.count = count;
+    m.name = 'rwHouses'; m.castShadow = true; m.receiveShadow = true; m.userData.count = count; m.userData.parts = { windows: nWin, doors: nDoor, balconies: nBal, tris: pos.length / 9, per };
     return { mesh: m, foot };
   }
 

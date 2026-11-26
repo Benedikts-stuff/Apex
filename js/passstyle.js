@@ -1315,7 +1315,7 @@ ${DIRT_COL}` : `
         for (let a = Math.floor(x0); a <= x1; a++) for (let b = Math.floor(z0); b <= z1; b++) if (inPoly(O, a + 0.5, b + 0.5) || inPoly(O, a, b) || inPoly(O, a + 1, b + 1)) o.cover(a + 0.5, b + 0.5);
         for (let a = Math.floor(x0 - 2); a <= x1 + 2; a++) for (let b = Math.floor(z0 - 2); b <= z1 + 2; b++) if (inBay(a + 0.5, b + 0.5, 1.5)) noTree.add(ckey(a + 0.5, b + 0.5));
       }
-      const H = RW.houses(surf); sc.add(H.mesh); info.houses = H.mesh.userData.count;
+      const H = RW.houses(surf, t); sc.add(H.mesh); info.houses = H.mesh.userData.count;
       for (const f of H.foot) {
         const r = Math.hypot(f.hu, f.hv) + 4;      // the house and its eaves: nothing grows; 3.5 m round it: no tree (its crown would reach in)
         for (let a = Math.floor(f.ox - r); a <= f.ox + r; a++) for (let b = Math.floor(f.oz - r); b <= f.oz + r; b++) {
