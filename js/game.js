@@ -1534,7 +1534,12 @@
 
   // medal times per bike, set from what a quick, clean AI run manages on the pass
   const PAR = { corsa: 72.5, strada: 74.0, saetta: 74.3, duetto: 78.5, supermoto: 76.0, rally: 82.0 };
-  function medalTimes(bike) { const p = PAR[bike] || 75; return [['g', T.gold, p + 1.5], ['s', T.silver, p + 6], ['b', T.bronze, p + 14]]; }
+  // per-circuit par (clean AI laps, dry, tools/circuit/ai.check.js); a track without an entry keeps PAR[bike]
+  const PAR_TRACK = {
+    capovento: { corsa: 82, strada: 82.5, saetta: 82, duetto: 88.5, supermoto: 90.5, rally: 97 },
+    mesaroja: { corsa: 83, strada: 85.5, saetta: 83.5, duetto: 90, supermoto: 91.5, rally: 99 },
+  };
+  function medalTimes(bike, track) { const p = (PAR_TRACK[track] && PAR_TRACK[track][bike]) || PAR[bike] || 75; return [['g', T.gold, p + 1.5], ['s', T.silver, p + 6], ['b', T.bronze, p + 14]]; }
 
   function showResults() {
     if (G.netMenu) { G.netMenu = false; G.pauseScr = null; show('pause', false); sound.setDuck(1); }      // (the race's menu was open as you came in)
@@ -1549,7 +1554,7 @@
         if (!prev) { dl.textContent = T.firstRun; dl.classList.add('new'); }
         else if (tf < prev) { dl.textContent = T.newBest + '  −' + (prev - tf).toFixed(3); dl.classList.add('new'); }
         else { dl.textContent = '+' + (tf - prev).toFixed(3) + '  ' + T.toBest; dl.classList.add('up'); }
-        $('resMedals').innerHTML = medalTimes(S.bike).map(([c, n, mt]) => '<div class="medal ' + c + (tf <= mt ? ' got' : '') + '"><div class="disc"></div><div class="n">' + n + '</div><div class="t">' + AX.formatTime(mt) + '</div></div>').join('');
+        $('resMedals').innerHTML = medalTimes(S.bike, S.track).map(([c, n, mt]) => '<div class="medal ' + c + (tf <= mt ? ' got' : '') + '"><div class="disc"></div><div class="n">' + n + '</div><div class="t">' + AX.formatTime(mt) + '</div></div>').join('');
       }
     } else {
       $('resTitle').textContent = (me + 1) + '. ' + T.place;
@@ -1980,7 +1985,7 @@
     ti.innerHTML = '<div class="k">' + T.chooseTrack + '</div><h3>' + d.name + '</h3><p>' + d.sub[S.lang] + '</p>' +
       '<div class="tmap"><canvas width="192" height="192"></canvas><div class="facts"><span>' + T.length + '</span><b>' + (len / 1000).toFixed(1) + ' km</b><span>' + T.hairpins + '</span><b>' + (d.real ? (tr.corners || []).filter((c) => c.radius < 25).length : 10) + '</b><span>' + T.climb + '</span><b>+' + climb + ' m</b></div></div>' +
       '<div class="rec"><span class="k">' + T.yourBest + '</span><span class="t">' + (rt ? AX.formatTime(rt) : '–') + '</span></div>' + (scr === 'bike' ? topLine(S.track, S.bike) : '') +
-      '<div class="medal-row">' + medalTimes(S.bike).map(([c, , mt]) => '<span class="' + c + (rt && rt <= mt ? ' got' : '') + '">' + AX.formatTime(mt) + '</span>').join('') + '</div>';
+      '<div class="medal-row">' + medalTimes(S.bike, S.track).map(([c, , mt]) => '<span class="' + c + (rt && rt <= mt ? ' got' : '') + '">' + AX.formatTime(mt) + '</span>').join('') + '</div>';
     const c = ti.querySelector('canvas').getContext('2d'); trackPath(c, tr, 192, 14, 7, 'rgba(0,0,0,0.25)'); trackPath(c, tr, 192, 14, 2.5, 'rgba(243,239,230,0.92)');
   }
   const thumbs = {}; function thumbTrack(id) { return thumbs[id] || (thumbs[id] = (G.track && G.track.id === id) ? G.track : new AX.Track(id)); }
