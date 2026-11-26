@@ -108,7 +108,40 @@
       ['T', 137, 38], ['S', 90], ['T', 70, 20], ['S', 15], ['T', -70, 20], ['S', 310.63]
     ]).slice(0, -1)
   };
-  AX.TRACK_ORDER = ['pass', 'waldring', 'waldmoto', 'capovento', 'kesselberg', 'oberjoch'];
+  /* Mesa Roja: a closed circuit in a red sandstone canyon, driven anticlockwise. The main straight ends in La Mesa, a right-left that can be
+     cut over its kerbs and the apron on its insides; El Coyote (a medium left) drops into the dip at the foot of La Pared, a left-right-left
+     that climbs 28 m at up to 16 % to a blind crest; the long right El Mirador on the way up to the plateau, the tight left La Cueva and the
+     straight with El Salto, the jump (the landing on its down slope and a road that falls on); Las Agujas (left), then Los Buitres, two lefts
+     and a fast right that falls away over a crest; down through El Arroyo (right) to La Cantera, the long left onto the main straight.
+     Solved so the lap closes (tools/circuit/lib.js closeLap: the run from Los Buitres to El Arroyo and the one from El Arroyo to La Cantera).
+     elevLen is the built length, so elev, jump, swells, cut and turns are metres from the line */
+  AX.TRACKS.mesaroja = {
+    id: 'mesaroja', name: 'MESA ROJA', sub: { de: 'Rundkurs · 3,4 km · 10 Kurven', en: 'Circuit · 3.4 km · 10 corners' },
+    width: 12, theme: 'forest', seed: 72, styled: true,
+    elevLen: 3379.8,
+    elev: [[0, 14], [120, 14], [240, 13], [359, 11.5], [452, 11], [561, 10], [632, 5], [692, 1], [722, 0], [752, 2.5], [802, 9.5], [847, 16.4],
+      [882, 21.6], [917, 25], [952, 27.2], [992, 28.2], [1042, 28.2], [1146, 30], [1302, 38], [1447, 44], [1552, 47.5], [1612, 49.6], [1672, 49],
+      [1732, 48.4], [1792, 47.8], [1852, 47.2], [1975, 44], [2154, 40], [2241, 38.5], [2334, 38.2], [2402, 33], [2484, 26.5], [2595, 20], [2697, 17],
+      [2795, 15.5], [2964, 14], [3120, 14]],
+    // El Salto ([start of the ramp, up, flat top, down, height], on a road falling at 1 %): low and long on purpose. The bikes take it at
+    // 33-42 m/s and fly 0.4-0.5 s with both wheels off (tools/circuit/ai.check.js --air); 0.9 m over a 9 m ramp throws them about 1 s
+    jump: [1682, 12, 0, 15, 0.5],
+    // Los Buitres' crest as the fast right falls away: the bikes go light (to about 0.35-0.5 g), no wheel leaves the road
+    rough: { base: 0.004, baseLam: [14, 31], swells: [[2344, 0.45, 30]] },
+    kerbs: { in: [2.0, 3.0], out: [1.5, 2.4] }, apron: 5,
+    cut: [[290, 359]],      // La Mesa, entry to exit
+    turns: [[290, 'LA MESA'], [449, 'EL COYOTE'], [706, 'LA PARED'], [1146, 'EL MIRADOR'], [1551, 'LA CUEVA'], [1682, 'EL SALTO'], [1975, 'LAS AGUJAS'],
+      [2154, 'LOS BUITRES'], [2697, 'EL ARROYO'], [2964, 'LA CANTERA']],
+    // tools/circuit/check.js: icons = [name, from, to, rise min, max [m], steepest grade min, max (signed, - = down)]
+    target: { km: 3.4, relief: 50, icons: [['LA PARED', 722, 992, 25, 30, 0.15, 0.17], ['LOS BUITRES', 2334, 2484, -14, -8, -0.12, -0.05]] },
+    build: () => turtle(0, 0, 0, [
+      ['S', 290], ['T', 70, 20], ['S', 20], ['T', -70, 20], ['S', 90], ['T', -117, 55], ['S', 145],
+      ['T', -40, 80], ['S', 19], ['T', 62, 100], ['S', 18], ['T', -42, 100], ['S', 165], ['T', 75, 230], ['S', 104], ['T', -126, 40], ['S', 336],
+      ['T', -67, 40], ['S', 133], ['T', -55, 60], ['S', 29], ['T', -38, 65], ['S', 50], ['T', 78, 110], ['S', 212.97], ['T', 59, 95], ['S', 169.16],
+      ['T', -149, 60], ['S', 260]
+    ]).slice(0, -1)
+  };
+  AX.TRACK_ORDER = ['pass', 'waldring', 'waldmoto', 'capovento', 'mesaroja', 'kesselberg', 'oberjoch'];
 
   let OPEN = false;   // set while an open (A-to-B) road is being built
   const wr = (i, n) => (OPEN ? (i < 0 ? 0 : i >= n ? n - 1 : i) : mod(i, n));
@@ -398,14 +431,17 @@
       const sm = smoothLoop(base, 6, 2), py = new Float32Array(N), gs = new Float32Array(N);
       for (let i = 0; i < N; i++) { py[i] = sm[i]; gs[i] = (sm[wr(i + 1, N)] - sm[wr(i - 1, N)]) / (2 * ds); }
       if (this.def.jump) this._jump(py);      // a tabletop, as on the Motard (gr leaves it out)
-      const R = this.def.rough;
+      const R = this.def.rough, J = this.def.jump;
+      // (with a jump the base waves keep off it: none from the ramp's start to the foot of its down slope, eased in over 10 m either side,
+      // so its lip and slopes stay clean)
+      const calm = J ? (s) => { let d = s - J[0]; if (d > L / 2) d -= L; if (d < -L / 2) d += L; const e = J[1] + J[2] + J[3]; return smoothstep(0, 10, d < 0 ? -d : d > e ? d - e : 0); } : null;
       if (R) {
         const rng = AX.RNG(this.def.seed * 31 + 7);
         const waves = (lam) => [0, 1, 2].map((k) => { const l = lam[0] + (lam[1] - lam[0]) * k / 2, c = Math.max(1, Math.round(L / l)); return [2 * Math.PI * c / L, rng() * 2 * Math.PI, 0.7 + 0.6 * rng()]; });   // whole waves per lap: no step at the line
         const sum = (W, s) => { let y = 0, a = 0; for (const [k, ph, w] of W) { y += Math.sin(k * s + ph) * w; a += w; } return y / a; };
         const bw = waves(R.baseLam);
         for (let i = 0; i < N; i++) {
-          const s = i * ds; let b = R.base * sum(bw, s);
+          const s = i * ds; let b = R.base * sum(bw, s) * (calm ? calm(s) : 1);
           for (const [sc2, h, w] of R.swells || []) { let x = (s - sc2 * sc) / w; if (x > L / w / 2) x -= L / w; if (x < -L / w / 2) x += L / w; if (Math.abs(x) < 3.5) b += h * Math.exp(-x * x); }
           py[i] += b;
         }

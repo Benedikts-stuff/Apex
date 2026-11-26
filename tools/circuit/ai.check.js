@@ -1,12 +1,18 @@
 /* APEX circuit check: the AI rides a clean lap of a circuit on every bike (M.aiLap, tools/phys/manoeuvres.js: pace 0.97, from the grid).
      node tools/circuit/ai.check.js <id> [--wet] [--max-both <s>] [--front-off <min>,<max> [--front-bikes a,b] [--at <s0>,<s1>]]
+                                     [--air <min>,<max> [--air-bikes a,b]] [--air-max <s>] [--air-at <s0>,<s1>]
    --wet          a wet road (AX.gripOf('wet'), set as the game sets it, before the AI plans)
    --max-both     a bike fails when both its wheels are off the road for longer than this at a stretch [s], anywhere on the lap
    --front-off    the bikes in --front-bikes (default strada,saetta) fail when their front wheel is off the road (b.airF) for less than min
                   or more than max [s] in all, between --at s0 and s1 [m from the line] (default: the first crest, 50 m before its top to
                   80 m after it)
+   --air          the bikes in --air-bikes (default strada) fail when their flight at the jump (the longest stretch with both wheels off,
+                  b.airF && b.airR, that starts between --air-at s0 and s1; default: def.jump, 10 m before the ramp to 30 m past its foot)
+                  is shorter than min or longer than max [s]
+   --air-max      every bike fails whose flight at the jump is longer than this [s]
    Per bike: the lap time, the crashes, the front-off time over each crest (def.rough.swells, 50 m before its top to 80 m after it; and in
-   the --at window when one is given) and the longest stretch with both wheels off. Then PAR suggestions: the AI's lap rounded up to 0.5 s.
+   the --at window when one is given) and the longest stretch with both wheels off (and with def.jump or --air-at
+   the flight at the jump). Then PAR suggestions: the AI's lap rounded up to 0.5 s.
    Exit 1 when a bike crashes, does not finish the lap or misses a gate. */
 'use strict';
 const L = require('../phys/lib.js');
@@ -16,7 +22,7 @@ const { AX, H } = L;
 const argv = process.argv.slice(2), id = argv[0], wet = argv.includes('--wet');
 const arg = (k) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : null; };
 const nums = (v) => v.split(',').map(Number);
-if (!id || id.startsWith('--') || !AX.TRACKS[id]) { console.log('usage: node tools/circuit/ai.check.js <id> [--wet] [--max-both <s>] [--front-off <min>,<max> [--front-bikes a,b] [--at <s0>,<s1>]]' + (id ? ' (no such track: ' + id + ')' : '')); process.exit(2); }
+if (!id || id.startsWith('--') || !AX.TRACKS[id]) { console.log('usage: node tools/circuit/ai.check.js <id> [--wet] [--max-both <s>] [--front-off <min>,<max> [--front-bikes a,b] [--at <s0>,<s1>]] [--air <min>,<max> [--air-bikes a,b]] [--air-max <s>] [--air-at <s0>,<s1>]' + (id ? ' (no such track: ' + id + ')' : '')); process.exit(2); }
 const t = L.track(id), def = t.def, sc = def.elev ? t.length / (def.elevLen || 2983) : 1;
 const crests = ((def.rough && def.rough.swells) || []).map((e) => e[0] * sc);
 const rel = (s, c) => { let d = s - c; if (d > t.length / 2) d -= t.length; if (d < -t.length / 2) d += t.length; return d; };
@@ -26,26 +32,39 @@ const frontOff = arg('front-off') != null ? nums(arg('front-off')) : null, front
 const at = arg('at') != null ? nums(arg('at')) : crests.length ? [crests[0] - 50, crests[0] + 80] : null;
 if (frontOff && !at) { console.log('--front-off needs --at (the track has no crest)'); process.exit(2); }
 const inAt = (s) => at && (at[0] <= at[1] ? s >= at[0] && s <= at[1] : s >= at[0] || s <= at[1]);
+// the jump: where a flight that counts may start (def.jump: 10 m before the ramp to 30 m past the foot of its down slope)
+const J = def.jump, airAt = arg('air-at') != null ? nums(arg('air-at')) : J ? [J[0] - 10, J[0] + J[1] + J[2] + J[3] + 30] : null;
+const air = arg('air') != null ? nums(arg('air')) : null, airBikes = (arg('air-bikes') || 'strada').split(','), airMax = arg('air-max') != null ? +arg('air-max') : null;
+if ((air || airMax != null) && !airAt) { console.log('--air and --air-max need --air-at (the track has no jump)'); process.exit(2); }
+const inAir = (s) => airAt[0] <= airAt[1] ? s >= airAt[0] && s <= airAt[1] : s >= airAt[0] || s <= airAt[1];
 
 let bad = 0; const par = {};
 console.log('circuit ' + id + ', ' + (wet ? 'wet' : 'dry') + ', AI pace 0.97' + (maxBoth != null ? ', both off <= ' + maxBoth + ' s' : '') +
-  (frontOff ? ', front off ' + frontOff.join('-') + ' s for ' + frontBikes.join(',') + ' between ' + at.map((v) => Math.round(v)).join('-') + ' m' : ''));
+  (frontOff ? ', front off ' + frontOff.join('-') + ' s for ' + frontBikes.join(',') + ' between ' + at.map((v) => Math.round(v)).join('-') + ' m' : '') +
+  (air ? ', jump flight ' + air.join('-') + ' s for ' + airBikes.join(',') : '') + (airMax != null ? ', jump flight <= ' + airMax + ' s for all' : '') +
+  (airAt && (air || airMax != null) ? ' (starting ' + airAt.map((v) => Math.round(v)).join('-') + ' m)' : ''));
 for (const bike of AX.BIKE_ORDER) {
-  const front = crests.map(() => 0); let both = 0, bothMax = 0, frontAt = 0;
+  const front = crests.map(() => 0); let both = 0, bothMax = 0, frontAt = 0, flight = 0, flying = false, fromJump = false, jumpAir = 0;
   const r = M.aiLap('alt', bike, id, { weather: wet ? 'wet' : undefined, onStep: (b) => {
     const s = b.idx * t.ds;
     crests.forEach((c, k) => { if (b.airF && inWin(s, c)) front[k] += H; });
     if (b.airF && inAt(s)) frontAt += H;
     both = b.airF && b.airR ? both + H : 0; bothMax = Math.max(bothMax, both);
+    if (airAt) {      // a flight counts at the jump when it took off inside the window
+      if (b.airF && b.airR) { if (!flying) { flying = true; flight = 0; fromJump = inAir(s); } flight += H; if (fromJump) jumpAir = Math.max(jumpAir, flight); }
+      else flying = false;
+    }
   } });
   const why = [];
   if (r.crashes > 0) why.push('crashed'); if (r.time == null) why.push('no lap');
   if (maxBoth != null && bothMax > maxBoth) why.push('both off ' + bothMax.toFixed(3) + ' > ' + maxBoth);
   if (frontOff && frontBikes.includes(bike) && (frontAt < frontOff[0] || frontAt > frontOff[1])) why.push('front off ' + frontAt.toFixed(3) + ' outside ' + frontOff.join('-'));
+  if (air && airBikes.includes(bike) && (jumpAir < air[0] || jumpAir > air[1])) why.push('jump flight ' + jumpAir.toFixed(3) + ' outside ' + air.join('-'));
+  if (airMax != null && jumpAir > airMax) why.push('jump flight ' + jumpAir.toFixed(3) + ' > ' + airMax);
   if (why.length) bad++; if (r.time != null && !r.crashes) par[bike] = Math.ceil(r.time * 2) / 2;
   console.log((why.length ? 'FAIL ' : 'ok   ') + bike.padEnd(10) + ' lap ' + (r.time == null ? 'none' : r.time.toFixed(2) + ' s') + '  crashes ' + r.crashes + '  vmax ' + r.vmax + ' m/s' +
     crests.map((c, k) => '  front off at ' + Math.round(c) + ' m ' + front[k].toFixed(3) + ' s').join('') + (arg('at') != null ? '  front off ' + at.join('-') + ' m ' + frontAt.toFixed(3) + ' s' : '') +
-    '  both off max ' + bothMax.toFixed(3) + ' s' + (why.length ? '  (' + why.join(', ') + ')' : ''));
+    '  both off max ' + bothMax.toFixed(3) + ' s' + (airAt ? '  jump flight ' + jumpAir.toFixed(3) + ' s' : '') + (why.length ? '  (' + why.join(', ') + ')' : ''));
 }
 console.log('PAR suggestion (' + (wet ? 'wet' : 'dry') + '): ' + JSON.stringify(par).replace(/"/g, '').replace(/:/g, ': ').replace(/,/g, ', '));
 console.log(bad ? 'ai ' + id + ': ' + bad + ' bike(s) FAILED' : 'ai ' + id + ': all bikes clean');
