@@ -121,22 +121,24 @@ function checkTrack(id) {
     }
   }
 
-  // a cut of a chicane must need steering, and must gain 0.2-0.5 s on the strada: the line relaxed with its bounds widened over the span to
-  // the road, kerb and apron (0.5 m short of their edge; the racing line's 1.5 m inside the road elsewhere), against the racing line, timed
-  // over the span and 80 m either side of it (the braking before, the drive out)
+  // a cut of a chicane must still bend, and must gain 0.2-0.5 s on the strada. The cut line: relaxed with its bounds widened over the span to
+  // the road, kerb and apron (0.5 m short of their edge, as surfaceAt has them: RUNOFF out to kerbEdge + apronW where there is a kerb or an
+  // apron, else grass from the road's edge; the racing line's 1.5 m inside the road elsewhere). cut_still_bends: its sharpest curvature
+  // inside the span is at least 1/60 (the cut does not straighten the chicane out); cut_gain: its time against the racing line's, over the
+  // span and 80 m either side of it (the braking before, the drive out)
   const cuts = def.cut || [];
-  if (!cuts.length) { skip('cut_needs_steering', 'no def.cut'); skip('cut_gain', 'no def.cut'); }
+  if (!cuts.length) { skip('cut_still_bends', 'no def.cut'); skip('cut_gain', 'no def.cut'); }
   else {
-    for (const [s0, s1] of cuts) test('cut_needs_steering ' + fmt(s0) + '-' + fmt(s1), !!AX.trackUtil.cutNeedsSteering(t, s0, s1), '', 'no straight chord stays on road, kerb and apron');
     const m = Math.round(80 / ds), lo = new Float64Array(N).fill(-(t.hw - 1.5)), hi = new Float64Array(N).fill(t.hw - 1.5);
-    const vBase = lineSpeeds(t, lo, hi);
+    const vBase = lineSpeeds(t, lo, hi), U = AX.trackUtil;
+    const edge = (s, j) => (t.kerb[s][j] || t.apronW[s][j] > 0 ? t.kerbEdge(s, j) + t.apronW[s][j] : t.hw);
     for (const [s0, s1] of cuts) {
       const i0 = idxAt(t, s0), i1 = idxAt(t, s1) + (idxAt(t, s1) < idxAt(t, s0) ? N : 0), wlo = Float64Array.from(lo), whi = Float64Array.from(hi);
-      for (let i = i0; i <= i1; i++) {
-        const j = wrapI(t, i);
-        wlo[j] = Math.min(lo[j], -(t.kerbEdge(0, j) + t.apronW[0][j] - 0.5)); whi[j] = Math.max(hi[j], t.kerbEdge(1, j) + t.apronW[1][j] - 0.5);      // (surfaceAt: RUNOFF out to kerbEdge + apronW)
-      }
-      const gain = spanTime(t, vBase, i0 - m, i1 + m) - spanTime(t, lineSpeeds(t, wlo, whi), i0 - m, i1 + m);
+      for (let i = i0; i <= i1; i++) { const j = wrapI(t, i); wlo[j] = Math.min(lo[j], -(edge(0, j) - 0.5)); whi[j] = Math.max(hi[j], edge(1, j) - 0.5); }
+      const kCut = t.lineCurvature(U.smoothLoop(U.relaxLine(t, wlo, whi), 3, 2));
+      let kmax = 0; for (let i = i0; i <= i1; i++) kmax = Math.max(kmax, Math.abs(kCut[wrapI(t, i)]));
+      test('cut_still_bends ' + fmt(s0) + '-' + fmt(s1), kmax >= 1 / 60, 'tightest radius ' + fmt(1 / Math.max(kmax, 1e-6)) + ' m', '<= 60 m');
+      const gain = spanTime(t, vBase, i0 - m, i1 + m) - spanTime(t, t.speedProfile(AX.BIKES.strada, 1, kCut), i0 - m, i1 + m);
       test('cut_gain ' + fmt(s0) + '-' + fmt(s1), gain >= 0.2 && gain <= 0.5, gain, '0.2-0.5 s');
     }
   }
