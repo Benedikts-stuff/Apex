@@ -26,7 +26,12 @@
      parkFree  no chevron, curve sign, kilometre stone, delineator or marshal post stands on a bay or its apron
      houses    rwHouses holds as many houses as the world file has buildings, and a ray down inside each footprint hits a roof
      houseDetail (Task 8c) every house has windows, at least 90 % have a door, and every big house (footprint 300 m2 and more)
-               has balconies (rwHouses userData.parts.per)
+               has balconies (rwHouses userData.parts.per); measured on the drawn ground (the higher of world.surf and RW.drawnAt)
+               at the doors and balconies the houses report (parts.doorAt, balconyAt, eaves): no door whose ground in front (its step:
+               0.75 m out, 0.7 m either side) lies more than 0.72 m under its threshold (drop) or comes up to it within 0.5 m
+               out (over); no two balconies of one house at one storey overlapping (pairs); no balcony point (along it every
+               0.5 m, 0.05 m out to its rail) inside another house's eaves box under its roof (intoNeighbour); every balcony
+               slab 1.8 m and more over the ground under it (clear)
      gates     the start gantry (psGateStart) at startIdx, the finish gantry (psGateFinish) at finishIdx
      chevrons  every corner of radius < 40 m has chevron boards (psChevron) along its outside, off the asphalt
      signs     every hairpin (a corner turning 120 degrees or more) has a curve sign (psCurveSign) 60-100 m before it
@@ -284,6 +289,33 @@
       const noWin = per.filter((p) => !p.win).map((p) => p.k), noDoor = per.filter((p) => !p.door).map((p) => p.k), big = per.filter((p) => p.big), bigNoBal = big.filter((p) => !p.bal).map((p) => p.k);
       out.houseDetail = { pass: per.length === count && count > 0 && !noWin.length && noDoor.length <= 0.1 * count && !bigNoBal.length, houses: per.length, big: big.length,
         windows: per.reduce((a, p) => a + p.win, 0), doors: per.reduce((a, p) => a + p.door, 0), balconies: per.reduce((a, p) => a + p.bal, 0), noWin: noWin.slice(0, 5), noDoor: noDoor.length, bigNoBal: bigNoBal.slice(0, 5) };
+      const parts = objs.map((o) => o.userData && o.userData.parts).filter((q) => q && q.doorAt), RWd = window.AX.RealWorld && window.AX.RealWorld.of(t);
+      const gnd = (x, z) => { const a = G.world.heightAt(x, z), b = RWd && RWd.drawnAt ? RWd.drawnAt(x, z) : NaN; return b > a ? b : a; };
+      const D = [].concat(...parts.map((q) => q.doorAt)), Bl = [].concat(...parts.map((q) => q.balconyAt)), E = [].concat(...parts.map((q) => q.eaves));
+      const drop = [], over = [];
+      for (const d of D) {
+        let lo = Infinity, hi = -Infinity;
+        for (const sd of [-0.7, 0, 0.7]) for (const o of [0.05, 0.5, 0.75]) { const g = gnd(d.x + d.ex * sd + d.nx * o, d.z + d.ez * sd + d.nz * o); lo = Math.min(lo, g); if (o < 0.7) hi = Math.max(hi, g); }
+        if (d.floor - lo > 0.72) drop.push([d.k, +(d.floor - lo).toFixed(2)]); if (hi > d.floor - 0.02) over.push([d.k, +(hi - d.floor).toFixed(2)]);
+      }
+      const rect = (b) => [[b.ax, b.az], [b.bx, b.bz], [b.bx + b.nx * b.d, b.bz + b.nz * b.d], [b.ax + b.nx * b.d, b.az + b.nz * b.d]];
+      const sep = (P, Q) => { for (const R2 of [P, Q]) for (let i = 0; i < 4; i++) { const a = R2[i], c = R2[(i + 1) % 4], nx = c[1] - a[1], nz = a[0] - c[0], L = Math.hypot(nx, nz) || 1; let p0 = Infinity, p1 = -Infinity, q0 = Infinity, q1 = -Infinity;
+        for (const v of P) { const d = (v[0] * nx + v[1] * nz) / L; p0 = Math.min(p0, d); p1 = Math.max(p1, d); } for (const v of Q) { const d = (v[0] * nx + v[1] * nz) / L; q0 = Math.min(q0, d); q1 = Math.max(q1, d); }
+        if (p1 <= q0 + 0.01 || q1 <= p0 + 0.01) return true; } return false; };
+      const pairs = [];
+      for (let i = 0; i < Bl.length; i++) for (let j = i + 1; j < Bl.length; j++) { const a = Bl[i], b = Bl[j]; if (a.k === b.k && Math.abs(a.yb - b.yb) < 0.3 && !sep(rect(a), rect(b))) pairs.push([a.k, +a.yb.toFixed(1)]); }
+      const intoN = [], unclear = [];
+      for (const b of Bl) {
+        const L = Math.hypot(b.bx - b.ax, b.bz - b.az), ex = (b.bx - b.ax) / L, ez = (b.bz - b.az) / L, n = Math.max(1, Math.ceil(L / 0.5)); let inN = false, cl = Infinity;
+        for (let q = 0; q <= n; q++) for (const o of [0.05, 0.6, b.d]) {
+          const x = b.ax + ex * L * q / n + b.nx * o, z = b.az + ez * L * q / n + b.nz * o; cl = Math.min(cl, b.yb - 0.18 - gnd(x, z));
+          for (const e of E) { if (e.k === b.k) continue; const dx = x - e.ox, dz = z - e.oz, u = dx * e.ux + dz * e.uz, v = -dx * e.uz + dz * e.ux;
+            if (Math.abs(u) <= e.hu && Math.abs(v) <= e.hv && b.yb + 1.07 > e.base && b.yb - 0.18 < e.ridge - Math.abs(v) * Math.tan(22 * Math.PI / 180)) inN = true; }
+        }
+        if (inN) intoN.push([b.k, +b.yb.toFixed(1)]); if (cl < 1.8) unclear.push([b.k, +cl.toFixed(2)]);
+      }
+      Object.assign(out.houseDetail, { drop: drop.length, over: over.length, pairs: pairs.length, intoNeighbour: intoN.length, clear: unclear.length, bad: { drop: drop.slice(0, 5), over: over.slice(0, 5), pairs: pairs.slice(0, 5), intoNeighbour: intoN.slice(0, 5), clear: unclear.slice(0, 5) } });
+      out.houseDetail.pass = out.houseDetail.pass && parts.length > 0 && !drop.length && !over.length && !pairs.length && !intoN.length && !unclear.length;
     }
     // (gates)
     {
