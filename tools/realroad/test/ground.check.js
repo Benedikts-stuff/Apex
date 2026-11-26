@@ -467,7 +467,7 @@
           if (rr && Math.abs(t.along(j, pv.x, pv.z)) < 1.5) { const row = rr.ty === 3 ? face.get(s * N + j) : null, topL = row ? row[row.length - 1][0] + 1 : t.bar[s][j] + (rr.hold ? 6.5 : 0.9); if (Math.abs(l) > t.bar[s][j] - 0.3 && Math.abs(l) < topL) on.push([j, s, rr.ty, R2(l), o.name]); }
           // (Task 8a) nor past a retaining wall's end, over its pier and end bank (1.4 x its height + 0.3 m along the road) and a
           // metre and a half more, from its barrier line to 6.5 m behind it, from the end itself whichever leg is nearer: a trunk
-          // right behind the pier
+          // right behind the pier. (1.4 and 0.3: js/passstyle.js END_A and its + 0.3 m - change them together)
           else for (const r of runs) {
             if (r.ty !== 2 || !r.hold) continue;
             for (const [e, dir] of [[r.i0, -1], [r.i1, 1]]) {

@@ -109,6 +109,9 @@
     mix(t.n); for (let i = 0; i < t.n; i += 2) { mix(t.px[i]); mix(t.pz[i]); if (t.py) mix(t.py[i]); }
     if (t.def && t.def.real) for (let i = 0; i < t.n; i += 2) { mix(t.bar[0][i]); mix(t.bar[1][i]); mix(t.barType[0][i]); mix(t.barType[1][i]); mix(t.vergeSurf[0][i]); mix(t.vergeSurf[1][i]); }   // a real road's barriers and the verge's grip are baked data, so they count
     if (t.def && t.def.real && t.strip) for (let q = 0; q < t.strip.v.length; q++) mix(t.strip.v[q]);   // so does every ground height of the verge strip (a re-bake of only those must not share a board with the old times)
+    // (Task 8a) and the ground the wheels ride on it: the strip with the uphill bank laid back (js/track.js _layBack, Track.LAY), to
+    // a centimetre - a change to the lay-back moves the verge, so it must not share a board either
+    if (t.def && t.def.real && t.strip && t.strip.lay) for (let q = 0; q < t.strip.lay.length; q++) mix(t.strip.lay[q] / 100);
     mix(t.hw); if (t.finishS != null) mix(t.finishS);
     return ('00000000' + h1.toString(16)).slice(-8) + ('00000000' + h2.toString(16)).slice(-8);
   };

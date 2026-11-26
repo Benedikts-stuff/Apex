@@ -454,7 +454,7 @@
          a metre in 2 m at a retaining wall's end - tools/realroad/edges.py END_RUN - stood as a step every second sample) */
       for (let s = 0; s < 2; s++) {
         const h0 = Float32Array.from(this.wallH[s]), same = (i, j) => j >= 0 && j < N && this.barType[s][j] === 2 && this.wallHold[s][j] === this.wallHold[s][i];
-        for (let i = 0; i < N; i++) { if (this.barType[s][i] !== 2) continue; let a = 0, n = 0; for (let j = i - 2; j <= i + 2; j++) if (same(i, j)) { a += h0[j]; n++; } this.wallH[s][i] = a / n; }
+        for (let i = 0; i < N; i++) { if (this.barType[s][i] !== 2) continue; let a = 0, n = 0; for (let j = i - 2; j <= i + 2; j++) if (same(i, j) && h0[j] > 0) { a += h0[j]; n++; } this.wallH[s][i] = n ? a / n : 0; }      // (a wall baked without its height: 0, set from its cut below)
       }
       const has = [0, 1].map((s) => E.some((e) => e[2] === s));
       this._layBack();
@@ -499,7 +499,11 @@
        LAY.s m/m (or as steep as it must to meet the DEM again by the strip's edge less 2 m, the steepest of the rows within
        LAY.near either way, so neighbouring rows lie back alike), where it meets the DEM the fold is rounded (convex points lowered to
        a 5-column blur, past the barrier line), and the whole lay-back eases in over LAY.ramp rows from a wall, rock face or house
-       row (and the LAY.hold rows next to it), which keep the DEM. It only ever lowers the ground, and a gentle verge (the bake ends it at 0.6 m/m) is untouched.
+       row (and the LAY.hold rows next to it), which keep the DEM - per strip row (2 m): a row's kind is its nearest sample's, so a
+       wall's first sample can lie a metre from a row eased in (LAY.hold covers it). It only ever lowers the ground. A gentle verge
+       (the bake ends it at 0.6 m/m) keeps its slope, but its first 0.75 m past where groundAt eases it in is held at the road's
+       level (the line starts there): a verge rising from the asphalt's edge is lowered there by a decimetre or two, the physics
+       and the drawing alike. And past a hairpin's seam to the other leg nothing is lowered (seam, below).
        strip.lay: the laid-back strip [cm, Float32], what groundAt rides (strip.v stays the baked one); layEnd[s][i]: how far out
        the ground differs from the DEM at a sample (js/realworld.js lays the corridor grid on the physics' ground out to there) */
     _layBack() {
@@ -515,7 +519,16 @@
       // metre past it is drawn from too
       let a0 = hw;
       const env = (s) => { let m = Infinity; for (let k = 0; k <= K; k++) { const dk = d(k); if (dk <= hw - step) { e[k] = P[k]; continue; } m = e[k] = Math.min(P[k], Math.max(0, s * (dk - a0 - LAY.d0)), m + s * step); } };
-      const rideOK = (s) => { env(s); for (let k = 0; k <= K; k++) if (d(k) > W - 2 + 1e-6 && P[k] - e[k] > 0.005) return false; return true; };
+      // (Task 8a fix) where another leg of the road takes over (its nearest sample is more than 8 away: a hairpin's inside), the
+      // ground past that seam is the other leg's strip, not laid back - a bank lowered up to the seam stood up to 2 m under it there
+      // (the Oberjoch's legs 538-546 and 725-732). So the lay-back meets the DEM a metre before the seam, or keeps it: seam[sd][i]
+      // the first whole metre out from sample i the other leg owns (W + 1 where none does; the seam itself lies within the metre
+      // before it), and per row lim the least of it round the row (the samples either side ride it too) less 2 m, or W - 2: the
+      // strip's column a metre before the seam is the DEM's
+      const seam = [0, 1].map((sd) => { const sg = sd ? 1 : -1, o = new Float32Array(N); for (let i = 0; i < N; i++) { let q = W + 1; for (let dd = Math.ceil(hw); dd <= W; dd++) { const j = this.nearest(this.px[i] + this.nx[i] * sg * dd, this.pz[i] + this.nz[i] * sg * dd, -1); if (Math.abs(j - i) > 8) { q = dd; break; } } o[i] = q; } return o; });
+      let lim = W - 2;
+      const rideOK = (s) => { env(s); for (let k = 0; k <= K; k++) if (d(k) > lim + 1e-6 && P[k] - e[k] > 0.005) return false; return true; };
+      const limOf = (sd, r) => { const i = rowI(r); let m = W + 1; for (let q = Math.max(0, i - 2); q <= Math.min(N - 1, i + 2); q++) m = Math.min(m, seam[sd][q]); return Math.min(W - 2, m - 2); };
       const from = (sd, r) => { const i = rowI(r), ty = this.barType[sd][i]; return ty <= 1 ? this.bar[sd][i] + (ty ? 0.6 : 0.2) : hw; };      // (PAST in _flatShoulder)
       for (let sd = 0; sd < 2; sd++) {
         const at = (r, k) => (sd ? r * cols + c0 + k : r * cols + c0 - k), ok = new Uint8Array(rows), sl = new Float32Array(rows).fill(NaN);
@@ -523,7 +536,7 @@
         // the slope each row needs (NaN: none would do - a cliff to the strip's edge; that row keeps the DEM)
         for (let r = 0; r < rows; r++) {
           if (!ok[r]) continue; for (let k = 0; k <= K; k++) P[k] = v[at(r, k)] / 100;
-          a0 = from(sd, r);
+          a0 = from(sd, r); lim = limOf(sd, r);
           if (rideOK(LAY.s)) { sl[r] = LAY.s; continue; }
           let lo = LAY.s, hi = LAY.max; if (!rideOK(hi)) continue;
           for (let q = 0; q < 14; q++) { const m = (lo + hi) / 2; if (rideOK(m)) hi = m; else lo = m; }
@@ -538,11 +551,12 @@
           if (!(wt[r] > 0)) continue;
           let s = sl[r]; for (let q = Math.max(0, r - LAY.near); q <= Math.min(rows - 1, r + LAY.near); q++) if (sl[q] > s) s = sl[q];
           for (let k = 0; k <= K; k++) P[k] = v[at(r, k)] / 100;
-          a0 = from(sd, r); env(s);
+          a0 = from(sd, r); lim = limOf(sd, r); env(s);
           // the fold rounded: past the barrier line, a convex point no higher than the blur of its neighbours
           const B = this.bar[sd][rowI(r)];
           // (only where it climbs into the fold: the brink of ground falling away from the road keeps its shape)
-          for (let k = 0; k <= K; k++) { if (d(k) < B + 0.5 || k < 2 || k > K - 2 || e[k] - e[k - 1] < 0.2 * step) { R[k] = e[k]; continue; } const b = (e[k - 2] + 2 * e[k - 1] + 3 * e[k] + 2 * e[k + 1] + e[k + 2]) / 9; R[k] = Math.min(e[k], b); }
+          // (and not past the row's limit: there it is the DEM, within the 5 mm rideOK allows)
+          for (let k = 0; k <= K; k++) { if (d(k) > lim + 1e-6) { R[k] = P[k]; continue; } if (d(k) < B + 0.5 || k < 2 || k > K - 2 || e[k] - e[k - 1] < 0.2 * step) { R[k] = e[k]; continue; } const b = (e[k - 2] + 2 * e[k - 1] + 3 * e[k] + 2 * e[k + 1] + e[k + 2]) / 9; R[k] = Math.min(e[k], b); }
           for (let k = 0; k <= K; k++) { const dv = (R[k] - P[k]) * wt[r]; if (dv < -0.02) end[r] = d(k) + step; lay[at(r, k)] = v[at(r, k)] + dv * 100; }
         }
         for (let i = 0; i < N; i++) { const rr = clamp(i * this.ds * this.bk / S.ds, 0, rows - 1), a = Math.floor(rr), b = Math.min(a + 1, rows - 1); this.layEnd[sd][i] = Math.max(end[a], end[b]); }

@@ -89,6 +89,20 @@ function check(id, K) {
       for (const r of [r0, r1]) for (const c of [ca, cb]) assert.ok(baked(r, c) - cell(r, c) <= 0.0201, 'lowered past layEnd at ' + i + ' ' + sd + ' ' + d);
     }
     assert.ok(low > 1000 && deep > 100 && keep > 1000, 'laid back: ' + low + ' cells, ' + deep + ' by over a metre; kept ' + keep);
+    // (Task 8a fix) across every seam to another leg of the road (a hairpin's inside: out along a cross-section, the first point
+    // whose nearest sample is more than 8 away) the ground the wheels ride steps no more than it did on the baked strip, to 10 cm:
+    // the lay-back meets the DEM before the seam, and nothing past it is lowered
+    let seams = 0, worse = 0, worst = 0;
+    for (let i = 0; i < t.n; i++) for (const sd of [0, 1]) {
+      const sg = sd ? 1 : -1;
+      for (let d = t.hw; d <= S.w + 2; d += 0.1) {
+        const x = t.px[i] + t.nx[i] * sg * d, z = t.pz[i] + t.nz[i] * sg * d; if (Math.abs(t.nearest(x, z, -1) - i) <= 8) continue;
+        const xa = t.px[i] + t.nx[i] * sg * (d - 0.1), za = t.pz[i] + t.nz[i] * sg * (d - 0.1), step = () => Math.abs(t.roadY(x, z, -1) - t.roadY(xa, za, -1));
+        const sl = step(), lay = t.strip.lay; t.strip.lay = null; const sv = step(); t.strip.lay = lay;
+        seams++; if (sl - sv > 0.1) worse++; worst = Math.max(worst, sl - sv); break;
+      }
+    }
+    assert.ok(seams > (id === 'oberjoch' ? 1000 : 50) && worse === 0, 'seams to another leg: ' + seams + ', ' + worse + ' stepping more than 10 cm more than on the baked strip (worst ' + worst.toFixed(2) + ' m)');
   }
   for (const i of [10, 400, Math.round(t.n * 0.34), Math.round(t.n * 0.5), t.n - 20]) {
     assert.ok(Math.abs(t.groundAt(i, 0) - t.heightAt(i, 0)) < 0.01);
@@ -190,6 +204,9 @@ function check(id, K) {
   // ... and one strip value or one verge-surface value
   { const t2 = new AX.Track(id), j = (t2.strip.v.length >> 1) | 1, kv = t2.strip.v[j]; t2.strip.v[j] = kv + 7;
     assert.notStrictEqual(AX.trackPrint(t2), p0, 'trackPrint ignores the strip'); t2.strip.v[j] = kv; assert.strictEqual(AX.trackPrint(t2), p0);
+    // (Task 8a fix) ... and the laid-back strip the wheels ride (a change to Track.LAY moves it)
+    { let q = 0; while (t2.strip.lay[q] === t2.strip.v[q]) q++; const kl = t2.strip.lay[q]; t2.strip.lay[q] = kl - 7;
+      assert.notStrictEqual(AX.trackPrint(t2), p0, 'trackPrint ignores the lay-back'); t2.strip.lay[q] = kl; assert.strictEqual(AX.trackPrint(t2), p0); }
     const i2 = 2 * (t2.n >> 2), ks = t2.vergeSurf[0][i2]; t2.vergeSurf[0][i2] = (ks + 1) & 7;
     assert.notStrictEqual(AX.trackPrint(t2), p0, 'trackPrint ignores vergeSurf'); t2.vergeSurf[0][i2] = ks; assert.strictEqual(AX.trackPrint(t2), p0); }
 

@@ -1680,7 +1680,7 @@ ${DIRT_COL}` : `
 
     /* ---- dry-stone retaining walls on the hill side, with the ground carried over their top */
     const stripGrass = [], stripCov = new Set(), ckey = (x, z) => Math.floor(x) + ',' + Math.floor(z);
-    const END_A = 1.4, END_DROP = 1.0;      // (Task 8a) a real retaining wall's end bank runs out END_A x the wall's height + 0.3 m along the road, falling at least END_DROP m per m (below)
+    const END_A = 1.4, END_DROP = 1.0;      // (Task 8a) a real retaining wall's end bank runs out END_A x the wall's height + 0.3 m along the road, falling at least END_DROP m per m (below; tools/realroad/test/ground.check.js trees uses the same 1.4 and 0.3)
     const covered = (x, z) => stripCov.has(ckey(x, z));
     {
       const face = { p: [], st: [], i: [] }, cap = { p: [], i: [] }, strip = { p: [], r: [], i: [] }, back = { p: [], i: [] };
@@ -2155,7 +2155,8 @@ ${DIRT_COL}` : `
          strip reaches 6 m; a trunk just past its end stood on its last metre). Reed is left alone (the check is for trees).
          (Task 8a) And past each end, over the pier and the end bank (A = END_A x the wall's height + 0.3 m along the road) and 3 m
          more, measured from the end itself whichever leg of the road is nearer: a trunk stood right behind a wall's end pier, two
-         samples past the run (the Oberjoch's s 3042), another on the hillside between the legs of a hairpin past one (s 551) */
+         samples past the run (the Oberjoch's s 3042), another on the hillside between the legs of a hairpin past one (s 551). (It
+         looks at no leg: on a hairpin it keeps trees off that patch of the other leg's side too - only ever fewer trees) */
       const holdEnds = [];
       const holdRun = [0, 1].map((s) => {
         const a = new Uint8Array(N);

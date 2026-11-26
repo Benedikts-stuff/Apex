@@ -215,6 +215,20 @@ class EdgeTest(unittest.TestCase):
         self.assertTrue((np.abs(np.diff(h[on])) <= 2.0 / edges.END_RUN + 1e-6).all())      # no step along its top
         self.assertTrue((h[on & (s < 60)] == 4.0).all())
 
+    def test_wall_end_taper_per_kind_in_a_mixed_run(self):
+        # (Task 8a fix) a valley wall that a retaining wall follows on the same side is one WALL run of two kinds (the game draws them
+        # apart): the retaining stretch comes down at its own far end where its cut runs out, the valley wall keeps its height
+        fade = lambda x, z: np.where((np.asarray(z) < -HW) & (np.asarray(x) >= 48.0), 4.5 * np.clip((100.0 - np.asarray(x)) / 20.0, 0, 1) * np.clip((-np.asarray(z) - HW - 1.0) / 1.0, 0, 1), 0.0)  # noqa: E731
+        survey = [{"s0": 10, "s1": 50, "side": 0, "kind": "wall"}, {"s0": 50, "s1": 108, "side": 0, "kind": "retaining", "h": 3.0}]
+        r = self.run_edges(straight(), fade, survey=survey)
+        s, h, on, hd = r["s"], r["wall_h"][0], r["type"][0] == edges.WALL, r["hold"][0]
+        k = np.flatnonzero(on & (hd == 1))
+        self.assertTrue(len(k) > 15 and (on & (hd == 0)).any())
+        self.assertAlmostEqual(h[k[-1]], edges.RETAINING_MIN, delta=0.05)                    # its own end, where the cut is gone
+        np.testing.assert_allclose(h[on & (hd == 0) & (s < 44)], edges.VALLEY_WALL_H)       # the valley wall keeps its own height
+        # (not the retaining wall's 3 m filled in from the image of the other kind; its last samples take the 5-sample median)
+        self.assertTrue((h[on & (hd == 1) & (s > 56) & (s < 70)] == 3.0).all())             # the cut holds at its start: the image's height
+
     def test_parking_verge_short_of_a_bends_fold(self):
         # (Task 7) a lot on the inside of a 16 m bend: its verge ends short of FOLD x the radius (the cross-sections fold there)
         a = np.linspace(0, np.pi, 26)

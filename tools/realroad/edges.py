@@ -386,9 +386,14 @@ def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parki
             if seen.any() and not seen.all():
                 # (the nearest sample the image gave a height for: where a run spans two stretches of different heights, their
                 # median put the lower one's last samples back up to the taller one's height, a step at the run's end)
-                k = np.flatnonzero(seen)
-                near = k[np.abs(np.arange(j + 1 - i)[:, None] - k[None, :]).argmin(axis=1)]
-                wall_h[side, i:j + 1][~seen] = sv_h[side, i:j + 1][near[~seen]]
+                # (Task 8a fix: of the sample's own kind - a valley wall followed by a retaining wall took the retaining wall's 3 m)
+                kd = hold[side, i:j + 1]
+                for kind in (0, 1):
+                    k = np.flatnonzero(seen & (kd == kind)); miss = ~seen & (kd == kind)
+                    if not len(k) or not miss.any():
+                        continue
+                    near = k[np.abs(np.arange(j + 1 - i)[:, None] - k[None, :]).argmin(axis=1)]
+                    wall_h[side, i:j + 1][miss] = sv_h[side, i:j + 1][near[miss]]
             # where the images give two heights along one wall (a tall cutting, then a lower wall) its top runs from one to the other
             # over WALL_RAMP metres: a step of a metre and more within a sample stood as a ledge in the ground carried over its top
             # (one kind of wall only: a parapet and a retaining wall are drawn as runs of their own)
@@ -401,11 +406,20 @@ def compute(xz, y, width, ground, cover, rails=(), walls=(), buildings=(), parki
             # 4 m pier over a meadow where the cut had run out, a slab of bank and a stone wing beside it (the Oberjoch's s 590). Its
             # top no more than END_OVER over the cut at each end (the median of the end's three samples, at least RETAINING_MIN),
             # rising from there by a metre every END_RUN metres along the wall
-            if hold[side, i]:
-                for e in (i, j):
-                    ends = slice(e, e + 3) if e == i else slice(max(i, e - 2), e + 1)
-                    lo = max(RETAINING_MIN, float(np.median(cuts[side, ends])) + END_OVER)
-                    h = np.minimum(h, lo + np.abs(sw - s[e]) / END_RUN)
+            # (Task 8a fix: per stretch of one kind - the run may go from a valley wall into a retaining wall, as the game draws them
+            # apart; the ends are the retaining stretch's own, and its three end samples lie inside it)
+            a = i
+            while a <= j:
+                b = a
+                while b + 1 <= j and hd[b + 1 - i] == hd[a - i]:
+                    b += 1
+                if hd[a - i]:
+                    for e in (a, b):
+                        ends = slice(e, min(e + 3, b + 1)) if e == a else slice(max(a, e - 2), e + 1)
+                        lo = max(RETAINING_MIN, float(np.median(cuts[side, ends])) + END_OVER)
+                        on = slice(a - i, b + 1 - i)
+                        h[on] = np.minimum(h[on], lo + np.abs(sw[on] - s[e]) / END_RUN)
+                a = b + 1
             wall_h[side, i:j + 1] = h
             i = j + 1
     return {"type": types, "off": off, "surf": surf, "s": s, "hw": hw, "wall_h": wall_h, "hold": hold, "net": net}
