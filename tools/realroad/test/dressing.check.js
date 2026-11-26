@@ -15,7 +15,8 @@
                of the barrier line, the hillside not poking through it where it shows (its lowest 30 cm left out); fallen stones behind the barrier line;
                (Task 11f) the netting on the face where it shows (every net vertex within 5 cm of a shown face vertex)
                (Task 8b fix) lip: each row's first vertex that shows within 10 cm over the drawn ground (a face rising out of a
-               buried toe stands on it, no lip over the scree)
+               buried toe stands on it, no lip over the scree); (fix 2) ledge: no step narrower than 45 cm between a
+               layer's top and the next one's foot where both show (closed, or a real ledge)
      rockCover (Task 11g) the type-3 rows that read as rock from the road (the face where it shows, or the cut's ground shaded as
                rock by the terrain shader's band): of the rows with a cut (>= 0.3 m of rise) at least 85 % read as rock (>= 0.8 of
                their rise), each run at least 70 % (two gentle runs exempt, listed); no grass tuft or flower where the painted
@@ -76,7 +77,7 @@
       // (Task 11f: against the ground as drawn, RW.drawnAt; only where the face shows - userData.show - since it is laid into the
       // ground on purpose where the hillside is gentle and at its ends. The netting (psRockNet) lies on the face where it shows:
       // every vertex of it within 5 cm of a vertex of the face that shows - none floats off it, none hangs past its end)
-      const RW = AX.RealWorld.of(t), F = named.psRockFace || [], surfY = (x, z) => RW.drawnAt(x, z), bad = { foot: [], front: [], poke: [], fall: [], net: [], lip: [] }; let feet = 0, verts = 0, shown = 0;
+      const RW = AX.RealWorld.of(t), F = named.psRockFace || [], surfY = (x, z) => RW.drawnAt(x, z), bad = { foot: [], front: [], poke: [], fall: [], net: [], lip: [], ledge: [] }; let feet = 0, verts = 0, shown = 0;
       const ck = (x, y, z) => Math.floor(x / 0.5) + ',' + Math.floor(y / 0.5) + ',' + Math.floor(z / 0.5), onFace = new Map();
       for (const m of F) {
         const p = m.geometry.attributes.position, rows = (m.userData.feet || []).length, M = rows ? p.count / rows : 0, SH = m.userData.show || new Uint8Array(p.count).fill(1);
@@ -89,6 +90,14 @@
           let k1 = -1; for (let k = 0; k < M - 1; k++) if (SH[r * M + k]) { k1 = k; break; }
           if (k1 < 0) continue; const v = r * M + k1, x = p.getX(v), y = p.getY(v), z = p.getZ(v), g = surfY(x, z);
           if (y - g > 0.1) bad.lip.push([m.userData.feet[r][0], m.userData.feet[r][1], k1, +(y - g).toFixed(2)]);
+          // (Task 8b fix 2) no narrow step between two layers that show: a layer's top (vertex 3j) and the next one's foot (3j + 1),
+          // at one height, either the same point (a closed ledge) or at least 45 cm apart (a real ledge or overhang) - a step
+          // between catches the sky or the low sun as a thin light seam (owner shot 7)
+          for (let k = 3; k + 1 < M - 1; k += 3) {
+            const a = r * M + k, b = a + 1; if (!SH[a] || !SH[b]) continue;
+            const dd = Math.hypot(p.getX(a) - p.getX(b), p.getZ(a) - p.getZ(b));
+            if (dd > 0.01 && dd < 0.45 && Math.abs(p.getY(a) - p.getY(b)) < 0.1) bad.ledge.push([m.userData.feet[r][0], m.userData.feet[r][1], k, +dd.toFixed(2)]);
+          }
         }
         for (let r = 0; r < rows; r++) {
           const [i, s] = m.userData.feet[r];
@@ -116,8 +125,8 @@
       }
       for (const [x, , z] of list('psRockFall')) { const j = t.nearest(x, z, -1), l = t.lateral(j, x, z), s = l < 0 ? 0 : 1; if (Math.abs(l) < t.bar[s][j] + 0.25) bad.fall.push([j, +l.toFixed(2)]); }
       let rockRows = 0; for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) if (t.barType[s][i] === 3) rockRows++;
-      const nBad = bad.foot.length + bad.front.length + bad.poke.length + bad.fall.length + bad.net.length + bad.lip.length;
-      out.rockFace = { pass: (rockRows === 0 || feet >= 0.95 * rockRows) && !nBad && (!rockRows || (named.psRockNet || []).length > 0), rows: rockRows, feet, verts, shown, nets: (named.psRockNet || []).length, netV, foot: bad.foot.length, front: bad.front.length, poke: bad.poke.length, fall: bad.fall.length, net: bad.net.length, lip: bad.lip.length, lipWorst: bad.lip.reduce((w, q) => Math.max(w, q[3]), 0), first: [...bad.foot, ...bad.front, ...bad.poke, ...bad.fall, ...bad.net, ...bad.lip].slice(0, 6) };
+      const nBad = bad.foot.length + bad.front.length + bad.poke.length + bad.fall.length + bad.net.length + bad.lip.length + bad.ledge.length;
+      out.rockFace = { pass: (rockRows === 0 || feet >= 0.95 * rockRows) && !nBad && (!rockRows || (named.psRockNet || []).length > 0), rows: rockRows, feet, verts, shown, nets: (named.psRockNet || []).length, netV, foot: bad.foot.length, front: bad.front.length, poke: bad.poke.length, fall: bad.fall.length, net: bad.net.length, ledge: bad.ledge.length, lip: bad.lip.length, lipWorst: bad.lip.reduce((w, q) => Math.max(w, q[3]), 0), first: [...bad.foot, ...bad.front, ...bad.poke, ...bad.fall, ...bad.net, ...bad.lip, ...bad.ledge].slice(0, 6) };
     }
     // (rockCover, Task 11g) how much of each rock row reads as rock from the road: the face where it shows, or the ground of the
     // cut shaded as rock (the terrain shader's band: the ground meshes' aRock times its slope ramp, userData.rockBand of their

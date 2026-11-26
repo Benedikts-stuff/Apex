@@ -976,12 +976,15 @@ ${DIRT_COL}` : `
           let k1 = -1; for (let k = 1; k < M - 1; k++) if (sh[k]) { k1 = k; break; }
           if (k1 > 1) {
             const V = raw[r], kTop = 3 * Math.floor((k1 - 1) / 3) + 3, h1 = V[k1][5], L1 = Math.max(R.bar + 0.05, V.d(h1) - CLEAR);
-            let Lp = L1;
+            // (fix 2: and a layer's foot within LEDGE of the top of the one below closes onto it, as everywhere - its position from
+            // before this rewrite could stand a few centimetres behind the new top, a sliver to catch the low sun)
+            let Lp = L1, yp = 0;
             for (let k = k1; k < M - 1; k++) {
               const h = V[k][5], dc = V.d(h) - CLEAR, Lw = k <= kTop ? L1 + (h - h1) * 0.15 : V[k][0];
-              const Le = k === k1 ? L1 : Math.max(R.bar + 0.05, Math.min(Math.max(Lw, Lp), dc)), ye = k === k1 ? V.gAt(Le) + 0.04 : Math.max(h, V.gAt(Le) + 0.02);
+              let Le = k === k1 ? L1 : Math.max(R.bar + 0.05, Math.min(Math.max(Lw, Lp), dc)), ye = k === k1 ? V.gAt(Le) + 0.04 : Math.max(h, V.gAt(Le) + 0.02);
+              if (k > k1 && k % 3 === 1 && Math.abs(Le - Lp) < LEDGE) { Le = Lp; ye = yp; }
               V[k][0] = Le; V[k][1] = ye; if (sh[k]) { row[k * 2] = Le; row[k * 2 + 1] = ye; }
-              Lp = Le;
+              Lp = Le; yp = ye;
             }
           }
           verts.push(row); show.push(sh);
@@ -1064,11 +1067,12 @@ ${DIRT_COL}` : `
           dirty = moved.size ? tris.filter((T) => moved.has(T[0] * M + T[1]) || moved.has(T[2] * M + T[3]) || moved.has(T[4] * M + T[5])) : [];
         }
         // (Task 8b) a closed ledge stays closed: where the loop above moved one of its two vertices out of the hillside (6 cm a
-        // time) and not the other, both take the one further out toward the road (further from the hillside behind)
+        // time) and not the other, both take the one further out toward the road (further from the hillside behind). (Fix 2) So
+        // does a ledge the loop narrowed below LEDGE (it moved the upper layer's foot out toward the lower one's top): no sliver
         for (let r = 0; r < rows.length; r++) for (let j = 1; j < J; j++) {
-          const a = 3 * j, b = a + 1, A = raw[r][a], B = raw[r][b];
-          if (!show[r][a] || !show[r][b] || A[0] !== B[0] || A[1] !== B[1]) continue;
-          const v = verts[r], pick = a === kFoot[r] ? a : v[a * 2] < v[b * 2] || (v[a * 2] === v[b * 2] && v[a * 2 + 1] >= v[b * 2 + 1]) ? a : b, o = pick === a ? b : a;
+          const a = 3 * j, b = a + 1, A = raw[r][a], B = raw[r][b], v = verts[r];
+          if (!show[r][a] || !show[r][b] || !((A[0] === B[0] && A[1] === B[1]) || (Math.abs(v[a * 2] - v[b * 2]) < LEDGE && Math.abs(v[a * 2 + 1] - v[b * 2 + 1]) < 0.1))) continue;
+          const pick = a === kFoot[r] ? a : v[a * 2] < v[b * 2] || (v[a * 2] === v[b * 2] && v[a * 2 + 1] >= v[b * 2 + 1]) ? a : b, o = pick === a ? b : a;
           v[o * 2] = v[pick * 2]; v[o * 2 + 1] = v[pick * 2 + 1];
         }
         // the mesh, its front toward the road on either side (sgn(s): the rows run the other way round on the left)

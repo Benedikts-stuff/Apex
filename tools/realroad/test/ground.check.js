@@ -438,11 +438,13 @@
         for (let q = 0; q < ix.count; q += 3) {
           const A = ix.getX(q), B = ix.getX(q + 1), Cc = ix.getX(q + 2); if (A % M === M - 1 || B % M === M - 1 || Cc % M === M - 1) continue;
           if (SH && !(SH[A] && SH[B] && SH[Cc])) continue;      // (where the face is laid into the ground on purpose: not shown)
-          // (Task 8b fix: where a row's foot lies buried and its face rises out of the toe, it meets the ground at its first vertex that shows)
-          const r0 = Math.floor(A / M) * M, [i, s] = F[Math.floor(A / M)]; let foot = p.getY(r0); if (SH && !SH[r0]) for (let k = 1; k < M - 1; k++) if (SH[r0 + k]) { foot = p.getY(r0 + k); break; }
+          // (Task 8b fix: where a row's foot lies buried and its face rises out of the toe, it meets the ground at its first vertex
+          // that shows. Fix 2: each corner's own row's foot, taken at the point as the generator takes it, not corner A's alone)
+          const footOf = (v) => { const r0 = Math.floor(v / M) * M; if (SH && !SH[r0]) for (let k = 1; k < M - 1; k++) if (SH[r0 + k]) return p.getY(r0 + k); return p.getY(r0); };
+          const [i, s] = F[Math.floor(A / M)], fA = footOf(A), fB = footOf(B), fC = footOf(Cc);
           for (const [a, b, c] of [[1 / 3, 1 / 3, 1 / 3], [0.6, 0.2, 0.2], [0.2, 0.6, 0.2], [0.2, 0.2, 0.6], [0.5, 0.5, 0], [0, 0.5, 0.5]]) {
             const x = p.getX(A) * a + p.getX(B) * b + p.getX(Cc) * c, y = p.getY(A) * a + p.getY(B) * b + p.getY(Cc) * c, z = p.getZ(A) * a + p.getZ(B) * b + p.getZ(Cc) * c;
-            if (y - foot < 0.3) continue; const g = gIdx(x, z); if (!isFinite(g)) continue; n++;
+            if (y - (fA * a + fB * b + fC * c) < 0.3) continue; const g = gIdx(x, z); if (!isFinite(g)) continue; n++;
             if (g > y + 0.02) bad.push([i, s, A % M, R2(g - y)]);
           }
         }
