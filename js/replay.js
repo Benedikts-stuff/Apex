@@ -115,5 +115,12 @@
     mix(t.hw); if (t.finishS != null) mix(t.finishS);
     return ('00000000' + h1.toString(16)).slice(-8) + ('00000000' + h2.toString(16)).slice(-8);
   };
+  /* the key a track's personal best and ghost are kept under (localStorage). The old tracks keep their keys exactly; a real road's key carries its
+     track print (8 hex), so a re-bake that moves the road starts a fresh record instead of keeping an unbeatable time and a ghost that sinks into the new ground.
+     printOf(id) gives the built track's print; only a real road asks for it. */
+  AX.recKey = function (track, bike, weather, printOf) {
+    const real = AX.TRACKS && AX.TRACKS[track] && AX.TRACKS[track].real;
+    return 'apex2_best_' + track + '_' + bike + (track === 'pass' ? '_v2' : '') + (real ? '_p' + String(printOf(track)).slice(0, 8) : '') + (weather === 'wet' ? '_wet' : '');
+  };
   AX.TAPE_ST = STF;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -21,7 +21,7 @@ Photo corner candidates (all right-handers, outside on the left):
 
 | id | s (m) | side | lat, lon | what |
 | -- | ----- | ---- | -------- | ---- |
-| A | 4383 | -1 (left) | 47.51067, 10.39085 | the Kanzel hairpin, a 190 degree right-hander at the "Aussichtspunkt Kanzel am Oberjoch - Paß 1100m" (OSM node 266571558, 47.51069 N 10.39036 E); tripod on the outside behind the rail at the viewpoint. **Config pick**, name KANZEL. |
+| A | 4383 | -1 (left) | 47.51067, 10.39085 | the Kanzel hairpin, a 190 degree right-hander at the "Aussichtspunkt Kanzel am Oberjoch - Paß 1100m" (OSM node 266571558, 47.51069 N 10.39036 E); the tripod stands on the outside on rock and a grass bank (no rail there: survey 4360-4410), not behind a rail. **Config pick**, name KANZEL. |
 | B | 3225 | -1 (left) | 47.51231, 10.38655 | the hairpin at the Hirschalpe, 208 degrees |
 | C | 1689 | -1 (left) | 47.51057, 10.38341 | the long hairpin low on the climb, 201 degrees |
 
@@ -71,7 +71,7 @@ The Oberjoch is baked with `"vscale": 1.3` (heights, terrain, far rings and wate
 | max grade change over 10 m | 0.0214 | 0.0278 |
 | pitch loss over 50 m | 0.0021 | 0.0027 |
 | min radius | 13.7 m | 13.7 m |
-| world file | not baked | 3 297 645 bytes |
+| world file | not baked | 3 297 146 bytes |
 
 ## World bake
 
@@ -79,6 +79,10 @@ DGM1 tile 608_5261 ends at the Austrian border (the survey covers only the first
 tiles with NaN, and the world step fills the missing cells from Copernicus GLO-30 as for any no-data cell. The line itself
 is 2.86 km from the border, so no corridor cell needs it: 0 cells filled from GLO-30 in the 152 corridor tiles. The far rings (3 km and beyond) take
 GLO-30 over the border as designed.
+
+## Parking lot left out
+
+The OSM lot at about s 215 R (305 before the 90 m start shift; in Bad Hindelang, inside the 16 m bend) was left out of the bake: it lies inside a tight bend, against the spec's "every OSM bay" (ruled in Task 7). Two more car parks were left out as well: one of 285 m² about 90 m off the road below the finish (only a cliff could join it to its neighbours) and one of 68 m² on the hillside by hairpin 3198. 16 lots remain; those beside the road in the spec's list stand at about s 3219 L, 4441 R and 4519 L.
 
 ## Bays seen in the images, not in OSM
 

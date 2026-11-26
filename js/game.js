@@ -131,7 +131,8 @@
   for (const k of ['tc', 'abs', 'wc', 'eb']) if (S[k] == null) S[k] = (AX.ELEC_PRESET[S.assist] || AX.ELEC_PRESET.pro)[k];      // electronics: the level's values until set
   const elecOf = () => ({ tc: S.tc, abs: S.abs, wc: S.wc, eb: S.eb });
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
-  const recKey = (track, bike, weather) => 'apex2_best_' + track + '_' + bike + (track === 'pass' ? '_v2' : '') + (weather === 'wet' ? '_wet' : '');   // v2: the pass was re-routed, old records and ghosts no longer fit
+  const printMemo = {};      // a real road's records are keyed by its track print (AX.recKey): the print of the built track, which the menu builds anyway (thumbTrack), so this is the earliest point it exists
+  const recKey = (track, bike, weather) => AX.recKey(track, bike, weather, (id) => printMemo[id] || (printMemo[id] = AX.trackPrint(thumbTrack(id))));   // v2: the pass was re-routed, old records and ghosts no longer fit
   const loadRec = (track, bike) => { try { return JSON.parse(localStorage.getItem(recKey(track, bike, AX.weatherOf(S.sky)))); } catch (e) { return null; } };
   const DIFF = [{ base: 0.855, spread: 0.035 }, { base: 0.9, spread: 0.035 }, { base: 0.94, spread: 0.032 }, { base: 0.975, spread: 0.028 }];
 
