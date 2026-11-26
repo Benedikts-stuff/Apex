@@ -501,10 +501,15 @@
       const nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
       const layer = (type, f, q, dest) => { const s = ctx.createBufferSource(); s.buffer = nb; s.loop = true; s.playbackRate.value = 0.9 + Math.random() * 0.2; const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = ctx.createGain(); g.gain.value = 0; s.connect(fl); fl.connect(g); g.connect(dest || this.fxBus); s.start(); return { f: fl, g }; };
       this.wind = makeWind(ctx, this.fxBus); this.squeal = layer('bandpass', 1900, 7); this.squeal2 = layer('bandpass', 2850, 9); this.scrub = layer('lowpass', 520, 0.7);
-      this.dirt = layer('bandpass', 900, 0.8); this.scrape = layer('bandpass', 2600, 1.6); this.crowd = layer('bandpass', 800, 0.5);
+      this.dirt = layer('bandpass', 900, 0.8); this.scrape = layer('bandpass', 2600, 1.6); this.crowd = layer('bandpass', 560, 0.8);      // (Task 11a: was 800 Hz, Q 0.5 - a broad band of white noise that read as hiss)
       // tyre roar on asphalt and an echo send for rock walls / retaining walls
       this.roll = layer('lowpass', 260, 0.9);      // (the old steady mountain-wind bed is gone: standing still there is no wind to hear; the wind itself comes with the speed, makeWind)
       this.crowd2 = layer('bandpass', 1900, 0.9); this.water = layer('bandpass', 1100, 0.35); this.water2 = layer('lowpass', 380, 0.6);
+      // (Task 11a) the sea at a coast circuit: surf in slow waves - a deep surge as a wave breaks, the wash after it (both low-passed
+      // twice: no hiss), and gentle gusts off the water. Each one's level is a slow swell (seaEnv), never a steady bed
+      const lp2 = (L, f, q) => { const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = f; fl.Q.value = q; L.f.disconnect(); L.f.connect(fl); fl.connect(L.g); L.f2 = fl; return L; };
+      this.surf = lp2(layer('lowpass', 170, 0.7), 260, 0.5); this.wash = lp2(layer('lowpass', 420, 0.5), 700, 0.5); this.gust = lp2(layer('lowpass', 380, 0.5), 600, 0.5);
+      this.swell = { a: Math.random(), c: Math.random(), g: Math.random(), cr: Math.random(), t: null };      // the swells' phases (0 .. 1), each its own start
       this.echo = ctx.createDelay(0.5); this.echo.delayTime.value = 0.075; this.echoFb = ctx.createGain(); this.echoFb.gain.value = 0.28; this.echoWet = ctx.createGain(); this.echoWet.gain.value = 0;
       const echoLp = ctx.createBiquadFilter(); echoLp.type = 'lowpass'; echoLp.frequency.value = 2400;
       this.engBus.connect(this.echo); this.echo.connect(echoLp); echoLp.connect(this.echoFb); this.echoFb.connect(this.echo); echoLp.connect(this.echoWet); this.echoWet.connect(this.master);
@@ -534,7 +539,7 @@
       this.post({ t: 'cfg', i, fire: m ? m.fire : e.fire, rough: m ? m.rough : e.rough, pipe: e.pipe, bright: e.bright, body: e.body, redline: spec.redline, kind: m ? 'multi' : e.kind, tune: m ? m.tune : e.tune, idle: spec.idle });
     }
 
-    /* s: { player:{rpm,thr,cut,pop,spec}, others:[{rpm,thr,cut,spec,dist,pan,doppler}], speed, vmax, squeal, skid, kerb, surf, scrape, crowd, mute } */
+    /* s: { player:{rpm,thr,cut,pop,spec}, others:[{rpm,thr,cut,spec,dist,pan,doppler}], speed, vmax, squeal, skid, kerb, surf, scrape, crowd, sea (0 .. 1: a coast circuit's surf), mute } */
     update(dt, s) {
       if (!this.ctx || !this.ready) return; const t = this.ctx.currentTime, set = (p, v, k) => p.setTargetAtTime(v, t, k || 0.05);
       const v = [];
@@ -562,11 +567,18 @@
       set(this.dirt.g.gain, off * clamp(sp * 3, 0, 1) * 0.42); set(this.dirt.f.frequency, s.surf === AX.SURF.GRAVEL ? 1500 : s.surf === AX.SURF.DIRT ? 820 : 480);
       set(this.scrape.g.gain, clamp(s.scrape || 0, 0, 1) * 0.3, 0.03);
       const kb = clamp(s.kerb || 0, 0, 1); set(this.kerbChop.gain, kb * 0.35, 0.02); set(this.kerbDepth.gain, kb * 0.35, 0.02); this.kerbOsc.frequency.setTargetAtTime(clamp((s.speed || 0) / 2.2, 4, 60), t, 0.03);
-      const cr = clamp(s.crowd || 0, 0, 1);
-      set(this.crowd.g.gain, cr * 0.07 + cr * sp * 0.08, 0.4); set(this.crowd2.g.gain, cr * cr * sp * 0.05, 0.3);
-      // rolling tyres (the run-off rolls as the road), echo off nearby walls
-      set(this.roll.g.gain, clamp(sp * 1.4, 0, 1) * 0.11 * (s.surf && s.surf !== AX.SURF.RUNOFF ? 0.4 : 1)); set(this.roll.f.frequency, 160 + sp * 380);
-      const wv = clamp(s.water || 0, 0, 1); set(this.water.g.gain, wv * wv * 0.09, 0.3); set(this.water2.g.gain, wv * wv * 0.07, 0.3); set(this.water.f.frequency, 900 + 300 * Math.sin(t * 2.3) * Math.sin(t * 0.7), 0.1);
+      /* (Task 11a) the background: the crowd bed was the steady hiss the owner heard (0.07 of broad band-passed white noise standing
+         at the start, a quarter of that all round a circuit). Now it is much quieter, falls off fast away from the people (cr squared)
+         and comes and goes in slow swells; at a coast circuit the sea takes its place (seaEnv) */
+      const W = this.swell, dA = W.t == null ? 0 : clamp(t - W.t, 0, 0.1); W.t = t; const sea = clamp(s.sea || 0, 0, 1);
+      W.cr = (W.cr + dA / (8.5 + 2.5 * Math.sin(t * 0.047 + 0.9))) % 1;      // a period that wanders between 6 and 11 s
+      const crSw = 0.2 + 0.8 * Math.pow(0.5 - 0.5 * Math.cos(6.2832 * W.cr), 1.5), cr = clamp(s.crowd || 0, 0, 1), crB = cr * cr * (1 - sea);
+      set(this.crowd.g.gain, crB * (0.012 + 0.025 * sp) * crSw, 0.4); set(this.crowd2.g.gain, cr * cr * sp * 0.025 * crSw, 0.3);
+      this.seaEnv(t, dA, set, sea);
+      // rolling tyres (the run-off rolls as the road), echo off nearby walls (Task 11a: the roll a quarter quieter - 0.11 was 0.0825)
+      set(this.roll.g.gain, clamp(sp * 1.4, 0, 1) * 0.0825 * (s.surf && s.surf !== AX.SURF.RUNOFF ? 0.4 : 1)); set(this.roll.f.frequency, 160 + sp * 380);
+      // a stream by the road: a little over half as loud as it was, and it swells and ebbs a little with the crowd's swell (Task 11a)
+      const wv = clamp(s.water || 0, 0, 1), wSw = 0.75 + 0.25 * crSw; set(this.water.g.gain, wv * wv * 0.054 * wSw, 0.3); set(this.water2.g.gain, wv * wv * 0.042 * wSw, 0.3); set(this.water.f.frequency, 900 + 300 * Math.sin(t * 2.3) * Math.sin(t * 0.7), 0.1);
       const env = s.ambient == null ? 0 : s.ambient;
       set(this.echoWet.gain, clamp(s.wall || 0, 0, 1) * 0.42, 0.12); set(this.echo.delayTime, 0.045 + (1 - clamp(s.wall || 0, 0, 1)) * 0.06, 0.2);
       // occasional birds (in the forest) and cowbells (on the meadows), quiet so the engine stays in front
@@ -577,6 +589,23 @@
       }
       // cheer when the player flashes past a crowd
       this.cheerT -= dt; if (cr > 0.45 && sp > 0.35 && this.cheerT < 0) { this.cheerT = 2.5 + Math.random() * 2; this.burst(1.4, 1300, 2200, 0.05 * cr, 0.7); this.burst(1.1, 900, 1600, 0.04 * cr, 0.9); }
+    }
+    /* (Task 11a) the sea: waves breaking every 6 - 10 s. A wave's level over its phase f (0 .. 1): a slow rise to the break at 0.3, then a
+       long fall to nothing - smoothstep on both sides, so it is smooth through the break and at the seam from one wave to the next. The
+       periods and the waves' heights wander with slow sines: no random number from one frame to the next. Two trains (the near surf and
+       one further along the coast, smaller), the wash a beat behind the surge and brighter while it runs up; gusts on a swell of their own.
+       sea: 0 .. 1 (1 at a coast circuit); dA: the audio clock's step */
+    seaEnv(t, dA, set, sea) {
+      const W = this.swell, sm = AX.smoothstep, wave = (f) => f < 0.3 ? sm(0, 0.3, f) : Math.pow(1 - sm(0.3, 1, f), 1.6);
+      if (!(sea > 0)) { set(this.surf.g.gain, 0, 0.5); set(this.wash.g.gain, 0, 0.5); set(this.gust.g.gain, 0, 0.5); return; }
+      W.a = (W.a + dA / (8 + 1.6 * Math.sin(t * 0.05) + 0.6 * Math.sin(t * 0.13 + 1))) % 1;       // 5.8 - 10.2 s
+      W.c = (W.c + dA / (10.4 + 1.5 * Math.sin(t * 0.037 + 2.1))) % 1;                            // the far train: 8.9 - 11.9 s
+      W.g = (W.g + dA / (11 + 2 * Math.sin(t * 0.029 + 0.3))) % 1;                                // gusts: 9 - 13 s
+      const hA = 0.72 + 0.28 * Math.sin(t * 0.071 + 0.4) * Math.sin(t * 0.043 + 2), eA = wave(W.a) * hA, eC = 0.45 * wave(W.c);
+      const eW = wave((W.a + 0.92) % 1) * hA, eG = Math.pow(0.5 - 0.5 * Math.cos(6.2832 * W.g), 2) * (0.6 + 0.4 * Math.sin(t * 0.061 + 1.3));
+      set(this.surf.g.gain, sea * 0.03 * (eA + eC), 0.12); set(this.surf.f.frequency, 140 + 120 * (eA + eC), 0.2); set(this.surf.f2.frequency, 200 + 150 * (eA + eC), 0.2);
+      set(this.wash.g.gain, sea * 0.02 * eW, 0.12); set(this.wash.f.frequency, 380 + 520 * eW, 0.2); set(this.wash.f2.frequency, 380 + 520 * eW, 0.2);
+      set(this.gust.g.gain, sea * 0.012 * eG, 0.2); set(this.gust.f.frequency, 260 + 200 * eG, 0.3);
     }
     bird(k) {
       if (!this.ctx) return; const t0 = this.ctx.currentTime, n = 2 + Math.floor(Math.random() * 4), base = 2600 + Math.random() * 1800, pan = this.ctx.createStereoPanner(); pan.pan.value = Math.random() * 1.6 - 0.8; pan.connect(this.fxBus); pan.connect(this.rev);
@@ -619,7 +648,6 @@
     slip(k) { k = clamp(k, 0.2, 1); this.burst(0.16, 2600, 1500, 0.16 * k, 2.5); this.thump(110, 60, 0.1, 0.25 * k); }      // a tyre letting go for a moment
     wall(k) { this.thump(150, 50, 0.16, 0.45 * clamp(k, 0.2, 1)); this.burst(0.18, 1800, 500, 0.3 * clamp(k, 0.2, 1), 0.7); }
     shift(up) { this.burst(0.03, up ? 2600 : 1800, 900, 0.07, 1.5); }
-    land(k) { this.thump(95, 45, 0.14, 0.4 * k); this.burst(0.07, 1500, 700, 0.12 * k, 1); }
     click() { this.tone(880, 0.05, 0.05, 'triangle'); }
     lightBeep(go) { if (go) { this.tone(880, 0.55, 0.14, 'square'); this.tone(1320, 0.55, 0.05, 'sine'); } else this.tone(440, 0.16, 0.12, 'square'); }
     chime() { this.tone(660, 0.12, 0.08, 'triangle'); setTimeout(() => this.tone(990, 0.2, 0.08, 'triangle'), 110); }

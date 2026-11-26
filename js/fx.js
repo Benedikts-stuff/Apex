@@ -5,15 +5,34 @@
   const { clamp } = AX;
 
   /* ---------------------------------------------------------------- tyre marks (ring buffer of quads) */
+  /* opts.hair: N - a second buffer of N quads (this.hair) for the hair-thin lines of knee sliders, elbows and boots. A line of a
+     centimetre is under a pixel a few metres off, and a quad under a pixel is drawn in broken dots; so a hair line is never drawn
+     narrower than about 1.5 pixels - wider by as much as it has to be and fainter by as much, the same ink either way - and it fades
+     out between 25 and 45 m (opts.thin marks the buffer that does this) */
   class SkidMarks {
-    constructor(scene, maxQuads) {
+    constructor(scene, maxQuads, opts) {
+      opts = opts || {}; const thin = this.thin = !!opts.thin;
       const Q = this.Q = maxQuads || 9000; this.cur = 0; this.ch = {};
       this.pos = new Float32Array(Q * 12); this.alpha = new Float32Array(Q * 4); const uv = new Float32Array(Q * 8), idx = new Uint32Array(Q * 6);
       for (let q = 0; q < Q; q++) { uv.set([0, 0, 1, 0, 0, 1, 1, 1], q * 8); const v = q * 4; idx.set([v, v + 1, v + 2, v + 1, v + 3, v + 2], q * 6); }
       const g = this.geo = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('aAlpha', new THREE.BufferAttribute(this.alpha, 1)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+      if (thin) { this.side = new Float32Array(Q * 12); g.setAttribute('aSide', new THREE.BufferAttribute(this.side, 3)); }      // each corner's offset from the line's middle
       const tex = AX.worldTex.canvasTex(32, 4, (c, W, H) => { const gr = c.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.22, 'rgba(255,255,255,1)'); gr.addColorStop(0.78, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, W, H); });
-      this.mesh = new THREE.Mesh(g, AX.decalMaterial(tex, new THREE.Color(0x060607), -3)); this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; scene.add(this.mesh);
+      const mat = AX.decalMaterial(tex, new THREE.Color(0x060607), -3), uH = { value: 1080 };      // uH: the height of what is drawn into, in pixels
+      if (thin) {
+        const base = mat.onBeforeCompile;
+        mat.onBeforeCompile = (sh) => {
+          base(sh); sh.uniforms.uH = uH;
+          sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aSide; uniform float uH;').replace('vDecalA = aAlpha;',
+            'vDecalA = aAlpha; { vec3 mid = transformed - aSide; float dz = max(0.05, -(modelViewMatrix * vec4(mid, 1.0)).z); float px = 2.0 * dz / (projectionMatrix[1][1] * uH);' +
+            ' float w = max(1.0, 0.75 * px / max(1e-4, length(aSide))); transformed = mid + aSide * w; vDecalA *= (1.0 - smoothstep(25.0, 45.0, dz)) / w; }');
+        };
+        mat.customProgramCacheKey = () => 'apex-decal-hair';
+      }
+      this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; scene.add(this.mesh);
+      if (thin) this.mesh.onBeforeRender = (r) => { const sz = r.getDrawingBufferSize ? r.getDrawingBufferSize(_sz) : null, h = sz ? sz.y : r.domElement.height; const tg = r.getRenderTarget && r.getRenderTarget(); uH.value = tg && tg.height ? tg.height : h || 1080; };
+      this.hair = opts.hair ? new SkidMarks(scene, opts.hair, { thin: true }) : null;
       this.dirty = false;
     }
     /* id: channel (one per wheel). Call every frame; a = 0 lifts the "pen". */
@@ -28,12 +47,14 @@
         const q = this.cur; this.cur = (this.cur + 1) % this.Q; const p = this.pos, o = q * 12;
         p[o] = c.lx; p[o + 1] = py; p[o + 2] = c.lz; p[o + 3] = c.rx; p[o + 4] = py; p[o + 5] = c.rz; p[o + 6] = lx; p[o + 7] = yy; p[o + 8] = lz; p[o + 9] = rx; p[o + 10] = yy; p[o + 11] = rz;
         const al = this.alpha, k = q * 4; al[k] = c.a; al[k + 1] = c.a; al[k + 2] = a; al[k + 3] = a; this.dirty = true;
+        if (this.thin) { const sd = this.side; sd[o] = c.nx; sd[o + 1] = 0; sd[o + 2] = c.nz; sd[o + 3] = -c.nx; sd[o + 4] = 0; sd[o + 5] = -c.nz; sd[o + 6] = nx; sd[o + 7] = 0; sd[o + 8] = nz; sd[o + 9] = -nx; sd[o + 10] = 0; sd[o + 11] = -nz; }
       }
-      c.lx = lx; c.lz = lz; c.rx = rx; c.rz = rz; c.x = x; c.z = z; c.a = a; c.y = yy; c.has = true;
+      c.lx = lx; c.lz = lz; c.rx = rx; c.rz = rz; c.x = x; c.z = z; c.a = a; c.y = yy; c.nx = nx; c.nz = nz; c.has = true;
     }
-    flush() { if (this.dirty) { this.geo.attributes.position.needsUpdate = true; this.geo.attributes.aAlpha.needsUpdate = true; this.dirty = false; } }
-    clear() { this.alpha.fill(0); this.ch = {}; this.dirty = true; }
+    flush() { if (this.dirty) { this.geo.attributes.position.needsUpdate = true; this.geo.attributes.aAlpha.needsUpdate = true; if (this.thin) this.geo.attributes.aSide.needsUpdate = true; this.dirty = false; } if (this.hair) this.hair.flush(); }
+    clear() { this.alpha.fill(0); this.ch = {}; this.dirty = true; if (this.hair) this.hair.clear(); }
   }
+  const _sz = new THREE.Vector2();
 
   /* ---------------------------------------------------------------- particles */
   class Particles {

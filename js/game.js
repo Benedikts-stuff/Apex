@@ -232,7 +232,7 @@
     G.mirror = AX.WetMirror.setup(G.world, renderer, S.quality);      // after the rain: the bikes mirrored in the road (null when dry, and on Ultra and Trash)
     if (AX.PassStyle) AX.PassStyle.applyRenderer(renderer, post, !!G.world.styled, G.world.skyK);
     if (G.world.styled) console.log('style', JSON.stringify(G.world.styleInfo));
-    G.skid = new AX.SkidMarks(G.world.scene, 9000); G.smoke = new AX.Particles(G.world.scene, 1600, false); G.sparks = new AX.Particles(G.world.scene, 500, true);
+    G.skid = new AX.SkidMarks(G.world.scene, 9000, { hair: 4000 }); G.smoke = new AX.Particles(G.world.scene, 1600, false); G.sparks = new AX.Particles(G.world.scene, 500, true);      // (G.skid.hair: the knee, elbow and boot lines, js/fx.js)
     G.spray = G.world.wet ? new AX.Particles(G.world.scene, 1200, false, { crisp: true }) : null;      // after the rain: the spray off the tyres (a dry world has none, and pays nothing for it)
     if (G.speedLines) G.speedLines.dispose(); G.speedLines = new AX.SpeedLines(G.world.scene, 40);
     camera.far = G.world.farClip || 9000;      // a real road's world reaches its far mountains (js/realworld.js); the rest keep 9 km
@@ -456,7 +456,7 @@
       }
       if (me) {
         if (f.shift) sound.shift(f.shift > 0);
-        if (f.landing > 0.15) sound.land(f.landing);
+        // (a landing makes no sound of its own: the owner did not want one, Task 11a)
         if (f.slip > 0) sound.slip(f.slip);      // a tyre let go: you hear it (the picture stays still - a random jolt of the camera read as a stutter, not as the tyre)
         if (f.wallHit && !f.crashStart) sound.wall(f.wallHit);
         if (b.pitch > 0.06) G.wheelieDist += b.speed * H; else { if (G.wheelieDist > 25) toast(T.wheelie + ' ' + Math.round(G.wheelieDist) + ' m'); G.wheelieDist = 0; }
@@ -2037,17 +2037,18 @@
       }
       AX.Models.syncBike(G.vis[i], r, running ? dt : 0, G.time);      // paused: the wheels stand still too
       if (i === 0 && G.spectate) { G.vis[0].root.visible = false; G.vis[0].rider.group.visible = false; }      // (a spectator's parked bike is not seen)
-      // knee sliders and elbows that touch the asphalt draw a hair-thin line
-      const rig = G.vis[i].rider, near = b === p || distToPlayer(b) < 70;
+      // knee sliders, elbows and boots that touch the asphalt draw a hair-thin, pale line (Task 11a: thinner and about a third as dark -
+      // knee 0.022 m at 0.5, elbow 0.02 at 0.45, boot 0.03 at 0.5 before; in a buffer of their own that never draws them under 1.5 px, js/fx.js)
+      const rig = G.vis[i].rider, near = b === p || distToPlayer(b) < 70, HL = G.skid.hair;
       for (let s = 0; s < 2; s++) {
         const kd0 = near && !b.crashed && rig.kneeDown[s], ed0 = near && !b.crashed && rig.elbowDown[s];
         // only asphalt and kerbs take a line (grass, gravel and dirt do not), and only there do they scrape
         const kd = kd0 && hardAt(b, rig.parts.legs[s].kn.getWorldPosition(_kv));
-        if (kd) G.skid.mark(5000 + i * 4 + s, _kv.x, _kv.z, 0.022, 0.5, (b.track.roadY ? b.track.roadY(_kv.x, _kv.z, b.idx) : b.y || 0) + 0.033); else G.skid.mark(5000 + i * 4 + s, 0, 0, 0, 0);
+        if (kd) HL.mark(5000 + i * 4 + s, _kv.x, _kv.z, 0.010, 0.16, (b.track.roadY ? b.track.roadY(_kv.x, _kv.z, b.idx) : b.y || 0) + 0.033); else HL.mark(5000 + i * 4 + s, 0, 0, 0, 0);
         const ed = ed0 && hardAt(b, rig.parts.arms[s].el.getWorldPosition(_kv));
-        if (ed) G.skid.mark(5002 + i * 4 + s, _kv.x, _kv.z, 0.02, 0.45, (b.track.roadY ? b.track.roadY(_kv.x, _kv.z, b.idx) : b.y || 0) + 0.033); else G.skid.mark(5002 + i * 4 + s, 0, 0, 0, 0);
+        if (ed) HL.mark(5002 + i * 4 + s, _kv.x, _kv.z, 0.009, 0.14, (b.track.roadY ? b.track.roadY(_kv.x, _kv.z, b.idx) : b.y || 0) + 0.033); else HL.mark(5002 + i * 4 + s, 0, 0, 0, 0);
         const fd = near && !b.crashed && rig.footDown[s] && hardAt(b, rig.parts.legs[s].foot.getWorldPosition(_kv));
-        if (fd) G.skid.mark(6000 + i * 2 + s, _kv.x, _kv.z, 0.03, 0.5, (b.track.roadY ? b.track.roadY(_kv.x, _kv.z, b.idx) : b.y || 0) + 0.033); else G.skid.mark(6000 + i * 2 + s, 0, 0, 0, 0);
+        if (fd) HL.mark(6000 + i * 2 + s, _kv.x, _kv.z, 0.014, 0.16, (b.track.roadY ? b.track.roadY(_kv.x, _kv.z, b.idx) : b.y || 0) + 0.033); else HL.mark(6000 + i * 2 + s, 0, 0, 0, 0);
         if (b === p) { G.kneeOn = (G.kneeOn || 0) * 0.9 + (kd ? 0.1 : 0) + (ed ? 0.1 : 0) + (fd ? 0.08 : 0); }
       }
     }
@@ -2133,7 +2134,7 @@
     const f = p.fx, t = G.track; const nearPit = p.idx > t.pitFrom || p.idx < t.pitTo ? 1 : 0.25;
     // traction control in the sound: a light cut only takes the load off the engine (ignition retard), a hard one leaves single sparks out (tc)
     sound.update(dt, { player: { rpm: p.rpm, thr: p.crashed ? 0 : p.throttle * (1 - 0.4 * (p.tcCut || 0)), cut: p.limiter || (p.shiftT > 0 && p.shiftDir > 0), tc: p.crashed ? 0 : clamp((p.tcCut || 0) - 0.25, 0, 0.55), pop: G.pop || 0, spec: p.spec, vol: 0.8 }, others, speed: p.speed, vmax: p.spec.dragTop, wind: { fb: p.crashed ? 0 : p.fb, hang: p.crashed ? 0 : p.hang, lean: p.crashed ? 0 : p.lean, brake: p.crashed ? 0 : p.brake, inside: S.cam === 'pov' || S.cam === 'chest' },
-      squeal: p.crashed ? 0 : f.squeal, skid: p.crashed ? 0 : Math.max(f.rearSkid, f.frontSkid), kerb: p.crashed ? 0 : f.kerb, surf: p.surf, scrape: f.scrape ? clamp(p.speed / 15, 0.2, 1) : clamp((G.kneeOn || 0) * 0.35, 0, 0.35), crowd: t.open ? passCrowd(p) : nearPit, ...(t.open ? passEnv(p) : {}) });
+      squeal: p.crashed ? 0 : f.squeal, skid: p.crashed ? 0 : Math.max(f.rearSkid, f.frontSkid), kerb: p.crashed ? 0 : f.kerb, surf: p.surf, scrape: f.scrape ? clamp(p.speed / 15, 0.2, 1) : clamp((G.kneeOn || 0) * 0.35, 0, 0.35), crowd: t.open ? passCrowd(p) : nearPit, sea: t.def.look === 'coast' ? 1 : 0, ...(t.open ? passEnv(p) : {}) });
     G.pop = 0;
   }
 
