@@ -113,6 +113,10 @@
   }
   /* ------------------------------------------------------------------ haze: golden toward the sun, lavender away from it.
      Switched on by the style's fog (near = 44.5, 44.6 or 44.7: the sky's flag); every other world keeps its own fog. */
+  // (HAZE_ON: the style's fog is up; HAZE_F: how much haze, hzF; HAZE_CAP: at most. The coast's sea reads the same: seaMat)
+  const HAZE_ON = 'fogNear > 44.4 && fogNear < 44.8', HAZE_CAP = '0.86';
+  const HAZE_F = `float hzF = 1.0 - exp(-max(fogDepth - 44.5, 0.0) / fogFar);
+        hzF *= 1.0 - 0.5 * smoothstep(70.0, 400.0, vFogWP.y);`;
   {
     const ch = THREE.ShaderChunk, orig = ch.fog_fragment, A = SKIES.violet, B = SKIES.blue, R = SKIES.rain;
     // one smooth curve by distance and height: mist lies in the valley and thins toward the ridges; never a hard switch.
@@ -120,14 +124,13 @@
     // The sky's colours: violet, then blue over it, then the rain's over that (each pick a mix by 0 or 1, so violet and blue
     // come out exactly as they did when there were only the two)
     ch.fog_fragment = `#ifdef USE_FOG
-      if (fogNear > 44.4 && fogNear < 44.8) {
+      if (${HAZE_ON}) {
         float hzV = step(44.55, fogNear), hzR = step(44.65, fogNear);
         vec3 hzD = normalize(vFogWP - cameraPosition);
         float hzS = clamp(dot(hzD, ${SUNV}) * 0.5 + 0.5, 0.0, 1.0);
         vec3 hzC = mix(mix(mix(${v3(A.hazeCool)}, ${v3(B.hazeCool)}, hzV), ${v3(R.hazeCool)}, hzR), mix(mix(${v3(A.hazeWarm)}, ${v3(B.hazeWarm)}, hzV), ${v3(R.hazeWarm)}, hzR), pow(hzS, 1.7));
-        float hzF = 1.0 - exp(-max(fogDepth - 44.5, 0.0) / fogFar);
-        hzF *= 1.0 - 0.5 * smoothstep(70.0, 400.0, vFogWP.y);
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, hzC, clamp(hzF, 0.0, 0.86));
+        ${HAZE_F}
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, hzC, clamp(hzF, 0.0, ${HAZE_CAP}));
       } else {
     #endif
     ${orig}
@@ -663,6 +666,9 @@ ${DIRT_COL}` : `
   const SEA_COL = C('#1f5262');
   const SEA_WAVES = [[90, 12, 0.0, 0.06], [55, 10, 0.27, 0.06], [33, 8.5, -0.36, 0.07], [19, 7, 0.71, 0.07], [12.5, 5.6, -0.83, 0.065], [8.3, 4.8, 1.05, 0.055],
     [5.3, 4.2, -0.52, 0.05], [3.7, 4, 0.33, 0.045], [2.6, 4, -1.12, 0.04]];
+  // the slopes' variance when no train is drawn (past 1800 m): each train's slope^2 / 2 times the mean of its patch factor squared
+  // (smoothstep(-0.7, 0.8, nA)^2 over the noise: 0.342, measured on 4 million points)
+  const SEA_UN = SEA_WAVES.reduce((u, w) => u + w[3] * w[3] * 0.5 * 0.342, 0);
   function seaMat(env, wind, glint) {
     const m = new THREE.MeshStandardMaterial({ color: SEA_COL, roughness: 0.22, metalness: 0, envMap: env, envMapIntensity: 1 }), TAU = Math.PI * 2, F = (x, n) => x.toFixed(n || 4);
     const WV = SEA_WAVES.map(([L, T, an, A], i) => `
@@ -681,10 +687,13 @@ ${DIRT_COL}` : `
           vec2 psDx = dFdx(vSW.xz), psDy = dFdy(vSW.xz);
           float psD = distance(vSW, cameraPosition), psFw = max(length(psDx), length(psDy)), psUn = 0.0, psFoam = 0.0;
           vec3 psN = vec3(0.0, 1.0, 0.0);
-          {
+          // (past 1800 m every train is faded out: none is worked out there, and the slopes too small to draw are their mean,
+          // SEA_UN, eased in from 1500 m so there is no edge)
+          psUn = ${F(SEA_UN, 6)};
+          if (psD < 1800.0) {
             vec2 p = vSW.xz, q = p + vec2(nA(p * 0.017 + vec2(3.0, 7.0)), nA(p * 0.019 + vec2(-5.0, 2.0))) * 7.0, sl = vec2(0.0);
             float un = 0.0, fd = 1.0 - smoothstep(900.0, 1800.0, psD);${WV}
-            psN = normalize(vec3(-sl.x, 1.0, -sl.y)); psUn = un;
+            psN = normalize(vec3(-sl.x, 1.0, -sl.y)); psUn = mix(un, psUn, smoothstep(1500.0, 1800.0, psD));
           }
           if (vCoast < 60.0) {
             vec2 p = vSW.xz;
@@ -706,14 +715,15 @@ ${DIRT_COL}` : `
             float psHz = 0.0;
             #ifdef USE_FOG
             #include <fog_fragment>
-            psHz = clamp((1.0 - exp(-max(fogDepth - 44.5, 0.0) / fogFar)) * (1.0 - 0.5 * smoothstep(70.0, 400.0, vFogWP.y)), 0.0, 0.86);
+            if (${HAZE_ON}) { ${HAZE_F} psHz = clamp(hzF, 0.0, ${HAZE_CAP}); }      // (the very haze the chunk above laid on)
             #endif
             vec3 V = normalize(cameraPosition - vSW), L = ${SUNV}, H = normalize(V + L);
             float nh = max(dot(psN, H), 0.05), nh2 = nh * nh, m2 = 0.0012 + 2.0 * psUn;
             float D = exp(-(1.0 - nh2) / (nh2 * m2)) / (3.14159 * m2 * nh2 * nh2);
             float fr = 0.02 + 0.98 * pow(1.0 - clamp(dot(V, H), 0.0, 1.0), 5.0);
             // (broken into patches drifting with the swell; each noise flattens out before a pixel covers a fifth of its size)
-            float br = 0.35 + 0.65 * smoothstep(-0.3, 0.7, nA(vSW.xz * 0.045 + uWD * uT * 0.3) * 0.6 * (1.0 - smoothstep(10.0, 28.0, psFw)) + nA(vSW.xz * 0.11 - uWD * uT * 0.5 + vec2(4.0, 1.0)) * 0.4 * (1.0 - smoothstep(4.0, 11.0, psFw)));
+            float br = 0.35 + 0.65 * smoothstep(-0.3, 0.7, 0.0);      // (where a pixel covers 28 m or more both noises are flat: exactly this)
+            if (psFw < 28.0) br = 0.35 + 0.65 * smoothstep(-0.3, 0.7, nA(vSW.xz * 0.045 + uWD * uT * 0.3) * 0.6 * (1.0 - smoothstep(10.0, 28.0, psFw)) + nA(vSW.xz * 0.11 - uWD * uT * 0.5 + vec2(4.0, 1.0)) * 0.4 * (1.0 - smoothstep(4.0, 11.0, psFw)));
             gl_FragColor.rgb += uGlint * (max(dot(psN, L), 0.0) * fr * D / (4.0 * max(dot(psN, V), 0.03) * max(dot(psN, L), 0.05)) * br * (1.0 - psFoam) * (1.0 - 0.6 * psHz));
             float gm = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)); gl_FragColor.rgb *= min(1.0, 2.4 / max(gm, 1e-4));
           }
