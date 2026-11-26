@@ -544,6 +544,14 @@
         if (o) { this.configVoice(k + 1, o.spec); const vol = 0.62 / (1 + (o.dist / 11) * (o.dist / 11)); v.push([o.rpm * (o.doppler || 1), o.thr, vol, o.pan || 0, o.cut ? 1 : 0, 0]); }
         else v.push([1500, 0, 0, 0, 0, 0]);
       }
+      /* (Task 8d) the levels below are set as setTargetAtTime at the context's clock. While that clock stands still (a context
+         not yet allowed to play, or one with no output to render to) each frame's ~30 events all land at the same time and none
+         of them ever passes: the timelines only grow, and inserting into them cost 0.04 ms at the start of the Oberjoch and
+         1.3 ms per frame at its end (measured). Nothing plays then, so nothing is lost by not sending them (the engine's levels
+         neither: nothing renders them). Only a clock that has stood still for a tenth of a second counts: a running one moves on
+         with every buffer the device plays (a few ms, at most some 20), so then every frame sets them exactly as before.
+         (The voices' set-up messages above still go out: the engine needs them when it starts) */
+      if (t !== this._tSet) { this._tSet = t; this._still = 0; } else if ((this._still = (this._still || 0) + (dt || 0)) > 0.1) return;
       this.post({ t: 'set', v });
       const sp = clamp((s.speed || 0) / (s.vmax || 70), 0, 1.2);
       this.wind.update(t, set, Object.assign({ speed: s.speed || 0 }, s.wind));
