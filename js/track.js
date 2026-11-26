@@ -126,13 +126,17 @@
     elevLen: 3379.8,
     elev: [[0, 14], [120, 14], [240, 13], [359, 11.5], [452, 11], [561, 10], [632, 5], [692, 1], [722, 0], [752, 2.5], [802, 9.5], [847, 16.4],
       [882, 21.6], [917, 25], [952, 27.2], [992, 28.2], [1042, 28.2], [1146, 30], [1302, 38], [1447, 44], [1552, 47.5], [1612, 49.6],
-      // El Salto: out of La Cueva the road climbs 7 m onto the ridge (up to 14 %, at 1650-1670), rounds slowly over its crest (1732: so
-      // slowly that the bikes stay on it, their fronts light under the drive) and falls away 7.6 m behind it, first at 5 % (the landing),
-      // then down to 10 %, until 1840. The ridge itself: land.ridge
-      [1640, 49.45], [1650, 49.98], [1660, 51.35], [1670, 52.69], [1680, 53.83], [1690, 54.77], [1700, 55.51], [1710, 56.05], [1720, 56.39],
-      [1730, 56.53], [1740, 56.2], [1750, 55.7], [1760, 55.2], [1770, 54.59], [1780, 53.86], [1790, 53.02], [1800, 52.05], [1810, 51.05],
-      [1820, 50.08], [1830, 49.3], [1840, 48.73],
-      [1975, 44], [2154, 40], [2241, 38.5], [2334, 38.2], [2402, 33], [2484, 26.5], [2595, 20], [2697, 17], [2795, 15.5], [2964, 14], [3120, 14]],
+      // El Salto: out of La Cueva the road rises on (no dip) and climbs 7.4 m from 1640 onto the ridge (up to 14 %, at 1650-1670), rounds
+      // slowly over its crest (1732: so slowly that the bikes stay on it, their fronts light under the drive) and falls away 8 m behind it,
+      // first at 5 % (the landing), then down to 10 % (1800-1815), easing at no more than about 0.0012/m back to the line's 4 % by 1870
+      // and 2.5 % past Las Agujas.
+      // Keyframes 10 m apart over the ridge and further apart (no more than 1.6 times their neighbour's spacing) out to 2154, so the
+      // curve has no kink where they meet the old line (2040 and 2100 are on it as it was). The ridge itself: land.ridge
+      [1620, 49.74], [1630, 49.97], [1640, 50.32], [1650, 51.24], [1660, 52.62], [1670, 53.96], [1680, 55.1], [1690, 56.04], [1700, 56.78],
+      [1710, 57.32], [1720, 57.66], [1730, 57.8], [1740, 57.48], [1750, 56.98], [1760, 56.47], [1770, 55.86], [1780, 55.13], [1790, 54.29],
+      [1800, 53.33], [1810, 52.33], [1820, 51.36], [1830, 50.51], [1840, 49.77], [1852, 49.03], [1866, 48.37], [1882, 47.7], [1900, 46.95],
+      [1922, 46.04], [1947, 45], [1975, 44], [2040, 42.39], [2100, 41],
+      [2154, 40], [2241, 38.5], [2334, 38.2], [2402, 33], [2484, 26.5], [2595, 20], [2697, 17], [2795, 15.5], [2964, 14], [3120, 14]],
     // Los Buitres' crest as the fast right falls away: the bikes go light (to about 0.35-0.5 g), no wheel leaves the road. El Salto's
     // brow (1732, 9.5 cm over 5 m: the edge of the ridge's top layer) where the road starts to fall away: off it the bikes fly 0.1-0.4 s,
     // the strada about 0.35 s, dry and wet (target.air). Without it nobody leaves the crest; a crest rounded tightly enough that they do
