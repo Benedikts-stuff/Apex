@@ -15,7 +15,8 @@
    (the pitch about the front wheel: wheelbase x sin) plus the rear end hanging off the road on the suspension (suspR below 0: over a
    crest braked hard, the front pressed down and the rear unloaded, it leaves the road - it looks like a stoppie just the same).
    The flat reference: the same bike, assists and inputs, from the speed the bike had at the brake point, braked to the same speed on
-   the flat plane (tools/phys/lib.js). */
+   the flat plane (tools/phys/lib.js). It measures the stoppie (pitch) only - on the flat plane the rear has no road to leave -, while
+   the run on the track counts the rear hanging off the road as well: the comparison is the stricter for it. */
 'use strict';
 const L = require('../phys/lib.js');
 const { AX, H } = L;

@@ -92,10 +92,12 @@
     id: 'capovento', name: 'CAPO VENTO', sub: { de: 'Rundkurs · 3,2 km · 9 Kurven', en: 'Circuit · 3.2 km · 9 corners' },
     width: 12, theme: 'forest', seed: 71, styled: true,
     elevLen: 3163.7,
-    // Il Tuffo (1330-1727): the climb goes on through La Scogliera at 5 % and rounds off gently (a crest radius of 1.5-2 km) onto a
-    // level top from 1490 m, where the bikes brake for the turn; the blind crest rounds over at the end of the braking zone, its radius
-    // tightening with the speed (about 800 m at 1560, 400-350 m at 1590-1615: no more than 0.2 g taken off the bikes at their speed there),
-    // into the plunge at 17 % (1625-1665), which rounds out (a dip, R 350-750 m) onto the run to I Gemelli. Keys every 10 m over the
+    // Il Tuffo (1330-1727): the climb goes on through La Scogliera at 5 % and rounds off (its tightest at 1432 m, R about 1.5 km on the
+    // smooth line and 0.9-1.1 km on the road as ridden, its fine waves included: 0.24-0.27 g off at the AI's 49 m/s there, under power)
+    // onto a level top from 1490 m, where the bikes brake for the turn; the blind crest rounds over at the end of the braking zone, its
+    // radius tightening with the speed (about 800 m at 1560, 400-350 m at 1590-1615). While the AI is on the brakes (1480-1594 m) the
+    // road takes at most 0.19 g off it (1571 m, 28 m/s, R about 430 m as ridden), 0.21 g just after (1617 m, 28 m/s, under power). Then
+    // on into the plunge at 17 % (1625-1665), which rounds out (a dip, R 350-750 m) onto the run to I Gemelli. Keys every 10 m over the
     // brow and the plunge, further apart only on the level top (spaced unevenly where the road is not level, Catmull-Rom kinks the
     // grade); 1695-1727 fitted so the run-out has no crest where it meets the old line (1907 m on).
     // (It used to rise 4 m in the braking zone itself, 1482-1552, at up to 8 %, onto a crest of R 265 m: braked over it at 35-55 m/s

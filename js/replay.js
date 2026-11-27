@@ -121,10 +121,12 @@
   };
   /* the key a track's personal best and ghost are kept under (localStorage). The old tracks keep their keys exactly; a real road's key carries its
      track print (8 hex), so a re-bake that moves the road starts a fresh record instead of keeping an unbeatable time and a ghost that sinks into the new ground.
-     printOf(id) gives the built track's print; only a real road asks for it. */
+     So does a circuit with its own kerbs (def.kerbs: Capo Vento, Mesa Roja), whose print already covers its heights, kerbs and apron: a
+     reshaped corner (Capo Vento's Il Tuffo, Task 13: up to 3 m higher round La Scogliera) starts a fresh record too (their old keys,
+     without the print, are left behind once). printOf(id) gives the built track's print; only these tracks ask for it. */
   AX.recKey = function (track, bike, weather, printOf) {
-    const real = AX.TRACKS && AX.TRACKS[track] && AX.TRACKS[track].real;
-    return 'apex2_best_' + track + '_' + bike + (track === 'pass' ? '_v2' : '') + (real ? '_p' + String(printOf(track)).slice(0, 8) : '') + (weather === 'wet' ? '_wet' : '');
+    const d = AX.TRACKS && AX.TRACKS[track], byPrint = !!(d && (d.real || d.kerbs));
+    return 'apex2_best_' + track + '_' + bike + (track === 'pass' ? '_v2' : '') + (byPrint ? '_p' + String(printOf(track)).slice(0, 8) : '') + (weather === 'wet' ? '_wet' : '');
   };
   AX.TAPE_ST = STF;
 })(typeof window !== 'undefined' ? window : globalThis);
