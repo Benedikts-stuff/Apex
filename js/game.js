@@ -70,6 +70,7 @@
       wc: 'How high the front may come. 3: barely, 2: a little, 1: a proper wheelie (more sitting back). On the bike: key 3.',
       eb: 'How hard the engine brakes off the throttle. Strong helps backing in, weak keeps the rear calm. On the bike: key 4.' },
     eSet: 'The assist level sets the electronics to its values.' });
+  Object.assign(STR.de, { lbPrep: 'Die Strecke lädt …', lbPrepWait: 'Warte auf die anderen …' }); Object.assign(STR.en, { lbPrep: 'Loading the track …', lbPrepWait: 'Waiting for the others …' });
   Object.assign(STR.de, { tyrePos: 'REIFENANZEIGE', tyreDown: 'UNTEN', tyreUp: 'OBEN MITTIG', tyreNote: 'Die Leiste, die rot wird, kurz bevor der Reifen wegrutscht: unten in der Mitte oder oben in der Mitte, näher an der Straße vor dir.' });
   Object.assign(STR.en, { tyrePos: 'TYRE GAUGE', tyreDown: 'BOTTOM', tyreUp: 'TOP CENTRE', tyreNote: 'The bar that turns red just before the tyre lets go: bottom centre or top centre, closer to the road ahead.' });
   Object.assign(STR.de, { replay: 'WIEDERHOLUNG', replayHint: [['C', 'Kamera'], ['Esc', 'beenden']], replayHintNet: [['← →', 'Fahrer'], ['C', 'Kamera'], ['Esc', 'beenden']] }); Object.assign(STR.en, { replay: 'REPLAY', replayHint: [['C', 'Camera'], ['Esc', 'Stop']], replayHintNet: [['← →', 'Rider'], ['C', 'Camera'], ['Esc', 'Stop']] });
@@ -174,6 +175,24 @@
 
   /* ------------------------------------------------------------------ input */
   const keys = {}; let padPrev = {};
+  const PADNAV = { dir: '', next: 0 };
+  /* the pad in the menus: the D-pad or the left stick are the arrow keys (held: repeated), A is Enter, B is Esc, so every menu works
+     as it does with the keys (pause, results, settings, lobby, name box). B also leaves a replay or watching the others. True when
+     the pad is the menu's now and not the bike's */
+  function padKeys(p, pr, edge) {
+    const menu = G.state === 'menu' || G.state === 'paused' || G.state === 'results' || !!G.netMenu || !!G.nameOpen;
+    const back = menu || G.state === 'replay' || (G.watchRest && G.state === 'finished');
+    const press = (code) => { (G.nameOpen ? $('nameIn') : window).dispatchEvent(new KeyboardEvent('keydown', { code, key: code, bubbles: true, cancelable: true })); window.dispatchEvent(new KeyboardEvent('keyup', { code, key: code, bubbles: true })); };
+    if (!back) { PADNAV.dir = ''; return false; }
+    if (edge(1)) { press('Escape'); return true; }
+    if (!menu) return true;
+    if (edge(0)) press('Enter');
+    const x = p.axes[0] || 0, y = p.axes[1] || 0, pb = (i) => pr(i);
+    const dir = pb(12) || y < -0.55 ? 'ArrowUp' : pb(13) || y > 0.55 ? 'ArrowDown' : pb(14) || x < -0.55 ? 'ArrowLeft' : pb(15) || x > 0.55 ? 'ArrowRight' : '', t = performance.now();
+    if (dir !== PADNAV.dir) { PADNAV.dir = dir; PADNAV.next = t + 380; if (dir) press(dir); }
+    else if (dir && t >= PADNAV.next) { PADNAV.next = t + 130; press(dir); }
+    return true;
+  }
   const inp = { steer: 0, throttle: 0, brake: 0, rearBrake: 0, wheelie: false, analog: false, steerAnalog: false, autoHang: true, bodyX: 0, bodyY: 0 };
   window.addEventListener('keydown', (e) => {
     if (G.nameOpen) return;      // typing a name (askName): the keys belong to the input
@@ -215,6 +234,8 @@
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const p of pads) {
       if (!p || !p.connected) continue; const b = (i) => (p.buttons[i] ? p.buttons[i].value : 0), pr = (i) => !!(p.buttons[i] && p.buttons[i].pressed);
+      { const edge = (i) => pr(i) && !padPrev[i];      // in a menu the pad drives the menu, not the bike (Start: padStart, as in a run)
+        if (padKeys(p, pr, edge)) { if (edge(9)) padStart(); padPrev = {}; for (let i = 0; i < p.buttons.length; i++) padPrev[i] = pr(i); break; } }
       const dz = (v) => (Math.abs(v) < 0.1 ? 0 : (v - Math.sign(v) * 0.1) / 0.9); const ax = dz(p.axes[0] || 0);
       const gs = ax + (pr(15) ? 1 : 0) - (pr(14) ? 1 : 0), gt = Math.max(b(7), pr(0) && !p.buttons[7] ? 1 : 0), gb = b(6);
       if (Math.abs(gs) > 0.02 || gt > 0.02 || gb > 0.02) { analog = true; st = clamp(Math.sign(gs) * Math.pow(Math.abs(gs), 1.5), -1, 1); th = Math.max(th, gt); br = Math.max(br, gb); sound.init(); }
@@ -1191,7 +1212,7 @@
     }, () => { MS.lobbyMsg = LB().full ? T.lbFull : T.lbFail; if (G.state === 'menu') renderMenu(); });
   }
   function leaveLobby() {
-    LB().leave(); G.net = null; G.linkLobby = null; try { history.replaceState(null, '', location.pathname); } catch (e) { /* file:// */ }
+    LB().leave(); G.net = null; G.linkLobby = null; MS.prep = null; clearTimeout(MS.prepT);      // (a START still loading goes with the lobby) try { history.replaceState(null, '', location.pathname); } catch (e) { /* file:// */ }
     if (G.state === 'menu') goScr('main'); else toMenu('main');
   }
   function copyLink() {
@@ -1203,7 +1224,7 @@
   function hostLaps() { const i = LAP_STEPS.indexOf(lobbyLaps()), n = LAP_STEPS[(i + 1) % LAP_STEPS.length]; S.laps = n; save(); LB().update({ laps: n }); }
   function hostTrack() {
     const L = LB(), i = MENU_TRACKS.indexOf(L.track() || S.track), id = MENU_TRACKS[(i + 1) % MENU_TRACKS.length];
-    S.track = id; save(); L.update({ track: id }); loading(true, () => { menuPreview(); loading(false); renderMenu(); });
+    S.track = id; save(); L.update({ track: id }); renderMenu();      // only the choice: everyone builds the world at START (lobbyPrep)
   }
   // the host starts: 8 s on the server's clock, time enough for everyone to load the track
   function hostStart() {
@@ -1213,8 +1234,32 @@
     if (others.some((q) => !watches(q) && !q.ready)) { MS.lobbyNote = T.lbNotReady; renderMenu(); return; }
     const riders = L.list().filter((q) => !watches(q)).map((q) => q.id);      // who races: everyone who does not watch (the host too, unless he watches)
     if (!riders.length) { MS.lobbyNote = T.lbNoRiders; renderMenu(); return; }
-    const race = Math.max(0, ...L.list().map((q) => q.race || 0)) + 1, at = AX.Online.now() + 8000, track = L.track() || S.track, laps = lobbyLaps(), sky = S.sky;
-    const m = { k: 'start', race, at, track, laps, sky, riders }; L.send(m); lobbyMsg(m);
+    if (MS.prep) return;      // (START again while the track loads)
+    const race = Math.max(0, ...L.list().map((q) => q.race || 0)) + 1, track = L.track() || S.track, laps = lobbyLaps(), sky = S.sky;
+    const m = { k: 'prep', race, track, laps, sky, riders }; MS.prep = m; MS.lobbyNote = T.lbPrep; renderMenu(); L.send(m); lobbyMsg(m);
+  }
+  // every rider has the world built (or the wait is over): the start, 8 s on the server's clock as it always was
+  function prepGo(force) {
+    const m = MS.prep, L = LB(); if (!m) return;
+    if (!L.isHost() || L.status !== 'in') { MS.prep = null; clearTimeout(MS.prepT); return; }
+    const has = (id) => { const q = L.peers[id]; return !q || (q.prep | 0) >= m.race; };      // (one who left holds nothing up)
+    if (!force && !m.riders.every(has)) return;
+    clearTimeout(MS.prepT); MS.prep = null; MS.lobbyNote = '';
+    const st = Object.assign({}, m, { k: 'start', at: AX.Online.now() + 8000 }); L.send(st); lobbyMsg(st);
+  }
+  /* START in the lobby: everyone builds the race's world now (picking a track builds nothing), says so in the lobby, and waits on the
+     loading screen for the host's start */
+  function lobbyPrep(m) {
+    const L = LB(); if (!L.meta || L.meta.st !== 'lobby' || G.state !== 'menu') return;
+    if (AX.TRACKS[m.track]) S.track = m.track; if (SKIES.includes(m.sky)) S.sky = m.sky; save();
+    MS.prepRace = m.race; clearTimeout(MS.prepHold);
+    loading(true, () => AX.Assets.ensureTrackWorld(S.track).then((ok) => {
+      if (MS.prepRace !== m.race || G.state !== 'menu') return;
+      if (ok !== false) menuPreview();      // (no data: the start says so, as before)
+      $('loadText').textContent = T.lbPrepWait; L.update({ prep: m.race });
+      if (MS.prep && MS.prep.race === m.race) { clearTimeout(MS.prepT); MS.prepT = setTimeout(() => prepGo(true), 25000); }      // (the host has it: one who never says so - gone, or a browser on an older version - holds the start up 25 s at most)
+      MS.prepHold = setTimeout(() => { if (G.state === 'menu' && MS.prepRace === m.race) { MS.prepRace = 0; loading(false); renderMenu(); } }, 30000);      // (no start came: the host left)
+    }));
   }
   // a start: those named in it race, the others watch (a start from an older browser names nobody: everyone races who does not watch)
   function racesIn(m) { const L = LB(); return Array.isArray(m.riders) ? m.riders.includes(L.meta && L.meta.id) : !(L.meta && L.meta.watch); }
@@ -1234,6 +1279,7 @@
     const L = LB(); if (!L.meta) return;
     if (!(L.meta.st === 'lobby' && G.state === 'menu') && !(watch && (G.spectate || G.state === 'results' || L.meta.st === 'watch'))) return;
     if (G.nameOpen) closeName();
+    MS.prepRace = 0; clearTimeout(MS.prepHold);      // (the loading screen of lobbyPrep goes with the start's own)
     if (G.state !== 'menu') { tapeSave(false); G.state = 'menu'; G.watchRest = false; show('results', false); show('pause', false); }
     G.spectate = watch;
     G.net = { code: L.code, race: m.race, startAt: m.at, goAt: m.at || null, laps: Math.max(1, Math.min(20, m.laps | 0 || 3)), fins: {}, names: {}, lastSend: 0 };
@@ -1242,7 +1288,7 @@
     // a spectator's parked bike behind them all
     { const ids = Array.isArray(m.riders) ? m.riders : L.list().map((q) => q.id), me = ids.indexOf(L.meta.id); G.net.slot = watch ? ids.length : me < 0 ? 0 : (me + m.race) % Math.max(1, ids.length); }
     L.update(watch ? { st: 'watch', race: m.race, ready: false, res: null } : { st: 'race', race: m.race, ready: false, res: null, bike: S.bike, level: S.assist });
-    S.track = AX.TRACKS[m.track] ? m.track : L.track() || S.track;      // the host's track and sky (followLobby has them built already)
+    S.track = AX.TRACKS[m.track] ? m.track : L.track() || S.track;      // the host's track and sky (lobbyPrep has them built already)
     if (SKIES.includes(m.sky)) S.sky = m.sky;
     for (const q of L.list()) if (AX.BIKES[q.bike]) AX.Assets.ensureBike(q.bike);      // the others' bikes, in case one is still loading
     S.mode = 'tt'; G.boardGhost = null; save(); startFromMenu();
@@ -1256,14 +1302,14 @@
     const L = LB(), h = L.peers[L.host()];
     // the lobby's track, laps and sky are the host's; a new host (the old one left) carries them on
     if (h && L.meta && h.id !== L.meta.id && h.track && (h.track !== L.meta.track || (h.laps || 3) !== (L.meta.laps || 3) || (h.sky || 'violet') !== (L.meta.sky || 'violet'))) { L.update({ track: h.track, laps: h.laps || 3, sky: h.sky || 'violet' }); return; }
-    followLobby();
+    followLobby(); if (MS.prep) prepGo(false);
     if (L.full) { L.full = false; MS.lobbyMsg = T.lbFull; }
     if (G.state === 'menu' && (MS.scr === 'lobby' || (MS.scr === 'bike' && MS.bikeFrom === 'lobby'))) renderMenu();
     else if (G.state === 'results' && G.net) showResults();
   }
-  // a guest rides the host's track under the host's sky: both become his own settings as soon as the lobby says so, and the
-  // world behind the lobby is built now, not in the 8 s before the start (a track takes 10 s and more). The quality stays his
-  // own: it is his machine's. The host's own choices are hostTrack and the settings.
+  // a guest rides the host's track under the host's sky: both become his own settings as soon as the lobby says so. The world is
+  // built when the host presses START (lobbyPrep), not on every pick, and the start waits until everyone has it (a track takes 10 s
+  // and more). The quality stays his own: it is his machine's. The host's own choices are hostTrack and the settings.
   const SKIES = ['violet', 'blue', 'rain'];
   function lobbyWants() {
     const L = LB(); if (L.status !== 'in' || !L.meta || L.isHost()) return null;
@@ -1277,11 +1323,11 @@
     if (changed) save(); return changed;
   }
   function followLobby() {
-    if (G.state !== 'menu' || !takeLobby()) return;      // (in a race or its results your records go under S.track: backToLobby takes it over then)
-    if (!MS.lobbyBuild) { MS.lobbyBuild = true; loading(true, () => { menuPreview(); loading(false); MS.lobbyBuild = false; renderMenu(); followLobby(); }); }
+    if (G.state === 'menu') takeLobby();      // (in a race or its results your records go under S.track: backToLobby takes it over then); the world is built at START (lobbyPrep)
   }
   function lobbyMsg(m) {
-    if (m.k === 'start') { if (racesIn(m)) startNetRace(m); else startNetWatch(m); }
+    if (m.k === 'prep') lobbyPrep(m);
+    else if (m.k === 'start') { if (racesIn(m)) startNetRace(m); else startNetWatch(m); }
     else if (m.k === 's' && G.net && m.r === G.net.race && m.f && Array.isArray(m.d)) { const r = remoteFor(m.f), st = AX.unpackState(m.d); if (!G.net.goAt && st.rt > 0) G.net.goAt = AX.NetRec.goAt(st);
       if (G.netRec && !G.netRec.closed && raceOver()) AX.NetRec.close(G.netRec);      // (everyone is in: the recording is done)
       if (G.netRec && G.netRec.race === m.r) AX.NetRec.add(G.netRec, m.f, { name: r.name, bike: AX.BIKES[m.b] ? m.b : r.b.spec.id, mapCol: r.b.mapCol }, st); if (!r.buf.length || st.ts > r.buf[r.buf.length - 1].ts) { r.buf.push(st); if (r.buf.length > 40) r.buf.shift(); } remoteBike(r, AX.BIKES[m.b] ? m.b : (LB().peers[m.f] || {}).bike); }

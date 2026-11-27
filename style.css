@@ -599,8 +599,10 @@ table.bigboard.lobby-t th.c4 { text-align: right; }
 #results .res-body:has(.photo-slot:empty) .res-main { flex: 1 1 auto; max-width: 560px; }      /* (no photo: the race table as wide as it was) */
 #results .photo-slot { flex: 0 1 520px; min-width: 0; padding-top: 2.6vh; }
 #results .photo-slot:empty { display: none; }
-#results .photo-card { margin: 0; }
-#results .photo-card img { width: 100%; max-width: 520px; }
+#results .photo-card { margin: 0 0 3vh; }      /* (as much room under SAVE PHOTO as under the table: the buttons never touch it) */
+#results .res-body:has(.medals:empty) .photo-slot { padding-top: 0; }      /* a race has no medals: the photo level with the table's top, not 2.6 vh below it */
+#results .photo-card { text-align: center; }      /* SAVE PHOTO centred under the photo */
+#results .photo-card img { width: 100%; max-width: 520px; margin: 0 auto; }
 #results #rList { flex: 0 0 auto; padding-bottom: 2vh; }
 #results .medals { margin: 2.6vh 0; }
 #results table { margin-bottom: 3vh; }
