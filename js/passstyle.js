@@ -2431,11 +2431,13 @@ ${DIRT_COL}${SAND_COL}` : `
         const q = 1 / (d + 0.5), q2 = q * q, w = q2 * q2 * q2; SW[v] += w; SF[v] += w * F;
         const al = dx * t.tx[i] + dz * t.tz[i], beside = Math.abs(al) < 1.5;
         // under this road's ribbon (either circuit's): the ground stays below it - 6 cm under the ribbon where this grid point lies
-        // along the road, not under this sample's own height: up to 1.5 m along on a steep grade that put the bed a grade x 1.5 m
-        // lower (Il Tuffo's 17 %: 25 cm, the ground 36 cm under the ribbon's edge - Task 11b). (The partner near the ridden road:
-        // y is its height at the point already, xY)
-        const yr = nearT && e < bar + 14 ? y : t.heightAt(i, al);
-        if (LOOP && beside && (e < (t.kerb[s][i] ? t.kerbEdge(s, i) + 0.6 : hw + 0.9) || e < apX[s]) && yr - 0.06 < RY[v]) RY[v] = yr - 0.06;
+        // along the road, not under this sample's own height (taken from every sample up to 1.5 m along, on a steep grade that put
+        // the bed a grade x 1.5 m lower: Il Tuffo's 17 %, the ground 36 cm under the ribbon's edge - Task 11b). Only from the samples
+        // within one step along (heightAt holds its slope one step either way and no further; every point has such a sample).
+        // (The partner near the ridden road: y is its height at the point already, xY)
+        if (LOOP && Math.abs(al) <= t.ds && (e < (t.kerb[s][i] ? t.kerbEdge(s, i) + 0.6 : hw + 0.9) || e < apX[s])) {
+          const yr = nearT && e < bar + 14 ? y : t.heightAt(i, al); if (yr - 0.06 < RY[v]) RY[v] = yr - 0.06;
+        }
         if (!X && beside && e - bar < GIN[v]) GIN[v] = e - bar;      // beside this sample of the ridden circuit: how far past its barrier
         if (d < BD[v]) { BD[v] = d; GE[v] = e - bar; GW[v] = wall ? 1 : 0; if (LOOP) { const g0 = GA[s][i]; GV[v] = g0 > 0 ? Math.min(e - g0, GB[s][i] + 0.6 - e) : -9; GR[v] = e - (apX[s] || t.kerbEdge(s, i) + 0.6); } }
       }
@@ -2803,8 +2805,8 @@ ${DIRT_COL}${SAND_COL}` : `
         }
       }
       /* (Task 11b) a circuit: its ribbon is a sheet 2 cm over the centre line's height, and the fine ground beside and under it lies
-         8-14 cm lower - the road bed (py - 0.12), kept under the ribbon so the 2 m triangles never poke through the asphalt - and on
-         the inside of Il Tuffo's corkscrew up to 36 cm (the bed there is blended mostly from the lower samples further round). The
+         5-14 cm lower - the road bed (py - 0.12), kept under the ribbon so the 2 m triangles never poke through the asphalt - and on
+         Il Tuffo's 17 % drop up to 36 cm (the cap under the ribbon took the lowest sample within 1.5 m along; above, the corridor). The
          earth skirt above is the open roads' only, so nothing closed that step: from a low eye you looked into the slot under the
          asphalt. Here the earth runs on from the ribbon's edge itself, out over SKW and down to SKD under the drawn ground there:
          a low shoulder of the same ground (its aRoad counted as the corridor's GR counts it), never a gap

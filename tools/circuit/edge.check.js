@@ -12,10 +12,11 @@
             2 mm: a steep face, such as the skirt where it ducks under the partner's asphalt at a junction, is no step; a drop of more
             than DROP within 2 mm is). A ribbon edge standing over lower ground is such a drop:
             the slot under the asphalt you can look into from a low eye (Il Tuffo, the owner's final test). The ground may fall away
-            (a slope), it may not step. A drop onto the partner's asphalt may be DROP_X (5 cm): where the partner leaves the ridden
+            (a slope), it may not step. A drop onto the partner's asphalt may be DROP_X (6 cm): where the partner leaves the ridden
             road it lies a centimetre under the ridden plane and eases back to its own height over 8 m (js/passstyle.js xY), the
-            ridden ribbon 2 cm over that plane - a lip of asphalt over asphalt (3.2 cm, up to 4.9 cm on the Motard), no slot into
-            the ground.
+            ridden ribbon 2 cm over that plane - a lip of asphalt over asphalt (3.2 cm, up to 4.9 cm on the Motard at s 1034-1038),
+            no slot into the ground. 6 cm: that lip with a centimetre to spare; a drop onto the ground (the slot this check is for) is
+            held to DROP wherever it is.
      under  under the ribbon (from 5 cm in from either edge, every 50 cm in between) the fine ground stays below it: it never pokes
             through the asphalt. Within the outer UNDER_RIM (30 cm: the edge's shoulder) it may stand UNDER_TOL (2 cm) over it - where
             a bank rises right at the edge (the Motard's left side at s 310-313, the barrier 8.2 m out) the 2 m ground triangles bring
@@ -28,7 +29,7 @@
 const argv = process.argv.slice(2), ri = argv.indexOf('--root'), root = ri >= 0 ? argv.splice(ri, 2)[1] : undefined;
 const W = require('./world.js')(root);
 const ids = argv.length ? argv : ['capovento', 'mesaroja', 'waldring', 'waldmoto'];
-const DROP = 0.03, DROP_X = 0.05, STEP = 0.02, FINE = 0.002, OUT = 1.0, CELL = 1, UNDER_RIM = 0.3, UNDER_TOL = 0.02;
+const DROP = 0.03, DROP_X = 0.06, STEP = 0.02, FINE = 0.002, OUT = 1.0, CELL = 1, UNDER_RIM = 0.3, UNDER_TOL = 0.02;
 let bad = 0;
 const ok = (c, name, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + name + ' ' + msg); if (!c) bad++; };
 for (const id of ids) {
