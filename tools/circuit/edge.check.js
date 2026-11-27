@@ -72,12 +72,14 @@ for (const id of ids) {
     }
     return TOP;
   };
-  // a ribbon: rows of two vertices (left edge, right edge); row k joins row k + 1 where the index has the quad's first triangle
+  // a ribbon: rows of C vertices (left edge ... right edge; C = g.userData.cols, the circuit's ribbon is cut in strips - Task 12 -, else 2);
+  // row k joins row k + 1 where the index has the first triangle of the row's first quad
   const ribbon = (name) => {
     const m = w.scene.getObjectByName(name); if (!m) return null;
-    const g = m.geometry, P = g.attributes.position, I = g.index.array, rows = P.count / 2, link = new Uint8Array(rows);
-    for (let f = 0; f < I.length; f += 6) if (I[f + 1] === I[f] + 1 && I[f + 2] === I[f] + 2 && I[f] % 2 === 0) link[I[f] / 2] = 1;
-    return { rows, link, v: (k, sd) => [P.getX(k * 2 + sd), P.getY(k * 2 + sd), P.getZ(k * 2 + sd)] };
+    const g = m.geometry, C = g.userData.cols || 2, P = g.attributes.position, I = g.index.array, rows = P.count / C, link = new Uint8Array(rows);
+    for (let f = 0; f < I.length; f += 6) if (I[f + 1] === I[f] + 1 && I[f + 2] === I[f] + C && I[f] % C === 0) link[I[f] / C] = 1;
+    const at = (k, sd) => k * C + (sd ? C - 1 : 0);
+    return { rows, link, v: (k, sd) => [P.getX(at(k, sd)), P.getY(at(k, sd)), P.getZ(at(k, sd))] };
   };
   for (const [name, label, sOf, withR] of [['psRoad', '', (k) => k * t.ds, false], ['psRoadPartner', ' partner', null, true]]) {
     const R = ribbon(name); if (!R) continue;

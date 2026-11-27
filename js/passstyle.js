@@ -2735,29 +2735,48 @@ ${DIRT_COL}${SAND_COL}` : `
         for (const d of CS) { pos.push(t.px[i] + nx * d, Math.abs(d) > hw ? t.groundAt(i, d) + 0.02 : y, t.pz[i] + nz * d); rdA.push(d, s); nor.push(0, 1, 0); kb.push(open[0][i], open[1][i], 0); if (DP) wd.push(DP[i]); }
         if (i) { const a = (i - 1) * NC; for (let c = 0; c < NC - 1; c++) idx.push(a + c, a + c + 1, a + c + NC, a + c + 1, a + c + NC + 1, a + c + NC); }
       }
-      else for (let i = 0; i < N; i++) {
-        let L0 = t.bar[0][i] + (t.barType[0][i] === 2 ? 0.05 : 0.3), L1 = t.bar[1][i] + (t.barType[1][i] === 2 ? 0.05 : 0.3); const nx = t.nx[i], nz = t.nz[i], y = t.py[i] + 0.02;
+      /* a circuit's ribbon is cut into RC strips along the road, not drawn as one quad from edge to edge. Two cross-sections in a
+         bend are not parallel; on a grade they lie at different heights, and such a quad is not flat - its two triangles part from
+         the surface the bikes ride (roadY: level along each line through the bend's centre) by up to a fraction of the quad's width
+         x the step in height. On Il Tuffo (17 %, a tight bend, the ribbon 20 m wide with its apron) by 2.3 cm, once a metre: the
+         tyre marks laid 1.1 cm over the road went under the asphalt there, in dashes (Task 12). Strips at most 2 m wide part from it by
+         ~0.2 cm. On the level the strips lie in the same plane as the one quad did */
+      // how far the ribbon reaches out on either side of sample i [left, right], and the apron as drawn there [left, right]
+      const reach = (i) => {
+        let L0 = t.bar[0][i] + (t.barType[0][i] === 2 ? 0.05 : 0.3), L1 = t.bar[1][i] + (t.barType[1][i] === 2 ? 0.05 : 0.3), a0 = 0, a1 = 0;
         if (LOOP) { L0 = t.kerb[0][i] ? t.kerbEdge(0, i) + 0.05 : hw + 0.35; L1 = t.kerb[1][i] ? t.kerbEdge(1, i) + 0.05 : hw + 0.35; }
         if (APR) {
-          const a0 = apD(0, i), a1 = apD(1, i); apA.push(a0, a1, a0, a1);
+          a0 = apD(0, i); a1 = apD(1, i);
           if (a0 > 0) L0 = Math.max(L0, hw + t.kerbWd[0][i] + a0 + 0.05); if (a1 > 0) L1 = Math.max(L1, hw + t.kerbWd[1][i] + a1 + 0.05);
         }
+        return [L0, L1, a0, a1];
+      };
+      let RC = 2; if (LOOP && !REAL) for (let i = 0; i < N; i++) { const r = reach(i); RC = Math.max(RC, 1 + Math.ceil((r[0] + r[1]) / 2)); }
+      if (!REAL) for (let i = 0; i < N; i++) {
+        const [L0, L1, ap0, ap1] = reach(i), nx = t.nx[i], nz = t.nz[i], y = t.py[i] + 0.02;
         if (i) s += Math.hypot(t.px[i] - t.px[i - 1], t.pz[i] - t.pz[i - 1]);
         if (EL) { EL[0][i] = L0; EL[1][i] = L1; }
-        pos.push(t.px[i] - nx * L0, y, t.pz[i] - nz * L0, t.px[i] + nx * L1, y, t.pz[i] + nz * L1); rdA.push(-L0, s, L1, s); nor.push(0, 1, 0, 0, 1, 0);
-        const dt = LOOP ? dirtF(t, i) : 0; const k0 = LOOP ? t.kerbWd[0][i] : 0, k1 = LOOP ? t.kerbWd[1][i] : 0; kb.push(k0, k1, dt, k0, k1, dt);      // (how wide each side's kerb is, 0: none)
-        if (DP) wd.push(DP[i], DP[i]);
-        if (SDZ) { const a0 = sdAt(0, i), a1 = sdAt(1, i); sdA.push(a0, a1, t.ld[i], a0, a1, t.ld[i]); }
-        if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }      // wound to face up: the road takes the sun and the shadows that fall on it
+        const dt = LOOP ? dirtF(t, i) : 0; const k0 = LOOP ? t.kerbWd[0][i] : 0, k1 = LOOP ? t.kerbWd[1][i] : 0;      // (how wide each side's kerb is, 0: none)
+        const sa0 = SDZ ? sdAt(0, i) : 0, sa1 = SDZ ? sdAt(1, i) : 0;
+        for (let c = 0; c < RC; c++) {      // left edge to right edge, RC vertices evenly across
+          const d = c === RC - 1 ? L1 : -L0 + (L0 + L1) * c / (RC - 1);
+          pos.push(t.px[i] + nx * d, y, t.pz[i] + nz * d); rdA.push(d, s); nor.push(0, 1, 0); kb.push(k0, k1, dt);
+          if (APR) apA.push(ap0, ap1);
+          if (DP) wd.push(DP[i]);
+          if (SDZ) sdA.push(sa0, sa1, t.ld[i]);
+        }
+        if (i) { const a = (i - 1) * RC; for (let c = 0; c < RC - 1; c++) idx.push(a + c, a + c + 1, a + c + RC, a + c + 1, a + c + RC + 1, a + c + RC); }      // wound to face up: the road takes the sun and the shadows that fall on it
       }
       if (LOOP) {   // close the lap: one more cross-section on top of the first, at the full lap distance
         s += Math.hypot(t.px[0] - t.px[N - 1], t.pz[0] - t.pz[N - 1]);
-        for (let k = 0; k < 2; k++) pos.push(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]);
-        rdA.push(rdA[0], s, rdA[2], s); nor.push(0, 1, 0, 0, 1, 0); kb.push(kb[0], kb[1], kb[2], kb[3], kb[4], kb[5]); if (DP) wd.push(wd[0], wd[1]); if (APR) apA.push(apA[0], apA[1], apA[2], apA[3]); if (SDZ) sdA.push(...sdA.slice(0, 6));
-        const a = (N - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+        for (let c = 0; c < RC; c++) {
+          pos.push(pos[c * 3], pos[c * 3 + 1], pos[c * 3 + 2]); rdA.push(rdA[c * 2], s); nor.push(0, 1, 0); kb.push(kb[c * 3], kb[c * 3 + 1], kb[c * 3 + 2]);
+          if (DP) wd.push(wd[c]); if (APR) apA.push(apA[c * 2], apA[c * 2 + 1]); if (SDZ) sdA.push(sdA[c * 3], sdA[c * 3 + 1], sdA[c * 3 + 2]);
+        }
+        const a = (N - 1) * RC; for (let c = 0; c < RC - 1; c++) idx.push(a + c, a + c + 1, a + c + RC, a + c + 1, a + c + RC + 1, a + c + RC);
       }
       this.lapLen = s;
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aRd', new THREE.Float32BufferAttribute(rdA, 2)); g.setAttribute('aKb', new THREE.Float32BufferAttribute(kb, 3)); g.setIndex(idx);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aRd', new THREE.Float32BufferAttribute(rdA, 2)); g.setAttribute('aKb', new THREE.Float32BufferAttribute(kb, 3)); g.setIndex(idx); g.userData.cols = REAL ? 4 : RC;      // (vertices per cross-section: tools/circuit/edge.check.js, marks.check.js)
       if (DP) g.setAttribute('aWd', new THREE.Float32BufferAttribute(wd, 1));
       if (APR) g.setAttribute('aAp', new THREE.Float32BufferAttribute(apA, 2));
       if (SDZ) g.setAttribute('aSd', new THREE.Float32BufferAttribute(sdA, 3));

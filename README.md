@@ -51,6 +51,7 @@ Two more closed circuits, both 12 m wide and driven in the menu right after the 
   - `ai.check.js <id> [--wet]`: the AI rides a clean lap on every bike, dry or wet, against the def's `target.air` gates (flags on the command line win); prints the PAR suggestion.
   - `oldtracks.check.js`: proof that pass, Waldring, Motard, Kesselberg and Oberjoch did not change (track print and hashes of kerbs, barriers, grip, heights).
   - `preview.js <id>`: an SVG of the plan and the height profile with the corners named.
+  - `marks.check.js [id ...]`: tyre marks lie on the asphalt you see (the drawn road ribbon against the road height the marks are laid at, along and across every circuit and the pass).
   - `sea.check.js`, `canyon.check.js`: the sea and the canyon of a def's `land` (clear of the road, cliff heights, buttes); `world.js` builds the styled world headless for counts and hashes; `road_shader_same.check.js` proves the road shader of tracks without an apron is unchanged; `lib.js` and the `*.test.js` files are shared helpers and unit tests.
 
 ## What's in it
