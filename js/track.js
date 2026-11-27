@@ -82,7 +82,8 @@
   };
   /* Capo Vento: a closed circuit on a cliff-top coast, driven clockwise. The long main straight has a kink and, before its braking point, a
      crest (Il Faro's swell); a hard stop into a right hairpin, La Vela (a medium left) down the east side, Il Carrubo (right) and a steep
-     climb (12 %) through the sweeper La Scogliera to the blind crest of Il Tuffo, a left and at once a right plunging 16 m; downhill to the
+     climb (12 %) up to the sweeper La Scogliera, on through it at 5 % onto the level top of Il Tuffo - the braking zone - and over its
+     blind crest into a left and at once a right plunging 16 m; downhill to the
      two quick rights of I Gemelli, back up the west side through Lo Scoglio (left) and La Salina (right) to the harbour and Il Porto, a
      right-left that can be cut over its kerbs and the apron on its insides. Solved so the lap closes (tools/circuit/lib.js closeLap: the run
      from I Gemelli to Lo Scoglio and the straight from Il Porto to the line). elevLen is the built length, so elev, swells, cut and turns
@@ -91,9 +92,20 @@
     id: 'capovento', name: 'CAPO VENTO', sub: { de: 'Rundkurs · 3,2 km · 9 Kurven', en: 'Circuit · 3.2 km · 9 corners' },
     width: 12, theme: 'forest', seed: 71, styled: true,
     elevLen: 3163.7,
-    elev: [[0, 8], [150, 9], [265, 13], [400, 9.5], [527, 5.5], [600, 4], [690, 5], [971, 20], [1084, 24], [1130, 27], [1230, 38], [1330, 43],
-      [1482, 45], [1527, 48.15], [1552, 49], [1587, 47.25], [1602, 45.5], [1627, 41.7], [1657, 36.7], [1692, 32.5], [1727, 30.4], [1907, 25],
-      [2100, 20], [2290, 15], [2463, 8], [2608, 2], [2789, 0.3], [2853, 0], [2930, 1.2], [3050, 5], [3115, 7.6]],
+    // Il Tuffo (1330-1727): the climb goes on through La Scogliera at 5 % and rounds off gently (a crest radius of 1.5-2 km) onto a
+    // level top from 1490 m, where the bikes brake for the turn; the blind crest rounds over at the end of the braking zone, its radius
+    // tightening with the speed (about 800 m at 1560, 400-350 m at 1590-1615: no more than 0.2 g taken off the bikes at their speed there),
+    // into the plunge at 17 % (1625-1665), which rounds out (a dip, R 350-750 m) onto the run to I Gemelli. Keys every 10 m over the
+    // brow and the plunge, further apart only on the level top (spaced unevenly where the road is not level, Catmull-Rom kinks the
+    // grade); 1695-1727 fitted so the run-out has no crest where it meets the old line (1907 m on).
+    // (It used to rise 4 m in the braking zone itself, 1482-1552, at up to 8 %, onto a crest of R 265 m: braked over it at 35-55 m/s
+    // the bikes were 0.4-1 g lighter, the rear, unloaded by the brakes, left the road - 2-14 cm for the AI, up to 1 m flat out - with
+    // the front pressed down: the stoppie look, tools/circuit/brake.check.js)
+    elev: [[0, 8], [150, 9], [265, 13], [400, 9.5], [527, 5.5], [600, 4], [690, 5], [971, 20], [1084, 24], [1130, 27], [1230, 38],
+      [1330, 43], [1420, 47.1], [1500, 48], [1535, 48], [1550, 48], [1555, 48], [1565, 47.94], [1575, 47.69], [1585, 47.24],
+      [1595, 46.56], [1605, 45.6], [1615, 44.36], [1625, 42.84], [1635, 41.14], [1645, 39.44], [1655, 37.74], [1665, 36.04], [1675, 34.38],
+      [1685, 33.03], [1695, 31.93], [1705, 31.08], [1715, 30.25], [1727, 29.55], [1907, 25], [2100, 20], [2290, 15], [2463, 8], [2608, 2],
+      [2789, 0.3], [2853, 0], [2930, 1.2], [3050, 5], [3115, 7.6]],
     // Il Faro's crest before the braking point ([where, height, half-width]), on top of the brow of the main straight: the bikes go light,
     // the quickest lift the front for a moment (tools/circuit/ai.check.js). Higher or narrower and they fly: 0.7 m over 14 m throws
     // every bike 0.5-0.9 s with both wheels off at 55-60 m/s
@@ -112,7 +124,11 @@
     //   node tools/circuit/ai.check.js capovento [--wet]    (= --max-both 0.3 --front-off 0.05,0.3 --at 215,345)
     target: { km: 3.2, relief: 45, icons: [['IL FARO', 265, 560, -10, -4, -0.07, -0.01], ['IL TUFFO', 1552, 1692, -18, -15, -0.18, -0.12],
       ['I GEMELLI', 1907, 2290, -14, -4, -0.08, -0.01]],
-      both: 0.3, crests: [{ name: 'IL FARO', at: [215, 345], front: [0.05, 0.3], of: ['strada', 'saetta'] }] },
+      both: 0.3, crests: [{ name: 'IL FARO', at: [215, 345], front: [0.05, 0.3], of: ['strada', 'saetta'] }],
+      // tools/circuit/brake.check.js: braking hard into Il Tuffo, the rear no further up than on a flat road (taken over from the AI at
+      // 1460 m, braked at 1480-1540 m at its speed and at 1480/1500 m flat out, off at its speed at the turn):
+      //   node tools/circuit/brake.check.js capovento
+      brakes: [{ name: 'IL TUFFO', from: 1460, at: [1480, 1500, 1520, 1540], flat: [1480, 1500], to: 1580, out: 1600 }] },
     build: () => turtle(0, 0, 0, [
       ['S', 120], ['T', 8, 600], ['S', 330], ['T', 175, 16], ['S', 40], ['T', -82, 47], ['S', 281], ['T', 110, 59], ['S', 238], ['T', -53, 164], ['S', 106],
       ['T', -82, 35], ['S', 10], ['T', 82, 35], ['S', 217], ['T', 78, 119], ['S', 63], ['T', 78, 116], ['S', 173.11], ['T', -91, 66], ['S', 40],
