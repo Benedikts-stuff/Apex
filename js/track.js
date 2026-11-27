@@ -535,16 +535,17 @@
       this.py = py; this.gr = gs;
     }
     /* the tabletop def.jump = [start of the ramp, up, flat top, down, height] (metres from the start line) added to the heights py.
-       On a closed lap it runs on across the line (a sample before the ramp's start counts a lap on) */
+       On a closed lap it runs on across the line (a sample before the ramp's start counts a lap on). jumpY: how much of py it is, per
+       sample (the drawn ground lays it on as an earth body: js/passstyle.js) */
     _jump(py) {
-      const [s0, up, top, dn, jh] = this.def.jump, N = this.n, ds = this.ds, L = this.length;
+      const [s0, up, top, dn, jh] = this.def.jump, N = this.n, ds = this.ds, L = this.length, J = this.jumpY = new Float32Array(N);
       for (let i = 0; i < N; i++) {
         let s = i * ds; if (!this.open && s < s0) s += L;
         let f = 0;
         if (s > s0 && s < s0 + up) f = smoothstep(s0, s0 + up, s) * 0.35 + (s - s0) / up * 0.65;      // a ramp that is mostly straight: a clean lip
         else if (s >= s0 + up && s <= s0 + up + top) f = 1;
         else if (s > s0 + up + top && s < s0 + up + top + dn) f = 1 - smoothstep(s0 + up + top, s0 + up + top + dn, s);
-        py[i] += jh * f;
+        py[i] += J[i] = jh * f;
       }
     }
     /* height of the road surface under a world point, exactly as the road ribbon shows it: interpolated between the two cross-sections

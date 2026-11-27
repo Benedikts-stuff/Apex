@@ -2382,6 +2382,15 @@ ${DIRT_COL}${SAND_COL}` : `
     };
     }
 
+    // how much of the road is dirt at a sample: the asphalt runs out into it over three metres at either end
+    const dirtF = (tt, i) => { const D = tt.def.dirt; if (!D) return 0; const sm = i * tt.ds; return smoothstep(D[0] - 1.5, D[0] + 1.5, sm) * (1 - smoothstep(D[1] - 1.5, D[1] + 1.5, sm)); };
+    /* (Task 15) where a circuit's verge counts from (the ground's and the edge skirt's aRoad is 0 there; the ground shader tints the
+       ground earth from there to 0.5 m out): a kerb's outer edge + 0.6 m - where no kerb stands, the edge of the strip it would take.
+       Beside the Motard's dirt (its kerbs are taken away) that laid a band of earth tint 2.1 m wide right under the dirt's edge, the
+       skirt in full, darker than the dirt and the grass: seen from beside the road it read as the shade under the road's edge - you
+       looked under the road. The dirt is the earth: there the verge counts from 0.5 m inside the ribbon's edge (hw + 0.35), so the
+       grass meets the dirt; eased with dirtF over the dirt's ends (tools/circuit/edge.check.js verge) */
+    const vergeRef = (tt, sd, i) => { const r = tt.kerbEdge(sd, i) + 0.6, f = LOOP ? dirtF(tt, i) : 0; return f > 0 ? r + (tt.hw - 0.15 - r) * f : r; };
     /* ---- the fine ground: 2 m grid; road bed cut and filled in smoothly, blended between neighbouring legs.
        A real road has it only on its corridor tiles, with the verge laid exactly on the physics' ground (js/realworld.js) */
     const sIdx = t.stream ? t.stream.idx : -999;
@@ -2411,7 +2420,14 @@ ${DIRT_COL}${SAND_COL}` : `
       }
     }
     return [GA, GB]; };
-    const corridor = (t, X) => { const N = t.n, [GA, GB] = bands(t);
+    /* (Task 15) a circuit's tabletop (def.jump, the Motard's; js/track.js jumpY: how much of py it is) stands on an earth body. The
+       blend below runs on the road without it, and the jump is laid onto the ground afterwards (JG): its full height under the road
+       and out over the shoulder one grid step further (the 2 m triangles reach the skirt's foot at full height), then a bank down
+       over JB. Blended in with the road it came out as a mound smeared a few metres along: beside the 7 m top the ground sagged up to
+       31 cm under the ribbon's edge (23 cm at most on any other circuit): from a low eye beside the jump the dirt stood as a lip over
+       a third of a metre of earth skirt, the verge's earth band (vergeRef) on it - looking under the road (edge.check.js shoulder) */
+    const JG = new Float32Array(NV), JB = 2.5;
+    const corridor = (t, X) => { const N = t.n, [GA, GB] = bands(t), JY = LOOP ? t.jumpY : null;
     for (let i = 0; i < N; i++) {
       const px = t.px[i], pz = t.pz[i], nx = t.nx[i], nz = t.nz[i], y0 = t.py[i], nearStream = !X && Math.abs(i - sIdx) < 30, nearT = X && XN.d[i] < FOOT + EASE + R + 2, Ri = LOOP ? Math.min(50, Math.max(R, t.bar[0][i] + 14.5, t.bar[1][i] + 14.5)) : R;
       if (X && onRoadT(px, pz)) continue;      // the partner's road where it runs on the ridden one: that one shapes the ground
@@ -2424,7 +2440,7 @@ ${DIRT_COL}${SAND_COL}` : `
       for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) {
         const dx = gx0 + ix * GSTEP - px, dz = gz0 + iz * GSTEP - pz, d2 = dx * dx + dz * dz; if (d2 > Ri * Ri) continue;
         const d = Math.sqrt(d2), lat = dx * nx + dz * nz, s = lat >= 0 ? 1 : 0, e = Math.abs(lat), bar = t.bar[s][i], wall = !LOOP && t.barType[s][i] === 2, v = iz * gnx + ix, nat = NAT[v];
-        const y = nearT && e < bar + 14 ? xY(i, px + dx, pz + dz) : y0;
+        const xy = nearT && e < bar + 14, jy = JY && !xy ? JY[i] : 0, y = xy ? xY(i, px + dx, pz + dz) : y0 - jy;      // (jy: the tabletop, laid on below)
         let F;
         if (nearStream && CARVE[v]) F = nat;
         else if (e < bar + 0.3) F = y - 0.12;
@@ -2437,11 +2453,13 @@ ${DIRT_COL}${SAND_COL}` : `
         // the bed a grade x 1.5 m lower: Il Tuffo's 17 %, the ground 36 cm under the ribbon's edge - Task 11b). Only from the samples
         // within one step along (heightAt holds its slope one step either way and no further; every point has such a sample).
         // (The partner near the ridden road: y is its height at the point already, xY)
-        if (LOOP && Math.abs(al) <= t.ds && (e < (t.kerb[s][i] ? t.kerbEdge(s, i) + 0.6 : hw + 0.9) || e < apX[s])) {
-          const yr = nearT && e < bar + 14 ? y : t.heightAt(i, al); if (yr - 0.06 < RY[v]) RY[v] = yr - 0.06;
+        const sh = t.kerb[s][i] ? t.kerbEdge(s, i) + 0.6 : hw + 0.9;      // (the shoulder: how far out the ground counts as under the road)
+        if (LOOP && Math.abs(al) <= t.ds && (e < sh || e < apX[s])) {
+          const yr = xy ? y : t.heightAt(i, al); if (yr - 0.06 < RY[v]) RY[v] = yr - 0.06;
         }
+        if (jy > 0 && Math.abs(al) <= t.ds) { const j = jy * (1 - smoothstep(sh + GSTEP, sh + GSTEP + JB, e)); if (j > JG[v]) JG[v] = j; }      // (the tabletop's earth body)
         if (!X && beside && e - bar < GIN[v]) GIN[v] = e - bar;      // beside this sample of the ridden circuit: how far past its barrier
-        if (d < BD[v]) { BD[v] = d; GE[v] = e - bar; GW[v] = wall ? 1 : 0; if (LOOP) { const g0 = GA[s][i]; GV[v] = g0 > 0 ? Math.min(e - g0, GB[s][i] + 0.6 - e) : -9; GR[v] = e - (apX[s] || t.kerbEdge(s, i) + 0.6); } }
+        if (d < BD[v]) { BD[v] = d; GE[v] = e - bar; GW[v] = wall ? 1 : 0; if (LOOP) { const g0 = GA[s][i]; GV[v] = g0 > 0 ? Math.min(e - g0, GB[s][i] + 0.6 - e) : -9; GR[v] = e - (apX[s] || vergeRef(t, s, i)); } }
       }
     }
     };
@@ -2450,7 +2468,7 @@ ${DIRT_COL}${SAND_COL}` : `
     for (let v = 0; v < NV; v++) if (GIN[v] < GE[v]) GE[v] = GIN[v];
     // the blend of neighbouring legs (and the natural ground past their barriers) must never lift the ground through a road
     const capRoad = (GH) => { for (let v = 0; v < NV; v++) if (GH[v] > RY[v]) GH[v] = RY[v]; };
-    const GH = new Float32Array(NV); for (let v = 0; v < NV; v++) GH[v] = SW[v] > 0 ? SF[v] / SW[v] : NAT[v]; capRoad(GH);
+    const GH = new Float32Array(NV); for (let v = 0; v < NV; v++) GH[v] = (SW[v] > 0 ? SF[v] / SW[v] : NAT[v]) + JG[v]; capRoad(GH);
     // every query interpolates exactly like the mesh triangles: what is placed with surf() sits on what you see
     const surfE = { y: 0, e: 0, w: 0 };
     surf = (x, z) => {
@@ -2687,8 +2705,6 @@ ${DIRT_COL}${SAND_COL}` : `
     // the dirt's wear map belongs to the circuit that has the dirt; only the ridden one's wheels write to it
     const DT = LOOP ? (t.def.dirt ? t : XT && XT.def.dirt ? XT : null) : null, DW = DT ? dirtWear(DT, 2 * (hw + 0.4)) : null;
     this.dirtFx = DW && DT === t ? DW : null; this.dirtWear = DW;      // (dirtWear: also when the dirt is the partner's road, seen but not ridden - it is reset with every race all the same)
-    // how much of the road is dirt at a sample: the asphalt runs out into it over three metres at either end
-    const dirtF = (tt, i) => { const D = tt.def.dirt; if (!D) return 0; const sm = i * tt.ds; return smoothstep(D[0] - 1.5, D[0] + 1.5, sm) * (1 - smoothstep(D[1] - 1.5, D[1] + 1.5, sm)); };
     // after the rain: the road's graphics level and the bikes' mirror (its uniforms, set where the bikes are drawn); null when dry
     const WR = K.wet ? { q: TR ? 'trash' : UL ? 'ultra' : this.q, K, mir: { uMirror: { value: null }, uMirrorD: { value: null }, uMirrorOn: { value: 0 }, uMirrorPx: { value: new THREE.Vector4(1, 1, 1, 1) },
       uMirrorP: { value: new THREE.Vector4(1, 1, 0.3, 9000) }, uMirrorQ: { value: new THREE.Vector4() }, uMirrorC: { value: Array.from({ length: MIRB }, () => new THREE.Vector4(0, 0, -1e5, 0)) }, uMirrorA: { value: Array.from({ length: MIRB }, () => new THREE.Vector3()) } } } : null;
@@ -2856,7 +2872,7 @@ ${DIRT_COL}${SAND_COL}` : `
           for (let i = 0; i < N; i++) for (let o = -3; o <= 3; o++) if (cov[(i + o + N) % N]) SW[sd][i] = Math.min(SW[sd][i], SKW - (SKW - 0.05) * (1 - Math.abs(o) / 4));
         }
         for (const sd of [0, 1]) for (let k = 0; k <= N; k++) {      // (k = N: the first sample again, closing the lap)
-          const i = k % N, ref = t.kerbEdge(sd, i) + (t.def.apron && t.apronW && t.apronW[sd][i] > 0 ? t.apronW[sd][i] : 0) + 0.6;
+          const i = k % N, ref = vergeRef(t, sd, i) + (t.def.apron && t.apronW && t.apronW[sd][i] > 0 ? t.apronW[sd][i] : 0);
           row(t, i, sd, EL[sd][i], t.py[i] + 0.02, ref, SW[sd][i]); if (k) quad(sd); rows++;
         }
         // the partner's own road has the same edge: its skirt too, wherever its ribbon is drawn
@@ -2864,7 +2880,7 @@ ${DIRT_COL}${SAND_COL}` : `
           let prev = false;
           for (let i = 0; i < XT.n; i++) {
             if (!XE.on[i]) { prev = false; continue; }
-            row(XT, i, sd, XE.L[sd][i], XE.y[sd][i], XT.kerbEdge(sd, i) + 0.6, SKW); if (prev) quad(sd); rows++; prev = true;
+            row(XT, i, sd, XE.L[sd][i], XE.y[sd][i], vergeRef(XT, sd, i), SKW); if (prev) quad(sd); rows++; prev = true;
           }
         }
       }
