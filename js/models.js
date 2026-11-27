@@ -1058,8 +1058,12 @@ float axContact( vec3 vp ) {
      follow (smooth in its speed too: it starts and stops gently), not in the two or three frames its window takes at a quick flick
      (the elbow went 12 cm in one frame, the knee 5). A joint that would end up in the road is still held out at once */
   const RS = { rig: null, dt: 0 }, RW_T = 0.15;      // RW_T: the follow's time scale [s] (40 % of the way in 0.1 s, 75 % in 0.2 s, 90 % in 0.3 s)
-  function follow(rw, key, target) {      // critically damped, exact for any frame time (rw[key]: [where, speed])
-    const st = rw[key] || (rw[key] = [0, 0]); if (!(RS.dt > 0) || RS.dt > 1) { st[0] = target; st[1] = 0; return target; }
+  /* critically damped (rw[key]: [where, speed]); exp(-x) is approximated (under 0.1 % off at 60 Hz, about 1 % at 0.1 s frames).
+     RS.dt = 0 (paused: k = 0) holds the joint where it is, its speed kept for when the game goes on; RS.dt = Infinity (k = 1: the
+     studio's set pose) or a frame over a second puts it on its target at once */
+  function follow(rw, key, target) {
+    const st = rw[key] || (rw[key] = [0, 0]); if (RS.dt === 0) return st[0];
+    if (!(RS.dt <= 1)) { st[0] = target; st[1] = 0; return target; }
     const om = 2 / RW_T, x = om * RS.dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), ch = st[0] - target, tmp = (st[1] + om * ch) * RS.dt;
     st[1] = (st[1] - om * tmp) * e; st[0] = target + (ch + tmp) * e; return st[0];
   }
@@ -1111,11 +1115,11 @@ float axContact( vec3 vp ) {
      the forearm from elbow to wrist (the hand is a piece of its own now, so the forearm is shorter than the one that used to reach the grip) */
   const HAND = { kn: [0.01537, 0.02459], wrist: [-0.088, 0.043], wa: Math.atan2(0.043, -0.088), l1: 0.045, l2: Math.hypot(0.0072, 0.0274), ca: Math.atan2(-0.0274, 0.0072), travel: 0.022, wrap: [0.0149, -0.0134], fore: 0.215 }, _hx = new THREE.Vector3(), _hy = new THREE.Vector3(), _hz = new THREE.Vector3(), _hw = new THREE.Vector3();
   function poseRider(rig, st, k) {
-    RS.rig = rig; RS.dt = k >= 1 ? 0 : -Math.log(1 - k) / 9; if (!rig.rw) rig.rw = {};      // (k = 1 - exp(-9 dt): the frame's time back)
+    RS.rig = rig; RS.dt = k >= 1 ? Infinity : k > 0 ? -Math.log(1 - k) / 9 : 0; if (!rig.rw) rig.rw = {};      // (k = 1 - exp(-9 dt): the frame's time back)
     rig.twist = lerp(rig.twist, st.throttle || 0, Math.min(1, k * 1.6)); rig.pull[1] = lerp(rig.pull[1], st.brake || 0, Math.min(1, k * 2)); rig.pull[0] = lerp(rig.pull[0], st.clutch || 0, Math.min(1, k * 2.4));
     rig.hang = lerp(rig.hang, st.lean, k); rig.tuck = lerp(rig.tuck, st.tuck, k); rig.sit = lerp(rig.sit, st.sit, k); rig.dangle = lerp(rig.dangle || 0, st.dangle || 0, k * 0.6); rig.save = lerp(rig.save || 0, st.save || 0, k * 1.5);
     rig.sway = lerp(rig.sway || 0, st.sway || 0, Math.min(1, k * 0.7));      // the rear wandering under him (syncBike): his upper body stays on the line, a moment late
-    if (rig.dangle * rig.hang < 0 && Math.abs(rig.hang) > 0.15) rig.dangle *= 0.7;      // his weight has gone to the other side: the loose leg is pulled in at once, before it ends up across the bike
+    if (k > 0 && rig.dangle * rig.hang < 0 && Math.abs(rig.hang) > 0.15) rig.dangle *= 0.7;      // his weight has gone to the other side: the loose leg is pulled in at once, before it ends up across the bike (not while paused, k = 0)
     const h = rig.hang, ah = Math.abs(h), tk = rig.tuck, si = rig.sit, J = rig.J, nk = rig.naked, bars = rig.bars, F = rig.fit, mt = !!F && F.style === 'motard';
     // hips slide to the inside, torso follows further, head leads into the corner
     if (mt) J.H.set(F.hip[0] + ah * 0.03, F.hip[1] - ah * 0.01, -h * 0.055);      // supermoto: he slides to the outer edge of the seat instead of hanging off
@@ -1185,7 +1189,7 @@ float axContact( vec3 vp ) {
       if (dg > 0.01) {
         // the boot leaves the peg, swings forward and out beside the front of the engine, toe down, hovering just off the
         // tarmac; the knee points out and up. A loose leg flaps a little in the wind and over the bumps.
-        const w = Math.min(1, dg), deep = Math.max(0, dg - 1), tt = (rig.dgClock = (rig.dgClock || 0) + 0.016);
+        const w = Math.min(1, dg), deep = Math.max(0, dg - 1), tt = (rig.dgClock = (rig.dgClock || 0) + (RS.dt === 0 ? 0 : 0.016));      // (paused: the flap stands still too)
         _b.set(lerp(fx, mt ? 0.27 : 0.14, w) + Math.sin(tt * 6.3) * (mt ? 0.008 : 0.03) * w, lerp(fy, (mt ? 0.2 : 0.16) - deep * 0.08, w) + Math.sin(tt * 9.1) * (mt ? 0.004 : 0.012) * w,
           sg * (lerp(fz, mt ? 0.3 : 0.5, w) + deep * 0.06 + Math.sin(tt * 4.7 + s) * 0.025 * w));
         // leaned (or sliding) to that side, the boot reaches the asphalt and drags along it. What touches is the boot's lowest point, not

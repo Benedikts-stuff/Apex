@@ -14,6 +14,8 @@
    ribbon by design: the bike stands on the road's height + 6 mm, the ribbon is drawn 2 cm over it; the exhaust's flame is left out).
    The pass's ribbon is one quad from barrier to barrier (js/passstyle.js): it parts from the road's height by up to 1 cm in its
    hairpins, and the knee slider, which touches the road's height + 2 cm, goes that far into it there - hence TOL_PASS 1.2 cm.
+   Then the lean ramp (__rgRamp: no joint jumps over 1-3 frames, JUMP) and the same ramp paused mid-swell (__rgPause: syncBike with
+   dt 0, as a paused game calls it - no joint moves while paused, HELD, and the swell goes on from there without a kick, JUMP).
    Needs python3 (serve.py) and Chrome: CHROME=<path>, else the usual place on macOS or /usr/bin/google-chrome. Runs 3 at a time. */
 import { spawn } from 'child_process';
 import fs from 'fs';
@@ -22,7 +24,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const TOL = 0.005, TOL_PASS = 0.012, TOUCH = 0.005, JUMP = 0.015;      // [m] (JUMP: a jump over 1-3 frames, kickOf; a contact made or let go at a quick lean scores up to ~1.1 cm)
+const TOL = 0.005, TOL_PASS = 0.012, TOUCH = 0.005, JUMP = 0.015, HELD = 0.0001;      // [m] (JUMP: a jump over 1-3 frames, kickOf; a contact made or let go at a quick lean scores up to ~1.1 cm; HELD: what a joint may move while the game is paused)
 const ARGS = process.argv.slice(2).filter((a) => !a.startsWith('--')), PAIRS = ARGS.length ? ARGS : ['capovento:duetto', 'capovento:corsa', 'mesaroja:duetto', 'waldring:duetto', 'waldmoto:supermoto', 'pass:duetto'];
 const CHROME = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome'].find((p) => fs.existsSync(p));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -170,6 +172,40 @@ const SETUP = `(() => { const G = APEX, w = G.world, T = THREE, cells = new Map(
     }
     return out;
   };
+  /* the pause (js/game.js: a paused frame calls syncBike with dt 0): the same lean ramp on the inside line, paused for 6 frames at
+     9 points of it - as the lean comes, at the top, as it goes - while knees and elbows are on their way. Per run: how far a joint
+     moved while paused (against the frame before: it must stand still - it used to jump to the end of its swell), how fast the
+     reach was moving as the pause came (rig.rw: it was under way), and the joints' path with the paused frames left out (it must go
+     on as if there had been no pause: no kick) */
+  window.__rgPause = () => {
+    const b = G.player, t = b.track, ml = (b.spec.maxLean + 9) * Math.PI / 180, N = t.open ? t.n - 1 : t.n, sc = vis.scale || 1, out = []; let k = 0;
+    const W = new T.Vector3(), J = { knee: (s) => rig.parts.legs[s].kn, elbow: (s) => rig.parts.arms[s].el, ankle: (s) => rig.parts.legs[s].foot };
+    const PAUSE = new Set([50, 58, 64, 70, 76, 84, 100, 110, 120]), PN = 6;
+    const grab = () => { vis.root.updateMatrixWorld(true); const o = {}; for (const nm in J) for (let s = 0; s < 2; s++) { J[nm](s).getWorldPosition(W); vis.root.worldToLocal(W); o[nm + s] = [W.x * sc, W.y * sc, W.z * sc]; } return o; };
+    for (let q = 0; q < 8; q++) for (const sg of [-1, 1]) for (const mode of ['lean', 'save', 'leg']) {
+      const i = 2 + Math.floor((N - 4) * (q + 0.5) / 8), off = sg * (t.hw - 0.8), save = mode === 'save' ? 1 : 0, leg = mode === 'leg', top = leg ? 0.42 : ml;
+      const x = t.px[i] + t.nx[i] * off, z = t.pz[i] + t.nz[i] * off, j = (i + 1) % t.n;
+      Object.assign(b, { x, z, y: t.roadY(x, z, i), idx: i, yaw: Math.atan2(t.pz[j] - t.pz[i], t.px[j] - t.px[i]), speed: leg ? 22 : 30, steer: 0, brake: leg ? 0.6 : 0, rearBrake: 0, throttle: leg ? 0 : 0.3,
+        fb: 0, pitch: 0, slope: (t.py[j] - t.py[i]) / t.ds, slipAngle: 0, saveK: save, surf: AX.SURF.ROAD, suspF: 0, suspR: 0, airF: false, airR: false, aLong: 0, crashed: false, riderOn: false });
+      const hist = {}; let last = null, held = 0, heldAt = null, speed = 0;
+      for (let f = 0; f < 30 + 45 + 20 + 45; f++) {
+        if (PAUSE.has(f) && last) {
+          for (const key in rig.rw || {}) speed = Math.max(speed, Math.abs(rig.rw[key][1]));
+          for (let p = 0; p < PN; p++) {
+            AX.Models.syncBike(vis, b, 0, k / 60); const now = grab();
+            for (const key in now) { const d = Math.hypot(now[key][0] - last[key][0], now[key][1] - last[key][1], now[key][2] - last[key][2]); if (d > held) { held = d; heldAt = { joint: key, frame: f, paused: p + 1 }; } }
+          }
+        }
+        const v = f < 30 ? 0 : f < 75 ? (f - 30) / 45 : f < 95 ? 1 : 1 - (f - 95) / 45, u = v * v * (3 - 2 * v);
+        Object.assign(b, { lean: sg * top * u, hang: sg * (leg ? 0.4 : 1) * u, hangIn: (leg ? 0.4 : 1) * u });
+        Object.assign(vis, leg ? { dgRolled: true, dgOn: true, dgAmt: 1, dgSide: sg } : { dgRolled: false, dgOn: false, dgSide: 0 });
+        AX.Models.syncBike(vis, b, 1 / 60, (k++) / 60); last = grab();
+        for (const key in last) { const H = hist[key] || (hist[key] = []); H.push(+last[key][0].toFixed(5), +last[key][1].toFixed(5), +last[key][2].toFixed(5)); }
+      }
+      out.push({ at: { s: +(i * t.ds).toFixed(0), mode, sg, off: +off.toFixed(1) }, hist, held, heldAt, speed });
+    }
+    return out;
+  };
   return parts.length; })()`;
 
 async function run(pair, port) {
@@ -200,8 +236,8 @@ async function run(pair, port) {
       if (st.lap > 1 || (st.st !== 'race' && st.st !== 'countdown')) break;
     }
     await ev('__rgSweep()');
-    const ramp = await ev('__rgRamp()');
-    const res = JSON.parse(await ev('JSON.stringify({ ride: __rg, sweep: __rgSweepRes })')); res.ramp = ramp; ws.close(); return { pair, res };
+    const ramp = await ev('__rgRamp()'), pause = await ev('__rgPause()');
+    const res = JSON.parse(await ev('JSON.stringify({ ride: __rg, sweep: __rgSweepRes })')); res.ramp = ramp; res.pause = pause; ws.close(); return { pair, res };
   } finally { ch.kill('SIGKILL'); try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) { /* in use */ } }
 }
 
@@ -237,6 +273,15 @@ try {
     const okRamp = Object.values(RM).every((r) => r.kick <= JUMP); if (!okRamp) bad++;
     if (process.env.RG_DUMP) for (const [n, r] of Object.entries(RM)) { const P = r.P, rows = []; for (let f = Math.max(1, r.at.frame - 6); f < Math.min(P.length / 3, r.at.frame + 10); f++) rows.push(f + ': ' + [0, 1, 2].map((q) => ((P[f * 3 + q] - P[f * 3 + q - 3]) * 100).toFixed(2)).join(' ')); console.log('  dump ' + n + ' ' + JSON.stringify(r.at) + '\n    ' + rows.join('\n    ')); }
     for (const r of Object.values(RM)) delete r.P;
+    // the pause: nothing moves while paused, and the swell goes on from where it stood (the path without the paused frames: no kick)
+    const PS = { held: 0, heldAt: null, kick: 0, kickAt: null, speed: 0 };
+    for (const c of R.pause) {
+      if (c.held > PS.held) { PS.held = c.held; PS.heldAt = { ...c.at, ...c.heldAt }; }
+      PS.speed = Math.max(PS.speed, c.speed);
+      for (const key in c.hist) { const k = kickOf(c.hist[key], 22); if (k.kick > PS.kick) { PS.kick = k.kick; PS.kickAt = { ...c.at, joint: key, frame: k.frame, scale: k.m }; } }
+    }
+    const okPause = PS.held <= HELD && PS.kick <= JUMP; if (!okPause) bad++;
+    console.log((okPause ? 'ok   ' : 'FAIL ') + pair + ' paused mid-swell (' + R.pause.length + ' runs, 9 pauses of 6 frames each, the reach moving at up to ' + cm(PS.speed) + '/s as they came): moved while paused at most ' + (PS.held * 1000).toFixed(2) + ' mm ' + (PS.heldAt ? JSON.stringify(PS.heldAt) + ' ' : '') + '(max ' + (HELD * 1000).toFixed(1) + ' mm); going on, kick at most ' + cm(PS.kick) + ' ' + JSON.stringify(PS.kickAt) + ' (max ' + cm(JUMP) + ')');
     console.log((okRamp ? 'ok   ' : 'FAIL ') + pair + ' lean ramp at 60 Hz (' + R.ramp.length + ' runs): ' + Object.entries(RM).map(([n, r]) => n + ' moves at most ' + cm(r.d) + ' a frame, kick at most ' + cm(r.kick) + ' ' + JSON.stringify(r.at)).join('; ') + ' (max kick ' + cm(JUMP) + ', over 1, 2 or 3 frames)');
   }
 } finally { srv.kill(); }
