@@ -142,6 +142,7 @@ body.playing #vignette { opacity: 0; }
 .tyre-c::after { content: ""; position: absolute; top: -5px; bottom: -5px; left: 50%; width: 2px; margin-left: -1px; background: var(--paper); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3); }
 .tyre-c.warn i { background: var(--accent); }
 .tyre-c.over i { background: #ff4a3a; box-shadow: 0 0 10px rgba(255, 74, 58, 0.7); }
+.tyre-c.top { top: 40px; bottom: auto; }      /* settings: TYRE GAUGE top centre, level with the lap time */
 .body-ind.good { border-color: var(--good); } .body-ind.good i { background: var(--good); }
 .watch-tag { position: absolute; left: 50%; top: 9%; transform: translateX(-50%); font-size: 11px; font-weight: 600; letter-spacing: 0.3em; color: var(--paper); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); pointer-events: none; }
 .viewers { position: absolute; left: 50%; top: 9%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.3em; color: var(--paper); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); opacity: 0; transition: opacity 0.5s; pointer-events: none; white-space: nowrap; }
@@ -591,6 +592,16 @@ table.bigboard.lobby-t th.c4 { text-align: right; }
 #menu[data-scr="controls"] .controls { zoom: var(--ui); left: 0; right: 0; top: 0; bottom: 0; margin: auto; height: fit-content; transform: none; }
 #pause .ov, #results .ov { zoom: var(--ui); }
 #results .ov { padding-top: 2vh; }
+/* results: the photo stands beside the medals and the leaderboard, not above them, so the buttons stay on screen */
+#results .ov.wide { width: min(960px, calc(88vw / var(--ui))); max-height: calc(100vh / var(--ui)); display: flex; flex-direction: column; }
+#results .res-body { display: flex; align-items: flex-start; gap: 48px; min-height: 0; overflow-y: auto; padding: 0 28px; margin: 0 -28px; }      /* (a scroll box clips on all sides: room for the gold medal's glow and the text shadows) */
+#results .res-main { flex: 0 0 auto; min-width: 420px; }
+#results .res-body:has(.photo-slot:empty) .res-main { flex: 1 1 auto; max-width: 560px; }      /* (no photo: the race table as wide as it was) */
+#results .photo-slot { flex: 0 1 520px; min-width: 0; padding-top: 2.6vh; }
+#results .photo-slot:empty { display: none; }
+#results .photo-card { margin: 0; }
+#results .photo-card img { width: 100%; max-width: 520px; }
+#results #rList { flex: 0 0 auto; padding-bottom: 2vh; }
 #results .medals { margin: 2.6vh 0; }
 #results table { margin-bottom: 3vh; }
 #rList.horiz { gap: 22px; }

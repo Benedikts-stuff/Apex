@@ -70,6 +70,8 @@
       wc: 'How high the front may come. 3: barely, 2: a little, 1: a proper wheelie (more sitting back). On the bike: key 3.',
       eb: 'How hard the engine brakes off the throttle. Strong helps backing in, weak keeps the rear calm. On the bike: key 4.' },
     eSet: 'The assist level sets the electronics to its values.' });
+  Object.assign(STR.de, { tyrePos: 'REIFENANZEIGE', tyreDown: 'UNTEN', tyreUp: 'OBEN MITTIG', tyreNote: 'Die Leiste, die rot wird, kurz bevor der Reifen wegrutscht: unten in der Mitte oder oben in der Mitte, näher an der Straße vor dir.' });
+  Object.assign(STR.en, { tyrePos: 'TYRE GAUGE', tyreDown: 'BOTTOM', tyreUp: 'TOP CENTRE', tyreNote: 'The bar that turns red just before the tyre lets go: bottom centre or top centre, closer to the road ahead.' });
   Object.assign(STR.de, { replay: 'WIEDERHOLUNG', replayHint: [['C', 'Kamera'], ['Esc', 'beenden']], replayHintNet: [['← →', 'Fahrer'], ['C', 'Kamera'], ['Esc', 'beenden']] }); Object.assign(STR.en, { replay: 'REPLAY', replayHint: [['C', 'Camera'], ['Esc', 'Stop']], replayHintNet: [['← →', 'Rider'], ['C', 'Camera'], ['Esc', 'Stop']] });
   Object.assign(STR.de, { board: 'BESTENLISTE', boardNote: 'Die schnellsten Zeiten aller Spieler auf dieser Strecke. Jede Zeit hat der Server aus ihrer Aufzeichnung nachgefahren.', allBikes: 'ALLE BIKES', bikeL: 'BIKE',
     nameL: 'NAME', nameSet: 'NAME FESTLEGEN', nameAsk: 'Dein Name für die Bestenliste', nameHint: '2 bis 16 Zeichen · Enter: OK · Esc: abbrechen', nameErr: 'Das ging nicht. Anderer Name, oder keine Verbindung?',
@@ -122,7 +124,7 @@
     boardSub: 'The fastest times of all players. Every time trial you finish counts.', setNameHint: 'No name yet: your times count once you have one.', topL: 'LEADERBOARD #1',
     why: { time: 'time does not match', drift: 'run drifts off', 'no finish': 'did not finish', tape: 'recording broken', level: 'assists', weather: 'weather', elec: 'electronics', events: 'recording broken', track: 'track', bike: 'bike' } });
   STR.de.ctlM.splice(2, 0, ['1 2 3 4', 'Traktion · ABS · Wheelie · Motorbremse umschalten']); STR.en.ctlM.splice(2, 0, ['1 2 3 4', 'Traction · ABS · wheelie · engine brake']);
-  const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', sky: 'violet', rec: 'off', pick: 'tt' },
+  const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', sky: 'violet', rec: 'off', pick: 'tt', tyrePos: 'bottom' },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
   const MENU_TRACKS = ['pass', 'waldring', 'waldmoto', 'capovento', 'mesaroja', 'kesselberg', 'oberjoch'].filter((id) => AX.TRACKS[id]);      // (a road file that failed to load is not offered)      // the tracks you can choose (the old circuits are out); a new track goes in here
   if (!MENU_TRACKS.includes(S.track)) S.track = MENU_TRACKS[0];
@@ -893,7 +895,7 @@
   function updateTyreGauge(p, dt) {
     const g = tyreShown(p, dt), h = (g * 50).toFixed(1) + '%', cls = g >= 1 ? 'over' : g > 0.75 ? 'warn' : '';
     if (h !== G.tyreH) { G.tyreH = h; hud.tyreCF.style.setProperty('--h', h); }
-    const k = cls + (G.watch ? '|w' : ''); if (k !== G.tyreCls) { G.tyreCls = k; hud.tyreC.className = 'tyre-c' + (G.watch ? '' : ' on') + (cls ? ' ' + cls : ''); }      // (looking at someone else: his tyres are not on the wire)      // bottom centre in every camera (the cockpit ones have it on the dash as well)
+    const k = cls + (G.watch ? '|w' : '') + S.tyrePos; if (k !== G.tyreCls) { G.tyreCls = k; hud.tyreC.className = 'tyre-c' + (S.tyrePos === 'top' ? ' top' : '') + (G.watch ? '' : ' on') + (cls ? ' ' + cls : ''); }      // (top: the settings' TYRE GAUGE)      // (looking at someone else: his tyres are not on the wire)      // bottom centre in every camera (the cockpit ones have it on the dash as well)
   }
   function updateHUD(dt) {
     const p = G.player; if (!p) return; const race = S.mode === 'race';
@@ -1930,6 +1932,7 @@
       { k: 'quality', label: T.quality, opts: [['trash', T.qT], ['ultra', T.qU], ['low', T.q0], ['medium', T.q1], ['high', T.q2]], note: gfxNote(() => T.qNote[S.quality]), before: markGfx },
       { k: 'sky', label: T.skyL, opts: [['violet', T.sky0], ['blue', T.sky1], ['rain', T.sky2]], note: gfxNote(() => (S.sky === 'rain' ? T.skyNote2 : S.sky === 'blue' ? T.skyNote1 : T.skyNote0)), before: markGfx },
       { k: 'kbAssist', label: T.kbAssist, opts: [['on', T.on], ['off', T.off]], note: () => (S.kbAssist === 'on' ? T.noteKbA : T.noteKbOff) },
+      { k: 'tyrePos', label: T.tyrePos, opts: [['bottom', T.tyreDown], ['top', T.tyreUp]], note: () => T.tyreNote },
       { k: 'rec', label: S.lang === 'de' ? 'AUFZEICHNUNG' : 'RECORD RUNS', opts: [['off', T.off], ['on', T.on]], note: () => (S.lang === 'de' ? 'Speichert jeden Lauf als Datei (Eingaben und Fahrwerte). Die Dateien gehören in den Ordner aufnahmen/.' : 'Saves every run as a file (inputs and ride data). Put the files into the aufnahmen/ folder.') },
       { k: 'vol', label: T.volume, opts: Array.from({ length: 11 }, (_, i) => [i / 10, i * 10 + ' %']), note: T.volNote, after: () => { sound.init(); sound.setVolume(S.vol); } },
       { k: 'lang', label: S.lang === 'de' ? 'SPRACHE' : 'LANGUAGE', opts: [['de', 'DEUTSCH'], ['en', 'ENGLISH']], note: T.langNote }

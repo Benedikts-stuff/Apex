@@ -100,6 +100,8 @@
     const url = best.canvas.toDataURL('image/jpeg', 0.92);
     el = document.createElement('div'); el.className = 'photo-card';
     el.innerHTML = '<img alt="" src="' + url + '"><a class="photo-dl" download="APEX_' + best.track.replace(/\s+/g, '_') + '_' + best.kmh + 'kmh.jpg" href="' + url + '">' + (de ? 'FOTO SPEICHERN' : 'SAVE PHOTO') + '</a>';
+    const slot = box.querySelector('.photo-slot');      // the results screen keeps a place for it beside the medals and the leaderboard
+    if (slot) { slot.appendChild(el); return; }
     const anchor = box.querySelector('.medals') || box.firstElementChild; anchor.parentNode.insertBefore(el, anchor.nextSibling);
   }
   function reset() { best = null; held = null; pending = null; lastIdx = -1; }
