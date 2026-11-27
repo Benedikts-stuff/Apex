@@ -142,6 +142,7 @@ body.playing #vignette { opacity: 0; }
 .tyre-c::after { content: ""; position: absolute; top: -5px; bottom: -5px; left: 50%; width: 2px; margin-left: -1px; background: var(--paper); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3); }
 .tyre-c.warn i { background: var(--accent); }
 .tyre-c.over i { background: #ff4a3a; box-shadow: 0 0 10px rgba(255, 74, 58, 0.7); }
+.tyre-c.top { top: 40px; bottom: auto; }      /* settings: TYRE GAUGE top centre, level with the lap time */
 .body-ind.good { border-color: var(--good); } .body-ind.good i { background: var(--good); }
 .watch-tag { position: absolute; left: 50%; top: 9%; transform: translateX(-50%); font-size: 11px; font-weight: 600; letter-spacing: 0.3em; color: var(--paper); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); pointer-events: none; }
 .viewers { position: absolute; left: 50%; top: 9%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.3em; color: var(--paper); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); opacity: 0; transition: opacity 0.5s; pointer-events: none; white-space: nowrap; }
