@@ -4,11 +4,16 @@
    and the knee sliders) lower than 25 cm over the road is put against the surface drawn under it - the road ribbons (psRoad,
    psRoadPartner), the edge skirt, the ground meshes and the fine ground (world.surf), triangle by triangle.
      node tools/circuit/rider_ground.check.mjs [track:bike ...]      (default: the four circuits and the pass, two bikes on Capo Vento)
-   Fails if a part of the rider lies more than TOL inside that surface, or if a knee slider that is down (rig.kneeDown) does not
-   touch it (its mean over the lap more than TOUCH from it). The bike itself is listed, not judged (its tyres sit 1.4 cm into the
+   Then a sweep at the lean limit: every 20 m of the lap, in the middle of the road and 0.8 m in from either edge, leaned either way
+   as far as the bike goes and the rider's weight adds (maxLean + 9 degrees), hung off: the pose settled (js/models.js syncBike, 30
+   frames) and measured the same way; each pose also holding up a front that slips away (saveK 1: the elbow goes down to the road,
+   js/models.js elbowReach - in a lap the AI hardly ever gets there), and once on the brakes turning in, the inside leg off the peg.
+   Fails if a part of the rider lies more than TOL inside that surface (on a circuit; TOL_PASS on the pass), or if a knee slider or an
+   elbow or a boot that is down (rig.kneeDown, rig.elbowDown, rig.footDown: its scrape line is drawn) does not touch it (its mean
+   more than TOUCH from it). The bike itself is listed, not judged (its tyres sit 1.4 cm into the
    ribbon by design: the bike stands on the road's height + 6 mm, the ribbon is drawn 2 cm over it; the exhaust's flame is left out).
    The pass's ribbon is one quad from barrier to barrier (js/passstyle.js): it parts from the road's height by up to 1 cm in its
-   hairpins, and the knee slider, which touches the road's height + 2 cm, goes that far into it there - hence TOL 1.2 cm.
+   hairpins, and the knee slider, which touches the road's height + 2 cm, goes that far into it there - hence TOL_PASS 1.2 cm.
    Needs python3 (serve.py) and Chrome: CHROME=<path>, else the usual place on macOS or /usr/bin/google-chrome. Runs 3 at a time. */
 import { spawn } from 'child_process';
 import fs from 'fs';
@@ -17,7 +22,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const TOL = 0.012, TOUCH = 0.005;      // [m]
+const TOL = 0.005, TOL_PASS = 0.012, TOUCH = 0.005;      // [m]
 const PAIRS = process.argv.slice(2).length ? process.argv.slice(2) : ['capovento:duetto', 'capovento:corsa', 'mesaroja:duetto', 'waldring:duetto', 'waldmoto:supermoto', 'pass:duetto'];
 const CHROME = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome'].find((p) => fs.existsSync(p));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -46,18 +51,21 @@ const SETUP = `(() => { const G = APEX, w = G.world, T = THREE, cells = new Map(
     }
     return TOP;
   };
-  const vis = G.vis[0], rig = vis.rider, RB = AX.RiderBatch, parts = [], M = new T.Matrix4(), name = new Map();
+  const vis = G.vis[0], rig = vis.rider, RB = AX.RiderBatch, parts = [], M = new T.Matrix4(), name = new Map(), armOf = new Map();
+  rig.parts.arms.forEach((A, s) => [A.up, A.lo, A.el].forEach((o) => o.traverse((c) => armOf.set(c, s))));      // (the arm at the elbow, either side)
   rig.parts.arms.forEach((A, s) => { name.set(A.el, 'elbow'); name.set(A.sh, 'shoulder'); });
   rig.parts.legs.forEach((Lg, s) => { name.set(Lg.kn, 'knee'); name.set(Lg.hip, 'hip'); });
   const arr = (pa) => { const a = new Float32Array(pa.count * 3); for (let q = 0; q < pa.count; q++) { a[q * 3] = pa.getX(q); a[q * 3 + 1] = pa.getY(q); a[q * 3 + 2] = pa.getZ(q); } return a; };
-  for (const e of RB.entries) if (e.owner === vis) parts.push({ lab: 'rider ' + (name.get(e.mesh) || e.key.replace(/^rider:/, '')), P: arr(RB.geos[e.key].attributes.position), mat: () => (e.scale ? M.multiplyMatrices(e.mesh.matrixWorld, e.scale) : M.copy(e.mesh.matrixWorld)), o: null });
+  for (const e of RB.entries) if (e.owner === vis) parts.push({ lab: 'rider ' + (name.get(e.mesh) || e.key.replace(/^rider:/, '')), P: arr(RB.geos[e.key].attributes.position), mat: () => (e.scale ? M.multiplyMatrices(e.mesh.matrixWorld, e.scale) : M.copy(e.mesh.matrixWorld)), o: null, arm: armOf.has(e.mesh) ? armOf.get(e.mesh) : -1 });
   const seen = new Set(RB.entries.filter((e) => e.owner === vis).map((e) => e.mesh));
   const walk = (root, tag) => root.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || seen.has(o) || o.userData.rb || !o.geometry || !o.geometry.attributes.position || (tag === 'bike' && o.material && o.material.isShaderMaterial)) return; seen.add(o);      // (not the exhaust's flame and glow)
     parts.push({ lab: tag + (o === rig.torso ? ' torso' : tag === 'bike' ? ' (all parts)' : ' ' + (o.name || 'helmet')), P: arr(o.geometry.attributes.position), mat: () => M.copy(o.matrixWorld), o }); });
   walk(rig.group, 'rider'); walk(vis.root, 'bike');
-  const res = window.__rg = { frames: 0, parts: {}, kneeDown: { n: 0, sum: 0, min: 1e9, max: -1e9 } };
-  window.__rgProbe = () => {
-    const b = G.player, t = b.track; if (b.crashed || G.state !== 'race') return; const base = t.roadY(b.x, b.z, b.idx); res.frames++; let knee = -1e9;
+  const mk = () => ({ frames: 0, parts: {}, kneeDown: { n: 0, sum: 0, min: 1e9, max: -1e9 }, elbowDown: { n: 0, sum: 0, min: 1e9, max: -1e9 }, footDown: { n: 0, sum: 0, min: 1e9, max: -1e9 } });
+  const res = window.__rg = mk(), sweep = window.__rgSweepRes = mk();
+  const stat = (k, v) => { k.n++; k.sum += v; k.min = Math.min(k.min, v); k.max = Math.max(k.max, v); };
+  window.__rgProbe = (res) => {
+    const b = G.player, t = b.track; if (b.crashed || G.state !== 'race') return; const base = t.roadY(b.x, b.z, b.idx); res.frames++; let knee = -1e9, boot = -1e9; const arm = [-1e9, -1e9];
     for (const q of parts) {
       if (q.o) { let shown = true; for (let o = q.o; o; o = o.parent) if (!o.visible) { shown = false; break; } if (!shown) continue; }
       const m = q.mat().elements, P = q.P; let worst = -1e9, wx = 0, wz = 0, wk = '';
@@ -68,10 +76,29 @@ const SETUP = `(() => { const G = APEX, w = G.world, T = THREE, cells = new Map(
       }
       if (worst <= -1e8) continue;
       if (q.lab === 'rider kneepuck:slider') knee = Math.max(knee, worst);
+      if (q.arm >= 0) arm[q.arm] = Math.max(arm[q.arm], worst);
+      if (q.lab === 'rider boot' || q.lab === 'rider boot:slider') boot = Math.max(boot, worst);
       const r = res.parts[q.lab] || (res.parts[q.lab] = { max: -1e9, over: 0, frames: 0 }); r.frames++; if (worst > ${TOL}) r.over++;
       if (worst > r.max) { const j = t.nearest(wx, wz, b.idx); r.max = worst; r.at = { s: +(b.idx * t.ds).toFixed(1), lat: +t.lateral(j, wx, wz).toFixed(2), lean: +(Math.abs(b.lean) * 57.3).toFixed(1), surf: wk }; }
     }
-    if ((rig.kneeDown[0] || rig.kneeDown[1]) && knee > -1e8) { const k = res.kneeDown; k.n++; k.sum += knee; k.min = Math.min(k.min, knee); k.max = Math.max(k.max, knee); }
+    if ((rig.kneeDown[0] || rig.kneeDown[1]) && knee > -1e8) stat(res.kneeDown, knee);
+    for (let s = 0; s < 2; s++) if (rig.elbowDown[s] && arm[s] > -1e8) stat(res.elbowDown, arm[s]);
+    if ((rig.footDown[0] || rig.footDown[1]) && boot > -1e8) stat(res.footDown, boot);
+  };
+  // the sweep at the lean limit (after the lap: the player's state is set by hand, the physics is not stepped again)
+  window.__rgSweep = () => {
+    const b = G.player, t = b.track, ml = (b.spec.maxLean + 9) * Math.PI / 180, N = t.open ? t.n - 1 : t.n, step = Math.max(1, Math.round(20 / t.ds)); let k = 0;
+    G.state = 'race';      // (an open road's run is over by now: the probe only looks at a race)
+    for (let i = 2; i < N - 2; i += step) for (const off of [-(t.hw - 0.8), 0, t.hw - 0.8]) for (const sg of [-1, 1]) for (const mode of ['lean', 'save', 'leg']) {
+      const save = mode === 'save' ? 1 : 0, leg = mode === 'leg';      // leg: on the brakes, turning in at 24 degrees, the inside leg off the peg (the boot hovers)
+      const x = t.px[i] + t.nx[i] * off, z = t.pz[i] + t.nz[i] * off, j = (i + 1) % t.n;
+      Object.assign(b, { x, z, y: t.roadY(x, z, i), idx: i, yaw: Math.atan2(t.pz[j] - t.pz[i], t.px[j] - t.px[i]), lean: sg * (leg ? 0.42 : ml), hang: sg * (leg ? 0.4 : 1), hangIn: leg ? 0.4 : 1, speed: leg ? 22 : 30, steer: 0, brake: leg ? 0.6 : 0, rearBrake: 0, throttle: leg ? 0 : 0.3,
+        fb: 0, pitch: 0, slope: (t.py[j] - t.py[i]) / t.ds, slipAngle: 0, saveK: save, surf: AX.SURF.ROAD, suspF: 0, suspR: 0, airF: false, airR: false, aLong: 0, crashed: false, riderOn: false });
+      Object.assign(vis, leg ? { dgRolled: true, dgOn: true, dgAmt: 1, dgSide: sg } : { dgRolled: false, dgOn: false, dgSide: 0 });
+      for (let f = 0; f < 30; f++) AX.Models.syncBike(vis, b, 1 / 60, (k++) / 60);
+      G.world.scene.updateMatrixWorld(); RB.flush(G.world.scene); __rgProbe(sweep);
+    }
+    return sweep.frames;
   };
   return parts.length; })()`;
 
@@ -99,10 +126,11 @@ async function run(pair, port) {
     await ev(SETUP);
     // one lap (or to the end of an open road): frames as the game draws them, 60 Hz, the probe every second one
     for (let k = 0; k < 600; k++) {
-      const st = await ev('(() => { const G = APEX; for (let q = 0; q < 60; q++) { window.__rgT = (window.__rgT || performance.now()) + 16.7; G._r.frame(window.__rgT); if (q % 2 === 0) __rgProbe(); } return { lap: G.player.lap, st: G.state }; })()');
+      const st = await ev('(() => { const G = APEX; for (let q = 0; q < 60; q++) { window.__rgT = (window.__rgT || performance.now()) + 16.7; G._r.frame(window.__rgT); if (q % 2 === 0) __rgProbe(__rg); } return { lap: G.player.lap, st: G.state }; })()');
       if (st.lap > 1 || (st.st !== 'race' && st.st !== 'countdown')) break;
     }
-    const res = JSON.parse(await ev('JSON.stringify(__rg)')); ws.close(); return { pair, res };
+    await ev('__rgSweep()');
+    const res = JSON.parse(await ev('JSON.stringify({ ride: __rg, sweep: __rgSweepRes })')); ws.close(); return { pair, res };
   } finally { ch.kill('SIGKILL'); try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) { /* in use */ } }
 }
 
@@ -113,16 +141,20 @@ try {
   const out = []; const queue = PAIRS.slice();
   await Promise.all([0, 1, 2].map(async () => { while (queue.length) { const p = queue.shift(); try { out.push(await run(p, port)); } catch (e) { out.push({ pair: p, err: e.message }); } } }));
   out.sort((a, b) => PAIRS.indexOf(a.pair) - PAIRS.indexOf(b.pair));
-  for (const { pair, res, err } of out) {
+  const cm = (v) => (v * 100).toFixed(1) + ' cm';
+  for (const { pair, res: R, err } of out) {
     if (err) { bad++; console.log('FAIL ' + pair + ': ' + err); continue; }
-    const rider = Object.entries(res.parts).filter(([k]) => k.startsWith('rider')).sort((a, b) => b[1].max - a[1].max), worst = rider[0];
-    const kd = res.kneeDown, kMean = kd.n ? kd.sum / kd.n : 0, okDeep = !worst || worst[1].max <= TOL, okTouch = !kd.n || Math.abs(kMean) <= TOUCH;
-    if (!okDeep || !okTouch) bad++;
-    const cm = (v) => (v * 100).toFixed(1) + ' cm';
-    console.log((okDeep && okTouch ? 'ok   ' : 'FAIL ') + pair + ' (' + res.frames + ' frames): deepest rider part ' + (worst ? worst[0] + ' ' + cm(worst[1].max) + ' into the ground ' + JSON.stringify(worst[1].at) + ', ' + worst[1].over + ' frames over ' + cm(TOL) : '-') +
-      '; knee slider down in ' + kd.n + ' frames, ' + (kd.n ? cm(kMean) + ' into it on the mean (' + cm(kd.min) + ' ... ' + cm(kd.max) + ')' : '-'));
-    for (const [k, r] of rider.slice(1, 5)) console.log('       ' + k + ' ' + cm(r.max) + ' ' + JSON.stringify(r.at));
-    const bk = res.parts['bike (all parts)']; if (bk) console.log('       (bike, not judged: ' + cm(bk.max) + ' ' + JSON.stringify(bk.at) + ')');
+    const tol = pair.startsWith('pass:') ? TOL_PASS : TOL;
+    for (const [what, res] of [['ride', R.ride], ['lean-limit sweep', R.sweep]]) {
+      const rider = Object.entries(res.parts).filter(([k]) => k.startsWith('rider')).sort((a, b) => b[1].max - a[1].max), worst = rider[0];
+      const touch = (k) => (k.n ? cm(k.sum / k.n) + ' into it on the mean (' + cm(k.min) + ' ... ' + cm(k.max) + ')' : '-');
+      const okDeep = !worst || worst[1].max <= tol, okTouch = [res.kneeDown, res.elbowDown, res.footDown].every((k) => !k.n || Math.abs(k.sum / k.n) <= TOUCH);
+      if (!okDeep || !okTouch) bad++;
+      console.log((okDeep && okTouch ? 'ok   ' : 'FAIL ') + pair + ' ' + what + ' (' + res.frames + ' poses): deepest rider part ' + (worst ? worst[0] + ' ' + cm(worst[1].max) + ' into the ground ' + JSON.stringify(worst[1].at) + ' (max ' + cm(tol) + ')' : '-') +
+        '; knee slider down ' + res.kneeDown.n + 'x, ' + touch(res.kneeDown) + '; elbow down ' + res.elbowDown.n + 'x, ' + touch(res.elbowDown) + '; boot down ' + res.footDown.n + 'x, ' + touch(res.footDown));
+      for (const [k, r] of rider.slice(1, 4)) console.log('       ' + k + ' ' + cm(r.max) + ' ' + JSON.stringify(r.at));
+      const bk = res.parts['bike (all parts)']; if (bk) console.log('       (bike, not judged: ' + cm(bk.max) + ' ' + JSON.stringify(bk.at) + ')');
+    }
   }
 } finally { srv.kill(); }
 console.log(bad ? bad + ' run(s) with the rider in the ground' : 'all ok');
