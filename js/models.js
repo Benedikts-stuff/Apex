@@ -798,7 +798,7 @@
      Where a tyre touches the road the ground gets less light: the wheel itself keeps part of the sky and sun off it. This is done in
      the ground's own shader, on the sun's light only - like any shadow - so it has the colour every other shadow has on that
      surface (asphalt, painted line, kerb, grass), and where a cast shadow already lies it adds nothing.
-     Its shape: fore and aft the tread lifts off slowly (R - sqrt(R^2 - s^2)), so the shade runs out long behind and ahead of the
+     Its shape: fore and aft the tread lifts off slowly (R - sqrt(R^2 - s^2), worked out so that it cannot go below 0: see gl), so the shade runs out long behind and ahead of the
      wheel; to the side it ends a couple of cm past the tread. Leaned, the inner sidewall comes down: it widens to that side.
      contactGround(scene) switches it on for a world's ground; contactUpdate(list) feeds it the wheels each frame. */
   const CS_N = 16, CS_A = { value: new Float32Array(CS_N * 4) }, CS_B = { value: new Float32Array(CS_N * 4) };      // x y z yaw · R w fade lean
@@ -819,9 +819,13 @@ float axContact( vec3 vp ) {
 		if ( dot( d, d ) > 1.0 || abs( wp.y - a.y ) > 0.6 ) continue;
 		vec2 f = vec2( cos( a.w ), sin( a.w ) );
 		float sl = sin( b.w ), s = dot( d, f ), l = dot( d, vec2( -f.y, f.x ) ) - sl * 0.045, R = b.x, w = b.y * ( 1.0 + 0.9 * abs( sl ) );
-		float gl = abs( s ) < R ? R - sqrt( R * R - s * s ) : R;
+		// the tread's height over the road s along: R - sqrt(R^2 - s^2), written as s^2 / (R + sqrt(R^2 - s^2)) - the same, but never
+		// below 0. Right across the patch (s about 0) the difference form rounds to just under 0 now and then on a GPU (seen on Metal), pow() of
+		// that is NaN, and the sun's light with it: a black line one pixel thin across the road through the patch, as wide as the shade
+		// (2 m), for the odd frame in which a row of pixels falls on it - when the camera moves against the bike, as on hard acceleration
+		float gl = abs( s ) < R ? s * s / ( R + sqrt( max( 0.0, R * R - s * s ) ) ) : R;
 		// an oval, not a strip: widest at the patch, narrowing towards both ends as the tread rises off the road
-		float e = clamp( abs( s ) / 0.6, 0.0, 1.0 ), we = 0.85 * w * sqrt( 1.0 - e * e );
+		float e = clamp( abs( s ) / 0.6, 0.0, 1.0 ), we = 0.85 * w * sqrt( max( 0.0, 1.0 - e * e ) );
 		float c = 1.0 / ( 1.0 + pow( gl / 0.2, 1.5 ) ) * exp( -max( 0.0, abs( l ) - we ) / 0.02 ) * ( 1.0 - smoothstep( 0.45, 0.6, abs( s ) ) );
 		k *= 1.0 - c * b.z;
 	}
