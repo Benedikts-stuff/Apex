@@ -22,7 +22,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const TOL = 0.005, TOL_PASS = 0.012, TOUCH = 0.005;      // [m]
+const TOL = 0.005, TOL_PASS = 0.012, TOUCH = 0.005, JUMP = 0.015;      // [m] (JUMP: a kick in one frame; a contact made or let go at a quick lean scores up to ~1.1 cm)
 const PAIRS = process.argv.slice(2).length ? process.argv.slice(2) : ['capovento:duetto', 'capovento:corsa', 'mesaroja:duetto', 'waldring:duetto', 'waldmoto:supermoto', 'pass:duetto'];
 const CHROME = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome'].find((p) => fs.existsSync(p));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -100,6 +100,38 @@ const SETUP = `(() => { const G = APEX, w = G.world, T = THREE, cells = new Map(
     }
     return sweep.frames;
   };
+  /* continuity: the pose as the lean comes and goes, frame by frame at 60 Hz (upright, over 0.75 s (eased in and out) down to the
+     lean of the sweep, held, back up; the same three ways), at 8 places round the lap, in the middle and 0.8 m in from the edge on the inside. Per joint
+     (knee, elbow, ankle - against the bike, not leaned with it: in its root's frame, in metres) the largest move in one frame, and
+     the largest kick: how far one frame's move stands out the same way from the moves on both sides of it (the smaller of the two
+     differences; 0 where it lies between them). A swell keeps it small, and so does a joint that lands on the road or leaves it (its
+     move changes once, at a frame or over two, and stays); a joint that jumps in one frame - and goes on from there, or back - makes
+     it as big as the jump */
+  window.__rgRamp = () => {
+    const b = G.player, t = b.track, ml = (b.spec.maxLean + 9) * Math.PI / 180, N = t.open ? t.n - 1 : t.n, sc = vis.scale || 1, out = {}; let k = 0;
+    const W = new T.Vector3(), J = { knee: (s) => rig.parts.legs[s].kn, elbow: (s) => rig.parts.arms[s].el, ankle: (s) => rig.parts.legs[s].foot };
+    for (let q = 0; q < 8; q++) for (const sg of [-1, 1]) for (const offIn of [0, t.hw - 0.8]) for (const mode of ['lean', 'save', 'leg']) {
+      const i = 2 + Math.floor((N - 4) * (q + 0.5) / 8), off = sg * offIn, save = mode === 'save' ? 1 : 0, leg = mode === 'leg', top = leg ? 0.42 : ml;
+      const x = t.px[i] + t.nx[i] * off, z = t.pz[i] + t.nz[i] * off, j = (i + 1) % t.n;
+      Object.assign(b, { x, z, y: t.roadY(x, z, i), idx: i, yaw: Math.atan2(t.pz[j] - t.pz[i], t.px[j] - t.px[i]), speed: leg ? 22 : 30, steer: 0, brake: leg ? 0.6 : 0, rearBrake: 0, throttle: leg ? 0 : 0.3,
+        fb: 0, pitch: 0, slope: (t.py[j] - t.py[i]) / t.ds, slipAngle: 0, saveK: save, surf: AX.SURF.ROAD, suspF: 0, suspR: 0, airF: false, airR: false, aLong: 0, crashed: false, riderOn: false });
+      const hist = {};
+      for (let f = 0; f < 30 + 45 + 20 + 45; f++) {
+        const v = f < 30 ? 0 : f < 75 ? (f - 30) / 45 : f < 95 ? 1 : 1 - (f - 95) / 45, u = v * v * (3 - 2 * v);      // (eased: a lean that starts and stops with a corner in it kicks every joint by itself)
+        Object.assign(b, { lean: sg * top * u, hang: sg * (leg ? 0.4 : 1) * u, hangIn: (leg ? 0.4 : 1) * u });
+        Object.assign(vis, leg ? { dgRolled: true, dgOn: true, dgAmt: 1, dgSide: sg } : { dgRolled: false, dgOn: false, dgSide: 0 });
+        AX.Models.syncBike(vis, b, 1 / 60, (k++) / 60); vis.root.updateMatrixWorld(true);
+        for (const nm in J) for (let s = 0; s < 2; s++) {
+          const key = nm + s, H = hist[key] || (hist[key] = []); J[nm](s).getWorldPosition(W); vis.root.worldToLocal(W); H.push([W.x * sc, W.y * sc, W.z * sc]);
+          const n = H.length, at = () => ({ s: +(i * t.ds).toFixed(0), mode, sg, off: +off.toFixed(1), frame: f - 1 }); if (f < 22 || n < 3) continue;
+          const [p0, p1, p2] = [H[n - 3], H[n - 2], H[n - 1]], d1 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], d2 = [p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2]], r = out[nm] || (out[nm] = { d: 0, a: 0 });
+          const dl = Math.hypot(...d2); if (dl > r.d) { r.d = dl; r.dAt = at(); }
+          if (n >= 4) { const pm = H[n - 4], d0 = [p0[0] - pm[0], p0[1] - pm[1], p0[2] - pm[2]], ea = [d1[0] - d0[0], d1[1] - d0[1], d1[2] - d0[2]], eb = [d1[0] - d2[0], d1[1] - d2[1], d1[2] - d2[2]], a = ea[0] * eb[0] + ea[1] * eb[1] + ea[2] * eb[2] > 0 ? Math.min(Math.hypot(...ea), Math.hypot(...eb)) : 0; if (a > r.a) { r.a = a; r.aAt = at(); } }
+        }
+      }
+    }
+    return out;
+  };
   return parts.length; })()`;
 
 async function run(pair, port) {
@@ -130,7 +162,8 @@ async function run(pair, port) {
       if (st.lap > 1 || (st.st !== 'race' && st.st !== 'countdown')) break;
     }
     await ev('__rgSweep()');
-    const res = JSON.parse(await ev('JSON.stringify({ ride: __rg, sweep: __rgSweepRes })')); ws.close(); return { pair, res };
+    const ramp = await ev('__rgRamp()');
+    const res = JSON.parse(await ev('JSON.stringify({ ride: __rg, sweep: __rgSweepRes })')); res.ramp = ramp; ws.close(); return { pair, res };
   } finally { ch.kill('SIGKILL'); try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) { /* in use */ } }
 }
 
@@ -155,6 +188,8 @@ try {
       for (const [k, r] of rider.slice(1, 4)) console.log('       ' + k + ' ' + cm(r.max) + ' ' + JSON.stringify(r.at));
       const bk = res.parts['bike (all parts)']; if (bk) console.log('       (bike, not judged: ' + cm(bk.max) + ' ' + JSON.stringify(bk.at) + ')');
     }
+    const okRamp = Object.values(R.ramp).every((r) => r.a <= JUMP); if (!okRamp) bad++;
+    console.log((okRamp ? 'ok   ' : 'FAIL ') + pair + ' lean ramp at 60 Hz: ' + Object.entries(R.ramp).map(([n, r]) => n + ' moves at most ' + cm(r.d) + ' a frame ' + JSON.stringify(r.dAt) + ', kick at most ' + cm(r.a) + ' ' + JSON.stringify(r.aAt)).join('; ') + ' (max kick ' + cm(JUMP) + ')');
   }
 } finally { srv.kill(); }
 console.log(bad ? bad + ' run(s) with the rider in the ground' : 'all ok');

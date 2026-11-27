@@ -1031,30 +1031,45 @@ float axContact( vec3 vp ) {
     if (h < 0) J.z -= h / GP[2];
   }
   /* the arm at the elbow as it is drawn (the upper arm, the forearm and the elbow's ball, their cuffs): its lowest point over the ground.
-     clearGround holds the elbow joint 7 cm up, a margin found against the old plane, which lay 1.4 cm and more under the asphalt you see;
-     over the real ground the arm hovered 1-2 cm over it while its scrape line was drawn. Down (elbowDown), the elbow now goes as far
-     as the arm's lowest point needs to touch; never further in (Task 12) */
+     The elbow's reach for the road aims at that point, not at a joint 7 cm up (a margin found against the old plane, which lay 1.4 cm
+     and more under the asphalt you see: over the real ground the arm hovered 2.4 cm while its scrape line was drawn) - Task 12 */
   function armLow(A) {
     let h = 1e9;
     for (const o of [A.up, A.lo, A.el]) { o.updateMatrix(); const P = partPts(o), e = o.matrix.elements; for (let k = 0; k < P.length; k += 3) { const x = P[k], y = P[k + 1], z = P[k + 2]; h = Math.min(h, gh(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14])); } }
     return h;
   }
-  function elbowSettle(A, J, sh, wr, phi, down) {
-    if (Math.abs(phi) < 0.05 || Math.abs(GP[2]) < 0.04 || gh(J.x, J.y, J.z) > 0.2) return;      // (far off the ground: nothing to do)
-    for (let it = 0; it < 2; it++) {      // (twice: the lowest point need not lie right at the joint)
-      const h = armLow(A); if (!(h < -0.001 || (down && h > 0.001))) return;
-      J.z -= h / GP[2]; setLimb(A.up, sh, J); setLimb(A.lo, J, wr); A.el.position.copy(J);
-    }
+  const setArm = (A, sh, J, wr) => { setLimb(A.up, sh, J); setLimb(A.lo, J, wr); A.el.position.copy(J); };
+  // the elbow's margin for clearGround: how far the arm reaches below the elbow joint, as it is posed now (+ 1 mm)
+  function elbowMargin(A, sh, J, wr, phi, reach) {
+    if (Math.abs(phi) < 0.05 || Math.abs(GP[2]) < 0.04 || (!reach && gh(J.x, J.y, J.z) > 0.3)) return 0.07;      // (clearGround does not look at it then)
+    setArm(A, sh, J, wr); return gh(J.x, J.y, J.z) - armLow(A) + 0.001;
   }
-  function clearGround(p, phi, margin, reach) {
-    if (Math.abs(phi) < 0.05 || Math.abs(GP[2]) < 0.04) return false;      // (|nz| small: the ground leans with the bike, nothing to reach)
+  // ... and never into the road: what the joint's move leaves (the arm turns a little with it) is pushed out, only out
+  function elbowSettle(A, J, sh, wr, phi) {
+    if (Math.abs(phi) < 0.05 || Math.abs(GP[2]) < 0.04 || gh(J.x, J.y, J.z) > 0.2) return;
+    for (let it = 0; it < 2; it++) { const h = armLow(A); if (h >= 0) return; J.z -= h / GP[2]; setArm(A, sh, J, wr); }
+  }
+  /* RS: whose reach clearGround eases (rig.rw: per joint, how far the reach has taken it this frame) and how fast (from poseRider's
+     k): the reach comes in and goes as a swell over about a quarter of a second, not in the two or three frames its window takes at a
+     quick flick (the elbow went 12 cm in one frame, the knee 5). A joint that would end up in the road is still held out at once */
+  const RS = { rig: null, kk: 1 };
+  function clearGround(p, phi, margin, reach, key, soft) {
+    const rw = RS.rig && key ? RS.rig.rw : null;
+    if (Math.abs(phi) < 0.05 || Math.abs(GP[2]) < 0.04) {      // (|nz| small: the ground leans with the bike, nothing to reach)
+      if (rw && rw[key]) { rw[key] = lerp(rw[key], 0, RS.kk); p.z += rw[key]; }      // (a reach still under way eases off)
+      return false;
+    }
     const h = gh(p.x, p.y, p.z), zAt = (m) => (m - GP[3] - GP[0] * p.x - GP[1] * p.y) / GP[2];      // zAt(m): where p is m over the ground
     // reach: the rider puts the knee (or elbow) down, so pull the joint out until it just touches
     // (the limb goes out gradually as the lean comes, the last bit of the way only once it is nearly there - never in one jump)
-    if (reach && h > margin) { const z = zAt(margin), w = 1 - smoothstep(reach * 0.55, reach, Math.abs(z)); if (w > 0) { p.z = lerp(p.z, z, w); return w > 0.97; } return false; }
-    if (h >= margin + 0.012) return false;
-    if (h < margin) p.z = zAt(margin);
-    return true;                          // the slider / elbow is on the asphalt
+    const w = reach && h > margin ? 1 - smoothstep(reach * 0.55, reach, Math.abs(zAt(margin))) : 0, dz = w > 0 ? (zAt(margin) - p.z) * w : 0;
+    let moved = dz;
+    if (rw) { moved = rw[key] = lerp(rw[key] || 0, dz, RS.kk); }
+    p.z += moved;
+    const h2 = gh(p.x, p.y, p.z);
+    if (h2 < margin && !soft) p.z = zAt(margin);      // never into the road (also where the eased reach overshoots)
+    if (reach && h > margin) return w > 0.97 && Math.abs(moved - dz) < 0.005;
+    return h2 < margin + 0.012;                          // the slider / elbow is on the asphalt
   }
   // the knee slider sits on the outside of the knee: +x the way the kneecap points (away from the bend), y along the leg, z out
   const _kf = new THREE.Vector3(), _ku = new THREE.Vector3(), _ko = new THREE.Vector3(), _km = new THREE.Matrix4();
@@ -1083,6 +1098,7 @@ float axContact( vec3 vp ) {
      the forearm from elbow to wrist (the hand is a piece of its own now, so the forearm is shorter than the one that used to reach the grip) */
   const HAND = { kn: [0.01537, 0.02459], wrist: [-0.088, 0.043], wa: Math.atan2(0.043, -0.088), l1: 0.045, l2: Math.hypot(0.0072, 0.0274), ca: Math.atan2(-0.0274, 0.0072), travel: 0.022, wrap: [0.0149, -0.0134], fore: 0.215 }, _hx = new THREE.Vector3(), _hy = new THREE.Vector3(), _hz = new THREE.Vector3(), _hw = new THREE.Vector3();
   function poseRider(rig, st, k) {
+    RS.rig = rig; RS.kk = Math.min(1, k * 1.4); if (!rig.rw) rig.rw = {};
     rig.twist = lerp(rig.twist, st.throttle || 0, Math.min(1, k * 1.6)); rig.pull[1] = lerp(rig.pull[1], st.brake || 0, Math.min(1, k * 2)); rig.pull[0] = lerp(rig.pull[0], st.clutch || 0, Math.min(1, k * 2.4));
     rig.hang = lerp(rig.hang, st.lean, k); rig.tuck = lerp(rig.tuck, st.tuck, k); rig.sit = lerp(rig.sit, st.sit, k); rig.dangle = lerp(rig.dangle || 0, st.dangle || 0, k * 0.6); rig.save = lerp(rig.save || 0, st.save || 0, k * 1.5);
     rig.sway = lerp(rig.sway || 0, st.sway || 0, Math.min(1, k * 0.7));      // the rear wandering under him (syncBike): his upper body stays on the line, a moment late
@@ -1123,9 +1139,9 @@ float axContact( vec3 vp ) {
         _hx.set(1, 0, 0).addScaledVector(_hz, -_hz.x).normalize(); _hy.crossVectors(_hz, _hx);
         const r = rig.roll[s] + (s === 1 ? rig.twist * 0.42 : 0), cr = Math.cos(r), sr = Math.sin(r);
         _hw.copy(_b).addScaledVector(_hx, HAND.wrist[0] * cr - HAND.wrist[1] * sr).addScaledVector(_hy, HAND.wrist[0] * sr + HAND.wrist[1] * cr);
-        ik(_a, _hw, 0.285, HAND.fore, pole, J.c); rig.elbowDown[s] = clearGround(J.c, ph, 0.07, elbowReach(inside, inLean, rig.save)) && inside > 0.5 - 0.25 * rig.save;
+        ik(_a, _hw, 0.285, HAND.fore, pole, J.c); const er = elbowReach(inside, inLean, rig.save); rig.elbowDown[s] = clearGround(J.c, ph, elbowMargin(A, _a, J.c, _hw, ph, er), er, 'e' + s) && inside > 0.5 - 0.25 * rig.save;
         _d.subVectors(J.c, _hw); const want = clamp(AX.wrapAngle(Math.atan2(_d.dot(_hy), _d.dot(_hx)) - HAND.wa) * 0.7, -0.8, 1.2);      // (the wrist takes up the rest) rig.roll[s] = lerp(rig.roll[s], want, Math.min(1, k * 1.5));
-        setLimb(A.up, _a, J.c); setLimb(A.lo, J.c, _hw); A.sh.position.copy(_a); A.el.position.copy(J.c); A.hand.position.copy(_b); elbowSettle(A, J.c, _a, _hw, ph, rig.elbowDown[s]);
+        setLimb(A.up, _a, J.c); setLimb(A.lo, J.c, _hw); A.sh.position.copy(_a); A.el.position.copy(J.c); A.hand.position.copy(_b); elbowSettle(A, J.c, _a, _hw, ph);
         _x.copy(_hx).multiplyScalar(cr).addScaledVector(_hy, sr); _d.copy(_hy).multiplyScalar(cr).addScaledVector(_hx, -sr); _m4.makeBasis(_x, _d, _hz); A.hand.quaternion.setFromRotationMatrix(_m4);
         if (A.fingers) {
           // index and middle finger lie on the lever: two joints, bent so that the crook of the finger stays on the lever wherever the hand has rolled
@@ -1142,8 +1158,8 @@ float axContact( vec3 vp ) {
         _x.crossVectors(_y, _z).normalize();      // (the torso's forward axis, borrowed above, back for the legs)
       } else {
         ik(_a, _b, 0.285, 0.275, pole, J.c);
-        rig.elbowDown[s] = clearGround(J.c, ph, 0.07, elbowReach(inside, inLean, rig.save)) && inside > 0.5 - 0.25 * rig.save;
-        setLimb(A.up, _a, J.c); setLimb(A.lo, J.c, _b); A.sh.position.copy(_a); A.el.position.copy(J.c); A.hand.position.copy(_b); elbowSettle(A, J.c, _a, _b, ph, rig.elbowDown[s]);
+        const er = elbowReach(inside, inLean, rig.save); rig.elbowDown[s] = clearGround(J.c, ph, elbowMargin(A, _a, J.c, _b, ph, er), er, 'e' + s) && inside > 0.5 - 0.25 * rig.save;
+        setLimb(A.up, _a, J.c); setLimb(A.lo, J.c, _b); A.sh.position.copy(_a); A.el.position.copy(J.c); A.hand.position.copy(_b); elbowSettle(A, J.c, _a, _b, ph);
       }
       // leg
       const Lg = rig.parts.legs[s];
@@ -1162,13 +1178,22 @@ float axContact( vec3 vp ) {
         // leaned (or sliding) to that side, the boot reaches the asphalt and drags along it. What touches is the boot's lowest point, not
         // the ankle: toe down, the boot reaches 10-15 cm below the ankle, and with the ankle held 3 cm over the road the toe went into it (Task 12)
         toe = (mt ? 0.1 : -0.75) * w;      // toe down when the leg is out (supermoto: the sole skims the road, toe up)
-        rig.footDown[s] = clearGround(_b, ph, 0.001 + bootBelow(Lg, toe), !mt && w > 0.7 && sg * ph > 0 ? 0.62 : 0) && w > 0.5;      // (only towards its own side: leaned the other way, the road here is out of reach; in the motard style the boot is never reached out)
-        // nearly upright clearGround leaves it be: a toe still in the road comes up as far as it must (smoothly: the turn that just clears it)
+        // the reach (drag) only - (only towards its own side: leaned the other way, the road here is out of reach; in the motard style the boot is never reached out)
+        clearGround(_b, ph, 0.001 + bootBelow(Lg, toe), !mt && w > 0.7 && sg * ph > 0 ? 0.62 : 0, 'f' + s, true);
+        // and never into the road, at any lean: the toe comes up as far as it must (the turn that just clears it), and only if a flat
+        // boot would still touch does the ankle rise, square to the ground - no sideways swing, which grew without bound as the bike
+        // came upright (Task 12: in one frame the boot jumped 8 cm where clearGround's push gave way to this one)
         const clr = (r) => gh(_b.x, _b.y, _b.z) - bootBelow(Lg, r) - 0.001;
-        if (clr(toe) < 0) { let lo = 0, hi = 1; if (clr(0) < 0) { _b.y -= clr(0) / GP[1]; hi = 0; } else for (let k = 0; k < 10; k++) { const m = (lo + hi) / 2; if (clr(toe * m) < 0) hi = m; else lo = m; } toe *= lo; }
+        if (clr(toe) < 0) {
+          let lo = 0, hi = 1;
+          if (clr(0) < 0) { const d = -clr(0) / (GP[0] * GP[0] + GP[1] * GP[1] + GP[2] * GP[2]); _b.x += GP[0] * d; _b.y += GP[1] * d; _b.z += GP[2] * d; hi = 0; }
+          else for (let k = 0; k < 12; k++) { const m = (lo + hi) / 2; if (clr(toe * m) < 0) hi = m; else lo = m; }
+          toe *= lo;
+        }
+        rig.footDown[s] = clr(toe) < 0.012 && w > 0.5;
       }
       J.pole.set(0.9 - dg * 0.5, 0.5 - inside * 0.5 + dg * 0.5, sg * (0.25 + inside * 1.6 + dg * 1.1));
-      ik(_a, _b, 0.44, 0.44, J.pole, J.c); rig.kneeDown[s] = clearGround(J.c, ph, Lg.puck ? 0.084 : 0.075, (0.7 + 0.2 * rig.save) * (1 - smoothstep(0.1, 0.2, dg)) * smoothstep(0.4, 0.6, inside) * smoothstep(0.62, 0.78, inLean + 0.2 * rig.save)) && inside > 0.3;      // (the reach comes in by degrees, like the elbow's)      // the slider, not the knee, is what touches
+      ik(_a, _b, 0.44, 0.44, J.pole, J.c); rig.kneeDown[s] = clearGround(J.c, ph, Lg.puck ? 0.084 : 0.075, (0.7 + 0.2 * rig.save) * (1 - smoothstep(0.1, 0.2, dg)) * smoothstep(0.4, 0.6, inside) * smoothstep(0.62, 0.78, inLean + 0.2 * rig.save), 'k' + s) && inside > 0.3;      // (the reach comes in by degrees, like the elbow's)      // the slider, not the knee, is what touches
       setKnee(Lg, _a, J.c, _b, sg); puckClear(Lg, J.c, ph);      // (the slider, as the leg now turns it, onto the ground and not into it)
       setLimb(Lg.up, _a, J.c); setLimb(Lg.lo, J.c, _b); setKnee(Lg, _a, J.c, _b, sg); Lg.hip.position.copy(_a); Lg.kn.position.copy(J.c); Lg.foot.position.set(_b.x + 0.03, _b.y - 0.01, _b.z);
       Lg.foot.rotation.set(0, 0, toe);
