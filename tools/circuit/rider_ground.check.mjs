@@ -22,10 +22,56 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const TOL = 0.005, TOL_PASS = 0.012, TOUCH = 0.005, JUMP = 0.015;      // [m] (JUMP: a kick in one frame; a contact made or let go at a quick lean scores up to ~1.1 cm)
-const PAIRS = process.argv.slice(2).length ? process.argv.slice(2) : ['capovento:duetto', 'capovento:corsa', 'mesaroja:duetto', 'waldring:duetto', 'waldmoto:supermoto', 'pass:duetto'];
+const TOL = 0.005, TOL_PASS = 0.012, TOUCH = 0.005, JUMP = 0.015;      // [m] (JUMP: a jump over 1-3 frames, kickOf; a contact made or let go at a quick lean scores up to ~1.1 cm)
+const ARGS = process.argv.slice(2).filter((a) => !a.startsWith('--')), PAIRS = ARGS.length ? ARGS : ['capovento:duetto', 'capovento:corsa', 'mesaroja:duetto', 'waldring:duetto', 'waldmoto:supermoto', 'pass:duetto'];
 const CHROME = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome'].find((p) => fs.existsSync(p));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* the kick (see __rgRamp): has a joint jumped - over one, two or three frames (m)? Its path before frame f (the parabola through its
+   positions at f - 4, f - 2 and f) and its path after f + m (through f + m, f + m + 2, f + m + 4) are carried into the m frames
+   between (and so are the straight lines through the two frames on either side of the gap); the kick is how close they come there. A joint whose move only changes - it lands on the road, leaves it, turns
+   round, swells, speeds up as it slides - has the two meet in between: about 0. A jump of S puts them S apart, whatever the drift.
+   From frame `from` on (the pose has settled). Returns { kick, m, frame } */
+function kickOf(P, from) {
+  const n = P.length / 3, at = (f, c) => P[f * 3 + c]; let best = { kick: 0, m: 1, frame: -1 };
+  for (const m of [1, 2, 3]) for (let f = from + 4; f + m + 4 < n; f++) {
+    let close = 1e9, near = 1e9;
+    for (let t = 0; t <= m + 1e-9; t += 0.25) {
+      let d2 = 0, e2 = 0;
+      for (let c = 0; c < 3; c++) {
+        const b0 = at(f, c), b2 = at(f - 2, c), b4 = at(f - 4, c), vb = (3 * b0 - 4 * b2 + b4) / 4, ab = (b0 - 2 * b2 + b4) / 4;
+        const a0 = at(f + m, c), a2 = at(f + m + 2, c), a4 = at(f + m + 4, c), va = (-3 * a0 + 4 * a2 - a4) / 4, aa = (a0 - 2 * a2 + a4) / 4, u = t - m;
+        d2 += (b0 + vb * t + ab * t * t / 2 - (a0 + va * u + aa * u * u / 2)) ** 2;
+        e2 += (b0 + (b0 - at(f - 1, c)) * t - (a0 + (at(f + m + 1, c) - a0) * u)) ** 2;      // (and the straight lines through the frames right at the gap)
+      }
+      close = Math.min(close, Math.sqrt(d2)); near = Math.min(near, Math.sqrt(e2));
+    }
+    close = Math.min(close, near);      // (a jump shows in both; a contact a frame or two beyond the gap spoils only the wider one)
+    if (close > best.kick) best = { kick: close, m, frame: f };
+  }
+  return best;
+}
+const moveOf = (P, from) => { let d = 0; for (let f = from + 1; f < P.length / 3; f++) d = Math.max(d, Math.hypot(P[f * 3] - P[f * 3 - 3], P[f * 3 + 1] - P[f * 3 - 2], P[f * 3 + 2] - P[f * 3 - 1])); return d; };
+/* self-test of the kick on made-up paths (140 frames): a jump of 3 or 10 cm over 1, 2 or 3 frames, alone or on a drift of 5 cm a
+   frame, must be caught; the lean ramp's own shapes must not - an eased swell of 30 cm over 15 frames (the eased reach), an eased
+   ramp of 1 m over 45 frames, a move that turns round or stops at once (a joint landing on the road), a joint set off by a contact
+   (0.9 to 4 cm a frame at once, then slowing: the knee as the dangling leg's knee meets the road), and a knee sliding out ever
+   faster as the bike comes up (the hold on the road goes as 1 / sin lean) that then lifts off */
+function selfTest() {
+  const path = (fn) => { const P = []; for (let f = 0; f < 140; f++) P.push(fn(f), 0, 0); return P; };
+  const vel = (vs) => { const P = []; let x = [0, 0, 0]; for (let f = 0; f < 140; f++) { const v = vs(f); x = x.map((q, i) => q + v[i]); P.push(...x); } return P; };
+  const step = (f0, len, S) => (f) => S * Math.min(1, Math.max(0, (f - f0 + 1) / len));      // (len moves of S / len each, the first one into frame f0)
+  const ease = (f0, len, S) => (f) => { const v = Math.min(1, Math.max(0, (f - f0) / len)); return S * v * v * (3 - 2 * v); };
+  const cases = [];
+  for (const S of [0.03, 0.1]) for (const len of [1, 2, 3]) for (const drift of [0, 0.05]) cases.push([S * 100 + ' cm jump over ' + len + ' frame(s)' + (drift ? ' on a 5 cm/frame drift' : ''), path((f) => step(60, len, S)(f) + drift * f), true]);
+  cases.push(['eased swell 30 cm over 15 frames', path(ease(50, 15, 0.3)), false], ['eased ramp 1 m over 45 frames', path(ease(30, 45, 1)), false],
+    ['turns round at once, 4 cm a frame', path((f) => f < 70 ? 0.04 * f : 0.04 * 70 - 0.04 * (f - 70)), false], ['lands and stops, 4 cm a frame', path((f) => 0.04 * Math.min(f, 70)), false],
+    ['set off by a contact', vel((f) => [f < 57 ? 0.009 : 0.0405 * Math.pow(0.85, f - 57), 0, 0]), false],
+    ['slides out ever faster, then lifts off', vel((f) => f < 112 ? [0, 0, 0.0094 * Math.pow(1.13, f - 102)] : f === 112 ? [0, 0.0184, 0.0202] : [0, 0.038, 0]), false]);
+  let ok = true; const lines = [];
+  for (const [name, P, want] of cases) { const k = kickOf(P, 22), hit = k.kick > JUMP; if (hit !== want) ok = false; lines.push((hit === want ? 'ok   ' : 'FAIL ') + 'self-test: ' + name + ': kick ' + (k.kick * 100).toFixed(1) + ' cm (scale ' + k.m + ')' + (want ? ', caught' : ', passes')); }
+  return { ok, lines };
+}
 
 // the probe that runs in the page: the drawn surface in 1 m cells, the rider's drawn parts, and per frame the deepest point of each part
 const SETUP = `(() => { const G = APEX, w = G.world, T = THREE, cells = new Map(), tri = [], v = new T.Vector3();
@@ -102,13 +148,10 @@ const SETUP = `(() => { const G = APEX, w = G.world, T = THREE, cells = new Map(
   };
   /* continuity: the pose as the lean comes and goes, frame by frame at 60 Hz (upright, over 0.75 s (eased in and out) down to the
      lean of the sweep, held, back up; the same three ways), at 8 places round the lap, in the middle and 0.8 m in from the edge on the inside. Per joint
-     (knee, elbow, ankle - against the bike, not leaned with it: in its root's frame, in metres) the largest move in one frame, and
-     the largest kick: how far one frame's move stands out the same way from the moves on both sides of it (the smaller of the two
-     differences; 0 where it lies between them). A swell keeps it small, and so does a joint that lands on the road or leaves it (its
-     move changes once, at a frame or over two, and stays); a joint that jumps in one frame - and goes on from there, or back - makes
-     it as big as the jump */
+     (knee, elbow, ankle - against the bike, not leaned with it: in its root's frame, in metres) the positions, frame by frame; the
+     check (kickOf, in node) finds the largest move in one frame and the largest jump over one, two or three frames */
   window.__rgRamp = () => {
-    const b = G.player, t = b.track, ml = (b.spec.maxLean + 9) * Math.PI / 180, N = t.open ? t.n - 1 : t.n, sc = vis.scale || 1, out = {}; let k = 0;
+    const b = G.player, t = b.track, ml = (b.spec.maxLean + 9) * Math.PI / 180, N = t.open ? t.n - 1 : t.n, sc = vis.scale || 1, out = []; let k = 0;
     const W = new T.Vector3(), J = { knee: (s) => rig.parts.legs[s].kn, elbow: (s) => rig.parts.arms[s].el, ankle: (s) => rig.parts.legs[s].foot };
     for (let q = 0; q < 8; q++) for (const sg of [-1, 1]) for (const offIn of [0, t.hw - 0.8]) for (const mode of ['lean', 'save', 'leg']) {
       const i = 2 + Math.floor((N - 4) * (q + 0.5) / 8), off = sg * offIn, save = mode === 'save' ? 1 : 0, leg = mode === 'leg', top = leg ? 0.42 : ml;
@@ -121,14 +164,9 @@ const SETUP = `(() => { const G = APEX, w = G.world, T = THREE, cells = new Map(
         Object.assign(b, { lean: sg * top * u, hang: sg * (leg ? 0.4 : 1) * u, hangIn: (leg ? 0.4 : 1) * u });
         Object.assign(vis, leg ? { dgRolled: true, dgOn: true, dgAmt: 1, dgSide: sg } : { dgRolled: false, dgOn: false, dgSide: 0 });
         AX.Models.syncBike(vis, b, 1 / 60, (k++) / 60); vis.root.updateMatrixWorld(true);
-        for (const nm in J) for (let s = 0; s < 2; s++) {
-          const key = nm + s, H = hist[key] || (hist[key] = []); J[nm](s).getWorldPosition(W); vis.root.worldToLocal(W); H.push([W.x * sc, W.y * sc, W.z * sc]);
-          const n = H.length, at = () => ({ s: +(i * t.ds).toFixed(0), mode, sg, off: +off.toFixed(1), frame: f - 1 }); if (f < 22 || n < 3) continue;
-          const [p0, p1, p2] = [H[n - 3], H[n - 2], H[n - 1]], d1 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], d2 = [p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2]], r = out[nm] || (out[nm] = { d: 0, a: 0 });
-          const dl = Math.hypot(...d2); if (dl > r.d) { r.d = dl; r.dAt = at(); }
-          if (n >= 4) { const pm = H[n - 4], d0 = [p0[0] - pm[0], p0[1] - pm[1], p0[2] - pm[2]], ea = [d1[0] - d0[0], d1[1] - d0[1], d1[2] - d0[2]], eb = [d1[0] - d2[0], d1[1] - d2[1], d1[2] - d2[2]], a = ea[0] * eb[0] + ea[1] * eb[1] + ea[2] * eb[2] > 0 ? Math.min(Math.hypot(...ea), Math.hypot(...eb)) : 0; if (a > r.a) { r.a = a; r.aAt = at(); } }
-        }
+        for (const nm in J) for (let s = 0; s < 2; s++) { const key = nm + s, H = hist[key] || (hist[key] = []); J[nm](s).getWorldPosition(W); vis.root.worldToLocal(W); H.push(+(W.x * sc).toFixed(5), +(W.y * sc).toFixed(5), +(W.z * sc).toFixed(5)); }
       }
+      out.push({ at: { s: +(i * t.ds).toFixed(0), mode, sg, off: +off.toFixed(1) }, hist });
     }
     return out;
   };
@@ -167,6 +205,8 @@ async function run(pair, port) {
   } finally { ch.kill('SIGKILL'); try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) { /* in use */ } }
 }
 
+const ST = selfTest(); ST.lines.forEach((l) => console.log(l)); if (!ST.ok) { console.log('the kick misses or flags what it should not: no runs'); process.exit(1); }
+if (process.argv.includes('--self-test')) process.exit(0);
 const port = 8700 + Math.floor(Math.random() * 200), srv = spawn('python3', [path.join(ROOT, 'serve.py'), String(port)], { stdio: 'ignore' });
 let bad = 0;
 try {
@@ -188,8 +228,16 @@ try {
       for (const [k, r] of rider.slice(1, 4)) console.log('       ' + k + ' ' + cm(r.max) + ' ' + JSON.stringify(r.at));
       const bk = res.parts['bike (all parts)']; if (bk) console.log('       (bike, not judged: ' + cm(bk.max) + ' ' + JSON.stringify(bk.at) + ')');
     }
-    const okRamp = Object.values(R.ramp).every((r) => r.a <= JUMP); if (!okRamp) bad++;
-    console.log((okRamp ? 'ok   ' : 'FAIL ') + pair + ' lean ramp at 60 Hz: ' + Object.entries(R.ramp).map(([n, r]) => n + ' moves at most ' + cm(r.d) + ' a frame ' + JSON.stringify(r.dAt) + ', kick at most ' + cm(r.a) + ' ' + JSON.stringify(r.aAt)).join('; ') + ' (max kick ' + cm(JUMP) + ')');
+    const RM = {};
+    for (const c of R.ramp) for (const key in c.hist) {
+      const nm = key.slice(0, -1), k = kickOf(c.hist[key], 22), d = moveOf(c.hist[key], 22), r = RM[nm] || (RM[nm] = { kick: 0, d: 0 });
+      if (k.kick > r.kick) { r.kick = k.kick; r.at = { ...c.at, side: +key.slice(-1), frame: k.frame, scale: k.m }; r.P = c.hist[key]; }
+      if (d > r.d) { r.d = d; r.dAt = { ...c.at, side: +key.slice(-1) }; }
+    }
+    const okRamp = Object.values(RM).every((r) => r.kick <= JUMP); if (!okRamp) bad++;
+    if (process.env.RG_DUMP) for (const [n, r] of Object.entries(RM)) { const P = r.P, rows = []; for (let f = Math.max(1, r.at.frame - 6); f < Math.min(P.length / 3, r.at.frame + 10); f++) rows.push(f + ': ' + [0, 1, 2].map((q) => ((P[f * 3 + q] - P[f * 3 + q - 3]) * 100).toFixed(2)).join(' ')); console.log('  dump ' + n + ' ' + JSON.stringify(r.at) + '\n    ' + rows.join('\n    ')); }
+    for (const r of Object.values(RM)) delete r.P;
+    console.log((okRamp ? 'ok   ' : 'FAIL ') + pair + ' lean ramp at 60 Hz (' + R.ramp.length + ' runs): ' + Object.entries(RM).map(([n, r]) => n + ' moves at most ' + cm(r.d) + ' a frame, kick at most ' + cm(r.kick) + ' ' + JSON.stringify(r.at)).join('; ') + ' (max kick ' + cm(JUMP) + ', over 1, 2 or 3 frames)');
   }
 } finally { srv.kill(); }
 console.log(bad ? bad + ' run(s) with the rider in the ground' : 'all ok');
