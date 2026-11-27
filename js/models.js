@@ -995,14 +995,49 @@ float axContact( vec3 vp ) {
   // how far the elbow may be pulled out to the asphalt: hung right off and leaned far over - or holding up a front that slips away (save)
   // how far the elbow may reach for the road: it comes in by degrees with the lean and the hang-off (a switch here made the arm jump)
   const elbowReach = (inside, inLean, save) => (0.62 + 0.3 * save) * Math.max(smoothstep(0.7, 0.9, inside) * smoothstep(0.92, 1.08, inLean), smoothstep(0.2, 0.4, save) * smoothstep(0.3, 0.5, inside) * smoothstep(0.62, 0.78, inLean));
+  /* the points of a rider part (o: the boot or the knee puck, with its pieces) in its own frame: the vertices it is drawn with
+     (AX.RiderBatch's geometry, its instance scale and the piece's place), at most ~300 of them; cached on the part */
+  const _pv = new THREE.Vector3();
+  function partPts(o) {
+    if (o.userData.pts) return o.userData.pts; const out = [];
+    o.traverse((m) => {
+      if (!m.isMesh) return; const rb = m.userData.rb, g = rb ? RB.geos[rb.key] : m.geometry, P = g && g.attributes.position; if (!P) return;
+      m.updateMatrix(); const M = new THREE.Matrix4(); for (let q = m; q && q !== o; q = q.parent) M.premultiply(q.matrix);
+      if (rb && rb.scale) M.multiply(rb.scale); const st = Math.max(1, Math.floor(P.count / 300));
+      for (let k = 0; k < P.count; k += st) { _pv.fromBufferAttribute(P, k).applyMatrix4(M); out.push(_pv.x, _pv.y, _pv.z); }
+    });
+    return (o.userData.pts = new Float32Array(out));
+  }
+  /* the ground on the side being posed, as a plane in the rider's own frame: a point p lies h = n·p + b over it (GP = [nx, ny, nz, b]).
+     On a track syncBike works it out from the surface as drawn and the bike's frames as they stand (rig.gp, groundPlanes); else the
+     bike's own plane, leaned by phi, as it always was (the studio, the photo set) */
+  const GP = [0, 1, 0, 0];
+  function groundSide(rig, s, phi) { const g = rig.gp && rig.gp[s]; if (g) { GP[0] = g[0]; GP[1] = g[1]; GP[2] = g[2]; GP[3] = g[3]; } else { GP[0] = 0; GP[1] = Math.cos(phi); GP[2] = -Math.sin(phi); GP[3] = 0; } }
+  const gh = (x, y, z) => GP[0] * x + GP[1] * y + GP[2] * z + GP[3];
+  /* how far the boot (turned toe down by rot about z) reaches below the ankle point _b, square to the ground, where poseRider puts it
+     (_b + (0.03, -0.01, 0)) */
+  function bootBelow(Lg, rot) {
+    const P = partPts(Lg.foot), cr = Math.cos(rot), sr = Math.sin(rot); let d = 0;
+    for (let k = 0; k < P.length; k += 3) { const x = P[k], y = P[k + 1]; d = Math.max(d, -(GP[0] * (0.03 + x * cr - y * sr) + GP[1] * (-0.01 + x * sr + y * cr) + GP[2] * P[k + 2])); }
+    return d;
+  }
+  /* the knee slider's lowest point over the ground (set by setKnee at the knee J): with the knee joint held at its margin the slider can
+     still reach 2-3 cm lower, as the leg turns - the knee then goes out so far that the slider just touches */
+  const _pq = new THREE.Vector3();
+  function puckClear(Lg, J, phi) {
+    if (!Lg.puck || Math.abs(phi) < 0.05 || Math.abs(GP[2]) < 0.04) return;
+    const P = partPts(Lg.puck); let h = 1e9;
+    for (let k = 0; k < P.length; k += 3) { _pq.set(P[k], P[k + 1], P[k + 2]).applyQuaternion(Lg.puck.quaternion); h = Math.min(h, gh(J.x + _pq.x, J.y + _pq.y, J.z + _pq.z)); }
+    if (h < 0) J.z -= h / GP[2];
+  }
   function clearGround(p, phi, margin, reach) {
-    if (Math.abs(phi) < 0.05) return false; const c = Math.cos(phi), s = Math.sin(phi);
-    const h = p.y * c - p.z * s;
+    if (Math.abs(phi) < 0.05 || Math.abs(GP[2]) < 0.04) return false;      // (|nz| small: the ground leans with the bike, nothing to reach)
+    const h = gh(p.x, p.y, p.z), zAt = (m) => (m - GP[3] - GP[0] * p.x - GP[1] * p.y) / GP[2];      // zAt(m): where p is m over the ground
     // reach: the rider puts the knee (or elbow) down, so pull the joint out until it just touches
     // (the limb goes out gradually as the lean comes, the last bit of the way only once it is nearly there - never in one jump)
-    if (reach && h > margin) { const z = (p.y * c - margin) / s, w = 1 - smoothstep(reach * 0.55, reach, Math.abs(z)); if (w > 0) { p.z = lerp(p.z, z, w); return w > 0.97; } return false; }
+    if (reach && h > margin) { const z = zAt(margin), w = 1 - smoothstep(reach * 0.55, reach, Math.abs(z)); if (w > 0) { p.z = lerp(p.z, z, w); return w > 0.97; } return false; }
     if (h >= margin + 0.012) return false;
-    if (h < margin) p.z = (p.y * c - margin) / s;
+    if (h < margin) p.z = zAt(margin);
     return true;                          // the slider / elbow is on the asphalt
   }
   // the knee slider sits on the outside of the knee: +x the way the kneecap points (away from the bend), y along the leg, z out
@@ -1056,6 +1091,8 @@ float axContact( vec3 vp ) {
     J.head.z += h * 0.03; rig.helmet.position.copy(J.head);
     for (let s = 0; s < 2; s++) {
       const sg = s === 0 ? -1 : 1, inside = sg * h > 0 ? Math.abs(h) : 0, outside = sg * h < 0 ? Math.abs(h) : 0;
+      const ph = rig.bikeLean || 0, inLean = ph * sg > 0 ? Math.abs(ph) : 0;
+      groundSide(rig, s, ph);      // the ground this side's knee, elbow and boot reach for (clearGround)
       // arm
       const A = rig.parts.arms[s];
       _a.copy(J.S).addScaledVector(_z, sg * 0.192).addScaledVector(_y, -0.045);
@@ -1063,7 +1100,6 @@ float axContact( vec3 vp ) {
       rig.poleTmp = _d; const pole = mt ? J.pole.set(-0.3, -0.18 - inside * 0.25, sg * (1.1 + inside * 0.2))      // supermoto: elbows high and wide
         : nk ? J.pole.set(-0.42, -0.72 - inside * 0.3, sg * (0.82 + tk * 0.1 + inside * 0.3))      // wide bars: elbows out and up, ready to push
         : J.pole.set(-0.5, -1.0 - inside * 0.3 + outside * 1.4, sg * (0.42 + tk * 0.1 + inside * 0.3 + outside * 0.6));      // sport bike: hanging off, the outside arm reaches across the tank - its elbow comes up and out, over the tank instead of through it
-      const ph = rig.bikeLean || 0, inLean = ph * sg > 0 ? Math.abs(ph) : 0;
       if (rig.hands) {
         // the hand is closed round the grip: z along the grip's axis, x ahead, y up, rolled about the grip so that its wrist lines up with the forearm
         // (the right hand rolls further with the throttle). The arm reaches for the wrist, not for the grip.
@@ -1100,20 +1136,26 @@ float axContact( vec3 vp ) {
       _b.set(fx, fy, sg * fz);
       let dg = sg * rig.dangle > 0 ? Math.abs(rig.dangle) : 0;           // MotoGP leg dangle on the brakes
       const out = mt && st.legs ? st.legs[s] : 0; if (out > dg) dg = out;      // supermoto: the inside boot comes off the peg for the whole corner (syncBike decides when, so it cannot flap)
-      rig.footDown[s] = false;
+      rig.footDown[s] = false; let toe = 0;
       if (dg > 0.01) {
         // the boot leaves the peg, swings forward and out beside the front of the engine, toe down, hovering just off the
         // tarmac; the knee points out and up. A loose leg flaps a little in the wind and over the bumps.
         const w = Math.min(1, dg), deep = Math.max(0, dg - 1), tt = (rig.dgClock = (rig.dgClock || 0) + 0.016);
         _b.set(lerp(fx, mt ? 0.27 : 0.14, w) + Math.sin(tt * 6.3) * (mt ? 0.008 : 0.03) * w, lerp(fy, (mt ? 0.2 : 0.16) - deep * 0.08, w) + Math.sin(tt * 9.1) * (mt ? 0.004 : 0.012) * w,
           sg * (lerp(fz, mt ? 0.3 : 0.5, w) + deep * 0.06 + Math.sin(tt * 4.7 + s) * 0.025 * w));
-        // leaned (or sliding) to that side, the boot reaches the asphalt and drags along it
-        rig.footDown[s] = clearGround(_b, ph, 0.03, !mt && w > 0.7 && sg * ph > 0 ? 0.62 : 0) && w > 0.5;      // (only towards its own side: leaned the other way, the road here is out of reach; in the motard style the boot is never reached out)
+        // leaned (or sliding) to that side, the boot reaches the asphalt and drags along it. What touches is the boot's lowest point, not
+        // the ankle: toe down, the boot reaches 10-15 cm below the ankle, and with the ankle held 3 cm over the road the toe went into it (Task 12)
+        toe = (mt ? 0.1 : -0.75) * w;      // toe down when the leg is out (supermoto: the sole skims the road, toe up)
+        rig.footDown[s] = clearGround(_b, ph, 0.005 + bootBelow(Lg, toe), !mt && w > 0.7 && sg * ph > 0 ? 0.62 : 0) && w > 0.5;      // (only towards its own side: leaned the other way, the road here is out of reach; in the motard style the boot is never reached out)
+        // nearly upright clearGround leaves it be: a toe still in the road comes up as far as it must (smoothly: the turn that just clears it)
+        const clr = (r) => gh(_b.x, _b.y, _b.z) - bootBelow(Lg, r) - 0.005;
+        if (clr(toe) < 0) { let lo = 0, hi = 1; if (clr(0) < 0) { _b.y -= clr(0) / GP[1]; hi = 0; } else for (let k = 0; k < 10; k++) { const m = (lo + hi) / 2; if (clr(toe * m) < 0) hi = m; else lo = m; } toe *= lo; }
       }
       J.pole.set(0.9 - dg * 0.5, 0.5 - inside * 0.5 + dg * 0.5, sg * (0.25 + inside * 1.6 + dg * 1.1));
       ik(_a, _b, 0.44, 0.44, J.pole, J.c); rig.kneeDown[s] = clearGround(J.c, ph, Lg.puck ? 0.084 : 0.075, (0.7 + 0.2 * rig.save) * (1 - smoothstep(0.1, 0.2, dg)) * smoothstep(0.4, 0.6, inside) * smoothstep(0.62, 0.78, inLean + 0.2 * rig.save)) && inside > 0.3;      // (the reach comes in by degrees, like the elbow's)      // the slider, not the knee, is what touches
+      setKnee(Lg, _a, J.c, _b, sg); puckClear(Lg, J.c, ph);      // (the slider, as the leg now turns it, onto the ground and not into it)
       setLimb(Lg.up, _a, J.c); setLimb(Lg.lo, J.c, _b); setKnee(Lg, _a, J.c, _b, sg); Lg.hip.position.copy(_a); Lg.kn.position.copy(J.c); Lg.foot.position.set(_b.x + 0.03, _b.y - 0.01, _b.z);
-      Lg.foot.rotation.set(0, 0, (mt ? 0.1 : -0.75) * Math.min(1, dg));     // toe down when the leg is out (supermoto: the sole skims the road, toe up)
+      Lg.foot.rotation.set(0, 0, toe);
     }
   }
   /* rag-doll-ish pose for a rider sliding after a crash (rider group is detached and laid flat by the caller) */
@@ -1138,9 +1180,22 @@ float axContact( vec3 vp ) {
   /* what a bike stands on at (x, z), the way you see it. The physics rides on the road's plane, carried on sideways past its edge;
      off the asphalt of a circuit (trk.groundY) that is the ground you see instead - in the infield it can lie well above or below
      that plane. Looks only: the bike, its dust and its sparks. An apron (def.apron) is asphalt too: the ground begins past its end */
-  function standY(trk, idx, x, z) {
-    const y = trk.roadY(x, z, idx); if (!trk.groundY) return y;
+  function standY(trk, idx, x, z) { return groundAt(trk, idx, x, z, 0); }
+  /* ... and the surface as it is drawn there: the road ribbon lies 2 cm over the road's height (js/passstyle.js: py + 0.02), the
+     ground beyond its edge where it is (for the rider's knees, elbows and boots: they touch what you see) */
+  function drawnY(trk, idx, x, z) { return groundAt(trk, idx, x, z, 0.02); }
+  function groundAt(trk, idx, x, z, lift) {
+    const y = trk.roadY(x, z, idx) + lift; if (!trk.groundY) return y;
     const l = trk.lateral(idx, x, z), s = l < 0 ? 0 : 1, o = Math.abs(l) - (trk.kerbEdge ? trk.kerbEdge(s, idx) + (trk.apronW ? trk.apronW[s][idx] : 0) : trk.hw + trk.kerbW); return o > 0.2 ? lerp(y, trk.groundY(x, z), smoothstep(0.2, 1.4, o)) : y;
+  }
+  /* rig.gp: the ground on either side (rig.gnd: y = g0 + gz·z over the bike's own plane, in its root's frame) as a plane in the rider's
+     frame, through the frames between them as they stand this frame (lean and the tyre's roll, pitch, the body, the suspension) */
+  const _gm = new THREE.Matrix4();
+  function groundPlanes(vis) {
+    const rig = vis.rider, G = rig.gnd; if (!G) { rig.gp = null; return; }
+    _gm.identity(); for (const o of [vis.leanG, vis.pitchG, vis.bodyG, vis.susG, rig.group]) { o.updateMatrix(); _gm.multiply(o.matrix); }
+    const e = _gm.elements, gp = rig.gp || (rig.gp = [[0, 0, 0, 0], [0, 0, 0, 0]]);
+    for (let s = 0; s < 2; s++) { const gz = G[1 + s], q = gp[s]; q[0] = e[1] - gz * e[2]; q[1] = e[5] - gz * e[6]; q[2] = e[9] - gz * e[10]; q[3] = e[13] - gz * e[14] - G[0]; }
   }
   function syncBike(vis, p, dt, time) {
     const spec = vis.spec, maxLean = spec.maxLean * Math.PI / 180;
@@ -1170,7 +1225,19 @@ float axContact( vec3 vp ) {
     if (p.crashed) { W.a = 0; W.v = 0; }
     const psi = W.a, hwb = vis.hx * vis.scale, yawV = p.yaw + psi;
     W.r = damp(W.r, psi, 7, wdt);      // the bike rolls a touch after it, the rider a moment later still
-    vis.root.position.set(p.x + (Math.cos(p.yaw) - Math.cos(yawV)) * hwb, gy + (p.surf === AX.SURF.KERB ? 0.075 : p.surf === AX.SURF.GRAVEL ? 0.012 : 0.006), p.z + (Math.sin(p.yaw) - Math.sin(yawV)) * hwb);   // sit on the surface, not in it (turned round the front contact)
+    const rootY = gy + (p.surf === AX.SURF.KERB ? 0.075 : p.surf === AX.SURF.GRAVEL ? 0.012 : 0.006);
+    vis.root.position.set(p.x + (Math.cos(p.yaw) - Math.cos(yawV)) * hwb, rootY, p.z + (Math.sin(p.yaw) - Math.sin(yawV)) * hwb);   // sit on the surface, not in it (turned round the front contact)
+    /* the ground the rider's knees, elbows and boots reach for (poseRider, clearGround; groundPlanes puts it into his frame): the surface
+       as drawn - under the bike and 0.75 m out to either side - over the bike's own plane (its height and its pitch, no roll; root
+       units). It used to be that plane, leaned, through the rider's own origin: the knee went into what you see - the ribbon lies 1.4 cm
+       over the plane on the level, the rider's frame sits a few cm off it as the tyre rolls onto its shoulder and the suspension
+       works, and on a steep grade ridden at an angle to the road (Il Tuffo: 17 %, the bike 11 degrees off the road's line) the road
+       rises another 2-3 cm under the inside knee (Task 12) */
+    if (trk && trk.py && trk.roadY && !p.crashed) {
+      const L = 0.75, rx = -Math.sin(p.yaw) * L, rz = Math.cos(p.yaw) * L, dc = drawnY(trk, p.idx, p.x, p.z), sc = vis.scale || 1;
+      const G = vis.rider.gnd || (vis.rider.gnd = [0, 0, 0]);
+      G[0] = (dc - rootY) / sc; G[1] = (dc - drawnY(trk, p.idx, p.x - rx, p.z - rz)) / L; G[2] = (drawnY(trk, p.idx, p.x + rx, p.z + rz) - dc) / L;
+    } else vis.rider.gnd = null;
     vis.root.rotation.set(0, -yawV, gs, 'YZX');   // yaw, then the road's slope
     // kerb rattle / off-road shake
     const rough = p.surf === AX.SURF.KERB ? 0.022 : (p.surf === AX.SURF.GRASS || p.surf === AX.SURF.GRAVEL) ? 0.03 : p.surf === AX.SURF.DIRT ? 0.004 : 0;
@@ -1327,6 +1394,7 @@ float axContact( vec3 vp ) {
       // the clutch hand: a quick pull at every gear change (a full one going down the box, a dab going up), and the lever held in while the bike stands
       if (vis.gearSeen !== undefined && p.gear !== undefined && p.gear !== vis.gearSeen) { vis.clT = 0.2; vis.clA = p.gear < vis.gearSeen ? 1 : 0.55; } vis.gearSeen = p.gear;
       if (vis.clT > 0) vis.clT -= dt; const clutch = Math.max(vis.clT > 0 ? vis.clA * Math.sin(Math.PI * clamp(1 - vis.clT / 0.2, 0, 1)) : 0, 1 - smoothstep(0.4, 3.5, Math.abs(p.speed || 0)));
+      groundPlanes(vis);
       poseRider(vis.rider, { lean: hang, tuck, sit, steer: p.steer, dangle, legs, throttle: p.throttle || 0, brake: p.brake || 0, clutch, save: p.crashed ? 0 : p.saveK || 0, sway: W.r }, 1 - Math.exp(-9 * dt));
       if (vis.handLevers) for (const h of vis.handLevers) h.g.quaternion.setFromAxisAngle(h.ax, h.sgn * h.max * vis.rider.pull[h.s]);      // the levers go with the fingers
     } else {
