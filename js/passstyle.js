@@ -438,12 +438,14 @@
       const SAND_COL = !SD ? '' : `
           float sdA = 0.0;
           {
+            // (the wind's coordinates and their size on the screen first, outside the branch: derivatives only in uniform control flow)
+            const vec2 WD = vec2(${SD.wind[0].toFixed(4)}, ${SD.wind[1].toFixed(4)});
+            vec2 sdW = vec2(dot(vPw, WD), dot(vPw, vec2(-WD.y, WD.x)));
+            float sdF = max(fwidth(sdW.x), fwidth(sdW.y));
+            float sdB1 = 1.0 - smoothstep(0.03, 0.068, sdF), sdB2 = 1.0 - smoothstep(0.054, 0.12, sdF), sdB3 = 1.0 - smoothstep(0.25, 0.6, sdF);
             float sdZ = l < 0.0 ? vSd.x : vSd.y;
             if (sdZ > 0.001) {
-              const vec2 WD = vec2(${SD.wind[0].toFixed(4)}, ${SD.wind[1].toFixed(4)});
-              vec2 sdW = vec2(dot(vPw, WD), dot(vPw, vec2(-WD.y, WD.x)));
-              float sdF = max(fwidth(sdW.x), fwidth(sdW.y)), u = ${hw.toFixed(2)} - al;
-              float sdB1 = 1.0 - smoothstep(0.03, 0.068, sdF), sdB2 = 1.0 - smoothstep(0.054, 0.12, sdF), sdB3 = 1.0 - smoothstep(0.25, 0.6, sdF);
+              float u = ${hw.toFixed(2)} - al;
               float st = sVn(vec2(sdW.x * 0.11, sdW.y * 0.75)) * 1.3 + sVn(vec2(sdW.x * 0.3 + 17.0, sdW.y * 2.1)) * 0.7 - 1.0;
               float r1 = sdZ * (5.0 + 2.0 * st), r0 = r1 * 0.3;
               float pr = 1.0 - smoothstep(r0, r1, u);
@@ -452,7 +454,7 @@
               sdM *= sdM * (3.0 - 2.0 * sdM);
               float wear = 1.0 - 0.72 * (1.0 - smoothstep(0.2, 0.95, abs(l - vSd.z)));
               sdA = sdM * mix(0.32, 0.68, pr) * (0.45 + 0.55 * sdZ) * wear;
-              sdA = mix(sdA, max(sdA, 0.72 * sdZ * (0.8 + 0.2 * br)), smoothstep(0.1, -0.3, u));
+              sdA = mix(sdA, max(sdA, 0.72 * sdZ * (0.8 + 0.2 * br)), 1.0 - smoothstep(-0.3, 0.1, u));
               sdA *= 1.0 - 0.8 * inK * step(0.3, kb);
               float rp = sin(sdW.x * 41.9 + 2.2 * nA(vec2(sdW.x * 0.9, sdW.y * 2.6))) * 0.6 * sdB1 + sin(sdW.x * 23.3 - sdW.y * 3.1 + 1.7 * nA(vec2(sdW.y * 1.4 + 2.0, sdW.x * 0.6))) * 0.4 * sdB2;
               vec3 sdC = ${v3(SD.col)} * (0.95 + 0.07 * nA(vec2(sdW.x * 0.31, sdW.y * 0.8 + 5.0)));
