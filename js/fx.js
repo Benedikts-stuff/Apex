@@ -190,11 +190,19 @@
       const div = (h >> 2) > 270 ? 8 : 4, bw = Math.max(2, Math.round(w / div)), bh = Math.max(2, Math.round(h / div));
       this.a = new THREE.WebGLRenderTarget(bw, bh, o2); this.bb = new THREE.WebGLRenderTarget(bw, bh, o2);
       this.h1 = new THREE.WebGLRenderTarget(Math.max(2, w >> 1), Math.max(2, h >> 1), o2); this.h2 = div === 8 ? new THREE.WebGLRenderTarget(Math.max(2, w >> 2), Math.max(2, h >> 2), o2) : null;
-      if (this.dRT) { this.dRT.dispose(); this.aoA.dispose(); this.aoB.dispose(); }
-      const hw = Math.max(2, w >> 1), hh = Math.max(2, h >> 1);
-      this.dRT = new THREE.WebGLRenderTarget(hw, hh, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, format: THREE.RGBAFormat, depthBuffer: true, stencilBuffer: false });
-      this.aoA = new THREE.WebGLRenderTarget(hw, hh, o2); this.aoB = new THREE.WebGLRenderTarget(hw, hh, o2); this.hw = hw; this.hh = hh;
       this.w = w; this.h = h; this.bw = bw; this.bh = bh; this.mFinal.uniforms.px.value.set(1 / w, 1 / h); this.mFinal.uniforms.uRes.value = Math.max(1, h / 720);
+      this.aoTargets();
+    }
+    /* the AO's buffers (half size: depth, two for the blur) only while it is on - the golden-hour look never uses it, and they were
+       some 8 MB at 1920 x 1080 (20 MB on a Retina screen) made again at every change of size. render() makes them if aoOn comes on later */
+    aoTargets() {
+      const hw = Math.max(2, this.w >> 1), hh = Math.max(2, this.h >> 1);
+      if (this.dRT && (!this.aoOn || this.hw !== hw || this.hh !== hh)) { this.dRT.dispose(); this.aoA.dispose(); this.aoB.dispose(); this.dRT = this.aoA = this.aoB = null; }
+      this.hw = hw; this.hh = hh;
+      if (!this.aoOn || this.dRT) return;
+      const o2 = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, depthBuffer: false, stencilBuffer: false };
+      this.dRT = new THREE.WebGLRenderTarget(hw, hh, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, format: THREE.RGBAFormat, depthBuffer: true, stencilBuffer: false });
+      this.aoA = new THREE.WebGLRenderTarget(hw, hh, o2); this.aoB = new THREE.WebGLRenderTarget(hw, hh, o2);
     }
     pass(mat, target) { this.quad.material = mat; this.r.setRenderTarget(target); this.r.render(this.scene, this.cam); }
     render(scene, camera) {
@@ -203,6 +211,7 @@
       r.setRenderTarget(this.rt); r.render(scene, camera);
       const sh = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false;
       if (this.aoOn) {
+        if (!this.dRT) this.aoTargets();
         // near-field depth only: a short far plane culls the distant world from this extra pass
         const far0 = camera.far, fog = scene.fog, bg = scene.background; camera.far = this.aoFar; camera.updateProjectionMatrix();
         scene.overrideMaterial = this.depthMat; scene.fog = null; const cc = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha(); r.setClearColor(0xffffff, 1);
@@ -225,7 +234,7 @@
         this.mBlur.uniforms.t.value = this.a.texture; this.mBlur.uniforms.d.value.set(st / this.bw, 0); this.pass(this.mBlur, this.bb);
         this.mBlur.uniforms.t.value = this.bb.texture; this.mBlur.uniforms.d.value.set(0, st / this.bh); this.pass(this.mBlur, this.a);
       }
-      const u = this.mFinal.uniforms; u.t.value = this.rt.texture; u.b.value = this.a.texture; u.ao.value = this.aoA.texture; u.uAO.value = this.aoOn ? 0.85 : 0; u.uTilt.value = this.tilt; u.uFocus.value = this.focusY;
+      const u = this.mFinal.uniforms; u.t.value = this.rt.texture; u.b.value = this.a.texture; u.ao.value = this.aoOn ? this.aoA.texture : null; u.uAO.value = this.aoOn ? 0.85 : 0; u.uTilt.value = this.tilt; u.uFocus.value = this.focusY;
       this.pass(this.mFinal, null); r.shadowMap.autoUpdate = sh;
     }
   }

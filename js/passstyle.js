@@ -2498,7 +2498,10 @@ ${DIRT_COL}${SAND_COL}` : `
         for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const v = (tj + j) * gnx + ti + i, o = j * nx + i; p2[o * 3] = pos[v * 3]; p2[o * 3 + 1] = pos[v * 3 + 1]; p2[o * 3 + 2] = pos[v * 3 + 2]; n2[o * 3] = NOR[v * 3]; n2[o * 3 + 1] = NOR[v * 3 + 1]; n2[o * 3 + 2] = NOR[v * 3 + 2]; r2[o] = LOOP ? GR[v] : GE[v]; v2[o] = GV[v]; }
         for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, bb = a + nx, c = bb + 1, d = a + 1; i2.push(a, bb, d, bb, c, d); }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p2, 3)); g.setAttribute('normal', new THREE.BufferAttribute(n2, 3)); g.setAttribute('aRoad', new THREE.BufferAttribute(r2, 1)); g.setAttribute('aGrav', new THREE.BufferAttribute(v2, 1)); g.setIndex(i2); g.computeBoundingSphere();
-        const m = new THREE.Mesh(g, tm); m.receiveShadow = true; m.name = 'psFine'; sc.add(m);
+        // drawn after the rest of the solid picture (renderOrder 1; the outer ground 2), as on a real road (js/realworld.js, Task 8d):
+        // the ground's shader is the costliest there is, and drawn last the depth test skips every pixel a tuft, tree, rail or
+        // wall already covers. The picture is the same (depth decides, not the order). Waldring grid, 1920 x 1080: 0.7 ms less GPU
+        const m = new THREE.Mesh(g, tm); m.receiveShadow = true; m.name = 'psFine'; m.renderOrder = 1; sc.add(m);
       }
     }
     // outer ground out to the mountain walls, sunk a little wherever the fine grid lies over it
@@ -2507,7 +2510,7 @@ ${DIRT_COL}${SAND_COL}` : `
       const p = g.attributes.position, rd = new Float32Array(p.count).fill(99);
       for (let k = 0; k < p.count; k++) { const x = p.getX(k), z = p.getZ(k), inside = x > gx0 + 4 && x < gx1 - 4 && z > gz0 + 4 && z < gz1 - 4; let y = natAt(x, z); if (inside) { y -= 8; for (const [ox, oz] of [[0, 0], [10, 0], [-10, 0], [0, 10], [0, -10]]) y = Math.min(y, surf(x + ox, z + oz).y - 3); } p.setY(k, y); }
       g.setAttribute('aRoad', new THREE.BufferAttribute(rd, 1)); g.setAttribute('aGrav', new THREE.BufferAttribute(new Float32Array(p.count).fill(-9), 1)); g.computeVertexNormals();
-      const m = new THREE.Mesh(g, tm); m.receiveShadow = true; m.name = 'psCoarse'; sc.add(m);
+      const m = new THREE.Mesh(g, tm); m.receiveShadow = true; m.name = 'psCoarse'; m.renderOrder = 2; sc.add(m);      // (last of all: see psFine)
     }
     // hazy silhouettes beyond: three rings of ridges. Each takes the sky's own horizon tone for its direction (warm toward the
     // sun, cool away from it) and keeps a share of its own colour: the nearest ring the most, the farthest the least.

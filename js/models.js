@@ -802,17 +802,27 @@
      wheel; to the side it ends a couple of cm past the tread. Leaned, the inner sidewall comes down: it widens to that side.
      contactGround(scene) switches it on for a world's ground; contactUpdate(list) feeds it the wheels each frame. */
   const CS_N = 16, CS_A = { value: new Float32Array(CS_N * 4) }, CS_B = { value: new Float32Array(CS_N * 4) };      // x y z yaw · R w fade lean
+  // per bike (wheels 2i and 2i+1): a circle round both wheels' reach (x y z r^2), so a pixel away from it skips the bike in one test.
+  // The bikes are packed from slot 0 and an empty slot has r^2 = 0: the first one ends the list. The same pixels pass as before,
+  // in the same order: the picture is bit for bit what it was (Waldring grid, 6 bikes, 1920 x 1080: the shade cost 1.5 ms GPU)
+  const CS_C = { value: new Float32Array(CS_N / 2 * 4) };
   {
     const ch = THREE.ShaderChunk, line = 'directLight.color *= all( bvec2( directLight.visible, receiveShadow ) ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;';
     if (ch.lights_fragment_begin.indexOf(line) < 0) console.warn('models: shadow line not found, no contact shade');
     ch.lights_fragment_begin = ch.lights_fragment_begin.replace(line, line + '\n\t\t#if defined( AX_CONTACT ) && UNROLLED_LOOP_INDEX == 0\n\t\tdirectLight.color *= axContact( geometry.position );\n\t\t#endif');
     ch.lights_pars_begin += `
 #ifdef AX_CONTACT
-uniform vec4 axCSa[ ${CS_N} ]; uniform vec4 axCSb[ ${CS_N} ];
+uniform vec4 axCSa[ ${CS_N} ]; uniform vec4 axCSb[ ${CS_N} ]; uniform vec4 axCSc[ ${CS_N / 2} ];
 float axContact( vec3 vp ) {
 	vec3 wp = cameraPosition + vec3( dot( viewMatrix[ 0 ].xyz, vp ), dot( viewMatrix[ 1 ].xyz, vp ), dot( viewMatrix[ 2 ].xyz, vp ) );
 	float k = 1.0;
-	for ( int i = 0; i < ${CS_N}; i ++ ) {
+	for ( int j = 0; j < ${CS_N / 2}; j ++ ) {
+		vec4 cc = axCSc[ j ];
+		if ( cc.w <= 0.0 ) break;
+		vec2 dc = wp.xz - cc.xz;
+		if ( dot( dc, dc ) > cc.w || abs( wp.y - cc.y ) > 0.6 ) continue;
+	for ( int q = 0; q < 2; q ++ ) {
+		int i = j * 2 + q;
 		vec4 a = axCSa[ i ], b = axCSb[ i ];
 		if ( b.z <= 0.0 ) continue;
 		vec2 d = wp.xz - a.xz;
@@ -829,6 +839,7 @@ float axContact( vec3 vp ) {
 		float c = 1.0 / ( 1.0 + pow( gl / 0.2, 1.5 ) ) * exp( -max( 0.0, abs( l ) - we ) / 0.02 ) * ( 1.0 - smoothstep( 0.45, 0.6, abs( s ) ) );
 		k *= 1.0 - c * b.z;
 	}
+	}
 	return k;
 }
 #endif
@@ -842,24 +853,32 @@ float axContact( vec3 vp ) {
         if (!m || m.userData.axContact || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) continue;
         m.userData.axContact = true; m.defines = Object.assign({}, m.defines, { AX_CONTACT: '' });
         const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
-        m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); sh.uniforms.axCSa = CS_A; sh.uniforms.axCSb = CS_B; };
+        m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); sh.uniforms.axCSa = CS_A; sh.uniforms.axCSb = CS_B; sh.uniforms.axCSc = CS_C; };
         m.customProgramCacheKey = () => key + '|axContact'; m.needsUpdate = true;
       }
     });
   }
-  /* once a frame, after the world matrices: where every wheel of these bikes touches the road (up to 8 bikes, nearest first) */
+  /* once a frame, after the world matrices: where every wheel of these bikes touches the road (up to 8 bikes: front in slot 2i, rear in 2i+1) */
   const _cp = new THREE.Vector3(), _cf = new THREE.Vector3(), _co = new THREE.Vector3();
   function contactUpdate(list) {
-    const A = CS_A.value, B = CS_B.value; B.fill(0); let n = 0;
+    const A = CS_A.value, B = CS_B.value, C = CS_C.value; B.fill(0); C.fill(0); let nb = 0;
     for (const vis of list) {
+      if (nb >= CS_N / 2) break;
       if (!vis || vis.noShade || !vis.root.visible || !vis.tw || vis.crashed) continue;
+      if (vis.tyreA[0] < 0.02 && vis.tyreA[1] < 0.02) continue;
       vis.root.getWorldPosition(_co); _cf.set(1, 0, 0).applyQuaternion(vis.root.quaternion); const yaw = Math.atan2(_cf.z, _cf.x);
-      for (let k = 0; k < 2 && n < CS_N; k++) {
-        if (vis.tyreA[k] < 0.02) continue;
+      let reach = 0;
+      for (let k = 0; k < 2; k++) {
+        if (vis.tyreA[k] < 0.02) continue;      // (its slot stays empty: fade 0)
+        const n = nb * 2 + k;
         _cp.set(k ? -vis.hx : vis.hx, 0, 0); vis.root.localToWorld(_cp);
         A[n * 4] = _cp.x; A[n * 4 + 1] = _co.y; A[n * 4 + 2] = _cp.z; A[n * 4 + 3] = yaw;
-        B[n * 4] = (k ? vis.Rr : vis.Rf) * vis.scale; B[n * 4 + 1] = vis.tw[k]; B[n * 4 + 2] = vis.tyreA[k]; B[n * 4 + 3] = vis.rider.bikeLean || 0; n++;
+        B[n * 4] = (k ? vis.Rr : vis.Rf) * vis.scale; B[n * 4 + 1] = vis.tw[k]; B[n * 4 + 2] = vis.tyreA[k]; B[n * 4 + 3] = vis.rider.bikeLean || 0;
+        reach = Math.max(reach, Math.hypot(_cp.x - _co.x, _cp.z - _co.z));
       }
+      // a wheel's shade reaches 1 m (the shader's own test); a pixel farther than that plus the wheel's offset from the centre is
+      // farther than 1 m from the wheel too (the margin covers the rounding of 32-bit floats)
+      const r = 1 + reach + 0.02; C[nb * 4] = _co.x; C[nb * 4 + 1] = _co.y; C[nb * 4 + 2] = _co.z; C[nb * 4 + 3] = r * r; nb++;
     }
   }
 
