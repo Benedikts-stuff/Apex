@@ -19,7 +19,8 @@ from mathutils import Vector
 ROOT = globals().get('ROOT', '/Users/benedikt/Desktop/Apex/')
 STAGES2 = globals().get('STAGES', ['engine2t', 'body']); SHOTS2 = globals().get('SHOTS', []); EXPORT2 = globals().get('EXPORT', False)
 G = dict(OUT=ROOT + 'blender/', SRC='/Users/benedikt/Desktop/Apex/assets/', KIT=ROOT + 'tools/blender_kit.py', VARIANT='corsa', SCENE='Sport_fumo', OBJPRE='fm_',
-         STAGES=['chassis', 'engine', 'controls'], SHOTS=[], EXPORT=False, PREFIX='fm', __name__='__main__')
+         STAGES=['chassis', 'engine', 'controls'], SHOTS=[], EXPORT=False, PREFIX='fm', __name__='__main__',
+         CLIP_CS=globals().get('CLIP_CS', 0.58), CLIP_CA=globals().get('CLIP_CA', 40))      # low and swept: clear of this narrow fairing (no overlap, checked)
 SPORT = open(ROOT + 'tools/blender_sport.py').read()
 exec(compile(SPORT, 'blender_sport.py', 'exec'), G)
 globals().update({k: v for k, v in G.items() if k not in ('STAGES', 'SHOTS', 'EXPORT', 'result')})
@@ -28,7 +29,7 @@ res = G['res']; res['variant'] = 'fumo'; res['stages'] = STAGES
 
 # ------------------------------------------------------------------ out with what a two-stroke does not have
 GONE = ('cyl', 'head', 'cam', 'coil', 'fuelrail', 'inj', 'tbody', 'tbshaft', 'airbox', 'airduct', 'header', 'hflange', 'lambda', 'wire_lambda', 'collector', 'linkpipe',
-        'mega', 'headplug', 'port', 'fin', 'oilcooler', 'oilfilter', 'oilline', 'throttle_b', 'damper', 'battery', 'batposts', 'cable_', 'ecu', 'regulator', 'regfins')
+        'mega', 'headplug', 'port', 'fin', 'oilcooler', 'oilfilter', 'oilline', 'throttle_b', 'damper', 'battery', 'batposts', 'cable_', 'ecu', 'regulator', 'regfins', 'sump')
 for o in [o for o in scene.objects if o.name.startswith(OBJPRE) and o.name[len(OBJPRE):].startswith(GONE)]:
     for L in ASM.values():
         if o in L: L.remove(o)
@@ -48,6 +49,28 @@ M_carbon = mat('M_fmcarbon', '1b1c1f'); M_seat = mat('M_fmseat', '141517'); S_sc
 M_inner = mat('M_fminner', '0d0e10'); X_ti = mat('X_fmti', 'a8a296'); X_tiheat = mat('X_fmtiheat', '8f7d72'); X_cyl = mat('X_fmcyl', '3a3d43'); M_soot = mat('M_fmsoot', '0a0a0b')
 X_steel2 = mat('X_fmsteel', 'd6d8db')
 
+# ------------------------------------------------------------------ parts cut out of the reference model
+import bmesh
+def through(o, kind, **kw):
+    md = o.modifiers.new('m', kind)
+    for k, v in kw.items(): setattr(md, k, v)
+    me2 = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); o.modifiers.clear(); old = o.data; o.data = me2; bpy.data.meshes.remove(old)
+def importglb(fn):
+    before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=fn)
+    out = {o.name.split('.')[0].replace('fumo_', ''): o for o in bpy.data.objects if o not in before and o.type == 'MESH'}
+    for o in [o for o in bpy.data.objects if o not in before and o.type != 'MESH']: bpy.data.objects.remove(o)
+    for o in out.values(): o.data.transform(o.matrix_world); o.matrix_world.identity()
+    return out
+def takepart(IMP, part, m, asm, solid=0.0, decimate=None, smooth=40, shift=None, recalc=True):
+    o = IMP[part]
+    if decimate: through(o, 'DECIMATE', ratio=decimate)
+    if solid: through(o, 'SOLIDIFY', thickness=solid, offset=-1.0)
+    bm = bmesh.new(); bm.from_mesh(o.data); bpy.data.objects.remove(o)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    if recalc: bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if shift: bmesh.ops.translate(bm, verts=bm.verts, vec=shift)
+    return obj_from_bm(bm, part, m, asm, smooth)
+
 # ================================================================== engine2t: cylinders and four expansion chambers
 if 'engine2t' in STAGES:
     C0 = (EC[0], EC[1])
@@ -63,44 +86,61 @@ if 'engine2t' in STAGES:
     for s in (-1, 1):                                # carburettors in the vee, bell mouths up into the airbox space under the tank
         a = (C0[0] + 0.0, C0[1] + 0.17, s * 0.058); rod('carb%d' % s, a, (a[0] + 0.01, a[1] + 0.07, a[2]), [0.026, 0.03, 0.03, 0.036], X_ti, 'body', seg=12)
 
-    CHAM = []
-    def chamber(name, pts, r_head, r_belly, r_sting, belly=(0.35, 0.7)):
-        """an expansion chamber along a polyline: header, a long diverging cone, the belly, a short converging cone, the stinger"""
-        n = len(pts); rr = []
-        for i in range(n):
-            t = i / (n - 1)
-            if t < belly[0]: r = r_head + (r_belly - r_head) * (t / belly[0]) ** 1.3
-            elif t < belly[1]: r = r_belly
-            elif t < belly[1] + 0.12: r = r_belly + (r_sting - r_belly) * (t - belly[1]) / 0.12
-            else: r = r_sting
-            rr.append(r)
-        o = tube(name, pts, rr, X_ti, 'body', seg=16, smooth=6); CHAM.append(o); return o
-    def silencer(name, a, b, r):
-        """a carbon can with a short titanium outlet one can look into"""
-        rod(name, a, b, [r * 0.82, r, r, r, r * 0.96], M_carbon, 'body', seg=22)
-        d = Vector(b) - Vector(a); d.normalize(); e = tuple(Vector(b) + d * 0.045)
-        tube(name + '_out', [b, e], [r * 0.42, r * 0.42], X_ti, 'body', seg=16, closed_ends=False)
-        rod(name + '_soot', tuple(Vector(e) - d * 0.03), tuple(Vector(e) - d * 0.029), r * 0.4, M_soot, 'body', seg=16)
-        return e, tuple(d)
-    exits = []
-    # right side, stacked: the upper can ends just under the tail's end, the lower one a hand lower
-    U0, U1 = (-0.574, 0.553, 0.168), (-0.905, 0.68, 0.164)
-    L0, L1 = (-0.587, 0.475, 0.188), (-0.912, 0.61, 0.182)
-    pF = lambda s: (C0[0] + FB[0] * 0.22 + 0.02, C0[1] + FB[1] * 0.22 - 0.05, s * 0.058)        # front bank exhaust ports, facing forward and down
-    # front right: down, back along the right under the engine, up through the cone to the lower can
-    chamber('chamberFR', [pF(1), (0.34, 0.30, 0.05), (0.26, 0.21, 0.04), (0.06, 0.20, 0.04), (-0.22, 0.21, 0.04), (-0.42, 0.26, 0.08), (-0.52, 0.37, 0.17), L0], 0.019, 0.052, 0.014)
-    # front left: down, back along the left (seen under the belly pan by the left peg), across behind the engine, up to the upper can
-    chamber('chamberFL', [pF(-1), (0.34, 0.34, -0.05), (0.24, 0.30, -0.04), (0.02, 0.30, -0.04), (-0.22, 0.31, -0.03), (-0.36, 0.34, 0.04), (-0.45, 0.43, 0.15), (-0.51, 0.50, 0.166), U0], 0.019, 0.052, 0.014, belly=(0.3, 0.62))
-    exits.append(silencer('canU', U0, U1, 0.047)); exits.append(silencer('canL', L0, L1, 0.044))
-    # rear bank: out of the back of the cylinders, up under the seat, out under the tail side by side
-    pR = lambda s: (C0[0] + RB[0] * 0.18 - 0.03, C0[1] + RB[1] * 0.18 + 0.02, s * 0.058)
-    for s, nm in ((1, 'chamberRR'), (-1, 'chamberRL')):
-        T1 = (-0.925, 0.928, s * 0.045)
-        chamber(nm, [pR(s), (-0.26, 0.62, s * 0.08), (-0.42, 0.72, s * 0.09), (-0.60, 0.80, s * 0.07), (-0.76, 0.875, s * 0.05), T1], 0.019, 0.048, 0.013, belly=(0.3, 0.66))
-        d = Vector((-1.0, 0.02, 0.0)).normalized(); e = tuple(Vector(T1) + d * 0.045)
-        tube(nm + '_out', [T1, e], [0.019, 0.021], X_ti, 'body', seg=16, closed_ends=False); rod(nm + '_soot', tuple(Vector(e) - d * 0.03), tuple(Vector(e) - d * 0.029), 0.018, M_soot, 'body', seg=16)
-        exits.append((e, tuple(d)))
-    res['exits'] = [[[round(c, 4) for c in e], [round(c, 4) for c in d], 0.02] for e, d in exits]
+    # the exhaust is the reference model's (blender/fumo_parts.glb, CC BY 4.0, CREDITS.md): two chambers from the front bank that run under the
+    # engine and outside the swingarm up to two silencers stacked on the right, two from the rear bank under the seat and out of the tail's end
+    PARTS = importglb(ROOT + 'blender/fumo_parts.glb')
+    def outlet(o, nm):
+        """the open end of a pipe: where its rearmost ring is, which way it points, how wide it is; a sooty disc just inside makes it a hole"""
+        vs = [o.matrix_world @ v.co for v in o.data.vertices]; x0 = min(v.x for v in vs)
+        end = [v for v in vs if v.x < x0 + 0.004]; back = [v for v in vs if x0 + 0.03 < v.x < x0 + 0.045]
+        c = sum(end, Vector()) / len(end); cb = sum(back, Vector()) / len(back) if back else c + Vector((0.04, 0, 0)); d = (c - cb).normalized()
+        r = max((v - c).length for v in end) * 0.8
+        g = lambda q: (q.x, q.z, -q.y)      # Blender -> game space
+        rod(nm + '_soot', g(c + d * 0.0008), g(c + d * 0.0016), r * 0.9, M_soot, 'body', seg=16)      # just proud of the closed end: reads as the bore
+        return [[round(k, 4) for k in g(c)], [round(k, 4) for k in g(d)], round(r, 4)]
+    pipes = [takepart(PARTS, k, X_ti, 'body', decimate=0.35, smooth=50) for k in ('pipeA', 'pipeB')]      # (thinned out first; clear_of cuts the long runs into short pieces and bends them)
+    def clear_of(pipes, obstacles, step=0.006, slab=0.01, rounds=40, air=0.008, ease=16):
+        """bend the pipes outward (right, +z) wherever they pass through the obstacles (the swingarm's right side: it is wider than the reference
+        model's): where a pipe point still meets an obstacle, push that slice of both pipes 6 mm further out, eased over 16 cm so the pipe bends, not
+        kinks; again until nothing meets, then a little more for air. Returns the largest push [m] and the rounds it took"""
+        from mathutils.bvhtree import BVHTree
+        for p_ in pipes:      # the model's straight runs are single faces up to 31 cm long: cut them into 2 cm pieces, so that they can bend
+            bm = bmesh.new(); bm.from_mesh(p_.data)
+            for n in range(30, 0, -1):
+                es = [e for e in bm.edges if int(e.calc_length() / 0.02) == n]
+                if es: bmesh.ops.subdivide_edges(bm, edges=es, cuts=n, use_grid_fill=True)
+            bm.to_mesh(p_.data); bm.free(); p_.data.update()
+        dg = bpy.context.evaluated_depsgraph_get(); ot = [BVHTree.FromObject(o, dg) for o in obstacles]; total = {}
+        def apply(delta):
+            for p_ in pipes:
+                for v in p_.data.vertices:
+                    d = delta.get(int(math.floor(v.co.x / slab)), 0.0)
+                    if d: v.co.y -= d                                                                  # (Blender -y = game +z)
+                p_.data.update()
+            for j, d in delta.items(): total[j] = total.get(j, 0.0) + d
+        def tent(ks, h):
+            delta = {}
+            for k in ks:
+                for j in range(k - ease, k + ease + 1): delta[j] = max(delta.get(j, 0.0), h * 0.5 * (1 + math.cos(math.pi * (j - k) / (ease + 1))))      # a smooth bump, not a tent: no kink at its foot
+            return delta
+        for r in range(rounds):
+            hit = set()      # a pipe point inside an obstacle (behind its nearest face) or closer to it than 8 mm
+            for p_ in pipes:
+                for v in p_.data.vertices:
+                    for t in ot:
+                        q, n, i, d = t.find_nearest(v.co, 0.03)
+                        if q is not None and (d < 0.008 or (v.co - q).dot(n) < 0): hit.add(int(math.floor(v.co.x / slab))); break
+            if not hit: break
+            apply(tent(hit, step))
+        if total: apply(tent([k for k, d in total.items() if d >= step * 0.99], air))
+        return round(max(total.values()) if total else 0.0, 4), r
+    res['pipe_push'] = clear_of(pipes, [o for o in ASM['swing'] if o.type == 'MESH'])
+    for p_ in pipes:      # the cans' carbon, the outlets' titanium stay
+        region(p_, p_.name[3:] + '_can', 'side', [(-0.555, 0.43), (-0.88, 0.60), (-0.905, 0.76), (-0.57, 0.62)], M_carbon, 'body')
+    takepart(PARTS, 'clamp', X_steel2, 'body')
+    tails = [takepart(PARTS, k, X_ti, 'body', smooth=50) for k in ('tailpipeA', 'tailpipeB')]
+    tips = [takepart(PARTS, k, X_ti, 'body', smooth=50) for k in ('tipA', 'tipB')]
+    res['exits'] = [outlet(p_, p_.name[3:]) for p_ in pipes] + [outlet(t, t.name[3:]) for t in tips]
 
 # ================================================================== body
 if 'body' in STAGES:
@@ -132,15 +172,34 @@ if 'body' in STAGES:
     shellpart('tailtop', G_white, decimate=0.06)
     shellpart('seat', M_seat)
     # ---- the colours: red over the nose and the top of the cowl, blue flanks, a white belly pan and number board; red tank; white tail over blue side covers
-    region(fair, 'f_upper', 'side', [(0.90, 0.68), (0.66, 0.68), (0.48, 0.73), (0.30, 0.76), (0.30, 1.6), (0.90, 1.6)], G_red, 'body')
+    up = region(fair, 'f_upper', 'side', [(0.90, 0.68), (0.66, 0.68), (0.48, 0.73), (0.30, 0.76), (0.30, 1.6), (0.90, 1.6)], G_red, 'body')
     region(fair, 'f_belly', 'side', [(-0.8, 0.0), (-0.8, 0.33), (-0.10, 0.33), (0.10, 0.28), (0.43, 0.22), (0.6, 0.0)], G_white, 'body')
-    region(fair, 'f_board', 'front', [(-0.10, 0.70), (0.10, 0.70), (0.13, 0.76), (0.125, 0.86), (-0.125, 0.86), (-0.13, 0.76)], G_white, 'body', pred=lambda c, n: n[0] > 0.45 and c[0] > 0.6)
+    # (the nose is in the red part now: the notch and the number board are cut from it)
+    region(up, 'f_notch', 'front', [(-0.05, 0.66), (0.05, 0.66), (0.045, 0.705), (0.0, 0.725), (-0.045, 0.705)], None, 'body', pred=lambda c, n: c[0] > 0.55)
+    region(up, 'f_board', 'front', [(-0.10, 0.68), (0.10, 0.68), (0.13, 0.76), (0.125, 0.86), (-0.125, 0.86), (-0.13, 0.76)], G_white, 'body', pred=lambda c, n: c[0] > 0.66)
     region(tail, 't_cover', 'side', [(0.3, 0.3), (0.3, 0.84), (-0.50, 0.84), (-0.60, 0.70), (-0.60, 0.3)], G_blue, 'body')
     res['screen'] = [0.45, 1.04]
     res['plate'] = [0.70, 0.78, 0.14]
     res['tail'] = [-0.96, 0.93]
     res['side'] = [-0.76, 0.90, 0.165, 0.13, 0.0]
-    rod('canstay', (-0.74, 0.74, 0.12), (-0.75, 0.62, 0.165), [0.012, 0.009], X_steel2, 'body', seg=8)
+
+    # ---- wheels: the reference model's six-spoke rims (blender/fumo_parts.glb) on the Corsa's tyres, discs and sprocket, set on this chassis's axles
+    for o in [o for o in scene.objects if o.name.startswith(OBJPRE + 'wheel') and any(t in o.name for t in ('_rim', '_hub', '_sp0', '_sp1', '_sp2', '_sp3', '_sp4', '_dcone'))]:
+        for L in ASM.values():
+            if o in L: L.remove(o)
+        bpy.data.objects.remove(o)
+    G_rimf = mat('G_fmrim', '141517')
+    PW = importglb(ROOT + 'blender/fumo_parts.glb')
+    for k in [k for k in PW if not k.startswith('rim')]: bpy.data.objects.remove(PW.pop(k))
+    for k, ax, asm, hw in (('rimF', F, 'wheelF', HWF), ('rimR', A, 'wheelR', HWR)):
+        o = PW[k]; bb = [v.co for v in o.data.vertices]; lo = [min(v[i] for v in bb) for i in range(3)]; hi = [max(v[i] for v in bb) for i in range(3)]
+        c = Vector([(lo[i] + hi[i]) / 2 for i in range(3)]); kr = RIM / ((hi[0] - lo[0]) / 2); ky = hw / ((hi[1] - lo[1]) / 2)
+        for v in o.data.vertices: q = v.co - c; v.co = Vector((q.x * kr, q.y * ky, q.z * kr)) + c      # onto the Corsa tyres' bead: no gap between rim and tyre
+        takepart(PW, k, G_rimf, asm, smooth=50, shift=V(ax[0], ax[1], 0.0) - c, recalc=False)      # (its own normals: recomputed, the open rim's flanges turned inside out)
+    # ---- fork: gold outer tubes, darker gold stanchions
+    X_gold2 = mat('X_fmgolddark', '8f6a1f')
+    for o in scene.objects:
+        if o.name.startswith(OBJPRE + 'forkS'): o.data.materials[0] = X_gold2
 
     # ---- front fender (carbon, on the fork) and hugger (on the swingarm), as on the Corsa
     FRf = lambda a, t: RF + 0.02 - 0.05 * t * t - 0.012 * max(0.0, (a - 2.3) / 0.4) ** 2

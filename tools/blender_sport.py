@@ -556,7 +556,7 @@ if 'controls' in STAGES:
     # ---- clip-ons: the bought-in assembly on each fork tube under the upper clamp, swept back; the right one is the mirror image.
     # In the part's own frame the fork tube stands upright through the clamp (z), the bar runs out sideways (y) 36 mm ahead of the tube - drooping 6 degrees: its axis is
     # 5 mm above the clamp's middle at its inner end and 23 mm below at the outer end (BZ). Grip, switch housing and bar end sit on that axis.
-    CS, CA = 0.683, math.radians(31); BX = 0.036; BZ = lambda yo: 0.0047 - 0.1055 * (yo + 0.0275); GRIP = {}
+    CS, CA = globals().get('CLIP_CS', 0.683), math.radians(globals().get('CLIP_CA', 31)); BX = 0.036; BZ = lambda yo: 0.0047 - 0.1055 * (yo + 0.0275); GRIP = {}      # (CLIP_CS / CLIP_CA: tools/blender_fumo.py sweeps them further back, inside its narrow fairing)
     for s in (-1, 1):
         o = V(*fp(CS, s * FZ)); M = frame3(o, Vector((N[0], 0, N[1])), Vector((0, 1, 0)), Vector((U[0], 0, U[1]))) @ Matrix.Rotation(-s * CA, 4, 'Z')
         def Lg(x, yo, z, M=M, s=s):          # a point of the part's frame (x ahead, yo out along the bar, z up the tube) in game space
