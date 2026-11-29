@@ -426,7 +426,7 @@
       if (G.lightsT > G.goT) { G.state = 'race'; G.world.setStartLights(0); setLights(-1); sound.lightBeep(true); banner(T.go, 'green', 0.9); setTimeout(() => $('lights').classList.add('hidden'), 900); }
       G.revRpm = damp(G.revRpm, p.spec.idle + inp.throttle * p.spec.redline * 0.72, inp.throttle > 0.1 ? 9 : 5, H); p.rpm = G.revRpm; p.throttle = inp.throttle;
       for (let i = 1; i < G.bikes.length; i++) { const b = G.bikes[i]; const blip = Math.sin(G.time * (2.1 + i * 0.37) + i * 2.4) > 0.55 ? 1 : 0; b.throttle = blip; b.rpm = damp(b.rpm, b.spec.idle + blip * b.spec.redline * 0.6, blip ? 8 : 4, H); }
-      for (let i = 0; i < G.bikes.length; i++) exhaustSmoke(G.bikes[i], G.vis[i]);      // (a two-stroke smokes most on the grid)
+      for (let i = 0; i < G.bikes.length; i++) if (!(G.spectate && G.bikes[i] === p)) exhaustSmoke(G.bikes[i], G.vis[i]);      // (a two-stroke smokes most on the grid; a spectator's parked bike stays quiet)
       return;
     }
     G.raceTime += H;
@@ -555,6 +555,7 @@
     const thr = clamp(b.throttle || 0, 0, 1), n = (b.rpm || 0) / b.spec.redline, cx = Math.cos(b.yaw), sz = Math.sin(b.yaw), r = Math.random;
     vis.smokeOff = thr < 0.1 ? (vis.smokeOff || 0) + H : 0;
     const rate = AX.twoStrokeSmoke(n, thr, vis.smokeOff);
+    G.smoke.floor = b.track && b.track.roadY ? AX.Models.standY(b.track, b.idx, b.x, b.z) : b.y || 0;      // the ground under this bike (on the grid nothing else has set it: it may be an earlier run's)
     if (!vis.smokeN) vis.smokeN = new Float32Array(vis.exhaustCount);
     for (let i = 0; i < vis.exhaustCount; i++) {
       vis.smokeN[i] += rate * H; let k = Math.floor(vis.smokeN[i]); vis.smokeN[i] -= k;

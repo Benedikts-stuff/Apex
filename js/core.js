@@ -184,7 +184,7 @@
   AX.BIKE_ORDER.splice(AX.BIKE_ORDER.indexOf('strada') + 1, 0, 'saetta');
 
   /* The special: a 500 two-stroke GP racer of the early nineties (tools/blender_fumo.py, docs/superpowers/specs/2026-11-29-fumo-500-design.md),
-     modelled after photos of an NSR 500 replica - red, white and blue on every bike, a number board for a nose, a tall rounded hump, four
+     modelled after photos of an NSR 500 replica - a neon nineties livery with made-up sponsors on every bike, a number board for a nose, a tall rounded hump, four
      expansion chambers (two silencers stacked on the right, two pipes under the tail). The strongest bike in the game and the hardest:
      about 140 kW in 215 kg with the rider, next to nothing below 9000 rpm and all of it above (torqueShape), little engine braking
      (engBrake: a share of what the slipper setting leaves), a steering damper that halves the tank-slapper after a fast landing and calms
@@ -193,8 +193,8 @@
     id: 'fumo', name: 'FUMO 500', cls: 'GP 500', engineLabel: '499 cm³ · V4 2T',
     blurb: { de: 'Ein Zweitakt-GP-Renner. Unten nichts, im Leistungsband die Hölle.', en: 'A two-stroke GP racer. Nothing low down, hell in the power band.' },
     mass: 215, power: 140, redline: 12500, idle: 1800,
-    gears: [32.3, 43.1, 52.5, 60.9, 67.8, 74.4],
-    gearbox: { ratios: [2.60, 1.95, 1.60, 1.38, 1.24, 1.13], top: 12000, primary: 1.0, chain: 1.0, from: 'geschätzt: eng gestuftes GP-Getriebe (keine Werkstattdaten der NSR 500)' },
+    gears: [36.51, 48.68, 59.33, 68.78, 76.55, 84],      // (worked out from the gearbox below, as for every bike with one)
+    gearbox: { ratios: [2.60, 1.95, 1.60, 1.38, 1.24, 1.13], top: 84, primary: 1.0, chain: 1.0, from: 'geschätzt: eng gestuftes GP-Getriebe (keine Werkstattdaten der NSR 500)' },
     torqueShape: [[0, 0.16], [0.4, 0.24], [0.55, 0.36], [0.68, 0.62], [0.74, 0.92], [0.8, 1.0], [0.92, 0.97], [1.0, 0.82]],
     wheelbase: 1.40, cgB: 0.66, cgH: 0.60, mu: 1.64, maxLean: 58, leanRate: 11.0, brake: 13.6, dragTop: 84,
     engBrake: 0.35, steerDamp: 1, smoke: { exits: 4 },
@@ -214,8 +214,9 @@
      (0..1) and seconds since the throttle shut. Most at idle and low revs, a cloud for a second or two after shutting the throttle,
      a puff when it is opened from low down, hardly any on full throttle in the power band. Smooth in every input (no flicker), at most
      18 a second (four ends, 1.6 s each: the particle pool holds a grid of them) */
+  const ss2 = (a, b, x) => { if (x <= a) return 0; if (x >= b) return 1; const t = (x - a) / (b - a); return t * t * (3 - 2 * t); };
   AX.twoStrokeSmoke = (n, thr, offT) => {
-    const ss = (a, b, x) => (x <= a ? 0 : x >= b ? 1 : ((t) => t * t * (3 - 2 * t))((x - a) / (b - a)));
+    const ss = ss2;
     const base = (12 * (1 - ss(0.15, 0.7, n)) + 3) * (1 - 0.6 * thr * ss(0.5, 0.8, n));
     const off = 10 * (1 - thr) * ss(0, 0.25, offT) * (1 - ss(0.6, 2.0, offT)) * ss(0.2, 0.5, n);
     const puff = 4 * thr * (1 - ss(0.25, 0.55, n));

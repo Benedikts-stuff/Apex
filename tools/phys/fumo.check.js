@@ -20,6 +20,7 @@ assert(AX.torqueAt(F, 0.78) >= 0.95, 'pull in the band ' + AX.torqueAt(F, 0.78))
 const a = M.accel('alt', 'fumo'), s = M.accel('alt', 'saetta');
 assert(!a.crash && a.t200 != null && a.t200 < s.t200, 'to 200 km/h: fumo ' + a.t200 + ' s, saetta ' + s.t200 + ' s');
 assert(F.gearbox.top > AX.BIKES.saetta.gearbox.top, 'top speed');
+assert(F.gears[5] >= 78 && F.gears[5] <= 95 && F.gears[0] >= 25 && F.gears[0] <= 40, 'a plausible gearbox: top gear ' + F.gears[5] + ' m/s, first ' + F.gears[0] + ' m/s');
 
 /* 3 engine braking: throttle shut at 40 m/s - of the speed lost over the next second, the share the engine takes (all of it, less what
    the same bike loses with no engine braking at all, i.e. to the air) is at most half the Corsa's */

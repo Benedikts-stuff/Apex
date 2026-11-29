@@ -450,7 +450,8 @@
       ex: [[-0.9448, 0.6071, 0.206], [-0.996, 0.088, 0.0167], 0.009], ex2: [[-0.9613, 0.9142, -0.0419], [-1.0, 0.0, -0.0], 0.031], exits: [[[-0.9448, 0.6071, 0.206], [-0.996, 0.088, 0.0167], 0.009], [[-0.922, 0.6822, 0.2196], [-0.8698, 0.4904, 0.0543], 0.009], [[-0.9613, 0.9142, -0.0419], [-1.0, 0.0, -0.0], 0.031], [[-0.9613, 0.9142, 0.0409], [-1.0, 0.0, -0.0], 0.031]],
       heat: {f: [0.119, 0.154, 0.069], r: [0.0844, 0.1093, 0.114], glow: [[[-0.9448, 0.6071, 0.206], [-0.996, 0.088, 0.0167], 0.009], [[-0.922, 0.6822, 0.2196], [-0.8698, 0.4904, 0.0543], 0.009], [[-0.9613, 0.9142, -0.0419], [-1.0, 0.0, -0.0], 0.031], [[-0.9613, 0.9142, 0.0409], [-1.0, 0.0, -0.0], 0.031]]},
       bar: [0.3806, 0.7783, 0.266], grip: [0.3806, 0.7783, 0.266, -0.5413, -0.3558, 0.7618], lever: [0.066, 0.009], leverPiv: [0.4784, 0.8407, 0.2229, -0.4067, 0.9135, 0], dash: [0.5135, 0.9211, 52], povMove: [0.2, 0.13, 0.2], steerMax: 0.3, gripFollow: true,
-      plate: [0.749, 0.79, 0.12, 25], plateFixed: true, side: [-0.76, 0.90, 0.144, 0.12, -0.465], damper: [[0.3698, 0.8471, -0.11], [0.4621, 0.898, -0.03], 0.085, 0.012],
+      plate: [0.749, 0.79, 0.12, 25], plateFixed: true, side: [-0.76, 0.90, 0.144, 0.12, -0.465],      // (plate and side measured on the finished shells by ray casts - the board's face at y 0.79 leans back 25 degrees, the tail's flank at x -0.76 faces 26.6 degrees up - not the export's first guesses)
+      damper: [[0.3698, 0.8471, -0.11], [0.4621, 0.898, -0.03], 0.085, 0.012],
       fit: { hip: [-0.215, 0.87], sh: [0.156, 1.16, 0.246, 1.07], foot: [-0.19, 0.475, 0.215], pov: [-0.075, 1.37, 0.36], chest: [-0.03, 0.47, 0.36], chestLegs: false } },
     corsa600: { wb: 1.38, Rr: 0.317, Rf: 0.30, rake: 24, head: [0.4145, 0.8451], PIV: [-0.1, 0.43], S0: [-0.145, 0.665], S1: [-0.208, 0.325], SPR: [-0.0287, 0.435], chain: [0.0407, 0.1037, -0.122, 110],
       hose: [[0.5461, 0.746, 0.02], [0.5466, 0.6959, 0.07], [0.5269, 0.5558, 0.093], [0.5538, 0.4583, 0.099], [0.5084, 0.3127, 0.085]], hoseSides: [-1, 1],
@@ -743,7 +744,7 @@
     // where the pipe ends, which way it points and how wide it is (in the sprung body's own frame)
     const EX = MD && BMOD ? [V3(MD.ex[0][0] * wb / BWB, MD.ex[0][1], MD.ex[0][2]), V3(MD.ex[1][0], MD.ex[1][1], MD.ex[1][2]), MD.ex[2]] : CORSA ? [V3(-0.87 * wb / 1.42, 0.876, 0), V3(-1, 0.12, 0), 0.028] : SUP ? [V3(-0.73 * wb / 1.42, 0.55, 0.205), V3(-0.9, 0.42, 0.04), 0.034] : st.exhaust === 'under' ? [V3(-0.78, 0.82, 0), V3(-1, 0.12, 0), 0.028]
       : [V3(-0.5, 0.6, 0.16), V3(-0.9, 0.4, 0), 0.04];
-    const flame = { mat: flameMaterial(), meshes: [], I: 0, len: 0.2 }; flame.mat.uniforms.uRad.value = EX[2]; EX[1].normalize();
+    const flame = { mat: flameMaterial(), meshes: [], I: 0, len: 0.2 }; flame.mat.uniforms.uRad.value = MD && BMOD && MD.exits ? Math.max(...MD.exits.map((q) => q[2])) : EX[2];      // (several ends: the widest sets the flame) EX[1].normalize();
     // every pipe end [place, direction, radius]: the FUMO has four (MD.exits), every other bike the one above (smoke and afterfire at each, js/game.js)
     const EXS = MD && BMOD && MD.exits ? MD.exits.map((q) => [V3(q[0][0] * wb / BWB, q[0][1], q[0][2]), V3(q[1][0], q[1][1], q[1][2]).normalize(), q[2]]) : [EX];
     const tongues = MD && BMOD && MD.exits ? EXS.map((e) => [e[0], e[1]]) : MD && BMOD && MD.ex2 ? [[EX[0], EX[1]], [V3(MD.ex2[0][0] * wb / BWB, MD.ex2[0][1], MD.ex2[0][2]), V3(MD.ex2[1][0], MD.ex2[1][1], MD.ex2[1][2]).normalize()]]      // two pipes that end in different places
