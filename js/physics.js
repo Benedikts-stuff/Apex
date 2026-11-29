@@ -375,7 +375,12 @@
       // earlier (WHEELIE_LOOK seconds ahead), so it settles high instead of going over. (Upright or forward the short wheelie stays as it was.)
       const pq = this.pitch + (hiW ? Math.max(0, this.pitchVel) * WHEELIE_LOOK : 0);
       if (kbInstinct) aDem *= 1 - smoothstep(hiW ? 0.55 : 0.28, hiW ? 0.85 : 0.52, pq);
-      const dab = kbInstinct ? 8 * smoothstep(hiW ? 0.75 : 0.48, hiW ? 1.0 : 0.72, pq) : 0;   // a dab of rear brake
+      // on the pad the trigger sets the height, but the front climbs too fast for anyone to catch it a quarter second late (past
+      // 20 degrees at about two radians a second): near this bike's own tipping point (pBal) the rider's instinct catches it too -
+      // judged by where the front is heading - so it settles high instead of going over
+      const padCatch = as.wcBase == null && inp.analog, pBal = Math.atan2(spec.cgB, spec.cgH), pqP = this.pitch + Math.max(0, this.pitchVel) * WHEELIE_LOOK;
+      if (padCatch) aDem *= 1 - smoothstep(pBal - 0.3, pBal - 0.05, pqP);
+      const dab = kbInstinct ? 8 * smoothstep(hiW ? 0.75 : 0.48, hiW ? 1.0 : 0.72, pq) : padCatch ? 8 * smoothstep(pBal - 0.15, pBal + 0.1, pqP) : 0;   // a dab of rear brake
       const Kx = 0.98;
       // snapping the weight back with the throttle open pops the front up (clutch-up kick)
       const wantUp = this.fb < -0.55;
