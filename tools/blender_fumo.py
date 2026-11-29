@@ -98,7 +98,7 @@ if 'engine2t' in STAGES:
         g = lambda q: (q.x, q.z, -q.y)      # Blender -> game space
         rod(nm + '_soot', g(c + d * 0.0008), g(c + d * 0.0016), r * 0.9, M_soot, 'body', seg=16)      # just proud of the closed end: reads as the bore
         return [[round(k, 4) for k in g(c)], [round(k, 4) for k in g(d)], round(r, 4)]
-    pipes = [takepart(PARTS, k, X_ti, 'body', decimate=0.35, smooth=50) for k in ('pipeA', 'pipeB')]      # (thinned out first; clear_of cuts the long runs into short pieces and bends them)
+    pipes = [takepart(PARTS, k, X_ti, 'body', decimate=0.35, smooth=50) for k in ('pipeA', 'pipeB')]      # (thinned out; their middle is laid again further down)
     takepart(PARTS, 'clamp', X_steel2, 'body')
     tails = [takepart(PARTS, k, X_ti, 'body', smooth=50) for k in ('tailpipeA', 'tailpipeB')]
     tips = [takepart(PARTS, k, X_ti, 'body', smooth=50) for k in ('tipA', 'tipB')]
@@ -139,7 +139,21 @@ if 'body' in STAGES:
     # (the nose is in the red part now: the notch and the number board are cut from it)
     region(up, 'f_notch', 'front', [(-0.05, 0.66), (0.05, 0.66), (0.045, 0.705), (0.0, 0.725), (-0.045, 0.705)], None, 'body', pred=lambda c, n: c[0] > 0.55)
     region(up, 'f_board', 'front', [(-0.10, 0.68), (0.10, 0.68), (0.13, 0.76), (0.125, 0.86), (-0.125, 0.86), (-0.13, 0.76)], G_white, 'body', pred=lambda c, n: c[0] > 0.66)
-    region(tail, 't_cover', 'side', [(0.3, 0.3), (0.3, 0.84), (-0.50, 0.84), (-0.60, 0.70), (-0.60, 0.3)], G_blue, 'body')
+    cov = region(tail, 't_cover', 'side', [(0.3, 0.3), (0.3, 0.84), (-0.50, 0.84), (-0.60, 0.70), (-0.60, 0.3)], G_blue, 'body')
+    # ---- livery after the photos (own lettering): a blue bolt over the red nose, a red flash with a white pinstripe across the blue flank,
+    # a blue band and pinstripe on the tank, a red wedge where the tail's white meets its blue covers, the name on the flank, APEX on the belly
+    def band(a, b, w, d=0.0):          # a parallelogram along a -> b in the side view, w high, moved d up
+        return [(a[0], a[1] + d), (b[0], b[1] + d), (b[0], b[1] + d + w), (a[0], a[1] + d + w)]
+    region(up, 'f_bolt', 'side', [(0.74, 0.735), (0.60, 0.775), (0.62, 0.755), (0.40, 0.80), (0.40, 0.825), (0.57, 0.79), (0.55, 0.81), (0.74, 0.765)], G_blue, 'body', pred=lambda c, n: abs(c[2]) > 0.09)
+    flank = region(fair, 'f_flash', 'side', [(0.58, 0.60), (0.40, 0.58), (0.44, 0.555), (0.00, 0.44), (0.00, 0.40), (0.36, 0.50), (0.32, 0.525), (0.58, 0.565)], G_red, 'body')
+    region(fair, 'f_pin', 'side', band((0.58, 0.605), (0.00, 0.445), 0.012), G_pin, 'body')
+    tb = region(tank, 't_band', 'side', band((0.34, 0.845), (-0.16, 0.78), 0.03), G_blue, 'body', pred=lambda c, n: abs(c[2]) > 0.06)
+    region(tank, 't_pin', 'side', band((0.34, 0.877), (-0.16, 0.812), 0.008), G_pin, 'body', pred=lambda c, n: abs(c[2]) > 0.06)
+    region(cov, 't_wedge', 'side', [(-0.42, 0.62), (-0.62, 0.84), (-0.66, 0.80), (-0.46, 0.60)], G_red, 'body')
+    belly = [o for o in scene.objects if o.name == OBJPRE + 'f_belly'][0]
+    for sd in (-1, 1):
+        label('ad_name%d' % sd, 'FUMO 500', fair, (0.13, 0.555), 0.045, sd, G_white, 'body', tilt=0.27 * sd)
+        label('ad_apex%d' % sd, 'APEX', belly, (0.06, 0.215), 0.055, sd, G_red, 'body', tilt=0.05 * sd)
     res['screen'] = [0.45, 1.04]
     res['plate'] = [0.70, 0.78, 0.14]
     res['tail'] = [-0.96, 0.93]
@@ -198,6 +212,31 @@ if 'engine2t' in STAGES:
     for p_ in pipes:      # the cans' carbon, the outlets' titanium stay
         region(p_, p_.name[3:] + '_can', 'side', [(-0.555, 0.43), (-0.88, 0.60), (-0.905, 0.76), (-0.57, 0.62)], M_carbon, 'body')
     res['exits'] = [outlet(p_, p_.name[3:]) for p_ in pipes] + [outlet(t, t.name[3:]) for t in TIPS]
+
+# ================================================================== steering damper: a lug on the frame (left of the head) and one on the top yoke ahead of the
+# steering axis; the game draws the damper between them (js/models.js), so it strokes as the bars turn
+if 'body' in STAGES:
+    DF, DC = sp(0.60, -0.12, -0.035), sp(0.60, -0.025, 0.07)
+    rod('damperlugF', DF, (DF[0], DF[1], DF[2] + 0.02), 0.009, X_steel2, 'body', seg=10)
+    rod('damperlugC', DC, (DC[0], DC[1], DC[2] - 0.02), 0.009, X_steel2, 'front', seg=10)
+    res['damper'] = [[round(c, 4) for c in DF], [round(c, 4) for c in DC], 0.085, 0.012]
+
+# ================================================================== what the game's rig has to know (js/models.js SPRUNG.fumo), and the export
+if EXPORT:
+    import json
+    i0 = SPORT.index("if all(k in STAGES for k in ('chassis', 'engine', 'controls', 'body')):"); i1 = SPORT.index("# ------------------------------------------------------------------ bake AO")
+    TUP = lambda x: 0.0      # (the Corsa's tail tilt, used by its rig block for the side number; this bike sets 'side' itself)
+    STAGES_ = STAGES; STAGES = ['chassis', 'engine', 'controls', 'body']; OUT_ = OUT; OUT = OUT + '_fumo_tmp_'      # (the Corsa's rig block, run on this bike; its json goes nowhere)
+    import os; os.makedirs(OUT + 'renders', exist_ok=True)
+    exec(compile(SPORT[i0:i1], 'blender_sport.py:sprung', 'exec'), globals())
+    import shutil; shutil.rmtree(OUT + 'renders', ignore_errors=True); STAGES = STAGES_; OUT = OUT_
+    sp_ = res['sprung']; ex = res['exits']
+    sp_.update(ex=ex[0], ex2=ex[2], exits=ex, tail=res['tail'], screen=res['screen'], side=res['side'], plate=res['plate'], damper=res['damper'], steerMax=0.3)
+    sp_['heat']['glow'] = [[e[0], e[1], e[2]] for e in ex]
+    open(OUT + 'renders/fumo_export.json', 'w').write(json.dumps(sp_, indent=1))
+    j0 = SPORT.index("if EXPORT:\n"); j1 = SPORT.index("res['objects'] = len(scene.objects)")
+    if globals().get('RIG_ONLY'): raise SystemExit('rig only')
+    exec(compile(SPORT[j0:j1].replace("EXP = {'strada': 'stradav4', 'corsa': 'corsa600'}[VARIANT]", "EXP = 'fumo'"), 'blender_sport.py:export', 'exec'), globals())
 
 # ================================================================== previews: the sport script's camera, and boards against the photos
 if SHOTS:
