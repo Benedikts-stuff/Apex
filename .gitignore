@@ -12,3 +12,6 @@ tools/realroad/cache/
 tools/realroad/.venv/
 tools/realroad/.mapillary_token
 tools/circuit/out/
+
+# reference recordings for sound tuning (FUMO 500): analysis only, too big for the repo
+aufnahmen/fumo/*.wav
