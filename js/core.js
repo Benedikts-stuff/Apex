@@ -208,6 +208,18 @@
   };
   AX.BIKE_ORDER.splice(AX.BIKE_ORDER.indexOf('saetta') + 1, 0, 'fumo');
 
+  /* Two-stroke smoke (bikes with spec.smoke, js/game.js): puffs a second from one pipe end, by revs (n: share of the redline), throttle
+     (0..1) and seconds since the throttle shut. Most at idle and low revs, a cloud for a second or two after shutting the throttle,
+     a puff when it is opened from low down, hardly any on full throttle in the power band. Smooth in every input (no flicker), at most
+     18 a second (four ends, 1.6 s each: the particle pool holds a grid of them) */
+  AX.twoStrokeSmoke = (n, thr, offT) => {
+    const ss = (a, b, x) => (x <= a ? 0 : x >= b ? 1 : ((t) => t * t * (3 - 2 * t))((x - a) / (b - a)));
+    const base = (12 * (1 - ss(0.15, 0.7, n)) + 3) * (1 - 0.6 * thr * ss(0.5, 0.8, n));
+    const off = 10 * (1 - thr) * ss(0, 0.25, offT) * (1 - ss(0.6, 2.0, offT)) * ss(0.2, 0.5, n);
+    const puff = 4 * thr * (1 - ss(0.25, 0.55, n));
+    return Math.min(18, base + off + puff);
+  };
+
   /* the speed at the redline in each gear, from the real gearbox (see `gears` above) */
   for (const id in AX.BIKES) {
     const b = AX.BIKES[id], gb = b.gearbox; if (!gb) continue;

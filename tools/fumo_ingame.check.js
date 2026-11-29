@@ -29,6 +29,10 @@ async function ride(b, bike, probe) {
       const G = window.APEX, v = G.vis[0], T = window.THREE, out = { id: G.player.spec.id, inOrder: AX.BIKE_ORDER.includes('fumo'), n: v.exhaustCount, ends: [] };
       v.root.updateMatrixWorld(true);
       for (let i = 0; i < (v.exhaustCount || 0); i++) { const w = v.exhaustAt(i, new T.Vector3()); v.susG.worldToLocal(w); out.ends.push([w.x, w.y, w.z]); }
+      // smoke on the grid: count the blue puffs over 2 s; then a crashed bike gives none
+      let puffs = 0; const sp = G.smoke.spawn.bind(G.smoke); G.smoke.spawn = function (...a) { if (a[8] === 0.78) puffs++; return sp(...a); };
+      out.state = G.state; G._step(240); out.gridPuffs = puffs;
+      G.player.crashed = true; puffs = 0; G._step(120); out.crashPuffs = puffs; G.player.crashed = false;
       if (v.damper) {
         v.steerG.rotation.y = 0; v.root.updateMatrixWorld(true); v.damper.update(); out.len0 = v.damper.length();
         v.steerG.rotation.y = 0.3; v.root.updateMatrixWorld(true); v.damper.update(); out.len1 = v.damper.length();
@@ -42,6 +46,8 @@ async function ride(b, bike, probe) {
     assert.strictEqual(f.n, 4, 'four exhaust ends');
     f.ends.forEach((e, i) => { const x = EXP.exits[i][0]; assert(Math.hypot(e[0] - x[0] * 1.0, e[1] - x[1], e[2] - x[2]) < 0.1, 'end ' + i + ' at ' + e + ', model ' + x); });
     assert(f.len0 != null && Math.abs(f.len1 - f.len0) > 0.005, 'damper strokes: ' + f.len0 + ' -> ' + f.len1);
+    assert(f.gridPuffs > 20 && f.gridPuffs <= 150, 'smoke on the grid, 2 s: ' + f.gridPuffs + ' puffs (4 ends x 18/s at most: a grid of seven stays under 1200 of the 1600)');
+    assert.strictEqual(f.crashPuffs, 0, 'no smoke from a crashed bike');
     assert.strictEqual(c.id, 'corsa'); assert.strictEqual(c.n, 1, 'the Corsa keeps one exhaust end');
     console.log('fumo in-game checks passed');
   } finally { await b.close(); }

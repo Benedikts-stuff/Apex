@@ -426,6 +426,7 @@
       if (G.lightsT > G.goT) { G.state = 'race'; G.world.setStartLights(0); setLights(-1); sound.lightBeep(true); banner(T.go, 'green', 0.9); setTimeout(() => $('lights').classList.add('hidden'), 900); }
       G.revRpm = damp(G.revRpm, p.spec.idle + inp.throttle * p.spec.redline * 0.72, inp.throttle > 0.1 ? 9 : 5, H); p.rpm = G.revRpm; p.throttle = inp.throttle;
       for (let i = 1; i < G.bikes.length; i++) { const b = G.bikes[i]; const blip = Math.sin(G.time * (2.1 + i * 0.37) + i * 2.4) > 0.55 ? 1 : 0; b.throttle = blip; b.rpm = damp(b.rpm, b.spec.idle + blip * b.spec.redline * 0.6, blip ? 8 : 4, H); }
+      for (let i = 0; i < G.bikes.length; i++) exhaustSmoke(G.bikes[i], G.vis[i]);      // (a two-stroke smokes most on the grid)
       return;
     }
     G.raceTime += H;
@@ -520,6 +521,7 @@
       }
       return;
     }
+    exhaustSmoke(b, vis);
     if (G.world.leafFx) G.world.leafFx.ride(b, rx, rz, ys);       // leaves lying on the road whirl up behind the rear wheel
     if (G.spray && b.weather === 'wet') spray(b, vis, cx, sz, rx, rz, ys);
     if ((b.surf === SURF.GRASS || b.surf === SURF.GRAVEL) && b.speed > 5 && r() < 0.7) {
@@ -542,6 +544,22 @@
       vis.pop(0.6 + r() * 0.3); vis.exhaustPos(_v);
       for (let k = 0, n = 3 + (r() < 0.5 ? 1 : 0); k < n; k++) { const sp = 2.5 + r() * 4.5; G.sparks.spawn(_v.x, _v.y, _v.z, b.vx * 0.8 - cx * sp + (r() - 0.5) * 1.8, 0.5 + r() * 1.6, b.vz * 0.8 - sz * sp + (r() - 0.5) * 1.8, 0.22 + r() * 0.26, 0.036 + r() * 0.022, 1, 0.68 + r() * 0.18, 0.26, 1, 0, 2.2, 5.5); }
       if (f.backfire > 0 && b === G.player) G.pop = 0.55;
+    }
+  }
+  /* a two-stroke's blue smoke (spec.smoke, the FUMO): from every pipe end (vis.exhaustAt), as much as AX.twoStrokeSmoke gives for revs,
+     throttle and the time since it shut - most on the grid and off the throttle, hardly any in the power band. How many puffs this step is
+     carried over from step to step (vis.smokeN), never rolled, so it does not flicker; none from a crashed bike (emit returns before) */
+  const _sv = new THREE.Vector3();
+  function exhaustSmoke(b, vis) {
+    if (!b.spec.smoke || b.crashed || !vis || !vis.exhaustAt) return;
+    const thr = clamp(b.throttle || 0, 0, 1), n = (b.rpm || 0) / b.spec.redline, cx = Math.cos(b.yaw), sz = Math.sin(b.yaw), r = Math.random;
+    vis.smokeOff = thr < 0.1 ? (vis.smokeOff || 0) + H : 0;
+    const rate = AX.twoStrokeSmoke(n, thr, vis.smokeOff);
+    if (!vis.smokeN) vis.smokeN = new Float32Array(vis.exhaustCount);
+    for (let i = 0; i < vis.exhaustCount; i++) {
+      vis.smokeN[i] += rate * H; let k = Math.floor(vis.smokeN[i]); vis.smokeN[i] -= k;
+      if (!k) continue; vis.exhaustAt(i, _sv);
+      while (k-- > 0) G.smoke.spawn(_sv.x, _sv.y, _sv.z, (b.vx || 0) * 0.85 - cx * 0.5 + (r() - 0.5) * 0.3, 0.15 + r() * 0.2, (b.vz || 0) * 0.85 - sz * 0.5 + (r() - 0.5) * 0.3, 1.4 + r() * 0.4, 0.1, 0.78, 0.82, 0.9, 0.22, 0.35, 1.2, -0.25);
     }
   }
   /* after the rain: a fine spray off the wet tyres, on asphalt (road, kerbs, run-off; grass, gravel and dirt keep their own). From
