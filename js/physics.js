@@ -451,7 +451,8 @@
         const bf = (spec.wheelbase - cgB) * cq - spec.cgH * sq, hf = spec.cgH * cq + (spec.wheelbase - cgB) * sq;
         // braked upright (and not out of a corner: brkLean0) with the weight forward, the rider wants the stoppie; leaned over it stays down
         const upright = (1 - smoothstep(0.1, 0.35, Math.max(Math.abs(this.lean), this.brkLean0))) * (1 - smoothstep(25, 33, this.brkV0 || 0)), wantUp = as.stop >= 0 && as.stop < 0.05 ? 0 : smoothstep(0.5, 0.9, fwd) * upright;
-        { const qT = Math.max((as.stop >= 0 ? as.stop : ABS_LIFT) * bi.stoppie * (1 - smoothstep(0.1, 0.35, Math.abs(this.lean))), ABS_FWD * wantUp) - 0.012; const lim = G * bf / hf + 56 * (qT - q) + 17 * this.pitchVel; if (aBrkF > lim) aBrkF = Math.max(0, lim); }
+        // rear-lift mitigation: cornering ABS and the levels with a stoppie of their own (Easy, the AI); ABS on the front only leaves the stoppie to the rider
+        if (as.cornerAbs || as.stop >= 0) { const qT = Math.max((as.stop >= 0 ? as.stop : ABS_LIFT) * bi.stoppie * (1 - smoothstep(0.1, 0.35, Math.abs(this.lean))), ABS_FWD * wantUp) - 0.012; const lim = G * bf / hf + 56 * (qT - q) + 17 * this.pitchVel; if (aBrkF > lim) aBrkF = Math.max(0, lim); }
         if (as.cornerAbs) {      // cornering ABS: leaned over, no more brake than the tyre carries
           const circ = GrL * Math.sqrt(Math.max(0.02, 1 - latFrac * latFrac)) * (1 + 0.1 * trail);
           if (aBrkF > circ) { if (aBrkF - circ > 0.5 && this.brake > 0.2) absOn = 1; aBrkF = Math.max(circ, Math.min(aBrkF, Gr * 0.22)); }

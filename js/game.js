@@ -60,13 +60,13 @@
   // electronics (physics.js AX.ELEC): names, levels and what each does, for the menu, the dash and the keys 1-4
   Object.assign(STR.de, { eTC: 'TRAKTIONSKONTROLLE', eABS: 'ABS', eWC: 'WHEELIE-KONTROLLE', eEB: 'MOTORBREMSE', eOff: 'AUS', eFront: 'NUR VORNE', eCorner: 'KURVEN-ABS', eStrong: 'STARK', eMid: 'MITTEL', eWeak: 'SCHWACH',
     eNote: { tc: 'Lässt das Heck durchdrehen und rutschen bis zu einem Winkel, dann nimmt sie Leistung weg (der Motor stottert). 1: richtiger Slide, 2: kleiner, 3: fast gerade. Im Lauf: Taste 1.',
-      abs: 'Nur vorne: das Vorderrad blockiert nicht, hinten bleibt frei zum Reinsliden; in Schräglage zu hart gebremst schiebt es trotzdem. Kurven-ABS: vorne und hinten, in Schräglage nur so viel Bremse, wie der Reifen trägt. Im Lauf: Taste 2.',
+      abs: 'Nur vorne: das Vorderrad blockiert nicht, hinten bleibt frei zum Reinsliden, den Stoppie hältst du selbst; in Schräglage zu hart gebremst schiebt es trotzdem. Kurven-ABS: vorne und hinten, in Schräglage nur so viel Bremse, wie der Reifen trägt, das Hinterrad bleibt unten. Im Lauf: Taste 2.',
       wc: 'Wie hoch das Vorderrad kommen darf. 3: kaum, 2: etwas, 1: ein richtiger Wheelie (mit Gewicht hinten mehr). Im Lauf: Taste 3.',
       eb: 'Wie stark der Motor beim Gaswegnehmen bremst. Stark hilft beim Reinsliden, schwach hält das Heck ruhig. Im Lauf: Taste 4.' },
     eSet: 'Fahrhilfen-Stufe setzt die Elektronik auf ihre Werte.' });
   Object.assign(STR.en, { eTC: 'TRACTION CONTROL', eABS: 'ABS', eWC: 'WHEELIE CONTROL', eEB: 'ENGINE BRAKE', eOff: 'OFF', eFront: 'FRONT ONLY', eCorner: 'CORNERING', eStrong: 'STRONG', eMid: 'MEDIUM', eWeak: 'WEAK',
     eNote: { tc: 'Lets the rear spin and slide up to an angle, then takes power away (the engine stutters). 1: a proper slide, 2: a small one, 3: nearly straight. On the bike: key 1.',
-      abs: 'Front only: the front cannot lock, the rear stays free for backing in; braking too hard leaned over it still pushes wide. Cornering: front and rear, leaned over only as much brake as the tyre carries. On the bike: key 2.',
+      abs: 'Front only: the front cannot lock, the rear stays free for backing in, the stoppie is yours to hold; braking too hard leaned over it still pushes wide. Cornering: front and rear, leaned over only as much brake as the tyre carries, the rear stays down. On the bike: key 2.',
       wc: 'How high the front may come. 3: barely, 2: a little, 1: a proper wheelie (more sitting back). On the bike: key 3.',
       eb: 'How hard the engine brakes off the throttle. Strong helps backing in, weak keeps the rear calm. On the bike: key 4.' },
     eSet: 'The assist level sets the electronics to its values.' });
