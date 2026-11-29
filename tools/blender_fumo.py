@@ -28,12 +28,34 @@ STAGES, SHOTS, EXPORT = STAGES2, SHOTS2, EXPORT2
 res = G['res']; res['variant'] = 'fumo'; res['stages'] = STAGES
 
 # ------------------------------------------------------------------ out with what a two-stroke does not have
-GONE = ('cyl', 'head', 'cam', 'coil', 'fuelrail', 'inj', 'tbody', 'tbshaft', 'airbox', 'airduct', 'header', 'hflange', 'lambda', 'wire_lambda', 'collector', 'linkpipe',
+GONE = ('cyl', 'headI', 'cam', 'coil', 'fuelrail', 'inj', 'tbody', 'tbshaft', 'airbox', 'airduct', 'header', 'hflange', 'lambda', 'wire_lambda', 'collector', 'linkpipe',
         'mega', 'headplug', 'port', 'fin', 'oilcooler', 'oilfilter', 'oilline', 'throttle_b', 'damper', 'battery', 'batposts', 'cable_', 'ecu', 'regulator', 'regfins', 'sump')
 for o in [o for o in scene.objects if o.name.startswith(OBJPRE) and o.name[len(OBJPRE):].startswith(GONE)]:
     for L in ASM.values():
         if o in L: L.remove(o)
     bpy.data.objects.remove(o)
+
+# ------------------------------------------------------------------ a lower front: the NSR's top yoke sits well below the Corsa's (Benedikt, 29.11.)
+# Everything on and above the top yoke goes LOWER metres down the steering axis (the axis stays the same line: the game's rig does not change);
+# the fork's outer tubes, the stem, the head and the frame spars where they meet the head are drawn down with it over a ramp.
+LOWER = globals().get('LOWER', 0.07)
+def lower_front(d):
+    Ub = V(U[0], U[1], 0.0); Fb = V(F[0], F[1], 0.0)
+    full = ('clampU', 'pinchU', 'forkcap', 'forkadj', 'stemnut', 'stemwasher', 'headcup0.70', 'stay', 'staydash', 'staybolt', 'staycross', 'dash', 'dashglass', 'dashbtn', 'dashplug', 'shiftled')
+    ramp = {'forkO': (0.55, 0.70), 'stem': (0.55, 0.70), 'headtube': (0.55, 0.70), 'headstock': (0.55, 0.70), 'spar': (0.55, 0.69), 'dashloom': (0.60, 0.68)}
+    for o in [o for o in scene.objects if o.type == 'MESH' and o.name.startswith(OBJPRE)]:
+        n = o.name[len(OBJPRE):]; r = next((v for k, v in ramp.items() if n.startswith(k)), None)
+        if n.startswith(full):
+            for v in o.data.vertices: v.co -= Ub * d
+        elif r:
+            for v in o.data.vertices:
+                sv = (v.co - Fb).dot(Ub); t = min(1.0, max(0.0, (sv - r[0]) / (r[1] - r[0])))
+                if t: v.co -= Ub * (d * t * t * (3 - 2 * t))
+        else: continue
+        o.data.update()
+    res['dash'] = [round(res['dash'][0] - U[0] * d, 4), round(res['dash'][1] - U[1] * d, 4), res['dash'][2]]
+lower_front(LOWER)
+TOP = 0.735 - LOWER                                  # the fork tubes' tops now
 
 K = WB / 1.40                                       # the photos' wheelbase -> this chassis
 def Q(x, y, z=0.0): return (x * K, y, z)            # a point read off the photos (metres, origin mid wheelbase on the ground)
@@ -174,6 +196,22 @@ if 'body' in STAGES:
         takepart(PW, k, G_rimf, asm, smooth=50, shift=V(ax[0], ax[1], 0.0) - c, recalc=False)      # (its own normals: recomputed, the open rim's flanges turned inside out)
     # ---- fork: gold outer tubes, darker gold stanchions
     X_gold2 = mat('X_fmgolddark', '8f6a1f')
+    # ---- the top yoke as on the photo: one closed dark-grey bridge round both fork tubes and the stem, a silver stem nut, and on each fork
+    # top a silver nut, a red knurled adjuster and a gold hex in its middle (the Corsa's slotted billet yoke and its caps go)
+    for o in [o for o in scene.objects if o.name[len(OBJPRE):].startswith(('clampU', 'pinchU', 'forkadj', 'stemnut', 'stemwasher', 'forkcap'))]:
+        for L in ASM.values():
+            if o in L: L.remove(o)
+        bpy.data.objects.remove(o)
+    M_yoke = mat('M_fmyoke', '3b3d42'); G_knob = mat('G_fmknob', 'c8161c'); X_hexg = mat('X_fmhexgold', 'd4a52a')
+    sy = TOP - 0.011                                 # the yoke's middle: its top face flush with the fork tubes' tops
+    yo = sp(sy); ex = (N[0], N[1], 0.0); ey = (0.0, 0.0, 1.0)
+    outline = hull(circ(OFFSET, FZ, 0.037, 20) + circ(OFFSET, -FZ, 0.037, 20) + circ(-0.004, 0.0, 0.034, 20) + circ(0.012, 0.0, 0.03, 12))
+    plate('yokeU', outline, 0.022, M_yoke, 'front', origin=yo, ex=ex, ey=ey, bevel=0.003)
+    rod('yokenut', sp(sy + 0.011), sp(sy + 0.024), 0.022, X_steel2, 'front', seg=6); rod('yokenut_bore', sp(sy + 0.024), sp(sy + 0.0245), 0.011, M_soot, 'front', seg=12)
+    for s in (-1, 1):
+        rod('forktopnut%d' % s, fp(sy + 0.011, s * FZ), fp(sy + 0.024, s * FZ), 0.029, X_steel2, 'front', seg=6)
+        rod('forkknob%d' % s, fp(sy + 0.024, s * FZ), fp(sy + 0.036, s * FZ), [0.022, 0.023, 0.022], G_knob, 'front', seg=12)
+        rod('forkhex%d' % s, fp(sy + 0.036, s * FZ), fp(sy + 0.04, s * FZ), 0.01, X_hexg, 'front', seg=6)
     for o in scene.objects:
         if o.name.startswith(OBJPRE + 'forkS'): o.data.materials[0] = X_gold2
 
@@ -216,7 +254,7 @@ if 'engine2t' in STAGES:
 # ================================================================== steering damper: a lug on the frame (left of the head) and one on the top yoke ahead of the
 # steering axis; the game draws the damper between them (js/models.js), so it strokes as the bars turn
 if 'body' in STAGES:
-    DF, DC = sp(0.60, -0.12, -0.035), sp(0.60, -0.025, 0.07)
+    DF, DC = sp(TOP - 0.035, -0.11, -0.04), sp(TOP - 0.026, -0.03, 0.065)      # (just under the lowered top yoke)
     rod('damperlugF', DF, (DF[0], DF[1], DF[2] + 0.02), 0.009, X_steel2, 'body', seg=10)
     rod('damperlugC', DC, (DC[0], DC[1], DC[2] - 0.02), 0.009, X_steel2, 'front', seg=10)
     res['damper'] = [[round(c, 4) for c in DF], [round(c, 4) for c in DC], 0.085, 0.012]
