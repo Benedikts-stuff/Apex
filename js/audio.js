@@ -223,6 +223,7 @@
         this.rv = t.valve == null ? 0.8 : t.valve; this.norm = t.norm == null ? 1.7 / (n + 0.7) : t.norm; this.rise = t.rise == null ? 1 : t.rise;
         this.m3 = Math.exp(-7500 / sr); this.sq = 1 / Math.sqrt(n); if (this.im == null) this.im = 0;
         this.kG1 = (t.gearN == null ? 29 : t.gearN) / (60 * sr);
+        this.skip = t.skip || 0;      // tune.skip: a two-stroke's misses at part load (the 'ring-ding-ding'): the share of firings that go flat as the load drops; 0 = none (no die is rolled)
         this.vn = t.vnoise == null ? 0.8 * this.rasp : t.vnoise; this.inz = t.inoise == null ? 0.8 : t.inoise; this.mh = t.hiss == null ? 0.1 : t.hiss;   // noise on the valve flow, in the intake, from the mechanics
         if (t.tickQ != null) this.tkF.set(3300, t.tickQ, sr);
         this.popN = t.popNoise == null ? 0.9 : t.popNoise; this.lim = !!t.ceil;
@@ -272,6 +273,7 @@
           A = (0.3 + 0.7 * Math.pow(fill, 0.8)) * (1 + (this.rnd() - 0.5) * 2 * this.rough * (1.5 - fill)) * (this.cgLoad ? 1 - (1 - this.cg[k]) * Math.min(1, fill * 1.3) * this.rw : this.cg[k]);
           if (this.lope > 0) A *= 1 + 4 * this.wl;
           if (this.im > 0.5 && this.rnd() < 0.07 * this.lump) A *= 0.55;
+          if (this.skip > 0 && this.rnd() < this.skip * (1 - fill) * (1 - fill)) A *= 0.1;
           if (this.unburnt > 0.3) A *= 1 + 0.3 * Math.min(1, this.unburnt);
           this.unburnt = 0;
         } else this.unburnt = Math.min(2, this.unburnt + (0.15 + fill) * this.sq);

@@ -5,13 +5,15 @@
 'use strict';
 const path = require('path'), fs = require('fs');
 global.window = global;
-require(path.join(__dirname, '../../js/core.js')); require(path.join(__dirname, '../../js/audio.js'));
+require(path.join(__dirname, '../../js/core.js')); require(process.env.AUDIO_JS ? path.resolve(process.env.AUDIO_JS) : path.join(__dirname, '../../js/audio.js'));      // (AUDIO_JS: another audio.js, e.g. an older one, to compare)
 const AX = global.AX;
 
 /* plan(t) -> [rpm, throttle] for every block of 128 samples */
 function render(spec, plan, sec, sr, tuneOver) {
-  sr = sr || 48000; const S = AX.makeEngineSynthClass(), syn = new S(sr, 4), e = spec.engine, m = e.multi;
+  sr = sr || 48000; const R0 = Math.random; let q = 12345; Math.random = () => ((q = (q * 1103515245 + 12345) % 2147483648) / 2147483648);      // the voices' seeds: fixed, so a render can be compared bit for bit
+  const S = AX.makeEngineSynthClass(), syn = new S(sr, 4), e = spec.engine, m = e.multi;
   syn.message({ t: 'cfg', i: 0, fire: m ? m.fire : e.fire, rough: m ? m.rough : e.rough, pipe: e.pipe, bright: e.bright, body: e.body, redline: spec.redline, kind: m ? 'multi' : e.kind, tune: m ? Object.assign({}, m.tune, tuneOver || {}) : e.tune, idle: spec.idle });
+  Math.random = R0;
   const n = Math.round(sec * sr), out = new Float32Array(n), L = new Float32Array(128), R = new Float32Array(128), off = [1500, 0, 0, 0, 0, 0];
   for (let i = 0; i < n; i += 128) {
     const [rpm, thr] = plan(i / sr); syn.message({ t: 'set', v: [[rpm, thr, 0.8, 0, 0, 0, 0], off, off, off] });
