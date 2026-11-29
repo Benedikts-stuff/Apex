@@ -24,3 +24,9 @@ Google Street View is used as an eye reference only; nothing is derived from it.
 
 German: "Karte © OpenStreetMap-Mitwirkende (ODbL) · DGM © Bayerische Vermessungsverwaltung (CC BY 4.0) · Copernicus DEM · Straßenbilder © Mapillary (CC BY-SA 4.0)".
 English: "Map © OpenStreetMap contributors (ODbL) · DEM © Bayerische Vermessungsverwaltung (CC BY 4.0) · Copernicus DEM · Street imagery © Mapillary (CC BY-SA 4.0)".
+
+## Bike models
+
+| Source | Licence | What the game derives from it |
+|---|---|---|
+| "Honda NSR 500 - Mick Doohan #4" by HARYAABIMA_VISUALGARAGE (@HARYAABIMA_VISUALGARAGE) | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) | The bodywork of the FUMO 500: its fairing, nose, screen, tank, tail and seat shells, scaled to the game's chassis and placed on its axles (`blender/fumo_shells.glb`). Changed: none of the model's textures, decals, lettering or mechanical parts are used; the shells are given the game's own colours, painted on in regions, with its own lettering, and set on the game's own frame, suspension, wheels, engine and exhaust (`tools/blender_fumo.py`). In `assets/bike_fumo.js`. |

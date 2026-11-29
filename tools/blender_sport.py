@@ -23,7 +23,7 @@ from mathutils import Vector, Matrix
 OUT = globals().get('OUT', '/Users/benedikt/Desktop/Apex/blender/'); SRC = globals().get('SRC', '/Users/benedikt/Desktop/Apex/assets/')
 VARIANT = globals().get('VARIANT', 'strada'); STAGES = globals().get('STAGES', ['chassis']); SHOTS = globals().get('SHOTS', []); EXPORT = globals().get('EXPORT', False)
 PREFIX = globals().get('PREFIX', 'sb'); V4 = VARIANT == 'strada'
-SCENE, OBJPRE = 'Sport_' + VARIANT, 'sb%s_' % VARIANT[0]
+SCENE, OBJPRE = globals().get('SCENE', 'Sport_' + VARIANT), globals().get('OBJPRE', 'sb%s_' % VARIANT[0])      # (tools/blender_fumo.py builds on the Corsa's chassis in a scene of its own)
 KIT = globals().get('KIT', '/Users/benedikt/Desktop/Apex/tools/blender_kit.py')
 exec(compile(open(KIT).read(), KIT, 'exec'), globals())
 ASM.setdefault('link', []); ASM.setdefault('rod', []); res = {'variant': VARIANT, 'stages': STAGES}
