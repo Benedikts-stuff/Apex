@@ -70,13 +70,22 @@
   const GAUGE_UTIL = 0.6, EDGE_GRACE = 0.3;
   const TRAIL_FORK = 0.25;              // trail braking: this much less with the fork barely in, this much more with it well down
   const RB_TIGHT = 0.12;                 // ... and leaned over it tightens the line by up to this share
-  const RB_WHEELIE = 0.5;                // in a wheelie the rear brake brings the front down harder than its braking alone would (share of g)
+  // braking in a wheelie brings the front down hard, on top of what the braking alone does (share of g; with the throttle shut it lands from
+  // 35 degrees in about 0.33 s on the lever, 0.38 s on the pedal, which builds up more slowly - without them in about a second)
+  const RB_WHEELIE = 2.5;                // the rear brake (before 0.5)
+  const FB_WHEELIE = 2;                  // the front brake lever (before 0)
   /* a wheelie as it goes: the higher the front, the less is left to lift, so the faster it climbs - held wide open it runs away and
      loops. The rider's body and the rear suspension make it heavier and a little softer to turn than the bare chassis, enough to ride
      it on the throttle and the rear brake; just past the tipping point the rear brake still saves it (tools/phys/padwheelie.check.js) */
   const WHEELIE_J = 2.5;                 // the wheelie's inertia about the rear contact, times the bike's own (J)
   const WHEELIE_DAMP_UP = 1;             // damping [1/s] while the front climbs (before 0.6): light, so it still speeds up as it rises
   const WHEELIE_DAMP_DOWN = 1;           // ... and while it comes down
+  /* a stoppie the same way (tools/phys/stoppie.check.js): the higher the rear, the faster it climbs, slowly enough to ride on the lever
+     (from 10 to 30 degrees on the full lever 0.32 - 0.4 s, before 0.24 - 0.3 s), held on hard it goes over; let go of the lever and the
+     rear comes down in about 0.4 s - from higher up just as soon, falling faster (before, let go at 30 degrees it went over all the same) */
+  const STOPPIE_J = 1.5;                 // its inertia about the front contact, times the bike's own (less than the wheelie's: the speed runs out)
+  const STOPPIE_DAMP = 1;                // damping [1/s] (before 0.6)
+  const STOPPIE_RELEASE = 4;             // the lever let go: pull back down, share of g per radian of height
   const WHEELIE_LOOK = 0.25;            // keys, no wheelie control: how far ahead [s] the rider's instinct sees a rising front coming
   const SUSP_LIFT = 0.3;                // ... and how much of it goes into how easily the front comes up
 
@@ -624,7 +633,7 @@
 
       // ---- pitch: wheelie about the rear contact, stoppie about the front. One state at a time, so a stoppie
       //      that rebounds lands on the rear wheel instead of snapping back, and a stoppie past the tipping point goes over.
-      const J = 0.95; const aNet = (rearUp ? 0 : Math.min(aDemP, Gr * KxR)) - aBrk - (this.pitch > 0 ? dab + this.rearBrake * G * RB_WHEELIE : 0);   // the rear brake's torque on the wheel pulls the nose down as well
+      const J = 0.95; const aNet = (rearUp ? 0 : Math.min(aDemP, Gr * KxR)) - aBrk - (this.pitch > 0 ? dab + (this.rearBrake * RB_WHEELIE + this.brake * FB_WHEELIE) * G : 0);   // the brakes pull the nose down as well (RB_WHEELIE, FB_WHEELIE)
       const qB = (pq) => { const cq = Math.cos(pq), sq = Math.sin(pq); const bf = (spec.wheelbase - cgB) * cq - spec.cgH * sq, hf = spec.cgH * cq + (spec.wheelbase - cgB) * sq; return [bf, hf]; };
       if (this.pitch > 0 || (this.pitch === 0 && (aNet > aBal || this.pitchVel > 0))) {
         this.pitchVel += ((aNet - aBal) * hEff / (J * WHEELIE_J) - (this.pitchVel > 0 ? WHEELIE_DAMP_UP : WHEELIE_DAMP_DOWN) * this.pitchVel) * dt;
@@ -634,7 +643,8 @@
         const [bf, hf] = qB(q), aStop = G * bf / hf;
         if (this.pitch < 0 || -aNet > aStop) {
           // nose-down torque from the braking, restoring torque from gravity (it reverses past the tipping point)
-          this.pitchVel -= ((-aNet - aStop) * hf / J + 0.6 * this.pitchVel) * dt;
+          const rel = STOPPIE_RELEASE * G * (1 - this.brake) * q;      // the lever let go: he sits back and it drops, the faster the higher it was
+          this.pitchVel -= ((-aNet - aStop - rel) * hf / (J * STOPPIE_J) + STOPPIE_DAMP * this.pitchVel) * dt;
           this.pitch += this.pitchVel * dt;
           if (this.pitch >= 0) { f.landing = clamp(this.pitchVel / 3, 0, 0.6); this.landR = this.pitchVel * spec.wheelbase; this.pitch = 0; this.pitchVel = 0; }
           if (this.pitch < -1.0) return this.crash('stoppie');

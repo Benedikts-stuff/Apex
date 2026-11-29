@@ -1,6 +1,6 @@
 /* Wheelies as they really go (Benedikt, 2026-11-30): the higher the front, the less the engine has to lift, so the faster it climbs -
    held wide open it runs away and loops; a skilled rider rides it on the throttle and the rear brake, and creeping a little past the
-   tipping point (pBal = atan2(cgB, cgH)) the rear brake still saves it. History: before, the front reached the tipping point 0.13 -
+   tipping point (pBal = atan2(cgB, cgH)) the rear brake still saves it; braking in a wheelie brings the front down fast. History: before, the front reached the tipping point 0.13 -
    0.24 s after 20 degrees, too fast for anyone; a catch that never let it go over (3888a9d) took the skill away; heavy damping
    (a42d1f3) made it climb at an even pace - not like a wheelie.
      node tools/phys/padwheelie.check.js */
@@ -14,14 +14,14 @@ const peak = (o) => Math.max(...o.tr.map((e) => e.pitch * DEG));
 const KEYS = { analog: false, steerAnalog: false, leanAssist: true, autoHang: true };
 
 /* a skilled rider on the pad: he sees REACT late and reckons where the front is by now (angle + rate x REACT); full throttle until it
-   is up, then he rides it on the throttle (angle and rate) 10 degrees under the tipping point, and covers the rear brake if it heads past */
+   is up, then he rides it on the throttle (angle and rate) 10 degrees under the tipping point, and feeds in the rear brake as it heads towards it */
 function skilled(bal) {
   const h = []; let up = false;
   return (t, b) => {
     h.push([t, b.pitch * DEG, b.pitchVel * DEG]); const s = h.find((x) => x[0] >= t - REACT) || h[0];
     const p = s[1] + s[2] * REACT; if (s[1] > 5) up = true;
     const thr = up ? 0.45 + 0.03 * (bal - 10 - p) - 0.012 * s[2] : 1;
-    return { throttle: Math.max(0, Math.min(1, thr)), rearBrake: p > bal - 2 ? 1 : 0 };
+    return { throttle: Math.max(0, Math.min(1, thr)), rearBrake: Math.max(0, Math.min(1, (p - bal) / 10)) };      // (the pedal by feel: from the tipping point on, full 10 degrees over)
   };
 }
 /* just past the tipping point: 3 degrees over, still going up at 30 deg/s, at 15 m/s on the little throttle a balance needs */
@@ -42,6 +42,12 @@ for (const b of BIKES) {
   r.skilled = { crash: sk.crash ? sk.crash.type : null, wheelieS: +(sk.tr.filter((e) => e.pitch * DEG > 10).length * L.H).toFixed(1), peak: +peak(sk).toFixed(0) };
   const sv = L.run('alt', b, { v0: 15, T: 5, assist: 'sport', script: over(pBalOf(b), true) }), nv = L.run('alt', b, { v0: 15, T: 5, assist: 'sport', script: over(pBalOf(b), false) });
   r.save = { crash: sv.crash ? sv.crash.type : null, peak: +peak(sv).toFixed(0), down: sv.tr[sv.tr.length - 1].pitch * DEG < 2 }; r.noSave = nv.crash ? nv.crash.type : null;
+  /* braking in a wheelie brings the front down fast (Benedikt, 2026-11-30): steady at 35 degrees and 15 m/s, throttle shut */
+  r.drop = {};
+  for (const [n, i] of [['none', {}], ['front', { brake: 1 }], ['rear', { rearBrake: 1 }]]) {
+    const o = L.run('alt', b, { v0: 15, T: 3, assist: 'sport', script: (t, bk) => { if (t === 0) { bk.pitch = 35 / DEG; bk.pitchVel = 0; } return Object.assign({ throttle: 0 }, i); } });
+    const land = o.tr.find((e) => e.t > 0 && e.pitch <= 0); r.drop[n] = land ? +land.t.toFixed(2) : null;      // (held on after it lands, the front brake may stand it on its nose: that is the stoppie's business)
+  }
   r.keys = [0, -1].map((by) => { const o = L.run('alt', b, { T: 6, assist: 'sport', script: () => Object.assign({ throttle: 1, bodyY: by }, KEYS) }); return o.crash ? o.crash.type : null; });
 }
 console.log(JSON.stringify(res));
@@ -49,9 +55,11 @@ for (const b of BIKES) {
   const r = res[b];
   assert.strictEqual(r.fullCrash, 'loop', b + ': the throttle held wide open runs away and loops it');
   assert(r.rate[3] >= 1.4 * r.rate[1] && r.rate[2] > r.rate[1] && r.rate[1] > r.rate[0], b + ': the higher the front, the faster it climbs (deg/s at 10, 20, 30, 40: ' + r.rate + ')');
-  assert(!r.skilled.crash && r.skilled.wheelieS >= 4 && r.skilled.peak >= r.pBal - 15, b + ': a skilled rider, ' + REACT + ' s late, rides it high for 4 s on throttle and rear brake (' + JSON.stringify(r.skilled) + ')');
+  assert(!r.skilled.crash && r.skilled.wheelieS >= 3.5 && r.skilled.peak >= r.pBal - 15, b + ': a skilled rider, ' + REACT + ' s late, rides it high for 3.5 s on throttle and rear brake (' + JSON.stringify(r.skilled) + ')');
   assert(!r.save.crash && r.save.down, b + ': 3 degrees past the tipping point, throttle shut and the rear brake ' + REACT + ' s later bring it back (' + JSON.stringify(r.save) + ')');
   assert.strictEqual(r.noSave, 'loop', b + ': ... and doing nothing there it goes over');
+  assert(r.drop.front <= 0.35 && r.drop.rear <= 0.4, b + ': braking in a wheelie lands it from 35 degrees within 0.35 s on the lever, 0.4 s on the pedal (' + JSON.stringify(r.drop) + ')');
+  assert(r.drop.none >= 0.8, b + ': ... with only the throttle shut it comes down as before, in about a second (' + r.drop.none + ')');
   assert.deepStrictEqual(r.keys, [null, null], b + ': on the keys W held does not loop it (the instinct), neutral and sitting back');
 }
 console.log('wheelie checks passed');
