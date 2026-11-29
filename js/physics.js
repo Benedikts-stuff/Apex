@@ -61,6 +61,7 @@
   const ABS_HZ = 12;                    // ABS: how often a second it lets the brake go and grabs again
   const TC_FLOOR = 0.3;                  // traction control never cuts the drive below this share of the rear's grip
   const ABS_FWD = 0.35;                 // ABS, braking upright with the weight thrown forward: the rider asks for the stoppie, it lets the rear up this far [rad] (every bike, the Motard too)
+  const ABS_SOFT = 0.35;                // ABS on the front only lets this share of the braking past the tipping balance through: the stoppie rises about half as fast as with none (more time to react), and still goes over
   const ABS_LIFT = 0.12;                // ABS: the rear may come up this far [rad] under full braking (rear-lift mitigation), unless the level holds it lower
   const SAVE_LEAN = 4 * DEG;            // front slip: how far the bike drops in while the rider holds it up on knee and elbow
   /* the tyre gauge (tyreG, shown on the dash and the HUD): 0 - 1 the tyre working up to the point where it lets go (the line), 1 - 2 the
@@ -453,6 +454,8 @@
         const upright = (1 - smoothstep(0.1, 0.35, Math.max(Math.abs(this.lean), this.brkLean0))) * (1 - smoothstep(25, 33, this.brkV0 || 0)), wantUp = as.stop >= 0 && as.stop < 0.05 ? 0 : smoothstep(0.5, 0.9, fwd) * upright;
         // rear-lift mitigation: cornering ABS and the levels with a stoppie of their own (Easy, the AI); ABS on the front only leaves the stoppie to the rider
         if (as.cornerAbs || as.stop >= 0) { const qT = Math.max((as.stop >= 0 ? as.stop : ABS_LIFT) * bi.stoppie * (1 - smoothstep(0.1, 0.35, Math.abs(this.lean))), ABS_FWD * wantUp) - 0.012; const lim = G * bf / hf + 56 * (qT - q) + 17 * this.pitchVel; if (aBrkF > lim) aBrkF = Math.max(0, lim); }
+        // ABS on the front only: the rear may come up, but the ABS lets only part of the braking past the tipping balance through, so it rises more slowly than with none
+        else { const aTip = G * bf / hf, ex = aBrkF - aTip; if (ex > 0) aBrkF = aTip + ABS_SOFT * ex; }
         if (as.cornerAbs) {      // cornering ABS: leaned over, no more brake than the tyre carries
           const circ = GrL * Math.sqrt(Math.max(0.02, 1 - latFrac * latFrac)) * (1 + 0.1 * trail);
           if (aBrkF > circ) { if (aBrkF - circ > 0.5 && this.brake > 0.2) absOn = 1; aBrkF = Math.max(circ, Math.min(aBrkF, Gr * 0.22)); }

@@ -41,14 +41,14 @@ for (const b of BIKES) {
   r.skilled = { crash: sk.crash ? sk.crash.type : null, upS: +(sk.tr.filter((e) => up(e) > 5).length * L.H).toFixed(2), peak: +Math.max(...sk.tr.map(up)).toFixed(0) };
 }
 /* with ABS on the front only (level 1) the stoppie is the rider's as well - no rear-lift mitigation (Benedikt: as with the wheelie, where
-   only the wheelie control holds it); cornering ABS (level 2) still keeps the rear down */
+   only the wheelie control holds it) - but it lets the rear up more slowly than no ABS: more time to react; cornering ABS (level 2) keeps it down */
 function absRun(b, abs, script) {
-  const E = L.ENGINES.alt, bk = new AX.Bike(AX.BIKES[b], L.track('flat'), { assist: AX.makeAssist('sport', { abs }), isPlayer: true }); E.spawn(bk, 25);
-  const inp = {}; let crash = null, pk = 0;
-  for (let i = 0; i < Math.round(3 / L.H); i++) { Object.assign(inp, L.BASE, script(i * L.H, bk)); bk.step(L.H, inp); pk = Math.max(pk, up(bk)); if (bk.crashed) { crash = bk.crashType; break; } }
-  return { crash, peak: +pk.toFixed(0) };
+  const E = L.ENGINES.alt, bk = new AX.Bike(AX.BIKES[b], L.track('flat'), { assist: AX.makeAssist('sport', { abs }), isPlayer: true }); E.spawn(bk, 30);      // (108 km/h: with ABS 1 the tall rally bike needs it to get over)
+  const inp = {}; let crash = null, pk = 0, t10 = null, t30 = null;
+  for (let i = 0; i < Math.round(3 / L.H); i++) { Object.assign(inp, L.BASE, script(i * L.H, bk)); bk.step(L.H, inp); pk = Math.max(pk, up(bk)); if (t10 == null && up(bk) > 10) t10 = i * L.H; if (t30 == null && up(bk) > 30) t30 = i * L.H; if (bk.crashed) { crash = bk.crashType; break; } }
+  return { crash, peak: +pk.toFixed(0), t10to30: t10 != null && t30 != null ? +(t30 - t10).toFixed(2) : null };
 }
-for (const b of BIKES) res[b].abs = { 1: absRun(b, 1, () => ({ brake: 1 })), 2: absRun(b, 2, () => ({ brake: 1 })) };
+for (const b of BIKES) res[b].abs = { 0: absRun(b, 0, () => ({ brake: 1 })), 1: absRun(b, 1, () => ({ brake: 1 })), 2: absRun(b, 2, () => ({ brake: 1 })) };
 console.log(JSON.stringify(res));
 for (const b of BIKES) {
   const r = res[b];
@@ -59,6 +59,7 @@ for (const b of BIKES) {
   assert(!r.rel[30].crash && r.rel[30].land <= 0.8, b + ': let go at 30 degrees, it comes back down too, within 0.8 s (' + JSON.stringify(r.rel[30]) + ')');
   assert(r.rel[30].fall10 > r.rel[15].fall10, b + ': ... and the further over it was, the faster it falls (deg/s at 10: ' + r.rel[30].fall10 + ' vs ' + r.rel[15].fall10 + ')');
   assert.strictEqual(r.abs[1].crash, 'stoppie', b + ': ABS on the front only: the full lever still stands it over (' + JSON.stringify(r.abs[1]) + ')');
+  assert(r.abs[1].t10to30 >= 1.6 * r.abs[0].t10to30, b + ': ... but slower than without ABS, more time to react (10 -> 30 degrees: ' + r.abs[1].t10to30 + ' s vs ' + r.abs[0].t10to30 + ' s)');
   assert(!r.abs[2].crash && r.abs[2].peak <= 10, b + ': cornering ABS keeps the rear down (' + JSON.stringify(r.abs[2]) + ')');
   assert(!r.skilled.crash && r.skilled.upS >= 0.8, b + ': a skilled rider, ' + REACT + ' s late, rides a stoppie on the lever for 0.8 s - about as long as 20 m/s lasts under the lever (' + JSON.stringify(r.skilled) + ')');
 }
