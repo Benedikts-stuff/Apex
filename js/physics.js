@@ -71,6 +71,12 @@
   const TRAIL_FORK = 0.25;              // trail braking: this much less with the fork barely in, this much more with it well down
   const RB_TIGHT = 0.12;                 // ... and leaned over it tightens the line by up to this share
   const RB_WHEELIE = 0.5;                // in a wheelie the rear brake brings the front down harder than its braking alone would (share of g)
+  /* a wheelie you can ride: the rider's body and the rear suspension soak up the pitch, so the front climbs slowly enough to be held on
+     the throttle (about 20 degrees to the tipping point in 0.7 - 1.5 s on the full throttle, before 0.13 - 0.24 s), and a little past
+     the tipping point throttle shut and the rear brake still bring it back; held wide open it still goes over (tools/phys/padwheelie.check.js) */
+  const WHEELIE_J = 2;                   // the wheelie's inertia about the rear contact, times the bike's own (J)
+  const WHEELIE_DAMP_UP = 8;             // damping [1/s] while the front climbs (before 0.6 both ways)
+  const WHEELIE_DAMP_DOWN = 3;           // ... and while it comes down: it drops back in about a second with the throttle shut, not floating
   const WHEELIE_LOOK = 0.25;            // keys, no wheelie control: how far ahead [s] the rider's instinct sees a rising front coming
   const SUSP_LIFT = 0.3;                // ... and how much of it goes into how easily the front comes up
 
@@ -375,12 +381,7 @@
       // earlier (WHEELIE_LOOK seconds ahead), so it settles high instead of going over. (Upright or forward the short wheelie stays as it was.)
       const pq = this.pitch + (hiW ? Math.max(0, this.pitchVel) * WHEELIE_LOOK : 0);
       if (kbInstinct) aDem *= 1 - smoothstep(hiW ? 0.55 : 0.28, hiW ? 0.85 : 0.52, pq);
-      // on the pad the trigger sets the height, but the front climbs too fast for anyone to catch it a quarter second late (past
-      // 20 degrees at about two radians a second): near this bike's own tipping point (pBal) the rider's instinct catches it too -
-      // judged by where the front is heading - so it settles high instead of going over
-      const padCatch = as.wcBase == null && inp.analog, pBal = Math.atan2(spec.cgB, spec.cgH), pqP = this.pitch + Math.max(0, this.pitchVel) * WHEELIE_LOOK;
-      if (padCatch) aDem *= 1 - smoothstep(pBal - 0.3, pBal - 0.05, pqP);
-      const dab = kbInstinct ? 8 * smoothstep(hiW ? 0.75 : 0.48, hiW ? 1.0 : 0.72, pq) : padCatch ? 8 * smoothstep(pBal - 0.15, pBal + 0.1, pqP) : 0;   // a dab of rear brake
+      const dab = kbInstinct ? 8 * smoothstep(hiW ? 0.75 : 0.48, hiW ? 1.0 : 0.72, pq) : 0;   // a dab of rear brake
       const Kx = 0.98;
       // snapping the weight back with the throttle open pops the front up (clutch-up kick)
       const wantUp = this.fb < -0.55;
@@ -626,7 +627,7 @@
       const J = 0.95; const aNet = (rearUp ? 0 : Math.min(aDemP, Gr * KxR)) - aBrk - (this.pitch > 0 ? dab + this.rearBrake * G * RB_WHEELIE : 0);   // the rear brake's torque on the wheel pulls the nose down as well
       const qB = (pq) => { const cq = Math.cos(pq), sq = Math.sin(pq); const bf = (spec.wheelbase - cgB) * cq - spec.cgH * sq, hf = spec.cgH * cq + (spec.wheelbase - cgB) * sq; return [bf, hf]; };
       if (this.pitch > 0 || (this.pitch === 0 && (aNet > aBal || this.pitchVel > 0))) {
-        this.pitchVel += ((aNet - aBal) * hEff / J - 0.6 * this.pitchVel) * dt;
+        this.pitchVel += ((aNet - aBal) * hEff / (J * WHEELIE_J) - (this.pitchVel > 0 ? WHEELIE_DAMP_UP : WHEELIE_DAMP_DOWN) * this.pitchVel) * dt;
         this.pitch += this.pitchVel * dt;
         if (this.pitch <= 0) { f.landing = clamp(-this.pitchVel / 2.2, 0, 1); this.landF = -this.pitchVel * spec.wheelbase; if (vf > 14) this.headShake = Math.max(this.headShake || 0, f.landing * 0.9 * smoothstep(14, 40, vf) * (1 - 0.5 * (spec.steerDamp || 0))); this.pitch = 0; this.pitchVel = 0; }
       } else {
