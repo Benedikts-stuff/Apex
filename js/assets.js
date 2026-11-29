@@ -138,7 +138,7 @@
     return { name, parts, box, verts: parts.reduce((s, p) => s + p.geometry.attributes.position.count, 0), tris: parts.reduce((s, p) => s + p.geometry.index.count / 3, 0) };
   }
 
-  const models = {};
+  const models = {}, building = {};
   AX.Assets = {
     models,
     has: (name) => !!models[name],
@@ -154,8 +154,12 @@
       if (root.MeshoptDecoder) await root.MeshoptDecoder.ready;
       const P = PACK(), keys = Object.keys(P.models); let n = 0;
       for (const k of keys) {
-        if (models[k]) { n++; continue; }
-        try { models[k] = await build(k, P.models[k]); } catch (e) { console.warn('[assets] failed', k, e); }
+        if (!models[k]) {
+          try {
+            if (!building[k]) building[k] = build(k, P.models[k]).then((m) => (models[k] = m)).finally(() => { delete building[k]; });
+            await building[k];
+          } catch (e) { console.warn('[assets] failed', k, e); }
+        }
         n++; if (onProgress) onProgress(n / keys.length);
       }
       return keys.length;

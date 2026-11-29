@@ -148,10 +148,11 @@
       this.y = this.track.heightAt(this.idx, this.track.along(this.idx, x, z));
       this.sPrev = this.idx * this.track.ds + this.track.along(this.idx, x, z);
       this.prog = 0; this.lap = 0; this.lapStartT = 0; this.time = 0; this.lastLap = 0; this.bestLap = 0;
-      this.crashed = false; this.crashT = 0; this.crashType = ''; this.ghostT = 0;
-      this.wheelieT = 0; this.wheelieAir = 0; this.wheelieKey = false; this.aFull = 0; this.latFrac = 0; this.Gr = 15; this.slope = 0; this.hang = 0; this.fb = 0; this.hangIn = 0; this.mark = 0; this.offT = 0; this.thrHist = 0; this.tuckT = 0; this.brkLean0 = 0; this.overT = 0; this.overWarn = 0; this.slideLean = 0; this.soA = 0; this.soB = 0; this.soC = 0; this.soD = 0; this.wob = 0; this.wobV = 0; this.wobT = 0; this.stempT = 0; this.stempSign = 1; this.sus = null; this.gLoad = 1; this.airF = false; this.airR = false; this.suspF = 0; this.suspR = 0; this.landF = 0; this.landR = 0; this.rutA = 0; this.rutT = 0; this.rutThr0 = 0; this.rutLean0 = 0; this.rutKickT = 0; this.rutSign = 1; this.rutCool = 0; this.frT = 0; this.thrPk = 0; this.hsDone = false; this.hsKickT = 0; this.hsKickA = 0; this.rutUpK = 0; this.riskWarn = 0; this.riskGrace = 0; this.saveK = 0; this.tcAct = 0; this.absAct = 0; this.wcAct = 0;
+      this.crashed = false; this.crashT = 0; this.crashType = ''; this.ghostT = 0; this.riderOn = false; this.crashSide = 1; this.lean0 = 0; this.lsLean = 0; this.lsT = 0; this.crashYawV = 0;
+      this.wheelieT = 0; this.wheelieAir = 0; this.wheelieKey = false; this.aFull = 0; this.latFrac = 0; this.Gr = 15; this.slope = 0; this.hang = 0; this.fb = 0; this.hangIn = 0; this.mark = 0; this.offT = 0; this.thrHist = 0; this.thrPrev2 = 0; this.tuckT = 0; this.tuckLim = 0; this.brkLean0 = 0; this.brkV0 = 0; this.overT = 0; this.overWarn = 0; this.slideLean = 0; this.soA = 0; this.soB = 0; this.soC = 0; this.soD = 0; this.wob = 0; this.wobV = 0; this.wobT = 0; this.headShake = 0; this.stempT = 0; this.stempSign = 1; this.sus = null; this.susVf = null; this.gLoad = 1; this.loadR = 1; this.loadF = 1; this.airF = false; this.airR = false; this.suspF = 0; this.suspR = 0; this.landF = 0; this.landR = 0; this.rutA = 0; this.rutT = 0; this.rutW0 = 0; this.rutOm0 = null; this.rutThr0 = 0; this.rutLean0 = 0; this.rutKickT = 0; this.rutSign = 1; this.rutCool = 0; this.rutAdd = 0; this.rutYaw = 0; this.omCap = null; this.frT = 0; this.thrPk = 0; this.hsDone = false; this.hsKickT = 0; this.hsKickA = 0; this.rutUpK = 0; this.riskWarn = 0; this.riskGrace = 0; this.saveK = 0; this.tcAct = 0; this.tcCut = 0; this.absAct = 0; this.absPh = 0; this.absPulse = 0; this.wcAct = 0;
+      this.kbHoldT = 0; this.kbDir = 0; this.trailOm = 0; this.rbTight = 0; this.yawSh = null; this.thrSlide = false; this.realK = 0; this.slideHold = false; this.holdW = 0;
       this.finished = false; this.finishTime = 0; this.tyreG = 0; this.edgeT = 0; this.riskWarnRear = 0; this.finishLap = null;
-      this.rd = { x, z, vx: 0, vz: 0, rot: 0, rotV: 0, h: 0, vh: 0 };
+      this.rd = { x, z, y: this.y, vx: 0, vz: 0, rot: 0, rotV: 0, h: 0, vh: 0 };
       this._clearFx();
     }
     _clearFx() {
@@ -187,7 +188,7 @@
     /* the rider leaves the bike: with its speed, a little thrown out to its side */
     _release(type) {
       const fxv = Math.cos(this.yaw), fzv = Math.sin(this.yaw);
-      const rd = this.rd; rd.x = this.x; rd.z = this.z;
+      const rd = this.rd; rd.x = this.x; rd.z = this.z; rd.y = this.y;
       const kick = type === 'highside' ? 4.5 : type === 'loop' ? -3 : type === 'lowside' ? 2.2 : 1.2;      // (a lowside: he goes down to the inside, the bike slides on wide)
       rd.vx = this.vx * 0.98 + (-fzv) * this.crashSide * kick + fxv * (type === 'stoppie' ? 3 : 0);
       rd.vz = this.vz * 0.98 + (fxv) * this.crashSide * kick + fzv * (type === 'stoppie' ? 3 : 0);
@@ -205,14 +206,14 @@
       this.lean = 0; this.leanVel = 0; this.pitch = 0; this.pitchVel = 0; this.steer = 0;
       this.gear = 0; this.rpm = this.spec.idle * 2; this.shiftT = 0;
       this.crashed = false; this.riderOn = false; this.ghostT = 2.2; this.offT = 0;
-      this.fx.respawn = true; this.omCap = null; this.rutYaw = 0; this.rutA = this.rutT = this.rutKickT = this.rutAdd = this.frT = this.riskWarn = 0; this.sus = null; this.gLoad = 1; this.airF = this.airR = false;
+      this.fx.respawn = true; this.omCap = null; this.rutYaw = 0; this.rutA = this.rutT = this.rutW0 = this.rutKickT = this.rutAdd = this.frT = this.riskWarn = 0; this.rutOm0 = null; this.sus = null; this.susVf = null; this.gLoad = 1; this.loadR = this.loadF = 1; this.airF = this.airR = false;
       // nothing of the ride before the fall comes along: no slide still being pushed or held, no locked rear, no shaking bars, no
       // throttle a moment ago (for the highside), no timers half run down
       this.speed = this.vf = 3; this.vl = 0; this.omega = 0; this.slipAngle = 0; this.throttle = this.brake = this.rearBrake = this.rearLock = this.spin = 0;
       this.soA = this.soB = this.soC = this.soD = 0; this.slideLean = 0; this.thrSlide = false; this.realK = 0; this.yawSh = null; this.holdW = 0; this.slideHold = false; this.hsKickT = 0; this.rutUpK = 0;
       this.wob = this.wobV = 0; this.headShake = 0; this.stempT = 0; this.trailOm = 0; this.rbTight = 0; this.trail = 0;
-      this.overT = this.overWarn = 0; this.tuckT = 0; this.saveK = 0; this.hsDone = false; this.thrPk = this.thrHist = this.thrPrev2 = 0; this.rutCool = 0; this.riskGrace = 0; this.tyreG = this.edgeT = this.riskWarnRear = 0;
-      this.wheelieT = this.wheelieAir = 0; this.brkLean0 = 0; this.brkV0 = 0; this.tcAct = this.tcCut = this.absAct = this.wcAct = 0; this.absPh = 0; this.mark = 0;
+      this.overT = this.overWarn = 0; this.tuckT = this.tuckLim = 0; this.saveK = 0; this.hsDone = false; this.thrPk = this.thrHist = this.thrPrev2 = 0; this.rutCool = 0; this.riskGrace = 0; this.tyreG = this.edgeT = this.riskWarnRear = 0;
+      this.wheelieT = this.wheelieAir = 0; this.brkLean0 = 0; this.brkV0 = 0; this.tcAct = this.tcCut = this.absAct = this.wcAct = 0; this.absPh = this.absPulse = 0; this.mark = 0; this.kbHoldT = this.kbDir = 0;
     }
 
 
@@ -463,7 +464,7 @@
       this.rearLock = damp(this.rearLock, lockT, lockT > this.rearLock ? 20 : 7, dt);
       const aRear = rearDem > capRear ? capRear * 0.82 : rearDem;
       let aBrk = aBrkF + aRear;
-      if (vf < 0.4) { aBrkF = Math.min(aBrkF, vf / dt * 0.5); aBrk = Math.min(aBrk, vf / dt * 0.5); }
+      if (vf < 0.4) { const v0 = Math.max(0, vf); aBrkF = Math.min(aBrkF, v0 / dt * 0.5); aBrk = Math.min(aBrk, v0 / dt * 0.5); }
 
       // ---- side grip left over
       let capY;
@@ -794,7 +795,7 @@
       const cgB = clamp(spec.cgB + 0.16 * this.fb, 0.3 * wb, 0.7 * wb), aT = both ? 0 : this.aLong + G * this.slope;      // what the tyres push and brake with
       const L = [Math.max(0, c - aT * spec.cgH / (G * cgB)), Math.max(0, c + aT * spec.cgH / (G * (wb - cgB)) * (aT > 0 ? 1 - SUSP_ANTISQUAT : 1))];
       const up = [this.pitch > 0.004, this.pitch < -0.004], land = [this.landF, this.landR]; this.landF = this.landR = 0;
-      const dvf = this.sus.vf == null ? 0 : this.vf - this.sus.vf; this.sus.vf = this.vf;
+      const prevVf = this.susVf != null ? this.susVf : this.sus.vf, dvf = prevVf == null ? 0 : this.vf - prevVf; this.susVf = this.sus.vf = this.vf;
       for (let e = 0; e < 2; e++) {
         const q = this.sus[e], sag = S.sag[e], W = 2 * Math.PI * S.hz[e], W2 = W * W, C = 2 * S.zeta[e] * W, pre = G - W2 * sag, top = S.travel[e];
         const yr = e ? yR : yF, vr = (yr - q.yr) / dt; q.yr = yr;
@@ -894,7 +895,7 @@
 
   /* soft bike-to-bike contact; returns impact speed if they touched */
   AX.collideBikes = function (a, b) {
-    if (a.ghostT > 0 || b.ghostT > 0 || a.crashed || b.crashed) return 0;
+    if (a.ghostT > 0 || b.ghostT > 0 || a.crashed || b.crashed || a.finished || b.finished) return 0;
     const dx = b.x - a.x, dz = b.z - a.z; const R = 1.05; const d2 = dx * dx + dz * dz;
     if (d2 > R * R || d2 < 1e-6) return 0;
     const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, pen = R - d;

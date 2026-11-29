@@ -18,7 +18,7 @@
         b.lap = lapNow; if (b.onLap) b.onLap(b, 0, 0, tCross);
       } else {
         const lapTime = tCross - b.lapStartT; b.lapStartT = tCross; b.lap = lapNow;
-        b.lastLap = lapTime; if (!b.bestLap || lapTime < b.bestLap) b.bestLap = lapTime;
+        if (!b.finished) { b.lastLap = lapTime; if (!b.bestLap || lapTime < b.bestLap) b.bestLap = lapTime; }
         if (b.onLap) b.onLap(b, lapNow, lapTime, tCross);
       }
     }

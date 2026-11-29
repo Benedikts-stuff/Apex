@@ -358,22 +358,22 @@
 
   /* ------------------------------------------------------------------ race events */
   function onLap(b, lap, lapTime, tCross) {
-    if (b.finished) return;      // past the flag (the player's bike then ridden by the AI, behind the results): no best, no fastest lap
+    if (b.finished || G.replay) return;      // past the flag (the player's bike then ridden by the AI, behind the results), or in a replay: no best, no fastest lap
     const race = S.mode === 'race';
     if (lapTime > 0) {
       if (!G.fastest || lapTime < G.fastest) { G.fastest = lapTime; G.fastestBike = b; if (race && b === G.player && lap > 1) toast(T.fastest + ' ' + AX.formatTime(lapTime), 'purple'); }
-      if (b === G.player) {
+      if (b === G.player && !race && !G.net) {
         const old = G.best && G.best.t;
         if (!old || lapTime < old) {
           G.best = { t: lapTime, v: 6, g: G.rec.map((v) => Math.round(v * 100) / 100), sp: G.splits.slice() };
           try { localStorage.setItem(recKey(S.track, S.bike, G.player.weather), JSON.stringify(G.best)); } catch (e) { /* quota */ }
-          if (!race) { toast(T.newBest + ' ' + AX.formatTime(lapTime), 'purple'); sound.chime(); G.ghost = G.best; if (!G.ghostVis) { G.ghostVis = AX.Models.ghostify(AX.Models.buildBike(b.spec, b.rider, { env: null, batch: false }), 0x7fd0ff); G.world.scene.add(G.ghostVis.root); } }
+          toast(T.newBest + ' ' + AX.formatTime(lapTime), 'purple'); sound.chime(); G.ghost = G.best; if (!G.ghostVis) { G.ghostVis = AX.Models.ghostify(AX.Models.buildBike(b.spec, b.rider, { env: null, batch: false }), 0x7fd0ff); G.world.scene.add(G.ghostVis.root); }
         }
       }
     }
     if (b === G.player && G.chain && lapTime > 0) chainLap(lap, lapTime);      // the leaderboard is the time trial's; races with friends count among you
     if (b === G.player && G.ghostLap && !race) ghostLapStart();      // a leaderboard ghost on a circuit: it rides its lap from your line
-    if (b === G.player) { G.rec = []; G.splits = []; G.recT = 0; }
+    if (b === G.player && !G.track.open) { G.rec = []; G.splits = []; G.recT = 0; }
     if (G.net && !G.track.open && b === G.player && !b.finished) {
       if (lap >= G.net.laps) { b.finished = true; b.finishTime = tCross; b.finishLap = lap; onSummit(tCross); }
       else if (lap === G.net.laps - 1) { toast(T.lastLap); sound.chime(); }
@@ -390,7 +390,7 @@
     if (S.mode !== 'race' && !G.net && G.track.open && G.lastTape && G.lastTape.snap) { G.subArgs = { track: S.track, bike: S.bike, time: tf, tape: G.lastTape }; submitRun(); }
     if (!G.fastest || tf < G.fastest) { G.fastest = tf; G.fastestBike = G.player; }
     const old = G.best && G.best.t;
-    if (G.track.open && (!old || tf < old)) {      // (on a circuit the best is a lap; a lobby race's total is not one)
+    if (S.mode !== 'race' && !G.net && G.track.open && (!old || tf < old)) {      // (on a circuit the best is a lap; a race or lobby race's total is not a time trial record)
       G.best = { t: tf, v: 6, g: G.rec.map((v) => Math.round(v * 100) / 100), sp: (G.splits || []).slice() };
       if (G.lastTape && G.lastTape.snap) { try { G.best.tape = AX.packTape(G.lastTape); } catch (e) { /* too odd to keep */ } }
       try { localStorage.setItem(recKey(S.track, S.bike, G.player.weather), JSON.stringify(G.best)); } catch (e) { try { const b2 = Object.assign({}, G.best); delete b2.tape; localStorage.setItem(recKey(S.track, S.bike, G.player.weather), JSON.stringify(b2)); } catch (e2) { /* quota */ } }
@@ -439,7 +439,7 @@
         if (!G.replay.done) { G.replay.step(); G.replayT = G.replay.time; }      // your run, exact, up to your line
         else if (G.replayNet) {      // ... then on with the race: your bike as you sent it, the others as they sent theirs
           G.replayT += H; const me = Object.values(G.netRec.riders).find((x) => x.me);
-          if (me && AX.NetRec.at(me.hist, G.replayT, b) !== 'before') { b.vx = Math.cos(b.yaw) * (b.speed || 0); b.vz = Math.sin(b.yaw) * (b.speed || 0); b.idx = Math.round(b.idx) || 0; }
+          if (me && AX.NetRec.at(me.hist, G.replayT, b) !== 'before') { b.vx = Math.cos(b.yaw) * (b.speed || 0); b.vz = Math.sin(b.yaw) * (b.speed || 0); b.idx = Math.round(b.idx) || 0; if (b.rd) { b.rd.x = b.x; b.rd.z = b.z; b.rd.y = b.y; b.rd.h = 0; b.rd.rot = 0; } }
         }
         if (G.replay.done && !G.replayEnd && (!G.replayNet || G.replayT >= AX.NetRec.end(G.netRec))) G.replayEnd = G.time + 1.6;      // (online: once the last rider is in)
         // your bike is no longer simulated: what the last physics step left (a shift, a squeal, a sliding rear) must not stand on for the
@@ -473,18 +473,18 @@
       G.skid.mark(i * 2 + 1, mFx, mFz, 0.026 * sc * (1 + 0.2 * ldF), aF, mY(mFx, mFz));
       // on dirt every wheel on the ground leaves its line - deeper and wider when it spins, slides or lands - and lines on lines become ruts (js/passstyle.js, dirtWear)
       if (b.surf === SURF.DIRT && G.world.dirtFx && !b.crashed) {
-        const dg = AX.clamp(Math.max(b.mark || 0, f.rearSkid || 0), 0, 1), ln = AX.clamp(f.landing || 0, 0, 1);
-        G.world.dirtFx.roll(i * 2, b.x - cx * hx - sz * lo, b.z - sz * hx + cx * lo, b.idx, b.airR ? 0 : (0.26 + 0.5 * dg + 0.5 * ln) * (0.8 + 0.2 * AX.clamp(b.loadR || 1, 0, 2)), 0.07 + 0.035 * dg);
-        G.world.dirtFx.roll(i * 2 + 1, b.x + cx * hx - sz * lo, b.z + sz * hx + cx * lo, b.idx, b.airF ? 0 : (0.2 + 0.4 * AX.clamp(f.frontSkid || 0, 0, 1) + 0.5 * ln) * (0.8 + 0.2 * AX.clamp(b.loadF || 1, 0, 2)), 0.06);
+        const dg = AX.clamp(Math.max(b.mark || 0, f.rearSkid || 0), 0, 1), ln = AX.clamp(f.landing || 0, 0, 1), airR = b.airR || b.pitch < -0.02, airF = b.airF || b.pitch > 0.045;
+        G.world.dirtFx.roll(i * 2, b.x - cx * hx - sz * lo, b.z - sz * hx + cx * lo, b.idx, airR ? 0 : (0.26 + 0.5 * dg + 0.5 * ln) * (0.8 + 0.2 * AX.clamp(b.loadR || 1, 0, 2)), 0.07 + 0.035 * dg);
+        G.world.dirtFx.roll(i * 2 + 1, b.x + cx * hx - sz * lo, b.z + sz * hx + cx * lo, b.idx, airF ? 0 : (0.2 + 0.4 * AX.clamp(f.frontSkid || 0, 0, 1) + 0.5 * ln) * (0.8 + 0.2 * AX.clamp(b.loadF || 1, 0, 2)), 0.06);
       }
       if (me) {
         if (f.shift) sound.shift(f.shift > 0);
         // (a landing makes no sound of its own: the owner did not want one, Task 11a)
         if (f.slip > 0) sound.slip(f.slip);      // a tyre let go: you hear it (the picture stays still - a random jolt of the camera read as a stutter, not as the tyre)
         if (f.wallHit && !f.crashStart) sound.wall(f.wallHit);
-        if (b.pitch > 0.06) G.wheelieDist += b.speed * H; else { if (G.wheelieDist > 25) toast(T.wheelie + ' ' + Math.round(G.wheelieDist) + ' m'); G.wheelieDist = 0; }
+        if (b.crashed) G.wheelieDist = 0; else if (b.pitch > 0.06) G.wheelieDist += b.speed * H; else { if (G.wheelieDist > 25) toast(T.wheelie + ' ' + Math.round(G.wheelieDist) + ' m'); G.wheelieDist = 0; }
         // record the lap for the ghost and the live delta
-        if ((b.lap >= 0 || G.track.open) && !b.crashed && !b.finished) {
+        if ((b.lap >= 0 || G.track.open) && !b.finished) {
           G.recT += H; if (G.recT >= 1 / 30) { G.recT -= 1 / 30; G.rec.push(b.x, b.z, b.yaw, b.lean, b.pitch, Math.round((b.y || 0) * 100) / 100); }
           const k = Math.floor(b.trackPos / 10); if (!G.splits) G.splits = []; if (G.splits[k] == null) G.splits[k] = Math.round(b.lapTime * 1000) / 1000;
         }
@@ -530,7 +530,7 @@
       if (!turf) sm.spawn(rx, (circ ? 0.08 : 0.2) + ys, rz, b.vx * 0.3 + (r() - 0.5) * 3, (circ ? 0.1 : 0.8) + r() * (circ ? 0.3 : 1.8), b.vz * 0.3 + (r() - 0.5) * 3, circ ? 0.5 + r() * 0.3 : 0.8 + r() * 0.6, circ ? 0.3 : 0.6, g ? 0.74 * st : 0.42, g ? 0.66 * st : 0.5, g ? 0.48 * (2 - st) : 0.26, g ? (circ ? 0.3 : 0.5) : 0.32, circ ? 0.7 : 2.6, 1.4, 0);
       if (r() < 0.5) sm.spawn(rx, (circ ? 0.08 : 0.15) + ys, rz, b.vx * 0.5 + (r() - 0.5) * (circ ? 2.5 : 5), (circ ? 0.8 : 2) + r() * (circ ? 1.2 : 3), b.vz * 0.5 + (r() - 0.5) * 5, 0.5, 0.11, g ? 0.6 * st : 0.3, g ? 0.54 * st : 0.44, g ? 0.4 * (2 - st) : 0.18, 0.95, 0, 0.6, 14);
     }
-    if (b.surf === SURF.DIRT && b.speed > 4 && !b.airR) {
+    if (b.surf === SURF.DIRT && b.speed > 4 && !b.airR && !(b.pitch < -0.02)) {
       // dry earth: a low plume of dust behind the rear wheel, and clods thrown back when the tyre digs in (on the power, in a slide)
       const dig = Math.max(AX.clamp(b.mark || 0, 0, 1), b.throttle > 0.6 ? 0.3 + 0.4 * b.throttle : 0);
       if (r() < 0.3 + 0.25 * dig) sm.spawn(rx, 0.1 + ys, rz, b.vx * 0.2 + (r() - 0.5) * 1.8, 0.1 + r() * 0.35, b.vz * 0.2 + (r() - 0.5) * 1.8, 0.7 + r() * 0.5, 0.36 + dig * 0.25, 0.68, 0.54, 0.39, 0.13 + dig * 0.1, 2.0, 1.4, 0);
@@ -551,11 +551,12 @@
      (the bike covers up to half a metre a step: thrown all from one point they would stand in rows). A droplet lives no longer than
      its flight (2 vy / g, a little less for the drag): it has faded as it comes down, it never hops along the road */
   function spray(b, vis, cx, sz, rx, rz, ys) {
-    const v = b.speed, on = (b.surf <= SURF.KERB || b.surf === SURF.RUNOFF) && !b.airR ? smoothstep(8.3, 12, v) : 0;
+    const v = b.speed, airR = b.airR || b.pitch < -0.02, airF = b.airF || b.pitch > 0.045;
+    const on = (b.surf <= SURF.KERB || b.surf === SURF.RUNOFF) && !airR ? smoothstep(8.3, 12, v) : 0;
     if (on <= 0) { vis.sprayN = 0; return; }
     const k = clamp((v - 8.3) / 47, 0, 1), slide = clamp(Math.max(b.mark || 0, Math.abs(b.slipAngle || 0) / 0.2), 0, 1);      // k: 30 -> 200 km/h
     const out = -Math.sign(b.omega || 0) * clamp(Math.abs(b.lean) / 0.8, 0, 1);      // outward: away from the turn's centre, as far as the bike leans
-    const fr = b.airF ? 0 : smoothstep(33, 45, v) * 0.22, rate = on * (40 + 170 * k) * (1 + 0.5 * clamp(b.throttle, 0, 1) + 0.8 * slide);      // droplets a second (rear; the front adds its share)
+    const fr = airF ? 0 : smoothstep(33, 45, v) * 0.22, rate = on * (40 + 170 * k) * (1 + 0.5 * clamp(b.throttle, 0, 1) + 0.8 * slide);      // droplets a second (rear; the front adds its share)
     vis.sprayN = (vis.sprayN || 0) + rate * (1 + fr) * H; const n = Math.floor(vis.sprayN); vis.sprayN -= n;
     const sp = G.spray, r = Math.random; sp.floor = ys - 0.01;
     for (let j = 0; j < n; j++) {
@@ -941,7 +942,7 @@
   function setLights(n) { const l = $('lights'); l.classList.remove('hidden'); l.classList.toggle('go', n < 0); const el = l.children; for (let k = 0; k < 5; k++) el[k].classList.toggle('on', k < n); }
   // split times: the climb is cut into four sectors; at each line the time so far and the gap to the best run show up
   function updateSplits(p, started) {
-    const t = G.track; if (!t.open || !started || p.finished || G.s0 == null) return;
+    const t = G.track; if (!t.open || S.mode === 'race' || G.net || !started || p.finished || G.s0 == null) return;
     const f = (p.sPrev - G.s0) / Math.max(1, t.finishS - G.s0), sec = Math.floor(f * 4);
     if (sec > (G.secDone || 0) && sec < 4) {
       G.secDone = sec; let d = '';
@@ -965,7 +966,7 @@
     hud.speed.textContent = Math.round((vw.speed || 0) * 3.6); hud.gear.textContent = vw.crashed ? '–' : (vw.gear | 0) + 1;
     const rn = clamp((vw.rpm || 0) / vw.spec.redline, 0, 1); hud.rev.style.width = (rn * 100).toFixed(1) + '%'; hud.rev.classList.toggle('lim', rn > 0.955);
     hud.body.style.transform = 'translate(' + (p.hang * 14).toFixed(1) + 'px,' + (-p.fb * 14).toFixed(1) + 'px)'; hud.bodyBox.classList.toggle('good', p.hangIn > 0.4); hud.thr.style.setProperty('--v', (p.throttle * 100).toFixed(0) + '%'); hud.brk.style.setProperty('--v', (p.brake * 100).toFixed(0) + '%');
-    const started = p.lap >= 0 && G.state !== 'countdown';
+    const started = (p.lap >= 0 || G.track.open) && G.state !== 'countdown';
     // looking at a rider online: his race time (rt, in every state he sends), not your own (a spectator's would stand at 0)
     hud.time.textContent = AX.formatTime(G.watch ? Math.max(0, vw.rt || 0) : started ? p.lapTime : 0);
     hud.best.textContent = (race ? p.bestLap : (G.best && G.best.t)) ? AX.formatTime(race ? p.bestLap : G.best.t) : '–';
@@ -974,7 +975,7 @@
     updateTyreGauge(p, dt);
     // live delta against the stored best lap
     let dl = '';
-    if (started && G.best && G.best.sp && !p.finished) { const k = Math.floor(p.trackPos / 10), ref = G.best.sp[k]; if (ref != null && p.lapTime > 1) { const d = p.lapTime - ref; dl = (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(2); hud.delta.className = 'delta ' + (d >= 0 ? 'up' : 'down'); } }
+    if (!race && !G.net && started && G.best && G.best.sp && !p.finished) { const k = Math.floor(p.trackPos / 10), ref = G.best.sp[k]; if (ref != null && p.lapTime > 1) { const d = p.lapTime - ref; dl = (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(2); hud.delta.className = 'delta ' + (d >= 0 ? 'up' : 'down'); } }
     hud.delta.textContent = dl;
     G.towerT -= dt;
     if (G.towerT <= 0) {
@@ -1179,7 +1180,8 @@
      stood (the chain, api/_chain.js) and answers with the next link; the laps you beat your best with are written down. */
   function chainStart() {
     const O = AX.Online, ok = !G.net && S.mode !== 'race' && G.track && !G.track.open && G.tape && O.up && O.hasName();
-    const mine = ok && boardOf(S.track, S.bike).j, my = mine && mine.me ? mine.me.time : Infinity;
+    const w = G.player ? G.player.weather : AX.weatherOf(S.sky);
+    const mine = ok && boardOf(S.track, S.bike).j, myRow = mine && mine.rows && mine.rows.find((r) => r.me && (r.weather || 'dry') === w), my = myRow ? myRow.time : Infinity;
     G.chain = ok ? { token: null, at: 0, q: [], busy: false, broken: false, tries: 0, tape: G.tape, track: S.track, bike: S.bike, best: my } : null;
   }
   function chainLap(lap, lapTime) {
@@ -1428,8 +1430,8 @@
     G.skid.mark(k, rx, rz, 0.032 * sc * (0.9 + 0.3 * aR), aR, mY(rx, rz)); G.skid.mark(k + 1, fx, fz, 0.026 * sc, aF, mY(fx, fz));
     if (b.surf === SURF.DIRT && G.world.dirtFx) {
       const dg = AX.clamp(+b.spin || 0, 0, 1);
-      G.world.dirtFx.roll(k, rx, rz, idx, (+b.suspR || 0) < -0.01 ? 0 : 0.26 + 0.5 * dg, 0.07 + 0.035 * dg);
-      G.world.dirtFx.roll(k + 1, fx, fz, idx, (+b.suspF || 0) < -0.01 ? 0 : 0.2, 0.06);
+      G.world.dirtFx.roll(k, rx, rz, idx, (+b.suspR || 0) < -0.01 || (+b.pitch || 0) < -0.02 ? 0 : 0.26 + 0.5 * dg, 0.07 + 0.035 * dg);
+      G.world.dirtFx.roll(k + 1, fx, fz, idx, (+b.suspF || 0) < -0.01 || (+b.pitch || 0) > 0.045 ? 0 : 0.2, 0.06);
     }
   }
   G._fadeRemote = fadeRemote; G._remoteMarks = remoteMarks;      // (for tests in the console)
@@ -1485,7 +1487,8 @@
       const r = G.remote[id], R = r.replay; if (!R) continue;
       const at = AX.NetRec.at(R.hist, G.replayT, r.b), b = r.b;
       if (at === 'before') { r.vis.root.visible = false; r.vis.rider.group.visible = false; remoteMarks(r, true); continue; }
-      b.vx = Math.cos(b.yaw) * (b.speed || 0); b.vz = Math.sin(b.yaw) * (b.speed || 0); r.vis.root.visible = true; r.vis.rider.group.visible = true; r.tag.style.display = 'none';
+      b.vx = Math.cos(b.yaw) * (b.speed || 0); b.vz = Math.sin(b.yaw) * (b.speed || 0); if (b.rd) { b.rd.x = b.x; b.rd.z = b.z; b.rd.y = b.y; b.rd.h = 0; b.rd.rot = 0; }
+      r.vis.root.visible = true; r.vis.rider.group.visible = true; r.tag.style.display = 'none';
       AX.Models.syncBike(r.vis, b, dt, G.time); remoteMarks(r, false);
     }
   }
@@ -1503,7 +1506,7 @@
       } else if (!c && !a.crashed) {      // nothing newer yet: carry on along the heading for a moment
         const e = Math.min(0.35, Math.max(0, (tNow - a.ts) / 1000)); b.x = a.x + Math.cos(a.yaw) * a.speed * e; b.z = a.z + Math.sin(a.yaw) * a.speed * e;
       }
-      b.vx = Math.cos(b.yaw) * (b.speed || 0); b.vz = Math.sin(b.yaw) * (b.speed || 0);      // (no velocity on the wire: the viewer's camera wants one)
+      b.vx = Math.cos(b.yaw) * (b.speed || 0); b.vz = Math.sin(b.yaw) * (b.speed || 0); if (b.rd) { b.rd.x = b.x; b.rd.z = b.z; b.rd.y = b.y; b.rd.h = 0; b.rd.rot = 0; }      // (no velocity or detached rider on the wire: the viewer's camera and crash pose want them)
       const near = G.state === 'countdown' && p && !G.spectate && Math.hypot(b.x - p.x, b.z - p.z) < 1.6;      // (a browser from before the grid slots puts everyone on pole)
       r.vis.root.visible = !near; r.vis.rider.group.visible = !near;
       if (!near) AX.Models.syncBike(r.vis, b, dt, G.time);
@@ -1558,7 +1561,7 @@
   }
   function startReplay() {
     const t = G.lastTape; if (!t || !t.snap) return;
-    G.skid.clear(); G.smoke.clear(); G.sparks.clear(); if (G.spray) G.spray.clear(); G.ai[0] = null; G.replayEnd = 0;
+    G.skid.clear(); G.smoke.clear(); G.sparks.clear(); if (G.spray) G.spray.clear(); if (G.world && G.world.dirtWear) G.world.dirtWear.reset(); G.ai[0] = null; G.replayEnd = 0;
     G.replay = new AX.Replayer(t, G.player); G.replayT = 0; G.watch = null;
     G.replayNet = !!(G.net && G.netRec);      // an online race: the others too, from the recording
     if (G.replayNet) for (const id in G.netRec.riders) {
@@ -1603,9 +1606,9 @@
   }
   function menuPreview(keepWorld) {
     const tr = keepWorld && G.track ? G.track.id : S.track;
-    if (!AX.Assets.bikeReady(S.bike)) {      // still loading: what is on show stays until it is in
+    if (!AX.Assets.bikeReady(S.bike)) {      // still loading: what is on show stays until it is in (unless the world itself needs building)
       const id = S.bike; AX.Assets.ensureBike(id).then(() => { if (G.state === 'menu' && S.bike === id) menuPreview(keepWorld); });
-      if (G.player) return;
+      if (G.player && G.world && G.track && G.track.id === tr && G.quality === S.quality && G.sky === S.sky) return;
     }
     if (!AX.Assets.worldReady(tr)) {      // a real track's data is not in yet: what is on show stays until it is
       loading(true); AX.Assets.ensureTrackWorld(tr).then((ok) => {
@@ -1841,7 +1844,8 @@
     const rows = pageRows(MS.scr), n = rows.length, r = rows[MS.prow];
     const up = code === 'ArrowUp' || code === 'KeyW', down = code === 'ArrowDown' || code === 'KeyS', left = code === 'ArrowLeft' || code === 'KeyA', right = code === 'ArrowRight' || code === 'KeyD';
     if (up || down) { MS.prow = clamp(MS.prow + (up ? -1 : 1), 0, n); sound.click(); renderMain(); return true; }
-    if ((left || right) && r) { MS.pcol[MS.prow] = ((MS.pcol[MS.prow] || 0) + (left ? -1 : 1) + r.items.length) % r.items.length; sound.click(); renderMain(); return true; }
+    if ((left || right) && r && r.items.length > 1) { MS.pcol[MS.prow] = ((MS.pcol[MS.prow] || 0) + (left ? -1 : 1) + r.items.length) % r.items.length; sound.click(); renderMain(); return true; }
+    if ((left || right) && MS.scr === 'tt') { stepBoardBike(left ? -1 : 1); return true; }
     if (code === 'Enter' || code === 'Space') { if (!r) mainStart(); else if (r.type === 'cards') cycleSetup(MS.pcol[MS.prow] || 0, 1, r.items); else { sound.click(); r.items[MS.pcol[MS.prow] || 0].run(); } return true; }
     if (code === 'Escape' || code === 'Backspace') { sound.click(); goBack(); return true; }
     return !!(left || right);
@@ -1977,7 +1981,7 @@
       return it;
     }
     const bikeSet = () => [
-      { k: 'bike', label: T.chooseBike, opts: AX.BIKE_ORDER.map((id) => [id, AX.BIKES[id].name]), after: menuPreview },
+      { k: 'bike', label: T.chooseBike, opts: AX.BIKE_ORDER.map((id) => [id, AX.BIKES[id].name]), after: () => menuPreview(true) },
       { k: 'assist', label: T.assists, opts: [['easy', T.a0], ['sport', T.a1], ['pro', T.a2]], after: () => { Object.assign(S, AX.ELEC_PRESET[S.assist]); save(); } },
       { k: 'tc', label: T.eTC, cls: 'sub', opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']] },
       { k: 'abs', label: T.eABS, cls: 'sub', opts: [[0, T.eOff], [1, T.eFront], [2, T.eCorner]] },

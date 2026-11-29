@@ -32,7 +32,10 @@
     }
     return s;
   };
-  AX.restoreBike = function (b, s) { for (const k of Object.keys(s)) { const v = s[k]; b[k] = v !== null && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v; } };
+  AX.restoreBike = function (b, s) {
+    if (typeof b.reset === 'function' && b.track) b.reset(s.x || 0, s.z || 0, s.yaw || 0, s.idx != null ? s.idx : -1);
+    for (const k of Object.keys(s)) { const v = s[k]; b[k] = v !== null && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v; }
+  };
 
   /* A tape for storing: the inputs as a list of changes ([step, value, ...] per field), the positions thinned to every 12th step. */
   AX.packTape = function (t) {

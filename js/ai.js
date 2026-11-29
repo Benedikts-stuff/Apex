@@ -42,7 +42,7 @@
       const myD = b.d;
       for (let k = 0; k < bikes.length; k++) {
         const o = bikes[k]; if (o === b || o.crashed && o.speed < 2 && Math.abs(o.d) > t.hw) continue;
-        let ahead = o.sPrev - b.sPrev; const L = t.length; if (ahead > L / 2) ahead -= L; else if (ahead < -L / 2) ahead += L;
+        let ahead = o.sPrev - b.sPrev; if (!t.open) { const L = t.length; if (ahead > L / 2) ahead -= L; else if (ahead < -L / 2) ahead += L; }
         const dl = o.d - myD;
         if (ahead > -2.5 && ahead < 5 + v * 0.55) {
           const closing = v - o.speed;
@@ -61,7 +61,7 @@
 
       // ---- steering: pure pursuit towards a point on the (offset) line
       const look = 5.5 + v * 0.45;
-      const ti = mod(idx + Math.round(look / t.ds), N);
+      const ti = t.wr(idx + Math.round(look / t.ds));
       const lim = t.hw - 1.3;
       const td = clamp(this.ld[ti] + this.lane, -lim, lim);
       const tx = t.px[ti] + t.nx[ti] * td - b.x, tz = t.pz[ti] + t.nz[ti] * td - b.z;
@@ -78,13 +78,13 @@
       const sLow = v > 0.3 ? kappa * v / (2.3 * clamp(v / 3, 0.1, 1)) : 0;
       inp.steer = clamp(lerp(sLow, sLean, smoothstep(2.5, 8.5, v)), -1, 1);
       // hang off into the corner (look ahead so the body is across before the bike leans)
-      const kAhead = t.lk[mod(idx + Math.round(v * 0.7 / t.ds), N)];
+      const kAhead = t.lk[t.wr(idx + Math.round(v * 0.7 / t.ds))];
       const want = Math.abs(inp.steer) > 0.12 ? Math.sign(inp.steer) : (Math.abs(kAhead) > 1 / 160 ? Math.sign(kAhead) : 0);
       inp.bodyX = want * (0.75 + 0.25 * this.aggr);
 
       // ---- speed
       const lead = 2 + Math.round(v * 0.16);
-      const ia = mod(idx + lead, N);
+      const ia = t.wr(idx + lead);
       let vT = this.vStyle ? Math.min(this.vStyle[ia], this.profile[ia] * AI_STYLE_CAP) : this.profile[ia];      // your speed - but never far past what it can ride itself
       // penalise being off the line while turning hard
       const offLine = Math.abs(b.d - this.ld[idx] - this.lane);
@@ -101,7 +101,7 @@
       const trac = b.Gr * 0.98 * Math.sqrt(Math.max(0, uT * uT - b.latFrac * b.latFrac));
       inp.throttle = Math.min(inp.throttle, trac / Math.max(b.aFull, 1));
       // keep the front wheel down whenever the bike has to turn
-      const straight = Math.abs(inp.steer) < 0.1 && Math.abs(t.lk[mod(idx + Math.round(v * 0.9 / t.ds), N)]) < 1 / 400;
+      const straight = Math.abs(inp.steer) < 0.1 && Math.abs(t.lk[t.wr(idx + Math.round(v * 0.9 / t.ds))]) < 1 / 400;
       if (!straight) inp.throttle = Math.min(inp.throttle, b.aWheelie0 * 0.97 / Math.max(b.aFull, 1));
       // out of steering lock: stop feeding it
       inp.throttle *= 1 - 0.85 * smoothstep(0.86, 1.0, Math.abs(inp.steer));

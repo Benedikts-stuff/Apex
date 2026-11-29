@@ -1438,7 +1438,7 @@
       for (let i = 0; i < N; i++) v[i] = Math.min(vTop, Math.sqrt(aLat / Math.max(1e-5, Math.abs(lk[i]))));
       for (let pass = 0; pass < 2; pass++) {
         for (let i = N - 1; i >= 0; i--) {
-          const j = wr(i + 1, N), vn = v[j];
+          const j = this.wr(i + 1), vn = v[j];
           const lat = vn * vn * Math.abs(lk[i]) / aLat;
           const ab = aBrk * Math.sqrt(Math.max(0.06, 1 - lat * lat)) + 0.00018 * vn * vn;
           const lim = Math.sqrt(vn * vn + 2 * ab * ds);
@@ -1473,7 +1473,7 @@
       const N = this.n, x = new Float32Array(N), z = new Float32Array(N), k = new Float32Array(N), wr = (i) => this.open ? Math.max(0, Math.min(N - 1, i)) : ((i % N) + N) % N;
       for (let i = 0; i < N; i++) { x[i] = this.px[i] + this.nx[i] * d[i]; z[i] = this.pz[i] + this.nz[i] * d[i]; }
       for (let i = 0; i < N; i++) { const a = wr(i - 4), b = wr(i + 4); k[i] = curv3(x[a], z[a], x[i], z[i], x[b], z[b]); }
-      return smoothLoop(k, 3, 2);
+      const was = OPEN; OPEN = this.open; try { return smoothLoop(k, 3, 2); } finally { OPEN = was; }
     }
 
     pos(i, d, out) { out = out || [0, 0]; i = this.wr(i); out[0] = this.px[i] + this.nx[i] * d; out[1] = this.pz[i] + this.nz[i] * d; return out; }
