@@ -9,19 +9,19 @@
   /* ------------------------------------------------------------------ text */
   const STR = {
     de: { lap: 'RUNDE', best: 'BEST', last: 'LETZTE', modeRace: 'RENNEN', modeTT: 'ZEITFAHREN', laps: 'RUNDEN', opponents: 'GEGNER', difficulty: 'KI-STÄRKE', d0: 'LEICHT', d1: 'MITTEL', d2: 'SCHWER', d3: 'PROFI',
-      assists: 'FAHRHILFEN', a0: 'VOLL', a1: 'SPORT', a2: 'AUS', camera: 'KAMERA', c0: 'VERFOLGER', c1: 'FAHRERSICHT', c2: 'VON OBEN', c3: 'BRUSTKAMERA', quality: 'GRAFIK', qT: 'TRASH', qU: 'ULTRA NIEDRIG', q0: 'NIEDRIG', q1: 'MITTEL', q2: 'HOCH', volume: 'LAUTSTÄRKE', kbAssist: 'LENKHILFE', on: 'AN', off: 'AUS', noteKbA: 'Tastatur: A/D halten legt das Motorrad so weit in die Kurve, wie die Straße vor dir verlangt. Länger halten = mehr Schräglage.', noteKbOff: 'Tastatur: A/D halten legt das Motorrad voll um, Antippen hält eine mittlere Schräglage.',
+      assists: 'FAHRHILFEN', a0: 'VOLL', a1: 'SPORT', a2: 'AUS', camera: 'KAMERA', c0: 'VERFOLGER', c1: 'FAHRERSICHT', c2: 'VON OBEN', c3: 'BRUSTKAMERA', c4: 'HECKKAMERA', quality: 'GRAFIK', qT: 'TRASH', qU: 'ULTRA NIEDRIG', q0: 'NIEDRIG', q1: 'MITTEL', q2: 'HOCH', volume: 'LAUTSTÄRKE', kbAssist: 'LENKHILFE', on: 'AN', off: 'AUS', noteKbA: 'Tastatur: A/D halten legt das Motorrad so weit in die Kurve, wie die Straße vor dir verlangt. Länger halten = mehr Schräglage.', noteKbOff: 'Tastatur: A/D halten legt das Motorrad voll um, Antippen hält eine mittlere Schräglage.',
       start: 'START', chooseBike: 'MOTORRAD', chooseTrack: 'STRECKE', paused: 'PAUSE', resume: 'WEITER', restart: 'NEUSTART', toMenu: 'MENÜ', again: 'NOCHMAL',
       noteEasy: 'Traktions-, Wheelie- und Kurven-ABS greifen früh ein. Zum Reinkommen.', noteSport: 'Keine Hilfen: Highsider, Überschlag und wegrutschendes Vorderrad gibt es. Hinterradbremse und Slides gehören dir.', notePro: 'Wie Sport, nur mit mehr Spielraum: ein paar Grad mehr Schräglage, etwas mehr Grip am Limit, Slides kommen leichter und werfen dich später ab, Trail-Braking zieht stärker. Schneller als Sport, wenn du es kannst.',
       speed: 'TEMPO', accel: 'SCHUB', torque: 'DURCHZUG', agility: 'HANDLING', lean: 'SCHRÄGLAGE', brake: 'BREMSE', record: 'REKORD', go: 'LOS!', finish: 'ZIEL', result: 'ERGEBNIS', ttResult: 'ZEITFAHREN', place: 'PLATZ', fastest: 'SCHNELLSTE RUNDE', newBest: 'NEUE BESTZEIT', lastLap: 'LETZTE RUNDE',
       wheelie: 'WHEELIE', crash_lowside: 'LOWSIDER', crash_highside: 'HIGHSIDER', crash_wall: 'EINSCHLAG', crash_loop: 'ÜBERSCHLAG', crash_stoppie: 'STOPPIE-ABFLUG', crash_offroad: 'ABFLUG', crash_contact: 'KOLLISION', you: 'DU', lapsDone: 'Runden', bestLap: 'Beste Runde', loading: 'STRECKE WIRD GEBAUT', trackMissing: 'Streckendaten fehlen',
       keys: '<kbd>A</kbd><kbd>D</kbd> Lenken · <kbd>W</kbd> Gas · <kbd>S</kbd> Vorderradbremse · <kbd>Leertaste</kbd> Hinterradbremse<br><kbd>←</kbd><kbd>→</kbd> Körper zur Kurveninnenseite (mehr Grip, mehr Schräglage) · <kbd>↑</kbd> Gewicht nach vorn (besser beschleunigen, weniger Wheelie, Windschatten) · <kbd>↓</kbd> Gewicht nach hinten / aufrichten (besser bremsen, kein Stoppie, Wheelie mit Gas)<br>Leicht bremsen in Schräglage (Trail-Braking) lenkt schärfer ein · Hinterradbremse oder Gewicht nach vorn beim Bremsen stellt das Heck quer<br><kbd>Shift</kbd> halten: sanft Gas geben und bremsen · ohne Körper-Taste hängt sich der Fahrer selbst in die Kurve<br><kbd>C</kbd> Kamera · <kbd>R</kbd> Zurücksetzen · <kbd>Esc</kbd> Pause · <kbd>M</kbd> Ton<br>Gamepad: linker Stick lenken · rechter Stick Körper · RT Gas · LT Vorderradbremse · LB Hinterradbremse',
-      cam_chase: 'VERFOLGER', cam_pov: 'FAHRERSICHT', cam_chest: 'BRUSTKAMERA', cam_tv: 'TOP-DOWN', cam_follow: 'MITDREHEND', toSummit: 'BIS ZUM GIPFEL', alt: 'HÖHE', hillclimb: 'Bergrennen', summit: 'GIPFEL',
+      cam_chase: 'VERFOLGER', cam_pole: 'HECKKAMERA', cam_pov: 'FAHRERSICHT', cam_chest: 'BRUSTKAMERA', cam_tv: 'TOP-DOWN', cam_follow: 'MITDREHEND', toSummit: 'BIS ZUM GIPFEL', alt: 'HÖHE', hillclimb: 'Bergrennen', summit: 'GIPFEL',
       hint: [['W', 'GAS'], ['S', 'BREMSE'], ['Leertaste', 'HINTERRAD'], ['A D', 'LENKEN'], ['← → ↑ ↓', 'KÖRPER'], ['C', 'KAMERA']],
       settings: 'EINSTELLUNGEN', setNext: 'Gilt ab dem nächsten Start (Neustart oder nächstes Rennen). Die Auflösung ändert sich sofort.', setNextS: 'Gilt ab dem nächsten Start (Neustart oder nächstes Rennen).', skyL: 'HIMMEL', sky0: 'VIOLETT', sky1: 'BLAU', sky2: 'NACH DEM REGEN', skyNote0: 'Tiefe Abenddämmerung: violetter Himmel, goldenes Licht, warmer Dunst.', skyNote1: 'Später Nachmittag: klares Blau, helles Licht, zarter Dunst.', skyNote2: 'Kurz nach dem Regen: nasse, spiegelnde Straße, deutlich weniger Grip.', wetMark: 'NASS', controls: 'STEUERUNG', back: 'ZURÜCK', mainHead: 'HAUPTMENÜ', subTT: 'Allein gegen die Uhr', subRace: 'Gegen die KI zum Gipfel',
       noteTT: 'Du gegen die Uhr, vom Dorf bis auf den Pass. Deine Bestfahrt fährt als Ghost mit, Zwischenzeiten zeigen dir, wo du Zeit gewinnst oder verlierst.',
       noteRace: 'Massenstart auf der Passstraße gegen KI-Fahrer. Wer zuerst oben ist, gewinnt.', noteSettings: 'Grafik, Lenkhilfe, Lautstärke und Sprache.', noteControls: 'Alle Tasten und ein paar Fahrtipps.',
       nav: [['↑ ↓', 'WÄHLEN'], ['← →', 'ÄNDERN'], ['Enter', 'OK'], ['Esc', 'ZURÜCK']], noteStart: 'Los geht’s.',
-      camNote: { chase: 'Hinter dem Motorrad, schwenkt sanft mit.', pov: 'Cockpit-Sicht über dem Tank, ruhig geführt.', chest: 'Kamera auf der Brust: geht mit dem Fahrer mit, Arme und Knie im Bild.', tv: 'Hoch von oben, wie eine Übersichtskarte.' },
+      camNote: { chase: 'Hinter dem Motorrad, schwenkt sanft mit.', pole: 'Wie an einer Stange am Heck: dicht hinter dem Fahrer, der ganze Hinterreifen im Bild, der Horizont bleibt fast gerade.', pov: 'Cockpit-Sicht über dem Tank, ruhig geführt.', chest: 'Kamera auf der Brust: geht mit dem Fahrer mit, Arme und Knie im Bild.', tv: 'Hoch von oben, wie eine Übersichtskarte.' },
       qNote: { trash: 'Für ganz schwache Rechner: kaum Gras, wenige Bäume, feste Schatten (das Motorrad wirft keinen), niedrige Auflösung.', ultra: 'Für schwache Rechner: viel weniger Gras und Bäume abseits der Straße, einfachere Schatten, geringere Auflösung.', low: 'Für ältere Rechner: weniger Gras, kleinere Schatten.', medium: 'Ausgewogen: scharfes Bild, etwas weniger Gras.', high: 'Volle Schärfe, volles Gras, feinste Schatten. Wird es zu langsam, senkt das Spiel die Auflösung selbst.' },
       volNote: 'Gesamtlautstärke. M schaltet im Spiel stumm.', langNote: 'Sprache der Menüs.', oppNote: 'Anzahl der KI-Fahrer.', diffNote: 'Wie schnell die KI fährt.',
       length: 'LÄNGE', hairpins: 'KEHREN', corners: 'KURVEN', climb: 'HÖHE', yourBest: 'DEINE BESTZEIT', sector: 'SEKTOR', gold: 'GOLD', silver: 'SILBER', bronze: 'BRONZE', toBest: 'ZUR BESTZEIT', firstRun: 'ERSTE ZEIT',
@@ -31,19 +31,19 @@
       ctlM: [['C', 'Kamera'], ['Q', 'nach hinten schauen (halten)'], ['R', 'zurück auf die Straße'], ['Esc', 'Pause'], ['M', 'Ton aus'], ['F', 'FPS'], ['Mausrad', 'Kamera-Abstand']],
       ctlTip: 'Leicht weiterbremsen beim Einlenken zieht das Motorrad enger in die Kurve. Hart bremsen und kurz lenken, dazu die Hinterradbremse, stellt das Heck quer. Ohne Körper-Taste hängt sich der Fahrer selbst in die Kurve.' },
     en: { lap: 'LAP', best: 'BEST', last: 'LAST', modeRace: 'RACE', modeTT: 'TIME TRIAL', laps: 'LAPS', opponents: 'OPPONENTS', difficulty: 'AI LEVEL', d0: 'EASY', d1: 'MEDIUM', d2: 'HARD', d3: 'EXPERT',
-      assists: 'ASSISTS', a0: 'FULL', a1: 'SPORT', a2: 'OFF', camera: 'CAMERA', c0: 'CHASE', c1: 'HELMET', c2: 'TOP-DOWN', c3: 'CHEST CAM', quality: 'GRAPHICS', qT: 'TRASH', qU: 'ULTRA LOW', q0: 'LOW', q1: 'MEDIUM', q2: 'HIGH', volume: 'VOLUME', kbAssist: 'STEER ASSIST', on: 'ON', off: 'OFF', noteKbA: 'Keyboard: holding A/D leans the bike as far as the road ahead needs. Hold longer for more lean.', noteKbOff: 'Keyboard: holding A/D leans the bike all the way, tapping holds a medium lean.',
+      assists: 'ASSISTS', a0: 'FULL', a1: 'SPORT', a2: 'OFF', camera: 'CAMERA', c0: 'CHASE', c1: 'HELMET', c2: 'TOP-DOWN', c3: 'CHEST CAM', c4: 'TAIL CAM', quality: 'GRAPHICS', qT: 'TRASH', qU: 'ULTRA LOW', q0: 'LOW', q1: 'MEDIUM', q2: 'HIGH', volume: 'VOLUME', kbAssist: 'STEER ASSIST', on: 'ON', off: 'OFF', noteKbA: 'Keyboard: holding A/D leans the bike as far as the road ahead needs. Hold longer for more lean.', noteKbOff: 'Keyboard: holding A/D leans the bike all the way, tapping holds a medium lean.',
       start: 'START', chooseBike: 'BIKE', chooseTrack: 'CIRCUIT', paused: 'PAUSED', resume: 'RESUME', restart: 'RESTART', toMenu: 'MENU', again: 'AGAIN',
       noteEasy: 'Traction, wheelie and cornering ABS step in early. Good for learning.', noteSport: 'No assists: highsides, loop-outs and front-end tucks included. The rear brake and the slides are all yours.', notePro: 'Like Sport with more room: a few degrees more lean, a little more grip at the limit, slides come easier and throw you off later, trail braking bites harder. Faster than Sport if you can ride it.',
       speed: 'SPEED', accel: 'DRIVE', torque: 'TORQUE', agility: 'HANDLING', lean: 'LEAN', brake: 'BRAKES', record: 'RECORD', go: 'GO!', finish: 'FINISH', result: 'RESULT', ttResult: 'TIME TRIAL', place: 'PLACE', fastest: 'FASTEST LAP', newBest: 'NEW BEST LAP', lastLap: 'FINAL LAP',
       wheelie: 'WHEELIE', crash_lowside: 'LOWSIDE', crash_highside: 'HIGHSIDE', crash_wall: 'IMPACT', crash_loop: 'LOOPED IT', crash_stoppie: 'OVER THE BARS', crash_offroad: 'OFF THE ROAD', crash_contact: 'CONTACT', you: 'YOU', lapsDone: 'laps', bestLap: 'Best lap', loading: 'BUILDING CIRCUIT', trackMissing: 'Track data missing',
       keys: '<kbd>A</kbd><kbd>D</kbd> steer · <kbd>W</kbd> throttle · <kbd>S</kbd> front brake · <kbd>Space</kbd> rear brake<br><kbd>←</kbd><kbd>→</kbd> hang off to the inside (more grip, more lean) · <kbd>↑</kbd> weight forward (better drive, fewer wheelies, tucks in) · <kbd>↓</kbd> weight back / sit up (better braking, no stoppie, wheelie with throttle)<br>Light braking while leaned (trail braking) turns in sharper · rear brake or weight forward under braking backs the rear in<br>Hold <kbd>Shift</kbd> for gentle throttle and brakes · with no body key held the rider hangs off into the corner by himself<br><kbd>C</kbd> camera · <kbd>R</kbd> reset · <kbd>Esc</kbd> pause · <kbd>M</kbd> mute<br>Gamepad: left stick steer · right stick body · RT throttle · LT front brake · LB rear brake',
-      cam_chase: 'CHASE', cam_pov: 'HELMET CAM', cam_chest: 'CHEST CAM', cam_tv: 'TOP-DOWN', cam_follow: 'ROTATING', toSummit: 'TO SUMMIT', alt: 'ALTITUDE', hillclimb: 'Hill climb', summit: 'SUMMIT',
+      cam_chase: 'CHASE', cam_pole: 'TAIL CAM', cam_pov: 'HELMET CAM', cam_chest: 'CHEST CAM', cam_tv: 'TOP-DOWN', cam_follow: 'ROTATING', toSummit: 'TO SUMMIT', alt: 'ALTITUDE', hillclimb: 'Hill climb', summit: 'SUMMIT',
       hint: [['W', 'THROTTLE'], ['S', 'BRAKE'], ['Space', 'REAR'], ['A D', 'STEER'], ['← → ↑ ↓', 'BODY'], ['C', 'CAMERA']],
       settings: 'SETTINGS', setNext: 'Takes effect from the next start (restart or next race). The resolution changes at once.', setNextS: 'Takes effect from the next start (restart or next race).', skyL: 'SKY', sky0: 'VIOLET', sky1: 'BLUE', sky2: 'AFTER THE RAIN', skyNote0: 'Deep dusk: violet sky, golden light, warm haze.', skyNote1: 'Late afternoon: clear blue, bright light, a thin haze.', skyNote2: 'Just after the rain: a wet, mirroring road and clearly less grip.', wetMark: 'WET', controls: 'CONTROLS', back: 'BACK', mainHead: 'MAIN MENU', subTT: 'Alone against the clock', subRace: 'Race the AI to the summit',
       noteTT: 'You against the clock, from the village to the top of the pass. Your best run rides along as a ghost, split times show where you gain or lose.',
       noteRace: 'Mass start on the pass road against AI riders. First to the top wins.', noteSettings: 'Graphics, steer assist, volume and language.', noteControls: 'Every key and a few riding tips.',
       nav: [['↑ ↓', 'SELECT'], ['← →', 'CHANGE'], ['Enter', 'OK'], ['Esc', 'BACK']], noteStart: 'Let’s go.',
-      camNote: { chase: 'Behind the bike, swings round gently.', pov: 'Cockpit view over the tank, steady.', chest: 'Camera on the chest: moves with the rider, arms and knees in shot.', tv: 'High overhead, like a map.' },
+      camNote: { chase: 'Behind the bike, swings round gently.', pole: 'As if on a pole on the tail: close behind the rider, the whole rear tyre in shot, the horizon kept nearly level.', pov: 'Cockpit view over the tank, steady.', chest: 'Camera on the chest: moves with the rider, arms and knees in shot.', tv: 'High overhead, like a map.' },
       qNote: { trash: 'For the weakest computers: hardly any grass, few trees, fixed shadows (the bike throws none), a low resolution.', ultra: 'For weak computers: far less grass and fewer trees away from the road, simpler shadows, a lower resolution.', low: 'For older computers: less grass, smaller shadows.', medium: 'Balanced: a sharp picture, slightly less grass.', high: 'Full sharpness, full grass, finest shadows. If it runs slow, the game lowers the resolution by itself.' },
       volNote: 'Master volume. M mutes in game.', langNote: 'Menu language.', oppNote: 'Number of AI riders.', diffNote: 'How fast the AI rides.',
       length: 'LENGTH', hairpins: 'HAIRPINS', corners: 'CORNERS', climb: 'CLIMB', yourBest: 'YOUR BEST', sector: 'SECTOR', gold: 'GOLD', silver: 'SILVER', bronze: 'BRONZE', toBest: 'TO YOUR BEST', firstRun: 'FIRST TIME',
@@ -575,7 +575,7 @@
 
   /* ------------------------------------------------------------------ camera */
   const _look = new THREE.Vector3(), _pos = new THREE.Vector3();
-  function cycleCam() { const o = ['chase', 'pov', 'chest', 'tv']; S.cam = o[(o.indexOf(S.cam) + 1) % o.length]; save(); toast(T['cam_' + S.cam]); }
+  function cycleCam() { const o = ['chase', 'pole', 'pov', 'chest', 'tv']; S.cam = o[(o.indexOf(S.cam) + 1) % o.length]; save(); toast(T['cam_' + S.cam]); }
   /* helmet camera: sits in the rider's head, rolls with the bike but less (riders keep their eyes level) */
   const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _hp = new THREE.Vector3();
   /* the viewer: who the camera, the HUD, the sound and the map follow. G.watch null: yourself (as always); else the id of a rider
@@ -759,6 +759,43 @@
     const fov = 80 + clamp(p.speed / 68, 0, 1) * 6; if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = damp(camera.fov, fov, 2, dt); camera.updateProjectionMatrix(); }
     G.camLook.set(p.x, p.y || 0, p.z); G.camPos.copy(camera.position); post.tilt = 0;
   }
+  /* tail cam: a camera held up behind the bike, as if on a telescopic pole clamped to the tail (no pole is drawn) - the chase camera's
+     view from much closer, the whole rear tyre in shot. Its horizon is held nearly level: it tilts an eighth as far as the bike (the helmet
+     cam: under a third), so you never feel you have to tip your head. It is not fixed to the bike: it takes only a share of each of its movements, eased - the heading, most of
+     the lean (so it still goes over with the bike, and the bike stays near the middle of the picture) and a little of a wheelie or a
+     stoppie (so it does not swing down to the road behind a wheelie) - and none of the kerb rattle; nothing is shaken. Steering flicks
+     on the keyboard or the mouse stay calm. The mouse wheel moves it closer or further away. */
+  const POLE = { foot: [-0.79, 0.93], at: [-3.1, 1.72], aim: [6, 0.2],      // bike frame, model units: the tail; where the camera sits (scaled from the tail by the wheel); the point on the centre line it looks at (sets how far it looks down)
+    yawK: 5, lean: 0.6, leanK: 3, pitch: 0.15, pitchK: 4, roll: 0.12 };      // [1/s] how fast it comes round to the heading; the share of the lean it goes over with and how fast; the share of a wheelie / stoppie and how fast; how far the picture tilts with the bike (a share of its lean)
+  const _pf = new THREE.Vector3();
+  function poleCamera(p, dt) {
+    const v = viewedVis(); v.root.updateMatrixWorld(true);
+    if (!G.poleOn || !G.camInit) { G.poleYaw = p.yaw; G.poleRoll = p.lean * POLE.roll; G.polePitch = 0; G.poleSlope = Math.atan(p.slope || 0); G.poleLean = p.lean * POLE.lean; G.poleTip = (p.pitch || 0) * POLE.pitch; G.poleOn = true; G.poleCut = true; }      // just switched to it, a fresh start, another rider: in place at once
+    const yT = p.yaw - (p.slipAngle || 0) * 0.4;                       // between where the bike points and where it is going - a slide swings the bike, not the view
+    if (Math.abs(AX.wrapAngle(yT - G.poleYaw)) > 1.2) G.poleYaw = yT;      // respawned or spun: no long swing round
+    G.poleYaw += AX.wrapAngle(yT - G.poleYaw) * (1 - Math.exp(-POLE.yawK * dt));
+    G.poleRoll = damp(G.poleRoll, p.lean * POLE.roll, 4, dt);
+    G.polePitch = damp(G.polePitch, Math.max(-0.2, p.pitch) * 0.3, 3, dt);
+    G.poleSlope = damp(G.poleSlope, Math.atan(p.slope || 0), 2, dt);
+    G.poleLean = damp(G.poleLean, p.lean * POLE.lean, POLE.leanK, dt);
+    G.poleTip = damp(G.poleTip, (p.pitch || 0) * POLE.pitch, POLE.pitchK, dt);
+    G.camInit = true;
+    const z = clamp(G.zoom || 1, 0.6, 1.7), cx = POLE.foot[0] + (POLE.at[0] - POLE.foot[0]) * z, cy = POLE.foot[1] + (POLE.at[1] - POLE.foot[1]) * z;
+    const down = Math.atan2(cy - POLE.aim[1], POLE.aim[0] - cx);
+    // the camera's place in the bike's frame, turned by its shares of the pitch (about the axle that stays down, as the model is) and of the
+    // lean (about the line along the road), then set behind the bike along its eased heading and slope
+    const tp = G.poleTip, ax = tp >= 0 ? -v.hx : v.hx, ay = tp >= 0 ? v.Rr : v.Rf, ct = Math.cos(tp), st = Math.sin(tp);
+    const px = ax + (cx - ax) * ct - (cy - ay) * st, py = ay + (cx - ax) * st + (cy - ay) * ct;
+    _pf.set(px, py * Math.cos(G.poleLean), py * Math.sin(G.poleLean)).multiplyScalar(v.scale || 1);
+    _e.set(0, -G.poleYaw, G.poleSlope, 'YZX'); _q.setFromEuler(_e); _pf.applyQuaternion(_q).add(v.root.position);
+    const ground = G.world.heightAt ? G.world.heightAt(_pf.x, _pf.z) : -1e9; if (_pf.y < ground + 0.5) _pf.y = ground + 0.5;      // (over at full lean it comes down towards the road on the inside)
+    _e.set(0, -G.poleYaw, G.poleSlope + G.polePitch - down, 'YZX'); _q.setFromEuler(_e);
+    _q2.setFromAxisAngle(V3Y, -Math.PI / 2); _q.multiply(_q2);
+    _q2.setFromAxisAngle(V3Z, -G.poleRoll); _q.multiply(_q2);
+    camera.position.copy(_pf); camera.quaternion.copy(_q); camera.up.set(0, 1, 0); windCam(p, dt);
+    const fov = 66 + clamp(p.speed / 68, 0, 1) * 8; if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = G.poleCut ? fov : damp(camera.fov, fov, 2, dt); camera.updateProjectionMatrix(); }      // (a cut to this camera: its own lens at once, not eased over from the last one)
+    G.poleCut = false; G.camLook.set(p.x, p.y || 0, p.z); G.camPos.copy(camera.position); post.tilt = 0; post.focusY = 0.5;
+  }
   function povCamera(p, dt) {
     const v = viewedVis(), rig = v.rider; v.root.updateMatrixWorld(true);
     // arcade cockpit cam: the eye is a fixed point over the bike's centre line, not the rider's head - hanging off,
@@ -833,7 +870,7 @@
     // Q (pad X) held: a look back over the shoulder - from just ahead of the bike, back down the road, in any of the riding cameras
     const back = (keys.KeyQ || G.padBack) && mode !== 'menu' && mode !== 'tv' && !p.crashed && (G.state === 'race' || G.state === 'countdown' || G.state === 'finished');
     if (back) {
-      setPov(false);
+      setPov(false); G.poleOn = false;
       _pos.set(p.x + fx * 3.4, py + 2.5, p.z + fz * 3.4); _look.set(p.x - fx * 16, py + 0.6, p.z - fz * 16);      // high enough to see past your own helmet
       G.camPos.copy(_pos); G.camLook.copy(_look); G.camBack = true;
       camera.position.copy(_pos); camera.up.set(0, 1, 0); camera.lookAt(_look);
@@ -841,6 +878,7 @@
       post.tilt = 0; post.focusY = 0.5; return;
     }
     if (G.camBack) { G.camBack = false; G.camInit = false; }      // back to the road ahead at once, not swung round
+    if (mode !== 'pole' || p.crashed) G.poleOn = false;
     setPov((mode === 'pov' || mode === 'chest') && !p.crashed ? mode : false);
     if (mode === 'menu') {
       G.menuAng += dt; const a = p.yaw + 0.62 + (G.mx || 0) * 0.16, R = 8.2;      // a three-quarter view from the front; the mouse sways it a little
@@ -849,7 +887,9 @@
       return povCamera(p, dt);
     } else if (mode === 'chest' && !p.crashed) {
       return chestCamera(p, dt);
-    } else if (mode === 'chase' || mode === 'pov' || mode === 'chest') {
+    } else if (mode === 'pole' && !p.crashed && G.state !== 'menu') {
+      return poleCamera(p, dt);
+    } else if (mode === 'chase' || mode === 'pole' || mode === 'pov' || mode === 'chest') {
       G.camYaw += AX.wrapAngle(Math.atan2(p.vz, p.vx) * (p.speed > 4 ? 1 : 0) + (p.speed > 4 ? 0 : p.yaw) - G.camYaw) * (1 - Math.exp(-4.2 * dt));
       const cx = Math.cos(G.camYaw), cz = Math.sin(G.camYaw), d = (6.2 + sf * 1.4) * G.zoom;
       const ia = t.wr(p.idx + Math.round((9 + p.speed * 0.5) / t.ds)), ya = t.heightAt(ia, 0);
@@ -864,13 +904,13 @@
         const cx = Math.cos(G.camYaw), cz = Math.sin(G.camYaw); _look.set(tx + cx * h * 0.16, py, tz + cz * h * 0.16); _pos.set(_look.x - cx * h * 0.6, py + h, _look.z - cz * h * 0.6);
       } else { _look.set(tx, py, tz - h * 0.03); _pos.set(_look.x, py + h, _look.z + h * 0.62); G.camYaw = p.yaw; }
     }
-    const k = G.camInit ? 1 - Math.exp(-(mode === 'chase' || mode === 'pov' || mode === 'chest' ? 14 : mode === 'menu' ? 3 : 6.5) * dt) : 1; G.camInit = true;
+    const k = G.camInit ? 1 - Math.exp(-(mode === 'chase' || mode === 'pole' || mode === 'pov' || mode === 'chest' ? 14 : mode === 'menu' ? 3 : 6.5) * dt) : 1; G.camInit = true;
     G.camLook.lerp(_look, k); G.camPos.lerp(_pos, k);
     camera.position.copy(G.camPos);
     if (G.shake > 0.01) { camera.position.x += (Math.random() - 0.5) * G.shake * 0.9; camera.position.y += (Math.random() - 0.5) * G.shake * 0.5; camera.position.z += (Math.random() - 0.5) * G.shake * 0.9; G.shake *= Math.exp(-7 * dt); }
-    camera.up.set(0, 1, 0); camera.lookAt(G.camLook); if (mode === 'chase') windCam(p, dt);
+    camera.up.set(0, 1, 0); camera.lookAt(G.camLook); if (mode === 'chase' || mode === 'pole') windCam(p, dt);
     if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = damp(camera.fov, fov, 6, dt); camera.updateProjectionMatrix(); }
-    post.tilt = mode === 'chase' ? 0 : mode === 'pov' || mode === 'chest' ? 0 : mode === 'menu' ? 0.7 : 1; post.focusY = mode === 'menu' ? 0.45 : 0.5;
+    post.tilt = mode === 'chase' || mode === 'pole' ? 0 : mode === 'pov' || mode === 'chest' ? 0 : mode === 'menu' ? 0.7 : 1; post.focusY = mode === 'menu' ? 0.45 : 0.5;
   }
 
   /* ------------------------------------------------------------------ HUD */
@@ -1758,7 +1798,7 @@
     { k: 'abs', label: T.eABS, opts: [[0, T.eOff], [1, T.eFront], [2, T.eCorner]] },
     { k: 'wc', label: T.eWC, opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']] },
     { k: 'eb', label: T.eEB, opts: [[1, T.eStrong], [2, T.eMid], [3, T.eWeak]] },
-    { k: 'cam', label: T.camera, opts: [['chase', T.c0], ['pov', T.c1], ['chest', T.c3], ['tv', T.c2]] }];
+    { k: 'cam', label: T.camera, opts: [['chase', T.c0], ['pole', T.c4], ['pov', T.c1], ['chest', T.c3], ['tv', T.c2]] }];
   function cycleSetup(i, d, list) { const it = (list || SETUP())[i]; if (!it) return; const j = it.opts.indexOf(curOpt(it)); setOpt(it, it.opts[(j + d + it.opts.length) % it.opts.length][0]); }
   function setOpt(it, v) { S[it.k] = v; save(); sound.click(); if (it.after) it.after(); renderMain(); }
   // a setting as a card: its name, and all its options with the chosen one lit (a click sets it)
@@ -1943,7 +1983,7 @@
       { k: 'abs', label: T.eABS, cls: 'sub', opts: [[0, T.eOff], [1, T.eFront], [2, T.eCorner]] },
       { k: 'wc', label: T.eWC, cls: 'sub', opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']] },
       { k: 'eb', label: T.eEB, cls: 'sub', opts: [[1, T.eStrong], [2, T.eMid], [3, T.eWeak]] },
-      { k: 'cam', label: T.camera, opts: [['chase', T.c0], ['pov', T.c1], ['chest', T.c3], ['tv', T.c2]] }];
+      { k: 'cam', label: T.camera, opts: [['chase', T.c0], ['pole', T.c4], ['pov', T.c1], ['chest', T.c3], ['tv', T.c2]] }];
     const startIt = { id: 'start', label: T.start, cls: 'act-start', run: mainStart };
     if (scr === 'tt') {
       const B = boardOf(S.track, 'all').j || {}, top = B.rows && B.rows[0], ahead = B.me && B.me.place > 1 && B.rows ? B.rows.find((r) => r.place === B.me.place - 1) : null, it = [];

@@ -587,6 +587,9 @@ table.bigboard.lobby-t th.c4 { text-align: right; }
 /* ---- second pass: breathing room ---- */
 :root { --ui: 1; }
 .mm-setup { grid-template-columns: repeat(6, auto); }
+/* the camera card's five options two to a line, in two columns: three lines, so the strip is no taller than it was with four cameras */
+.mm-setup .scard:last-child { min-width: max-content; }      /* (the cards may shrink below their content; this one is the widest and keeps its two columns - the others give way) */
+.mm-setup .scard:last-child .segs { display: grid; grid-template-columns: repeat(2, max-content); }
 #menu.sub-mode .m-col { left: 0; right: 0; top: 0; bottom: 0; margin: auto; height: fit-content; transform: none; zoom: var(--ui); }
 #menu.sub-mode .m-keys { position: fixed; bottom: 3.4vh; }
 #menu[data-scr="controls"] .controls { zoom: var(--ui); left: 0; right: 0; top: 0; bottom: 0; margin: auto; height: fit-content; transform: none; }
