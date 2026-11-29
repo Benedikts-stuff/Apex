@@ -99,48 +99,10 @@ if 'engine2t' in STAGES:
         rod(nm + '_soot', g(c + d * 0.0008), g(c + d * 0.0016), r * 0.9, M_soot, 'body', seg=16)      # just proud of the closed end: reads as the bore
         return [[round(k, 4) for k in g(c)], [round(k, 4) for k in g(d)], round(r, 4)]
     pipes = [takepart(PARTS, k, X_ti, 'body', decimate=0.35, smooth=50) for k in ('pipeA', 'pipeB')]      # (thinned out first; clear_of cuts the long runs into short pieces and bends them)
-    def clear_of(pipes, obstacles, step=0.006, slab=0.01, rounds=40, air=0.008, ease=16):
-        """bend the pipes outward (right, +z) wherever they pass through the obstacles (the swingarm's right side: it is wider than the reference
-        model's): where a pipe point still meets an obstacle, push that slice of both pipes 6 mm further out, eased over 16 cm so the pipe bends, not
-        kinks; again until nothing meets, then a little more for air. Returns the largest push [m] and the rounds it took"""
-        from mathutils.bvhtree import BVHTree
-        for p_ in pipes:      # the model's straight runs are single faces up to 31 cm long: cut them into 2 cm pieces, so that they can bend
-            bm = bmesh.new(); bm.from_mesh(p_.data)
-            for n in range(30, 0, -1):
-                es = [e for e in bm.edges if int(e.calc_length() / 0.02) == n]
-                if es: bmesh.ops.subdivide_edges(bm, edges=es, cuts=n, use_grid_fill=True)
-            bm.to_mesh(p_.data); bm.free(); p_.data.update()
-        dg = bpy.context.evaluated_depsgraph_get(); ot = [BVHTree.FromObject(o, dg) for o in obstacles]; total = {}
-        def apply(delta):
-            for p_ in pipes:
-                for v in p_.data.vertices:
-                    d = delta.get(int(math.floor(v.co.x / slab)), 0.0)
-                    if d: v.co.y -= d                                                                  # (Blender -y = game +z)
-                p_.data.update()
-            for j, d in delta.items(): total[j] = total.get(j, 0.0) + d
-        def tent(ks, h):
-            delta = {}
-            for k in ks:
-                for j in range(k - ease, k + ease + 1): delta[j] = max(delta.get(j, 0.0), h * 0.5 * (1 + math.cos(math.pi * (j - k) / (ease + 1))))      # a smooth bump, not a tent: no kink at its foot
-            return delta
-        for r in range(rounds):
-            hit = set()      # a pipe point inside an obstacle (behind its nearest face) or closer to it than 8 mm
-            for p_ in pipes:
-                for v in p_.data.vertices:
-                    for t in ot:
-                        q, n, i, d = t.find_nearest(v.co, 0.03)
-                        if q is not None and (d < 0.008 or (v.co - q).dot(n) < 0): hit.add(int(math.floor(v.co.x / slab))); break
-            if not hit: break
-            apply(tent(hit, step))
-        if total: apply(tent([k for k, d in total.items() if d >= step * 0.99], air))
-        return round(max(total.values()) if total else 0.0, 4), r
-    res['pipe_push'] = clear_of(pipes, [o for o in ASM['swing'] if o.type == 'MESH'])
-    for p_ in pipes:      # the cans' carbon, the outlets' titanium stay
-        region(p_, p_.name[3:] + '_can', 'side', [(-0.555, 0.43), (-0.88, 0.60), (-0.905, 0.76), (-0.57, 0.62)], M_carbon, 'body')
     takepart(PARTS, 'clamp', X_steel2, 'body')
     tails = [takepart(PARTS, k, X_ti, 'body', smooth=50) for k in ('tailpipeA', 'tailpipeB')]
     tips = [takepart(PARTS, k, X_ti, 'body', smooth=50) for k in ('tipA', 'tipB')]
-    res['exits'] = [outlet(p_, p_.name[3:]) for p_ in pipes] + [outlet(t, t.name[3:]) for t in tips]
+    TIPS = tips
 
 # ================================================================== body
 if 'body' in STAGES:
@@ -210,6 +172,32 @@ if 'body' in STAGES:
     HR = lambda t: RR + 0.014 - 0.05 * t * t
     hug = [[pol(A, HR(t), a, t * (WR + 0.012)) for t in (-1.0, -0.7, -0.35, 0.0, 0.35, 0.7, 1.0)] for a in [math.radians(30 + k * 5.5) for k in range(7)]]
     shell('hugger', hug, 0.003, M_carbon, 'swing', subsurf=2, closed=False)
+
+# ================================================================== exhaust fitted round the swingarm and inside the belly pan, then the silencers' carbon and the outlets
+if 'engine2t' in STAGES:
+    # The reference model's stingers run from inside the belly pan diagonally through where the Corsa's (wider) swingarm is. Their middle is
+    # cut out and laid again: low under the swingarm to just over the pan's top edge, out to the right, up outside the swingarm to the can.
+    # Each new run starts and ends on the model's own ring and in its direction, so it joins without a step and meets its can in the middle.
+    ROUTE = {'pipeA': (-0.20, [(-0.26, 0.316, 0.13), (-0.31, 0.326, 0.19), (-0.40, 0.37, 0.196), (-0.47, 0.41, 0.195)], -0.53),
+             'pipeB': (-0.15, [(-0.22, 0.326, 0.13), (-0.28, 0.336, 0.225), (-0.38, 0.385, 0.228), (-0.47, 0.452, 0.215)], -0.53)}
+    def ring_at(o, x):
+        bm = bmesh.new(); bm.from_mesh(o.data)
+        cut = [e for e in bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-6, plane_co=Vector((x, 0, 0)), plane_no=Vector((1, 0, 0)))['geom_cut'] if isinstance(e, bmesh.types.BMVert)]
+        c = sum((v.co for v in cut), Vector()) / len(cut); r = max((v.co - c).length for v in cut); bm.free(); return c, r
+    for p_ in pipes:
+        x0, way, x1 = ROUTE[p_.name[3:]]
+        (c0, r0), (c0b, _), (c1, r1), (c1b, _) = ring_at(p_, x0), ring_at(p_, x0 + 0.02), ring_at(p_, x1), ring_at(p_, x1 - 0.02)
+        t0 = (c0 - c0b).normalized(); t1 = (c1b - c1).normalized()
+        bm = bmesh.new(); bm.from_mesh(p_.data)
+        for x, sgn in ((x0, 1), (x1, -1)): bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-6, plane_co=Vector((x, 0, 0)), plane_no=Vector((1, 0, 0)))
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if x1 + 1e-4 < f.calc_center_median().x < x0 - 1e-4], context='FACES')
+        bm.to_mesh(p_.data); bm.free(); p_.data.update()
+        gq = lambda q: (q.x, q.z, -q.y)
+        pts = [gq(c0), gq(c0 + t0 * 0.03)] + way + [gq(c1 - t1 * 0.03), gq(c1)]
+        tube(p_.name[3:] + '_mid', pts, [r0 + (r1 - r0) * i / (len(pts) - 1) for i in range(len(pts))], X_ti, 'body', seg=16, closed_ends=False, smooth=6)
+    for p_ in pipes:      # the cans' carbon, the outlets' titanium stay
+        region(p_, p_.name[3:] + '_can', 'side', [(-0.555, 0.43), (-0.88, 0.60), (-0.905, 0.76), (-0.57, 0.62)], M_carbon, 'body')
+    res['exits'] = [outlet(p_, p_.name[3:]) for p_ in pipes] + [outlet(t, t.name[3:]) for t in TIPS]
 
 # ================================================================== previews: the sport script's camera, and boards against the photos
 if SHOTS:
