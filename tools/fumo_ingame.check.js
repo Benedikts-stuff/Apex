@@ -1,0 +1,48 @@
+/* FUMO 500 in the game (docs/superpowers/plans/2026-11-29-fumo-500.md, Task 4): it loads, has four exhaust ends where the model has them,
+   its steering damper strokes as the bars turn, and the Corsa keeps its single pipe. Headless Chrome, sound off.
+     node tools/fumo_ingame.check.js */
+'use strict';
+const { chromium } = require('/Users/benedikt/Documents/armarest/frontend/node_modules/playwright');
+const path = require('path'), fs = require('fs'), assert = require('assert');
+const GAME = path.resolve(__dirname, '..');
+const EXP = JSON.parse(fs.readFileSync(path.join(GAME, 'blender/renders/fumo_export.json'), 'utf8'));
+
+async function ride(b, bike, probe) {
+  const p = await b.newPage({ viewport: { width: 960, height: 540 } });
+  const errs = [];
+  p.on('pageerror', (e) => errs.push(e.message));
+  await p.addInitScript((s) => localStorage.setItem('apex3_settings', JSON.stringify(s)), { lang: 'de', quality: 'low', bike, vol: 0, mode: 'tt', track: 'pass', cam: 'chase' });
+  await p.goto('file://' + path.join(GAME, 'index.html'), { waitUntil: 'commit', timeout: 600000 });
+  await p.waitForFunction(() => window.APEX && window.APEX.state === 'menu' && window.APEX.world, null, { timeout: 600000 });
+  await p.evaluate(() => { const G = window.APEX; G._manual = true; G._noRender = true; G._ui.startFromMenu(); });
+  await p.waitForFunction(() => window.APEX.state === 'countdown' || window.APEX.state === 'race', null, { timeout: 300000 });
+  const out = await p.evaluate(probe);
+  await p.close();
+  return Object.assign(out, { errs });
+}
+
+(async () => {
+  const b = await chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    args: ['--headless=new', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  try {
+    const f = await ride(b, 'fumo', () => {
+      const G = window.APEX, v = G.vis[0], T = window.THREE, out = { id: G.player.spec.id, inOrder: AX.BIKE_ORDER.includes('fumo'), n: v.exhaustCount, ends: [] };
+      v.root.updateMatrixWorld(true);
+      for (let i = 0; i < (v.exhaustCount || 0); i++) { const w = v.exhaustAt(i, new T.Vector3()); v.susG.worldToLocal(w); out.ends.push([w.x, w.y, w.z]); }
+      if (v.damper) {
+        v.steerG.rotation.y = 0; v.root.updateMatrixWorld(true); v.damper.update(); out.len0 = v.damper.length();
+        v.steerG.rotation.y = 0.3; v.root.updateMatrixWorld(true); v.damper.update(); out.len1 = v.damper.length();
+      }
+      return out;
+    });
+    const c = await ride(b, 'corsa', () => ({ id: window.APEX.player.spec.id, n: window.APEX.vis[0].exhaustCount }));
+    console.log(JSON.stringify({ fumo: f, corsa: c }));
+    assert.deepStrictEqual(f.errs, [], 'page errors (fumo)'); assert.deepStrictEqual(c.errs, [], 'page errors (corsa)');
+    assert.strictEqual(f.id, 'fumo'); assert(f.inOrder, 'fumo in AX.BIKE_ORDER');
+    assert.strictEqual(f.n, 4, 'four exhaust ends');
+    f.ends.forEach((e, i) => { const x = EXP.exits[i][0]; assert(Math.hypot(e[0] - x[0] * 1.0, e[1] - x[1], e[2] - x[2]) < 0.1, 'end ' + i + ' at ' + e + ', model ' + x); });
+    assert(f.len0 != null && Math.abs(f.len1 - f.len0) > 0.005, 'damper strokes: ' + f.len0 + ' -> ' + f.len1);
+    assert.strictEqual(c.id, 'corsa'); assert.strictEqual(c.n, 1, 'the Corsa keeps one exhaust end');
+    console.log('fumo in-game checks passed');
+  } finally { await b.close(); }
+})().catch((e) => { console.error(e.message); process.exit(1); });

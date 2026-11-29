@@ -439,6 +439,19 @@
       heat: { f: [0.119, 0.154, 0.069], r: [0.0844, 0.1093, 0.118], glow: [[[-0.6093, 0.7941, 0], [-0.9871, 0.1601, 0], 0.03], [[-0.331, 0.2612, 0.1117], [-0.9751, 0.2065, 0.0803], 0.031]] },
       bar: [0.3977, 0.8831, 0.2778], grip: [0.3979, 0.8832, 0.2774, -0.4252, -0.3042, 0.8524], lever: [0.066, 0.009], leverPiv: [0.4881, 0.9422, 0.2173, -0.4067, 0.9135, 0], dash: [0.52, 0.985, 52], povMove: [0.2, 0.13, 0.2], steerMax: 0.4, gripFollow: true, side: [-0.44, 0.852, 0.125, 0.07, -0.43],
       fit: { hip: [-0.25, 0.87], sh: [0.17, 1.16, 0.26, 1.07], foot: [-0.225, 0.475, 0.215], pov: [-0.04, 1.37, 0.36], chest: [-0.03, 0.47, 0.36], chestLegs: false } },
+    /* the two-stroke GP racer (tools/blender_fumo.py): the Corsa's chassis under the bodywork, rims and exhaust of a CC BY 4.0 NSR 500 model (CREDITS.md).
+       exits: its four pipe ends (two silencers stacked on the right, two out of the tail's end) - smoke, heat glow and afterfire at each;
+       plateFixed: the number board is part of the fairing, which does not steer (plate[3]: how far it leans back from upright, in degrees);
+       damper: the steering damper's frame eye, its top-yoke eye (straight ahead), the housing's length and radius - drawn between the eyes, it strokes
+       as the bars turn. Clip-ons swept further back (grip, leverPiv worked out for them), steerMax 0.3: no further before grip and lever meet the fairing */
+    fumo: { wb: 1.38, Rr: 0.317, Rf: 0.3, rake: 24, head: [0.4145, 0.8451], PIV: [-0.1, 0.43], S0: [-0.145, 0.665], S1: [-0.208, 0.325], SPR: [-0.0287, 0.435], chain: [0.0407, 0.1037, -0.122, 110],
+      hose: [[0.5461, 0.746, 0.02], [0.5466, 0.6959, 0.07], [0.5269, 0.5558, 0.093], [0.5538, 0.4583, 0.099], [0.5084, 0.3127, 0.085]], hoseSides: [-1, 1],
+      forkMax: 0.12, link: 0.4, linkage: {F0: [-0.13, 0.3], R0: [-0.325, 0.338], R2: [-0.185, 0.255]}, tyre: {ar: 0.0505, br: 0.096, af: 0.042, bf: 0.06}, clear: true,
+      ex: [[-0.9448, 0.6071, 0.206], [-0.996, 0.088, 0.0167], 0.009], ex2: [[-0.9613, 0.9142, -0.0419], [-1.0, 0.0, -0.0], 0.031], exits: [[[-0.9448, 0.6071, 0.206], [-0.996, 0.088, 0.0167], 0.009], [[-0.922, 0.6822, 0.2196], [-0.8698, 0.4904, 0.0543], 0.009], [[-0.9613, 0.9142, -0.0419], [-1.0, 0.0, -0.0], 0.031], [[-0.9613, 0.9142, 0.0409], [-1.0, 0.0, -0.0], 0.031]],
+      heat: {f: [0.119, 0.154, 0.069], r: [0.0844, 0.1093, 0.114], glow: [[[-0.9448, 0.6071, 0.206], [-0.996, 0.088, 0.0167], 0.009], [[-0.922, 0.6822, 0.2196], [-0.8698, 0.4904, 0.0543], 0.009], [[-0.9613, 0.9142, -0.0419], [-1.0, 0.0, -0.0], 0.031], [[-0.9613, 0.9142, 0.0409], [-1.0, 0.0, -0.0], 0.031]]},
+      bar: [0.3806, 0.7783, 0.266], grip: [0.3806, 0.7783, 0.266, -0.5413, -0.3558, 0.7618], lever: [0.066, 0.009], leverPiv: [0.4784, 0.8407, 0.2229, -0.4067, 0.9135, 0], dash: [0.485, 0.985, 52], povMove: [0.2, 0.13, 0.2], steerMax: 0.3, gripFollow: true,
+      plate: [0.749, 0.79, 0.12, 25], plateFixed: true, side: [-0.76, 0.90, 0.144, 0.12, -0.465], damper: [[0.3866, 0.8217, -0.12], [0.4825, 0.8644, -0.025], 0.085, 0.012],
+      fit: { hip: [-0.215, 0.87], sh: [0.156, 1.16, 0.246, 1.07], foot: [-0.19, 0.475, 0.215], pov: [-0.075, 1.37, 0.36], chest: [-0.03, 0.47, 0.36], chestLegs: false } },
     corsa600: { wb: 1.38, Rr: 0.317, Rf: 0.30, rake: 24, head: [0.4145, 0.8451], PIV: [-0.1, 0.43], S0: [-0.145, 0.665], S1: [-0.208, 0.325], SPR: [-0.0287, 0.435], chain: [0.0407, 0.1037, -0.122, 110],
       hose: [[0.5461, 0.746, 0.02], [0.5466, 0.6959, 0.07], [0.5269, 0.5558, 0.093], [0.5538, 0.4583, 0.099], [0.5084, 0.3127, 0.085]], hoseSides: [-1, 1],
       forkMax: 0.12, link: 0.4, linkage: { F0: [-0.13, 0.3], R0: [-0.325, 0.338], R2: [-0.185, 0.255] }, tyre: { ar: 0.0505, br: 0.096, af: 0.042, bf: 0.06 }, clear: true,
@@ -660,16 +673,34 @@
       else { brakeLight.position.set(-0.812 * sx, 0.995, 0); brakeLight.scale.set(1, 0.8, 0.85); }
     }
 
+    let damper = null;      // (the FUMO's steering damper, below)
     // number roundels on the tail sides
     const numTex = numberTexture(rider.num, rider.c3 === '#ffffff' ? '#ffffff' : '#f4f4f0', '#111111');
     const numMat = new THREE.MeshBasicMaterial({ map: numTex, transparent: true, toneMapped: true });
     if (MD && BMOD) {   // the sprung bikes carry their number on the plate in front of the fork (steers with it), if they have one
-      if (MD.plate) {
+      if (MD.plate && MD.plateFixed) {   // (the FUMO: a number board in the fairing's nose, leaning back plate[3] degrees - it stays with the body)
+        const t = MD.plate[3] * Math.PI / 180, st = Math.sin(t), ct = Math.cos(t), m = new THREE.Mesh(new THREE.PlaneGeometry(MD.plate[2], MD.plate[2]), numMat);
+        m.applyMatrix4(new THREE.Matrix4().makeBasis(V3(0, 0, -1), V3(-st, ct, 0), V3(ct, st, 0)).setPosition(MD.plate[0] * wb / BWB + ct * 0.004, MD.plate[1] + st * 0.004, 0)); m.userData.decal = true; susG.add(m);
+      } else if (MD.plate) {
       const sn = Math.sin(rake), cs = Math.cos(rake), m = new THREE.Mesh(new THREE.PlaneGeometry(MD.plate[2], MD.plate[2]), numMat);
       const mb = new THREE.Matrix4().makeBasis(V3(0, 0, -1), V3(-sn, cs, 0), V3(cs, sn, 0)).setPosition(hx - MD.wb / 2 + MD.plate[0], MD.plate[1], 0);
       m.applyMatrix4(mb.premultiply(inv)); steerG.add(m); }
       if (MD.side) for (const z of [-1, 1]) {   // and on the white fields of the side panels
         const n2 = new THREE.Mesh(new THREE.PlaneGeometry(MD.side[3], MD.side[3]), numMat); n2.position.set(MD.side[0] * wb / BWB, MD.side[1], z * MD.side[2]); n2.rotation.y = z > 0 ? 0 : Math.PI; if (MD.side[4]) n2.rotation.x = z * MD.side[4]; n2.userData.decal = true; susG.add(n2); }
+      if (MD.damper) {   // the steering damper (the FUMO): a housing on the frame eye, its rod to the eye on the top yoke - redrawn between the two every frame, so it strokes as the bars turn
+        const D = MD.damper, eyeF = V3(D[0][0] * wb / BWB, D[0][1], D[0][2]), eyeC = new THREE.Object3D(); eyeC.position.set(D[1][0] * wb / BWB, D[1][1], D[1][2]).applyMatrix4(inv); steerG.add(eyeC);
+        const hous = hoseMesh(mats.metal, 0xc79a2e, 2, 12), rod = hoseMesh(mats.chrome, 0xd6d8db, 2, 8); susG.add(hous, rod);
+        const cur = V3(), d = V3(), P1 = [V3(), V3(), V3()], P2 = [V3(), V3(), V3()];
+        damper = { hous, rod, len: 0,
+          update() {
+            cur.setFromMatrixPosition(eyeC.matrixWorld); susG.worldToLocal(cur); d.subVectors(cur, eyeF); const len = d.length() || 1; d.multiplyScalar(1 / len); this.len = len;
+            const L = Math.min(D[2], len * 0.8);
+            P1[0].copy(eyeF); P1[1].copy(eyeF).addScaledVector(d, L * 0.5); P1[2].copy(eyeF).addScaledVector(d, L);
+            P2[0].copy(eyeF).addScaledVector(d, L * 0.9); P2[2].copy(cur); P2[1].copy(P2[0]).lerp(cur, 0.5);
+            hoseUpdate(hous, P1, D[3]); hoseUpdate(rod, P2, D[3] * 0.38);
+          },
+          length() { return this.len } };
+      }
     } else
     for (const z of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.15), numMat); if (SUP) m.position.set(-0.56 * wb / BWB, CORSA ? 0.875 : 0.89, z * (CORSA ? 0.124 : 0.117)); else m.position.set(BMOD ? -0.5 * wb / BWB : -0.5, BMOD ? (naked ? 0.85 : 0.875) : 0.86 + tH * 0.5, z * (BMOD ? (naked ? 0.108 : 0.137) : 0.128)); m.rotation.y = z > 0 ? 0 : Math.PI; m.rotation.x = z * -0.25; susG.add(m); }
 
@@ -713,7 +744,9 @@
     const EX = MD && BMOD ? [V3(MD.ex[0][0] * wb / BWB, MD.ex[0][1], MD.ex[0][2]), V3(MD.ex[1][0], MD.ex[1][1], MD.ex[1][2]), MD.ex[2]] : CORSA ? [V3(-0.87 * wb / 1.42, 0.876, 0), V3(-1, 0.12, 0), 0.028] : SUP ? [V3(-0.73 * wb / 1.42, 0.55, 0.205), V3(-0.9, 0.42, 0.04), 0.034] : st.exhaust === 'under' ? [V3(-0.78, 0.82, 0), V3(-1, 0.12, 0), 0.028]
       : [V3(-0.5, 0.6, 0.16), V3(-0.9, 0.4, 0), 0.04];
     const flame = { mat: flameMaterial(), meshes: [], I: 0, len: 0.2 }; flame.mat.uniforms.uRad.value = EX[2]; EX[1].normalize();
-    const tongues = MD && BMOD && MD.ex2 ? [[EX[0], EX[1]], [V3(MD.ex2[0][0] * wb / BWB, MD.ex2[0][1], MD.ex2[0][2]), V3(MD.ex2[1][0], MD.ex2[1][1], MD.ex2[1][2]).normalize()]]      // two pipes that end in different places
+    // every pipe end [place, direction, radius]: the FUMO has four (MD.exits), every other bike the one above (smoke and afterfire at each, js/game.js)
+    const EXS = MD && BMOD && MD.exits ? MD.exits.map((q) => [V3(q[0][0] * wb / BWB, q[0][1], q[0][2]), V3(q[1][0], q[1][1], q[1][2]).normalize(), q[2]]) : [EX];
+    const tongues = MD && BMOD && MD.exits ? EXS.map((e) => [e[0], e[1]]) : MD && BMOD && MD.ex2 ? [[EX[0], EX[1]], [V3(MD.ex2[0][0] * wb / BWB, MD.ex2[0][1], MD.ex2[0][2]), V3(MD.ex2[1][0], MD.ex2[1][1], MD.ex2[1][2]).normalize()]]      // two pipes that end in different places
       : (!MD && (CORSA || (!BMOD && st.exhaust === 'under')) ? [-0.055, 0.055] : [0]).map((z) => [V3(EX[0].x, EX[0].y, EX[0].z + z), EX[1]]);      // twin pipes under the seat: one tongue each
     for (const [ep, ed] of tongues) {
       const m = new THREE.Mesh(flameGeometry(), flame.mat); m.position.copy(ep).addScaledVector(ed, -0.012); m.quaternion.setFromUnitVectors(V3(0, 1, 0), ed);
@@ -724,11 +757,13 @@
 
     const bike = {
       root: rootG, leanG, pitchG, bodyG, susG, steerG, wheelF, wheelR, handLevers, rider: riderRig, paint, brakeMat, spec, scale: sc,
-      Rr, Rf, hx, wfHolder, tw, tyreA: [1, 1], rT: 0.105, heat, wear, susp, flame, tyre: MD && BMOD ? MD.tyre : null, povMove: MD && MD.povMove ? MD.povMove : null, steerMax: MD && MD.steerMax ? MD.steerMax : 0, dashAt: MD && BMOD && MD.dash ? [MD.dash[0] * wb / BWB, MD.dash[1], (90 - MD.dash[2]) * Math.PI / 180, MD.dash[3]] : null, icoAt: MD && BMOD && MD.ico ? [MD.ico[0] * wb / BWB, MD.ico[1], (90 - MD.ico[2]) * Math.PI / 180, MD.ico[3]] : null, dive: 0, diveV: 0, steerVis: 0, shake: 0, crashedVis: false, riderHolder: null,
+      Rr, Rf, hx, wfHolder, tw, tyreA: [1, 1], rT: 0.105, heat, wear, susp, flame, damper, tyre: MD && BMOD ? MD.tyre : null, povMove: MD && MD.povMove ? MD.povMove : null, steerMax: MD && MD.steerMax ? MD.steerMax : 0, dashAt: MD && BMOD && MD.dash ? [MD.dash[0] * wb / BWB, MD.dash[1], (90 - MD.dash[2]) * Math.PI / 180, MD.dash[3]] : null, icoAt: MD && BMOD && MD.ico ? [MD.ico[0] * wb / BWB, MD.ico[1], (90 - MD.ico[2]) * Math.PI / 180, MD.ico[3]] : null, dive: 0, diveV: 0, steerVis: 0, shake: 0, crashedVis: false, riderHolder: null,
       /* contact patches in world space (for skid marks / smoke) */
       rearContact(out) { return out.set(-hx, 0.02, 0).applyMatrix4(leanG.matrixWorld); },
       frontContact(out) { return out.set(hx, 0.02, 0).applyMatrix4(leanG.matrixWorld); },
       pop(k) { if (flame.meshes[0].parent) { flame.I = Math.max(flame.I, k); flame.len = (0.13 + 0.12 * Math.random()) * (0.7 + 0.5 * k); } },      // afterfire: k = how hard (0..1)
+      exhaustCount: EXS.length,
+      exhaustAt(i, out) { return i > 0 && i < EXS.length ? out.copy(EXS[i][0]).applyMatrix4(susG.matrixWorld) : this.exhaustPos(out); },      // pipe end i in world space (0: the main one)
       exhaustPos(out) { return (MD && BMOD ? out.set(EX[0].x, EX[0].y, EX[0].z) : CORSA ? out.set(-0.87 * wb / 1.42, 0.876, 0) : SUP ? out.set(-0.73 * wb / 1.42, 0.55, 0.205) : st.exhaust === 'under' ? out.set(-0.78, 0.82, 0) : out.set(-0.5, 0.6, 0.16)).applyMatrix4(susG.matrixWorld); }
     };
     shadowProxies(rootG, bike);
@@ -1419,6 +1454,7 @@ float axContact( vec3 vp ) {
     vis.steerVis = damp(vis.steerVis, st, 16, dt); vis.steerG.rotation.y = -vis.steerVis + (p.headShake ? Math.sin(time * 38) * 0.14 * p.headShake : 0);   // tank-slapper after a fast landing
     // front wheel
     vis.root.updateMatrixWorld(true);
+    if (vis.damper) vis.damper.update();
     if (S) {
       // the lowers slide along the fork until the tyre stands on the road; with the wheel in the air the fork tops out
       _m1.copy(vis.bodyG.matrixWorld).invert().multiply(vis.steerG.matrixWorld); const e = _m1.elements, a0 = S.axle0;

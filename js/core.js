@@ -205,7 +205,8 @@
       multi: { fire: [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875], rough: 0.06,
         tune: { cg: [1, 0.97, 0.99, 0.96, 1, 0.97, 0.99, 0.96], hd: [0, 0, 0, 0, 0, 0, 0, 0], pulse: 0.0007, header: 0.00075, silencer: 0.0009, boom: 2.4, bark: 0.75, barkHz: 900, crack: 0.6, rasp: 0.02, low: 0.7, intake: 1.5, boxHz: 300, runnerHz: 950, mech: 0.05, whine: 0.003, pops: 0.4, lump: 0, jitter: 0.000005, tail: 0.3, valve: 0.3, tiltHz: 180, gain: 1.3, drive: 1.6, fill: 0.2, step: 0.15, vnoise: 0.01, inoise: 0.03, hiss: 0.004, pack: 0.25, aa: 1, crackRise: 20000, top: 12000, boomHz: 220, barkQ: 0.8, edge: 0.9, tickQ: 1.5, popNoise: 0.2, ceil: 1, soft: 13, cgLoad: 1, dullHz: 1700, throat: 0.4, raspHz: 500, lf: [0.85, -0.5, 0.2, -0.6, 0.85, -0.5, 0.2, -0.6], lfBand: [350, 800], cgRev: [0.5, 0.82, 0.45], edgeRev: [0.5, 0.85, 0.1], midDip: [1900, -7, 0.9], edgeHz: 2200, motor: 0.3, softRev: 0.25, bang: 0.25, bangBig: 0.6, bangSmall: 0.25, limPop: 0.4, bangTone: 0.25, bangHz: 700, popMs: 4, popBig: 1.5, lfLoad: 1 } } },
     style: { fairing: 'full', model: 'fumo', tail: 'tall', exhaust: 'side', bars: 'clipon', winglets: false, scale: 1.0 }
-  };      // (in AX.BIKE_ORDER once its model is in the game)
+  };
+  AX.BIKE_ORDER.splice(AX.BIKE_ORDER.indexOf('saetta') + 1, 0, 'fumo');
 
   /* the speed at the redline in each gear, from the real gearbox (see `gears` above) */
   for (const id in AX.BIKES) {
