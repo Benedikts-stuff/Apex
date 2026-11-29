@@ -350,7 +350,7 @@
       }
       // engine braking acts through the chain on the rear tyre; a slipper clutch (assists) takes the edge off
       const bi = spec.backIn || BACKIN;      // how readily this bike backs into a corner (core.js)
-      const engBrake = (1 - this.throttle) * (0.7 + 2.3 * n) * (vf > 1 ? 1 : 0) * (as.slipper == null ? 1 : as.slipper) * bi.eng;
+      const engBrake = (1 - this.throttle) * (0.7 + 2.3 * n) * (vf > 1 ? 1 : 0) * (as.slipper == null ? 1 : as.slipper) * bi.eng * (spec.engBrake == null ? 1 : spec.engBrake);      // spec.engBrake: a two-stroke hardly brakes on the overrun (on top of the slipper setting)
 
       // ---- wheelie: balance acceleration about the rear contact; the assist holds the height the rider asks for
       const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
@@ -623,7 +623,7 @@
       if (this.pitch > 0 || (this.pitch === 0 && (aNet > aBal || this.pitchVel > 0))) {
         this.pitchVel += ((aNet - aBal) * hEff / J - 0.6 * this.pitchVel) * dt;
         this.pitch += this.pitchVel * dt;
-        if (this.pitch <= 0) { f.landing = clamp(-this.pitchVel / 2.2, 0, 1); this.landF = -this.pitchVel * spec.wheelbase; if (vf > 14) this.headShake = Math.max(this.headShake || 0, f.landing * 0.9 * smoothstep(14, 40, vf)); this.pitch = 0; this.pitchVel = 0; }
+        if (this.pitch <= 0) { f.landing = clamp(-this.pitchVel / 2.2, 0, 1); this.landF = -this.pitchVel * spec.wheelbase; if (vf > 14) this.headShake = Math.max(this.headShake || 0, f.landing * 0.9 * smoothstep(14, 40, vf) * (1 - 0.5 * (spec.steerDamp || 0))); this.pitch = 0; this.pitchVel = 0; }
       } else {
         const [bf, hf] = qB(q), aStop = G * bf / hf;
         if (this.pitch < 0 || -aNet > aStop) {
@@ -634,7 +634,7 @@
           if (this.pitch < -1.0) return this.crash('stoppie');
         }
       }
-      if (this.headShake) this.headShake = Math.max(0, this.headShake - dt * 1.4);
+      if (this.headShake) this.headShake = Math.max(0, this.headShake - dt * 1.4 * (1 + (spec.steerDamp || 0)));      // a steering damper (spec.steerDamp) halves the shake and calms it twice as fast
       if (this.pitch > 0.03) { this.wheelieAir += dt; this.wheelieT += dt; } else { this.wheelieAir = 0; this.wheelieT = 0; }
       if (this.pitch > 1.22) return this.crash('loop');
 

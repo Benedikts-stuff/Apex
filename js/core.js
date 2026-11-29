@@ -183,6 +183,30 @@
   };
   AX.BIKE_ORDER.splice(AX.BIKE_ORDER.indexOf('strada') + 1, 0, 'saetta');
 
+  /* The special: a 500 two-stroke GP racer of the early nineties (tools/blender_fumo.py, docs/superpowers/specs/2026-11-29-fumo-500-design.md),
+     modelled after photos of an NSR 500 replica - red, white and blue on every bike, a number board for a nose, a tall rounded hump, four
+     expansion chambers (two silencers stacked on the right, two pipes under the tail). The strongest bike in the game and the hardest:
+     about 140 kW in 215 kg with the rider, next to nothing below 9000 rpm and all of it above (torqueShape), little engine braking
+     (engBrake: a share of what the slipper setting leaves), a steering damper that halves the tank-slapper after a fast landing and calms
+     it twice as fast (steerDamp, physics.js), and blue smoke from its pipes (smoke, game.js) - most of it at low revs and off the throttle. */
+  AX.BIKES.fumo = {
+    id: 'fumo', name: 'FUMO 500', cls: 'GP 500', engineLabel: '499 cm³ · V4 2T',
+    blurb: { de: 'Ein Zweitakt-GP-Renner. Unten nichts, im Leistungsband die Hölle.', en: 'A two-stroke GP racer. Nothing low down, hell in the power band.' },
+    mass: 215, power: 140, redline: 12500, idle: 1800,
+    gears: [32.3, 43.1, 52.5, 60.9, 67.8, 74.4],
+    gearbox: { ratios: [2.60, 1.95, 1.60, 1.38, 1.24, 1.13], top: 84, primary: 1.0, chain: 1.0, from: 'geschätzt: eng gestuftes GP-Getriebe (keine Werkstattdaten der NSR 500)' },
+    torqueShape: [[0, 0.16], [0.4, 0.24], [0.55, 0.36], [0.68, 0.62], [0.74, 0.92], [0.8, 1.0], [0.92, 0.97], [1.0, 0.82]],
+    wheelbase: 1.40, cgB: 0.66, cgH: 0.60, mu: 1.64, maxLean: 58, leanRate: 11.0, brake: 13.6, dragTop: 84,
+    engBrake: 0.35, steerDamp: 1, smoke: { exits: 4 },
+    stats: { speed: 1.0, accel: 1.0, torque: 0.3, agility: 0.9, lean: 0.9, brake: 0.92 },
+    // a 112° V4 two-stroke, the "screamer" of the recordings (NSR 500 1985 and 1989, YZR500 1986): every cylinder fires once a revolution,
+    // the four evenly spread - so the voice runs eight firings per 720° (each cylinder twice, half a cycle apart: 0/4, 1/5, 2/6, 3/7)
+    engine: { cyl: 4, fire: [0, 0.25, 0.5, 0.75], rough: 0.08, pipe: 0.003, bright: 1.3, body: 0.9,
+      multi: { fire: [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875], rough: 0.06,
+        tune: { cg: [1, 0.97, 0.99, 0.96, 1, 0.97, 0.99, 0.96], hd: [0, 0, 0, 0, 0, 0, 0, 0], pulse: 0.0007, header: 0.00075, silencer: 0.0009, boom: 2.4, bark: 0.75, barkHz: 900, crack: 0.6, rasp: 0.02, low: 0.7, intake: 1.5, boxHz: 300, runnerHz: 950, mech: 0.05, whine: 0.003, pops: 0.4, lump: 0, jitter: 0.000005, tail: 0.3, valve: 0.3, tiltHz: 180, gain: 1.3, drive: 1.6, fill: 0.2, step: 0.15, vnoise: 0.01, inoise: 0.03, hiss: 0.004, pack: 0.25, aa: 1, crackRise: 20000, top: 12000, boomHz: 220, barkQ: 0.8, edge: 0.9, tickQ: 1.5, popNoise: 0.2, ceil: 1, soft: 13, cgLoad: 1, dullHz: 1700, throat: 0.4, raspHz: 500, lf: [0.85, -0.5, 0.2, -0.6, 0.85, -0.5, 0.2, -0.6], lfBand: [350, 800], cgRev: [0.5, 0.82, 0.45], edgeRev: [0.5, 0.85, 0.1], midDip: [1900, -7, 0.9], edgeHz: 2200, motor: 0.3, softRev: 0.25, bang: 0.25, bangBig: 0.6, bangSmall: 0.25, limPop: 0.4, bangTone: 0.25, bangHz: 700, popMs: 4, popBig: 1.5, lfLoad: 1 } } },
+    style: { fairing: 'full', model: 'fumo', tail: 'tall', exhaust: 'side', bars: 'clipon', winglets: false, scale: 1.0 }
+  };      // (in AX.BIKE_ORDER once its model is in the game)
+
   /* the speed at the redline in each gear, from the real gearbox (see `gears` above) */
   for (const id in AX.BIKES) {
     const b = AX.BIKES[id], gb = b.gearbox; if (!gb) continue;
