@@ -81,7 +81,7 @@
     subFail: 'Nicht gewertet', subNew: 'NEUE BESTZEIT IN DER BESTENLISTE', subOld: 'Keine neue Bestzeit (deine: %t)', place: 'Platz', of: 'von', allB: 'alle Bikes', ghostOf: 'GEIST', youMark: 'DU',
     cols: ['PLATZ', 'FAHRER', 'BIKE', 'HILFEN', 'ZEIT', 'ABSTAND'], riders: 'Fahrer', rider1: 'Fahrer', bbKeys: [['← →', 'WÄHLEN'], ['↑ ↓', 'BIKE-FILTER'], ['Enter', 'OK'], ['Esc', 'STRECKEN']],
     trKeys: [['← →', 'WÄHLEN'], ['Enter', 'OK'], ['Esc', 'ZURÜCK']], tagline: 'MOTORRAD-BERGRENNEN', play: 'LOS', playSub: 'Strecke wählen', playNote: 'Wähle eine Strecke. Dort findest du ihre Bestenliste, das Zeitfahren und die Rennen.',
-    riderL: 'FAHRER', tracksHead: 'STRECKE WÄHLEN', bikeBtn: 'BIKE', bikeNote: 'Bike, Fahrhilfen, Elektronik und Kamera. Gilt fürs Zeitfahren und fürs Rennen.', done: 'FERTIG', confirm: 'BESTÄTIGEN', confirmNote: 'Lädt die geänderte Grafik auf einmal und geht zurück. ZURÜCK verwirft die Grafik-Änderungen.', confirmNone: 'Zurück zum Menü.', pendNote: 'Wird geladen, sobald du BESTÄTIGEN wählst.', toBoard: 'ZUR BESTENLISTE',
+    riderL: 'FAHRER', tracksHead: 'STRECKE WÄHLEN', bikeBtn: 'BIKE', bikeNote: 'Bike, Fahrhilfen, Elektronik und Kamera. Gilt fürs Zeitfahren und fürs Rennen.', done: 'FERTIG', confirm: 'BESTÄTIGEN', confirmNote: 'Lädt die geänderte Grafik auf einmal und geht zurück. ZURÜCK verwirft die Grafik-Änderungen.', confirmNone: 'Zurück zum Menü.', pendNote: 'Wird geladen, sobald du BESTÄTIGEN wählst.', pendNoteG: 'Wird übernommen, sobald du BESTÄTIGEN wählst.', confirmNoteG: 'Übernimmt die Grafik-Änderungen und geht zurück: die Auflösung sofort, alles andere ab dem nächsten Start. ZURÜCK verwirft sie.', confirmNoneG: 'Zurück zum Pausenmenü.', toBoard: 'ZUR BESTENLISTE',
     ttNote: 'Allein gegen die Uhr, vom Dorf bis auf den Pass. Jede Zielankunft geht in die Bestenliste.', raceNote2: 'Gegen die KI zum Gipfel. Gegner und Stärke stellst du gleich ein.',
     noTime: 'Noch keine Zeit', localHead: 'OFFLINE · DEINE BESTZEITEN', localNote: 'Die Bestenliste aller Spieler gibt es nur online.',
     lapNote: 'Freie Runden gegen die Uhr. Jede neue Bestrunde fährt der Server nach und trägt sie in die Bestenliste ein.', bestLap: 'BESTE RUNDE', range: 'HÖHE',
@@ -106,7 +106,7 @@
     subFail: 'Not counted', subNew: 'NEW BEST ON THE LEADERBOARD', subOld: 'No new best (yours: %t)', place: 'Place', of: 'of', allB: 'all bikes', ghostOf: 'GHOST', youMark: 'YOU',
     cols: ['POS', 'RIDER', 'BIKE', 'ASSISTS', 'TIME', 'GAP'], riders: 'riders', rider1: 'rider', bbKeys: [['← →', 'SELECT'], ['↑ ↓', 'BIKE FILTER'], ['Enter', 'OK'], ['Esc', 'TRACKS']],
     trKeys: [['← →', 'SELECT'], ['Enter', 'OK'], ['Esc', 'BACK']], tagline: 'MOTORCYCLE HILL CLIMB', play: 'PLAY', playSub: 'Choose a track', playNote: 'Choose a track. There you find its leaderboard, the time trial and the races.',
-    riderL: 'RIDER', tracksHead: 'CHOOSE A TRACK', bikeBtn: 'BIKE', bikeNote: 'Bike, assists, electronics and camera. For the time trial and the race alike.', done: 'DONE', confirm: 'CONFIRM', confirmNote: 'Loads the changed graphics all at once and goes back. BACK drops the graphics changes.', confirmNone: 'Back to the menu.', pendNote: 'Loads once you choose CONFIRM.', toBoard: 'TO THE LEADERBOARD',
+    riderL: 'RIDER', tracksHead: 'CHOOSE A TRACK', bikeBtn: 'BIKE', bikeNote: 'Bike, assists, electronics and camera. For the time trial and the race alike.', done: 'DONE', confirm: 'CONFIRM', confirmNote: 'Loads the changed graphics all at once and goes back. BACK drops the graphics changes.', confirmNone: 'Back to the menu.', pendNote: 'Loads once you choose CONFIRM.', pendNoteG: 'Taken over once you choose CONFIRM.', confirmNoteG: 'Takes the graphics changes and goes back: the resolution at once, the rest from the next start. BACK drops them.', confirmNoneG: 'Back to the pause menu.', toBoard: 'TO THE LEADERBOARD',
     ttNote: 'Alone against the clock, from the village up to the pass. Every finish goes to the leaderboard.', raceNote2: 'Against the AI to the summit. Opponents and strength come next.',
     noTime: 'No time yet', localHead: 'OFFLINE · YOUR BEST TIMES', localNote: 'The leaderboard of all players is online only.',
     lapNote: 'Free laps against the clock. The server rides every new best lap again and puts it on the leaderboard.', bestLap: 'BEST LAP', range: 'ELEVATION',
@@ -175,6 +175,20 @@
 
   /* ------------------------------------------------------------------ input */
   const keys = {}; let padPrev = {};
+  /* the riding keys go down and up at their own moment, not at the next frame: each one is queued with its event's time stamp (the
+     frames' clock), and every physics step takes them as they were at its own moment. Read once per frame, a tap was rounded to whole
+     frames - at 30 fps a 45 ms tap on A was 33 or 67 ms, a frame's worth of steering more or less (4 - 6 deg of lean); now it is
+     45 ms at any frame rate. Frames driven by a tool (G._manual) keep the old way, unless the tool brings its own clock (G._clock) */
+  const RIDE = ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space', 'ShiftLeft', 'ShiftRight', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
+  const kq = [], kStep = {};      // the queue (oldest first) and the keys as the physics has them so far
+  function kqPush(code, down, ts) {
+    if (!RIDE.includes(code)) return;
+    const now = G._clock ? G._clock() : performance.now(), last = kq.length ? kq[kq.length - 1].t : -Infinity;
+    const t = ts > now - 1000 && ts <= now + 5 ? ts : now;      // (a browser whose stamps are on another clock: the moment it arrived)
+    kq.push({ c: code, d: down, t: Math.max(t, last) });
+  }
+  function kbAt(t) { while (kq.length && kq[0].t <= t) { const e = kq.shift(); kStep[e.c] = e.d; } return kStep; }
+  function kbSync() { kq.length = 0; for (const c of RIDE) kStep[c] = !!keys[c]; return kStep; }
   const PADNAV = { dir: '', next: 0 };
   /* the pad in the menus: the D-pad or the left stick are the arrow keys (held: repeated), A is Enter, B is Esc, so every menu works
      as it does with the keys (pause, results, settings, lobby, name box). B also leaves a replay or watching the others. True when
@@ -197,7 +211,7 @@
   window.addEventListener('keydown', (e) => {
     if (G.nameOpen) return;      // typing a name (askName): the keys belong to the input
     if (e.repeat) { if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault(); return; }
-    keys[e.code] = true; sound.init();
+    keys[e.code] = true; kqPush(e.code, true, e.timeStamp); sound.init();
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
     if (G.state === 'menu' || G.state === 'paused' || G.state === 'results' || G.netMenu) { if (navKey(e.code)) { e.preventDefault(); return; } }
     if (G.state === 'replay' && (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'Enter')) { endReplay(); return; }
@@ -216,21 +230,15 @@
     if (!G.player || G.player.crashed || !(G.state === 'race' || G.state === 'finished')) return;
     G.player.respawn(); if (G.tape) G.tape.ev.push({ n: G.tape.n, t: r3(G.tape.n * H), type: 'respawn' });
   }
-  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
-  window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (!G.net && (G.state === 'race' || G.state === 'countdown')) togglePause(); });      // (a lobby race goes on without you)
+  window.addEventListener('keyup', (e) => { keys[e.code] = false; kqPush(e.code, false, e.timeStamp); });
+  window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; kbSync(); if (!G.net && (G.state === 'race' || G.state === 'countdown')) togglePause(); });      // (a lobby race goes on without you)
   window.addEventListener('pointerdown', () => sound.init());
   window.addEventListener('wheel', (e) => { if (G.state !== 'menu') G.zoom = clamp(G.zoom * (e.deltaY > 0 ? 1.08 : 0.925), 0.6, 1.7); }, { passive: true });
-  function readInput() {
-    if (G.netMenu) for (const k in keys) keys[k] = false;      // the menu over a lobby race takes the keys; the bike rolls on by itself
-    let st = 0, th = 0, br = 0, rb = 0, wh = false, analog = false, bx = 0, by = 0;
-    if (keys.KeyA) st -= 1; if (keys.KeyD) st += 1;                       // steer
-    if (keys.KeyW) th = 1; if (keys.KeyS) br = 1;                         // throttle / front brake
-    if (keys.ShiftLeft || keys.ShiftRight) { th *= 0.45; br *= 0.5; }    // Shift: gentle - part throttle, trail braking
-    if (keys.Space) rb = 1;                                                // rear brake
-    if (keys.ArrowLeft) bx -= 1; if (keys.ArrowRight) bx += 1;            // rider hangs off left / right
-    if (keys.ArrowUp) by += 1; if (keys.ArrowDown) by -= 1;   // weight forward / back
-    let padBody = false;
-
+  /* the pad, once a frame (its menu keys and buttons act here, once); what it asks of the bike is kept in padIn for readInput */
+  const padIn = { on: false, act: false, st: 0, gt: 0, gb: 0, rb: 0, rx: 0, ry: 0 };
+  function readPad() {
+    if (G.netMenu) { for (const k in keys) keys[k] = false; kbSync(); }      // the menu over a lobby race takes the keys; the bike rolls on by itself
+    padIn.on = false;
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const p of pads) {
       if (!p || !p.connected) continue; const b = (i) => (p.buttons[i] ? p.buttons[i].value : 0), pr = (i) => !!(p.buttons[i] && p.buttons[i].pressed);
@@ -238,11 +246,26 @@
         if (padKeys(p, pr, edge)) { if (edge(9)) padStart(); padPrev = {}; for (let i = 0; i < p.buttons.length; i++) padPrev[i] = pr(i); break; } }
       const dz = (v) => (Math.abs(v) < 0.1 ? 0 : (v - Math.sign(v) * 0.1) / 0.9); const ax = dz(p.axes[0] || 0);
       const gs = ax + (pr(15) ? 1 : 0) - (pr(14) ? 1 : 0), gt = Math.max(b(7), pr(0) && !p.buttons[7] ? 1 : 0), gb = b(6);
-      if (Math.abs(gs) > 0.02 || gt > 0.02 || gb > 0.02) { analog = true; st = clamp(Math.sign(gs) * Math.pow(Math.abs(gs), 1.5), -1, 1); th = Math.max(th, gt); br = Math.max(br, gb); sound.init(); }
-      rb = Math.max(rb, b(4), b(5) * 0); const rx = dz(p.axes[2] || 0), ry = dz(p.axes[3] || 0); padBody = true; if (Math.abs(rx) > 0.02) bx = rx; if (Math.abs(ry) > 0.02) by = -ry;
+      padIn.on = true; padIn.act = Math.abs(gs) > 0.02 || gt > 0.02 || gb > 0.02; if (padIn.act) sound.init();
+      padIn.st = clamp(Math.sign(gs) * Math.pow(Math.abs(gs), 1.5), -1, 1); padIn.gt = gt; padIn.gb = gb; padIn.rb = b(4); padIn.rx = dz(p.axes[2] || 0); padIn.ry = dz(p.axes[3] || 0);
       G.padBack = pr(2);      // X held: look over the shoulder
       const edge = (i) => pr(i) && !padPrev[i]; if (edge(9)) padStart(); if (edge(3)) cycleCam(); if (edge(1)) playerRespawn(); if (canSwitch() && (edge(4) || edge(5))) watchStep(edge(4) ? -1 : 1);
       padPrev = {}; for (let i = 0; i < p.buttons.length; i++) padPrev[i] = pr(i); break;
+    }
+  }
+  /* the rider's wish from the keys K (as they were at a physics step's moment) and the pad as read this frame */
+  function readInput(K) {
+    let st = 0, th = 0, br = 0, rb = 0, wh = false, analog = false, bx = 0, by = 0;
+    if (K.KeyA) st -= 1; if (K.KeyD) st += 1;                       // steer
+    if (K.KeyW) th = 1; if (K.KeyS) br = 1;                         // throttle / front brake
+    if (K.ShiftLeft || K.ShiftRight) { th *= 0.45; br *= 0.5; }    // Shift: gentle - part throttle, trail braking
+    if (K.Space) rb = 1;                                                // rear brake
+    if (K.ArrowLeft) bx -= 1; if (K.ArrowRight) bx += 1;            // rider hangs off left / right
+    if (K.ArrowUp) by += 1; if (K.ArrowDown) by -= 1;   // weight forward / back
+    const padBody = padIn.on;
+    if (padIn.on) {
+      if (padIn.act) { analog = true; st = padIn.st; th = Math.max(th, padIn.gt); br = Math.max(br, padIn.gb); }
+      rb = Math.max(rb, padIn.rb); if (Math.abs(padIn.rx) > 0.02) bx = padIn.rx; if (Math.abs(padIn.ry) > 0.02) by = -padIn.ry;
     }
     inp.steer = st; inp.throttle = th; inp.brake = br; inp.rearBrake = rb; inp.wheelie = wh; inp.analog = analog; inp.steerAnalog = analog; inp.leanAssist = !analog && S.kbAssist === 'on'; inp.autoHang = !padBody; inp.bodyX = bx; inp.bodyY = by; return inp;
   }
@@ -1595,6 +1618,7 @@
   function endReplay() { if (G.state !== 'replay') return; for (const id in (G.remote || {})) { const r = G.remote[id]; if (r.replay) { r.replay = null; r.vis.root.visible = false; r.vis.rider.group.visible = false; remoteMarks(r, true); } } G.replayNet = false; G.watch = null; G.replay = null; G.replayEnd = 0; G.player.finished = true; G.ai[0] = new AX.AIRider(G.player, G.track, 0.82, 5); G.ai[0].react = 0; G.player.assist = AX.ASSISTS.easy; showResults(); }      // (the bike rolls on behind the results as after the run)
   function kicker() { return (S.mode === 'race' ? T.modeRace : T.modeTT) + ' · ' + (G.track ? G.track.name : '') + ' · ' + AX.BIKES[S.bike].name; }
   function togglePause() {
+    leavePauseSettings();
     if (G.net && (G.netMenu || G.state === 'race' || G.state === 'countdown' || G.state === 'finished')) {      // a lobby race never stops: the menu lies over it, the race goes on
       G.netMenu = !G.netMenu; show('pause', G.netMenu); sound.setDuck(G.netMenu ? 0.4 : 1);
       if (G.netMenu) pauseMain(0); else G.pauseScr = null;
@@ -1613,9 +1637,13 @@
   }
   function pauseSettings(sel) {
     G.pauseScr = 'settings'; $('pauseH').textContent = T.settings; $('pauseSub').textContent = kicker();
-    LISTS.p.items = settingsRows(true).concat([{ label: T.back, cls: 'small', run: () => pauseMain(1) }]);
+    LISTS.p.items = settingsRows(true).concat([{ id: 'confirm', label: T.confirm, cls: 'act-go' + (pendingGfx() ? ' pend' : ''), note: () => (pendingGfx() ? T.confirmNoteG : T.confirmNoneG), run: confirmPauseSettings },
+      { label: T.back, cls: 'small', run: backPauseSettings }]);
     LISTS.p.sel = clamp(sel || 0, 0, LISTS.p.items.length - 1); renderList(LISTS.p);
   }
+  function confirmPauseSettings() { const go = pendingGfx(); MS.gfx0 = null; if (go) resize(); pauseMain(1); }
+  function backPauseSettings() { dropGfx(); pauseMain(1); }
+  function leavePauseSettings() { if (G.pauseScr === 'settings') dropGfx(); }      // the pause closes over the settings (resumed, the results): unconfirmed graphics are dropped, as with BACK
   function toMenu(scr) {
     tapeSave(false); G.boardGhost = null; G.net = null; G.spectate = false; clearRemotes();
     G.state = 'menu'; G.netMenu = false; show('pause', false); show('results', false); show('hud', false); show('menu', true); document.body.classList.remove('playing');
@@ -1652,7 +1680,7 @@
   function medalTimes(bike, track) { const p = (PAR_TRACK[track] && PAR_TRACK[track][bike]) || PAR[bike] || 75; return [['g', T.gold, p + 1.5], ['s', T.silver, p + 6], ['b', T.bronze, p + 14]]; }
 
   function showResults() {
-    if (G.netMenu) { G.netMenu = false; G.pauseScr = null; show('pause', false); sound.setDuck(1); }      // (the race's menu was open as you came in)
+    if (G.netMenu) { leavePauseSettings(); G.netMenu = false; G.pauseScr = null; show('pause', false); sound.setDuck(1); }      // (the race's menu was open as you came in)
     const race = S.mode === 'race'; const ord = standings(); const me = ord.indexOf(0);
     $('resSub').textContent = kicker();
     const dl = $('resDelta'); dl.className = 'res-delta'; dl.textContent = ''; $('resMedals').innerHTML = ''; $('resTable').innerHTML = '';
@@ -1727,7 +1755,7 @@
         if (MS.scr === 'main') return false;
         sound.click(); goBack(); return true;
       }
-      if (G.state === 'paused' || G.netMenu) { if (G.pauseScr === 'settings') { sound.click(); pauseMain(1); } else togglePause(); return true; }
+      if (G.state === 'paused' || G.netMenu) { if (G.pauseScr === 'settings') { sound.click(); backPauseSettings(); } else togglePause(); return true; }
       if (G.state === 'results') { if (G.net) backToLobby(); else toMenu(); return true; }
     }
     return false;
@@ -2022,14 +2050,15 @@
       { label: T.back, cls: 'small', run: () => goScr('main') }]);
     return [{ label: T.back, cls: 'small', run: () => goScr('main') }];
   }
-  /* the settings, in the menu and in the pause (inGame): there what rebuilds the world (quality, sky) waits for the next start -
-     a race is not torn down under you - and the rest (volume, language, steering assist, recording) takes effect at once */
+  /* the settings, in the menu and in the pause (inGame), both ending in CONFIRM and BACK: graphics and sky wait for CONFIRM and BACK
+     (or Esc, or leaving the pause) drops them; the rest (volume, language, steering assist, recording) takes effect at once. In the pause
+     CONFIRM sets the resolution at once and the rest waits for the next start - a race is not torn down under you */
   /* in the menu, graphics and sky only change the setting: the world is built once, for all of them, on CONFIRM.
      MS.gfx0 holds what they were before the first change; BACK (and Esc) puts them back */
   const GFX = ['quality', 'sky'];
   const pendingGfx = () => !!MS.gfx0 && GFX.some((k) => MS.gfx0[k] !== S[k]);
   const markGfx = () => { if (!MS.gfx0) { MS.gfx0 = {}; for (const k of GFX) MS.gfx0[k] = S[k]; } };
-  const gfxNote = (n) => () => (pendingGfx() ? n() + ' ' + T.pendNote : n());
+  const gfxNote = (n, inGame) => () => (pendingGfx() ? n() + ' ' + (inGame ? T.pendNoteG : T.pendNote) : n());
   function dropGfx() { if (MS.gfx0) { for (const k of GFX) S[k] = MS.gfx0[k]; MS.gfx0 = null; save(); } }
   function confirmSettings() {
     const go = pendingGfx(); MS.gfx0 = null;
@@ -2048,8 +2077,8 @@
     ];
     if (!inGame) return rows;
     return rows.map((it) => {
-      if (it.k === 'quality') return Object.assign({}, it, { note: () => T.setNext, before: null, after: () => resize() });
-      if (it.k === 'sky') return Object.assign({}, it, { note: () => T.setNextS, before: null, after: null });
+      if (it.k === 'quality') return Object.assign({}, it, { note: gfxNote(() => T.setNext, true) });      // (as in the menu: waits for CONFIRM, BACK puts it back)
+      if (it.k === 'sky') return Object.assign({}, it, { note: gfxNote(() => T.setNextS, true) });
       if (it.k === 'rec') return Object.assign({}, it, { after: () => { if (G.tape) G.tape.keep = S.rec === 'on'; } });
       if (it.k === 'lang') return Object.assign({}, it, { after: () => applyLang() });
       return it;
@@ -2135,9 +2164,16 @@
     if (!G._manual) requestAnimationFrame(frame);
     const rawDt = (now - last) / 1000, dt = Math.min(0.05, rawDt); last = now; if (!G.world) return;
     measure(rawDt);
-    readInput();
+    readPad();
     const running = G.state === 'race' || G.state === 'countdown' || G.state === 'finished' || G.state === 'results' || G.state === 'replay';
-    if (running) { G.acc += dt; let n = 0; while (G.acc >= H && n++ < 8) { stepSim(); G.acc -= H; } if (n >= 8) G.acc = 0; } else G.time += G.state === 'menu' ? dt : 0;
+    const sub = running && (!G._manual || G._clock);      // the keys by their own moments (above); a tool's frames: as the frame begins
+    if (!sub) readInput(kbSync());
+    if (running) {
+      G.acc += dt; let n = 0;
+      // a step covers the moments from now - G.acc on (G.acc in s, the clock in ms), one step long: it takes the keys as they were halfway through it
+      while (G.acc >= H && n++ < 8) { if (sub) readInput(kbAt(now - (G.acc - H * 0.5) * 1000)); stepSim(); G.acc -= H; }
+      if (n >= 8) { G.acc = 0; kbAt(now); }
+    } else G.time += G.state === 'menu' ? dt : 0;
     const p = G.player;
     // draw every bike between its last two physics states, so motion is smooth at any refresh rate
     const a = running ? clamp(G.acc / H, 0, 1) : 1;
