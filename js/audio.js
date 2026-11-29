@@ -223,7 +223,6 @@
         this.rv = t.valve == null ? 0.8 : t.valve; this.norm = t.norm == null ? 1.7 / (n + 0.7) : t.norm; this.rise = t.rise == null ? 1 : t.rise;
         this.m3 = Math.exp(-7500 / sr); this.sq = 1 / Math.sqrt(n); if (this.im == null) this.im = 0;
         this.kG1 = (t.gearN == null ? 29 : t.gearN) / (60 * sr);
-        this.skip = t.skip || 0;      // tune.skip: a two-stroke's misses at part load (the 'ring-ding-ding'): the share of firings that go flat as the load drops; 0 = none (no die is rolled)
         this.vn = t.vnoise == null ? 0.8 * this.rasp : t.vnoise; this.inz = t.inoise == null ? 0.8 : t.inoise; this.mh = t.hiss == null ? 0.1 : t.hiss;   // noise on the valve flow, in the intake, from the mechanics
         if (t.tickQ != null) this.tkF.set(3300, t.tickQ, sr);
         this.popN = t.popNoise == null ? 0.9 : t.popNoise; this.lim = !!t.ceil;
@@ -273,7 +272,6 @@
           A = (0.3 + 0.7 * Math.pow(fill, 0.8)) * (1 + (this.rnd() - 0.5) * 2 * this.rough * (1.5 - fill)) * (this.cgLoad ? 1 - (1 - this.cg[k]) * Math.min(1, fill * 1.3) * this.rw : this.cg[k]);
           if (this.lope > 0) A *= 1 + 4 * this.wl;
           if (this.im > 0.5 && this.rnd() < 0.07 * this.lump) A *= 0.55;
-          if (this.skip > 0 && this.rnd() < this.skip * (1 - fill) * (1 - fill)) A *= 0.1;
           if (this.unburnt > 0.3) A *= 1 + 0.3 * Math.min(1, this.unburnt);
           this.unburnt = 0;
         } else this.unburnt = Math.min(2, this.unburnt + (0.15 + fill) * this.sq);
@@ -387,12 +385,217 @@
       }
     }
 
+    /* Two-stroke multi-cylinder GP engine (engine.kind === 'twostroke', e.g. Honda NSR500 Screamer V4).
+       Every cylinder fires once per 360° crankshaft revolution (rpm / 60, twice the firing rate of a four-stroke).
+       Models: irregular "ring-ding-ding" misfiring at idle and off-throttle overrun, sharp exhaust-port blowdown
+       impulses, a short high-reflection expansion-chamber waveguide, thin-walled steel chamber ring resonators,
+       the RC-valve / powerband surge ("on the pipe" above ~8,200 rpm), reed-valve intake snarl, and dry-clutch /
+       straight-cut primary gear mechanics. */
+    class TwoStroke {
+      constructor(sr) {
+        this.sr = sr; this.dt = 1 / sr; this.kind = 'twostroke';
+        this.rpm = 2600; this.rpmT = 2600; this.thr = 0; this.thrT = 0; this.vol = 0; this.volT = 0; this.pan = 0; this.panT = 0; this.cut = 0; this.pop = 0; this.tc = 0;
+        this.seed = 4915231 + Math.floor(Math.random() * 1e6);
+        this.ph = 0; this.cycle = 0; this.sinceOff = 9; this.wv = 0; this.heat = 0.25; this.ld = 0.1; this.im = 1;
+        this.g1 = 0; this.g2 = 0; this.clE = 0; this.knE = 0;
+        const N = 1024; this.m = N - 1; this.wi = 0;
+        this.aF = new Float32Array(N); this.aB = new Float32Array(N); this.bF = new Float32Array(N); this.bB = new Float32Array(N);
+        this.vLP = 0; this.mLP = 0; this.oLP = 0; this.dcE = 0; this.hp1 = 0; this.hp2 = 0; this.dc = 0; this.lpO = 0; this.d1 = 0; this.d2 = 0;
+        this.x1 = 0; this.F1 = 0; this.o1 = 0; this.G1 = 0; this.eLP = 0; this.hpM = 0;
+        this.ring1 = new BP(); this.ring2 = new BP(); this.ring3 = new BP();
+        this.bodyF = new BP(); this.raspF = new BP(); this.reedF = new BP(); this.boxF = new BP(); this.clF = new BP();
+        this.config({});
+      }
+      rnd() { this.seed = (this.seed * 1664525 + 1013904223) >>> 0; return this.seed / 4294967296; }
+      config(c) {
+        const sr = this.sr, t = c.tune || {}, g = (k, d) => (t[k] == null ? d : t[k]), k1 = (f) => 1 - Math.exp(-6.2832 * f / sr);
+        const fire = c.fire && c.fire.length ? c.fire : [0, 0.25, 0.5, 0.75], n = fire.length, F = () => new Float64Array(n);
+        if (this.n !== n) {
+          this.n = n; this.pp = F(); this.te = F().fill(1);
+          this.e1 = F(); this.e2 = F(); this.e3 = F(); this.e4 = F();
+          this.m1 = F(); this.m2 = F(); this.cA = F(); this.cC = F();
+          this.unb = F(); this.skip = new Uint8Array(n);
+        }
+        this.fire = fire.slice();
+        this.cg = fire.map((_, k) => (t.cg && t.cg[k] != null ? t.cg[k] : 1));
+        this.hd = fire.map((_, k) => (t.hd && t.hd[k] != null ? t.hd[k] : 0));
+        this.redline = c.redline || 13000; this.idle = c.idle || 2600; this.rough = c.rough == null ? 0.14 : c.rough;
+        this.norm = g('norm', 1.8 / (n + 0.6)); this.sq = 1 / Math.sqrt(n);
+        // expansion chamber waveguide: short header -> divergent/baffle belly -> stinger
+        this.dA = Math.min(480, g('header', 0.00066) * sr); this.dB = Math.min(480, g('chamber', 0.00078) * sr);
+        this.rj = -g('step', 0.44); this.ro = g('tail', 0.87); this.rv = g('portRef', 0.78); this.pack = g('pack', 0.22);
+        this.tau = g('pulse', 0.00042); this.crack = g('crack', 1.15); this.jit = g('jitter', 0.000045);
+        this.pbStart = g('pbStart', 0.56); this.pbEnd = g('pbEnd', 0.80);
+        this.ringAmt = g('ring', 1.15); this.bodyAmt = g('body', 0.85); this.rasp = g('rasp', 0.42);
+        this.intake = g('intake', 0.65); this.mech = g('mech', 0.28); this.whine = g('whine', 0.022); this.clutch = g('clutch', 0.22);
+        this.drive = g('drive', 2.4); this.edge = g('edge', 1.35); this.gain = g('gain', 0.85); this.dull = g('dullHz', 2200); this.topHz = g('top', 11500);
+        // thin-walled steel chamber resonators (metallic "ring-ding" + screaming upper mids)
+        this.ring1.set(g('ring1Hz', 1160), g('ring1Q', 5.0), sr);
+        this.ring2.set(g('ring2Hz', 2240), g('ring2Q', 5.6), sr);
+        this.ring3.set(g('ring3Hz', 3550), g('ring3Q', 4.6), sr);
+        this.bodyF.set(g('bodyHz', 680), g('bodyQ', 1.8), sr);
+        this.raspF.set(g('raspHz', 2600), 0.7, sr);
+        this.reedF.set(g('reedHz', 840), 2.1, sr);
+        this.boxF.set(g('boxHz', 340), 1.9, sr);
+        this.clF.set(2900, 3.2, sr);
+        this.kR = 1 - Math.exp(-1 / (0.0045 * sr)); this.kT = 1 - Math.exp(-1 / (0.0042 * sr));
+        this.kL = 1 - Math.exp(-1 / (0.014 * sr)); this.kH = 1 - Math.exp(-1 / (1.1 * sr));
+        this.kV = k1(6800); this.kM = k1(3200); this.kO = k1(2600);
+        this.kHP = k1(g('hpHz', 225)); this.kDC = k1(25); this.kOut = k1(this.topHz);
+        this.kE = k1(g('edgeHz', 2400));
+        this.m3 = Math.exp(-9500 / sr); this.m4 = Math.exp(-52000 / sr);
+        this.kCl = Math.exp(-1 / (0.0018 * sr)); this.kKn = Math.exp(-1 / (0.0014 * sr));
+        this.kG1 = g('gearN', 34) / (60 * sr); this.kG2 = 19 / (60 * sr);
+      }
+      fireUp(k, te, idec, irise) {
+        this.e1[k] = Math.exp(-te * idec); this.e2[k] = Math.exp(-te * (idec + irise));
+        this.e3[k] = Math.exp(-te * 9500); this.e4[k] = Math.exp(-te * 52000);
+      }
+      evo(k, frac, fill, rn, pb, thr) {
+        const sr = this.sr;
+        // 2-stroke irregular firing at idle & off-throttle overrun ("four-stroking" / aggressive ring-ding-bap-ding)
+        const lim = this.rpmT >= this.redline * 0.985;
+        const off = thr < 0.08 ? 1 : thr < 0.22 ? 1 - (thr - 0.08) / 0.14 : 0;
+        const ovr = off * Math.max(0, Math.min(1, (rn - 0.22) / 0.45));   // off-throttle at speed/revs
+        const hot = Math.exp(-this.sinceOff / 2.2);
+        let A = 0, snap = 0;
+        if ((this.cut > 0.5 && (!lim || ((this.cycle + k) & 1) === 0)) || (this.tc > 0 && this.rnd() < this.tc * TC_SKIP)) {
+          this.unb[k] = Math.min(2, this.unb[k] + 0.5 + fill);
+        } else {
+          // probability a cylinder fires: ~100% under throttle, irregular staccato clusters at idle & hot overrun
+          const fireP = off > 0 ? (0.28 + 0.22 * this.im + 0.34 * Math.min(1, this.unb[k])) * (1 - 0.32 * ovr) : 1;
+          if (off === 0 || this.rnd() < fireP || this.skip[k] >= 4) {
+            const loaded = 0.28 + 0.72 * Math.pow(fill, 0.72);
+            const bonus = this.unb[k] > 0.2 ? 1 + 0.52 * Math.min(1.4, this.unb[k]) : 1;
+            // hot overrun pings: sporadic, sharp, metallic detos/after-fires into the hot expansion chambers
+            const ovrHit = ovr > 0 ? (0.45 + 0.75 * hot + (this.rnd() < 0.28 * hot ? 0.65 : 0)) * ovr : 0;
+            const ringBoost = off > 0.5 ? 1.25 : 1;
+            A = (loaded * bonus * ringBoost + ovrHit) * (1 + (this.rnd() - 0.5) * 2 * this.rough * (1.45 - 0.7 * fill)) * this.cg[k];
+            A *= 1 + 0.38 * pb;
+            snap = ovrHit * (0.9 + 0.7 * this.rnd());
+            this.unb[k] = 0; this.skip[k] = 0;
+          } else {
+            // even on a skipped cycle at high RPM, the piston still pumps a hollow pressure wave through the open chamber
+            if (ovr > 0.05) A = (0.16 + 0.22 * rn) * ovr * this.cg[k];
+            this.unb[k] = Math.min(2.2, this.unb[k] + 0.38 + 0.25 * fill + 0.22 * ovr);
+            this.skip[k]++;
+          }
+        }
+        const f = fill, te = frac * this.dt - this.rnd() * this.jit - this.hd[k];
+        // sharper, shorter blowdown pulse in the powerband and on hot overrun pings
+        const tauK = this.tau * (1.16 - 0.36 * f - 0.18 * pb - 0.24 * ovr);
+        const idec = 1 / Math.max(0.00016, tauK);
+        const irise = 1 / (0.00017 - 0.00010 * Math.min(1, f * 1.1 + 0.35 * pb + 0.45 * ovr));
+        this.cA[k] = A * 1.3 * this.norm;
+        this.cC[k] = (A * (0.28 + 0.72 * f) * (0.45 + 1.15 * pb) + snap * 1.35) * this.crack * this.norm;
+        this.m1[k] = Math.exp(-idec / sr); this.m2[k] = Math.exp(-(idec + irise) / sr);
+        this.te[k] = te; if (te >= 0) this.fireUp(k, te, idec, irise);
+        this.knE += A * (0.15 + 0.5 * f + 0.35 * ovr) * this.sq;
+      }
+      sample() {
+        const dt = this.dt, sr = this.sr, n = this.n;
+        this.rpm += (this.rpmT - this.rpm) * this.kR; this.thr += (this.thrT - this.thr) * this.kT;
+        const thr = this.thr < 0 ? 0 : this.thr > 1 ? 1 : this.thr, rpm = this.rpm < 600 ? 600 : this.rpm, rn = rpm / this.redline;
+        if (thr < 0.06) this.sinceOff += dt; else if (thr > 0.35) this.sinceOff = 0;
+        const t13 = thr * Math.pow(thr, 0.35), fT = t13 / (t13 + 0.22 * rn * (1 - t13) + 1e-4), fI = Math.min(0.24, 0.17 * this.idle / rpm), fill = fT > fI ? fT : fI;
+        this.ld += (fill - this.ld) * this.kL; this.heat += (fill - this.heat) * this.kH;
+        const ld = this.ld, nz = this.rnd() * 2 - 1, nz2 = this.rnd() * 2 - 1;
+        const ovr = (thr < 0.08 ? 1 : thr < 0.22 ? 1 - (thr - 0.08) / 0.14 : 0) * Math.max(0, Math.min(1, (rn - 0.22) / 0.45));
+        // powerband ("on the pipe"): RC-valve opens & expansion chamber hits acoustic resonance
+        const pbX = (rn - this.pbStart) / Math.max(0.05, this.pbEnd - this.pbStart);
+        const pbR = pbX < 0 ? 0 : pbX > 1 ? 1 : pbX * pbX * (3 - 2 * pbX);
+        const pb = pbR * Math.min(1, thr * 2.2);
+
+        // ---- 360° two-stroke crank cycle (every cylinder fires once per revolution)
+        const dph = rpm * (1 + this.wv) / (60 * sr);
+        let ph = this.ph + dph;
+        if (ph >= 1) {
+          ph -= 1; this.cycle++;
+          let im = 1 - (rpm - this.idle) / (this.idle * 0.65); im = thr > 0.1 || im < 0 ? 0 : im > 1 ? 1 : im;
+          this.im = im;
+          this.wv = this.wv * 0.72 + (this.rnd() - 0.5) * 0.055 * im;
+          if (im > 0.3 && this.rnd() < 0.45) this.clE += (0.4 + 0.6 * this.rnd()) * im;   // dry clutch chatter at idle
+        }
+        this.ph = ph;
+
+        let u = 0, iq = 0;
+        const fire = this.fire, pp = this.pp, tes = this.te, e1 = this.e1, e2 = this.e2, e3 = this.e3, e4 = this.e4;
+        for (let k = 0; k < n; k++) {
+          let p = ph - fire[k]; if (p < 0) p += 1;
+          if (tes[k] >= 0) { e1[k] *= this.m1[k]; e2[k] *= this.m2[k]; e3[k] *= this.m3; e4[k] *= this.m4; }
+          else { const te = tes[k] + dt; tes[k] = te; if (te >= 0) this.fireUp(k, te, -Math.log(this.m1[k]) * sr, -Math.log(this.m2[k] / this.m1[k]) * sr); }
+          if (p < pp[k]) this.evo(k, p / dph, fill, rn, pb, thr);
+          pp[k] = p;
+          if (tes[k] >= 0) u += this.cA[k] * (e1[k] - e2[k]) + this.cC[k] * (e3[k] - e4[k]);
+          // scavenging flow while exhaust port is uncovered, plus crankcase reed-valve intake pulse
+          if (p > 0.03 && p < 0.28) { const x = (p - 0.03) * 4.0, s = 4 * x * (1 - x); u += (0.04 + 0.09 * ld + 0.07 * pb + 0.07 * ovr) * this.norm * s * s; }
+          if (p > 0.45 && p < 0.82) { const x = (p - 0.45) * 2.7027; iq += 4 * x * (1 - x); }
+        }
+        u *= 1 + nz * (0.14 + 0.34 * ld + 0.25 * pb + 0.28 * ovr);
+
+        // ---- expansion chamber waveguide (hotter gas in powerband shortens effective pipe length -> higher resonance)
+        const m = this.m, wi = this.wi, hs = 1.08 - 0.16 * this.heat - 0.06 * pb;
+        const dA = this.dA * hs, dB = this.dB * hs, iA = dA | 0, fA = dA - iA, iB = dB | 0, fB = dB - iB;
+        const aF = this.aF, aB = this.aB, bF = this.bF, bB = this.bB;
+        const aFo = aF[(wi - iA) & m] * (1 - fA) + aF[(wi - iA - 1) & m] * fA, aBo = aB[(wi - iA) & m] * (1 - fA) + aB[(wi - iA - 1) & m] * fA;
+        const bFo = bF[(wi - iB) & m] * (1 - fB) + bF[(wi - iB - 1) & m] * fB, bBo = bB[(wi - iB) & m] * (1 - fB) + bB[(wi - iB - 1) & m] * fB;
+        this.vLP += (aBo - this.vLP) * this.kV;
+        const r = this.rj; let inB = (1 + r) * aFo - r * bBo;
+        this.mLP += (inB - this.mLP) * this.kM; inB = (inB + (this.mLP - inB) * this.pack) * 0.96;
+        this.oLP += (bFo - this.oLP) * this.kO;
+        const back = -this.ro * this.oLP;
+        aF[wi] = u + this.rv * this.vLP; aB[wi] = r * aFo + (1 - r) * bBo; bF[wi] = inB; bB[wi] = back; this.wi = (wi + 1) & m;
+
+        // ---- stinger radiation: 2nd-order high-pass (lean low end) + thin-wall steel chamber ring resonators
+        const q = bFo - back;
+        this.dcE += (q - this.dcE) * this.kDC; const q0 = q - this.dcE;
+        this.hp1 += (q0 - this.hp1) * this.kHP; const q1 = q0 - this.hp1 * 0.86;
+        this.hp2 += (q1 - this.hp2) * this.kHP; const qh = q1 - this.hp2 * 0.55;
+        const rMix = this.ring1.run(qh) * (1.05 + 0.45 * (1 - thr) + 0.45 * ovr) + this.ring2.run(qh) * (0.95 + 0.55 * pb + 0.55 * ovr) + this.ring3.run(qh) * (0.55 + 0.85 * pb + 0.45 * ovr);
+        let ex = qh * (0.9 + 0.4 * pb + 0.35 * ovr) + this.bodyF.run(qh) * this.bodyAmt * (0.65 + 0.5 * ld + 0.35 * ovr) + rMix * this.ringAmt;
+        ex += this.raspF.run(nz) * (q > 0 ? q : -0.4 * q) * this.rasp * (0.4 + 1.2 * ld + 0.9 * pb + 0.75 * ovr);
+
+        // anti-aliased asymmetric soft clip: gives the searing 2-stroke scream in the powerband and crisp overrun snap without aliasing
+        const drv = this.drive * (0.72 + 0.65 * ld + 0.55 * pb + 0.48 * ovr);
+        const x = ex * drv + 0.16, ax = x < 0 ? -x : x, Fv = ax + Math.log(1 + Math.exp(-2 * ax)), dx = x - this.x1;
+        ex = (dx > 1e-5 || dx < -1e-5 ? (Fv - this.F1) / dx : Math.tanh(0.5 * (x + this.x1))) - 0.1586;
+        this.x1 = x; this.F1 = Fv;
+        this.eLP += (ex - this.eLP) * this.kE; ex += (ex - this.eLP) * this.edge * (0.45 + 0.85 * pb + 0.55 * ovr);
+
+        // ---- reed-valve intake snarl
+        let inn = iq * this.norm * (nz2 * thr * (0.35 + 0.65 * rn) * 0.7 - 0.25 - 0.65 * ld);
+        inn = (this.boxF.run(inn) * 0.8 + this.reedF.run(inn) * 1.2) * this.intake * (0.2 + 0.8 * thr);
+
+        // ---- mechanics: dry clutch chatter at idle + straight-cut primary gear whine
+        let me = this.clF.run(nz * this.clE) * this.clutch + nz2 * this.knE * 0.12;
+        this.clE *= this.kCl; this.knE *= this.kKn;
+        this.g1 += rpm * this.kG1; if (this.g1 >= 1) this.g1 -= 1;
+        this.g2 += rpm * this.kG2; if (this.g2 >= 1) this.g2 -= 1;
+        const wh = (Math.sin(6.2832 * this.g1) * 0.7 + Math.sin(6.2832 * this.g2) * 0.4) * this.whine * rn * (0.35 + 0.65 * ld + 0.45 * ovr);
+        this.hpM += (nz - this.hpM) * 0.3; me += (nz - this.hpM) * 0.04 * rn;
+
+        let out = ex + inn + me * this.mech + wh;
+        this.dc += (out - this.dc) * this.kDC; out -= this.dc;
+        if (this.dull > 0) {
+          const fc = this.dull + (this.topHz - this.dull) * Math.min(1, 0.55 * ld + 0.45 * pb + 0.58 * ovr + 0.2 * rn);
+          const w = 6.2832 * fc / sr, a = w / (1 + w);
+          this.d1 += (out - this.d1) * a; this.d2 += (this.d1 - this.d2) * a; out = this.d2;
+        }
+        this.lpO += (out - this.lpO) * this.kOut;
+        const o = this.lpO * this.gain * (0.76 + 0.24 * ld + 0.16 * pb), ao = o < 0 ? -o : o;
+        let Gv; if (ao <= 0.72) Gv = 0.5 * ao * ao; else { const v = 4 * (ao - 0.72); Gv = 0.2592 + 0.72 * (ao - 0.72) + 0.0625 * (v + Math.log(1 + Math.exp(-2 * v)) - 0.6931472); }
+        const d0 = o - this.o1, mid = 0.5 * (o + this.o1), am = mid < 0 ? -mid : mid;
+        const y = d0 > 1e-5 || d0 < -1e-5 ? (Gv - this.G1) / d0 : am <= 0.72 ? mid : (mid < 0 ? -1 : 1) * (0.72 + 0.25 * Math.tanh((am - 0.72) * 4));
+        this.o1 = o; this.G1 = Gv; return y;
+      }
+    }
+
     class EngineSynth {
       constructor(sr, nVoices) { this.sr = sr; this.v = []; for (let i = 0; i < (nVoices || 4); i++) this.v.push(new Voice(sr)); }
       message(m) {
         if (m.t === 'cfg') {
           const kind = m.kind || '', old = this.v[m.i];
-          if (kind !== (old.kind || '')) { const v = this.v[m.i] = kind === 'single' ? new Thumper(this.sr) : kind === 'multi' ? new Multi(this.sr) : new Voice(this.sr); v.vol = old.vol; v.volT = old.volT; v.pan = old.pan; v.panT = old.panT; v.rpm = v.rpmT = old.rpmT; }
+          if (kind !== (old.kind || '')) { const v = this.v[m.i] = kind === 'twostroke' ? new TwoStroke(this.sr) : kind === 'single' ? new Thumper(this.sr) : kind === 'multi' ? new Multi(this.sr) : new Voice(this.sr); v.vol = old.vol; v.volT = old.volT; v.pan = old.pan; v.panT = old.panT; v.rpm = v.rpmT = old.rpmT; }
           this.v[m.i].config(m);
         }
         else if (m.t === 'set') {
@@ -538,7 +741,7 @@
     configVoice(i, spec) {
       const key = spec.id + (this.classic ? '|classic' : ''); if (this.voiceSpec[i] === key) return; this.voiceSpec[i] = key;
       const e = spec.engine, m = e.multi && !this.classic ? e.multi : null;   // this.classic = true plays every bike with its original voice
-      this.post({ t: 'cfg', i, fire: m ? m.fire : e.fire, rough: m ? m.rough : e.rough, pipe: e.pipe, bright: e.bright, body: e.body, redline: spec.redline, kind: m ? 'multi' : e.kind, tune: m ? m.tune : e.tune, idle: spec.idle });
+      this.post({ t: 'cfg', i, fire: m ? m.fire : e.fire, rough: m ? m.rough : e.rough, pipe: e.pipe, bright: e.bright, body: e.body, redline: spec.redline, kind: m ? (m.kind || 'multi') : e.kind, tune: m ? m.tune : e.tune, idle: spec.idle });
     }
 
     /* s: { player:{rpm,thr,cut,pop,spec}, others:[{rpm,thr,cut,spec,dist,pan,doppler}], speed, vmax, squeal, skid, kerb, surf, scrape, crowd, sea (0 .. 1: a coast circuit's surf), mute } */

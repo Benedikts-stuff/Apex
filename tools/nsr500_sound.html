@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>APEX — Honda NSR500 Screamer (2-Takt V4 Synth)</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; font-family: "Inter", "Helvetica Neue", Arial, sans-serif; background: #0f1115; color: #f3efe6; display: flex; justify-content: center; padding: 32px 16px; }
+  .wrap { width: 100%; max-width: 720px; background: #171a21; border: 1px solid #292e3a; border-radius: 14px; padding: 24px 28px; box-shadow: 0 20px 60px rgba(0,0,0,0.45); }
+  h1 { margin: 0 0 4px; font-size: 22px; letter-spacing: 0.04em; }
+  .sub { color: #9aa3b2; font-size: 13px; margin-bottom: 20px; }
+  .tach { background: #0b0d11; border: 1px solid #262b36; border-radius: 10px; padding: 16px 18px; margin-bottom: 18px; }
+  .tach-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+  .rpm { font-size: 40px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .rpm small { font-size: 13px; color: #8c95a6; font-weight: 600; margin-left: 4px; }
+  .gear { font-size: 28px; font-weight: 800; color: #ff5b36; }
+  .bar-bg { height: 14px; background: #1b202a; border-radius: 7px; overflow: hidden; position: relative; }
+  .bar { height: 100%; width: 20%; background: linear-gradient(90deg, #4cd964 0%, #ffb000 62%, #ff3b30 88%); transition: width 0.03s linear; }
+  .pb-mark { position: absolute; left: 63%; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,0.45); }
+  .btns { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+  button { background: #232834; color: #f3efe6; border: 1px solid #353c4d; border-radius: 8px; padding: 10px 16px; font-size: 13px; font-weight: 700; letter-spacing: 0.03em; cursor: pointer; }
+  button:hover { background: #2d3444; }
+  button.primary { background: #e8372c; border-color: #ff584d; }
+  button.primary:hover { background: #f24338; }
+  button.on { background: #2d6cdf; border-color: #4f88f2; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; }
+  label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: #a7b0c0; }
+  label span { display: flex; justify-content: space-between; color: #e5e1d8; font-weight: 600; }
+  input[type=range] { width: 100%; accent-color: #e8372c; }
+  .hint { margin-top: 18px; font-size: 12px; color: #8c95a6; line-height: 1.5; }
+  kbd { background: #252b38; border: 1px solid #3b4356; border-radius: 4px; padding: 1px 5px; color: #f3efe6; font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>HONDA NSR500 SCREAMER</h1>
+  <div class="sub">499 cm³ · 112° V4 2-Takt GP · 360° Zündfolge [0, 90, 180, 270°] · AudioWorklet Physical Model</div>
+
+  <div class="tach">
+    <div class="tach-top">
+      <div class="rpm"><span id="rpmVal">2600</span><small>RPM</small></div>
+      <div class="gear">GANG <span id="gearVal">N</span></div>
+    </div>
+    <div class="bar-bg"><div class="bar" id="rpmBar"></div><div class="pb-mark" title="Powerband ~8200 RPM"></div></div>
+  </div>
+
+  <div class="btns">
+    <button class="primary" id="btnStart">MOTOR STARTEN</button>
+    <button id="btnBlip">GASSTOSS (BLIP)</button>
+    <button id="btnPull">GP-DURCHZUG (GANG 1 → 6)</button>
+    <button id="btnOverrun">SCHIEBEBETRIEB</button>
+  </div>
+
+  <div class="grid">
+    <label><span>Gas (Throttle)<i id="vThr">0%</i></span><input id="sThr" type="range" min="0" max="1" step="0.01" value="0"></label>
+    <label><span>Manuelle Drehzahl<i id="vMan">Auto</i></span><input id="sRpm" type="range" min="0" max="13200" step="50" value="0"></label>
+    <label><span>Resonanzbirne (Ring)<i id="vRing">0.80</i></span><input id="sRing" type="range" min="0.3" max="2.2" step="0.02" value="0.80"></label>
+    <label><span>Powerband-Biss (Edge)<i id="vEdge">1.20</i></span><input id="sEdge" type="range" min="0.2" max="2.6" step="0.05" value="1.20"></label>
+    <label><span>Sättigung (Drive)<i id="vDrive">2.05</i></span><input id="sDrive" type="range" min="1.0" max="4.0" step="0.05" value="2.05"></label>
+    <label><span>Lautstärke<i id="vVol">75%</i></span><input id="sVol" type="range" min="0" max="1" step="0.02" value="0.75"></label>
+  </div>
+
+  <div class="hint">
+    Tastatur: <kbd>W</kbd> oder <kbd>Leertaste</kbd> halten für Vollgas (Neutral-Drehzahl schnellt wie bei einer echten 500er GP-2-Takter extrem schnell hoch und knattert beim Loslassen mit typischem „Ring-Ding-Ding“ ab).<br>
+    <kbd>1</kbd>–<kbd>6</kbd> schaltet Gänge, <kbd>0</kbd> Neutral. Powerband-Markierung bei ~8.200 U/min.
+  </div>
+</div>
+
+<script src="../js/core.js"></script>
+<script src="../js/audio.js"></script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const sound = new AX.Sound();
+  const spec = {
+    id: 'nsr500_test',
+    name: 'NSR500 Screamer',
+    idle: 2600,
+    redline: 13000,
+    dragTop: 84,
+    engine: JSON.parse(JSON.stringify(AX.ENGINES.nsr500))
+  };
+  let started = false, rpm = 2600, thr = 0, gear = 0, cut = 0, speed = 0;
+  let pullActive = false, pullT = 0, blipT = 0, overrunT = 0, keyThr = 0;
+  const gears = [34, 45, 55, 65, 75, 85];
+
+  function pushConfig() {
+    if (!started) return;
+    sound.voiceSpec[0] = null;
+    sound.configVoice(0, spec);
+  }
+
+  $('btnStart').onclick = () => {
+    sound.init();
+    sound.setVolume(+$('sVol').value);
+    started = true;
+    pushConfig();
+    $('btnStart').textContent = 'MOTOR LÄUFT';
+    $('btnStart').classList.add('on');
+  };
+
+  $('btnBlip').onclick = () => { if (!started) $('btnStart').click(); pullActive = false; overrunT = 0; gear = 0; blipT = 0.22; };
+  $('btnPull').onclick = () => { if (!started) $('btnStart').click(); pullActive = !pullActive; overrunT = 0; pullT = 0; gear = 1; speed = 16; rpm = 7200; $('btnPull').classList.toggle('on', pullActive); };
+  $('btnOverrun').onclick = () => { if (!started) $('btnStart').click(); pullActive = false; $('btnPull').classList.remove('on'); gear = 3; speed = 48; rpm = 11400; overrunT = 3.2; };
+
+  for (const [id, key, lbl] of [['sRing', 'ring', 'vRing'], ['sEdge', 'edge', 'vEdge'], ['sDrive', 'drive', 'vDrive']]) {
+    $(id).oninput = (e) => { const v = +e.target.value; $(lbl).textContent = v.toFixed(2); spec.engine.tune[key] = v; pushConfig(); };
+  }
+  $('sVol').oninput = (e) => { const v = +e.target.value; $('vVol').textContent = Math.round(v * 100) + '%'; sound.setVolume(v); };
+  $('sThr').oninput = (e) => { $('vThr').textContent = Math.round(+e.target.value * 100) + '%'; };
+  $('sRpm').oninput = (e) => { const v = +e.target.value; $('vMan').textContent = v > 0 ? v + ' RPM' : 'Auto'; };
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyW' || e.code === 'Space') { e.preventDefault(); if (!started) $('btnStart').click(); keyThr = 1; pullActive = false; $('btnPull').classList.remove('on'); }
+    if (e.code.startsWith('Digit')) { const n = +e.code.slice(5); if (n >= 0 && n <= 6) gear = n; }
+  });
+  window.addEventListener('keyup', (e) => { if (e.code === 'KeyW' || e.code === 'Space') keyThr = 0; });
+
+  let last = performance.now();
+  function tick(now) {
+    requestAnimationFrame(tick);
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const manRpm = +$('sRpm').value;
+    let t = Math.max(+$('sThr').value, keyThr);
+    cut = 0;
+
+    if (pullActive) {
+      pullT += dt;
+      t = 1;
+      const gTop = gears[gear - 1];
+      const powerBand = rpm > 8000 ? 1.55 : 0.72;
+      speed += (21 * powerBand / (1 + speed * 0.015)) * dt;
+      rpm = Math.min(spec.redline * 1.01, (speed / gTop) * spec.redline);
+      if (rpm >= spec.redline * 0.975 && gear < 6) { gear++; cut = 1; }
+      else if (gear === 6 && rpm >= spec.redline * 0.99) { pullActive = false; overrunT = 3.0; $('btnPull').classList.remove('on'); }
+    } else if (overrunT > 0) {
+      overrunT -= dt;
+      t = 0;
+      speed = Math.max(8, speed - 11 * dt);
+      rpm = Math.max(spec.idle, (speed / gears[Math.max(0, gear - 1)]) * spec.redline);
+      if (rpm < 5500 && gear > 1) { gear--; }
+    } else if (blipT > 0) {
+      blipT -= dt; t = 1;
+      rpm += (spec.redline - rpm) * Math.min(1, dt * 11);
+    } else if (manRpm > 0) {
+      rpm = manRpm;
+    } else {
+      // free-revving 2-stroke GP engine: ultra-low flywheel inertia!
+      if (gear === 0) {
+        const tgt = spec.idle + t * (spec.redline * 1.02 - spec.idle);
+        const rate = t > 0.1 ? 8.5 : 3.2;
+        rpm += (tgt - rpm) * Math.min(1, dt * rate);
+      } else {
+        const gTop = gears[gear - 1];
+        const accel = t * (rpm > 8000 ? 22 : 10) - 2.5 - speed * 0.08;
+        speed = Math.max(0, Math.min(gTop, speed + accel * dt));
+        rpm = Math.max(spec.idle, (speed / gTop) * spec.redline);
+      }
+    }
+
+    if (rpm >= spec.redline * 0.995 && t > 0.2) cut = 1;
+    thr = t;
+    $('rpmVal').textContent = Math.round(rpm);
+    $('gearVal').textContent = gear === 0 ? 'N' : String(gear);
+    $('rpmBar').style.width = Math.min(100, (rpm / spec.redline) * 100).toFixed(1) + '%';
+
+    if (started && sound.ready) {
+      sound.update(dt, {
+        player: { rpm, thr, cut, spec, vol: 0.9 },
+        others: [],
+        speed: 0,
+        vmax: spec.dragTop
+      });
+    }
+  }
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

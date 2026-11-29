@@ -118,7 +118,17 @@
   AX.ENGINES = {
     single450: { cyl: 1, kind: 'single', fire: [0], rough: 0.14, pipe: 0.004, bright: 1, body: 1, tune: {},
       multi: { fire: [0], rough: 0.14,
-        tune: { aa: 1, valve: 0.85, norm: 1, eq: [[255, 8, 2.2], [90, -6, 1.4], [520, -8, 1.4], [1150, -4, 1], [4500, -4, 1]], motor: 0.3, motorF: 0.6, ceil: 1, eqRev: [0.22, 0.5, 0] } } }
+        tune: { aa: 1, valve: 0.85, norm: 1, eq: [[255, 8, 2.2], [90, -6, 1.4], [520, -8, 1.4], [1150, -4, 1], [4500, -4, 1]], motor: 0.3, motorF: 0.6, ceil: 1, eqRev: [0.22, 0.5, 0] } } },
+    /* Honda NSR500 Screamer (1989-1991, 499 cm³ 112° V4 2-stroke GP): even 90°/360° firing order (each cylinder fires once per rev),
+       4 individual expansion chambers (2 upper under-seat, 2 lower belly pipes), sharp RC-valve powerband above 8,200 rpm,
+       and nervous "ring-ding-ding" misfires at idle / overrun. */
+    nsr500: { cyl: 4, kind: 'twostroke', fire: [0, 0.25, 0.5, 0.75], rough: 0.14, pipe: 0.0014, bright: 1.45, body: 0.75,
+      tune: { cg: [1.0, 0.94, 0.98, 0.92], hd: [0, 0.00014, 0.00005, 0.00018], header: 0.00066, chamber: 0.00078, step: 0.44, tail: 0.87, portRef: 0.78, pack: 0.22,
+        pulse: 0.00042, crack: 1.2, jitter: 0.000045, pbStart: 0.56, pbEnd: 0.80,
+        ring: 0.80, ring1Hz: 1180, ring1Q: 5.0, ring2Hz: 2280, ring2Q: 5.6, ring3Hz: 3600, ring3Q: 4.8,
+        body: 0.82, bodyHz: 690, bodyQ: 1.8, hpHz: 230, rasp: 0.44, raspHz: 2650,
+        intake: 0.65, boxHz: 350, reedHz: 860, mech: 0.28, whine: 0.024, clutch: 0.24, gearN: 34,
+        drive: 2.05, edge: 1.20, edgeHz: 2450, dullHz: 2300, top: 11800, gain: 0.45 } }
   };
 
   /* The supermoto: a light 450 single on 17-inch slicks. Its model has no instruments (style.dash) and brings its own colours. */
@@ -192,20 +202,16 @@
   AX.BIKES.fumo = {
     id: 'fumo', name: 'FUMO 500', cls: 'GP 500', engineLabel: '499 cm³ · V4 2T',
     blurb: { de: 'Ein Zweitakt-GP-Renner. Unten nichts, im Leistungsband die Hölle.', en: 'A two-stroke GP racer. Nothing low down, hell in the power band.' },
-    mass: 215, power: 140, redline: 12500, idle: 1800,
+    mass: 215, power: 140, redline: 13000, idle: 2600,      // (the idle and redline Benedikt tuned its voice at, tools/nsr500_sound.html)
     gears: [36.51, 48.68, 59.33, 68.78, 76.55, 84],      // (worked out from the gearbox below, as for every bike with one)
     gearbox: { ratios: [2.60, 1.95, 1.60, 1.38, 1.24, 1.13], top: 84, primary: 1.0, chain: 1.0, from: 'geschätzt: eng gestuftes GP-Getriebe (keine Werkstattdaten der NSR 500)' },
     torqueShape: [[0, 0.16], [0.4, 0.24], [0.55, 0.36], [0.68, 0.62], [0.74, 0.92], [0.8, 1.0], [0.92, 0.97], [1.0, 0.82]],
     wheelbase: 1.40, cgB: 0.66, cgH: 0.60, mu: 1.64, maxLean: 58, leanRate: 11.0, brake: 13.6, dragTop: 84,
     engBrake: 0.35, steerDamp: 1, smoke: { exits: 4 },
     stats: { speed: 1.0, accel: 1.0, torque: 0.3, agility: 0.9, lean: 0.9, brake: 0.92 },
-    // (the tune's colour knobs fitted to Benedikt's three recordings with tools/sound/fit.py - mean third-octave difference 16.6 -> 13.4 dB -
-    // without the fit's extra noise (hiss, vnoise kept low) and with boom kept up to 2.1: no more energy above 6 kHz than the Saetta)
-    // a 112° V4 two-stroke, the "screamer" of the recordings (NSR 500 1985 and 1989, YZR500 1986): every cylinder fires once a revolution,
-    // the four evenly spread - so the voice runs eight firings per 720° (each cylinder twice, half a cycle apart: 0/4, 1/5, 2/6, 3/7)
-    engine: { cyl: 4, fire: [0, 0.25, 0.5, 0.75], rough: 0.08, pipe: 0.003, bright: 1.3, body: 0.9,
-      multi: { fire: [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875], rough: 0.06,
-        tune: { cg: [1, 0.985, 1, 0.985, 1, 0.985, 1, 0.985], hd: [0, 0, 0, 0, 0, 0, 0, 0], pulse: 0.0007, header: 0.00075, silencer: 0.0009, boom: 2.1, bark: 0.54, barkHz: 1764, crack: 0.43, rasp: 0.039, low: 0.7, intake: 2.94, boxHz: 300, runnerHz: 950, mech: 0.05, whine: 0.003, pops: 0.4, lump: 0, jitter: 0.000005, tail: 0.3, valve: 0.3, tiltHz: 180, gain: 1.3, drive: 1.6, fill: 0.2, step: 0.15, vnoise: 0.01, inoise: 0.03, hiss: 0.004, pack: 0.25, aa: 1, crackRise: 20000, top: 12000, boomHz: 220, barkQ: 0.8, edge: 0.9, tickQ: 1.5, popNoise: 0.2, ceil: 1, soft: 13, cgLoad: 1, dullHz: 2380, throat: 0.4, raspHz: 500, lf: [0, 0, 0, 0, 0, 0, 0, 0], lfBand: [350, 800], cgRev: [0.5, 0.82, 0.45], edgeRev: [0.5, 0.85, 0.1], midDip: [1900, -7, 0.9], edgeHz: 3080, motor: 0.3, softRev: 0.25, bang: 0.25, bangBig: 0.6, bangSmall: 0.25, limPop: 0.4, bangTone: 0.25, bangHz: 700, popMs: 4, popBig: 1.5, lfLoad: 1 } } },
+    // Benedikt's own voice for it: the NSR500 screamer, a physical model of a 360° two-stroke V4 (AX.ENGINES.nsr500, TwoStroke in audio.js) -
+    // four expansion chambers, ring-ding misfires at idle and on the overrun, the RC valve's power band
+    engine: AX.ENGINES.nsr500,
     style: { fairing: 'full', model: 'fumo', tail: 'tall', exhaust: 'side', bars: 'clipon', winglets: false, scale: 1.0 }
   };
   AX.BIKE_ORDER.splice(AX.BIKE_ORDER.indexOf('saetta') + 1, 0, 'fumo');
