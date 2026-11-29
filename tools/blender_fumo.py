@@ -55,6 +55,17 @@ def lower_front(d):
         o.data.update()
     res['dash'] = [round(res['dash'][0] - U[0] * d, 4), round(res['dash'][1] - U[1] * d, 4), res['dash'][2]]
 lower_front(LOWER)
+def longer_lowers(bottom=0.225):
+    """the outer fork tubes reach down to `bottom` (m up the fork from the axle), not 0.30: 12.5 cm of stanchion shows - the fork's travel,
+    0.12, and a little air - not the 20 cm of an enduro (Benedikt). Their lower 10 cm are stretched down, the seals go with them"""
+    Ub = V(U[0], U[1], 0.0); Fb = V(F[0], F[1], 0.0); d = 0.30 - bottom
+    for o in [o for o in scene.objects if o.name.startswith((OBJPRE + 'forkO', OBJPRE + 'forkseal'))]:
+        for v in o.data.vertices:
+            sv = (v.co - Fb).dot(Ub)
+            if o.name.startswith(OBJPRE + 'forkseal'): v.co -= Ub * d
+            elif sv < 0.40: v.co -= Ub * (d * (0.40 - sv) / 0.10)
+        o.data.update()
+longer_lowers()
 TOP = 0.735 - LOWER                                  # the fork tubes' tops now
 
 K = WB / 1.40                                       # the photos' wheelbase -> this chassis
@@ -66,7 +77,13 @@ def ring_of(x, ky, mid, ty):
     return [Q(x, ky, 0.0)] + [Q(x, y, z) for (z, y) in mid] + [Q(x, ty, 0.0)] + [Q(x, y, -z) for (z, y) in reversed(mid)]
 
 # ------------------------------------------------------------------ colours (gloss, the same on every rider's bike)
+# the livery: 'neon90' (Benedikt, 29.11.: a funky nineties scheme with lots of made-up sponsors) or 'rwb' (the photos' red, white and blue)
+LIVERY = globals().get('LIVERY', 'neon90')
+G_yel = mat('G_fmyel', 'f3e21a'); G_vio = mat('G_fmvio', '5a2ab4'); G_teal = mat('G_fmteal', '17b3a5'); G_blk = mat('G_fmblk', '141518'); G_pink = mat('G_fmpink', 'ff3d8b')
 G_red = mat('G_fmred', 'd2141e'); G_blue = mat('G_fmblue', '2f5fd0'); G_white = mat('G_fmwhite', 'f2f3f5'); G_pin = mat('G_fmpin', 'f6f7f8')
+PAL = dict(rwb=dict(nose='G_red', flank='G_blue', belly='G_white', board='G_white', bolt='G_blue', flash='G_red', pin='G_pin', tank='G_red', tband='G_blue', tpin='G_pin', tail='G_white', cover='G_blue', wedge='G_red', tailtop='G_white'),
+           neon90=dict(nose='G_yel', flank='G_white', belly='G_vio', board='G_white', bolt='G_vio', flash='G_vio', pin='G_teal', tank='G_vio', tband='G_yel', tpin='G_white', tail='G_yel', cover='G_white', wedge='G_vio', tailtop='G_blk'))[LIVERY]
+C = lambda role: globals()[PAL[role]]
 M_carbon = mat('M_fmcarbon', '1b1c1f'); M_seat = mat('M_fmseat', '141517'); S_screen = mat('S_fmscreen', 'dfe7ee'); S_screen.diffuse_color = (*lin('dfe7ee'), 0.16)
 M_inner = mat('M_fminner', '0d0e10'); X_ti = mat('X_fmti', 'a8a296'); X_tiheat = mat('X_fmtiheat', '8f7d72'); X_cyl = mat('X_fmcyl', '3a3d43'); M_soot = mat('M_fmsoot', '0a0a0b')
 X_steel2 = mat('X_fmsteel', 'd6d8db')
@@ -147,35 +164,49 @@ if 'body' in STAGES:
         bm = bmesh.new(); bm.from_mesh(o.data); bpy.data.objects.remove(o)
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         return obj_from_bm(bm, part, m, 'body', smooth)
-    fair = shellpart('fairing', G_blue, solid=0.004, smooth=60)
+    fair = shellpart('fairing', C('flank'), solid=0.004, smooth=60)
     shellpart('nose', M_inner)
     shellpart('screen', S_screen, solid=0.003)
-    tank = shellpart('tank', G_red, smooth=60)
+    tank = shellpart('tank', C('tank'), smooth=60)
     shellpart('filler', X_ti)
-    tail = shellpart('tail', G_white, solid=0.004, smooth=60)
-    shellpart('tailtop', G_white, decimate=0.06)
+    tail = shellpart('tail', C('tail'), solid=0.004, smooth=60)
+    shellpart('tailtop', C('tailtop'), decimate=0.06)
     shellpart('seat', M_seat)
     # ---- the colours: red over the nose and the top of the cowl, blue flanks, a white belly pan and number board; red tank; white tail over blue side covers
-    up = region(fair, 'f_upper', 'side', [(0.90, 0.68), (0.66, 0.68), (0.48, 0.73), (0.30, 0.76), (0.30, 1.6), (0.90, 1.6)], G_red, 'body')
-    region(fair, 'f_belly', 'side', [(-0.8, 0.0), (-0.8, 0.33), (-0.10, 0.33), (0.10, 0.28), (0.43, 0.22), (0.6, 0.0)], G_white, 'body')
+    up = region(fair, 'f_upper', 'side', [(0.90, 0.68), (0.66, 0.68), (0.48, 0.73), (0.30, 0.76), (0.30, 1.6), (0.90, 1.6)], C('nose'), 'body')
+    belly = region(fair, 'f_belly', 'side', [(-0.8, 0.0), (-0.8, 0.33), (-0.10, 0.33), (0.10, 0.28), (0.43, 0.22), (0.6, 0.0)], C('belly'), 'body')
     # (the nose is in the red part now: the notch and the number board are cut from it)
     region(up, 'f_notch', 'front', [(-0.05, 0.66), (0.05, 0.66), (0.045, 0.705), (0.0, 0.725), (-0.045, 0.705)], None, 'body', pred=lambda c, n: c[0] > 0.55)
-    region(up, 'f_board', 'front', [(-0.10, 0.68), (0.10, 0.68), (0.13, 0.76), (0.125, 0.86), (-0.125, 0.86), (-0.13, 0.76)], G_white, 'body', pred=lambda c, n: c[0] > 0.66)
-    cov = region(tail, 't_cover', 'side', [(0.3, 0.3), (0.3, 0.84), (-0.50, 0.84), (-0.60, 0.70), (-0.60, 0.3)], G_blue, 'body')
+    region(up, 'f_board', 'front', [(-0.10, 0.68), (0.10, 0.68), (0.13, 0.76), (0.125, 0.86), (-0.125, 0.86), (-0.13, 0.76)], C('board'), 'body', pred=lambda c, n: c[0] > 0.66)
+    cov = region(tail, 't_cover', 'side', [(0.3, 0.3), (0.3, 0.84), (-0.50, 0.84), (-0.60, 0.70), (-0.60, 0.3)], C('cover'), 'body')
     # ---- livery after the photos (own lettering): a blue bolt over the red nose, a red flash with a white pinstripe across the blue flank,
     # a blue band and pinstripe on the tank, a red wedge where the tail's white meets its blue covers, the name on the flank, APEX on the belly
     def band(a, b, w, d=0.0):          # a parallelogram along a -> b in the side view, w high, moved d up
         return [(a[0], a[1] + d), (b[0], b[1] + d), (b[0], b[1] + d + w), (a[0], a[1] + d + w)]
-    region(up, 'f_bolt', 'side', [(0.74, 0.735), (0.60, 0.775), (0.62, 0.755), (0.40, 0.80), (0.40, 0.825), (0.57, 0.79), (0.55, 0.81), (0.74, 0.765)], G_blue, 'body', pred=lambda c, n: abs(c[2]) > 0.09)
-    flank = region(fair, 'f_flash', 'side', [(0.58, 0.60), (0.40, 0.58), (0.44, 0.555), (0.00, 0.44), (0.00, 0.40), (0.36, 0.50), (0.32, 0.525), (0.58, 0.565)], G_red, 'body')
-    region(fair, 'f_pin', 'side', band((0.58, 0.605), (0.00, 0.445), 0.012), G_pin, 'body')
-    tb = region(tank, 't_band', 'side', band((0.34, 0.845), (-0.16, 0.78), 0.03), G_blue, 'body', pred=lambda c, n: abs(c[2]) > 0.06)
-    region(tank, 't_pin', 'side', band((0.34, 0.877), (-0.16, 0.812), 0.008), G_pin, 'body', pred=lambda c, n: abs(c[2]) > 0.06)
-    region(cov, 't_wedge', 'side', [(-0.42, 0.62), (-0.62, 0.84), (-0.66, 0.80), (-0.46, 0.60)], G_red, 'body')
-    belly = [o for o in scene.objects if o.name == OBJPRE + 'f_belly'][0]
-    for sd in (-1, 1):
-        label('ad_name%d' % sd, 'FUMO 500', fair, (0.13, 0.555), 0.045, sd, G_white, 'body', tilt=0.27 * sd)
-        label('ad_apex%d' % sd, 'APEX', belly, (0.06, 0.215), 0.055, sd, G_red, 'body', tilt=0.05 * sd)
+    region(up, 'f_bolt', 'side', [(0.74, 0.735), (0.60, 0.775), (0.62, 0.755), (0.40, 0.80), (0.40, 0.825), (0.57, 0.79), (0.55, 0.81), (0.74, 0.765)], C('bolt'), 'body', pred=lambda c, n: abs(c[2]) > 0.09)
+    flank = region(fair, 'f_flash', 'side', [(0.58, 0.60), (0.40, 0.58), (0.44, 0.555), (0.00, 0.44), (0.00, 0.40), (0.36, 0.50), (0.32, 0.525), (0.58, 0.565)], C('flash'), 'body')
+    region(fair, 'f_pin', 'side', band((0.58, 0.605), (0.00, 0.445), 0.012), C('pin'), 'body')
+    tb = region(tank, 't_band', 'side', band((0.34, 0.845), (-0.16, 0.78), 0.03), C('tband'), 'body', pred=lambda c, n: abs(c[2]) > 0.06)
+    region(tank, 't_pin', 'side', band((0.34, 0.877), (-0.16, 0.812), 0.008), C('tpin'), 'body', pred=lambda c, n: abs(c[2]) > 0.06)
+    region(cov, 't_wedge', 'side', [(-0.42, 0.62), (-0.62, 0.84), (-0.66, 0.80), (-0.46, 0.60)], C('wedge'), 'body')
+    if LIVERY == 'rwb':
+        for sd in (-1, 1):
+            label('ad_name%d' % sd, 'FUMO 500', fair, (0.13, 0.555), 0.045, sd, G_white, 'body', tilt=0.27 * sd)
+            label('ad_apex%d' % sd, 'APEX', belly, (0.06, 0.215), 0.055, sd, G_red, 'body', tilt=0.05 * sd)
+    else:
+        # nineties extras: a yellow zigzag along the violet belly pan, a black-and-white chequer strip under the flash
+        region(belly, 'f_zig', 'side', [(0.40, 0.17), (0.32, 0.205), (0.26, 0.17), (0.18, 0.205), (0.12, 0.17), (0.04, 0.205), (-0.02, 0.17), (-0.10, 0.205), (-0.16, 0.17), (-0.16, 0.15), (0.40, 0.15)], G_yel, 'body')
+        a0, a1 = (0.50, 0.505), (0.06, 0.385); nq = 11; dx, dy = (a1[0] - a0[0]) / nq, (a1[1] - a0[1]) / nq
+        for k in range(nq):
+            for row in (0, 1):
+                if (k + row) % 2: continue
+                p0 = (a0[0] + dx * k, a0[1] + dy * k - 0.026 * (row + 1)); region(fair, 'f_chq%d_%d' % (k, row), 'side', [p0, (p0[0] + dx, p0[1] + dy), (p0[0] + dx, p0[1] + dy + 0.026), (p0[0], p0[1] + 0.026)], G_blk, 'body')
+        # made-up sponsors (none is a real make): [word, surface, centre in the side view, letter height, colour, tilt]
+        ADS = [('NEONOX', fair, (0.30, 0.655), 0.05, G_vio, 0.27), ('FUMO 500', fair, (0.06, 0.535), 0.032, G_blk, 0.27), ('SPARKLUX', fair, (0.35, 0.385), 0.024, G_blk, 0.20),
+               ('GRIPSTER', belly, (0.0, 0.245), 0.04, G_white, 0.05), ('ORBYX', up, (0.60, 0.85), 0.03, G_vio, 0.22), ('VOLTARO', tank, (0.10, 0.875), 0.03, G_yel, 0.05),
+               ('KRAKO', tail, (-0.64, 0.945), 0.024, G_vio, 0.0), ('ZEBRAX', tail, (-0.885, 0.905), 0.022, G_blk, 0.0), ('RADIO 99', cov, (-0.37, 0.69), 0.03, G_blk, 0.38), ('APEX', tb, (0.14, 0.834), 0.022, G_vio, 0.13)]
+        for k, (word, tgt, c, h, m, tl) in enumerate(ADS):
+            for sd in (-1, 1): label('ad_%d_%d' % (k, sd), word, tgt, c, h, sd, m, 'body', tilt=tl * sd)
     res['screen'] = [0.45, 1.04]
     res['plate'] = [0.70, 0.78, 0.14]
     res['tail'] = [-0.96, 0.93]

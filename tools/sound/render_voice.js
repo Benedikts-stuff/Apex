@@ -1,0 +1,40 @@
+/* Render a bike's engine voice offline (js/audio.js's synth, no browser) to a 16-bit WAV, for listening and measuring.
+     node tools/sound/render_voice.js <bikeId> <out.wav> [--rpm=6000] [--thr=1] [--sec=2] [--sweep=1800:12500:6] [--tune='{"boom":2}']
+   --sweep a:b:s  revs from a to b over s seconds (else steady at --rpm); --tune merges into the bike's multi.tune (for fitting).
+   Also usable from Node: require('./render_voice.js').render(spec, plan, sr) -> Float32Array (mono) */
+'use strict';
+const path = require('path'), fs = require('fs');
+global.window = global;
+require(path.join(__dirname, '../../js/core.js')); require(path.join(__dirname, '../../js/audio.js'));
+const AX = global.AX;
+
+/* plan(t) -> [rpm, throttle] for every block of 128 samples */
+function render(spec, plan, sec, sr, tuneOver) {
+  sr = sr || 48000; const S = AX.makeEngineSynthClass(), syn = new S(sr, 4), e = spec.engine, m = e.multi;
+  syn.message({ t: 'cfg', i: 0, fire: m ? m.fire : e.fire, rough: m ? m.rough : e.rough, pipe: e.pipe, bright: e.bright, body: e.body, redline: spec.redline, kind: m ? 'multi' : e.kind, tune: m ? Object.assign({}, m.tune, tuneOver || {}) : e.tune, idle: spec.idle });
+  const n = Math.round(sec * sr), out = new Float32Array(n), L = new Float32Array(128), R = new Float32Array(128), off = [1500, 0, 0, 0, 0, 0];
+  for (let i = 0; i < n; i += 128) {
+    const [rpm, thr] = plan(i / sr); syn.message({ t: 'set', v: [[rpm, thr, 0.8, 0, 0, 0, 0], off, off, off] });
+    syn.render(L, R, 128); for (let k = 0; k < 128 && i + k < n; k++) out[i + k] = 0.5 * (L[k] + R[k]);
+  }
+  return out;
+}
+function wav(file, x, sr) {
+  const b = Buffer.alloc(44 + x.length * 2); let peak = 1e-9; for (const v of x) peak = Math.max(peak, Math.abs(v)); const g = Math.min(1, 0.9 / peak);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + x.length * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(x.length * 2, 40);
+  for (let i = 0; i < x.length; i++) b.writeInt16LE(Math.max(-32767, Math.min(32767, Math.round(x[i] * g * 32767))), 44 + i * 2);
+  fs.writeFileSync(file, b);
+}
+module.exports = { render, wav, AX };
+
+if (require.main === module) {
+  const a = process.argv.slice(2), opt = (k, d) => { const x = a.find((s) => s.startsWith('--' + k + '=')); return x ? x.split('=').slice(1).join('=') : d; };
+  const spec = AX.BIKES[a[0]], out = a[1], sr = 48000;
+  if (!spec || !out) { console.error('usage: render_voice.js <bikeId> <out.wav> [--rpm= --thr= --sec= --sweep=a:b:s --tune=json]'); process.exit(2); }
+  const sw = opt('sweep'), thr = +opt('thr', 1), tune = JSON.parse(opt('tune', '{}'));
+  let plan, sec;
+  if (sw) { const [r0, r1, s] = sw.split(':').map(Number); sec = s; plan = (t) => [r0 + (r1 - r0) * Math.min(1, t / s), thr]; }
+  else { const rpm = +opt('rpm', 6000); sec = +opt('sec', 2); plan = () => [rpm, thr]; }
+  wav(out, render(spec, plan, sec, sr, tune), sr); console.log('wrote', out, sec + ' s');
+}
