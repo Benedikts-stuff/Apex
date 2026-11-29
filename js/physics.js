@@ -71,12 +71,12 @@
   const TRAIL_FORK = 0.25;              // trail braking: this much less with the fork barely in, this much more with it well down
   const RB_TIGHT = 0.12;                 // ... and leaned over it tightens the line by up to this share
   const RB_WHEELIE = 0.5;                // in a wheelie the rear brake brings the front down harder than its braking alone would (share of g)
-  /* a wheelie you can ride: the rider's body and the rear suspension soak up the pitch, so the front climbs slowly enough to be held on
-     the throttle (about 20 degrees to the tipping point in 0.7 - 1.5 s on the full throttle, before 0.13 - 0.24 s), and a little past
-     the tipping point throttle shut and the rear brake still bring it back; held wide open it still goes over (tools/phys/padwheelie.check.js) */
-  const WHEELIE_J = 2;                   // the wheelie's inertia about the rear contact, times the bike's own (J)
-  const WHEELIE_DAMP_UP = 8;             // damping [1/s] while the front climbs (before 0.6 both ways)
-  const WHEELIE_DAMP_DOWN = 3;           // ... and while it comes down: it drops back in about a second with the throttle shut, not floating
+  /* a wheelie as it goes: the higher the front, the less is left to lift, so the faster it climbs - held wide open it runs away and
+     loops. The rider's body and the rear suspension make it heavier and a little softer to turn than the bare chassis, enough to ride
+     it on the throttle and the rear brake; just past the tipping point the rear brake still saves it (tools/phys/padwheelie.check.js) */
+  const WHEELIE_J = 2.5;                 // the wheelie's inertia about the rear contact, times the bike's own (J)
+  const WHEELIE_DAMP_UP = 1;             // damping [1/s] while the front climbs (before 0.6): light, so it still speeds up as it rises
+  const WHEELIE_DAMP_DOWN = 1;           // ... and while it comes down
   const WHEELIE_LOOK = 0.25;            // keys, no wheelie control: how far ahead [s] the rider's instinct sees a rising front coming
   const SUSP_LIFT = 0.3;                // ... and how much of it goes into how easily the front comes up
 
