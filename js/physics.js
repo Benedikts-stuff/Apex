@@ -61,6 +61,7 @@
   const ABS_HZ = 12;                    // ABS: how often a second it lets the brake go and grabs again
   const TC_FLOOR = 0.3;                  // traction control never cuts the drive below this share of the rear's grip
   const ABS_FWD = 0.35;                 // ABS, braking upright with the weight thrown forward: the rider asks for the stoppie, it lets the rear up this far [rad] (every bike, the Motard too)
+  const SLIDE_BRAKE = 0.46;             // the braking a full slide (20 degrees of slip and more) loses: braking straight stops at least 10 % harder than sliding (tools/phys/slidebrake.check.js)
   const ABS_SOFT = 0.35;                // ABS on the front only lets this share of the braking past the tipping balance through: the stoppie rises about half as fast as with none (more time to react), and still goes over
   const ABS_LIFT = 0.12;                // ABS: the rear may come up this far [rad] under full braking (rear-lift mitigation), unless the level holds it lower
   const SAVE_LEAN = 4 * DEG;            // front slip: how far the bike drops in while the rider holds it up on knee and elbow
@@ -625,7 +626,9 @@
       const sitK = 1 + back * (this.brake > 0.1 ? 0.7 : 0.18);
       const drag = this.kDrag * vf * Math.abs(vf) * tuckK * sitK + (vf > 0.3 ? 0.25 + sd.drag + sd.dragV * vf : 0) + Math.abs(aT) * 0.012 * Math.min(1, Math.abs(this.slipAngle) * 6);
       this.slope = t.gr ? t.gr[this.idx] * (fxv * t.tx[this.idx] + fzv * t.tz[this.idx]) : 0;
-      const aLong = aDrive - aBrk - drag - G * this.slope;
+      // a sliding rear has spent its grip sideways: it brakes less (before, a slide braked 5 - 17 % harder than braking straight)
+      const slideK = 1 - SLIDE_BRAKE * smoothstep(0.05, 0.35, Math.abs(this.slipAngle));
+      const aLong = aDrive - aBrk * slideK - drag - G * this.slope;
       this.vx += (fxv * aLong + rx * aT) * dt; this.vz += (fzv * aLong + rz * aT) * dt;
       this.yaw += omega * dt; this.omega = omega;
       this.x += this.vx * dt; this.z += this.vz * dt;
