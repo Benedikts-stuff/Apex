@@ -14,7 +14,7 @@
       noteEasy: 'Traktions-, Wheelie- und Kurven-ABS greifen früh ein. Zum Reinkommen.', noteSport: 'Keine Hilfen: Highsider, Überschlag und wegrutschendes Vorderrad gibt es. Hinterradbremse und Slides gehören dir.', notePro: 'Wie Sport, nur mit mehr Spielraum: ein paar Grad mehr Schräglage, etwas mehr Grip am Limit, Slides kommen leichter und werfen dich später ab, Trail-Braking zieht stärker. Schneller als Sport, wenn du es kannst.',
       speed: 'TEMPO', accel: 'SCHUB', torque: 'DURCHZUG', agility: 'HANDLING', lean: 'SCHRÄGLAGE', brake: 'BREMSE', record: 'REKORD', go: 'LOS!', finish: 'ZIEL', result: 'ERGEBNIS', ttResult: 'ZEITFAHREN', place: 'PLATZ', fastest: 'SCHNELLSTE RUNDE', newBest: 'NEUE BESTZEIT', lastLap: 'LETZTE RUNDE',
       wheelie: 'WHEELIE', crash_lowside: 'LOWSIDER', crash_highside: 'HIGHSIDER', crash_wall: 'EINSCHLAG', crash_loop: 'ÜBERSCHLAG', crash_stoppie: 'STOPPIE-ABFLUG', crash_offroad: 'ABFLUG', crash_contact: 'KOLLISION', you: 'DU', lapsDone: 'Runden', bestLap: 'Beste Runde', loading: 'STRECKE WIRD GEBAUT', trackMissing: 'Streckendaten fehlen',
-      keys: '<kbd>A</kbd><kbd>D</kbd> Lenken · <kbd>W</kbd> Gas · <kbd>S</kbd> Vorderradbremse · <kbd>Leertaste</kbd> Hinterradbremse<br><kbd>←</kbd><kbd>→</kbd> Körper zur Kurveninnenseite (mehr Grip, mehr Schräglage) · <kbd>↑</kbd> Gewicht nach vorn (besser beschleunigen, weniger Wheelie, Windschatten) · <kbd>↓</kbd> Gewicht nach hinten / aufrichten (besser bremsen, kein Stoppie, Wheelie mit Gas)<br>Leicht bremsen in Schräglage (Trail-Braking) lenkt schärfer ein · Hinterradbremse oder Gewicht nach vorn beim Bremsen stellt das Heck quer<br><kbd>Shift</kbd> halten: sanft Gas geben und bremsen · ohne Körper-Taste hängt sich der Fahrer selbst in die Kurve<br><kbd>C</kbd> Kamera · <kbd>R</kbd> Zurücksetzen · <kbd>Esc</kbd> Pause · <kbd>M</kbd> Ton<br>Gamepad: linker Stick lenken · rechter Stick Körper · RT Gas · LT Vorderradbremse · LB Hinterradbremse',
+      keys: '<kbd>A</kbd><kbd>D</kbd> Lenken · <kbd>W</kbd> Gas · <kbd>S</kbd> Vorderradbremse · <kbd>Leertaste</kbd> Hinterradbremse<br><kbd>←</kbd><kbd>→</kbd> Körper zur Kurveninnenseite (mehr Grip, mehr Schräglage) · <kbd>↑</kbd> Gewicht nach vorn (besser beschleunigen, weniger Wheelie, Windschatten) · <kbd>↓</kbd> Gewicht nach hinten / aufrichten (besser bremsen, kein Stoppie, Wheelie mit Gas)<br>Leicht bremsen in Schräglage (Trail-Braking) lenkt schärfer ein · Hinterradbremse oder Gewicht nach vorn beim Bremsen stellt das Heck quer<br><kbd>Shift</kbd> halten: sanft Gas geben und bremsen · ohne Körper-Taste hängt sich der Fahrer selbst in die Kurve<br><kbd>C</kbd> Kamera · <kbd>R</kbd> Zurücksetzen · <kbd>Esc</kbd> Pause · <kbd>M</kbd> Ton',
       cam_chase: 'VERFOLGER', cam_pole: 'HECKKAMERA', cam_pov: 'FAHRERSICHT', cam_chest: 'BRUSTKAMERA', cam_tv: 'TOP-DOWN', cam_follow: 'MITDREHEND', toSummit: 'BIS ZUM GIPFEL', alt: 'HÖHE', hillclimb: 'Bergrennen', summit: 'GIPFEL',
       hint: [['W', 'GAS'], ['S', 'BREMSE'], ['Leertaste', 'HINTERRAD'], ['A D', 'LENKEN'], ['← → ↑ ↓', 'KÖRPER'], ['C', 'KAMERA']],
       settings: 'EINSTELLUNGEN', setNext: 'Gilt ab dem nächsten Start (Neustart oder nächstes Rennen). Die Auflösung ändert sich sofort.', wx0: 'ABENDSONNE', wx1: 'KLAR', wx2: 'NASS', wetMark: 'NASS', controls: 'STEUERUNG', back: 'ZURÜCK', mainHead: 'HAUPTMENÜ', subTT: 'Allein gegen die Uhr', subRace: 'Gegen die KI zum Gipfel',
@@ -36,7 +36,7 @@
       noteEasy: 'Traction, wheelie and cornering ABS step in early. Good for learning.', noteSport: 'No assists: highsides, loop-outs and front-end tucks included. The rear brake and the slides are all yours.', notePro: 'Like Sport with more room: a few degrees more lean, a little more grip at the limit, slides come easier and throw you off later, trail braking bites harder. Faster than Sport if you can ride it.',
       speed: 'SPEED', accel: 'DRIVE', torque: 'TORQUE', agility: 'HANDLING', lean: 'LEAN', brake: 'BRAKES', record: 'RECORD', go: 'GO!', finish: 'FINISH', result: 'RESULT', ttResult: 'TIME TRIAL', place: 'PLACE', fastest: 'FASTEST LAP', newBest: 'NEW BEST LAP', lastLap: 'FINAL LAP',
       wheelie: 'WHEELIE', crash_lowside: 'LOWSIDE', crash_highside: 'HIGHSIDE', crash_wall: 'IMPACT', crash_loop: 'LOOPED IT', crash_stoppie: 'OVER THE BARS', crash_offroad: 'OFF THE ROAD', crash_contact: 'CONTACT', you: 'YOU', lapsDone: 'laps', bestLap: 'Best lap', loading: 'BUILDING CIRCUIT', trackMissing: 'Track data missing',
-      keys: '<kbd>A</kbd><kbd>D</kbd> steer · <kbd>W</kbd> throttle · <kbd>S</kbd> front brake · <kbd>Space</kbd> rear brake<br><kbd>←</kbd><kbd>→</kbd> hang off to the inside (more grip, more lean) · <kbd>↑</kbd> weight forward (better drive, fewer wheelies, tucks in) · <kbd>↓</kbd> weight back / sit up (better braking, no stoppie, wheelie with throttle)<br>Light braking while leaned (trail braking) turns in sharper · rear brake or weight forward under braking backs the rear in<br>Hold <kbd>Shift</kbd> for gentle throttle and brakes · with no body key held the rider hangs off into the corner by himself<br><kbd>C</kbd> camera · <kbd>R</kbd> reset · <kbd>Esc</kbd> pause · <kbd>M</kbd> mute<br>Gamepad: left stick steer · right stick body · RT throttle · LT front brake · LB rear brake',
+      keys: '<kbd>A</kbd><kbd>D</kbd> steer · <kbd>W</kbd> throttle · <kbd>S</kbd> front brake · <kbd>Space</kbd> rear brake<br><kbd>←</kbd><kbd>→</kbd> hang off to the inside (more grip, more lean) · <kbd>↑</kbd> weight forward (better drive, fewer wheelies, tucks in) · <kbd>↓</kbd> weight back / sit up (better braking, no stoppie, wheelie with throttle)<br>Light braking while leaned (trail braking) turns in sharper · rear brake or weight forward under braking backs the rear in<br>Hold <kbd>Shift</kbd> for gentle throttle and brakes · with no body key held the rider hangs off into the corner by himself<br><kbd>C</kbd> camera · <kbd>R</kbd> reset · <kbd>Esc</kbd> pause · <kbd>M</kbd> mute',
       cam_chase: 'CHASE', cam_pole: 'TAIL CAM', cam_pov: 'HELMET CAM', cam_chest: 'CHEST CAM', cam_tv: 'TOP-DOWN', cam_follow: 'ROTATING', toSummit: 'TO SUMMIT', alt: 'ALTITUDE', hillclimb: 'Hill climb', summit: 'SUMMIT',
       hint: [['W', 'THROTTLE'], ['S', 'BRAKE'], ['Space', 'REAR'], ['A D', 'STEER'], ['← → ↑ ↓', 'BODY'], ['C', 'CAMERA']],
       settings: 'SETTINGS', setNext: 'Takes effect from the next start (restart or next race). The resolution changes at once.', wx0: 'GOLDEN HOUR', wx1: 'CLEAR', wx2: 'WET', wetMark: 'WET', controls: 'CONTROLS', back: 'BACK', mainHead: 'MAIN MENU', subTT: 'Alone against the clock', subRace: 'Race the AI to the summit',
@@ -75,6 +75,9 @@
   Object.assign(STR.de, { lbPrep: 'Die Strecke lädt …', lbPrepWait: 'Warte auf die anderen …' }); Object.assign(STR.en, { lbPrep: 'Loading the track …', lbPrepWait: 'Waiting for the others …' });
   Object.assign(STR.de, { tyrePos: 'REIFENANZEIGE', tyreDown: 'UNTEN', tyreUp: 'OBEN MITTIG', tyreNote: 'Die Leiste, die rot wird, kurz bevor der Reifen wegrutscht: unten in der Mitte oder oben in der Mitte, näher an der Straße vor dir.' });
   Object.assign(STR.en, { tyrePos: 'TYRE GAUGE', tyreDown: 'BOTTOM', tyreUp: 'TOP CENTRE', tyreNote: 'The bar that turns red just before the tyre lets go: bottom centre or top centre, closer to the road ahead.' });
+  // the same hints for a pad: {action} becomes the symbol of the pad in the hand (AX.Pad.glyph), see hintHtml
+  Object.assign(STR.de, { hintPad: [['{throttle}', 'GAS'], ['{frontBrake}', 'BREMSE'], ['{rearBrake}', 'HINTERRAD'], ['{steer}', 'LENKEN'], ['{body}', 'KÖRPER'], ['{camera}', 'KAMERA']], replayHintPad: [['{camera}', 'Kamera'], ['{back}', 'beenden']], replayHintNetPad: [['{prev} {next}', 'Fahrer'], ['{camera}', 'Kamera'], ['{back}', 'beenden']], navPad: [['D-Pad', 'WÄHLEN'], ['{confirm}', 'OK'], ['{back}', 'ZURÜCK']], padOdd: 'Controller nicht erkannt – die Tasten können abweichen' });
+  Object.assign(STR.en, { hintPad: [['{throttle}', 'THROTTLE'], ['{frontBrake}', 'BRAKE'], ['{rearBrake}', 'REAR'], ['{steer}', 'STEER'], ['{body}', 'BODY'], ['{camera}', 'CAMERA']], replayHintPad: [['{camera}', 'Camera'], ['{back}', 'Stop']], replayHintNetPad: [['{prev} {next}', 'Rider'], ['{camera}', 'Camera'], ['{back}', 'Stop']], navPad: [['D-Pad', 'SELECT'], ['{confirm}', 'OK'], ['{back}', 'BACK']], padOdd: 'Controller not recognised – the buttons may differ' });
   Object.assign(STR.de, { replay: 'WIEDERHOLUNG', replayHint: [['C', 'Kamera'], ['Esc', 'beenden']], replayHintNet: [['← →', 'Fahrer'], ['C', 'Kamera'], ['Esc', 'beenden']] }); Object.assign(STR.en, { replay: 'REPLAY', replayHint: [['C', 'Camera'], ['Esc', 'Stop']], replayHintNet: [['← →', 'Rider'], ['C', 'Camera'], ['Esc', 'Stop']] });
   Object.assign(STR.de, { board: 'BESTENLISTE', boardNote: 'Die schnellsten Zeiten aller Spieler auf dieser Strecke. Jede Zeit hat der Server aus ihrer Aufzeichnung nachgefahren.', allBikes: 'ALLE BIKES', bikeL: 'BIKE',
     nameL: 'NAME', nameSet: 'NAME FESTLEGEN', nameAsk: 'Dein Name für die Bestenliste', nameHint: '2 bis 16 Zeichen · Enter: OK · Esc: abbrechen', nameErr: 'Das ging nicht. Anderer Name, oder keine Verbindung?',
@@ -155,7 +158,7 @@
     state: 'menu', track: null, world: null, bikes: [], vis: [], ai: [], player: null, skid: null, smoke: null, sparks: null,
     acc: 0, time: 0, raceTime: 0, lightsT: 0, lightsN: 0, goT: 0, order: [], finishCount: 0, winnerDone: false,
     zoom: 1, camYaw: 0, camLook: new THREE.Vector3(), camPos: new THREE.Vector3(), camInit: false, shake: 0,
-    ghost: null, ghostVis: null, rs: [], lastDown: -1e9, downs: 0, dyn: 1, pr: 1, fpsT: 0, fpsN: 0, fps: 60, slowT: 0, fastT: 0, rec: null, recT: 0, best: null, fastest: 0, wheelieDist: 0, towerT: 0, menuAng: 0, hintT: 0, bannerT: 0, revRpm: 1500, quality: null
+    ghost: null, ghostVis: null, rs: [], lastDown: -1e9, downs: 0, dyn: 1, pr: 1, fpsT: 0, fpsN: 0, fps: 60, slowT: 0, fastT: 0, rec: null, recT: 0, best: null, fastest: 0, wheelieDist: 0, towerT: 0, menuAng: 0, hintT: 0, hintName: '', device: 'keys', pad: null, bannerT: 0, revRpm: 1500, quality: null
   };
   window.APEX = G; G._builds = 0;   // handy for debugging in the console
 
@@ -198,7 +201,7 @@
   function padKeys(p, pr, edge) {
     const menu = G.state === 'menu' || G.state === 'paused' || G.state === 'results' || !!G.netMenu || !!G.nameOpen;
     const back = menu || G.state === 'replay' || (G.watchRest && G.state === 'finished');
-    const press = (code) => { (G.nameOpen ? $('nameIn') : window).dispatchEvent(new KeyboardEvent('keydown', { code, key: code, bubbles: true, cancelable: true })); window.dispatchEvent(new KeyboardEvent('keyup', { code, key: code, bubbles: true })); };
+    const press = (code) => { const ev = (type) => { const e = new KeyboardEvent(type, { code, key: code, bubbles: true, cancelable: true }); e.apexPad = true; return e; }; (G.nameOpen ? $('nameIn') : window).dispatchEvent(ev('keydown')); window.dispatchEvent(ev('keyup')); };      // (apexPad: not a key the rider pressed, the hints stay on the pad)
     if (!back) { PADNAV.dir = ''; return false; }
     if (edge(1)) { press('Escape'); return true; }
     if (!menu) return true;
@@ -211,6 +214,7 @@
   }
   const inp = { steer: 0, throttle: 0, brake: 0, rearBrake: 0, wheelie: false, analog: false, steerAnalog: false, autoHang: true, bodyX: 0, bodyY: 0 };
   window.addEventListener('keydown', (e) => {
+    if (!e.apexPad) setDevice('keys');
     if (G.nameOpen) return;      // typing a name (askName): the keys belong to the input
     if (e.repeat) { if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault(); return; }
     keys[e.code] = true; kqPush(e.code, true, e.timeStamp); sound.init();
@@ -235,15 +239,44 @@
   window.addEventListener('keyup', (e) => { keys[e.code] = false; kqPush(e.code, false, e.timeStamp); });
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; kbSync(); if (!G.net && (G.state === 'race' || G.state === 'countdown')) togglePause(); });      // (a lobby race goes on without you)
   window.addEventListener('pointerdown', () => sound.init());
+  window.addEventListener('mousedown', () => setDevice('keys'));
   window.addEventListener('wheel', (e) => { if (G.state !== 'menu') G.zoom = clamp(G.zoom * (e.deltaY > 0 ? 1.08 : 0.925), 0.6, 1.7); }, { passive: true });
   /* the pad, once a frame (its menu keys and buttons act here, once); what it asks of the bike is kept in padIn for readInput */
   const padIn = { on: false, act: false, st: 0, gt: 0, gb: 0, rb: 0, rx: 0, ry: 0 };
+  /* which pad is in the hand: the one that last had input (a button newly pressed, a stick newly past half), else the one that was, else
+     the first connected. Its family decides the symbols of the hints; G.device is what the rider touched last (keys or pad) */
+  const padSig = {};      // per pad index: what was active at the last look (button bits, stick directions)
+  let padOddShown = false;
+  const padInfo = (p) => { const std = p.mapping === 'standard'; return { index: p.index, family: std ? AX.Pad.family(p.id) : 'generic', std }; };
+  function padOdd(p) { if (p.mapping !== 'standard' && !padOddShown) { padOddShown = true; toast(T.padOdd, 'warn', 4500); } }
+  function setPad(p) {
+    const n = padInfo(p), o = G.pad; padOdd(p);
+    if (o && o.index === n.index && o.family === n.family && o.std === n.std) return;
+    G.pad = n; refreshHints();
+  }
+  function setDevice(d) { if (G.device === d) return; G.device = d; refreshHints(); }
+  function pickPad(pads) {
+    let cur = null, fresh = null, first = null;
+    for (const p of pads) {
+      if (!p || !p.connected) continue;
+      const sig = new Set(); for (let i = 0; i < p.buttons.length; i++) if (p.buttons[i] && p.buttons[i].pressed) sig.add('b' + i);
+      for (let i = 0; i < p.axes.length; i++) if (Math.abs(p.axes[i]) > 0.5) sig.add('a' + i + (p.axes[i] < 0 ? '-' : '+'));
+      const was = padSig[p.index] || new Set(); padSig[p.index] = sig;
+      if (!fresh && [...sig].some((k) => !was.has(k))) fresh = p;
+      if (!first) first = p; if (G.pad && p.index === G.pad.index) cur = p;
+    }
+    const p = fresh || cur || first;
+    if (p) { setPad(p); if (fresh) setDevice('pad'); }
+    return p ? [p] : [];
+  }
+  window.addEventListener('gamepadconnected', (e) => { if (e.gamepad) { padOdd(e.gamepad); if (!G.pad) setPad(e.gamepad); } });
+  window.addEventListener('gamepaddisconnected', (e) => { if (e.gamepad) delete padSig[e.gamepad.index]; if (e.gamepad && G.pad && G.pad.index === e.gamepad.index) { G.pad = null; setDevice('keys'); refreshHints(); } });
   function readPad() {
     if (G.netMenu) { for (const k in keys) keys[k] = false; kbSync(); }      // the menu over a lobby race takes the keys; the bike rolls on by itself
     padIn.on = false;
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    for (const p of pads) {
-      if (!p || !p.connected) continue; const b = (i) => (p.buttons[i] ? p.buttons[i].value : 0), pr = (i) => !!(p.buttons[i] && p.buttons[i].pressed);
+    for (const p of pickPad(pads)) {
+      const b = (i) => (p.buttons[i] ? p.buttons[i].value : 0), pr = (i) => !!(p.buttons[i] && p.buttons[i].pressed);
       { const edge = (i) => pr(i) && !padPrev[i];      // in a menu the pad drives the menu, not the bike (Start: padStart, as in a run)
         if (padKeys(p, pr, edge)) { if (edge(9)) padStart(); padPrev = {}; for (let i = 0; i < p.buttons.length; i++) padPrev[i] = pr(i); break; } }
       const dz = (v) => (Math.abs(v) < 0.1 ? 0 : (v - Math.sign(v) * 0.1) / 0.9); const ax = dz(p.axes[0] || 0);
@@ -1127,7 +1160,7 @@
     levelNext();
     if (G.nameOpen) closeName();      // (the welcome box may have opened just as you pressed START)
     setupSession(); G.netMenu = false; show('menu', false); show('results', false); show('pause', false); show('hud', true); document.body.classList.add('playing'); $('banner').classList.add('hidden');
-    $('hint').innerHTML = keyList(T.hint); $('hint').style.opacity = 1; G.hintT = 9; G.camInit = false; G.zoom = 1; G.towerT = 0; sound.setDuck(1);
+    setHint('hint'); $('hint').style.opacity = 1; G.hintT = 9; G.camInit = false; G.zoom = 1; G.towerT = 0; sound.setDuck(1);
     if (G.net && G.spectate && !G.net.startAt) { G.state = 'race'; show('lights', false); G.world.setStartLights(0); }      // (watching a race already on: straight in)
     else if (S.mode === 'race' || G.track.open || G.net) { G.state = 'countdown'; G.lightsT = 0; G.lightsN = 0; G.goT = G.net ? 7 : 5.6 + 0.5 + Math.random() * 1.3; G.revRpm = G.player.spec.idle; G.world.setStartLights(0); setLights(0); }
     else { G.state = 'race'; show('lights', false); G.world.setStartLights(0); G.player.vx = Math.cos(G.player.yaw) * 8; G.player.vz = Math.sin(G.player.yaw) * 8; }
@@ -1693,7 +1726,7 @@
       r.fade = r.fadeT = 1; r.fadeShown = 1; fadeRemote(r.vis, 1); r.tag.style.opacity = '';      // (one faded as the race ended is whole again)
     }
     G.state = 'replay'; show('results', false); show('hud', true); show('lights', false); sound.setDuck(1); G.camInit = false;
-    banner(T.replay, '', 1.6); $('hint').innerHTML = keyList(G.replayNet ? T.replayHintNet : T.replayHint); $('hint').style.opacity = 1; G.hintT = 4;
+    banner(T.replay, '', 1.6); setHint(G.replayNet ? 'replayHintNet' : 'replayHint'); $('hint').style.opacity = 1; G.hintT = 4;
     if (G.ghostVis) G.ghostVis.root.visible = false;
   }
   function endReplay() { if (G.state !== 'replay') return; for (const id in (G.remote || {})) { const r = G.remote[id]; if (r.replay) { r.replay = null; r.vis.root.visible = false; r.vis.rider.group.visible = false; remoteMarks(r, true); } } G.replayNet = false; G.watch = null; G.replay = null; G.replayEnd = 0; G.player.finished = true; G.ai[0] = new AX.AIRider(G.player, G.track, 0.82, 5); G.ai[0].react = 0; G.player.assist = AX.ASSISTS.easy; showResults(); }      // (the bike rolls on behind the results as after the run)
@@ -1812,6 +1845,14 @@
   const MS = { scr: 'main', row: 4, corner: 0, chip: 0 };      // the main screen: rows 0 track, 1 bike, 2 setup chips, 3 mode, 4 START, 5 the corner (settings, controls, name)
   const LISTS = { m: { el: 'mList', note: 'mNote', items: [], sel: 0 }, p: { el: 'pList', note: 'pNote', items: [], sel: 0 }, r: { el: 'rList', items: [], sel: 0 } };
   const keyList = (arr) => arr.map(([k, l]) => '<span>' + k.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('') + ' ' + l + '</span>').join('');
+  /* a hint row (T.hint, T.nav, T.replayHint ...) for what is in the hands: the keys, or T.<name>Pad with each {action} as the symbol of the
+     pad's family */
+  function hintHtml(name = 'hint') {
+    const pad = G.device === 'pad' && T[name + 'Pad'];
+    return keyList(pad ? T[name + 'Pad'].map(([k, l]) => [k.replace(/\{(\w+)\}/g, (m, a) => AX.Pad.glyph(G.pad ? G.pad.family : 'generic', a) || m), l]) : T[name]);
+  }
+  function setHint(name) { G.hintName = name; $('hint').innerHTML = hintHtml(name); }
+  function refreshHints() { if (G.hintName) $('hint').innerHTML = hintHtml(G.hintName); if (G.state === 'menu' && $('mKeys').innerHTML) $('mKeys').innerHTML = hintHtml('nav'); }
   function activeList() { return G.state === 'menu' ? LISTS.m : G.state === 'paused' || G.netMenu ? LISTS.p : LISTS.r; }
   function curOpt(it) { return it.opts.find((o) => String(o[0]) === String(S[it.k])) || it.opts[0]; }
   // where the pointer is (real moves only): a list drawn again under a pointer that stands still must not take its row as a choice
@@ -2202,7 +2243,7 @@
     L.items = menuItems(); L.sel = clamp(L.sel, 0, L.items.length - 1);
     $('mHead').textContent = { bike: T.chooseBike, race: T.modeRace, tt: T.modeTT, friends: T.friends, settings: T.settings, controls: T.controls, lobby: T.lobby }[MS.scr] || '';
     $('brandSub').textContent = AX.TRACKS[S.track].name;
-    renderList(L); $('mKeys').innerHTML = keyList(T.nav); renderSide();
+    renderList(L); $('mKeys').innerHTML = hintHtml('nav'); renderSide();
   }
   function renderSide() {
     const scr = MS.scr, bi = $('bikeInfo'), ti = $('trackInfo'), ctl = $('mControls');

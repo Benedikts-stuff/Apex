@@ -1,7 +1,7 @@
 /* APEX: headless Chrome harness for the UI checks. The real game in headless Chrome driven over CDP (sound off: vol 0 in
    apex3_settings before the page loads, and --mute-audio).
      const srv = await startServer({ lobby }); const page = await openGame(srv.port, { settings, query, host, cpu, net });
-     page.ev(expr) / reload() / key(code) / pad(state|null) / shot(file) / waitFor(expr, ms) / requests() / close();   srv.stop()
+     page.ev(expr) / reload() / key(code) / pad(state|[states]|null) / shot(file) / waitFor(expr, ms) / requests() / close();   srv.stop()
    openGame's `file: true` opens index.html from file:// (no server; port unused); `size` ([w, h], default [640, 360]) is the window; `storage` ({ key: value }) goes into localStorage before the page loads (e.g. apex_online_v1: a player with a name);
    requests() lists the URLs the page asked for so far (CDP Network.requestWillBeSent).
    Needs python3 and Chrome: CHROME=<path>, else the usual place on macOS or /usr/bin/google-chrome. */
@@ -54,8 +54,11 @@ export async function openGame(port, { settings = {}, query = '', host = 'localh
       ev,
       reload: () => send('Page.navigate', { url }),      // the same address once more, with whatever the browser cache keeps now
       key: async (code) => { await ev(`(() => { for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code: ${JSON.stringify(code)}, key: ${JSON.stringify(code)}, bubbles: true, cancelable: true })); })()`); },
+      // pad(state): ONE fake pad at index 0; pad([s0, s1, ...]): one per index (null = none there); pad(null): none. A state is
+      // { id, mapping ('standard' unless given), buttons: [values], axes: [4 values] }
       pad: async (state) => {
-        await ev(state ? `(() => { const s = ${JSON.stringify(state)}, btn = (s.buttons || []).map((v) => ({ pressed: v > 0.5, touched: v > 0.5, value: v })), pad = { id: s.id || 'Standard Gamepad', index: 0, connected: true, mapping: s.mapping === undefined ? 'standard' : s.mapping, timestamp: performance.now(), buttons: btn, axes: s.axes || [0, 0, 0, 0] }; navigator.getGamepads = () => [pad, null, null, null]; })()` : '(() => { navigator.getGamepads = () => [null, null, null, null]; })()');
+        const list = state ? (Array.isArray(state) ? state : [state]) : [];
+        await ev(`(() => { const L = ${JSON.stringify(list)}; const pads = [0, 1, 2, 3].map((i) => { const s = L[i]; if (!s) return null; const btn = (s.buttons || []).map((v) => ({ pressed: v > 0.5, touched: v > 0.5, value: v })); return { id: s.id || 'Standard Gamepad', index: i, connected: true, mapping: s.mapping === undefined ? 'standard' : s.mapping, timestamp: performance.now(), buttons: btn, axes: s.axes || [0, 0, 0, 0] }; }); navigator.getGamepads = () => pads; })()`);
       },
       shot: async (file) => { const r = await send('Page.captureScreenshot', { format: 'png' }); if (!r.result || !r.result.data) throw new Error('no screenshot'); fs.writeFileSync(file, Buffer.from(r.result.data, 'base64')); },
       waitFor: async (expr, ms = 60000) => {
