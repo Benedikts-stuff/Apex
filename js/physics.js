@@ -61,6 +61,7 @@
   const ABS_HZ = 12;                    // ABS: how often a second it lets the brake go and grabs again
   const TC_FLOOR = 0.3;                  // traction control never cuts the drive below this share of the rear's grip
   const ABS_FWD = 0.35;                 // ABS, braking upright with the weight thrown forward: the rider asks for the stoppie, it lets the rear up this far [rad] (every bike, the Motard too)
+  const SLIDE_BRAKE = 0.27;             // the braking a full slide (20 degrees of slip and more) gives up: its sideways force brakes too; straight braking stays 5 - 10 % ahead, the rally 19 % (0.46 felt like ice, 0.17 left it 0 - 3 %)
   const UPRIGHT_BRAKE = 0.11;           // braking upright with the rear not sliding bites this much harder: straight braking stops about 10 % harder than before b0636ea, a slide brakes as it did (tools/phys/slidebrake.check.js)
   const ABS_SOFT = 0.35;                // ABS on the front only lets this share of the braking past the tipping balance through: the stoppie rises about half as fast as with none (more time to react), and still goes over
   const ABS_LIFT = 0.12;                // ABS: the rear may come up this far [rad] under full braking (rear-lift mitigation), unless the level holds it lower
@@ -628,7 +629,9 @@
       this.slope = t.gr ? t.gr[this.idx] * (fxv * t.tx[this.idx] + fzv * t.tz[this.idx]) : 0;
       // braking upright and straight, the rear not sliding, bites harder (UPRIGHT_BRAKE); leaned over or sliding it brakes as it always did
       const uprightK = 1 + UPRIGHT_BRAKE * (1 - smoothstep(0.05, 0.35, Math.abs(this.slipAngle))) * (1 - smoothstep(0.15, 0.4, Math.abs(this.lean))) * (1 - smoothstep(0.005, 0.03, Math.abs(this.pitch)));      // (both wheels on the road: not in a wheelie or a stoppie)
-      const aLong = aDrive - aBrk * uprightK - drag - G * this.slope;
+      // ... and a sliding rear, which slows the bike with its sideways force as well, gives up a little of its braking (SLIDE_BRAKE)
+      const slideK = 1 - SLIDE_BRAKE * smoothstep(0.05, 0.35, Math.abs(this.slipAngle));
+      const aLong = aDrive - aBrk * uprightK * slideK - drag - G * this.slope;
       this.vx += (fxv * aLong + rx * aT) * dt; this.vz += (fzv * aLong + rz * aT) * dt;
       this.yaw += omega * dt; this.omega = omega;
       this.x += this.vx * dt; this.z += this.vz * dt;
