@@ -15,6 +15,10 @@ const DS = { id: '054c-0ce6-DualSense Wireless Controller', mapping: 'standard',
 const GEN = { id: 'Standard Gamepad', mapping: 'standard', buttons: [] };
 const held = (base, ...idx) => Object.assign({}, base, { buttons: Array.from({ length: Math.max(...idx) + 1 }, (_, i) => (idx.includes(i) ? 1 : 0)) });
 
+// the rectangles of the footer and the credits line, both shown, do not intersect
+const creditsClear = (pg) => pg.ev(`(() => { const a = document.getElementById('mFoot'), b = document.getElementById('mCredits'); if (b.classList.contains('hidden') || !b.textContent) return false; if (getComputedStyle(a).display === 'none') return true;      // (no footer in a small window)
+  const r = a.getBoundingClientRect(), q = b.getBoundingClientRect(); return r.right <= q.left || q.right <= r.left || r.bottom <= q.top || q.bottom <= r.top; })()`);
+
 const srv = await startServer({ lobby: true });
 let page;
 try {
@@ -34,6 +38,12 @@ try {
   ok(await scr() === 'main', 'the menu starts on the main screen');
   await page.key('Escape'); await sleep(200);
   ok(await scr() === 'main' && await page.ev('APEX.state') === 'menu', 'Escape on the main screen does nothing');
+
+  // a real-road track shows the credits line: the footer and the credits never overlap (at 1280x720 and in a small window, see below)
+  await page.ev('APEX._settings.track = "oberjoch"; APEX._ui.goScr("tt"); APEX._ui.goScr("main")');
+  ok(await creditsClear(page), 'Oberjoch: the credits line and the main footer do not overlap (1280x720)');
+  if (shots) { fs.mkdirSync(shots, { recursive: true }); await manual(false); await sleep(2500); await page.shot(path.join(shots, 'task-8-credits-1280.png')); await manual(true); }
+  await page.ev('APEX._settings.track = "waldring"; APEX._ui.goScr("tt"); APEX._ui.goScr("main")');
 
   // the mode pages: the mode row (4), Enter opens the page of the chosen mode
   await ups(9); await downs(4);
@@ -120,6 +130,14 @@ try {
   await press(held(GEN, 9));
   ok(await page.ev('APEX.state') === 'race', 'pad 9 closes the pause');
   await press(null);
+  // the same in a small window
+  const small = await openGame(srv.port, { settings: { track: 'oberjoch', bike: 'corsa', pick: 'tt', lang: 'de' }, storage: { apex_online_v1: { id: 'test-nav', secret: 'secret-nav', name: 'Nav' } }, size: [640, 360] });
+  try {
+    await small.waitFor('window.APEX && APEX.state === "menu" && APEX.world && document.getElementById("loading").classList.contains("hidden")', 120000);
+    await small.waitFor('!document.getElementById("mFoot").classList.contains("hidden") && document.getElementById("mFoot").innerHTML', 20000);
+    ok(await creditsClear(small), 'Oberjoch: the credits line and the main footer do not overlap (640x360)');
+    if (shots) { await sleep(2500); await small.shot(path.join(shots, 'task-8-credits-640.png')); }
+  } finally { await small.close(); }
 } catch (e) { bad++; console.log('FAIL ' + e.message); }
 finally { if (page) await page.close(); srv.stop(); }
 process.exit(bad ? 1 : 0);
