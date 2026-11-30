@@ -4,9 +4,9 @@
      toRideS  START -> the countdown or the race begins (START is pressed when the page can take it: a page still busy building behind
               the menu answers late, so this can come out short)
      totalS   navigation -> the countdown or the race begins: menu plus START, with such a build in it. The number to compare
-     buildMs  the world's own build time (APEX.world.styleInfo.ms: styled worlds only)
+     buildMs  the world's own build time (APEX._buildMs: the last buildWorld, from START or, for a track the boot builds, the boot)
      stall    during START -> ride: the longest gap between two frames and the longest long task (ms): a frozen progress bar
-   node tools/ui/loadtime.mjs [--root <folder of a checkout>] [--tracks capovento,oberjoch]
+   node tools/ui/loadtime.mjs [--root <folder of a checkout>] [--tracks capovento,oberjoch] [--loads cold]   (--loads cold: no warm visit)
    The folder is served the way Vercel serves it: gzip for text, ETag + 304, Cache-Control from that folder's vercel.json (without a
    rule: Vercel's default, public, max-age=0, must-revalidate). So an older checkout can be measured against the same page. */
 import http from 'http';
@@ -17,7 +17,7 @@ import crypto from 'crypto';
 import { openGame, ROOT } from './lib.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
-const root = path.resolve(arg('root', ROOT)), tracks = arg('tracks', 'capovento,oberjoch').split(',');
+const root = path.resolve(arg('root', ROOT)), tracks = arg('tracks', 'capovento,oberjoch').split(','), loads = arg('loads', 'cold,warm').split(',');
 const PROFILE = { cpu: 4, net: { mbit: 20, latencyMs: 40 } };
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
 const TEXT = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg']);
@@ -66,12 +66,12 @@ async function measure(port, track) {
   const page = await openGame(port, { settings: { track, mode: 'tt' }, ...PROFILE });
   try {
     const out = { track };
-    for (const load of ['cold', 'warm']) {
+    for (const load of loads) {
       if (load === 'warm') { SENT.files = SENT.n304 = SENT.mb = 0; const o = await page.ev('performance.timeOrigin'); await page.reload(); await page.waitFor('performance.timeOrigin !== ' + o, 20000); }
       const toMenu = await poll(page, MENU, 240000, 'the menu');
       await page.ev(WATCH);
       await poll(page, '__w.rideAt !== null', 240000, 'the ride');
-      const w = await page.ev('({ s: (__w.rideAt - __w.t0) / 1000, total: __w.rideAt / 1000, startedAt: __w.t0 / 1000, gap: __w.gap, lt: __w.longTask, ms: APEX.world && APEX.world.styleInfo ? APEX.world.styleInfo.ms : null })');
+      const w = await page.ev('({ s: (__w.rideAt - __w.t0) / 1000, total: __w.rideAt / 1000, startedAt: __w.t0 / 1000, gap: __w.gap, lt: __w.longTask, ms: APEX._buildMs != null ? APEX._buildMs : APEX.world && APEX.world.styleInfo ? APEX.world.styleInfo.ms : null })');
       out[load] = { toMenuS: round(toMenu / 1000), toRideS: round(w.s), totalS: round(w.total), startedAtS: round(w.startedAt), sent: { files: SENT.files, n304: SENT.n304, mb: round(SENT.mb) }, stall: { maxFrameGapMs: Math.round(w.gap), longTaskMs: w.lt } };
       if (out.buildMs === undefined || load === 'cold') out.buildMs = w.ms;
     }

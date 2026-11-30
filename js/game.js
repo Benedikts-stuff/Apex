@@ -274,7 +274,7 @@
   /* ------------------------------------------------------------------ building a session */
   function buildWorld(trackId) {
     if (G.world && G.track.id === trackId && G.quality === S.quality && G.sky === S.sky) return;
-    G._builds++;      // (a count of the worlds built, for tools/ui)
+    G._builds++; const t0 = performance.now();      // (a count of the worlds built, and how long the last one took, for tools/ui)
     clearBikes(); if (G.mirror) AX.WetMirror.dispose(G.mirror); if (G.world) G.world.dispose();
     G.track = new AX.Track(trackId); G.world = new AX.World(renderer, G.track, { quality: S.quality, sky: S.sky }); AX.Models.contactGround(G.world.scene); G.quality = S.quality; G.sky = S.sky;
     G.mirror = AX.WetMirror.setup(G.world, renderer, S.quality);      // after the rain: the bikes mirrored in the road (null when dry, and on Ultra and Trash)
@@ -284,7 +284,7 @@
     G.spray = G.world.wet ? new AX.Particles(G.world.scene, 1200, false, { crisp: true }) : null;      // after the rain: the spray off the tyres (a dry world has none, and pays nothing for it)
     if (G.speedLines) G.speedLines.dispose(); G.speedLines = new AX.SpeedLines(G.world.scene, 40);
     camera.far = G.world.farClip || 9000;      // a real road's world reaches its far mountains (js/realworld.js); the rest keep 9 km
-    buildMinimap(); G.camInit = false; resize();
+    buildMinimap(); G.camInit = false; resize(); G._buildMs = Math.round(performance.now() - t0);
   }
   function clearBikes() {
     for (const v of G.vis) AX.Models.disposeBike(v); if (G.ghostVis) { AX.Models.disposeBike(G.ghostVis); G.ghostVis = null; }
@@ -1716,6 +1716,11 @@
   function confirmPauseSettings() { const go = pendingGfx(); MS.gfx0 = null; if (go) resize(); pauseMain(1); }
   function backPauseSettings() { dropGfx(); pauseMain(1); }
   function leavePauseSettings() { if (G.pauseScr === 'settings') dropGfx(); }      // the pause closes over the settings (resumed, the results): unconfirmed graphics are dropped, as with BACK
+  /* the world the boot may build behind the menu. Measured with tools/ui/loadtime.mjs on the weak laptop (CPU 4x slower, 20 Mbit/s;
+     buildWorld ms, 30.11.): waldmoto 23 400, mesaroja 30 200, capovento 41 500, pass 44 100, waldring 48 400, kesselberg 57 700
+     (+3.3 MB), oberjoch 67 100 (+3.3 MB). None builds in the ~5 s that would make it cheap, so the boot builds the cheapest,
+     the Waldmoto, whatever track is saved, and the saved one waits for START (Leitregel: build once, after START) */
+  const MENU_WORLD = MENU_TRACKS.includes('waldmoto') ? 'waldmoto' : MENU_TRACKS[0], BOOT_WORLDS = [MENU_WORLD];
   function toMenu(scr) {
     tapeSave(false); G.boardGhost = null; G.net = null; G.spectate = false; clearRemotes();
     G.state = 'menu'; G.netMenu = false; show('pause', false); show('results', false); show('hud', false); show('menu', true); document.body.classList.remove('playing');
@@ -1725,9 +1730,10 @@
   }
   /* the 3D world behind the menu with your bike on it. The world on show stays its track: a track you choose is built at START
      (the Leitregel: choosing only redraws the cards). keepWorld: the world as it is; without it the world on show is built again
-     if the quality or the sky changed (graphics CONFIRM). Only with no world yet (the boot) is S.track built */
+     if the quality or the sky changed (graphics CONFIRM). With no world yet (the boot) a cheap one is built: S.track if it is in
+     BOOT_WORLDS, else MENU_WORLD - the card still shows S.track, START builds it (the one long wait) */
   function menuPreview(keepWorld) {
-    const tr = G.world ? G.track.id : S.track, keep = keepWorld && !!G.world;
+    const tr = G.world ? G.track.id : BOOT_WORLDS.includes(S.track) ? S.track : MENU_WORLD, keep = keepWorld && !!G.world;
     if (!AX.Assets.bikeReady(S.bike)) {      // still loading: what is on show stays until it is in (unless the world itself needs building)
       const id = S.bike; AX.Assets.ensureBike(id).then(() => { if (G.state === 'menu' && S.bike === id) menuPreview(keepWorld); });
       if (G.player && G.world && (keep || (G.quality === S.quality && G.sky === S.sky))) return;

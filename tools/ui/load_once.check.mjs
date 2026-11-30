@@ -1,7 +1,7 @@
 /* APEX: the world is built once, after START (Leitregel, Phase 1 design A). Choosing a track, a bike or a SETUP chip builds
    nothing and fetches no world file; START on Oberjoch shows its download in percent and builds once; the menu after the race
    keeps that world. In a lobby: the host's track picks build nothing, his START builds once in every browser, and back in the
-   lobby after the race (the host has picked another track meanwhile) nothing is built.   node tools/ui/load_once.check.mjs [solo|lobby|fallback] */
+   lobby after the race (the host has picked another track meanwhile) nothing is built. A saved expensive track is not built at boot.   node tools/ui/load_once.check.mjs [solo|boot|lobby|fallback] */
 import { startServer, openGame, sleep } from './lib.mjs';
 
 let bad = 0;
@@ -81,6 +81,30 @@ async function lobby() {
   finally { if (A) await A.close(); if (B) await B.close(); srv.stop(); }
 }
 
+// a saved expensive track (Oberjoch): the boot builds a cheap menu world, never fetches or builds Oberjoch; the card shows Oberjoch,
+// and START builds it, once, with its download in percent (ruling R10)
+async function boot() {
+  const srv = await startServer();
+  let page;
+  try {
+    page = await openGame(srv.port, { net: { mbit: 20, latencyMs: 20 }, settings: { track: 'oberjoch' } });
+    await page.waitFor('window.APEX && APEX.state === "menu" && APEX.world && document.getElementById("loading").classList.contains("hidden")', 120000);
+    await sleep(500);
+    const st = await page.ev('({ builds: APEX._builds, shown: APEX.track.id, chosen: APEX._settings.track, card: (document.querySelector(".mm-tracks .mm-card.on") || {}).dataset.track, real: !!AX.TRACKS[APEX.track.id].real, oj: !!(AX.TRACK_WORLD && AX.TRACK_WORLD.oberjoch) })');
+    const fetched = page.requests().filter((u) => /tracks\/oberjoch\.world\.js/.test(u));
+    ok(st.builds === 1 && st.shown !== 'oberjoch' && !st.real, 'the menu stands on one cheap world (' + st.shown + ', ' + st.builds + ' build)');
+    ok(st.chosen === 'oberjoch' && st.card === 'oberjoch', 'the card shows the saved Oberjoch (' + st.card + ')');
+    ok(fetched.length === 0 && !st.oj, 'Oberjoch\'s world neither fetched nor loaded before START (' + fetched.length + ')');
+    await watchLoad(page);
+    ok(await page.ev('APEX._ms.row') === 4, 'on START'); await page.key('Enter');
+    await page.waitFor('APEX.state === "countdown"', 180000);
+    const log = await page.ev('window.__load'), pct = log.map((t) => /(\d+)\s*%/.exec(t)).filter(Boolean).map((m) => +m[1]);
+    ok(pct.length >= 2 && pct.every((v, i) => i === 0 || v >= pct[i - 1]) && pct[pct.length - 1] > pct[0], 'START: Oberjoch\'s download in percent (' + pct[0] + ' .. ' + pct[pct.length - 1] + ', ' + pct.length + ' steps)');
+    ok(await page.ev('APEX._builds') === 2 && await page.ev('APEX.track.id') === 'oberjoch', 'START built Oberjoch once (' + await page.ev('APEX._builds') + ' builds in all)');
+  } catch (e) { bad++; console.log('FAIL ' + e.message); }
+  finally { if (page) await page.close(); srv.stop(); }
+}
+
 // where the bytes cannot be counted against a size: a file js/sizes.js does not know shows MB; from file:// (no fetch) the
 // files come as plain script tags, without progress, and START still works
 async function fallback() {
@@ -90,7 +114,7 @@ async function fallback() {
     page = await openGame(srv.port, { net: { mbit: 40, latencyMs: 20 }, settings: { track: 'kesselberg', lang: 'de' } });      // (German: x,x MB)
     await page.waitFor('window.APEX && APEX.state === "menu" && APEX.world && document.getElementById("loading").classList.contains("hidden")', 120000);
     const b0 = await builds(page);
-    // (the boot built Kesselberg; another real track for START, its size forgotten)
+    // (a real track for START, its size forgotten)
     await page.ev('APEX._settings.track = "oberjoch"; delete AX.FILE_SIZES["tracks/oberjoch.world.js"]');
     await watchLoad(page); await page.ev('APEX._ui.startFromMenu()');
     await page.waitFor('APEX.state === "countdown"', 180000);
@@ -111,8 +135,9 @@ async function fallback() {
   finally { if (page) await page.close(); }
 }
 
-const only = process.argv[2];      // (solo, lobby or fallback: just that part)
+const only = process.argv[2];      // (solo, boot, lobby or fallback: just that part)
 if (!only || only === 'solo') await solo();
+if (!only || only === 'boot') await boot();
 if (!only || only === 'lobby') await lobby();
 if (!only || only === 'fallback') await fallback();
 process.exit(bad ? 1 : 0);
