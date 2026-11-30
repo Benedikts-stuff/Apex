@@ -17,16 +17,9 @@
    Then the lean ramp (__rgRamp: no joint jumps over 1-3 frames, JUMP) and the same ramp paused mid-swell (__rgPause: syncBike with
    dt 0, as a paused game calls it - no joint moves while paused, HELD, and the swell goes on from there without a kick, JUMP).
    Needs python3 (serve.py) and Chrome: CHROME=<path>, else the usual place on macOS or /usr/bin/google-chrome. Runs 3 at a time. */
-import { spawn } from 'child_process';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
-import { fileURLToPath } from 'url';
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+import { startServer, openGame } from '../ui/lib.mjs';
 const TOL = 0.005, TOL_PASS = 0.012, TOUCH = 0.005, JUMP = 0.015, HELD = 0.0001;      // [m] (JUMP: a jump over 1-3 frames, kickOf; a contact made or let go at a quick lean scores up to ~1.1 cm; HELD: what a joint may move while the game is paused)
 const ARGS = process.argv.slice(2).filter((a) => !a.startsWith('--')), PAIRS = ARGS.length ? ARGS : ['capovento:duetto', 'capovento:corsa', 'mesaroja:duetto', 'waldring:duetto', 'waldmoto:supermoto', 'pass:duetto'];
-const CHROME = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome'].find((p) => fs.existsSync(p));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* the kick (see __rgRamp): has a joint jumped - over one, two or three frames (m)? Its path before frame f (the parabola through its
@@ -209,21 +202,11 @@ const SETUP = `(() => { const G = APEX, w = G.world, T = THREE, cells = new Map(
   return parts.length; })()`;
 
 async function run(pair, port) {
-  const [track, bike] = pair.split(':'), dbg = 9300 + Math.floor(Math.random() * 600), prof = fs.mkdtempSync(path.join(os.tmpdir(), 'apex-rg-'));
-  const ch = spawn(CHROME, ['--headless=new', '--remote-debugging-port=' + dbg, '--user-data-dir=' + prof, '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio', '--no-first-run', '--window-size=640,360', 'about:blank'], { stdio: 'ignore' });
+  const [track, bike] = pair.split(':');
+  const page = await openGame(port, { host: '127.0.0.1', settings: { lang: 'de', quality: 'high', bike, cam: 'chase', mode: 'tt', track, sky: 'violet', assist: 'sport' } });
+  const ev = page.ev;
   try {
-    let tgt; for (let k = 0; k < 60 && !tgt; k++) { await sleep(300); try { tgt = (await (await fetch('http://127.0.0.1:' + dbg + '/json')).json()).find((t) => t.type === 'page'); } catch (e) { /* not up yet */ } }
-    if (!tgt) throw new Error('no Chrome');
-    const ws = new WebSocket(tgt.webSocketDebuggerUrl); await new Promise((r) => { ws.onopen = r; });
-    let id = 0; const pend = new Map(); ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); } };
-    const send = (method, params = {}) => new Promise((r) => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
-    const ev = async (expr) => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 600)); return r.result.result.value; };
-    await send('Runtime.enable'); await send('Page.enable');
-    // the sound off before anything of the game runs
-    await send('Page.addScriptToEvaluateOnNewDocument', { source: `try { const o = JSON.parse(localStorage.getItem('apex3_settings') || '{}'); Object.assign(o, { vol: 0, lang: 'de', quality: 'high', bike: '${bike}', cam: 'chase', mode: 'tt', track: '${track}', sky: 'violet', assist: 'sport' }); localStorage.setItem('apex3_settings', JSON.stringify(o)); } catch (e) {}` });
-    await send('Page.navigate', { url: 'http://127.0.0.1:' + port + '/index.html' });
-    let up = false; for (let k = 0; k < 600 && !up; k++) { await sleep(1000); try { up = await ev('!!(window.APEX && APEX.state === "menu" && APEX.world)'); } catch (e) { /* loading */ } }
-    if (!up) throw new Error('the game did not load');
+    await page.waitFor('window.APEX && APEX.state === "menu" && APEX.world', 600000);
     const set = JSON.parse(await ev('JSON.stringify({ vol: APEX._settings.vol, track: APEX.track && APEX.track.id, bike: APEX._settings.bike })'));
     if (set.vol !== 0 || set.track !== track) throw new Error('settings not taken: ' + JSON.stringify(set));
     await ev('(() => { const G = APEX; G._manual = true; G._noRender = true; G._ui.startFromMenu(); })()');
@@ -237,16 +220,15 @@ async function run(pair, port) {
     }
     await ev('__rgSweep()');
     const ramp = await ev('__rgRamp()'), pause = await ev('__rgPause()');
-    const res = JSON.parse(await ev('JSON.stringify({ ride: __rg, sweep: __rgSweepRes })')); res.ramp = ramp; res.pause = pause; ws.close(); return { pair, res };
-  } finally { ch.kill('SIGKILL'); try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) { /* in use */ } }
+    const res = JSON.parse(await ev('JSON.stringify({ ride: __rg, sweep: __rgSweepRes })')); res.ramp = ramp; res.pause = pause; return { pair, res };
+  } finally { await page.close(); }
 }
 
 const ST = selfTest(); ST.lines.forEach((l) => console.log(l)); if (!ST.ok) { console.log('the kick misses or flags what it should not: no runs'); process.exit(1); }
 if (process.argv.includes('--self-test')) process.exit(0);
-const port = 8700 + Math.floor(Math.random() * 200), srv = spawn('python3', [path.join(ROOT, 'serve.py'), String(port)], { stdio: 'ignore' });
+const srv = await startServer(), port = srv.port;
 let bad = 0;
 try {
-  for (let k = 0; k < 40; k++) { await sleep(250); try { await fetch('http://127.0.0.1:' + port + '/index.html'); break; } catch (e) { /* starting */ } }
   const out = []; const queue = PAIRS.slice();
   await Promise.all([0, 1, 2].map(async () => { while (queue.length) { const p = queue.shift(); try { out.push(await run(p, port)); } catch (e) { out.push({ pair: p, err: e.message }); } } }));
   out.sort((a, b) => PAIRS.indexOf(a.pair) - PAIRS.indexOf(b.pair));
@@ -284,6 +266,6 @@ try {
     console.log((okPause ? 'ok   ' : 'FAIL ') + pair + ' paused mid-swell (' + R.pause.length + ' runs, 9 pauses of 6 frames each, the reach moving at up to ' + cm(PS.speed) + '/s as they came): moved while paused at most ' + (PS.held * 1000).toFixed(2) + ' mm ' + (PS.heldAt ? JSON.stringify(PS.heldAt) + ' ' : '') + '(max ' + (HELD * 1000).toFixed(1) + ' mm); going on, kick at most ' + cm(PS.kick) + ' ' + JSON.stringify(PS.kickAt) + ' (max ' + cm(JUMP) + ')');
     console.log((okRamp ? 'ok   ' : 'FAIL ') + pair + ' lean ramp at 60 Hz (' + R.ramp.length + ' runs): ' + Object.entries(RM).map(([n, r]) => n + ' moves at most ' + cm(r.d) + ' a frame, kick at most ' + cm(r.kick) + ' ' + JSON.stringify(r.at)).join('; ') + ' (max kick ' + cm(JUMP) + ', over 1, 2 or 3 frames)');
   }
-} finally { srv.kill(); }
+} finally { srv.stop(); }
 console.log(bad ? bad + ' run(s) with the rider in the ground' : 'all ok');
 process.exit(bad ? 1 : 0);
