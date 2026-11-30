@@ -1716,11 +1716,13 @@
   function confirmPauseSettings() { const go = pendingGfx(); MS.gfx0 = null; if (go) resize(); pauseMain(1); }
   function backPauseSettings() { dropGfx(); pauseMain(1); }
   function leavePauseSettings() { if (G.pauseScr === 'settings') dropGfx(); }      // the pause closes over the settings (resumed, the results): unconfirmed graphics are dropped, as with BACK
-  /* the world the boot may build behind the menu. Measured with tools/ui/loadtime.mjs on the weak laptop (CPU 4x slower, 20 Mbit/s;
-     buildWorld ms, 30.11.): waldmoto 23 400, mesaroja 30 200, capovento 41 500, pass 44 100, waldring 48 400, kesselberg 57 700
-     (+3.3 MB), oberjoch 67 100 (+3.3 MB). None builds in the ~5 s that would make it cheap, so the boot builds the cheapest,
-     the Waldmoto, whatever track is saved, and the saved one waits for START (Leitregel: build once, after START) */
-  const MENU_WORLD = MENU_TRACKS.includes('waldmoto') ? 'waldmoto' : MENU_TRACKS[0], BOOT_WORLDS = [MENU_WORLD];
+  /* the world the boot builds behind the menu. A circuit (procedural, no world file): the saved track itself, as before - you most
+     often ride it again, so START is instant and there is one wait. A real road (AX.TRACKS[id].real: a world file to download,
+     Kesselberg, Oberjoch, any later pass) waits for START, its one long wait with progress; meanwhile the menu stands on
+     MENU_WORLD, the quickest circuit to build (weak laptop, tools/ui/loadtime.mjs, 30.11.: Waldmoto 23 s, Mesa Roja 30,
+     Capo Vento 41, Pass 44, Waldring 48; Kesselberg 58 and Oberjoch 67 + 3.3 MB each) */
+  const MENU_WORLD = MENU_TRACKS.includes('waldmoto') ? 'waldmoto' : MENU_TRACKS[0];
+  const bootWorld = () => (AX.TRACKS[S.track] && !AX.TRACKS[S.track].real ? S.track : MENU_WORLD);
   function toMenu(scr) {
     tapeSave(false); G.boardGhost = null; G.net = null; G.spectate = false; clearRemotes();
     G.state = 'menu'; G.netMenu = false; show('pause', false); show('results', false); show('hud', false); show('menu', true); document.body.classList.remove('playing');
@@ -1730,10 +1732,10 @@
   }
   /* the 3D world behind the menu with your bike on it. The world on show stays its track: a track you choose is built at START
      (the Leitregel: choosing only redraws the cards). keepWorld: the world as it is; without it the world on show is built again
-     if the quality or the sky changed (graphics CONFIRM). With no world yet (the boot) a cheap one is built: S.track if it is in
-     BOOT_WORLDS, else MENU_WORLD - the card still shows S.track, START builds it (the one long wait) */
+     if the quality or the sky changed (graphics CONFIRM). With no world yet (the boot): S.track if it is a circuit, else
+     MENU_WORLD - the card still shows the real road, START loads and builds it (bootWorld) */
   function menuPreview(keepWorld) {
-    const tr = G.world ? G.track.id : BOOT_WORLDS.includes(S.track) ? S.track : MENU_WORLD, keep = keepWorld && !!G.world;
+    const tr = G.world ? G.track.id : bootWorld(), keep = keepWorld && !!G.world;
     if (!AX.Assets.bikeReady(S.bike)) {      // still loading: what is on show stays until it is in (unless the world itself needs building)
       const id = S.bike; AX.Assets.ensureBike(id).then(() => { if (G.state === 'menu' && S.bike === id) menuPreview(keepWorld); });
       if (G.player && G.world && (keep || (G.quality === S.quality && G.sky === S.sky))) return;
