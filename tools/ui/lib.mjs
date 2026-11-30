@@ -1,7 +1,7 @@
 /* APEX: headless Chrome harness for the UI checks. The real game in headless Chrome driven over CDP (sound off: vol 0 in
    apex3_settings before the page loads, and --mute-audio).
      const srv = await startServer({ lobby }); const page = await openGame(srv.port, { settings, query, host, cpu, net });
-     page.ev(expr) / key(code) / pad(state|null) / shot(file) / waitFor(expr, ms) / requests() / close();   srv.stop()
+     page.ev(expr) / reload() / key(code) / pad(state|null) / shot(file) / waitFor(expr, ms) / requests() / close();   srv.stop()
    openGame's `file: true` opens index.html from file:// (no server; port unused); `storage` ({ key: value }) goes into localStorage before the page loads (e.g. apex_online_v1: a player with a name);
    requests() lists the URLs the page asked for so far (CDP Network.requestWillBeSent).
    Needs python3 and Chrome: CHROME=<path>, else the usual place on macOS or /usr/bin/google-chrome. */
@@ -48,9 +48,11 @@ export async function openGame(port, { settings = {}, query = '', host = 'localh
     if (net) { await send('Network.emulateNetworkConditions', { offline: false, latency: net.latencyMs || 0, downloadThroughput: net.mbit * 125000, uploadThroughput: net.mbit * 125000 }); }
     // the settings (sound off) before anything of the game runs
     await send('Page.addScriptToEvaluateOnNewDocument', { source: `try { const o = JSON.parse(localStorage.getItem('apex3_settings') || '{}'); Object.assign(o, ${JSON.stringify(settings)}, { vol: 0 }); localStorage.setItem('apex3_settings', JSON.stringify(o)); for (const [k, v] of Object.entries(${JSON.stringify(storage)})) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch (e) {}` });
-    await send('Page.navigate', { url: (file ? 'file://' + ROOT : 'http://' + host + ':' + port) + '/index.html' + query });
+    const url = (file ? 'file://' + ROOT : 'http://' + host + ':' + port) + '/index.html' + query;
+    await send('Page.navigate', { url });
     const page = {
       ev,
+      reload: () => send('Page.navigate', { url }),      // the same address once more, with whatever the browser cache keeps now
       key: async (code) => { await ev(`(() => { for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code: ${JSON.stringify(code)}, key: ${JSON.stringify(code)}, bubbles: true, cancelable: true })); })()`); },
       pad: async (state) => {
         await ev(state ? `(() => { const s = ${JSON.stringify(state)}, btn = (s.buttons || []).map((v) => ({ pressed: v > 0.5, touched: v > 0.5, value: v })), pad = { id: s.id || 'Standard Gamepad', index: 0, connected: true, mapping: s.mapping === undefined ? 'standard' : s.mapping, timestamp: performance.now(), buttons: btn, axes: s.axes || [0, 0, 0, 0] }; navigator.getGamepads = () => [pad, null, null, null]; })()` : '(() => { navigator.getGamepads = () => [null, null, null, null]; })()');
