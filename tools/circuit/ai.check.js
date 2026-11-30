@@ -19,12 +19,14 @@
    given on the command line replaces them (with --at, or the first crest's window).
    Per bike: the lap time, the crashes, the front-off time over each crest (def.rough.swells, 50 m before its top to 80 m after it; and in
    the --at window when one is given) and the longest stretch with both wheels off (and with def.jump or --air-at
-   the flight at the jump). Then PAR suggestions: the AI's lap rounded up to 0.5 s.
+   the flight at the jump). Then PAR suggestions: the AI's lap rounded up to 0.5 s. An open track (def.open: pass, kesselberg, oberjoch)
+   has no lap: the AI rides from the grid to the finish line (finishS) and that time is the PAR.
    Exit 1 when a bike crashes, does not finish the lap or misses a gate. */
 'use strict';
 const L = require('../phys/lib.js');
 const { M } = require('../phys/manoeuvres.js');
 const { AX, H } = L;
+require('../../tracks/roads.js');      // the real roads (kesselberg, oberjoch) add themselves to AX.TRACKS
 
 const argv = process.argv.slice(2), id = argv[0], wet = argv.includes('--wet');
 const arg = (k) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : null; };

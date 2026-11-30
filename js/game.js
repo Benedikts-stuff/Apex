@@ -1710,14 +1710,8 @@
     AX.Models.syncBike(G.vis[0], p, 0.016, 0); G.world.setStartLights(0);
   }
 
-  // medal times per bike, set from what a quick, clean AI run manages on the pass
-  const PAR = { corsa: 72.5, strada: 74.0, saetta: 74.3, duetto: 78.5, supermoto: 76.0, rally: 82.0 };
-  // per-circuit par (clean AI laps, dry, tools/circuit/ai.check.js); a track without an entry keeps PAR[bike]
-  const PAR_TRACK = {
-    capovento: { corsa: 82, strada: 82.5, saetta: 82, duetto: 88.5, supermoto: 90.5, rally: 97 },
-    mesaroja: { corsa: 83, strada: 85.5, saetta: 83.5, duetto: 90, supermoto: 91.5, rally: 99 },
-  };
-  function medalTimes(bike, track) { const p = (PAR_TRACK[track] && PAR_TRACK[track][bike]) || PAR[bike] || 75; return [['g', T.gold, p + 1.5], ['s', T.silver, p + 6], ['b', T.bronze, p + 14]]; }
+  // medal times: a fixed percent of the par per bike and track (js/medals.js; pars from the clean AI runs of tools/circuit/ai.check.js)
+  function medalTimes(bike, track) { const m = AX.Medals.times(bike, track); return [['g', T.gold, m.g], ['s', T.silver, m.s], ['b', T.bronze, m.b]]; }
 
   function showResults() {
     if (G.netMenu) { leavePauseSettings(); G.netMenu = false; G.pauseScr = null; show('pause', false); sound.setDuck(1); }      // (the race's menu was open as you came in)
