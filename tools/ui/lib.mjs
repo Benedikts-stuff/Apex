@@ -2,7 +2,7 @@
    apex3_settings before the page loads, and --mute-audio).
      const srv = await startServer({ lobby }); const page = await openGame(srv.port, { settings, query, host, cpu, net });
      page.ev(expr) / reload() / key(code) / pad(state|null) / shot(file) / waitFor(expr, ms) / requests() / close();   srv.stop()
-   openGame's `file: true` opens index.html from file:// (no server; port unused); `storage` ({ key: value }) goes into localStorage before the page loads (e.g. apex_online_v1: a player with a name);
+   openGame's `file: true` opens index.html from file:// (no server; port unused); `size` ([w, h], default [640, 360]) is the window; `storage` ({ key: value }) goes into localStorage before the page loads (e.g. apex_online_v1: a player with a name);
    requests() lists the URLs the page asked for so far (CDP Network.requestWillBeSent).
    Needs python3 and Chrome: CHROME=<path>, else the usual place on macOS or /usr/bin/google-chrome. */
 import { spawn } from 'child_process';
@@ -29,10 +29,10 @@ export async function startServer({ lobby = false } = {}) {
   throw new Error('the server did not start');
 }
 
-export async function openGame(port, { settings = {}, query = '', host = 'localhost', cpu = 1, net = null, storage = {}, file = false } = {}) {
+export async function openGame(port, { settings = {}, query = '', host = 'localhost', cpu = 1, net = null, storage = {}, file = false, size = [640, 360] } = {}) {
   if (!CHROME) throw new Error('no Chrome: set CHROME=<path>');
   const dbg = 9300 + Math.floor(Math.random() * 600), prof = fs.mkdtempSync(path.join(os.tmpdir(), 'apex-ui-'));
-  const ch = spawn(CHROME, ['--headless=new', '--remote-debugging-port=' + dbg, '--user-data-dir=' + prof, '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio', '--no-first-run', '--window-size=640,360', 'about:blank'], { stdio: 'ignore' });
+  const ch = spawn(CHROME, ['--headless=new', '--remote-debugging-port=' + dbg, '--user-data-dir=' + prof, '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio', '--no-first-run', '--window-size=' + size.join(','), 'about:blank'], { stdio: 'ignore' });
   let ws;
   const cleanup = () => { try { if (ws) ws.close(); } catch (e) { /* closed */ } ch.kill('SIGKILL'); try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) { /* in use */ } };
   try {

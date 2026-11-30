@@ -44,7 +44,7 @@ try {
   ok(await page.ev('APEX.player.weather') === 'wet' && !!await page.ev('APEX.world.wet'), 'rain: wet bike and wet world');
   // the pause settings have no sky row either
   await page.key('Escape'); await sleep(200);
-  await page.key('ArrowDown'); await page.key('Enter'); await sleep(200);
+  await page.key('ArrowDown'); await page.key('ArrowDown'); await page.key('Enter'); await sleep(200);      // (WEITER, FAHRHILFEN, EINSTELLUNGEN)
   const items = await page.ev('JSON.stringify(APEX._ui.pauseItems().map((i) => i.k || i.id || i.label))');
   ok(items.includes('quality') && !items.includes('sky'), 'the pause settings have no sky row (' + items + ')');
 } catch (e) { bad++; console.log('FAIL ' + e.message); }

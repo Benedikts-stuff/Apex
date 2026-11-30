@@ -70,6 +70,7 @@
       wc: 'How high the front may come. 3: barely, 2: a little, 1: a proper wheelie (more sitting back). On the bike: key 3.',
       eb: 'How hard the engine brakes off the throttle. Strong helps backing in, weak keeps the rear calm. On the bike: key 4.' },
     eSet: 'The assist level sets the electronics to its values.' });
+  Object.assign(STR.de, { assistNext: 'gilt ab Neustart' }); Object.assign(STR.en, { assistNext: 'from the next start' });      // the level chosen in the pause (pauseAids)
   Object.assign(STR.de, { fetching: 'Lädt', building: 'Welt wird gebaut …' }); Object.assign(STR.en, { fetching: 'Loading', building: 'Building the world …' });      // the loading screen: the files START needs, then the build
   Object.assign(STR.de, { lbPrep: 'Die Strecke lädt …', lbPrepWait: 'Warte auf die anderen …' }); Object.assign(STR.en, { lbPrep: 'Loading the track …', lbPrepWait: 'Waiting for the others …' });
   Object.assign(STR.de, { tyrePos: 'REIFENANZEIGE', tyreDown: 'UNTEN', tyreUp: 'OBEN MITTIG', tyreNote: 'Die Leiste, die rot wird, kurz bevor der Reifen wegrutscht: unten in der Mitte oder oben in der Mitte, näher an der Straße vor dir.' });
@@ -354,6 +355,7 @@
   const r3 = (v) => Math.round(v * 1000) / 1000;
   function tapeStart() {
     // always taped (replay, ghost); written out as a file only with RECORD on
+    G.runLevel = S.assist;      // the level this run rides (setElec, levelNext)
     G.tape = { n: 0, inp: [], fl: [], st: [], ev: [], wasCrashed: false, pad: false, elec0: elecOf(), level: S.assist, weather: G.player ? G.player.weather : 'dry', keep: S.rec === 'on', snap: null,
       flying: !!(G.player && G.player.flying), push: G.state === 'race' && G.track && !G.track.open ? 8 : 0 };      // how a circuit lap began (the server starts its bike the same way)
   }
@@ -959,11 +961,14 @@
   }
 
   /* ------------------------------------------------------------------ HUD */
-  // electronics on the bike: one press steps a setting on (and round), the dash and the HUD show it, the recording notes it
-  function setElec(k) {
-    S[k] = S[k] >= AX.ELEC_MAX[k] ? (k === 'eb' ? 1 : 0) : S[k] + 1; save();
-    const p = G.player; p.assist = AX.makeAssist(S.assist, elecOf());
+  /* electronics on the bike: one press steps a setting on (and round), the dash and the HUD show it, the recording notes it. With a value
+     (the pause's aids list, which shows it itself): that value, quietly. Either way the tape gets it at the step the run stands on - in
+     the pause the one it goes on with - and the bike keeps the run's level (a level chosen in the pause waits for the next start) */
+  function setElec(k, v) {
+    S[k] = v != null ? v : S[k] >= AX.ELEC_MAX[k] ? (k === 'eb' ? 1 : 0) : S[k] + 1; save();
+    const p = G.player; if (!p) return; p.assist = AX.makeAssist(G.runLevel || S.assist, elecOf());
     if (G.tape) G.tape.ev.push({ n: G.tape.n, t: Math.round(G.tape.n * H * 1000) / 1000, type: 'elec', elec: elecOf() });
+    if (v != null) return;
     const nm = { tc: 'TC', abs: 'ABS', wc: 'WHEELIE', eb: S.lang === 'de' ? 'MOTORBREMSE' : 'ENGINE BRAKE' }[k];
     toast(nm + ' ' + elecTxt(k, S[k])); G.elecFlash = { k, t: 1.2 }; sound.click();
   }
@@ -1115,7 +1120,11 @@
       });
     }, need);
   }
+  /* the level (Easy/Sport/Pro) is the run's: the server checks it per run. One chosen in the pause takes effect at the next start
+     (restart, the next lobby race) or on the way back to the menu, and brings its electronics, as choosing it in the menu does */
+  function levelNext() { if (G.runLevel && S.assist !== G.runLevel) { Object.assign(S, AX.ELEC_PRESET[S.assist]); save(); } G.runLevel = null; }
   function beginSession() {
+    levelNext();
     if (G.nameOpen) closeName();      // (the welcome box may have opened just as you pressed START)
     setupSession(); G.netMenu = false; show('menu', false); show('results', false); show('pause', false); show('hud', true); document.body.classList.add('playing'); $('banner').classList.add('hidden');
     $('hint').innerHTML = keyList(T.hint); $('hint').style.opacity = 1; G.hintT = 9; G.camInit = false; G.zoom = 1; G.towerT = 0; sound.setDuck(1);
@@ -1701,10 +1710,10 @@
       pauseMain(0);
     } else if (G.state === 'paused') { G.pauseScr = null; G.state = G.prevState; show('pause', false); sound.setDuck(1); last = performance.now(); }
   }
-  // the pause: resume, the settings (as in the menu), restart / back to the menu
+  // the pause: resume, the rider aids, the settings (as in the menu), restart / back to the menu
   function pauseMain(sel) {
     G.pauseScr = null; $('pauseH').textContent = G.netMenu ? T.toMenu : T.paused; $('pNote').textContent = ''; $('pauseSub').textContent = kicker() + (G.netMenu ? ' · ' + T.netMenuNote : '');
-    LISTS.p.items = [{ label: T.resume, run: togglePause }, { label: T.settings, run: () => pauseSettings(0) }].concat(G.net ? [{ label: T.toLobby, run: backToLobby }] : [{ label: T.restart, run: restart }, { label: T.toMenu, run: toMenu }]);
+    LISTS.p.items = [{ label: T.resume, run: togglePause }, { id: 'aids', label: T.assists, run: () => pauseAids(0) }, { label: T.settings, run: () => pauseSettings(0) }].concat(G.net ? [{ label: T.toLobby, run: backToLobby }] : [{ label: T.restart, run: restart }, { label: T.toMenu, run: toMenu }]);
     LISTS.p.sel = sel || 0; renderList(LISTS.p);
   }
   function pauseSettings(sel) {
@@ -1713,8 +1722,16 @@
       { label: T.back, cls: 'small', run: backPauseSettings }]);
     LISTS.p.sel = clamp(sel || 0, 0, LISTS.p.items.length - 1); renderList(LISTS.p);
   }
-  function confirmPauseSettings() { const go = pendingGfx(); MS.gfx0 = null; if (go) resize(); pauseMain(1); }
-  function backPauseSettings() { dropGfx(); pauseMain(1); }
+  /* the rider aids (the SETUP rows, bikeSet, without the bike): TC, ABS, WC and the engine brake at once, taped as the keys 1-4 tape
+     them (setElec); the camera at once; the level from the next start (levelNext) */
+  function pauseAids(sel) {
+    G.pauseScr = 'aids'; $('pauseH').textContent = T.assists; $('pauseSub').textContent = kicker();
+    LISTS.p.items = bikeSet().filter((it) => it.k !== 'bike').map((it) => (it.k === 'assist' ? Object.assign({}, it, { after: null, note: () => T.assistNext })
+      : AX.ELEC_MAX[it.k] != null ? Object.assign({}, it, { set: (v) => setElec(it.k, v) }) : it)).concat([{ label: T.back, cls: 'small', run: () => pauseMain(1) }]);
+    LISTS.p.sel = clamp(sel || 0, 0, LISTS.p.items.length - 1); renderList(LISTS.p);
+  }
+  function confirmPauseSettings() { const go = pendingGfx(); MS.gfx0 = null; if (go) resize(); pauseMain(2); }
+  function backPauseSettings() { dropGfx(); pauseMain(2); }
   function leavePauseSettings() { if (G.pauseScr === 'settings') dropGfx(); }      // the pause closes over the settings (resumed, the results): unconfirmed graphics are dropped, as with BACK
   /* the world the boot builds behind the menu. A circuit (procedural, no world file): the saved track itself, as before - you most
      often ride it again, so START is instant and there is one wait. A real road (AX.TRACKS[id].real: a world file to download,
@@ -1724,7 +1741,7 @@
   const MENU_WORLD = MENU_TRACKS.includes('waldmoto') ? 'waldmoto' : MENU_TRACKS[0];
   const bootWorld = () => (AX.TRACKS[S.track] && !AX.TRACKS[S.track].real ? S.track : MENU_WORLD);
   function toMenu(scr) {
-    tapeSave(false); G.boardGhost = null; G.net = null; G.spectate = false; clearRemotes();
+    tapeSave(false); levelNext(); G.boardGhost = null; G.net = null; G.spectate = false; clearRemotes();
     G.state = 'menu'; G.netMenu = false; show('pause', false); show('results', false); show('hud', false); show('menu', true); document.body.classList.remove('playing');
     sound.setDuck(0.5); MS.scr = typeof scr === 'string' ? scr : 'main'; MS.row = ROW.start; LISTS.m.sel = 0;
     for (const k in BOARD) if (k.startsWith(S.track + '|')) BOARD[k].t = 0;      // a new time may stand there now
@@ -1816,8 +1833,8 @@
   function updateNote(L) { L = L || LISTS.m; const it = L.items[L.sel]; const n = it && it.note; $(L.note).textContent = typeof n === 'function' ? n() : (n || ''); }
   function changeOpt(it, d) {
     const i = it.opts.indexOf(curOpt(it)), o = it.opts[(i + d + it.opts.length) % it.opts.length];
-    if (it.before) it.before(); S[it.k] = o[0]; save(); sound.click(); if (it.after) it.after();
-    if (G.state === 'paused' || G.netMenu) { if (G.pauseScr === 'settings') pauseSettings(LISTS.p.sel); } else renderMenu();
+    if (it.before) it.before(); if (it.set) it.set(o[0]); else { S[it.k] = o[0]; save(); } sound.click(); if (it.after) it.after();
+    if (G.state === 'paused' || G.netMenu) { if (G.pauseScr === 'settings') pauseSettings(LISTS.p.sel); else if (G.pauseScr === 'aids') pauseAids(LISTS.p.sel); } else renderMenu();
   }
   function activate(it) { sound.click(); it.run(); }
   function navKey(code) {
@@ -1835,7 +1852,7 @@
         if (MS.scr === 'main') return false;
         sound.click(); goBack(); return true;
       }
-      if (G.state === 'paused' || G.netMenu) { if (G.pauseScr === 'settings') { sound.click(); backPauseSettings(); } else togglePause(); return true; }
+      if (G.state === 'paused' || G.netMenu) { if (G.pauseScr === 'settings') { sound.click(); backPauseSettings(); } else if (G.pauseScr === 'aids') { sound.click(); pauseMain(1); } else togglePause(); return true; }
       if (G.state === 'results') { if (G.net) backToLobby(); else toMenu(); return true; }
     }
     return false;
@@ -2098,6 +2115,17 @@
     else if (ds.start) { MS.row = ROW.start; mainStart(); }
     else if (ds.corner) { MS.row = ROW.corner; MS.corner = +ds.corner; cornerItems()[MS.corner][1](); }
   }
+  // the bike and its settings as rows: the bike screen (from the lobby) and, without the bike, the pause's aids (pauseAids)
+  function bikeSet() {
+    return [
+      { k: 'bike', label: T.chooseBike, opts: AX.BIKE_ORDER.map((id) => [id, AX.BIKES[id].name]), after: () => menuPreview(true) },
+      { k: 'assist', label: T.assists, opts: [['easy', T.a0], ['sport', T.a1], ['pro', T.a2]], after: () => { Object.assign(S, AX.ELEC_PRESET[S.assist]); save(); } },
+      { k: 'tc', label: T.eTC, cls: 'sub', opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']] },
+      { k: 'abs', label: T.eABS, cls: 'sub', opts: [[0, T.eOff], [1, T.eFront], [2, T.eCorner]] },
+      { k: 'wc', label: T.eWC, cls: 'sub', opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']] },
+      { k: 'eb', label: T.eEB, cls: 'sub', opts: [[1, T.eStrong], [2, T.eMid], [3, T.eWeak]] },
+      { k: 'cam', label: T.camera, opts: [['chase', T.c0], ['pole', T.c4], ['pov', T.c1], ['chest', T.c3], ['tv', T.c2]] }];
+  }
   function menuItems() {
     const O = AX.Online, scr = MS.scr;
     if (scr === 'lobby') {
@@ -2113,14 +2141,6 @@
       it.push({ id: 'copy', label: T.lbCopy, run: copyLink }, { id: 'leave', label: T.lbLeave, note: T.lbLeaveNote, run: leaveLobby });
       return it;
     }
-    const bikeSet = () => [
-      { k: 'bike', label: T.chooseBike, opts: AX.BIKE_ORDER.map((id) => [id, AX.BIKES[id].name]), after: () => menuPreview(true) },
-      { k: 'assist', label: T.assists, opts: [['easy', T.a0], ['sport', T.a1], ['pro', T.a2]], after: () => { Object.assign(S, AX.ELEC_PRESET[S.assist]); save(); } },
-      { k: 'tc', label: T.eTC, cls: 'sub', opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']] },
-      { k: 'abs', label: T.eABS, cls: 'sub', opts: [[0, T.eOff], [1, T.eFront], [2, T.eCorner]] },
-      { k: 'wc', label: T.eWC, cls: 'sub', opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']] },
-      { k: 'eb', label: T.eEB, cls: 'sub', opts: [[1, T.eStrong], [2, T.eMid], [3, T.eWeak]] },
-      { k: 'cam', label: T.camera, opts: [['chase', T.c0], ['pole', T.c4], ['pov', T.c1], ['chest', T.c3], ['tv', T.c2]] }];
     const startIt = { id: 'start', label: T.start, cls: 'act-start', run: mainStart };
     if (scr === 'tt') {
       const B = boardOf(S.track, 'all').j || {}, top = B.rows && B.rows[0], ahead = B.me && B.me.place > 1 && B.rows ? B.rows.find((r) => r.place === B.me.place - 1) : null, it = [];
