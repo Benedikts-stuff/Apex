@@ -204,6 +204,8 @@ td.fl { color: var(--purple); }
 #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #15171a; z-index: 10; text-align: center; }
 #loading b { display: block; font-size: 44px; font-weight: 300; letter-spacing: 0.42em; margin-right: -0.42em; }
 #loading span { display: block; margin-top: 18px; font-size: 11px; font-weight: 600; letter-spacing: 0.34em; color: var(--paper-dim); }
+#loadBar { width: 180px; height: 1px; margin: 16px auto 0; background: var(--rule); }      /* the bytes of what START needs, in (game.js loading) */
+#loadFill { width: 0; height: 100%; background: var(--accent); }
 
 @media (max-height: 760px) { .brand { margin-bottom: 4vh; } .m-item { padding-top: 6px; padding-bottom: 6px; } .m-item.opt { padding-top: 8px; padding-bottom: 8px; } .m-note { min-height: 44px; } }
 @media (max-width: 1100px) { .m-side { width: 280px; } .m-col { width: 380px; } }

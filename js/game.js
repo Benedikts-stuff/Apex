@@ -70,6 +70,7 @@
       wc: 'How high the front may come. 3: barely, 2: a little, 1: a proper wheelie (more sitting back). On the bike: key 3.',
       eb: 'How hard the engine brakes off the throttle. Strong helps backing in, weak keeps the rear calm. On the bike: key 4.' },
     eSet: 'The assist level sets the electronics to its values.' });
+  Object.assign(STR.de, { fetching: 'Lädt', building: 'Welt wird gebaut …' }); Object.assign(STR.en, { fetching: 'Loading', building: 'Building the world …' });      // the loading screen: the files START needs, then the build
   Object.assign(STR.de, { lbPrep: 'Die Strecke lädt …', lbPrepWait: 'Warte auf die anderen …' }); Object.assign(STR.en, { lbPrep: 'Loading the track …', lbPrepWait: 'Waiting for the others …' });
   Object.assign(STR.de, { tyrePos: 'REIFENANZEIGE', tyreDown: 'UNTEN', tyreUp: 'OBEN MITTIG', tyreNote: 'Die Leiste, die rot wird, kurz bevor der Reifen wegrutscht: unten in der Mitte oder oben in der Mitte, näher an der Straße vor dir.' });
   Object.assign(STR.en, { tyrePos: 'TYRE GAUGE', tyreDown: 'BOTTOM', tyreUp: 'TOP CENTRE', tyreNote: 'The bar that turns red just before the tyre lets go: bottom centre or top centre, closer to the road ahead.' });
@@ -1075,15 +1076,44 @@
 
   /* ------------------------------------------------------------------ state changes */
   function show(id, on) { $(id).classList.toggle('hidden', !on); }
-  function loading(on, then) { $('loadText').textContent = T.loading; $('loadCredits').textContent = AX.TRACKS[S.track] && AX.TRACKS[S.track].real ? T.credits : ''; show('loading', on); if (then) requestAnimationFrame(() => setTimeout(then, 30)); }
+  /* the loading screen. need: the files still to come (paths as in AX.FILE_SIZES, js/sizes.js): their bytes in, as a percent of
+     their sizes (or in MB when a size is not known), on the text and the bar; once all are in (or none was needed) the build */
+  const LOAD = { need: null, got: {} };
+  function loading(on, then, need) {
+    LOAD.need = on && need ? need.slice() : null; LOAD.got = {};
+    if (on) {
+      $('loadText').textContent = !LOAD.need ? T.loading : LOAD.need.length ? T.fetching : T.building; $('loadFill').style.width = LOAD.need && !LOAD.need.length ? '100%' : '0';
+      show('loadBar', !!LOAD.need); $('loadCredits').textContent = AX.TRACKS[S.track] && AX.TRACKS[S.track].real ? T.credits : '';
+    }
+    show('loading', on); if (then) requestAnimationFrame(() => setTimeout(then, 30));
+  }
+  // what a download reports to the loading screen: the bytes of that file in so far
+  const loadBytes = (path) => (n) => {
+    if (!LOAD.need || !LOAD.need.includes(path)) return;
+    LOAD.got[path] = n; let got = 0, all = 0, known = true;
+    for (const p of LOAD.need) { got += LOAD.got[p] || 0; const z = AX.FILE_SIZES && AX.FILE_SIZES[p]; if (z) all += z; else known = false; }
+    const f = known ? Math.min(0.99, got / all) : 0;      // (99 at most: the sizes may be older than the files)
+    const txt = T.fetching + ' ' + (known ? Math.floor(f * 100) + ' %' : (got / 1e6).toFixed(1).replace('.', S.lang === 'de' ? ',' : '.') + ' MB');
+    if ($('loadText').textContent !== txt) { $('loadText').textContent = txt; $('loadFill').style.width = (f * 100).toFixed(1) + '%'; }
+  };
+  // the files are in: the build, once the loading screen says so
+  function loadBuild(then) {
+    if (!LOAD.need || !LOAD.need.length) { then(); return; }
+    LOAD.need = []; $('loadText').textContent = T.building; $('loadFill').style.width = '100%'; requestAnimationFrame(() => setTimeout(then, 30));
+  }
+  /* START: the files it needs (your bike, a ghost's, a real track's ground) behind the loading screen, the bikes behind the menu
+     waiting meanwhile; then the world, built once (setupSession) */
   function startFromMenu() {
     sound.init(); sound.click();
-    const need = [S.bike].concat(G.boardGhost && G.boardGhost.run ? [G.boardGhost.run.bike] : []).filter((id) => AX.BIKES[id]);
-    const waits = need.map((id) => AX.Assets.ensureBike(id)), world = AX.Assets.ensureTrackWorld(S.track);      // (a real track's ground data comes as its own file)
-    loading(true, () => Promise.all(waits.concat(world)).then((r) => {
-      if (r[r.length - 1] === false) { loading(false); toast(T.trackMissing); if (G.net) backToLobby(); return; }      // (an online race already set: back to the lobby, which shows 'lobby' again)      // no data: the menu stays
-      beginSession(); loading(false);
-    }));      // (a bike not yet loaded behind the menu)
+    const ids = [S.bike].concat(G.boardGhost && G.boardGhost.run ? [G.boardGhost.run.bike] : []).filter((id) => AX.BIKES[id]);
+    const bf = ids.map((id) => AX.Assets.bikeFile(id)), wf = AX.Assets.worldFile(S.track), need = bf.concat(wf).filter((p, i, a) => p && a.indexOf(p) === i);
+    loading(true, () => {
+      const waits = ids.map((id, i) => AX.Assets.ensureBike(id, loadBytes(bf[i]))), world = AX.Assets.ensureTrackWorld(S.track, loadBytes(wf));      // (a real track's ground data comes as its own file)
+      AX.Assets.hold(Promise.all(waits.concat(world))).then((r) => {
+        if (r[r.length - 1] === false) { loading(false); toast(T.trackMissing); if (G.net) backToLobby(); return; }      // (an online race already set: back to the lobby, which shows 'lobby' again)      // no data: the menu stays
+        loadBuild(() => { beginSession(); loading(false); });
+      });
+    }, need);
   }
   function beginSession() {
     if (G.nameOpen) closeName();      // (the welcome box may have opened just as you pressed START)
@@ -1341,13 +1371,15 @@
     const L = LB(); if (!L.meta || L.meta.st !== 'lobby' || G.state !== 'menu') return;
     if (AX.TRACKS[m.track]) S.track = m.track; if (SKIES.includes(m.sky)) S.sky = m.sky; save();
     MS.prepRace = m.race; clearTimeout(MS.prepHold);
-    loading(true, () => AX.Assets.ensureTrackWorld(S.track).then((ok) => {
-      if (MS.prepRace !== m.race || G.state !== 'menu') return;
-      if (ok !== false) menuPreview();      // (no data: the start says so, as before)
-      $('loadText').textContent = T.lbPrepWait; L.update({ prep: m.race });
+    const bf = AX.Assets.bikeFile(S.bike), wf = AX.Assets.worldFile(S.track), live = () => MS.prepRace === m.race && G.state === 'menu';      // (your bike may still be on its way too)
+    loading(true, () => AX.Assets.hold(Promise.all([AX.Assets.ensureBike(S.bike, loadBytes(bf)), AX.Assets.ensureTrackWorld(S.track, loadBytes(wf))])).then((r) => live() && loadBuild(() => {
+      const ok = r[1];
+      if (!live()) return;      // (the start came meanwhile: its own loading screen has it)
+      if (ok !== false) { buildWorld(S.track); menuPreview(true); }      // the race's world, the one build of the host's START (no data: the start says so, as before)
+      $('loadText').textContent = T.lbPrepWait; show('loadBar', false); L.update({ prep: m.race });
       if (MS.prep && MS.prep.race === m.race) { clearTimeout(MS.prepT); MS.prepT = setTimeout(() => prepGo(true), 25000); }      // (the host has it: one who never says so - gone, or a browser on an older version - holds the start up 25 s at most)
       MS.prepHold = setTimeout(() => { if (G.state === 'menu' && MS.prepRace === m.race) { MS.prepRace = 0; loading(false); renderMenu(); } }, 30000);      // (no start came: the host left)
-    }));
+    })), [bf, wf].filter(Boolean));
   }
   // a start: those named in it race, the others watch (a start from an older browser names nobody: everyone races who does not watch)
   function racesIn(m) { const L = LB(); return Array.isArray(m.riders) ? m.riders.includes(L.meta && L.meta.id) : !(L.meta && L.meta.watch); }
@@ -1383,8 +1415,8 @@
   }
   function backToLobby() {
     tapeSave(false); LB().update(Object.assign({ st: 'lobby', ready: false }, LB().isHost() ? { sky: S.sky } : {}));      // (the host may have changed the sky in the race's menu)
-    takeLobby();      // the host may have changed the track meanwhile: the lobby's world is built once, from it
-    toMenu('lobby');
+    takeLobby();      // the host may have changed the track meanwhile: it becomes your choice, its world is built at his START (lobbyPrep)
+    toMenu('lobby');      // (the menu keeps the world of the race)
   }
   function lobbyChanged() {
     const L = LB(), h = L.peers[L.host()];
@@ -1689,24 +1721,28 @@
     G.state = 'menu'; G.netMenu = false; show('pause', false); show('results', false); show('hud', false); show('menu', true); document.body.classList.remove('playing');
     sound.setDuck(0.5); MS.scr = typeof scr === 'string' ? scr : 'main'; MS.row = 4; LISTS.m.sel = 0;
     for (const k in BOARD) if (k.startsWith(S.track + '|')) BOARD[k].t = 0;      // a new time may stand there now
-    menuPreview(); renderMenu();
+    menuPreview(true); renderMenu();      // the world of the race stays behind the menu: a new one is built at START
   }
+  /* the 3D world behind the menu with your bike on it. The world on show stays its track: a track you choose is built at START
+     (the Leitregel: choosing only redraws the cards). keepWorld: the world as it is; without it the world on show is built again
+     if the quality or the sky changed (graphics CONFIRM). Only with no world yet (the boot) is S.track built */
   function menuPreview(keepWorld) {
-    const tr = keepWorld && G.track ? G.track.id : S.track;
+    const tr = G.world ? G.track.id : S.track, keep = keepWorld && !!G.world;
     if (!AX.Assets.bikeReady(S.bike)) {      // still loading: what is on show stays until it is in (unless the world itself needs building)
       const id = S.bike; AX.Assets.ensureBike(id).then(() => { if (G.state === 'menu' && S.bike === id) menuPreview(keepWorld); });
-      if (G.player && G.world && G.track && G.track.id === tr && G.quality === S.quality && G.sky === S.sky) return;
+      if (G.player && G.world && (keep || (G.quality === S.quality && G.sky === S.sky))) return;
     }
-    if (!AX.Assets.worldReady(tr)) {      // a real track's data is not in yet: what is on show stays until it is
-      loading(true); AX.Assets.ensureTrackWorld(tr).then((ok) => {
-        loading(false);
-        if (ok) { if (G.state === 'menu' && S.track === tr) menuPreview(keepWorld); return; }
-        toast(T.trackMissing); S.track = G.world ? G.track.id : MENU_TRACKS[0]; save(); if (!G.world && G.state === 'menu') menuPreview(keepWorld);      // (back to the track on show: no retry, no second toast)
-      });
+    if (!AX.Assets.worldReady(tr)) {      // (the boot) a real track's data is not in yet: what is on show stays until it is
+      const path = AX.Assets.worldFile(tr);
+      loading(true, null, [path]); AX.Assets.hold(AX.Assets.ensureTrackWorld(tr, loadBytes(path))).then((ok) => loadBuild(() => {
+        if (ok) { if (G.state === 'menu' && !G.world) menuPreview(keepWorld); loading(false); return; }
+        loading(false); toast(T.trackMissing); S.track = G.world ? G.track.id : MENU_TRACKS[0]; save(); if (!G.world && G.state === 'menu') menuPreview(keepWorld);      // (back to the track on show: no retry, no second toast)
+      }));
       return;
     }
-    buildWorld(tr); clearBikes(); G.skid.clear(); G.smoke.clear(); G.sparks.clear(); if (G.spray) G.spray.clear();
-    const p = addBike(AX.BIKES[S.bike], AX.RIDERS[0], { isPlayer: true, weather: AX.weatherOf(S.sky) }); p.placeOnGrid(0); G.player = p; G.ai.push(null); G.order = [0]; G.camInit = false;
+    if (!keep) buildWorld(tr);
+    clearBikes(); G.skid.clear(); G.smoke.clear(); G.sparks.clear(); if (G.spray) G.spray.clear();
+    const p = addBike(AX.BIKES[S.bike], AX.RIDERS[0], { isPlayer: true, weather: AX.weatherOf(G.sky) }); p.placeOnGrid(0); G.player = p; G.ai.push(null); G.order = [0]; G.camInit = false;
     AX.Models.syncBike(G.vis[0], p, 0.016, 0); G.world.setStartLights(0);
   }
 
@@ -2099,7 +2135,7 @@
   function confirmSettings() {
     const go = pendingGfx(); MS.gfx0 = null;
     if (!go) { goScr('main'); return; }
-    loading(true, () => { resize(); menuPreview(); loading(false); goScr('main'); });
+    loading(true, () => { resize(); menuPreview(); loading(false); goScr('main'); }, []);      // (the world on show, built again in the new quality or sky)
   }
   function settingsRows(inGame) {
     const rows = [
@@ -2343,11 +2379,11 @@
       try { await AX.Assets.ensureBike(S.bike); await AX.Assets.loadAll((f) => { $('loadText').textContent = T.loading + ' ' + Math.round(f * 100) + '%'; }); } catch (e) { console.warn('assets', e); }
       toMenu();
       // the other bikes behind the menu, one by one: each one in, its card gets its picture
-      AX.Assets.loadOtherBikes(() => { if (!MS.profT) MS.profT = setTimeout(makeProfiles, 60); }); show('loading', false); requestAnimationFrame(frame); setTimeout(welcomeName, 700); AX.Online.check().then(() => { if (G.state === 'menu') renderMenu(); });
+      AX.Assets.loadOtherBikes(() => { if (!MS.profT) MS.profT = setTimeout(makeProfiles, 60); }); if (G.world) show('loading', false); requestAnimationFrame(frame); setTimeout(welcomeName, 700); AX.Online.check().then(() => { if (G.state === 'menu') renderMenu(); });      // (no world yet: a real track's ground still on its way, its loading screen goes once it is built)
       const lc = AX.Online.Lobby.cleanCode(new URLSearchParams(location.search).get('lobby'));
       if (lc) { G.linkLobby = lc; AX.Online.check().then((up) => { if (up) needName(() => joinLobby(lc)); }); }
     }, 40);
   }
-  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._camera = camera; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu, padStart, goScr, mainKey, navKey, renderMain, menuItems, pauseItems: () => LISTS.p.items, menuItem: (id) => { const it = menuItems().find((q) => q.id === id); if (it && it.run) it.run(); return !!it; } }; G._netOrder = () => netOrder(); G._lobbyMsg = (m) => lobbyMsg(m); /* (hooks for tools/net/lobby-checks.md) */ G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
+  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._camera = camera; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu, backToLobby, padStart, goScr, mainKey, navKey, renderMain, menuItems, pauseItems: () => LISTS.p.items, menuItem: (id) => { const it = menuItems().find((q) => q.id === id); if (it && it.run) it.run(); return !!it; } }; G._netOrder = () => netOrder(); G._lobbyMsg = (m) => lobbyMsg(m); /* (hooks for tools/net/lobby-checks.md) */ G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
   boot();
 })();

@@ -2,7 +2,8 @@
    (glTF JSON + binary, or whole GLB files) and turns each into a few merged meshes, one per material,
    with node transforms baked in. That keeps instancing and shadows cheap.
    The bikes come one file each (assets/bike_<variant>.js, tools/pack_bikes.py): only the one you ride is loaded before the menu,
-   the others behind it (loadBike, ensureBike). Bikes and rider are meshopt-compressed (EXT_meshopt_compression, decoded by
+   the others behind it (loadBike, ensureBike), pausing while START waits for a file (hold). Each file comes by fetch, its bytes
+   counted for the loading screen's progress (script; sizes in js/sizes.js). Bikes and rider are meshopt-compressed (EXT_meshopt_compression, decoded by
    js/vendor/meshopt_decoder.js); their positions, normals and colours come as small integers (KHR_mesh_quantization). */
 (function (root) {
   'use strict';
@@ -167,34 +168,68 @@
     /* ---- bikes, one file each */
     variantOf: (spec) => (spec && spec.style ? spec.style.model || (spec.style.fairing === 'naked' ? 'duetto' : null) : null),
     bikeReady(id) { const v = AX.Assets.variantOf(AX.BIKES[id]); return !v || bikes[v] === true; },
-    /* load the bike's file (once) and build its models; resolves when they are ready (or the file could not be had) */
-    loadBike(v) {
+    /* load the bike's file (once) and build its models; resolves when they are ready (or the file could not be had).
+       onBytes hears how many bytes of the file are in so far (also when another caller started the download) */
+    loadBike(v, onBytes) {
       if (!v) return Promise.resolve();
       if (bikes[v] === true) return Promise.resolve();
-      if (bikes[v]) return bikes[v];
-      return (bikes[v] = script('assets/bike_' + v + '.js').then(() => AX.Assets.loadAll())
+      const src = 'assets/bike_' + v + '.js';
+      if (!bikes[v]) bikes[v] = script(src, heard(src)).then(() => AX.Assets.loadAll())
         .catch((e) => console.warn('[assets] bike', v, e))      // (no file: it rides with the procedural model)
-        .then(() => { bikes[v] = true; }));
+        .then(() => { bikes[v] = true; });
+      return follow(src, bikes[v], onBytes);
     },
+    /* the file a bike or a track still has to load (null: none, or it is in) - for the loading screen's sizes */
+    bikeFile(id) { const v = AX.Assets.variantOf(AX.BIKES[id]); return v && bikes[v] !== true ? 'assets/bike_' + v + '.js' : null; },
+    worldFile(id) { return AX.Assets.worldReady(id) ? null : 'tracks/' + id + '.world.js'; },
     /* a real track's ground data is its own big file (tracks/<id>.world.js); other tracks have none */
     worldReady(id) { const d = AX.TRACKS && AX.TRACKS[id]; return !(d && d.real) || !!(AX.TRACK_WORLD && AX.TRACK_WORLD[id]); },
-    ensureTrackWorld(id) {
+    ensureTrackWorld(id, onBytes) {
       if (AX.Assets.worldReady(id)) return Promise.resolve(true);
-      if (!worlds[id]) worlds[id] = script('tracks/' + id + '.world.js').then(() => AX.Assets.worldReady(id), (e) => { console.warn('[assets] track world', id, e); return false; });
-      return worlds[id].then((ok) => { if (!ok) delete worlds[id]; return ok; });      // (a failed load may be tried again)
+      const src = 'tracks/' + id + '.world.js';
+      if (!worlds[id]) worlds[id] = script(src, heard(src)).then(() => AX.Assets.worldReady(id), (e) => { console.warn('[assets] track world', id, e); return false; });
+      return follow(src, worlds[id], onBytes).then((ok) => { if (!ok) delete worlds[id]; return ok; });      // (a failed load may be tried again)
     },
-    ensureBike(id) { return AX.Assets.loadBike(AX.Assets.variantOf(AX.BIKES[id])); },
+    ensureBike(id, onBytes) { return AX.Assets.loadBike(AX.Assets.variantOf(AX.BIKES[id]), onBytes); },
+    /* what START waits for: the bikes behind the menu start no new file until it is in (the one under way goes on) */
+    hold(p) { held.add(p); const off = () => held.delete(p); p.then(off, off); return p; },
     /* every other bike, one after another, behind the menu; each one done is reported (its card picture can be drawn) */
     async loadOtherBikes(onBike) {
-      for (const id of AX.BIKE_ORDER || Object.keys(AX.BIKES)) { if (AX.Assets.bikeReady(id)) continue; await AX.Assets.ensureBike(id); if (onBike) onBike(id); }
+      for (const id of AX.BIKE_ORDER || Object.keys(AX.BIKES)) {
+        while (held.size) await Promise.all([...held].map((p) => p.catch(() => {})));
+        if (AX.Assets.bikeReady(id)) continue; await AX.Assets.ensureBike(id); if (onBike) onBike(id);
+      }
     }
   };
   const worlds = {};      // track id -> promise of its world file
   const bikes = {};      // variant -> true (loaded) or the promise of it
-  function script(src) {
-    return new Promise((res, rej) => {
-      const s = root.document.createElement('script'); s.src = src + (VER ? '?v=' + VER : ''); s.async = true;
-      s.onload = res; s.onerror = () => rej(new Error('could not load ' + src)); root.document.head.appendChild(s);
+  const held = new Set();      // the loads START waits for (hold)
+  const got = {}, ears = {};      // file -> bytes of it in so far; file -> who wants to hear them
+  const heard = (src) => { got[src] = 0; return (n) => { got[src] = n; for (const f of ears[src] || []) f(n); }; };      // (a download starts: from 0)
+  function follow(src, p, onBytes) {      // onBytes hears src's bytes until p is settled
+    if (!onBytes) return p;
+    (ears[src] = ears[src] || []).push(onBytes); if (got[src]) onBytes(got[src]);
+    const off = () => { const i = ears[src].indexOf(onBytes); if (i >= 0) ears[src].splice(i, 1); };
+    p.then(off, off); return p;
+  }
+  /* a script file: fetched and read piece by piece (onBytes hears the bytes so far), then run as an inline script. Where fetch
+     cannot have it (file://), a plain <script src>, without progress */
+  function script(src, onBytes) {
+    const url = src + (VER ? '?v=' + VER : ''), doc = root.document;
+    const tag = () => new Promise((res, rej) => {
+      const s = doc.createElement('script'); s.src = url; s.async = true;
+      s.onload = res; s.onerror = () => rej(new Error('could not load ' + src)); doc.head.appendChild(s);
+    });
+    if (!root.fetch || root.location.protocol === 'file:') return tag();
+    return root.fetch(url).then(async (r) => {
+      if (!r.ok) throw new Error('could not load ' + src + ' (' + r.status + ')');
+      if (!r.body || !r.body.getReader) return r.text();
+      const rd = r.body.getReader(), dec = new TextDecoder(), parts = []; let n = 0;
+      for (;;) { const { done, value } = await rd.read(); if (done) break; n += value.length; parts.push(dec.decode(value, { stream: true })); if (onBytes) onBytes(n); }
+      parts.push(dec.decode()); return parts.join('');
+    }, () => null).then((text) => {
+      if (text === null) return tag();      // (fetch failed: the browser may still have it as a script)
+      const s = doc.createElement('script'); s.textContent = text + '\n//# sourceURL=' + url; doc.head.appendChild(s);
     });
   }
 })(typeof globalThis !== 'undefined' ? globalThis : window);
