@@ -3,11 +3,11 @@
    A circuit: { player, track, bike, time, lap, chain, tape, best } - one lap of a session of free laps, each lap in turn (the chain:
    api/_chain.js). Every lap is checked, so the next can start where the server's bike was; only the ones the browser marks as its best
    are written down. The answer carries the chain's next link.
-   The tape may come compressed (tz: gzip, base64). Only a player's best per track, bike and weather (a tape's own: dry unless it says wet) is kept, with its tape (the ghost). */
+   physics: the browser's AX.PHYSICS (js/physv.js); other physics than the server's is turned away as 'version'. The tape may come compressed (tz: gzip, base64). Only a player's best per track, bike and weather (a tape's own: dry unless it says wet) is kept, with its tape (the ghost). */
 'use strict';
 const zlib = require('zlib');
 const { route, send, db, player, track, httpErr, limit, ipKey, PHYSICS } = require('./_lib.js');
-const { verify, verifyLap } = require('./_verify.js');
+const { verify, verifyLap, versionOk, deviceOf } = require('./_verify.js');
 const chain = require('./_chain.js');
 
 const unzip = (tz) => { try { return JSON.parse(zlib.gunzipSync(Buffer.from(String(tz), 'base64'), { maxOutputLength: 32 << 20 }).toString('utf8')); } catch (e) { return null; } };
@@ -19,6 +19,8 @@ module.exports = route(['POST'], async (req, res, body) => {
   const tape = body.tz ? unzip(body.tz) : body.tape;
   if (!tape || typeof tape !== 'object') throw httpErr(400, 'tape');
   const claimed = typeof body.time === 'number' ? body.time : null;
+  // ridden with other physics than this server's (a page loaded before an update): it cannot come out the same - reload, not 'drift'
+  if (!versionOk(body.physics)) return send(res, 200, { ok: false, reason: 'version' });
   // riding a tape again costs the server up to ten minutes of physics: a player hands in at most a run every few seconds (a lap of a
   // circuit takes half a minute at the least), an address at most twice that - before any of it is ridden
   await limit('run:' + p.id, 60, 20); await limit('run-ip:' + ipKey(req), 60, 40);
@@ -40,11 +42,11 @@ module.exports = route(['POST'], async (req, res, body) => {
     // the lap as a ghost: its piece of tape, starting from the server's own bike at the checkpoint, and where the line is in it
     keep = Object.assign({}, tape, { snap: v.ghost.snap, elec0: v.ghost.elec0, lead: v.ghost.lead, lap: v.lap });
   }
-  const timeMs = Math.round(v.time * 1000);
+  const timeMs = Math.round(v.time * 1000), device = deviceOf(keep);      // (keys or pad: off the tape, for the board)
 
   // kept only if it beats this player's best here (supabase/schema.sql apex_submit: run, tape and the old one in one go)
   const [k] = await db('rpc/apex_submit', { method: 'POST', body: { p_player: p.id, p_track: tr.t.id, p_hash: tr.hash, p_bike: bike, p_level: String(keep.level || 'pro'),
-    p_elec: keep.elec0 || null, p_time_ms: timeMs, p_physics: PHYSICS, p_snaps: v.snaps, p_tape: zip(keep), p_weather: keep.weather || 'dry' } }) || [];
+    p_elec: keep.elec0 || null, p_time_ms: timeMs, p_physics: PHYSICS, p_snaps: v.snaps, p_tape: zip(keep), p_weather: keep.weather || 'dry', p_device: device } }) || [];
   if (!k) throw httpErr(502, 'database');
   const improved = k.o_improved, best = k.o_best_ms, runId = k.o_run_id;
   const weather = keep.weather || 'dry';      // a dry and a wet best of one bike are two entries on the board: the place is that of the run just ridden

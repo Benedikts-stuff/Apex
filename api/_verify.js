@@ -10,7 +10,7 @@
    further piece starts from where the server's own bike was at the last checkpoint before the line (api/_chain.js keeps that state,
    signed, with the browser). So no lap ever starts from a state the browser made up, and a session can be as long as you like. */
 'use strict';
-const { AX } = require('./_lib.js');
+const { AX, PHYSICS } = require('./_lib.js');
 
 const H = 1 / 120;
 /* Most a tape may hold: ten minutes (the pass from bottom to top; one lap of a circuit). Worked out for the Kesselberg, today's longest
@@ -121,4 +121,14 @@ function verifyLap(trackObj, bikeId, packed, claimed, lapNo, from) {
     ghost: { snap, elec0: e0, lead: lead == null ? 0 : lead } };
 }
 
-module.exports = { verify, verifyLap, readTape, gridBike, H, CHECK, MAX_STEPS };
+/* the physics the browser rode (js/physv.js, AX.PHYSICS): a run from other physics cannot be ridden again the same way - it is turned
+   away as 'version' (reload the page) instead of drifting. A browser from before that sends none: ridden as before */
+const versionOk = (v) => v === undefined || v === null || v === PHYSICS;
+/* what a run was ridden with, read off the tape itself: a pad if any step's flags carry the pad's (AX.packFlags: 1 = analog) */
+function deviceOf(packed) {
+  const c = packed && Array.isArray(packed.ch) && Array.isArray(packed.ch[6]) ? packed.ch[6] : [];
+  for (let i = 1; i < c.length; i += 2) if (typeof c[i] === 'number' && (c[i] & 1)) return 'pad';
+  return 'keys';
+}
+
+module.exports = { verify, verifyLap, readTape, gridBike, versionOk, deviceOf, H, CHECK, MAX_STEPS };

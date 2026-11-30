@@ -163,7 +163,7 @@ body.playing #vignette { opacity: 0; }
 #banner.green::after { background: var(--good); }
 #toast { position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); font-size: 14px; font-weight: 600; letter-spacing: 0.26em; opacity: 0; transition: opacity 0.3s; white-space: nowrap; }
 #toast.show { opacity: 1; }
-#toast.purple { color: var(--purple); }
+#toast.purple { color: var(--purple); } #toast.warn { color: var(--accent); }
 #hint { position: absolute; left: 44px; bottom: 40px; display: flex; flex-wrap: wrap; gap: 6px 16px; max-width: 46vw; font-size: 11px; font-weight: 600; letter-spacing: 0.16em; color: var(--paper-dim); transition: opacity 1.2s; }
 #hint span { display: inline-flex; align-items: center; gap: 6px; }
 #radar { position: absolute; left: 50%; top: calc(50% - 170px); width: 120px; height: 120px; margin-left: -60px; opacity: 0; pointer-events: none; border-radius: 50%; background: radial-gradient(rgba(20, 20, 24, 0.45), rgba(20, 20, 24, 0.15) 70%, transparent 72%); }
@@ -271,7 +271,7 @@ table.bigboard th { padding: 0 14px clamp(6px, 1vh, 12px) 0; font-size: clamp(10
 table.bigboard td { padding: clamp(3px, 0.85vh, 11px) 14px clamp(3px, 0.85vh, 11px) 0; font-size: clamp(16px, 2.3vh, 28px); letter-spacing: 0.04em; color: var(--paper); border-bottom: 1px solid rgba(243, 239, 230, 0.08); white-space: nowrap; }
 table.bigboard .c0 { width: 4em; padding-left: clamp(10px, 1.2vw, 20px); } table.bigboard td.c5, table.bigboard th.c5 { padding-right: clamp(10px, 1.2vw, 20px) !important; } table.bigboard td.c0 { color: var(--paper-dim); font-weight: 500; }
 table.bigboard td.c1 { font-weight: 500; overflow: hidden; text-overflow: ellipsis; max-width: 22vw; }
-table.bigboard td.c2, table.bigboard td.c3 { font-size: clamp(11px, 1.45vh, 17px); letter-spacing: 0.16em; color: var(--paper-dim); }
+table.bigboard td.c2, table.bigboard td.c3, table.bigboard td.c6 { font-size: clamp(11px, 1.45vh, 17px); letter-spacing: 0.16em; color: var(--paper-dim); }
 table.bigboard .c4, table.bigboard .c5 { text-align: right; } table.bigboard td.c4 { font-size: clamp(18px, 2.7vh, 32px); }
 table.bigboard td.c5 { font-size: clamp(13px, 1.7vh, 20px); color: var(--paper-dim); width: 6em; padding-right: 0; } table.bigboard th.c5 { padding-right: 0; }
 table.bigboard tr.p1 td.c0 { color: #e8c35a; } table.bigboard tr.p2 td.c0 { color: #cfd3d8; } table.bigboard tr.p3 td.c0 { color: #d39a68; }
@@ -281,7 +281,7 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .bb-keys { position: absolute; left: 0; right: 0; bottom: 4vh; display: flex; justify-content: center; gap: 6px 22px; font-size: 11px; font-weight: 600; letter-spacing: 0.2em; color: var(--paper-faint); }
 .bb-keys span { display: inline-flex; align-items: center; gap: 6px; }
 .bb-keys kbd { height: 19px; min-width: 19px; font-size: 10px; }
-@media (max-width: 1000px) { table.bigboard .c3 { display: none; } #menu.board-mode .m-list { gap: 24px; } }
+@media (max-width: 1000px) { table.bigboard .c3, table.bigboard .c6 { display: none; } #menu.board-mode .m-list { gap: 24px; } }
 
 /* title: the name of the game in the middle, the way in below it */
 #menu.title-mode .m-col { position: absolute; inset: 0; width: auto; align-items: center; justify-content: center; text-align: center; }
@@ -485,8 +485,8 @@ table.bigboard.lobby-t th.c4 { text-align: right; }
 .pg-board table.bigboard .c0 { width: clamp(40px, 5.4vh, 80px); padding-left: clamp(6px, 0.8vw, 14px); }
 .pg-board table.bigboard td.c0 { font-size: clamp(11px, 1.4vh, 20px); font-weight: 400; color: var(--paper-faint); }
 .pg-board table.bigboard td.c1 { max-width: none; font-weight: 400; }
-.pg-board table.bigboard .c2 { width: 24%; } .pg-board table.bigboard .c3 { width: 13%; }
-.pg-board table.bigboard td.c2, .pg-board table.bigboard td.c3 { font-size: clamp(9px, 1.05vh, 15px); letter-spacing: 0.2em; color: var(--paper-faint); }
+.pg-board table.bigboard .c2 { width: 22%; } .pg-board table.bigboard .c3 { width: 12%; } .pg-board table.bigboard .c6 { width: 12%; }
+.pg-board table.bigboard td.c2, .pg-board table.bigboard td.c3, .pg-board table.bigboard td.c6 { font-size: clamp(9px, 1.05vh, 15px); letter-spacing: 0.2em; color: var(--paper-faint); }
 .pg-board table.bigboard .c4 { width: clamp(88px, 11.5vh, 170px); text-align: right; }
 .pg-board table.bigboard td.c4 { font-size: clamp(14px, 1.95vh, 28px); font-weight: 300; }
 .pg-board table.bigboard .c5 { width: clamp(70px, 9vh, 130px); padding-right: clamp(6px, 0.8vw, 14px) !important; text-align: right; }

@@ -98,7 +98,7 @@
     welcome: 'WILLKOMMEN BEI APEX', nameWhy: 'Unter diesem Namen stehen deine Zeiten in der Bestenliste. Deine Freunde sehen ihn dort.', nameLater: 'Enter: OK · Esc: später',
     raceNext: 'GEGEN PLATZ %n FAHREN', raceNextNote: 'Die Zeit direkt vor dir fährt als Geist mit. Schlag sie, und du rückst einen Platz vor.',
     boardSub: 'Die schnellsten Zeiten aller Spieler. Du fährst im Zeitfahren mit, jede Zielankunft zählt.', setNameHint: 'Noch ohne Namen: deine Zeiten zählen erst mit Namen.', topL: 'BESTENLISTE #1',
-    why: { time: 'Zeit passt nicht', drift: 'Lauf weicht ab', 'no finish': 'nicht im Ziel', tape: 'Aufzeichnung fehlerhaft', level: 'Fahrhilfen', weather: 'Wetter', elec: 'Elektronik', events: 'Aufzeichnung fehlerhaft', track: 'Strecke', bike: 'Bike' } });
+    why: { time: 'Zeit passt nicht', drift: 'Lauf weicht ab', 'no finish': 'nicht im Ziel', tape: 'Aufzeichnung fehlerhaft', level: 'Fahrhilfen', weather: 'Wetter', elec: 'Elektronik', events: 'Aufzeichnung fehlerhaft', track: 'Strecke', bike: 'Bike', version: 'neue Version – Seite neu laden (F5)' }, newVer: 'NEUE VERSION – SEITE NEU LADEN (F5), SONST ZÄHLT DIE ZEIT NICHT', devCol: 'GERÄT', dev: { keys: 'TASTATUR', pad: 'CONTROLLER' } });
   Object.assign(STR.en, { board: 'LEADERBOARD', boardNote: 'The fastest times of all players on this track. The server rode every one of them again from its recording.', allBikes: 'ALL BIKES', bikeL: 'BIKE',
     nameL: 'NAME', nameSet: 'SET NAME', nameAsk: 'Your name for the leaderboard', nameHint: '2 to 16 characters · Enter: OK · Esc: cancel', nameErr: 'That did not work. Another name, or no connection?',
     raceRec: 'RACE #1', raceRecNote: 'The record run rides up the pass with you as a ghost.', offline: 'The leaderboard is online only, on the game’s Vercel page.', loadingB: 'Loading …', emptyB: 'No times yet. Set the first!', credits: 'Map © OpenStreetMap contributors (ODbL) · DEM © Bayerische Vermessungsverwaltung (CC BY 4.0) · Copernicus DEM · Street imagery © Mapillary (CC BY-SA 4.0)',
@@ -123,7 +123,7 @@
     welcome: 'WELCOME TO APEX', nameWhy: 'Your times go on the leaderboard under this name. Your friends see it there.', nameLater: 'Enter: OK · Esc: later',
     raceNext: 'RACE PLACE %n', raceNextNote: 'The time just ahead of you rides along as a ghost. Beat it and you move up a place.',
     boardSub: 'The fastest times of all players. Every time trial you finish counts.', setNameHint: 'No name yet: your times count once you have one.', topL: 'LEADERBOARD #1',
-    why: { time: 'time does not match', drift: 'run drifts off', 'no finish': 'did not finish', tape: 'recording broken', level: 'assists', weather: 'weather', elec: 'electronics', events: 'recording broken', track: 'track', bike: 'bike' } });
+    why: { time: 'time does not match', drift: 'run drifts off', 'no finish': 'did not finish', tape: 'recording broken', level: 'assists', weather: 'weather', elec: 'electronics', events: 'recording broken', track: 'track', bike: 'bike', version: 'new version – reload the page (F5)' }, newVer: 'NEW VERSION – RELOAD THE PAGE (F5), OR THE TIME WILL NOT COUNT', devCol: 'INPUT', dev: { keys: 'KEYS', pad: 'PAD' } });
   STR.de.ctlM.splice(2, 0, ['1 2 3 4', 'Traktion · ABS · Wheelie · Motorbremse umschalten']); STR.en.ctlM.splice(2, 0, ['1 2 3 4', 'Traction · ABS · wheelie · engine brake']);
   const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', sky: 'violet', rec: 'off', pick: 'tt', tyrePos: 'bottom' },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
@@ -979,7 +979,7 @@
   }
   const hud = { pos: $('hPos'), posOf: $('hPosOf'), posBox: $('hPosBox'), rem: $('hRem'), time: $('hTime'), delta: $('hDelta'), best: $('hBest'), gear: $('hGear'), speed: $('hSpeed'), rev: $('hRev'), thr: $('hThr'), brk: $('hBrk'), tower: $('tower'), body: $('hBodyDot'), bodyBox: $('hBody'), tyreC: $('hTyreC'), tyreCF: $('hTyreCF') };
   let toastTimer = 0;
-  function toast(text, cls) { const e = $('toast'); e.textContent = text; e.className = 'show ' + (cls || ''); clearTimeout(toastTimer); toastTimer = setTimeout(() => { e.className = ''; }, 2300); }
+  function toast(text, cls, ms) { const e = $('toast'); e.textContent = text; e.className = 'show ' + (cls || ''); clearTimeout(toastTimer); toastTimer = setTimeout(() => { e.className = ''; }, ms || 2300); }
   function banner(text, cls, sec) { const e = $('banner'); e.textContent = text; e.className = cls || ''; G.bannerT = sec || 1.4; }
   function setLights(n) { const l = $('lights'); l.classList.remove('hidden'); l.classList.toggle('go', n < 0); const el = l.children; for (let k = 0; k < 5; k++) el[k].classList.toggle('on', k < n); }
   // split times: the climb is cut into four sectors; at each line the time so far and the gap to the best run show up
@@ -1091,6 +1091,8 @@
     if (G.net && G.spectate && !G.net.startAt) { G.state = 'race'; show('lights', false); G.world.setStartLights(0); }      // (watching a race already on: straight in)
     else if (S.mode === 'race' || G.track.open || G.net) { G.state = 'countdown'; G.lightsT = 0; G.lightsN = 0; G.goT = G.net ? 7 : 5.6 + 0.5 + Math.random() * 1.3; G.revRpm = G.player.spec.idle; G.world.setStartLights(0); setLights(0); }
     else { G.state = 'race'; show('lights', false); G.world.setStartLights(0); G.player.vx = Math.cos(G.player.yaw) * 8; G.player.vz = Math.sin(G.player.yaw) * 8; }
+    // a time trial: does the server still ride the physics this page has? (after an update an open page has the old one: the time would not count)
+    if (S.mode !== 'race' && AX.Online.fresh) AX.Online.fresh().then((stale) => { if (stale) toast(T.newVer, 'warn', 8000); });
     tapeStart(); chainStart(); G.splits = []; G.rec = []; G.s0 = G.player.sPrev; G.secDone = 0; G.prevBestT = G.best && G.best.t; G.lastFinish = 0; $('split').classList.remove('show');
   }
   function restart() { tapeSave(false); sound.click(); beginSession(); }
@@ -1153,12 +1155,13 @@
     let prev = 0, rows = '';
     for (const r of B.rows) {
       if (!pick.includes(r.place)) continue;
-      if (r.place > prev + 1) rows += '<tr class="gap"><td colspan="6">⋯</td></tr>';
+      if (r.place > prev + 1) rows += '<tr class="gap"><td colspan="7">⋯</td></tr>';
       rows += '<tr class="' + (r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : '') + '"><td class="c0">' + r.place + '</td><td class="c1">' + escH(r.name) + '</td><td class="c2">' + escH((AX.BIKES[r.bike] || { name: r.bike }).name) + wetMark(r) + '</td><td class="c3">' + (lv[r.level] || '') +
-        '</td><td class="c4">' + AX.formatTime(r.time) + '</td><td class="c5">' + (r.place === 1 ? '' : '+' + (r.time - t1).toFixed(3)) + '</td></tr>';
+        '</td><td class="c6">' + (T.dev[r.device] || T.dev.keys) + '</td><td class="c4">' + AX.formatTime(r.time) + '</td><td class="c5">' + (r.place === 1 ? '' : '+' + (r.time - t1).toFixed(3)) + '</td></tr>';
       prev = r.place;
     }
-    h += boardTable(T.cols.map((c, i) => '<th class="c' + i + '">' + (i === 4 && lapB ? T.bestLap : c) + '</th>').join(''), rows, track + '|' + bike);
+    const th = T.cols.map((c, i) => '<th class="c' + i + '">' + (i === 4 && lapB ? T.bestLap : c) + '</th>'); th.splice(4, 0, '<th class="c6">' + T.devCol + '</th>');      // (the device after the assists)
+    h += boardTable(th.join(''), rows, track + '|' + bike);
     if (mp && !B.rows.some((r) => r.me)) h += '<div class="bb-me">' + T.youMark + ' · ' + T.place + ' ' + mp + ' ' + T.of + ' ' + B.me.of + '<span>' + AX.formatTime(B.me.time) + '</span></div>';
     if (!AX.Online.hasName()) h += '<p class="bb-msg hint">' + T.setNameHint + '</p>';
     return h + '</div>';

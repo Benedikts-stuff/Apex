@@ -22,6 +22,12 @@
       try { await O.api('config'); O.up = true; } catch (e) { O.up = false; }
       return O.up;
     },
+    // does the server ride the physics this page has (js/physv.js)? true: it does not - the page is from before an update, reload it.
+    // (false where there is no server, or a server from before the fingerprint)
+    async fresh() {
+      if (!(await O.check())) return false;
+      try { const j = await O.api('config'); return !!(j.physics && AX.PHYSICS && j.physics !== AX.PHYSICS); } catch (e) { return false; }
+    },
     hasName() { return !!(O.me && O.me.id && O.me.secret && O.me.name); },
     // choose (or change) your name: the first time this makes you a player
     async setName(name) {
@@ -30,7 +36,8 @@
       try { localStorage.setItem(KEY, JSON.stringify(O.me)); } catch (e) { /* private mode */ }
       return O.me;
     },
-    // a finished time trial: the server rides its tape again and keeps your best per track and bike
+    // a finished time trial: the server rides its tape again and keeps your best per track and bike; it is told the physics ridden
+    // (AX.PHYSICS): from other physics than its own it answers 'version' instead of riding it
     // a tape goes compressed where the browser can (gzip, base64): about a tenth of the size
     async withTape(body, tape) {
       if (typeof CompressionStream === 'undefined') return Object.assign(body, { tape });
@@ -41,9 +48,9 @@
       } catch (e) { return Object.assign(body, { tape }); }
     },
     // the pass: a whole run
-    submit(track, bike, time, tape) { const pk = AX.packTape(tape); return O.withTape({ player: { id: O.me.id, secret: O.me.secret }, track, bike, time }, pk).then((b) => O.api('run', b)); },
+    submit(track, bike, time, tape) { const pk = AX.packTape(tape); return O.withTape({ player: { id: O.me.id, secret: O.me.secret }, track, bike, time, physics: AX.PHYSICS }, pk).then((b) => O.api('run', b)); },
     // a circuit: one lap of a session, its piece of tape, the chain's last link (null for the first lap), whether it is a best
-    lap(track, bike, time, lap, chain, piece, best) { return O.withTape({ player: { id: O.me.id, secret: O.me.secret }, track, bike, time, lap, chain, best: !!best }, piece).then((b) => O.api('run', b)); },
+    lap(track, bike, time, lap, chain, piece, best) { return O.withTape({ player: { id: O.me.id, secret: O.me.secret }, track, bike, time, lap, chain, best: !!best, physics: AX.PHYSICS }, piece).then((b) => O.api('run', b)); },
     board(track, bike) { return O.api('board?track=' + encodeURIComponent(track) + '&bike=' + encodeURIComponent(bike || 'all') + (O.me && O.me.id ? '&player=' + O.me.id : '')); },
     ghost(runId) { return O.api('ghost?run=' + runId); }
   };

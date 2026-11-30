@@ -8,6 +8,6 @@ module.exports = route(['GET'], async (req, res) => {
   let me = null;
   if (q.player && /^[0-9a-f-]{36}$/.test(q.player)) { const [r] = await db('rpc/apex_rank', { method: 'POST', body: { p_track: tr.t.id, p_hash: tr.hash, p_bike: bike, p_player: q.player, p_weather: null } }) || []; if (r) me = { place: r.rank, of: r.total, time: r.time_ms / 1000, runId: r.run_id }; }
   send(res, 200, { track: tr.t.id, hash: tr.hash, bike: bike || 'all', me, riders: new Set(rows.map((r) => r.player_id)).size,
-    rows: rows.map((r) => ({ place: r.rank, runId: r.run_id, name: r.name, me: r.player_id === q.player, bike: r.bike, weather: r.weather || 'dry', level: r.level, elec: r.elec, time: r.time_ms / 1000, when: r.created_at })) },
+    rows: rows.map((r) => ({ place: r.rank, runId: r.run_id, name: r.name, me: r.player_id === q.player, bike: r.bike, weather: r.weather || 'dry', device: r.device || 'keys', level: r.level, elec: r.elec, time: r.time_ms / 1000, when: r.created_at })) },
   q.player ? 'no-store' : 'public, s-maxage=10');
 });
