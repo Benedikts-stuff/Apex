@@ -468,7 +468,7 @@
         if (G.replay.done && !G.replayEnd && (!G.replayNet || G.replayT >= AX.NetRec.end(G.netRec))) G.replayEnd = G.time + 1.6;      // (online: once the last rider is in)
         // your bike is no longer simulated: what the last physics step left (a shift, a squeal, a sliding rear) must not stand on for the
         // rest of the replay - it is cleared, and the line comes from your recording, as the others' do
-        if (G.replay.done && G.replayNet) { b._clearFx(); b.mark = 0; b.spin = 0; b.tyreG = 0; marksFrom(b, G.vis[i], i * 2, b.crashed); continue; }
+        if (G.replay.done && G.replayNet) { b._clearFx(); b.mark = 0; b.spin = 0; b.tyreG = 0; const meR = Object.values(G.netRec.riders).find((x) => x.me), mk = G.meMk || (G.meMk = {}); if (meR && !b.crashed) smoothMarks(mk, G.vis[i], meR.hist, 'rt', 1, G.replayT, i * 2); else { mk.mkT = null; marksFrom(b, G.vis[i], i * 2, true); } continue; }
       }
       else {
         const input = ai ? ai.update(H, G.bikes, G.raceTime) : AX.quantInput(inp, QI);
@@ -1464,7 +1464,43 @@
   }
   /* a rider online leaves his lines on our road too: rear and front, as black as his own game draws them (markR / markF on the wire),
      at the place drawRemotes has put him; on dirt every wheel on the ground presses its rut. Channels of their own (3000 + 2 a rider) */
-  function remoteMarks(r, hide) { marksFrom(r.b, r.vis, 3000 + r.slot * 2, hide); }
+  function remoteMarks(r, hide) { r.mkT = null; marksFrom(r.b, r.vis, 3000 + r.slot * 2, hide); }      // (hide: the pen up, laid afresh when he is back)
+  /* the lines of a rider known only from his states (online, and the replay of an online race): laid along where he was between two
+     states that are both in - never where he is only guessed. drawRemotes carries him on along his heading until his next state comes,
+     then puts him back on his road; a line laid from there ran in straight pieces with a step at each state, shark's teeth (Benedikt,
+     2026-11-30: a colleague's line, 4 states a second with five riders), and from two states that are in, straight with a kink at each.
+     Between two states his road is a cubic Hermite curve through both places with both velocities (speed along yaw - slipAngle).
+     h.mkT: how far it is laid, in the list's own time (key: 'ts' in ms, sc 0.001 - or 'rt' in s, sc 1); a step every 1/120 s.
+     tools/net/remote_marks.check.js */
+  const SM = {}, SM_LERP = ['y', 'idx', 'markR', 'markF', 'spin', 'suspR', 'suspF', 'pitch'];
+  function smoothMarks(h, vis, list, key, sc, tTo, k) {
+    const n = list.length; if (!n || !vis.hx) return;
+    const tEnd = Math.min(tTo, list[n - 1][key]); if (!(tEnd >= list[0][key])) return;
+    if (h.mkT == null || h.mkKey !== key || tEnd < h.mkT || (tEnd - h.mkT) * sc > 2) { h.mkT = tEnd; h.mkKey = key; G.skid.mark(k, 0, 0, 0, 0); G.skid.mark(k + 1, 0, 0, 0, 0); smoothAt(list, key, sc, tEnd, vis, k); return; }
+    const step = 1 / 120 / sc; let t = h.mkT;
+    while (t < tEnd) { t = Math.min(tEnd, t + step); smoothAt(list, key, sc, t, vis, k); }
+    h.mkT = tEnd;
+  }
+  function smoothAt(list, key, sc, t, vis, k) {
+    let lo = 0, hi = list.length - 1; if (list[hi][key] <= t) lo = hi; else while (hi - lo > 1) { const m = (lo + hi) >> 1; if (list[m][key] <= t) lo = m; else hi = m; }
+    const a = list[lo], c = lo + 1 < list.length ? list[lo + 1] : null, s = SM;
+    s.crashed = !!a.crashed || !!(c && c.crashed); s.surf = a.surf; s.yaw = a.yaw; s.x = a.x; s.z = a.z; for (const f of SM_LERP) s[f] = +a[f] || 0;
+    if (c && !s.crashed && c[key] > a[key] && (c[key] - a[key]) * sc <= 1 && Math.hypot(c.x - a.x, c.z - a.z) < 30) {      // (a gap of over a second, or a jump: as the state says)
+      const T = (c[key] - a[key]) * sc, u = (t - a[key]) / (c[key] - a[key]), u2 = u * u, u3 = u2 * u;
+      const h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = 3 * u2 - 2 * u3, h11 = u3 - u2;
+      const va = (+a.speed || 0) * T, vc = (+c.speed || 0) * T, da = a.yaw - (+a.slipAngle || 0), dc = c.yaw - (+c.slipAngle || 0);
+      s.x = h00 * a.x + h10 * va * Math.cos(da) + h01 * c.x + h11 * vc * Math.cos(dc);
+      s.z = h00 * a.z + h10 * va * Math.sin(da) + h01 * c.z + h11 * vc * Math.sin(dc);
+      // which way he points: along the curve's own direction there, turned by his slip (yaw = heading of travel + slipAngle, as the
+      // physics has it) - not his yaw drawn straight from state to state, which puts the rear wheel off his road where he changes curve
+      const g00 = 6 * u2 - 6 * u, g10 = 3 * u2 - 4 * u + 1, g01 = 6 * u - 6 * u2, g11 = 3 * u2 - 2 * u;
+      const dx = g00 * a.x + g10 * va * Math.cos(da) + g01 * c.x + g11 * vc * Math.cos(dc), dz = g00 * a.z + g10 * va * Math.sin(da) + g01 * c.z + g11 * vc * Math.sin(dc);
+      const sa = (+a.slipAngle || 0) + AX.wrapAngle((+c.slipAngle || 0) - (+a.slipAngle || 0)) * u;
+      s.yaw = Math.hypot(dx, dz) > 0.5 * T ? Math.atan2(dz, dx) + sa : a.yaw + AX.wrapAngle(c.yaw - a.yaw) * u;      // (standing: as before)
+      for (const f of SM_LERP) s[f] += ((+c[f] || 0) - s[f]) * u; if (u >= 0.5) s.surf = c.surf;
+    }
+    marksFrom(s, vis, k, s.crashed);
+  }
   // the lines of a bike drawn from a state (markR / markF as its own game drew them), in channels k and k + 1
   function marksFrom(b, vis, k, hide) {
     const t = G.track;
@@ -1534,7 +1570,7 @@
       if (at === 'before') { r.vis.root.visible = false; r.vis.rider.group.visible = false; remoteMarks(r, true); continue; }
       b.vx = Math.cos(b.yaw) * (b.speed || 0); b.vz = Math.sin(b.yaw) * (b.speed || 0); if (b.rd) { b.rd.x = b.x; b.rd.z = b.z; b.rd.y = b.y; b.rd.h = 0; b.rd.rot = 0; }
       r.vis.root.visible = true; r.vis.rider.group.visible = true; r.tag.style.display = 'none';
-      AX.Models.syncBike(r.vis, b, dt, G.time); remoteMarks(r, false);
+      AX.Models.syncBike(r.vis, b, dt, G.time); smoothMarks(r, r.vis, R.hist, 'rt', 1, G.replayT, 3000 + r.slot * 2);      // (his line from his recording, smooth)
     }
   }
   function drawRemotes(dt) {
@@ -1555,7 +1591,7 @@
       const near = G.state === 'countdown' && p && !G.spectate && Math.hypot(b.x - p.x, b.z - p.z) < 1.6;      // (a browser from before the grid slots puts everyone on pole)
       r.vis.root.visible = !near; r.vis.rider.group.visible = !near;
       if (!near) AX.Models.syncBike(r.vis, b, dt, G.time);
-      remoteMarks(r, near);
+      if (near) remoteMarks(r, true); else smoothMarks(r, r.vis, q, 'ts', 0.001, tNow, 3000 + r.slot * 2);      // (his line: from his states that are in, smooth - not from where he is drawn)
       { const dOv = p && !near && !b.crashed && !p.crashed && !G.spectate ? Math.hypot(b.x - p.x, b.z - p.z) : 99;      // (a spectator has no bike on the road: nobody rides through him)
         r.fadeT = dOv < FADE_IN ? FADE_MIN : dOv > FADE_OUT ? 1 : r.fadeT == null ? 1 : r.fadeT;      // (between the two: as it was, so it does not flicker at the edge)
         r.fade = AX.approach(r.fade == null ? 1 : r.fade, r.fadeT, 2.2, 6, dt);      // out in about a tenth of a second, back over half a second
@@ -1607,7 +1643,7 @@
   function startReplay() {
     const t = G.lastTape; if (!t || !t.snap) return;
     G.skid.clear(); G.smoke.clear(); G.sparks.clear(); if (G.spray) G.spray.clear(); if (G.world && G.world.dirtWear) G.world.dirtWear.reset(); G.ai[0] = null; G.replayEnd = 0;
-    G.replay = new AX.Replayer(t, G.player); G.replayT = 0; G.watch = null;
+    G.replay = new AX.Replayer(t, G.player); G.replayT = 0; G.watch = null; G.meMk = null;
     G.replayNet = !!(G.net && G.netRec);      // an online race: the others too, from the recording
     if (G.replayNet) for (const id in G.netRec.riders) {
       const R = G.netRec.riders[id]; if (R.me || !R.hist.length) continue;
