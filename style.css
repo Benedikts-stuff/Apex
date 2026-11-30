@@ -623,3 +623,8 @@ table.bigboard.lobby-t th.c4 { text-align: right; }
 .m-credits { position: absolute; left: 4vw; right: 4vw; bottom: 4px; z-index: 2; text-align: center; font-size: 10px; line-height: 1.35; letter-spacing: 0.03em; color: var(--paper-dim); opacity: 0.7; pointer-events: none; text-shadow: var(--shadow); }
 #loading i { display: block; margin: 26px auto 0; max-width: 640px; padding: 0 16px; font-style: normal; font-size: 10px; line-height: 1.4; letter-spacing: 0.03em; color: var(--paper-dim); opacity: 0.7; }
 @media (max-width: 600px) { .m-credits { left: 8px; right: 8px; bottom: 1px; font-size: 7.5px; line-height: 1.25; letter-spacing: 0; } }
+
+/* the footer of the main screen and the mode pages (the other screens have theirs in the list column); the controls page's pad column */
+#mFoot { position: absolute; left: 2.4vw; bottom: 2.6vh; margin: 0; z-index: 2; pointer-events: none; }
+.controls .r .ks.pd { min-width: 64px; justify-content: flex-start; }
+.controls > .tip { margin-bottom: 14px; letter-spacing: 0.2em; font-weight: 600; font-size: 11px; }

@@ -1,0 +1,125 @@
+/* APEX: every menu screen by keys and pad (Phase 1 design H, D4). From the main screen each screen is opened with keys only and Escape (or
+   the pad's B) goes back exactly one step: tt, race, friends, settings, controls, the name box; on the main screen Escape does nothing.
+   The leaderboard's bike tab turns with Right and with RB (pad button 5), the pause opens and closes with Escape and with pad 9, and
+   Escape in the pause's aids goes back to the pause list. The controls page has a pad column: RT with a generic pad, R2 with a DualSense,
+   and it follows a pad plugged in while it is open. The footers (main screen and pages too) follow the device.
+   Writes shots/task-8-controls.png when run with SHOTS=dir.   node tools/ui/nav.check.mjs */
+import fs from 'fs';
+import path from 'path';
+import { startServer, openGame, sleep } from './lib.mjs';
+
+let bad = 0;
+const ok = (c, msg) => { process.stderr.write((c ? 'ok   ' : 'FAIL ') + msg + '\n'); if (!c) bad++; };
+const shots = process.env.SHOTS;
+const DS = { id: '054c-0ce6-DualSense Wireless Controller', mapping: 'standard', buttons: [] };
+const GEN = { id: 'Standard Gamepad', mapping: 'standard', buttons: [] };
+const held = (base, ...idx) => Object.assign({}, base, { buttons: Array.from({ length: Math.max(...idx) + 1 }, (_, i) => (idx.includes(i) ? 1 : 0)) });
+
+const srv = await startServer({ lobby: true });
+let page;
+try {
+  page = await openGame(srv.port, { settings: { track: 'waldring', bike: 'corsa', pick: 'tt', lang: 'de' }, storage: { apex_online_v1: { id: 'test-nav', secret: 'secret-nav', name: 'Nav' } }, size: [1280, 720] });
+  const scr = () => page.ev('APEX._ms.scr');
+  const text = (id) => page.ev('document.getElementById("' + id + '").textContent');
+  await page.waitFor('window.APEX && APEX.state === "menu" && APEX.world && document.getElementById("loading").classList.contains("hidden")', 120000);
+  // headless Chrome draws a few frames a second, so the tool drives the frames itself (G._manual, G._noRender), as pad_hints.check.mjs does
+  const manual = async (on) => { await page.ev(on ? 'APEX._manual = true; APEX._noRender = true' : 'APEX._manual = false; APEX._noRender = false; APEX._r.frame(performance.now())'); if (on) { await sleep(300); await page.ev('APEX._r.resetClock()'); } };
+  const frames = (n) => page.ev(`(() => { const G = APEX; let t = performance.now(); for (let i = 0; i < ${n}; i++) { t += 1000 / 60; G._r.frame(t); } })()`);
+  const press = async (st) => { await page.pad(st); await frames(3); };       // (a pad state, seen by 3 frames)
+  const idle = (st) => press(st);
+  await manual(true);
+  const downs = async (n) => { for (let i = 0; i < n; i++) await page.key('ArrowDown'); };
+  const ups = async (n) => { for (let i = 0; i < n; i++) await page.key('ArrowUp'); };
+
+  ok(await scr() === 'main', 'the menu starts on the main screen');
+  await page.key('Escape'); await sleep(200);
+  ok(await scr() === 'main' && await page.ev('APEX.state') === 'menu', 'Escape on the main screen does nothing');
+
+  // the mode pages: the mode row (4), Enter opens the page of the chosen mode
+  await ups(9); await downs(4);
+  ok(await page.ev('APEX._ms.row') === 4, 'the mode row by keys');
+  await page.key('Enter');
+  ok(await scr() === 'tt', 'Enter on the time trial mode opens its page');
+  ok((await text('mKeys') + await text('mFoot')).includes('Esc'), 'the page has a footer with Esc');
+  await page.key('Escape'); ok(await scr() === 'main', 'Escape: time trial page back to main');
+  await page.key('ArrowRight'); await page.key('Enter');
+  ok(await scr() === 'race', 'ArrowRight, Enter: the race page');
+  await page.key('Escape'); ok(await scr() === 'main', 'Escape: race page back to main');
+  await page.key('ArrowRight'); await page.key('Enter');
+  ok(await scr() === 'friends', 'ArrowRight, Enter: the multiplayer page');
+  await page.key('Escape'); ok(await scr() === 'main', 'Escape: multiplayer page back to main');
+  await page.key('ArrowLeft'); await page.key('ArrowLeft');      // (back on time trial)
+
+  // the corner: settings, controls, name
+  await downs(2);
+  ok(await page.ev('APEX._ms.row') === 6, 'the corner row by keys');
+  await page.key('Enter'); ok(await scr() === 'settings', 'Enter in the corner: settings');
+  await page.key('Escape'); ok(await scr() === 'main' && await page.ev('APEX._ms.row') === 6, 'Escape: settings back to the corner');
+  await page.key('ArrowRight'); await page.key('Enter'); ok(await scr() === 'controls', 'the corner, right, Enter: controls');
+  await page.key('Escape'); ok(await scr() === 'main', 'Escape: controls back to main');
+  await page.key('ArrowRight'); await page.key('Enter');
+  ok(await page.ev('APEX.nameOpen'), 'the corner, right again, Enter: the name box');
+  await page.ev('document.getElementById("nameIn").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }))');
+  ok(!await page.ev('APEX.nameOpen') && await scr() === 'main', 'Escape closes the name box and stays on main');
+  await page.key('ArrowLeft'); await page.key('ArrowLeft'); await ups(2);
+
+  // the leaderboard's bike tab: Right and RB
+  await page.key('Enter'); ok(await scr() === 'tt', 'the time trial page once more');
+  const tab = () => page.ev('APEX._settings.bbike || "all"');
+  const t0 = await tab();
+  await page.key('ArrowRight'); await sleep(200);
+  const t1 = await tab(); ok(t1 !== t0, 'ArrowRight turns the board tab (' + t0 + ' > ' + t1 + ')');
+  await press(held(GEN, 5));
+  const t2 = await tab(); ok(t2 !== t1, 'pad RB (5) turns the board tab (' + t1 + ' > ' + t2 + ')');
+  await idle(GEN);
+  await press(held(GEN, 4));
+  ok(await tab() === t1, 'pad LB (4) turns it back (' + await tab() + ')');
+  await idle(GEN);
+  // pad B: back
+  await press(held(GEN, 1));
+  ok(await scr() === 'main', 'pad B: the page back to main');
+  await idle(GEN);
+
+  // the controls page: a pad column
+  await downs(2); await page.key('ArrowRight'); await page.key('Enter');
+  ok(await scr() === 'controls', 'the controls page again');
+  await press(null);
+  let c = await text('mControls');
+  ok(c.includes('RT') && c.includes('Gas'), 'no pad: the pad column shows the generic symbols (RT)');
+  await press(GEN); c = await text('mControls');
+  ok(c.includes('RT') && !c.includes('R2'), 'a generic pad: RT');
+  await press(DS); c = await text('mControls');
+  ok(c.includes('R2') && c.includes('L-Stick') && !c.includes('RT') && c.includes('PLAYSTATION'), 'a DualSense plugged in while the page is open: R2, no RT, PLAYSTATION');
+  if (shots) { fs.mkdirSync(shots, { recursive: true }); await manual(false); await sleep(2500); await page.shot(path.join(shots, 'task-8-controls.png')); await manual(true); }
+  await press(held(DS, 1));
+  ok(await scr() === 'main', 'pad B: controls back to main');
+  await idle(DS);
+
+  // the main screen's footer follows the pad
+  await press(held(DS, 7)); await idle(DS);
+  const foot = await text('mFoot');
+  ok(foot.includes('D-Pad') && foot.includes('✕'), 'the main footer on a DualSense (' + foot + ')');
+  await page.key('KeyW');
+  ok((await text('mFoot')).includes('Enter'), 'a key turns the main footer back to the keys');
+  await press(null);
+
+  // in a ride: Escape and pad 9 open and close the pause; Escape in the aids goes back one step
+  await manual(false);
+  await page.ev('APEX._ms.row = 5'); await page.key('Enter');
+  await page.waitFor('APEX.state === "race"', 180000);
+  await manual(true);
+  await page.key('Escape'); ok(await page.ev('APEX.state') === 'paused', 'Escape opens the pause');
+  await page.key('Escape'); ok(await page.ev('APEX.state') === 'race', 'Escape closes it');
+  await press(held(GEN, 9));
+  ok(await page.ev('APEX.state') === 'paused', 'pad 9 opens the pause');
+  await idle(GEN);
+  await page.ev('APEX._ui.pauseItems().find((i) => i.id === "aids").run()');
+  ok(await text('pauseH') === 'FAHRHILFEN', 'the aids list is open');
+  await page.key('Escape');
+  ok(await page.ev('APEX.state') === 'paused' && await text('pauseH') !== 'FAHRHILFEN', 'Escape in the aids: back to the pause list, still paused');
+  await press(held(GEN, 9));
+  ok(await page.ev('APEX.state') === 'race', 'pad 9 closes the pause');
+  await press(null);
+} catch (e) { bad++; console.log('FAIL ' + e.message); }
+finally { if (page) await page.close(); srv.stop(); }
+process.exit(bad ? 1 : 0);

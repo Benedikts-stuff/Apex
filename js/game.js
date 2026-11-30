@@ -78,6 +78,11 @@
   // the same hints for a pad: {action} becomes the symbol of the pad in the hand (AX.Pad.glyph), see hintHtml
   Object.assign(STR.de, { hintPad: [['{throttle}', 'GAS'], ['{frontBrake}', 'BREMSE'], ['{rearBrake}', 'HINTERRAD'], ['{steer}', 'LENKEN'], ['{body}', 'KÖRPER'], ['{camera}', 'KAMERA']], replayHintPad: [['{camera}', 'Kamera'], ['{back}', 'beenden']], replayHintNetPad: [['{prev} {next}', 'Fahrer'], ['{camera}', 'Kamera'], ['{back}', 'beenden']], navPad: [['D-Pad', 'WÄHLEN'], ['{confirm}', 'OK'], ['{back}', 'ZURÜCK']], padOdd: 'Controller nicht erkannt – die Tasten können abweichen' });
   Object.assign(STR.en, { hintPad: [['{throttle}', 'THROTTLE'], ['{frontBrake}', 'BRAKE'], ['{rearBrake}', 'REAR'], ['{steer}', 'STEER'], ['{body}', 'BODY'], ['{camera}', 'CAMERA']], replayHintPad: [['{camera}', 'Camera'], ['{back}', 'Stop']], replayHintNetPad: [['{prev} {next}', 'Rider'], ['{camera}', 'Camera'], ['{back}', 'Stop']], navPad: [['D-Pad', 'SELECT'], ['{confirm}', 'OK'], ['{back}', 'BACK']], padOdd: 'Controller not recognised – the buttons may differ' });
+  // the footers of the main screen (no Esc: there is nothing behind it) and of the time trial page (the board's bike tab), and the controls page's pad column
+  Object.assign(STR.de, { navMain: [['↑ ↓', 'WÄHLEN'], ['← →', 'ÄNDERN'], ['Enter', 'OK']], navMainPad: [['D-Pad', 'WÄHLEN'], ['{confirm}', 'OK']], navBoard: [['↑ ↓', 'WÄHLEN'], ['← →', 'ÄNDERN'], ['PgUp PgDn', 'BIKE-FILTER'], ['Enter', 'OK'], ['Esc', 'ZURÜCK']], navBoardPad: [['D-Pad', 'WÄHLEN'], ['{prev} {next}', 'BIKE-FILTER'], ['{confirm}', 'OK'], ['{back}', 'ZURÜCK']],
+    ctlPadH: 'TASTATUR + CONTROLLER', padFam: { ps: 'PLAYSTATION', xbox: 'XBOX', switch: 'SWITCH', generic: '' } });
+  Object.assign(STR.en, { navMain: [['↑ ↓', 'SELECT'], ['← →', 'CHANGE'], ['Enter', 'OK']], navMainPad: [['D-Pad', 'SELECT'], ['{confirm}', 'OK']], navBoard: [['↑ ↓', 'SELECT'], ['← →', 'CHANGE'], ['PgUp PgDn', 'BIKE FILTER'], ['Enter', 'OK'], ['Esc', 'BACK']], navBoardPad: [['D-Pad', 'SELECT'], ['{prev} {next}', 'BIKE FILTER'], ['{confirm}', 'OK'], ['{back}', 'BACK']],
+    ctlPadH: 'KEYS + CONTROLLER', padFam: { ps: 'PLAYSTATION', xbox: 'XBOX', switch: 'SWITCH', generic: '' } });
   Object.assign(STR.de, { replay: 'WIEDERHOLUNG', replayHint: [['C', 'Kamera'], ['Esc', 'beenden']], replayHintNet: [['← →', 'Fahrer'], ['C', 'Kamera'], ['Esc', 'beenden']] }); Object.assign(STR.en, { replay: 'REPLAY', replayHint: [['C', 'Camera'], ['Esc', 'Stop']], replayHintNet: [['← →', 'Rider'], ['C', 'Camera'], ['Esc', 'Stop']] });
   Object.assign(STR.de, { board: 'BESTENLISTE', boardNote: 'Die schnellsten Zeiten aller Spieler auf dieser Strecke. Jede Zeit hat der Server aus ihrer Aufzeichnung nachgefahren.', allBikes: 'ALLE BIKES', bikeL: 'BIKE',
     nameL: 'NAME', nameSet: 'NAME FESTLEGEN', nameAsk: 'Dein Name für die Bestenliste', nameHint: '2 bis 16 Zeichen · Enter: OK · Esc: abbrechen', nameErr: 'Das ging nicht. Anderer Name, oder keine Verbindung?',
@@ -206,6 +211,7 @@
     if (edge(1)) { press('Escape'); return true; }
     if (!menu) return true;
     if (edge(0)) press('Enter');
+    if (edge(4)) press('PageUp'); if (edge(5)) press('PageDown');      // (LB / RB: the board's bike tab)
     const x = p.axes[0] || 0, y = p.axes[1] || 0, pb = (i) => pr(i);
     const dir = pb(12) || y < -0.55 ? 'ArrowUp' : pb(13) || y > 0.55 ? 'ArrowDown' : pb(14) || x < -0.55 ? 'ArrowLeft' : pb(15) || x > 0.55 ? 'ArrowRight' : '', t = performance.now();
     if (dir !== PADNAV.dir) { PADNAV.dir = dir; PADNAV.next = t + 380; if (dir) press(dir); }
@@ -1852,7 +1858,13 @@
     return keyList(pad ? T[name + 'Pad'].map(([k, l]) => [k.replace(/\{(\w+)\}/g, (m, a) => AX.Pad.glyph(G.pad ? G.pad.family : 'generic', a) || m), l]) : T[name]);
   }
   function setHint(name) { G.hintName = name; $('hint').innerHTML = hintHtml(name); }
-  function refreshHints() { if (G.hintName) $('hint').innerHTML = hintHtml(G.hintName); if (G.state === 'menu' && $('mKeys').innerHTML) $('mKeys').innerHTML = hintHtml('nav'); }
+  // a menu footer: its hint's name stays on the element (data-hint) so that a changed device or pad family draws it again
+  function setFoot(id, name) { const el = $(id); el.dataset.hint = name; el.innerHTML = hintHtml(name); }
+  function refreshHints() {
+    if (G.hintName) $('hint').innerHTML = hintHtml(G.hintName);
+    document.querySelectorAll('#menu [data-hint]').forEach((el) => { if (el.innerHTML) el.innerHTML = hintHtml(el.dataset.hint); });
+    if (G.state === 'menu' && MS.scr === 'controls') renderSide();      // (the controls page's pad column: the symbols of the pad in the hand)
+  }
   function activeList() { return G.state === 'menu' ? LISTS.m : G.state === 'paused' || G.netMenu ? LISTS.p : LISTS.r; }
   function curOpt(it) { return it.opts.find((o) => String(o[0]) === String(S[it.k])) || it.opts[0]; }
   // where the pointer is (real moves only): a list drawn again under a pointer that stands still must not take its row as a choice
@@ -2030,6 +2042,7 @@
     const up = code === 'ArrowUp' || code === 'KeyW', down = code === 'ArrowDown' || code === 'KeyS', left = code === 'ArrowLeft' || code === 'KeyA', right = code === 'ArrowRight' || code === 'KeyD';
     if (up || down) { MS.prow = clamp(MS.prow + (up ? -1 : 1), 0, n); sound.click(); renderMain(); return true; }
     if ((left || right) && r && r.items.length > 1) { MS.pcol[MS.prow] = ((MS.pcol[MS.prow] || 0) + (left ? -1 : 1) + r.items.length) % r.items.length; sound.click(); renderMain(); return true; }
+    if (MS.scr === 'tt' && (code === 'PageUp' || code === 'PageDown')) { stepBoardBike(code === 'PageUp' ? -1 : 1); return true; }      // (the pad's LB / RB)
     if ((left || right) && MS.scr === 'tt') { stepBoardBike(left ? -1 : 1); return true; }
     if (code === 'Enter' || code === 'Space') { if (!r) mainStart(); else if (r.type === 'cards') cycleSetup(MS.pcol[MS.prow] || 0, 1, r.items); else { sound.click(); r.items[MS.pcol[MS.prow] || 0].run(); } return true; }
     if (code === 'Escape' || code === 'Backspace') { sound.click(); goBack(); return true; }
@@ -2239,11 +2252,12 @@
     $('menu').classList.toggle('main-mode', main); $('menu').classList.toggle('page-mode', !!PAGES[MS.scr]); show('mMain', main);
     show('mBack', MS.scr !== 'main'); $('mBack').querySelector('span').textContent = { tt: T.modeTT, race: T.modeRace, friends: T.friends, settings: T.settings, controls: T.controls, lobby: T.lobby, bike: T.chooseBike }[MS.scr] || '';
     const dr = AX.TRACKS[S.track]; $('mCredits').textContent = dr && dr.real ? T.credits : ''; show('mCredits', !!(dr && dr.real) && MS.scr !== 'settings' && MS.scr !== 'controls');
+    show('mFoot', main); if (main) setFoot('mFoot', MS.scr === 'tt' ? 'navBoard' : MS.scr === 'main' ? 'navMain' : 'nav');
     if (main) { for (const id of ['mSide', 'mControls', 'mBoard', 'bbKeys']) show(id, false); $('menu').classList.remove('board-mode'); renderMain(); return; }
     L.items = menuItems(); L.sel = clamp(L.sel, 0, L.items.length - 1);
     $('mHead').textContent = { bike: T.chooseBike, race: T.modeRace, tt: T.modeTT, friends: T.friends, settings: T.settings, controls: T.controls, lobby: T.lobby }[MS.scr] || '';
     $('brandSub').textContent = AX.TRACKS[S.track].name;
-    renderList(L); $('mKeys').innerHTML = hintHtml('nav'); renderSide();
+    renderList(L); setFoot('mKeys', 'nav'); renderSide();
   }
   function renderSide() {
     const scr = MS.scr, bi = $('bikeInfo'), ti = $('trackInfo'), ctl = $('mControls');
@@ -2257,8 +2271,11 @@
     if (scr === 'lobby') { $('bbKeys').innerHTML = T.lbKeys.map(([k, d]) => '<span>' + k.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('') + ' ' + d + '</span>').join(''); $('mBoard').innerHTML = lobbyHtml(); return; }
     if (scr === 'settings') return;
     if (scr === 'controls') {
-      const grp = (h, rows) => '<div class="grp"><h4>' + h + '</h4><div class="rows">' + rows.map(([k, d]) => '<div class="r"><span class="ks">' + k.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('') + '</span><span class="d">' + d + '</span></div>').join('') + '</div></div>';
-      ctl.innerHTML = grp(T.ctlRide, T.ctl) + grp(T.ctlBody, T.ctlB).replace('class="grp"', 'class="grp one"') + grp(T.ctlMore, T.ctlM) + '<div class="grp"><div class="rows"><div class="tip">' + T.ctlTip + '</div></div></div>';
+      // each row: the keys, the pad's symbol for the same action (the family of the pad in the hand, generic without one), what it does
+      const fam = G.pad ? G.pad.family : 'generic', PADOF = { W: 'throttle', S: 'frontBrake', Leertaste: 'rearBrake', Space: 'rearBrake', 'A D': 'steer', '← →': 'body', '↑': 'body', '↓': 'body', C: 'camera', Q: 'look', R: 'respawn', Esc: 'pause' };
+      const kbds = (txt) => txt.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('');
+      const grp = (h, rows) => '<div class="grp"><h4>' + h + '</h4><div class="rows">' + rows.map(([k, d]) => '<div class="r"><span class="ks">' + kbds(k) + '</span><span class="ks pd">' + (PADOF[k] ? kbds(AX.Pad.glyph(fam, PADOF[k])) : '') + '</span><span class="d">' + d + '</span></div>').join('') + '</div></div>';
+      ctl.innerHTML = '<div class="tip">' + [T.ctlPadH, T.padFam[fam]].filter(Boolean).join(' · ') + '</div>' + grp(T.ctlRide, T.ctl) + grp(T.ctlBody, T.ctlB).replace('class="grp"', 'class="grp one"') + grp(T.ctlMore, T.ctlM) + '<div class="grp"><div class="rows"><div class="tip">' + T.ctlTip + '</div></div></div>';
       return;
     }
     if (scr === 'bike' || scr === 'race' || scr === 'friends') {
