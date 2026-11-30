@@ -1722,14 +1722,16 @@
   const keyList = (arr) => arr.map(([k, l]) => '<span>' + k.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('') + ' ' + l + '</span>').join('');
   function activeList() { return G.state === 'menu' ? LISTS.m : G.state === 'paused' || G.netMenu ? LISTS.p : LISTS.r; }
   function curOpt(it) { return it.opts.find((o) => String(o[0]) === String(S[it.k])) || it.opts[0]; }
+  // where the pointer is (real moves only): a list drawn again under a pointer that stands still must not take its row as a choice
+  const PTR = { x: -1, y: -1 }; window.addEventListener('mousemove', (e) => { PTR.x = e.clientX; PTR.y = e.clientY; }, true);
   function renderList(L) {
-    const el = $(L.el); el.innerHTML = '';
+    const el = $(L.el); el.innerHTML = ''; L.ptrX = PTR.x; L.ptrY = PTR.y;      // (the pointer as the list is drawn)
     L.items.forEach((it, i) => {
       const b = document.createElement('div'); b.className = 'm-item' + (it.cls ? ' ' + it.cls : '') + (it.opts ? ' opt' : '') + (i === L.sel ? ' sel' : '');
       if (it.opts) b.innerHTML = '<span class="lab">' + it.label + '</span><span class="val"><i data-d="-1">‹</i><span>' + curOpt(it)[1] + '</span><i data-d="1">›</i></span>';
       else if (it.html) b.innerHTML = it.html;
       else b.innerHTML = '<span class="lab">' + it.label + '</span>' + (it.sub ? '<span class="sub">' + it.sub + '</span>' : '');
-      b.onmouseenter = () => { if (L.sel !== i) { L.sel = i; markSel(L); } };
+      b.onmouseenter = (e) => { if (e.clientX === L.ptrX && e.clientY === L.ptrY) return; if (L.sel !== i) { L.sel = i; markSel(L); } };      // (the browser says 'entered' when a row is drawn under a still pointer: that is not the rider pointing at it)
       b.onclick = (e) => { sound.init(); L.sel = i; const d = e.target.dataset && e.target.dataset.d; if (it.opts) changeOpt(it, d ? +d : 1); else activate(it); };
       el.appendChild(b);
     });
