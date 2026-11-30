@@ -1,7 +1,7 @@
 /* Stoppies the way wheelies go (Benedikt, 2026-11-30): the higher the rear, the faster it climbs, slowly enough to ride on the lever,
    held on hard it still goes over; let go of the lever and the rear comes down - the further over it is, the faster.
    Before: from lifting to going over in about 0.7 s, and let go at 30 degrees it went over all the same.
-   On the pad, Sport (no ABS), upright, 20 m/s (the full lever: 25 m/s).
+   On the pad, Sport (no ABS), upright, 20 m/s (the full lever: 25 m/s; letting go: 22 m/s).
      node tools/phys/stoppie.check.js */
 'use strict';
 const assert = require('assert');
@@ -32,7 +32,8 @@ for (const b of BIKES) {
   r.t10to30 = tAt(full, 10) != null && tAt(full, 30) != null ? +(tAt(full, 30) - tAt(full, 10)).toFixed(2) : null;
   r.rel = {};
   for (const at of [15, 30]) {
-    let off = null; const o = L.run('alt', b, { v0: 20, T: 4, assist: 'sport', script: (t, bk) => { if (off == null && up(bk) > at) off = t; return { brake: off == null ? 1 : 0 }; } });
+    let off = null; const o = L.run('alt', b, { v0: 22, T: 4, assist: 'sport', script: (t, bk) => { if (off == null && up(bk) > at) off = t; return { brake: off == null ? 1 : 0 }; } });      // (22 m/s: from 20 the tall rally bike's speed runs out before 30 degrees)
+    if (off == null) { r.rel[at] = { crash: null, land: null, peak: null, fall10: null, never: true }; continue; }
     const land = o.tr.find((e) => off != null && e.t > off && e.pitch >= 0);
     const i = o.tr.findIndex((e, k) => off != null && e.t > off && k > 0 && up(e) < 10 && up(o.tr[k - 1]) >= 10);
     r.rel[at] = { crash: o.crash ? o.crash.type : null, land: land ? +(land.t - off).toFixed(2) : null, peak: +Math.max(...o.tr.map(up)).toFixed(0), fall10: i > 0 ? +((up(o.tr[i - 1]) - up(o.tr[i])) / L.H).toFixed(0) : null };
@@ -55,8 +56,8 @@ for (const b of BIKES) {
   assert.strictEqual(r.fullCrash, 'stoppie', b + ': the lever held on hard still stands it on its nose and over');
   assert(r.rate[2] >= 1.4 * r.rate[1] && r.rate[1] > r.rate[0], b + ': the higher the rear, the faster it climbs (deg/s at 5, 15, 30: ' + r.rate + ')');
   assert(r.t10to30 >= 0.3, b + ': from 10 to 30 degrees on the full lever takes at least 0.3 s (' + r.t10to30 + ')');
-  assert(!r.rel[15].crash && r.rel[15].land <= 0.6, b + ': let go at 15 degrees, the rear is down within 0.6 s (' + JSON.stringify(r.rel[15]) + ')');
-  assert(!r.rel[30].crash && r.rel[30].land <= 0.8, b + ': let go at 30 degrees, it comes back down too, within 0.8 s (' + JSON.stringify(r.rel[30]) + ')');
+  assert(!r.rel[15].crash && r.rel[15].land != null && r.rel[15].land <= 0.6, b + ': let go at 15 degrees, the rear is down within 0.6 s (' + JSON.stringify(r.rel[15]) + ')');
+  assert(!r.rel[30].crash && r.rel[30].land != null && r.rel[30].land <= 0.8, b + ': let go at 30 degrees, it comes back down too, within 0.8 s (' + JSON.stringify(r.rel[30]) + ')');
   assert(r.rel[30].fall10 > r.rel[15].fall10, b + ': ... and the further over it was, the faster it falls (deg/s at 10: ' + r.rel[30].fall10 + ' vs ' + r.rel[15].fall10 + ')');
   assert.strictEqual(r.abs[1].crash, 'stoppie', b + ': ABS on the front only: the full lever still stands it over (' + JSON.stringify(r.abs[1]) + ')');
   assert(r.abs[1].t10to30 >= 1.6 * r.abs[0].t10to30, b + ': ... but slower than without ABS, more time to react (10 -> 30 degrees: ' + r.abs[1].t10to30 + ' s vs ' + r.abs[0].t10to30 + ' s)');
