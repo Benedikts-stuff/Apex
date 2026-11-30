@@ -17,7 +17,7 @@
       keys: '<kbd>A</kbd><kbd>D</kbd> Lenken · <kbd>W</kbd> Gas · <kbd>S</kbd> Vorderradbremse · <kbd>Leertaste</kbd> Hinterradbremse<br><kbd>←</kbd><kbd>→</kbd> Körper zur Kurveninnenseite (mehr Grip, mehr Schräglage) · <kbd>↑</kbd> Gewicht nach vorn (besser beschleunigen, weniger Wheelie, Windschatten) · <kbd>↓</kbd> Gewicht nach hinten / aufrichten (besser bremsen, kein Stoppie, Wheelie mit Gas)<br>Leicht bremsen in Schräglage (Trail-Braking) lenkt schärfer ein · Hinterradbremse oder Gewicht nach vorn beim Bremsen stellt das Heck quer<br><kbd>Shift</kbd> halten: sanft Gas geben und bremsen · ohne Körper-Taste hängt sich der Fahrer selbst in die Kurve<br><kbd>C</kbd> Kamera · <kbd>R</kbd> Zurücksetzen · <kbd>Esc</kbd> Pause · <kbd>M</kbd> Ton<br>Gamepad: linker Stick lenken · rechter Stick Körper · RT Gas · LT Vorderradbremse · LB Hinterradbremse',
       cam_chase: 'VERFOLGER', cam_pole: 'HECKKAMERA', cam_pov: 'FAHRERSICHT', cam_chest: 'BRUSTKAMERA', cam_tv: 'TOP-DOWN', cam_follow: 'MITDREHEND', toSummit: 'BIS ZUM GIPFEL', alt: 'HÖHE', hillclimb: 'Bergrennen', summit: 'GIPFEL',
       hint: [['W', 'GAS'], ['S', 'BREMSE'], ['Leertaste', 'HINTERRAD'], ['A D', 'LENKEN'], ['← → ↑ ↓', 'KÖRPER'], ['C', 'KAMERA']],
-      settings: 'EINSTELLUNGEN', setNext: 'Gilt ab dem nächsten Start (Neustart oder nächstes Rennen). Die Auflösung ändert sich sofort.', setNextS: 'Gilt ab dem nächsten Start (Neustart oder nächstes Rennen).', skyL: 'HIMMEL', sky0: 'VIOLETT', sky1: 'BLAU', sky2: 'NACH DEM REGEN', skyNote0: 'Tiefe Abenddämmerung: violetter Himmel, goldenes Licht, warmer Dunst.', skyNote1: 'Später Nachmittag: klares Blau, helles Licht, zarter Dunst.', skyNote2: 'Kurz nach dem Regen: nasse, spiegelnde Straße, deutlich weniger Grip.', wetMark: 'NASS', controls: 'STEUERUNG', back: 'ZURÜCK', mainHead: 'HAUPTMENÜ', subTT: 'Allein gegen die Uhr', subRace: 'Gegen die KI zum Gipfel',
+      settings: 'EINSTELLUNGEN', setNext: 'Gilt ab dem nächsten Start (Neustart oder nächstes Rennen). Die Auflösung ändert sich sofort.', wx0: 'ABENDSONNE', wx1: 'KLAR', wx2: 'NASS', wetMark: 'NASS', controls: 'STEUERUNG', back: 'ZURÜCK', mainHead: 'HAUPTMENÜ', subTT: 'Allein gegen die Uhr', subRace: 'Gegen die KI zum Gipfel',
       noteTT: 'Du gegen die Uhr, vom Dorf bis auf den Pass. Deine Bestfahrt fährt als Ghost mit, Zwischenzeiten zeigen dir, wo du Zeit gewinnst oder verlierst.',
       noteRace: 'Massenstart auf der Passstraße gegen KI-Fahrer. Wer zuerst oben ist, gewinnt.', noteSettings: 'Grafik, Lenkhilfe, Lautstärke und Sprache.', noteControls: 'Alle Tasten und ein paar Fahrtipps.',
       nav: [['↑ ↓', 'WÄHLEN'], ['← →', 'ÄNDERN'], ['Enter', 'OK'], ['Esc', 'ZURÜCK']], noteStart: 'Los geht’s.',
@@ -39,7 +39,7 @@
       keys: '<kbd>A</kbd><kbd>D</kbd> steer · <kbd>W</kbd> throttle · <kbd>S</kbd> front brake · <kbd>Space</kbd> rear brake<br><kbd>←</kbd><kbd>→</kbd> hang off to the inside (more grip, more lean) · <kbd>↑</kbd> weight forward (better drive, fewer wheelies, tucks in) · <kbd>↓</kbd> weight back / sit up (better braking, no stoppie, wheelie with throttle)<br>Light braking while leaned (trail braking) turns in sharper · rear brake or weight forward under braking backs the rear in<br>Hold <kbd>Shift</kbd> for gentle throttle and brakes · with no body key held the rider hangs off into the corner by himself<br><kbd>C</kbd> camera · <kbd>R</kbd> reset · <kbd>Esc</kbd> pause · <kbd>M</kbd> mute<br>Gamepad: left stick steer · right stick body · RT throttle · LT front brake · LB rear brake',
       cam_chase: 'CHASE', cam_pole: 'TAIL CAM', cam_pov: 'HELMET CAM', cam_chest: 'CHEST CAM', cam_tv: 'TOP-DOWN', cam_follow: 'ROTATING', toSummit: 'TO SUMMIT', alt: 'ALTITUDE', hillclimb: 'Hill climb', summit: 'SUMMIT',
       hint: [['W', 'THROTTLE'], ['S', 'BRAKE'], ['Space', 'REAR'], ['A D', 'STEER'], ['← → ↑ ↓', 'BODY'], ['C', 'CAMERA']],
-      settings: 'SETTINGS', setNext: 'Takes effect from the next start (restart or next race). The resolution changes at once.', setNextS: 'Takes effect from the next start (restart or next race).', skyL: 'SKY', sky0: 'VIOLET', sky1: 'BLUE', sky2: 'AFTER THE RAIN', skyNote0: 'Deep dusk: violet sky, golden light, warm haze.', skyNote1: 'Late afternoon: clear blue, bright light, a thin haze.', skyNote2: 'Just after the rain: a wet, mirroring road and clearly less grip.', wetMark: 'WET', controls: 'CONTROLS', back: 'BACK', mainHead: 'MAIN MENU', subTT: 'Alone against the clock', subRace: 'Race the AI to the summit',
+      settings: 'SETTINGS', setNext: 'Takes effect from the next start (restart or next race). The resolution changes at once.', wx0: 'GOLDEN HOUR', wx1: 'CLEAR', wx2: 'WET', wetMark: 'WET', controls: 'CONTROLS', back: 'BACK', mainHead: 'MAIN MENU', subTT: 'Alone against the clock', subRace: 'Race the AI to the summit',
       noteTT: 'You against the clock, from the village to the top of the pass. Your best run rides along as a ghost, split times show where you gain or lose.',
       noteRace: 'Mass start on the pass road against AI riders. First to the top wins.', noteSettings: 'Graphics, steer assist, volume and language.', noteControls: 'Every key and a few riding tips.',
       nav: [['↑ ↓', 'SELECT'], ['← →', 'CHANGE'], ['Enter', 'OK'], ['Esc', 'BACK']], noteStart: 'Let’s go.',
@@ -1726,13 +1726,13 @@
   function toMenu(scr) {
     tapeSave(false); G.boardGhost = null; G.net = null; G.spectate = false; clearRemotes();
     G.state = 'menu'; G.netMenu = false; show('pause', false); show('results', false); show('hud', false); show('menu', true); document.body.classList.remove('playing');
-    sound.setDuck(0.5); MS.scr = typeof scr === 'string' ? scr : 'main'; MS.row = 4; LISTS.m.sel = 0;
+    sound.setDuck(0.5); MS.scr = typeof scr === 'string' ? scr : 'main'; MS.row = ROW.start; LISTS.m.sel = 0;
     for (const k in BOARD) if (k.startsWith(S.track + '|')) BOARD[k].t = 0;      // a new time may stand there now
     menuPreview(true); renderMenu();      // the world of the race stays behind the menu: a new one is built at START
   }
   /* the 3D world behind the menu with your bike on it. The world on show stays its track: a track you choose is built at START
      (the Leitregel: choosing only redraws the cards). keepWorld: the world as it is; without it the world on show is built again
-     if the quality or the sky changed (graphics CONFIRM). With no world yet (the boot): S.track if it is a circuit, else
+     if the quality changed (graphics CONFIRM). With no world yet (the boot): S.track if it is a circuit, else
      MENU_WORLD - the card still shows the real road, START loads and builds it (bootWorld) */
   function menuPreview(keepWorld) {
     const tr = G.world ? G.track.id : bootWorld(), keep = keepWorld && !!G.world;
@@ -1848,7 +1848,7 @@
     if (from === 'settings' && s !== 'settings') dropGfx();
     if (from === 'bike' && AX.Online.Lobby.status === 'in') AX.Online.Lobby.update({ bike: S.bike, level: S.assist });      // the lobby sees your new bike
     if (s === 'bike' && from !== 'bike') MS.bikeFrom = from === 'lobby' ? 'lobby' : 'main';
-    if (s === 'main') MS.row = UP[from] === 'main' ? (from === 'settings' || from === 'controls' ? 5 : 3) : 4;
+    if (s === 'main') MS.row = UP[from] === 'main' ? (from === 'settings' || from === 'controls' ? ROW.corner : ROW.mode) : ROW.start;
     if (s === 'tt' || s === 'race' || s === 'friends') { S.pick = s; save(); MS.prow = 0; MS.pcol = {}; }
     const want = s === 'lobby' ? (from === 'bike' ? 'bike' : AX.Online.Lobby.isHost() ? 'start' : 'ready') : null;
     LISTS.m.sel = Math.max(0, menuItems().findIndex((it) => it.id === want));
@@ -1989,12 +1989,13 @@
     MS.corner = clamp(MS.corner, 0, cn.length - 1);
     const prev = flipFrom(el);
     el.innerHTML =
-      '<div class="mm-row mm-tracks' + (row === 0 ? ' focus' : '') + '">' + CHEV[0] + '<div class="mm-view"><div class="mm-strip">' + strip(MENU_TRACKS, S.track, 'track', 'track-card', trackCardMain) + '</div></div>' + CHEV[1] + '</div>' +
-      '<div class="mm-row mm-bikes' + (row === 1 ? ' focus' : '') + '">' + CHEV[0] + '<div class="mm-view"><div class="mm-strip">' + strip(AX.BIKE_ORDER, S.bike, 'bike', 'bike-card', bikeCardMain) + '</div></div>' + CHEV[1] + '</div>' +
-      '<div class="mm-row mm-setup' + (row === 2 ? ' focus' : '') + '">' + optCards(SETUP(), 'setup', row === 2, MS.chip || 0) + '</div>' +
-      '<div class="mm-row mm-modes' + (row === 3 ? ' focus' : '') + '">' + modesOn().map((m) => '<span data-pick="' + m + '" class="' + (m === S.pick ? 'on' : '') + '">' + modeLabel(m) + '</span>').join('') + '</div>' +
-      '<div class="act-start' + (row === 4 ? ' focus' : '') + '" data-start="1">' + T.start + '</div>' +
-      '<div class="mm-corner' + (row === 5 ? ' focus' : '') + '">' + cn.map((c, i) => '<span data-corner="' + i + '" class="' + (i === MS.corner ? 'on' : '') + '">' + escH(c[0]) + '</span>').join('') + '</div>';
+      '<div class="mm-row mm-tracks' + (row === ROW.track ? ' focus' : '') + '">' + CHEV[0] + '<div class="mm-view"><div class="mm-strip">' + strip(MENU_TRACKS, S.track, 'track', 'track-card', trackCardMain) + '</div></div>' + CHEV[1] + '</div>' +
+      '<div class="mm-row mm-modes mm-weather' + (row === ROW.weather ? ' focus' : '') + '">' + SKIES.map((k, i) => '<span data-sky="' + k + '" class="' + (k === S.sky ? 'on' : '') + '">' + T['wx' + i] + '</span>').join('') + '</div>' +
+      '<div class="mm-row mm-bikes' + (row === ROW.bike ? ' focus' : '') + '">' + CHEV[0] + '<div class="mm-view"><div class="mm-strip">' + strip(AX.BIKE_ORDER, S.bike, 'bike', 'bike-card', bikeCardMain) + '</div></div>' + CHEV[1] + '</div>' +
+      '<div class="mm-row mm-setup' + (row === ROW.setup ? ' focus' : '') + '">' + optCards(SETUP(), 'setup', row === ROW.setup, MS.chip || 0) + '</div>' +
+      '<div class="mm-row mm-modes' + (row === ROW.mode ? ' focus' : '') + '">' + modesOn().map((m) => '<span data-pick="' + m + '" class="' + (m === S.pick ? 'on' : '') + '">' + modeLabel(m) + '</span>').join('') + '</div>' +
+      '<div class="act-start' + (row === ROW.start ? ' focus' : '') + '" data-start="1">' + T.start + '</div>' +
+      '<div class="mm-corner' + (row === ROW.corner ? ' focus' : '') + '">' + cn.map((c, i) => '<span data-corner="' + i + '" class="' + (i === MS.corner ? 'on' : '') + '">' + escH(c[0]) + '</span>').join('') + '</div>';
     flipTo(el, prev);
     el.querySelectorAll('canvas[data-map]').forEach((cv) => { const tr = thumbTrack(cv.dataset.map), c = cv.getContext('2d'); trackPath(c, tr, 192, 14, 7, 'rgba(0,0,0,0.25)'); trackPath(c, tr, 192, 14, 2.5, 'rgba(243,239,230,0.92)'); });
   }
@@ -2021,7 +2022,7 @@
   // swiping the strip: drag it with the mouse or a finger, or a sideways two-finger swipe on a trackpad
   function initSwipe() {
     const el = $('mMain'); let dr = null, acc = 0, lastW = 0;
-    const pick = (bikes, d) => { MS.row = bikes ? 1 : 0; if (bikes) pickBike(d); else pickTrack(d); };
+    const pick = (bikes, d) => { MS.row = bikes ? ROW.bike : ROW.track; if (bikes) pickBike(d); else pickTrack(d); };
     el.addEventListener('pointerdown', (e) => { const v = e.target.closest('.mm-view'); if (!v || e.button) return;
       dr = { v, st: v.firstChild, x0: e.clientX, dx: 0, on: false, id: e.pointerId, bikes: !!v.closest('.mm-bikes') }; });
     el.addEventListener('pointermove', (e) => { if (!dr || e.pointerId !== dr.id) return; dr.dx = e.clientX - dr.x0;
@@ -2041,6 +2042,9 @@
   function pickTrack(d) {
     const L = MENU_TRACKS, i = L.indexOf(S.track); S.track = L[(i + d + L.length) % L.length]; MS.trackPos = (MS.trackPos == null ? i : MS.trackPos) + d; save(); renderMain();      // the 3D world follows at START (building it takes a while)
   }
+  // the weather: the card only; the world follows the sky at START (buildWorld notices the changed sky)
+  const setWeather = (k) => { S.sky = k; save(); renderMain(); };
+  function pickWeather(d) { const i = SKIES.indexOf(S.sky); setWeather(SKIES[(i + d + SKIES.length) % SKIES.length]); }
   function pickBike(d) { const L = AX.BIKE_ORDER, i = L.indexOf(S.bike); S.bike = L[(i + d + L.length) % L.length]; MS.bikePos = (MS.bikePos == null ? i : MS.bikePos) + d; save(); renderMain();
     clearTimeout(MS.bikeT); MS.bikeT = setTimeout(() => { if (G.state === 'menu') menuPreview(true); }, 440); }      // the 3D bike once the cards have settled: building it mid-slide would stall the slide
   function pickMode(d) { const L = modesOn(), i = L.indexOf(S.pick); S.pick = L[(i + d + L.length) % L.length]; save(); renderMain(); }
@@ -2055,16 +2059,17 @@
     if (S.pick === 'friends') { createLobby(); return; }
     S.mode = S.pick === 'race' ? 'race' : 'tt'; if (S.mode === 'tt') G.boardGhost = null; save(); startFromMenu();
   }
+  const ROW = { track: 0, weather: 1, bike: 2, setup: 3, mode: 4, start: 5, corner: 6 };      // the rows of the solo main screen, top to bottom
   function mainKey(code) {
     const up = code === 'ArrowUp' || code === 'KeyW', down = code === 'ArrowDown' || code === 'KeyS', left = code === 'ArrowLeft' || code === 'KeyA', right = code === 'ArrowRight' || code === 'KeyD';
-    if (up || down) { MS.row = clamp(MS.row + (up ? -1 : 1), 0, 5); sound.click(); renderMain(); return true; }
+    if (up || down) { MS.row = clamp(MS.row + (up ? -1 : 1), 0, ROW.corner); sound.click(); renderMain(); return true; }
     if (left || right) {
       const d = left ? -1 : 1; sound.click();
-      if (MS.row === 0) pickTrack(d); else if (MS.row === 1) pickBike(d); else if (MS.row === 2) { const n = SETUP().length; MS.chip = ((MS.chip || 0) + d + n) % n; renderMain(); } else if (MS.row === 3) pickMode(d);
-      else if (MS.row === 5) { const n = cornerItems().length; MS.corner = (MS.corner + d + n) % n; renderMain(); }
+      if (MS.row === ROW.track) pickTrack(d); else if (MS.row === ROW.weather) pickWeather(d); else if (MS.row === ROW.bike) pickBike(d); else if (MS.row === ROW.setup) { const n = SETUP().length; MS.chip = ((MS.chip || 0) + d + n) % n; renderMain(); } else if (MS.row === ROW.mode) pickMode(d);
+      else if (MS.row === ROW.corner) { const n = cornerItems().length; MS.corner = (MS.corner + d + n) % n; renderMain(); }
       return true;
     }
-    if (code === 'Enter' || code === 'Space') { if (MS.row === 2) { cycleSetup(MS.chip || 0, 1); return true; } sound.click(); if (MS.row === 2) cycleSetup(MS.chip || 0, 1); else if (MS.row === 3) goScr(S.pick); else if (MS.row === 5) cornerItems()[MS.corner][1](); else mainStart(); return true; }
+    if (code === 'Enter' || code === 'Space') { if (MS.row === ROW.setup) { cycleSetup(MS.chip || 0, 1); return true; } sound.click(); if (MS.row === ROW.weather) pickWeather(1); else if (MS.row === ROW.mode) goScr(S.pick); else if (MS.row === ROW.corner) cornerItems()[MS.corner][1](); else mainStart(); return true; }
     return false;
   }
   function mainClick(e) {
@@ -2081,16 +2086,17 @@
     }
     if (MS.scr !== 'main') return;
     const oc = e.target.closest('[data-oc]');
-    if (oc) { sound.init(); const i = +oc.dataset.oc.split(':')[1], sg = e.target.closest('[data-ov]'), it = SETUP()[i]; MS.row = 2; MS.chip = i; if (sg) setOpt(it, it.opts[+sg.dataset.ov][0]); else cycleSetup(i, 1); return; }
-    const t = e.target.closest('[data-step],[data-track],[data-bike],[data-pick],[data-start],[data-corner]'); if (!t) return;
+    if (oc) { sound.init(); const i = +oc.dataset.oc.split(':')[1], sg = e.target.closest('[data-ov]'), it = SETUP()[i]; MS.row = ROW.setup; MS.chip = i; if (sg) setOpt(it, it.opts[+sg.dataset.ov][0]); else cycleSetup(i, 1); return; }
+    const t = e.target.closest('[data-step],[data-track],[data-sky],[data-bike],[data-pick],[data-start],[data-corner]'); if (!t) return;
     if (t.closest('.mm-view') && performance.now() - (MS.dragT || 0) < 350) return;      // the end of a swipe, not a click
     sound.init(); sound.click(); const ds = t.dataset;
-    if (ds.step) { const bikes = !!t.closest('.mm-bikes'); MS.row = bikes ? 1 : 0; if (bikes) pickBike(+ds.step); else pickTrack(+ds.step); return; }
-    if (ds.track) { MS.row = 0; if (+ds.off) pickTrack(+ds.off); else renderMain(); }
-    else if (ds.bike) { MS.row = 1; if (+ds.off) pickBike(+ds.off); else renderMain(); }
-    else if (ds.pick) { MS.row = 3; S.pick = ds.pick; save(); goScr(ds.pick); }
-    else if (ds.start) { MS.row = 4; mainStart(); }
-    else if (ds.corner) { MS.row = 5; MS.corner = +ds.corner; cornerItems()[MS.corner][1](); }
+    if (ds.step) { const bikes = !!t.closest('.mm-bikes'); MS.row = bikes ? ROW.bike : ROW.track; if (bikes) pickBike(+ds.step); else pickTrack(+ds.step); return; }
+    if (ds.sky) { MS.row = ROW.weather; setWeather(ds.sky); }
+    else if (ds.track) { MS.row = ROW.track; if (+ds.off) pickTrack(+ds.off); else renderMain(); }
+    else if (ds.bike) { MS.row = ROW.bike; if (+ds.off) pickBike(+ds.off); else renderMain(); }
+    else if (ds.pick) { MS.row = ROW.mode; S.pick = ds.pick; save(); goScr(ds.pick); }
+    else if (ds.start) { MS.row = ROW.start; mainStart(); }
+    else if (ds.corner) { MS.row = ROW.corner; MS.corner = +ds.corner; cornerItems()[MS.corner][1](); }
   }
   function menuItems() {
     const O = AX.Online, scr = MS.scr;
@@ -2130,12 +2136,12 @@
       { label: T.back, cls: 'small', run: () => goScr('main') }]);
     return [{ label: T.back, cls: 'small', run: () => goScr('main') }];
   }
-  /* the settings, in the menu and in the pause (inGame), both ending in CONFIRM and BACK: graphics and sky wait for CONFIRM and BACK
+  /* the settings, in the menu and in the pause (inGame), both ending in CONFIRM and BACK: graphics wait for CONFIRM and BACK
      (or Esc, or leaving the pause) drops them; the rest (volume, language, steering assist, recording) takes effect at once. In the pause
      CONFIRM sets the resolution at once and the rest waits for the next start - a race is not torn down under you */
-  /* in the menu, graphics and sky only change the setting: the world is built once, for all of them, on CONFIRM.
+  /* in the menu, graphics only change the setting: the world on show is built again on CONFIRM. (The sky is chosen on the main screen's track card and built by START.)
      MS.gfx0 holds what they were before the first change; BACK (and Esc) puts them back */
-  const GFX = ['quality', 'sky'];
+  const GFX = ['quality'];
   const pendingGfx = () => !!MS.gfx0 && GFX.some((k) => MS.gfx0[k] !== S[k]);
   const markGfx = () => { if (!MS.gfx0) { MS.gfx0 = {}; for (const k of GFX) MS.gfx0[k] = S[k]; } };
   const gfxNote = (n, inGame) => () => (pendingGfx() ? n() + ' ' + (inGame ? T.pendNoteG : T.pendNote) : n());
@@ -2143,12 +2149,11 @@
   function confirmSettings() {
     const go = pendingGfx(); MS.gfx0 = null;
     if (!go) { goScr('main'); return; }
-    loading(true, () => { resize(); menuPreview(); loading(false); goScr('main'); }, []);      // (the world on show, built again in the new quality or sky)
+    loading(true, () => { resize(); menuPreview(); loading(false); goScr('main'); }, []);      // (the world on show, built again in the new quality)
   }
   function settingsRows(inGame) {
     const rows = [
       { k: 'quality', label: T.quality, opts: [['trash', T.qT], ['ultra', T.qU], ['low', T.q0], ['medium', T.q1], ['high', T.q2]], note: gfxNote(() => T.qNote[S.quality]), before: markGfx },
-      { k: 'sky', label: T.skyL, opts: [['violet', T.sky0], ['blue', T.sky1], ['rain', T.sky2]], note: gfxNote(() => (S.sky === 'rain' ? T.skyNote2 : S.sky === 'blue' ? T.skyNote1 : T.skyNote0)), before: markGfx },
       { k: 'kbAssist', label: T.kbAssist, opts: [['on', T.on], ['off', T.off]], note: () => (S.kbAssist === 'on' ? T.noteKbA : T.noteKbOff) },
       { k: 'tyrePos', label: T.tyrePos, opts: [['bottom', T.tyreDown], ['top', T.tyreUp]], note: () => T.tyreNote },
       { k: 'rec', label: S.lang === 'de' ? 'AUFZEICHNUNG' : 'RECORD RUNS', opts: [['off', T.off], ['on', T.on]], note: () => (S.lang === 'de' ? 'Speichert jeden Lauf als Datei (Eingaben und Fahrwerte). Die Dateien gehören in den Ordner aufnahmen/.' : 'Saves every run as a file (inputs and ride data). Put the files into the aufnahmen/ folder.') },
@@ -2158,7 +2163,6 @@
     if (!inGame) return rows;
     return rows.map((it) => {
       if (it.k === 'quality') return Object.assign({}, it, { note: gfxNote(() => T.setNext, true) });      // (as in the menu: waits for CONFIRM, BACK puts it back)
-      if (it.k === 'sky') return Object.assign({}, it, { note: gfxNote(() => T.setNextS, true) });
       if (it.k === 'rec') return Object.assign({}, it, { after: () => { if (G.tape) G.tape.keep = S.rec === 'on'; } });
       if (it.k === 'lang') return Object.assign({}, it, { after: () => applyLang() });
       return it;

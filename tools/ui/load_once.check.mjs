@@ -22,7 +22,7 @@ async function solo() {
     for (let k = 0; k < 6; k++) { await page.key('ArrowRight'); await sleep(150); }
     ok(await page.ev('APEX._settings.track') === 'oberjoch', 'six tracks on: Oberjoch (' + await page.ev('APEX._settings.track') + ')');
     const bike0 = await page.ev('APEX._settings.bike');
-    await page.key('ArrowDown'); await page.key('ArrowRight'); await sleep(1000);
+    await page.key('ArrowDown'); await page.key('ArrowDown'); await page.key('ArrowRight'); await sleep(1000);
     ok(await page.ev('APEX._settings.bike') !== bike0, 'another bike picked');
     await page.key('ArrowDown'); await page.key('Enter'); await sleep(300);
     ok(await builds(page) === b0, 'choosing builds nothing (' + b0 + ' -> ' + await builds(page) + ')');
@@ -30,7 +30,7 @@ async function solo() {
     ok(worlds.length === 0, 'choosing fetches no world file (' + worlds.join(' ') + ')');
     await watchLoad(page);
     await page.key('ArrowDown'); await page.key('ArrowDown');
-    ok(await page.ev('APEX._ms.row') === 4, 'on START');
+    ok(await page.ev('APEX._ms.row') === 5, 'on START');
     await page.key('Enter');
     await page.waitFor('APEX.state === "countdown"', 180000);
     const log = await page.ev('window.__load'), pct = log.map((t) => /(\d+)\s*%/.exec(t)).filter(Boolean).map((m) => +m[1]);
@@ -96,7 +96,7 @@ async function boot() {
     ok(st.chosen === 'oberjoch' && st.card === 'oberjoch', 'the card shows the saved Oberjoch (' + st.card + ')');
     ok(fetched.length === 0 && !st.oj, 'Oberjoch\'s world neither fetched nor loaded before START (' + fetched.length + ')');
     await watchLoad(page);
-    ok(await page.ev('APEX._ms.row') === 4, 'on START'); await page.key('Enter');
+    ok(await page.ev('APEX._ms.row') === 5, 'on START'); await page.key('Enter');
     await page.waitFor('APEX.state === "countdown"', 180000);
     const log = await page.ev('window.__load'), pct = log.map((t) => /(\d+)\s*%/.exec(t)).filter(Boolean).map((m) => +m[1]);
     ok(pct.length >= 2 && pct.every((v, i) => i === 0 || v >= pct[i - 1]) && pct[pct.length - 1] > pct[0], 'START: Oberjoch\'s download in percent (' + pct[0] + ' .. ' + pct[pct.length - 1] + ', ' + pct.length + ' steps)');
@@ -115,7 +115,7 @@ async function bootCircuit() {
     await sleep(500);
     const st = await page.ev('({ builds: APEX._builds, shown: APEX.track.id, card: (document.querySelector(".mm-tracks .mm-card.on") || {}).dataset.track })');
     ok(st.builds === 1 && st.shown === 'capovento' && st.card === 'capovento', 'a saved circuit: the boot builds it, card and world match (' + st.shown + ' / ' + st.card + ', ' + st.builds + ' build)');
-    ok(await page.ev('APEX._ms.row') === 4, 'on START'); await page.key('Enter');
+    ok(await page.ev('APEX._ms.row') === 5, 'on START'); await page.key('Enter');
     await page.waitFor('APEX.state === "countdown" || APEX.state === "race"', 120000);
     ok(await page.ev('APEX._builds') === 1 && await page.ev('APEX.track.id') === 'capovento', 'START builds nothing more (' + await page.ev('APEX._builds') + ' build in all)');
   } catch (e) { bad++; console.log('FAIL ' + e.message); }
