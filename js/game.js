@@ -2221,7 +2221,7 @@
       const sc = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
       G.smoke.update(dt, sc); G.sparks.update(dt, sc); if (G.spray) G.spray.update(dt, sc);
     }
-    G.skid.flush(); updateCamera(dt);
+    G.skid.flush(); updateCamera(dt); G.skid.view(camera);      // (a full tyre-mark buffer gives way behind the camera, js/fx.js)
     // speed lines: from about 70 km/h, fully there from about 160; not in the TV camera, looking back, or lying on the road
     if (G.speedLines) { const p = viewed(), on = p && !p.crashed && !G.camBack && S.cam !== 'tv' && (G.state === 'race' || G.state === 'finished' || G.state === 'countdown' || G.state === 'replay' || G.state === 'paused');
       G.speedLines.update(G.state === 'paused' ? 0 : dt, on ? smoothstep(20, 45, p.speed) : 0, p ? p.speed : 0, camera, renderer.domElement.height); } G.world.update(G.camLook, G.time); if (G.world.styled) AX.PassStyle.update(G.world, camera.position);

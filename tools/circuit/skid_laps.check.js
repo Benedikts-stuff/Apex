@@ -34,7 +34,7 @@ const SPOT = process.env.SPOT ? process.env.SPOT.split(',').map(Number) : null; 
       const ai = G.ai[0] = new AX.AIRider(P, G.track, 0.82, 5), up = ai.update.bind(ai);
       ai.update = (...a) => { const o = Object.assign({}, up(...a)); o.throttle = o.throttle > 0.2 ? 1 : 0; o.brake = o.brake > 0.2 ? 1 : 0; o.analog = false; if (o.brake) o.rearBrake = 1; return o; };
       const mine = [], m0 = K.mark.bind(K); let written = 0;
-      K.mark = function (id, x, z, w, a, y) { const c0 = K.cur; m0(id, x, z, w, a, y); if (K.cur === c0) return; written++; if (id < 2) mine.push({ q: c0, x: K.pos[c0 * 12 + 6], y: K.pos[c0 * 12 + 7], z: K.pos[c0 * 12 + 8], lap: P.lap }); };
+      K.mark = function (id, x, z, w, a, y) { const c0 = K.cur; m0(id, x, z, w, a, y); if (K.cur === c0) return; written++; const q = K.last != null ? K.last : c0; if (id < 2) mine.push({ q, x: K.pos[q * 12 + 6], y: K.pos[q * 12 + 7], z: K.pos[q * 12 + 8], lap: P.lap }); };      // (K.last: the quad written - a full ring writes behind the camera, js/fx.js)
       const there = (m) => Math.abs(K.pos[m.q * 12 + 6] - m.x) < 1e-4 && Math.abs(K.pos[m.q * 12 + 8] - m.z) < 1e-4 && K.alpha[m.q * 4 + 2] > 0;
       const cv = G._r.renderer.domElement, c2 = document.createElement('canvas'); c2.width = cv.width; c2.height = cv.height; const x2 = c2.getContext('2d', { willReadFrequently: true });
       const grab = () => { x2.clearRect(0, 0, c2.width, c2.height); x2.drawImage(cv, 0, 0); return x2.getImageData(0, 0, c2.width, c2.height).data; };

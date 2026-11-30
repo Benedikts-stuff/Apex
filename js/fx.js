@@ -12,8 +12,12 @@
      The ring is drawn in blocks of CHUNK quads, a mesh each, and only blocks with quads in them are drawn. What was laid since the last
      flush goes to the GPU as its whole block: a part of a buffer the GPU is still drawing from (updateRange) made ANGLE on Metal wait
      for it - 19 -> 90 ms GPU a frame, measured - while a whole buffer is simply replaced. A block is 3000 quads, 190 KB; the whole ring
-     of 9000 went up every frame before (580 KB). */
-  const CHUNK = 3000;
+     of 9000 went up every frame before (580 KB).
+     A full ring gives way out of sight (free()): from the oldest quad on, the first that lies BEHIND m or more behind the camera
+     (view(), each frame) takes the new one - else one out of the picture - never one in it. The oldest alone lay where the rider is
+     again a ring later, and went as he came to it (Benedikt: "dort löschen, wo gerade niemand ist - erst etwas hinter dem Fahrer").
+     Those passed over stay till the ring comes round again. tools/circuit/skid_evict.check.js */
+  const CHUNK = 3000, BEHIND = 10;
   /* opts.hair: N - a second buffer of N quads (this.hair) for the hair-thin lines of knee sliders, elbows and boots. A line of a
      centimetre is under a pixel a few metres off, and a quad under a pixel is drawn in broken dots; so a hair line is never drawn
      narrower than about 1.5 pixels - wider by as much as it has to be and fainter by as much, the same ink either way - and it fades
@@ -22,7 +26,8 @@
     constructor(scene, maxQuads, opts) {
       opts = opts || {}; const thin = this.thin = !!opts.thin;
       const C = Math.min(CHUNK, maxQuads || 48000), NB = Math.ceil((maxQuads || 48000) / C), Q = this.Q = NB * C;      // (a whole number of blocks)
-      this.cur = 0; this.ch = {}; this.used = 0; this.C = C;      // used: quads in use (drawn), from 0 up
+      this.cur = 0; this.ch = {}; this.used = 0; this.C = C; this.last = -1;      // used: quads in use (drawn), from 0 up; last: the quad written last
+      this.vx = 0; this.vz = 0; this.fx = 0; this.fz = 0; this.tanH = 1; this.vOn = false; this.mode = 0; this.far = opts.far || 400;      // the camera (view): where, which way (level); mode: what free() looks for (0 behind, 1 out of the picture, 2 nothing: the oldest); far: [m] a line is not seen beyond
       this.pos = new Float32Array(Q * 12); this.alpha = new Float32Array(Q * 4); if (thin) this.side = new Float32Array(Q * 12);      // (side: each corner's offset from the line's middle)
       const uv = new Float32Array(C * 8), idx = new Uint16Array(C * 6);      // the same in every block: one copy, shared
       for (let q = 0; q < C; q++) { uv.set([0, 0, 1, 0, 0, 1, 1, 1], q * 8); const v = q * 4; idx.set([v, v + 1, v + 2, v + 1, v + 3, v + 2], q * 6); }
@@ -50,7 +55,7 @@
         this.mesh.add(m); this.blocks.push(m);
       }
       scene.add(this.mesh);
-      this.hair = opts.hair ? new SkidMarks(scene, opts.hair, { thin: true }) : null;
+      this.hair = opts.hair ? new SkidMarks(scene, opts.hair, { thin: true, far: 50 }) : null;
       this.dirty = false;
     }
     /* id: channel (one per wheel). Call every frame; a = 0 lifts the "pen". */
@@ -62,13 +67,38 @@
       const nx = -dz / d * width * 0.5, nz = dx / d * width * 0.5; const yy = y || 0.031, py = c.y != null ? c.y : yy;
       const lx = x + nx, lz = z + nz, rx = x - nx, rz = z - nz;
       if (c.has) {
-        const q = this.cur; this.cur = (this.cur + 1) % this.Q; const p = this.pos, o = q * 12;
+        const q = this.used >= this.Q ? this.free() : this.cur; this.cur = (q + 1) % this.Q; this.last = q; const p = this.pos, o = q * 12;
         if (q >= this.used) this.used = q + 1; this.dirtyB[(q / this.C) | 0] = 1;
         p[o] = c.lx; p[o + 1] = py; p[o + 2] = c.lz; p[o + 3] = c.rx; p[o + 4] = py; p[o + 5] = c.rz; p[o + 6] = lx; p[o + 7] = yy; p[o + 8] = lz; p[o + 9] = rx; p[o + 10] = yy; p[o + 11] = rz;
         const al = this.alpha, k = q * 4; al[k] = c.a; al[k + 1] = c.a; al[k + 2] = a; al[k + 3] = a; this.dirty = true;
         if (this.thin) { const sd = this.side; sd[o] = c.nx; sd[o + 1] = 0; sd[o + 2] = c.nz; sd[o + 3] = -c.nx; sd[o + 4] = 0; sd[o + 5] = -c.nz; sd[o + 6] = nx; sd[o + 7] = 0; sd[o + 8] = nz; sd[o + 9] = -nx; sd[o + 10] = 0; sd[o + 11] = -nz; }
       }
       c.lx = lx; c.lz = lz; c.rx = rx; c.rz = rz; c.x = x; c.z = z; c.a = a; c.y = yy; c.nx = nx; c.nz = nz; c.has = true;
+    }
+    /* the camera, once a frame: a full ring gives way out of its sight (above) */
+    view(cam) {
+      cam.updateMatrixWorld(); const e = cam.matrixWorld.elements, fx = -e[8], fz = -e[10], l = Math.hypot(fx, fz);
+      this.vOn = l > 0.2; if (this.vOn) { this.fx = fx / l; this.fz = fz / l; } this.vx = cam.position.x; this.vz = cam.position.z; this.mode = 0;
+      // half the picture's width as a slope off straight ahead, 15 degrees wider (the camera swings) and never quite a half-plane
+      this.tanH = Math.tan(Math.min(1.45, Math.atan(Math.tan((cam.fov || 60) * Math.PI / 360) * (cam.aspect || 1.78)) + 0.26));
+      if (this.hair) this.hair.view(cam);
+    }
+    /* the quad to write when the ring is full, from the oldest on: the first one at least BEHIND m behind the camera; if none is, the
+       first one out of the picture - beside it, or farther than this.far (a line that thin is under a pixel there; the knee lines fade
+       out by 45 m) - and only if none is either, the oldest. A quad counts by both its ends. Once a frame a search may go round the
+       whole ring (48 000 quads, about 0.1 ms); what it found holds until the camera moves (mode) */
+    free() {
+      if (!this.vOn || this.mode === 2) return this.cur;
+      const Q = this.Q, p = this.pos, vx = this.vx, vz = this.vz, fx = this.fx, fz = this.fz, tH = this.tanH, F2 = this.far * this.far;
+      const out = (x, z) => { const dx = x - vx, dz = z - vz, f = dx * fx + dz * fz; return f < -BEHIND || dx * dx + dz * dz > F2 || Math.abs(dx * fz - dz * fx) > f * tH + 6; };
+      let first = -1;
+      for (let k = 0, q = this.cur; k < Q; k++, q = q + 1 === Q ? 0 : q + 1) {
+        const o = q * 12;
+        if (this.mode === 0) { if ((p[o] - vx) * fx + (p[o + 2] - vz) * fz < -BEHIND && (p[o + 6] - vx) * fx + (p[o + 8] - vz) * fz < -BEHIND) return q; if (first < 0 && out(p[o], p[o + 2]) && out(p[o + 6], p[o + 8])) first = q; }
+        else if (out(p[o], p[o + 2]) && out(p[o + 6], p[o + 8])) return q;
+      }
+      if (this.mode === 0 && first >= 0) { this.mode = 1; return first; }      // nothing behind: out of the picture from now on (till the camera moves)
+      this.mode = 2; return this.cur;      // everything in sight: the oldest
     }
     // the blocks laid in since the last flush go up whole; a block is drawn as far as it is in use
     flush() {
@@ -82,7 +112,7 @@
       }
       if (this.hair) this.hair.flush();
     }
-    clear() { this.ch = {}; this.cur = 0; this.used = 0; this.dirtyB.fill(0); for (const m of this.blocks) m.visible = false; if (this.hair) this.hair.clear(); }      // (nothing drawn: a quad is written again before it is drawn again)
+    clear() { this.ch = {}; this.cur = 0; this.used = 0; this.last = -1; this.dirtyB.fill(0); for (const m of this.blocks) m.visible = false; if (this.hair) this.hair.clear(); }      // (nothing drawn: a quad is written again before it is drawn again)
   }
   const _sz = new THREE.Vector2();
 
