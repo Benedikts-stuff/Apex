@@ -5,6 +5,15 @@
   const { clamp } = AX;
 
   /* ---------------------------------------------------------------- tyre marks (ring buffer of quads) */
+  /* A full buffer gives up its oldest quad - the one laid a buffer ago, and so where the rider is now if the buffer holds about a lap:
+     the lines went just as you came back to them (Benedikt, 2026-11-30). On the wet road six bikes lay 10 000 - 11 000 quads a lap on the
+     Waldring (keyboard style), so the buffer holds 48 000 - a wet race of three laps and more, nine laps dry and hard
+     (tools/circuit/skid_laps.check.js).
+     The ring is drawn in blocks of CHUNK quads, a mesh each, and only blocks with quads in them are drawn. What was laid since the last
+     flush goes to the GPU as its whole block: a part of a buffer the GPU is still drawing from (updateRange) made ANGLE on Metal wait
+     for it - 19 -> 90 ms GPU a frame, measured - while a whole buffer is simply replaced. A block is 3000 quads, 190 KB; the whole ring
+     of 9000 went up every frame before (580 KB). */
+  const CHUNK = 3000;
   /* opts.hair: N - a second buffer of N quads (this.hair) for the hair-thin lines of knee sliders, elbows and boots. A line of a
      centimetre is under a pixel a few metres off, and a quad under a pixel is drawn in broken dots; so a hair line is never drawn
      narrower than about 1.5 pixels - wider by as much as it has to be and fainter by as much, the same ink either way - and it fades
@@ -12,12 +21,12 @@
   class SkidMarks {
     constructor(scene, maxQuads, opts) {
       opts = opts || {}; const thin = this.thin = !!opts.thin;
-      const Q = this.Q = maxQuads || 9000; this.cur = 0; this.ch = {};
-      this.pos = new Float32Array(Q * 12); this.alpha = new Float32Array(Q * 4); const uv = new Float32Array(Q * 8), idx = new Uint32Array(Q * 6);
-      for (let q = 0; q < Q; q++) { uv.set([0, 0, 1, 0, 0, 1, 1, 1], q * 8); const v = q * 4; idx.set([v, v + 1, v + 2, v + 1, v + 3, v + 2], q * 6); }
-      const g = this.geo = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('aAlpha', new THREE.BufferAttribute(this.alpha, 1)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1));
-      if (thin) { this.side = new Float32Array(Q * 12); g.setAttribute('aSide', new THREE.BufferAttribute(this.side, 3)); }      // each corner's offset from the line's middle
+      const C = Math.min(CHUNK, maxQuads || 48000), NB = Math.ceil((maxQuads || 48000) / C), Q = this.Q = NB * C;      // (a whole number of blocks)
+      this.cur = 0; this.ch = {}; this.used = 0; this.C = C;      // used: quads in use (drawn), from 0 up
+      this.pos = new Float32Array(Q * 12); this.alpha = new Float32Array(Q * 4); if (thin) this.side = new Float32Array(Q * 12);      // (side: each corner's offset from the line's middle)
+      const uv = new Float32Array(C * 8), idx = new Uint16Array(C * 6);      // the same in every block: one copy, shared
+      for (let q = 0; q < C; q++) { uv.set([0, 0, 1, 0, 0, 1, 1, 1], q * 8); const v = q * 4; idx.set([v, v + 1, v + 2, v + 1, v + 3, v + 2], q * 6); }
+      const uvA = new THREE.BufferAttribute(uv, 2), idxA = new THREE.BufferAttribute(idx, 1);
       const tex = AX.worldTex.canvasTex(32, 4, (c, W, H) => { const gr = c.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.22, 'rgba(255,255,255,1)'); gr.addColorStop(0.78, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, W, H); });
       const mat = AX.decalMaterial(tex, new THREE.Color(0x060607), -3), uH = { value: 1080 };      // uH: the height of what is drawn into, in pixels
       if (thin) {
@@ -30,8 +39,17 @@
         };
         mat.customProgramCacheKey = () => 'apex-decal-hair';
       }
-      this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; scene.add(this.mesh);
-      if (thin) this.mesh.onBeforeRender = (r) => { const sz = r.getDrawingBufferSize ? r.getDrawingBufferSize(_sz) : null, h = sz ? sz.y : r.domElement.height; const tg = r.getRenderTarget && r.getRenderTarget(); uH.value = tg && tg.height ? tg.height : h || 1080; };
+      const hairH = thin ? (r) => { const sz = r.getDrawingBufferSize ? r.getDrawingBufferSize(_sz) : null, h = sz ? sz.y : r.domElement.height; const tg = r.getRenderTarget && r.getRenderTarget(); uH.value = tg && tg.height ? tg.height : h || 1080; } : null;
+      this.mesh = new THREE.Group(); this.mesh.renderOrder = 2; this.blocks = []; this.dirtyB = new Uint8Array(NB);
+      for (let k = 0; k < NB; k++) {
+        const g = new THREE.BufferGeometry(), v0 = k * C;
+        g.setAttribute('position', new THREE.BufferAttribute(this.pos.subarray(v0 * 12, (v0 + C) * 12), 3)); g.setAttribute('aAlpha', new THREE.BufferAttribute(this.alpha.subarray(v0 * 4, (v0 + C) * 4), 1));
+        if (thin) g.setAttribute('aSide', new THREE.BufferAttribute(this.side.subarray(v0 * 12, (v0 + C) * 12), 3));
+        g.setAttribute('uv', uvA); g.setIndex(idxA);
+        const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 2; m.visible = false; if (hairH) m.onBeforeRender = hairH;
+        this.mesh.add(m); this.blocks.push(m);
+      }
+      scene.add(this.mesh);
       this.hair = opts.hair ? new SkidMarks(scene, opts.hair, { thin: true }) : null;
       this.dirty = false;
     }
@@ -45,14 +63,26 @@
       const lx = x + nx, lz = z + nz, rx = x - nx, rz = z - nz;
       if (c.has) {
         const q = this.cur; this.cur = (this.cur + 1) % this.Q; const p = this.pos, o = q * 12;
+        if (q >= this.used) this.used = q + 1; this.dirtyB[(q / this.C) | 0] = 1;
         p[o] = c.lx; p[o + 1] = py; p[o + 2] = c.lz; p[o + 3] = c.rx; p[o + 4] = py; p[o + 5] = c.rz; p[o + 6] = lx; p[o + 7] = yy; p[o + 8] = lz; p[o + 9] = rx; p[o + 10] = yy; p[o + 11] = rz;
         const al = this.alpha, k = q * 4; al[k] = c.a; al[k + 1] = c.a; al[k + 2] = a; al[k + 3] = a; this.dirty = true;
         if (this.thin) { const sd = this.side; sd[o] = c.nx; sd[o + 1] = 0; sd[o + 2] = c.nz; sd[o + 3] = -c.nx; sd[o + 4] = 0; sd[o + 5] = -c.nz; sd[o + 6] = nx; sd[o + 7] = 0; sd[o + 8] = nz; sd[o + 9] = -nx; sd[o + 10] = 0; sd[o + 11] = -nz; }
       }
       c.lx = lx; c.lz = lz; c.rx = rx; c.rz = rz; c.x = x; c.z = z; c.a = a; c.y = yy; c.nx = nx; c.nz = nz; c.has = true;
     }
-    flush() { if (this.dirty) { this.geo.attributes.position.needsUpdate = true; this.geo.attributes.aAlpha.needsUpdate = true; if (this.thin) this.geo.attributes.aSide.needsUpdate = true; this.dirty = false; } if (this.hair) this.hair.flush(); }
-    clear() { this.alpha.fill(0); this.ch = {}; this.dirty = true; if (this.hair) this.hair.clear(); }
+    // the blocks laid in since the last flush go up whole; a block is drawn as far as it is in use
+    flush() {
+      if (this.dirty) {
+        for (let k = 0; k < this.blocks.length; k++) {
+          const m = this.blocks[k], n = Math.min(this.C, this.used - k * this.C); m.visible = n > 0; if (n > 0) m.geometry.setDrawRange(0, n * 6);
+          if (!this.dirtyB[k]) continue; this.dirtyB[k] = 0; const A = m.geometry.attributes;
+          A.position.needsUpdate = true; A.aAlpha.needsUpdate = true; if (this.thin) A.aSide.needsUpdate = true;
+        }
+        this.dirty = false;
+      }
+      if (this.hair) this.hair.flush();
+    }
+    clear() { this.ch = {}; this.cur = 0; this.used = 0; this.dirtyB.fill(0); for (const m of this.blocks) m.visible = false; if (this.hair) this.hair.clear(); }      // (nothing drawn: a quad is written again before it is drawn again)
   }
   const _sz = new THREE.Vector2();
 

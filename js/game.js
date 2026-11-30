@@ -278,7 +278,7 @@
     G.mirror = AX.WetMirror.setup(G.world, renderer, S.quality);      // after the rain: the bikes mirrored in the road (null when dry, and on Ultra and Trash)
     if (AX.PassStyle) AX.PassStyle.applyRenderer(renderer, post, !!G.world.styled, G.world.skyK);
     if (G.world.styled) console.log('style', JSON.stringify(G.world.styleInfo));
-    G.skid = new AX.SkidMarks(G.world.scene, 9000, { hair: 4000 }); G.smoke = new AX.Particles(G.world.scene, 1600, false); G.sparks = new AX.Particles(G.world.scene, 500, true);      // (G.skid.hair: the knee, elbow and boot lines, js/fx.js)
+    G.skid = new AX.SkidMarks(G.world.scene, 48000, { hair: 12000 }); G.smoke = new AX.Particles(G.world.scene, 1600, false); G.sparks = new AX.Particles(G.world.scene, 500, true);      // (G.skid.hair: the knee, elbow and boot lines, js/fx.js. Both sized to keep a race's lines - 9000 and 4000 before: on the wet road the lines went in the next lap)
     G.spray = G.world.wet ? new AX.Particles(G.world.scene, 1200, false, { crisp: true }) : null;      // after the rain: the spray off the tyres (a dry world has none, and pays nothing for it)
     if (G.speedLines) G.speedLines.dispose(); G.speedLines = new AX.SpeedLines(G.world.scene, 40);
     camera.far = G.world.farClip || 9000;      // a real road's world reaches its far mountains (js/realworld.js); the rest keep 9 km
