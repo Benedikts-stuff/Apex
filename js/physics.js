@@ -61,7 +61,7 @@
   const ABS_HZ = 12;                    // ABS: how often a second it lets the brake go and grabs again
   const TC_FLOOR = 0.3;                  // traction control never cuts the drive below this share of the rear's grip
   const ABS_FWD = 0.35;                 // ABS, braking upright with the weight thrown forward: the rider asks for the stoppie, it lets the rear up this far [rad] (every bike, the Motard too)
-  const SLIDE_BRAKE = 0.27;             // the braking a full slide (20 degrees of slip and more) gives up: its sideways force brakes too; straight braking stays 5 - 10 % ahead, the rally 19 % (0.46 felt like ice, 0.17 left it 0 - 3 %)
+  const SLIDE_LOSS = [0.05, 0.15];       // braking with the rear stepping out slows the bike this much less than braking straight: 5 % at a slide angle of 5 degrees, 15 % from 20 on (tools/phys/slidebrake.check.js)
   const UPRIGHT_BRAKE = 0.11;           // braking upright with the rear not sliding bites this much harder: straight braking stops about 10 % harder than before b0636ea, a slide brakes as it did (tools/phys/slidebrake.check.js)
   const ABS_SOFT = 0.35;                // ABS on the front only lets this share of the braking past the tipping balance through: the stoppie rises about half as fast as with none (more time to react), and still goes over
   const ABS_LIFT = 0.12;                // ABS: the rear may come up this far [rad] under full braking (rear-lift mitigation), unless the level holds it lower
@@ -627,11 +627,20 @@
       const sitK = 1 + back * (this.brake > 0.1 ? 0.7 : 0.18);
       const drag = this.kDrag * vf * Math.abs(vf) * tuckK * sitK + (vf > 0.3 ? 0.25 + sd.drag + sd.dragV * vf : 0) + Math.abs(aT) * 0.012 * Math.min(1, Math.abs(this.slipAngle) * 6);
       this.slope = t.gr ? t.gr[this.idx] * (fxv * t.tx[this.idx] + fzv * t.tz[this.idx]) : 0;
-      // braking upright and straight, the rear not sliding, bites harder (UPRIGHT_BRAKE); leaned over or sliding it brakes as it always did
-      const uprightK = 1 + UPRIGHT_BRAKE * (1 - smoothstep(0.05, 0.35, Math.abs(this.slipAngle))) * (1 - smoothstep(0.15, 0.4, Math.abs(this.lean))) * (1 - smoothstep(0.005, 0.03, Math.abs(this.pitch)));      // (both wheels on the road: not in a wheelie or a stoppie)
-      // ... and a sliding rear, which slows the bike with its sideways force as well, gives up a little of its braking (SLIDE_BRAKE)
-      const slideK = 1 - SLIDE_BRAKE * smoothstep(0.05, 0.35, Math.abs(this.slipAngle));
-      const aLong = aDrive - aBrk * uprightK * slideK - drag - G * this.slope;
+      // braking upright, both wheels on the road, bites harder (UPRIGHT_BRAKE): what braking straight gives at this lean
+      const straightK = 1 + UPRIGHT_BRAKE * (1 - smoothstep(0.15, 0.4, Math.abs(this.lean))) * (1 - smoothstep(0.005, 0.03, Math.abs(this.pitch)));      // (not in a wheelie or a stoppie)
+      // braking with the rear stepping out: what slows the bike along its path is the brakes (along the bike) and the sliding tyre's
+      // sideways force together; the brakes give just so much that the two make straight braking less SLIDE_LOSS by the slide angle -
+      // a little at a slightly smearing rear, more the further it stands across (a rear right across only scrubs)
+      const saA = Math.abs(this.slipAngle), vAll = Math.hypot(vf, vl), cosA = vAll > 1 ? Math.abs(vf) / vAll : 1;
+      const scrub = vAll > 1 ? Math.max(0, -aT * vl / vAll) : 0, brkRef = aBrk * straightK;
+      let brkK = straightK;
+      if (aBrk > 0.4 && saA > 0.009) {
+        const loss = SLIDE_LOSS[0] * smoothstep(0.5 * DEG, 5 * DEG, saA) + (SLIDE_LOSS[1] - SLIDE_LOSS[0]) * smoothstep(5 * DEG, 20 * DEG, saA);
+        brkK = clamp(((1 - loss) * brkRef - scrub) / (aBrk * Math.max(0.3, cosA)), 0, straightK);
+      }
+      this.brkRef = brkRef; this.brkAlong = aBrk * brkK * cosA + scrub;      // (for the checks: tools/phys/slidebrake.check.js)
+      const aLong = aDrive - aBrk * brkK - drag - G * this.slope;
       this.vx += (fxv * aLong + rx * aT) * dt; this.vz += (fzv * aLong + rz * aT) * dt;
       this.yaw += omega * dt; this.omega = omega;
       this.x += this.vx * dt; this.z += this.vz * dt;
