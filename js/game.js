@@ -1337,7 +1337,7 @@
     $('nameHint').dataset.hint = 'trShowNav'; $('nameHint').innerHTML = hintHtml('trShowNav'); $('nameIn').focus(); $('nameIn').select();
   }
   // a #me= fragment: out of the address at once (a secret does not stay in the bar or the history), then asked - at once in the menu, else
-  // as soon as the menu is back; in a lobby only once it is left (the presence carries this browser's player: no swap under it). Not
+  // as soon as the menu is back; in a lobby (or joining one) only once it is left or the join failed (the presence carries this browser's player: no swap under it). Not
   // asked when it is the player this browser has already
   function takeHash(then) {
     if (location.hash.slice(0, 4) !== '#me=') return null;
@@ -1345,7 +1345,7 @@
     return tr && !(AX.Online.me && AX.Online.me.id === tr.id) ? tr : null;
   }
   window.addEventListener('hashchange', () => { const tr = takeHash(); if (tr) G.pendingTake = tr; });
-  setInterval(() => { if (G.pendingTake && G.state === 'menu' && !G.nameOpen && LB().status === 'off') { const t = G.pendingTake; G.pendingTake = null; askTake(t, null); } }, 400);
+  setInterval(() => { if (G.pendingTake && G.state === 'menu' && !G.nameOpen && (LB().status === 'off' || LB().status === 'error')) { const t = G.pendingTake; G.pendingTake = null; askTake(t, null); } }, 400);
   function takeDraw() {
     const box = $('nameBox'), el = $('takeBtns'); el.innerHTML = '';
     [T.trYes, T.trNo].forEach((t, i) => { const b = document.createElement('div'); b.className = 'pbtn' + (box.sel === i ? ' on' : ''); b.textContent = t; b.onclick = () => takeAnswer(i === 0); el.appendChild(b); });
@@ -1490,6 +1490,7 @@
   function raceBikes(m) { const L = LB(), ids = Array.isArray(m.riders) ? m.riders : L.list().map((q) => q.id); return [S.bike].concat(ids.map((id) => (L.peers[id] || {}).bike)).filter((id, i, a) => AX.BIKES[id] && a.indexOf(id) === i); }
   function lobbyPrep(m) {
     const L = LB(); if (!L.meta || L.meta.st !== 'lobby' || G.state !== 'menu') return;
+    if (MS.scr === 'settings') { dropGfx(); renderMenu(); }      // (the lobby corner's settings open with a quality not confirmed: dropped before the build, as BACK would - else START builds again in the old one)
     if (AX.TRACKS[m.track]) S.track = m.track; if (SKIES.includes(m.sky)) S.sky = m.sky; save();
     MS.prepRace = m.race; clearTimeout(MS.prepHold);
     // your bike may still be on its way, the others' you may not have yet: their files on the bar with the world's, the bikes behind the menu waiting
@@ -1572,7 +1573,7 @@
     const L = LB(); if (!L.meta) return;
     if (!(L.meta.st === 'lobby' && G.state === 'menu') && !(watch && (G.spectate || G.state === 'results' || L.meta.st === 'watch'))) return;
     if (G.nameOpen) closeName();
-    if (MS.scr === 'settings') dropGfx();      // (the lobby corner's settings were open: unconfirmed graphics are dropped, as with BACK)
+    if (MS.scr === 'settings') dropGfx();      // (the lobby corner's settings were open: unconfirmed graphics are dropped, as with BACK; lobbyPrep has done it already unless the start came without a prep)
     MS.prepRace = 0; clearTimeout(MS.prepHold);      // (the loading screen of lobbyPrep goes with the start's own)
     if (G.state !== 'menu') { tapeSave(false); G.state = 'menu'; G.watchRest = false; show('results', false); show('pause', false); }
     G.spectate = watch;

@@ -169,6 +169,13 @@ try {
     }
     for (const p of [A, B]) { await p.cdp('Emulation.clearDeviceMetricsOverride', {}); await p.ev('APEX._ms.tab = "fahren"; APEX._ms.row = "start"; APEX._ui.renderMain()'); }
   }
+  // B, ready, opens EINSTELLUNGEN from the lobby's corner and changes the quality without confirming it: the host's START still builds
+  // his world once, in the quality he had confirmed (final re-review: the unconfirmed one is dropped before the prep's build)
+  const bq0 = await B.ev('APEX._settings.quality');
+  await B.key('Escape'); await B.key('ArrowLeft'); await B.key('ArrowLeft'); await B.key('Enter');
+  await B.key('ArrowRight');
+  const bq1 = await B.ev('APEX._settings.quality');
+  ok(await B.ev('APEX._ms.scr') === 'settings' && bq1 !== bq0 && await B.ev('AX.Online.Lobby.peers["test-Bert"].ready'), 'B: ready, in the settings from the lobby\'s corner, quality ' + bq0 + ' > ' + bq1 + ' not confirmed');
   await A.ev(`(() => { const L = AX.Online.Lobby, s0 = L.send; L.send = (m) => { if (m.k === 'start') window.__start = { prep: (L.peers['test-Bert'] || {}).prep, race: m.race }; return s0(m); }; })()`);
   await A.ev('APEX._ms.row = "start"'); await A.key('Enter');
   await A.waitFor('APEX.state === "countdown" || APEX.state === "race"', 300000); await B.waitFor('APEX.state === "countdown" || APEX.state === "race"', 300000);
@@ -179,6 +186,8 @@ try {
   const st = await A.ev('window.__start');
   ok(st && st.prep === st.race, 'A: the start went out once B had the world built (' + JSON.stringify(st) + ')');
   ok(await builds(A) === a0 + 1 && await builds(B) === b0 + 1, 'the host\'s START: one build each (' + (await builds(A) - a0) + ', ' + (await builds(B) - b0) + ')');
+  const bq2 = await B.ev('({ s: APEX._settings.quality, w: APEX.quality })');
+  ok(bq2.s === bq0 && bq2.w === bq0, 'B: his world in the confirmed quality ' + bq0 + ', the unconfirmed one dropped (' + JSON.stringify(bq2) + ')');
   const reqs = B.requests().filter((u) => u.includes(file2) || u.includes(hostFile));
   ok(reqs.length === 2, 'B fetched each of the two bike files once (' + reqs.length + ')');
 

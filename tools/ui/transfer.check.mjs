@@ -101,6 +101,14 @@ try {
   ok(await B.ev('AX.Online.Lobby.status') !== 'in' && (await B.ev('document.getElementById("nameAsk").textContent')).includes('Bert'), 'the lobby left: now asked about Bert');
   await key(B, 'Escape'); await B.waitFor('document.getElementById("nameBox").classList.contains("hidden")', 5000);
   ok(await B.ev('AX.Online.me.id') === P1.id, 'Esc: he stays Anna');
+  // a join under way holds the question too; a join that failed ('error': no presence) does not
+  await B.ev('AX.Online.Lobby.status = "joining"; location.hash = ' + JSON.stringify(p2link)); await sleep(1500);
+  ok(await B.ev('location.hash') === '' && !(await B.ev(BOX)), 'a join under way: stripped, nothing asked yet');
+  await B.ev('AX.Online.Lobby.status = "error"');
+  try { await B.waitFor(BOX, 5000); } catch (e) { /* below */ }
+  ok(await B.ev(BOX), 'the join failed (status error): now asked');
+  await key(B, 'Escape'); await B.waitFor('document.getElementById("nameBox").classList.contains("hidden")', 5000);
+  await B.ev('AX.Online.Lobby.status = "off"');
 
   // Esc is NEIN (page C, [::1], his own player P2)
   C = await openGame(srv.port, { host: '[::1]', storage: { apex_online_v1: P2 }, settings: SET, query: u.hash });
