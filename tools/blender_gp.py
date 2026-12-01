@@ -257,6 +257,9 @@ if 'body' in STAGES:
             bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_center_median().z < floor], context='FACES'); bm.faces.ensure_lookup_table(); bm.faces.index_update()
         outward(bm, core)
         if roomy and not globals().get('NOROOM'): room(part, bm)
+        if ROOM.get(part):                                                      # the room cuts left the faces near them finely subdivided: flat runs merged again (pack size)
+            bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(1.0), verts=bm.verts[:], edges=bm.edges[:]); bmesh.ops.triangulate(bm, faces=bm.faces[:])
+            bm.faces.ensure_lookup_table(); bm.faces.index_update()
         bm.to_mesh(o.data); bm.free()
         if solid: through(o, 'SOLIDIFY', thickness=solid, offset=-1.0)          # inwards: the outer surface stays where the model has it
         bm = bmesh.new(); bm.from_mesh(o.data); bpy.data.objects.remove(o)
@@ -306,16 +309,16 @@ if 'body' in STAGES:
     for k, (nm, q, B) in enumerate([q for q in PORTS if q[0] == 'R']):
         sg = 1 if q[2] > 0 else -1; q1 = tuple(Vector(q) - Vector(B.p) * 0.03 + Vector((0, 0, sg * 0.012)))
         way = [q, q1, P(-0.165, 0.566, sg * 0.074), P(-0.205, 0.578, sg * 0.08)] + ([J] if sg > 0 else [(-0.245, 0.586, -0.05), (-0.246, 0.588, 0.03), J])
-        tube('uheader%d' % k, way, 0.017, X_heat, 'body', seg=14, smooth=6)
+        tube('uheader%d' % k, way, 0.017, X_heat, 'body', seg=12, smooth=4)
     DUCT = [J, (-0.29, 0.600, 0.093), (-0.33, 0.609, 0.096), (-0.37, 0.609, 0.101), (-0.42, 0.618, 0.122), (-0.48, 0.636, 0.144), (-0.54, 0.656, 0.147),
             (-0.60, 0.692, 0.146), (-0.64, 0.725, 0.145), (-0.68, 0.757, 0.146), (-0.70, 0.77, 0.148)]
-    tube('upipe', DUCT, [0.02, 0.016, 0.016, 0.016, 0.017, 0.019, 0.02, 0.02, 0.02, 0.02, 0.02], X_tig, 'body', seg=16, smooth=6)
+    tube('upipe', DUCT, [0.02, 0.016, 0.016, 0.016, 0.017, 0.019, 0.02, 0.02, 0.02, 0.02, 0.02], X_tig, 'body', seg=14, smooth=4)
     d20 = Vector((-math.cos(math.radians(20)), math.sin(math.radians(20)), 0.0))
-    S0 = tuple(Vector(DUCT[-1]) + d20 * 0.05); S1 = tuple(Vector(S0) + d20 * 0.17 + Vector((0, 0, 0.002)))     # the cone fills the 5 cm from the duct's end to S0
-    dS = (Vector(S1) - Vector(S0)).normalized()
-    up_ex = silencer('usil', S0, S1, 0.023, 0.037, 0.02)
+    US0 = tuple(Vector(DUCT[-1]) + d20 * 0.05); US1 = tuple(Vector(US0) + d20 * 0.17 + Vector((0, 0, 0.002)))     # the cone fills the 5 cm from the duct's end to US0
+    dS = (Vector(US1) - Vector(US0)).normalized()
+    up_ex = silencer('usil', US0, US1, 0.023, 0.037, 0.02)
     # the butterfly valve: a clamp band round the can's front, its spindle, and a little servo box on top with its two cables running forward
-    VB = Vector(S0) + dS * 0.035; rB = 0.023 + 0.014 * 0.035 / 0.17 + 0.0015
+    VB = Vector(US0) + dS * 0.035; rB = 0.023 + 0.014 * 0.035 / 0.17 + 0.0015
     rod('usil_valve', tuple(VB - dS * 0.008), tuple(VB + dS * 0.008), rB, X_steel, 'body', seg=24)
     rod('usil_spindle', tuple(VB + Vector((0, rB - 0.002, 0))), tuple(VB + Vector((0, rB + 0.012, 0))), 0.004, X_steel, 'body', seg=8)
     SV = VB + dS * 0.045 + Vector((0, rB + 0.018, 0))
@@ -376,10 +379,54 @@ if 'body' in STAGES:
             z0 = max(abs(v.co.y) for v in w.data.vertices if v.co.x > 0.55 and v.co.z > 0.665) - 0.03; sg = 1 if w.name.endswith('R') else -1
             region(w, w.name[len(OBJPRE):] + '_edge', 'front', [(sg * z0, -1), (sg * 2, -1), (sg * 2, 2), (sg * z0, 2)][::sg], G_green, 'body',
                    also=[('side', [(0.55, 0.665), (1.2, 0.665), (1.2, 1.2), (0.55, 1.2)])])          # (the box wings only: the side fins below stay white)
+        # ---- for the pack size (assets/bike_gp.js <= 3.3 MB): the black underside of the tail and the nose's dark face under its lens are mostly hidden, and
+        # the room cuts (round the swingarm, the exhaust and the fork) left them finely subdivided; the dark liner and the loom under the tank - thinned out
+        for nm, ratio in (('t_under', 0.3), ('n_face', 0.4), ('liner', 0.5), ('loom', 0.5)):
+            o = scene.objects.get(OBJPRE + nm)
+            if o:
+                md = o.modifiers.new('d', 'DECIMATE'); md.ratio = ratio
+                me2 = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); o.modifiers.clear(); old = o.data; o.data = me2; bpy.data.meshes.remove(old)
         # ---- lettering (our own): the name where the photo has the make's, APEX where it has the engine's
         for sd in (-1, 1):
             label('ad_name%d' % sd, 'TEMPESTA', sweep, (0.37, 0.716) if sd > 0 else (0.378, 0.711), 0.022, sd, G_white, 'body', tilt=-0.08 * sd)      # (under the flank's shoulder, just behind its vent: the photo's name sits a little further forward, where our vent is)
             label('ad_apex%d' % sd, 'APEX', belly, (0.02, 0.30), 0.05, sd, G_black, 'body', tilt=0.0)
+
+# ================================================================== what the game's rig has to know (js/models.js SPRUNG.gp, from blender/renders/gp_export.json), and the export
+if EXPORT:
+    import json, os, shutil
+    # the Strada's rig block (blender_sport.py), run on this bike for the chassis keys; its json goes to a scratch folder
+    i0 = SPORT.index("if all(k in STAGES for k in ('chassis', 'engine', 'controls', 'body')):"); i1 = SPORT.index("# ------------------------------------------------------------------ bake AO")
+    TUP = lambda x: 0.0
+    g3 = lambda w: (w.x, w.z, -w.y)
+    TV = [g3(scene.objects[OBJPRE + 'tail'].matrix_world @ v.co) for v in scene.objects[OBJPRE + 'tail'].data.vertices]
+    x0 = min(q[0] for q in TV); res['tail'] = [round(x0, 4), round(max(q[1] for q in TV if q[0] < x0 + 0.03), 4)]       # the tail's rear end and its top there
+    SV = [g3(scene.objects[OBJPRE + 'screen'].matrix_world @ v.co) for v in scene.objects[OBJPRE + 'screen'].data.vertices]
+    top = max(SV, key=lambda q: q[1]); res['screen'] = [round(top[0], 4), round(top[1], 4)]                              # the screen's top
+    STAGES_ = STAGES; STAGES = ['chassis', 'engine', 'controls', 'body']; OUT_ = OUT; OUT = OUT + '_gp_tmp_'
+    os.makedirs(OUT + 'renders', exist_ok=True)
+    exec(compile(SPORT[i0:i1], 'blender_sport.py:sprung', 'exec'), globals())
+    shutil.rmtree(OUT + 'renders', ignore_errors=True); STAGES = STAGES_; OUT = OUT_
+    sp_ = res['sprung']; ex = res['exits']
+    # the clip-ons (CLIP_CS, CLIP_CA): the right grip on the bar's axis and the way the bar runs; the right lever's pivot bolt, taken from the Strada's
+    # (js/models.js SPRUNG.stradav4.leverPiv) through the clip-on's frame, which only sweeps the part further back here
+    def clipframe(ca):
+        o_ = Vector(V(*fp(CLIP_CS, FZ))); return frame3(o_, Vector((N[0], 0, N[1])), Vector((0, 1, 0)), Vector((U[0], 0, U[1]))) @ Matrix.Rotation(-math.radians(ca), 4, 'Z')
+    Mg = clipframe(CLIP_CA); Lg_ = lambda x, yo, z: g3(Mg @ Vector((x, -yo, z)))
+    ga = Vector(Lg_(BX, 0.243, BZ(0.243))) - Vector(Lg_(BX, 0.116, BZ(0.116))); ga.normalize()
+    gp_ = Lg_(BX, 0.18, BZ(0.18))
+    piv = clipframe(31).inverted() @ Vector(V(0.4881, 0.9422, 0.2173)); pivg = g3(Mg @ piv)
+    r4 = lambda v: [round(float(c), 4) for c in v]
+    side_y, side_x = 0.86, -0.66
+    hit = scene.objects[OBJPRE + 'tail'].ray_cast(V(side_x, side_y, 0.6), Vector((0, 1, 0)))
+    side_z = round(-hit[1].y, 4) if hit[0] else 0.15
+    sp_.update(ex=ex[0], ex2=ex[1], exits=ex, tail=res['tail'], screen=res['screen'], side=[side_x, side_y, side_z, 0.09, 0.0],
+               bar=r4(gp_), grip=r4(list(gp_) + list(ga)), lever=[0.066, 0.009], leverPiv=r4(list(pivg) + [U[0], U[1], 0.0]),
+               dash=r4(res['dash']), povMove=[0.2, 0.13, 0.2], gripFollow=True, clear=True, steerMax=STEER, coat=True)
+    sp_['heat']['glow'] = res['glow']
+    open(OUT + 'renders/gp_export.json', 'w').write(json.dumps(sp_, indent=1))
+    if globals().get('RIG_ONLY'): raise SystemExit('rig only')
+    j0 = SPORT.index("if EXPORT:\n"); j1 = SPORT.index("res['objects'] = len(scene.objects)")
+    exec(compile(SPORT[j0:j1].replace("EXP = {'strada': 'stradav4', 'corsa': 'corsa600'}[VARIANT]", "EXP = 'gp'"), 'blender_sport.py:export', 'exec'), globals())
 
 # ================================================================== previews: the sport script's camera, and a board against the livery photo
 if SHOTS:
