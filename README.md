@@ -59,6 +59,16 @@ Two more closed circuits, both 12 m wide and driven in the menu right after the 
 - **Physics** (`js/physics.js`): steering asks for a lean angle and the bike has to roll into it. One friction circle per tyre, so too much throttle while leaned slides the rear and leaves a black line, and braking while leaned pushes the front. Wheelies and stoppies come from the real weight transfer. Automatic 6-speed gearbox, rev limiter, engine braking. Surfaces are tarmac, kerbs, grass and gravel traps. Crashes: lowside, highside, loop-out, over the bars, wall impact, contact.
 - **Assists**: *Full* (learning), *Sport* (no aids, anything goes), *Off* (no aids, more lean and grip at the limit and more room before a slide throws you off: fastest, hardest).
 - **3 bikes**: Corsa 600 (inline-4), Strada V4 (superbike), Duetto 1200 (naked V-twin). Each has its own handling, power curve and engine sound.
+
+## Bikes
+- **Corsa 600**: inline-4 supersport.
+- **Strada V4**: V4 superbike.
+- **Saetta 1000**: inline-4 superbike.
+- **Fumo 500**: two-stroke 500 in the style of a 1990s GP bike.
+- **Duetto 1200**: naked V-twin.
+- **Motard 450**: supermoto.
+- **Rally 450**: Dakar-style rally bike.
+- **Tempesta GP**: the GP bike on the Strada's chassis and V4, the fastest bike in the game.
 - **The circuits** are generated from spline data, with an automatically computed racing line, kerbs, gravel traps, tyre walls, pit building, grandstands with crowds, sponsor boards, marshal posts and scenery. (The three original ones, Kiefernring, Hafenkurs and Alpenspeedway, are out of the game; `tools/phys/oldtracks.js` keeps them for the physics tests.)
 - **AI riders** use the same physics and inputs as you, follow the racing line, overtake, give room and make the odd mistake. There are 4 difficulty levels.
 - **Modes**: Race (start lights, standings tower, results, fastest lap) and Time Trial (ghost of your best lap and a live delta). Best laps are saved per track and bike.

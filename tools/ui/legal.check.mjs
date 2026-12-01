@@ -11,22 +11,29 @@ const shots = process.env.SHOTS; if (shots) fs.mkdirSync(shots, { recursive: tru
 const srv = await startServer();
 let page, ph;
 try {
+  { const r = await fetch('http://127.0.0.1:' + srv.port + '/credits.html'); const t = await r.text();
+    ok(r.ok && t.includes('index.html') && t.includes('style.css'), 'credits.html is served, with the look and a link back');
+    for (const k of ['Kenny Vertex', 'CC BY 4.0', 'HARYAABIMA_VISUALGARAGE', 'OpenStreetMap', 'Ducati Lenovo Team MotoGP26']) ok(t.includes(k), 'credits.html names ' + k);
+    const hrefs = Array.from(t.matchAll(/href="([^"]+)"/g)).map((m) => m[1]);
+    for (const h of ['https://sketchfab.com/3d-models/ducati-lenovo-team-motogp26-497ac78767344110a0046a3ab4a5d058', 'https://sketchfab.com/3d-models/mick-doohan-nsr-500-4-haryaabima-visualgarage-ad35fccc59d64949b5b99aa72984b36f']) ok(hrefs.includes(h), 'link to the model source ' + h.slice(0, 50));
+    ok(hrefs.filter((h) => h === 'https://creativecommons.org/licenses/by/4.0/').length >= 2, 'each model links the licence (CC BY 4.0)');
+    ok(!/ducati(?! lenovo team motogp26)|lenovo(?! team)/i.test(t.replace(/Ducati Lenovo Team MotoGP26|ducati-lenovo-team-motogp26/g, '')), 'credits.html uses no brand name beyond the source title'); }
   for (const f of ['impressum.html', 'datenschutz.html']) { const r = await fetch('http://127.0.0.1:' + srv.port + '/' + f); const t = await r.text(); ok(r.ok && t.includes('Text folgt') && t.includes('index.html') && t.includes('style.css'), f + ' is served, with the placeholder, the look and a link back'); }
   page = await openGame(srv.port, { settings: { track: 'waldring', bike: 'corsa', pick: 'tt', lang: 'de' }, size: [1280, 720] });
   await page.waitFor('window.APEX && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")', 120000);
   ok(await page.ev('document.getElementById("phone").classList.contains("hidden")'), 'no phone notice on a desktop page');
   const links = await page.ev(`Array.from(document.querySelectorAll('#mLegal a')).map((a) => ({ t: a.textContent, h: a.getAttribute('href'), tg: a.target, rel: a.rel, vis: a.getBoundingClientRect().width > 0 && a.getBoundingClientRect().bottom <= innerHeight }))`);
-  ok(links.length === 2 && links[0].t === 'IMPRESSUM' && links[1].t === 'DATENSCHUTZ' && links.every((l) => l.tg === '_blank' && l.rel.includes('noopener') && l.vis), 'the main screen shows IMPRESSUM and DATENSCHUTZ as links opening in a new tab');
+  ok(links.length === 3 && links[0].t === 'IMPRESSUM' && links[1].t === 'DATENSCHUTZ' && links[2].t === 'CREDITS' && links[2].h === 'credits.html' && links.every((l) => l.tg === '_blank' && l.rel.includes('noopener') && l.vis), 'the main screen shows IMPRESSUM, DATENSCHUTZ and CREDITS as links opening in a new tab');
   ok(await page.ev('APEX._ms.scr') === 'main', 'on the main screen');
-  const noCorner = await page.ev(`Array.from(document.querySelectorAll('.mm-corner span')).every((s) => !/IMPRESSUM|DATENSCHUTZ/.test(s.textContent))`);
+  const noCorner = await page.ev(`Array.from(document.querySelectorAll('.mm-corner span')).every((s) => !/IMPRESSUM|DATENSCHUTZ|CREDITS/.test(s.textContent))`);
   ok(noCorner, 'the corner is not given more items');
   // small window too
   const clear = await page.ev(`(() => { const a = document.getElementById('mLegal').getBoundingClientRect(), b = document.getElementById('mCredits'); if (b.classList.contains('hidden')) return true; const q = b.getBoundingClientRect(); return a.top >= q.bottom - 1; })()`);
   ok(clear, 'the legal line and the credits line do not overlap');
-  if (shots) await page.shot(path.join(shots, 'task-12-footer.png'));
+  if (shots) await page.shot(path.join(shots, 'task-6-footer-1280.png'));
   await page.ev(`APEX._ui.goScr('settings')`); await sleep(300);
-  const ids = await page.ev(`['impressum','datenschutz'].map((i) => { let opened = null; const o = window.open; window.open = (u, t, f) => { opened = [u, t, f]; return null; }; const r = APEX._ui.menuItem(i); window.open = o; return [r, opened]; })`);
-  ok(ids[0][0] && ids[0][1][0] === 'impressum.html' && ids[0][1][1] === '_blank' && ids[1][0] && ids[1][1][0] === 'datenschutz.html', 'the settings page items open both pages in a new tab');
+  const ids = await page.ev(`['impressum','datenschutz','credits'].map((i) => { let opened = null; const o = window.open; window.open = (u, t, f) => { opened = [u, t, f]; return null; }; const r = APEX._ui.menuItem(i); window.open = o; return [r, opened]; })`);
+  ok(ids[0][0] && ids[0][1][0] === 'impressum.html' && ids[0][1][1] === '_blank' && ids[1][0] && ids[1][1][0] === 'datenschutz.html' && ids[2][0] && ids[2][1][0] === 'credits.html' && ids[2][1][1] === '_blank', 'the settings page items open all three pages in a new tab');
 } catch (e) { ok(false, 'threw ' + e.message); }
 try {
   ph = await openGame(srv.port, { settings: { track: 'waldring', bike: 'corsa', lang: 'de' }, size: [375, 812] });
