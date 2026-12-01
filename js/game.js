@@ -11,7 +11,7 @@
     de: { lap: 'RUNDE', best: 'BEST', modeRace: 'RENNEN', modeTT: 'ZEITFAHREN', laps: 'RUNDEN', opponents: 'GEGNER', difficulty: 'KI-STÄRKE', d0: 'LEICHT', d1: 'MITTEL', d2: 'SCHWER', d3: 'PROFI',
       assists: 'FAHRHILFEN', a0: 'VOLL', a1: 'SPORT', a2: 'AUS', camera: 'KAMERA', c0: 'VERFOLGER', c1: 'FAHRERSICHT', c2: 'VON OBEN', c3: 'BRUSTKAMERA', c4: 'HECKKAMERA', quality: 'GRAFIK', qT: 'TRASH', qU: 'ULTRA NIEDRIG', q0: 'NIEDRIG', q1: 'MITTEL', q2: 'HOCH', volume: 'LAUTSTÄRKE', kbAssist: 'LENKHILFE', on: 'AN', off: 'AUS', noteKbA: 'Tastatur: A/D halten legt das Motorrad so weit in die Kurve, wie die Straße vor dir verlangt. Länger halten = mehr Schräglage.', noteKbOff: 'Tastatur: A/D halten legt das Motorrad voll um, Antippen hält eine mittlere Schräglage.',
       start: 'START', paused: 'PAUSE', resume: 'WEITER', restart: 'NEUSTART', toMenu: 'MENÜ', again: 'NOCHMAL',
-      speed: 'TEMPO', accel: 'SCHUB', agility: 'HANDLING', lean: 'SCHRÄGLAGE', brake: 'BREMSE', go: 'LOS!', finish: 'ZIEL', place: 'PLATZ', fastest: 'SCHNELLSTE RUNDE', newBest: 'NEUE BESTZEIT', lastLap: 'LETZTE RUNDE',
+      speed: 'TEMPO', accel: 'SCHUB', torque: 'DURCHZUG', agility: 'HANDLING', lean: 'SCHRÄGLAGE', brake: 'BREMSE', go: 'LOS!', finish: 'ZIEL', place: 'PLATZ', fastest: 'SCHNELLSTE RUNDE', newBest: 'NEUE BESTZEIT', lastLap: 'LETZTE RUNDE',
       wheelie: 'WHEELIE', crash_lowside: 'LOWSIDER', crash_highside: 'HIGHSIDER', crash_wall: 'EINSCHLAG', crash_loop: 'ÜBERSCHLAG', crash_stoppie: 'STOPPIE-ABFLUG', crash_offroad: 'ABFLUG', crash_contact: 'KOLLISION', you: 'DU', bestLap: 'Beste Runde', loading: 'STRECKE WIRD GEBAUT', trackMissing: 'Streckendaten fehlen',
       keys: '<kbd>A</kbd><kbd>D</kbd> Lenken · <kbd>W</kbd> Gas · <kbd>S</kbd> Vorderradbremse · <kbd>Leertaste</kbd> Hinterradbremse<br><kbd>←</kbd><kbd>→</kbd> Körper zur Kurveninnenseite (mehr Grip, mehr Schräglage) · <kbd>↑</kbd> Gewicht nach vorn (besser beschleunigen, weniger Wheelie, Windschatten) · <kbd>↓</kbd> Gewicht nach hinten / aufrichten (besser bremsen, kein Stoppie, Wheelie mit Gas)<br>Leicht bremsen in Schräglage (Trail-Braking) lenkt schärfer ein · Hinterradbremse oder Gewicht nach vorn beim Bremsen stellt das Heck quer<br><kbd>Shift</kbd> halten: sanft Gas geben und bremsen · ohne Körper-Taste hängt sich der Fahrer selbst in die Kurve<br><kbd>C</kbd> Kamera · <kbd>R</kbd> Zurücksetzen · <kbd>Esc</kbd> Pause · <kbd>M</kbd> Ton',
       cam_chase: 'VERFOLGER', cam_pole: 'HECKKAMERA', cam_pov: 'FAHRERSICHT', cam_chest: 'BRUSTKAMERA', cam_tv: 'TOP-DOWN', cam_follow: 'MITDREHEND', toSummit: 'BIS ZUM GIPFEL', alt: 'HÖHE',
@@ -29,7 +29,7 @@
     en: { lap: 'LAP', best: 'BEST', modeRace: 'RACE', modeTT: 'TIME TRIAL', laps: 'LAPS', opponents: 'OPPONENTS', difficulty: 'AI LEVEL', d0: 'EASY', d1: 'MEDIUM', d2: 'HARD', d3: 'EXPERT',
       assists: 'ASSISTS', a0: 'FULL', a1: 'SPORT', a2: 'OFF', camera: 'CAMERA', c0: 'CHASE', c1: 'HELMET', c2: 'TOP-DOWN', c3: 'CHEST CAM', c4: 'TAIL CAM', quality: 'GRAPHICS', qT: 'TRASH', qU: 'ULTRA LOW', q0: 'LOW', q1: 'MEDIUM', q2: 'HIGH', volume: 'VOLUME', kbAssist: 'STEER ASSIST', on: 'ON', off: 'OFF', noteKbA: 'Keyboard: holding A/D leans the bike as far as the road ahead needs. Hold longer for more lean.', noteKbOff: 'Keyboard: holding A/D leans the bike all the way, tapping holds a medium lean.',
       start: 'START', paused: 'PAUSED', resume: 'RESUME', restart: 'RESTART', toMenu: 'MENU', again: 'AGAIN',
-      speed: 'SPEED', accel: 'DRIVE', agility: 'HANDLING', lean: 'LEAN', brake: 'BRAKES', go: 'GO!', finish: 'FINISH', place: 'PLACE', fastest: 'FASTEST LAP', newBest: 'NEW BEST LAP', lastLap: 'FINAL LAP',
+      speed: 'SPEED', accel: 'DRIVE', torque: 'PULL', agility: 'HANDLING', lean: 'LEAN', brake: 'BRAKES', go: 'GO!', finish: 'FINISH', place: 'PLACE', fastest: 'FASTEST LAP', newBest: 'NEW BEST LAP', lastLap: 'FINAL LAP',
       wheelie: 'WHEELIE', crash_lowside: 'LOWSIDE', crash_highside: 'HIGHSIDE', crash_wall: 'IMPACT', crash_loop: 'LOOPED IT', crash_stoppie: 'OVER THE BARS', crash_offroad: 'OFF THE ROAD', crash_contact: 'CONTACT', you: 'YOU', bestLap: 'Best lap', loading: 'BUILDING CIRCUIT', trackMissing: 'Track data missing',
       keys: '<kbd>A</kbd><kbd>D</kbd> steer · <kbd>W</kbd> throttle · <kbd>S</kbd> front brake · <kbd>Space</kbd> rear brake<br><kbd>←</kbd><kbd>→</kbd> hang off to the inside (more grip, more lean) · <kbd>↑</kbd> weight forward (better drive, fewer wheelies, tucks in) · <kbd>↓</kbd> weight back / sit up (better braking, no stoppie, wheelie with throttle)<br>Light braking while leaned (trail braking) turns in sharper · rear brake or weight forward under braking backs the rear in<br>Hold <kbd>Shift</kbd> for gentle throttle and brakes · with no body key held the rider hangs off into the corner by himself<br><kbd>C</kbd> camera · <kbd>R</kbd> reset · <kbd>Esc</kbd> pause · <kbd>M</kbd> mute',
       cam_chase: 'CHASE', cam_pole: 'TAIL CAM', cam_pov: 'HELMET CAM', cam_chest: 'CHEST CAM', cam_tv: 'TOP-DOWN', cam_follow: 'ROTATING', toSummit: 'TO SUMMIT', alt: 'ALTITUDE',
@@ -2163,17 +2163,18 @@
     if (G.state === 'menu' && MS.scr === 'main') renderMain();
   }
   /* GARAGE's bike card: one big card, the chosen bike alone - its name and count between the chevrons, its class and engine, its
-     side view small (the big picture is the bike on the stand), TEMPO / SCHUB / HANDLING as bars of one length. While its file is still
+     side view small (the big picture is the bike on the stand), TEMPO / SCHUB / DURCHZUG / HANDLING as bars of one length. While its file is still
      coming (the stand keeps the old bike: showBike) the card says so (.loading) */
   // a bike's class, engine and power in the chosen language (the bike data writes a single as '1 Zyl.')
-  const bikeKind = (s) => s.cls + ' · ' + s.engineLabel.replace('1 Zyl.', T.oneCyl) + ' · ' + s.power + ' kW';
+  const RIDER_KG = 75;      // (the bike data's mass is bike and rider: the card shows the bike alone)
+  const bikeKind = (s) => s.cls + ' · ' + s.engineLabel.replace('1 Zyl.', T.oneCyl) + ' · ' + s.power + ' kW · ' + Math.round(s.mass - RIDER_KG) + ' kg';
   function bikeCardMain(id) {
     const s = AX.BIKES[id], st = s.stats || {}, im = bikeProfile(id), L = AX.BIKE_ORDER, wait = !AX.Assets.bikeReady(id);
     return '<div class="bk-card' + (wait ? ' loading' : '') + '" data-bike="' + id + '">' +
       '<div class="tk-head">' + CHEV[0] + '<div class="bk-name">' + cardTitle(s.name) + '<span class="bk-count">' + (L.indexOf(id) + 1) + ' / ' + L.length + '</span></div>' + CHEV[1] + '</div>' +
       '<div class="bk-kind">' + escH(bikeKind(s)) + '</div>' +
       '<div class="bk-vis">' + (im ? '<img class="bk-side" src="' + im + '" alt="">' : '<div class="bk-side ph"></div>') + (wait ? '<i class="bk-load">' + T.bkLoading + '</i>' : '') + '</div>' +
-      '<div class="bk-bars">' + [['speed', st.speed], ['accel', st.accel], ['agility', st.agility]].filter((q) => q[1] != null)
+      '<div class="bk-bars">' + [['speed', st.speed], ['accel', st.accel], ['torque', st.torque], ['agility', st.agility]].filter((q) => q[1] != null)
         .map((q) => '<span>' + T[q[0]] + '</span><b style="--v:' + Math.round(q[1] * 100) + '%"></b>').join('') + '</div>' +
       (s.credit ? '<div class="bk-credit">' + escH(s.credit[S.lang] || s.credit.en) + '</div>' : '') + '</div>';      // (a bike from someone else's model: its credit line, CREDITS.md)
   }

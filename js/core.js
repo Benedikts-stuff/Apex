@@ -41,6 +41,8 @@
 
   /* ------------------------------------------------------------------ bikes
      mass incl. rider [kg], power [kW], redline [rpm]
+     stats (the GARAGE card's bars, 0-1): speed TEMPO = top speed; accel SCHUB = power to weight, the push once rolling; torque DURCHZUG =
+     the pull in 2nd at 2000-5000 rpm, measured (tools/phys/pull.check.js, best = 1); agility HANDLING
      gears: speed [m/s] reached at redline in each gear. Where a bike brings its gearbox (the real gear ratios of the bike it is
        modelled on, PHYSIK_PLAN.md), the list is worked out from it below: top = the top gear's speed at the redline, kept where it was,
        so the chain is the one that gives this top speed; the gears below follow the real ratios. Real primary and chain are noted.
@@ -66,7 +68,7 @@
       gearTq: [1.09],   // engine map per gear: the pull at each speed stays what it was before the real gearbox (worked out, PHYSIK_PLAN.md)
       torqueShape: [[0, 0.42], [0.2, 0.5], [0.4, 0.66], [0.55, 0.8], [0.7, 0.93], [0.82, 1.0], [0.92, 0.97], [1.0, 0.86]],
       wheelbase: 1.38, cgB: 0.66, cgH: 0.58, mu: 1.64, maxLean: 60, leanRate: 10.6, brake: 13.4, dragTop: 68,
-      stats: { speed: 0.78, accel: 0.7, torque: 0.45, agility: 0.86, lean: 0.9, brake: 0.92 },
+      stats: { speed: 0.78, accel: 0.7, torque: 0.4, agility: 0.86, lean: 0.9, brake: 0.92 },
       engine: { cyl: 4, fire: [0, 0.25, 0.5, 0.75], rough: 0.05, pipe: 0.0026, bright: 1.25, body: 0.8,
         // inline four, tuned against a recording of a 600 supersport: an even hum at idle, muffled off the throttle, brighter and rougher
         // the harder it revs, an engine-braking howl, and a few deep bangs on the overrun and at the shift
@@ -83,7 +85,7 @@
       gearbox: { ratios: [36 / 15, 34 / 17, 33 / 19, 32 / 21, 30 / 22, 27 / 22], top: 75, primary: 1.80, chain: 42 / 15, from: 'Ducati Panigale V4 R 2023, Datenblatt' },
       torqueShape: [[0, 0.5], [0.2, 0.62], [0.4, 0.8], [0.55, 0.93], [0.7, 1.0], [0.82, 0.99], [0.92, 0.94], [1.0, 0.84]],
       wheelbase: 1.45, cgB: 0.68, cgH: 0.60, mu: 1.62, maxLean: 56, leanRate: 8.0, brake: 13.0, dragTop: 77,
-      stats: { speed: 0.98, accel: 0.98, torque: 0.8, agility: 0.6, lean: 0.78, brake: 0.86 },
+      stats: { speed: 0.98, accel: 0.98, torque: 0.56, agility: 0.6, lean: 0.78, brake: 0.86 },
       gearTq: [0.92, 0.91, 0.97],   // engine map per gear: the 200-section rear can put it down - the pull at each speed stays what it was
       engine: { cyl: 4, fire: [0, 0.125, 0.5, 0.625], rough: 0.09, pipe: 0.0034, bright: 1.0, body: 1.15,
         // 90° V4 with the twin-pulse firing order (0-90-290-380°), two banks with slightly different headers
@@ -101,7 +103,7 @@
       torqueShape: [[0, 0.66], [0.2, 0.82], [0.38, 0.97], [0.5, 1.0], [0.65, 0.98], [0.8, 0.92], [0.92, 0.84], [1.0, 0.72]],
       wheelbase: 1.42, cgB: 0.62, cgH: 0.62, mu: 1.52, maxLean: 52, leanRate: 9.0, brake: 12.4, dragTop: 63,
       susp: { sag: [0.035, 0.035], travel: [0.12, 0.13], hz: [1.8, 1.8], zeta: [0.5, 0.5] },      // softer road suspension: dives deeper, bobs a little more (physics.js SUSP)
-      stats: { speed: 0.68, accel: 0.72, torque: 0.95, agility: 0.7, lean: 0.66, brake: 0.8 },
+      stats: { speed: 0.68, accel: 0.72, torque: 0.91, agility: 0.7, lean: 0.66, brake: 0.8 },
       engine: { cyl: 2, fire: [0, 0.375], rough: 0.12, pipe: 0.0046, bright: 0.72, body: 1.5,
         // 90° V-twin: uneven beat, dark and rough, lumpy idle
         multi: { fire: [0, 0.375], rough: 0.12,
@@ -148,7 +150,7 @@
     wheelbase: 1.47, cgB: 0.64, cgH: 0.60, mu: 1.62, maxLean: 61, leanRate: 11.2, brake: 13.2, dragTop: 45,
     susp: { sag: [0.05, 0.06], travel: [0.17, 0.19], hz: [1.6, 1.6], zeta: [0.45, 0.45] },      // long-travel off-road suspension: sits in deep, dives far, soaks up bumps
     backIn: { k: 1.1, v: [5, 10], hold: 0.36, rear: 1.0, eng: 1.2, stoppie: 0.15, lock: 0.3, rb: 2.6 },   // made for backing in: the rear stays down on the brakes and comes round early, at low speed too
-    stats: { speed: 0.4, accel: 0.55, torque: 0.88, agility: 1.0, lean: 1.0, brake: 0.9 },
+    stats: { speed: 0.4, accel: 0.55, torque: 0.76, agility: 1.0, lean: 1.0, brake: 0.9 },
     engine: (AX.ENGINES && AX.ENGINES.single450) || { cyl: 1, fire: [0], rough: 0.14, pipe: 0.004, bright: 1, body: 1 },
     style: { fairing: 'naked', model: 'supermoto', tail: 'slim', exhaust: 'side', bars: 'wide', winglets: false, scale: 1.0, dash: false }
   };
@@ -167,7 +169,7 @@
     torqueShape: [[0, 0.72], [0.2, 0.9], [0.4, 1.0], [0.55, 1.0], [0.7, 0.95], [0.82, 0.88], [0.92, 0.8], [1.0, 0.7]],
     wheelbase: 1.535, cgB: 0.62, cgH: 0.70, mu: 1.36, maxLean: 50, leanRate: 10.0, brake: 12.0, dragTop: 46,
     susp: { sag: [0.07, 0.08], travel: [0.28, 0.29], hz: [1.45, 1.5], zeta: [0.5, 0.5] },      // 280 / 290 mm of travel (what the model clears: tools/dakar_suspension_check.py): soft and long, it sits deep and dives far
-    stats: { speed: 0.42, accel: 0.6, torque: 0.85, agility: 0.8, lean: 0.6, brake: 0.78 },
+    stats: { speed: 0.42, accel: 0.6, torque: 0.77, agility: 0.8, lean: 0.6, brake: 0.78 },
     engine: (AX.ENGINES && AX.ENGINES.single450) || { cyl: 1, fire: [0], rough: 0.14, pipe: 0.004, bright: 1, body: 1 },
     style: { fairing: 'naked', model: 'rally', tail: 'slim', exhaust: 'side', bars: 'wide', winglets: false, scale: 1.0, dash: 'map' }      // dash 'map': a navigation display (game.js drawNavDash)
   };
@@ -185,7 +187,7 @@
     torqueShape: [[0, 0.38], [0.2, 0.46], [0.4, 0.6], [0.55, 0.77], [0.7, 0.92], [0.8, 0.99], [0.9, 1.0], [1.0, 0.95]],      // an inline four: little pull low down and in the middle, a broad plateau from 70 % of the revs to the limiter
     // (tools/phys against the Strada V4: 0-200 km/h 5.6 s to 5.2 s, 200-250 km/h 4.4 s to 4.0 s, 3 s full throttle from 60 km/h +112 to +117 km/h)
     wheelbase: 1.44, cgB: 0.67, cgH: 0.60, mu: 1.62, maxLean: 57, leanRate: 8.8, brake: 13.2, dragTop: 76,      // a little quicker to tip in and lean than the V4
-    stats: { speed: 0.95, accel: 0.86, torque: 0.58, agility: 0.68, lean: 0.82, brake: 0.88 },
+    stats: { speed: 0.95, accel: 0.86, torque: 0.42, agility: 0.68, lean: 0.82, brake: 0.88 },
     engine: { cyl: 4, fire: [0, 0.25, 0.5, 0.75], rough: 0.1, pipe: 0.003, bright: 1.25, body: 1.0,
       // inline four, tuned against a road test of the S 1000 R (stock engine, aftermarket pipe): measured, not by ear - its rev track found in the
       // recording, the level of every half order of the firing frequency and the spectrum's shape at 1700..11000 rpm on and off the throttle,
@@ -214,7 +216,7 @@
     torqueShape: [[0, 0.16], [0.4, 0.24], [0.55, 0.36], [0.68, 0.62], [0.74, 0.92], [0.8, 1.0], [0.92, 0.97], [1.0, 0.82]],
     wheelbase: 1.40, cgB: 0.66, cgH: 0.60, mu: 1.64, maxLean: 58, leanRate: 11.0, brake: 13.6, dragTop: 84,
     engBrake: 0.35, steerDamp: 1, smoke: { exits: 4 },
-    stats: { speed: 1.0, accel: 1.0, torque: 0.3, agility: 0.9, lean: 0.9, brake: 0.92 },
+    stats: { speed: 1.0, accel: 1.0, torque: 0.21, agility: 0.9, lean: 0.9, brake: 0.92 },
     // Benedikt's own voice for it: the NSR500 screamer, a physical model of a 360° two-stroke V4 (AX.ENGINES.nsr500, TwoStroke in audio.js) -
     // four expansion chambers, ring-ding misfires at idle and on the overrun, the RC valve's power band
     engine: AX.ENGINES.nsr500,

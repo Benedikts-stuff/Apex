@@ -215,7 +215,8 @@ try {
   let b = await bk();
   ok(b.n === 1 && b.id === BO[0] && b.ids.join() === BO[0], 'one bike card, nothing of another bike in the page (' + b.n + ' cards, ids ' + b.ids + ')');
   ok(b.count === '1 / ' + NB, 'the first bike reads 1 / ' + NB + ' (' + b.count + ')');
-  ok(/TEMPO/.test(b.text) && /SCHUB/.test(b.text) && /HANDLING/.test(b.text) && b.bars.length === 3 && Math.max(...b.bars) - Math.min(...b.bars) <= 1 && b.bars[0] > 60, 'TEMPO, SCHUB, HANDLING: three bars of one length (' + b.bars + ')');
+  ok(/TEMPO/.test(b.text) && /SCHUB/.test(b.text) && /DURCHZUG/.test(b.text) && /HANDLING/.test(b.text) && b.bars.length === 4 && Math.max(...b.bars) - Math.min(...b.bars) <= 1 && b.bars[0] > 60, 'TEMPO, SCHUB, DURCHZUG, HANDLING: four bars of one length (' + b.bars + ')');
+  ok(/\d+ kg/.test(b.text), 'the card names the bike\'s weight (' + (b.text.match(/\d+ kg/) || ['none'])[0] + ')');
   // the bike's picture big: nearly the card's inner width, at least 130 px high, drawn sharp (2x), the card clear of the footer (1280x720)
   const pic = await page.ev(`(() => { const c = document.querySelector('#mMain .bk-card'), v = c.querySelector('.bk-vis'), cs = getComputedStyle(c), f = document.getElementById('mFoot').getBoundingClientRect();
     const inner = c.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), r = v.getBoundingClientRect(), im = v.querySelector('img.bk-side'), cr = c.getBoundingClientRect();
