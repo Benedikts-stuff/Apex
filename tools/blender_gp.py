@@ -43,11 +43,11 @@ for o in [o for o in scene.objects if o.name.startswith(OBJPRE) and o.name[len(O
 # ... and what the model's shells would let through: the radiator's pump hose and overflow line, routed for the Strada's wider fairing, come out
 # through the flanks behind the box wings, the battery's leads come up through the seat's front, and the reservoirs on the clip-ons stand in the
 # cowl's rear corners; the shells hide everything they would connect
-GONE2 = ('hose_pump', 'hose_overflow', 'overflow', 'cable_pos', 'cable_neg', 'clipon1_resv', 'clipon-1_resv', 'clipon1_cap', 'clipon-1_cap')
+GONE2 = ('hose_pump', 'hose_overflow', 'overflow', 'cable_pos', 'cable_neg', 'clipon1_resv', 'clipon-1_resv', 'clipon1_cap', 'clipon-1_cap', 'radcap', 'throttle0', 'throttle1')     # (the radiator cap sits under the cockpit's dark side floor; the throttle is by wire: no cables loop into the cowl)
 for o in [o for o in scene.objects if o.name.startswith(OBJPRE) and o.name[len(OBJPRE):].startswith(GONE2)]: drop(o)
 # where the reservoirs came off, the clip-on bodies (and the levers' master cylinders) keep loose pieces that belonged to them: their mounts and a fan
 # of long thin triangles that spanned the cut. Every loose piece lying wholly above 3.2 cm up the fork tube from the clip-on's base goes (the clamp
-# itself ends lower), and every face reaching above 4.6 cm; a small round boss closes each mount
+# itself ends lower), and every face reaching above 4.6 cm
 for s_ in (-1, 1):
     o = scene.objects.get(OBJPRE + 'clipon%d' % s_)
     if not o: continue
@@ -72,9 +72,6 @@ for s_ in (-1, 1):
     mid = cut_loose(o)
     lv = scene.objects.get(OBJPRE + 'clipon%d_lever' % s_)
     if lv: mid += cut_loose(lv)
-    if mid:
-        c = sum(mid, Vector()) / len(mid); c = c - up * ((c - base).dot(up)); g_ = lambda w: (w.x, w.z, -w.y)
-        rod('clipon%d_boss' % s_, g_(c + up * 0.034), g_(c + up * 0.0465), [0.011, 0.011, 0.010], X_clip, 'front', seg=16)
 # the fairing's hangers on the frame stand 7 mm out of these flanks: drawn in by 9 mm at their outer ends
 for o in [o for o in scene.objects if o.name.startswith(OBJPRE + 'hanger') and o.type == 'MESH']:
     for v in o.data.vertices:
@@ -209,7 +206,7 @@ if 'body' in STAGES:
     # dive into them, and its swingarm rises into the tail. Every face of a shell that comes within CLEAR of a moving part, in any pose from lock to
     # lock and from full extension to full fork travel (and the swingarm from rest to REAR up at the axle), is cut away before the shell gets its
     # thickness, so each cut has a moulded edge (the Strada's own fairing has such cut-outs where the grips swing forward)
-    STEER, FORK, REAR, CLEAR = 0.3, 0.12, 0.13, 0.004                         # the bars' lock drawn in the game (SPRUNG steerMax), forkMax, the rear axle's rise
+    STEER, FORK, REAR, CLEAR = 0.22, 0.12, 0.13, 0.004                         # the bars' lock drawn in the game (SPRUNG steerMax), forkMax, the rear axle's rise
     def moved(objs, M):
         vs, fs = [], []
         for o in objs:
@@ -252,29 +249,9 @@ if 'body' in STAGES:
             for f in dead: b2.faces.new([vm.get(v) or vm.setdefault(v, b2.verts.new(v.co)) for v in f.verts])
             obj_from_bm(b2, part + '_room', mat('M_gproom', 'ff00ff'), 'body', 50)
         bmesh.ops.delete(bm, geom=dead, context='FACES'); ROOM[part] = len(dead); return len(dead)
-    # the cowl's inner rear corners, where the clip-ons (right under the top clamp) and the levers sweep at full lock: one clean trim with a smooth
-    # radius in the top view, above y 0.94 only (measured: the sweep reaches x 0.615 at |z| 0.10, 0.60 at 0.15, 0.55 at 0.19; 5 mm margin)
-    TRIM_Y = 0.94
-    TRIM = [(0.40, 0.07), (0.622, 0.07), (0.625, 0.09), (0.622, 0.115), (0.614, 0.14), (0.600, 0.162), (0.580, 0.18), (0.556, 0.195), (0.525, 0.206), (0.40, 0.215)]
-    def trim(bm):
-        def near():                   # only the cowl's upper rear: the planes stop at the region's faces, the rest of the shell is not sliced
-            fs = [f for f in bm.faces if f.calc_center_median().z > TRIM_Y - 0.03 and f.calc_center_median().x < 0.66]
-            es = list({e for f in fs for e in f.edges}); vs = list({v for e in es for v in e.verts}); return vs + es + fs
-        bmesh.ops.bisect_plane(bm, geom=near(), dist=1e-6, plane_co=V(0, TRIM_Y, 0), plane_no=Vector((0, 0, 1)))
-        for sg in (1, -1):
-            poly = [(x, sg * z) for x, z in TRIM][::sg]
-            for k in range(len(poly) - 1):                                    # (the open side of the polygon, behind x 0.40, needs no cut)
-                a_, b_ = poly[k], poly[k + 1]
-                if a_[0] <= 0.401 and b_[0] <= 0.401: continue
-                bmesh.ops.bisect_plane(bm, geom=[g_ for g_ in near() if not isinstance(g_, bmesh.types.BMFace) or g_.calc_center_median().z > TRIM_Y - 1e-4],
-                                       dist=1e-6, plane_co=V(a_[0], 0, a_[1]), plane_no=V(b_[1] - a_[1], 0, -(b_[0] - a_[0])))
-        bm.faces.ensure_lookup_table()
-        dead = [f for f in bm.faces if f.calc_center_median().z > TRIM_Y and any(inpoly(proj('top', f.calc_center_median()), [(x, sg * z) for x, z in TRIM][::sg]) for sg in (1, -1))]
-        bmesh.ops.delete(bm, geom=dead, context='FACES'); bm.faces.ensure_lookup_table(); bm.faces.index_update()
-    def shellpart(part, m, solid=0.0, smooth=50, asm='body', core=LINE, roomy=True, trimmed=False, floor=None):
+    def shellpart(part, m, solid=0.0, smooth=50, asm='body', core=LINE, roomy=True, floor=None):
         o = IMP[part]; o.data.transform(o.matrix_world); o.matrix_world.identity()
         bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bm.faces.ensure_lookup_table(); bm.faces.index_update()
-        if trimmed and not globals().get('NOTRIM'): trim(bm)
         if floor:                                                             # a clean straight cut: nothing of it below y = floor
             bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-6, plane_co=V(0, floor, 0), plane_no=Vector((0, 0, 1)))
             bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_center_median().z < floor], context='FACES'); bm.faces.ensure_lookup_table(); bm.faces.index_update()
@@ -357,14 +334,21 @@ if 'body' in STAGES:
     # culled); the wings and the fender already have two skins
     fair = shellpart('fairing', C('fairing'), solid=0.003)
     belly = shellpart('belly', C('belly'), solid=0.003)
-    nose = shellpart('nose', C('nose'), solid=0.003, trimmed=True)
+    nose = shellpart('nose', C('nose'), solid=0.003)
     wings = [shellpart(k, C('wing'), solid=0.002) for k in ('wingL', 'wingR')]
-    screen = shellpart('screen', S_screen, solid=0.003, trimmed=True)
-    M_inner = mat('M_gpinner', '0d0e10'); liner = shellpart('liner', M_inner, solid=0.002, trimmed=True, roomy=False, floor=0.75)      # (its floor, over the fender, is the nose's: hidden)        # the top cowl's inside, dark: through the screen one sees a tidy cockpit
+    screen = shellpart('screen', S_screen, solid=0.003)
+    M_inner = mat('M_gpinner', '0d0e10'); liner = shellpart('liner', M_inner, solid=0.002, floor=0.75)      # (its floor, over the fender, is the nose's: hidden)        # the top cowl's inside, dark: through the screen one sees a tidy cockpit
     tank = shellpart('tank', C('tank'), solid=0.003)
     tail = shellpart('tail', C('tail'), solid=0.003)
     seat = shellpart('seat', M_seat, solid=0.003)
     res['room'] = dict(ROOM)
+    # ---- a dark floor each side between the fork and the flanks, under the shoulders beside the tank: from the seat one looked down past the
+    # panels' inner edges into the belly's insides and out under the bike; now one sees a closed dark cockpit side, like the liner in front
+    # (clear of the fork tubes, the lower clamp and the radiator cap at full lock, and inside the flanks' outer skin: the outside and the livery are unchanged)
+    FLOOR = [(0.30, 0.742, 0.145, 0.232), (0.38, 0.735, 0.17, 0.236), (0.46, 0.73, 0.172, 0.238), (0.54, 0.724, 0.17, 0.236), (0.62, 0.705, 0.158, 0.205)]
+    for sg in (-1, 1):
+        rows = [[P(x, y, sg * (zi + (zo - zi) * t / 3)) for t in range(4)] for (x, y, zi, zo) in FLOOR]
+        panel('cockpitside%d' % sg, rows, 0.002, M_inner, 'body', subsurf=1)
 
     if LIVERY == 'gp':
         # ---- the livery, painted on in regions drawn in the side view (game metres; the same both sides), on white: a green edge round the screen,
@@ -382,6 +366,10 @@ if 'body' in STAGES:
         region(fair, 'f_lowblack', 'side', [(0.30, 0.375), (0.62, 0.375), (0.62, 0.0), (0.44, 0.0), (0.44, 0.165)], G_black, 'body')
         region(belly, 'b_diag', 'side', [(-0.33, 0.52), (-0.225, 0.52), (-0.06, 0.20), (-0.165, 0.20)], G_black, 'body')
         region(belly, 'b_keel', 'side', [(-0.6, 0.0), (-0.6, 0.20), (0.6, 0.20), (0.6, 0.0)], G_black, 'body')
+        for sg in (-1, 1):            # the shoulders beside the tank's front, under the clip-ons: black like the frame there (on the photo the band meets black there)
+            region(fair, 'f_inner%d' % sg, 'top', [(0.27, 0.0), (0.53, 0.0), (0.53, sg * 0.20), (0.45, sg * 0.207), (0.27, sg * 0.207)][::sg], G_black, 'body', pred=lambda c, n: c[1] > 0.735)
+            region(belly, 'b_inner%d' % sg, 'top', [(0.38, 0.0), (0.66, 0.0), (0.66, sg * 0.26), (0.38, sg * 0.26)][::sg], G_black, 'body',      # the belly's insides that rise up there
+                   pred=lambda c, n: c[1] > 0.66 and n[2] * (1 if c[2] > 0 else -1) < 0.1)
         region(tail, 't_under', 'side', [(-0.05, 0.0), (-0.05, 0.785), (-0.35, 0.80), (-0.64, 0.805), (-0.64, 0.0)], G_black, 'body')      # black under the seat, as on the photo
         region(tank, 't_mid', 'side', [(-0.15, 0.755), (0.13, 0.775), (0.17, 0.875), (-0.12, 0.895)], G_white, 'body', pred=lambda c, n: abs(n[2]) > 0.45)
         for w in wings:               # the box wings' end plates: everything further out than 3 cm inside the box wing's outermost point, cut along a straight line
