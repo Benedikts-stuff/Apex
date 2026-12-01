@@ -257,7 +257,7 @@
     return false;
   }
   window.addEventListener('wheel', (e) => {
-    if (G.state !== 'menu') { G.zoom = clamp(G.zoom * (e.deltaY > 0 ? 1.08 : 0.925), 0.6, 1.7); return; }
+    if (G.state !== 'menu') { if (!scrollsItself(e.target)) G.zoom = clamp(G.zoom * (e.deltaY > 0 ? 1.08 : 0.925), 0.6, 1.7); return; }      // (the pause's aids scrolling in a small window: not the camera)
     if (e.defaultPrevented || scrollsItself(e.target)) return;
     const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1;      // (lines, pages: as pixels)
     ORBIT.dYaw += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * k * AX.Garage.WHEEL_RAD;
@@ -696,7 +696,7 @@
 
   /* ------------------------------------------------------------------ camera */
   const _look = new THREE.Vector3(), _pos = new THREE.Vector3();
-  function cycleCam() { const o = ['chase', 'pole', 'pov', 'chest', 'tv']; S.cam = o[(o.indexOf(S.cam) + 1) % o.length]; save(); toast(T['cam_' + S.cam]); }
+  function cycleCam() { const o = ['chase', 'pole', 'pov', 'chest', 'tv']; S.cam = o[(o.indexOf(S.cam) + 1) % o.length]; save(); toast(T['cam_' + S.cam]); if (G.pauseScr === 'aids') pauseAids(); }
   /* helmet camera: sits in the rider's head, rolls with the bike but less (riders keep their eyes level) */
   const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _hp = new THREE.Vector3();
   /* the viewer: who the camera, the HUD, the sound and the map follow. G.watch null: yourself (as always); else the id of a rider
@@ -1033,14 +1033,14 @@
 
   /* ------------------------------------------------------------------ HUD */
   /* electronics on the bike: one press steps a setting on (and round), the dash and the HUD show it, the recording notes it. With a value
-     (the pause's aids list, which shows it itself): that value, quietly. Either way the tape gets it at the step the run stands on - in
+     (the pause's aids panel, which shows it itself): that value, quietly. Either way the tape gets it at the step the run stands on - in
      the pause the one it goes on with - and the bike keeps the run's level (a level chosen in the pause waits for the next start) */
   function setElec(k, v) {
     S[k] = v != null ? v : S[k] >= AX.ELEC_MAX[k] ? (k === 'eb' ? 1 : 0) : S[k] + 1; save();
     const p = G.player; if (!p) return; p.assist = AX.makeAssist(G.runLevel || S.assist, elecOf());
     if (G.tape) G.tape.ev.push({ n: G.tape.n, t: Math.round(G.tape.n * H * 1000) / 1000, type: 'elec', elec: elecOf() });
     if (v != null) return;
-    if (G.pauseScr === 'aids') pauseAids(LISTS.p.sel);      // (a key 1-4 with the pause's list open: it shows the new value)
+    if (G.pauseScr === 'aids') pauseAids();      // (a key 1-4 with the pause's aids open: the panel shows the new value)
     const nm = { tc: 'TC', abs: 'ABS', wc: 'WHEELIE', eb: S.lang === 'de' ? 'MOTORBREMSE' : 'ENGINE BRAKE' }[k];
     toast(nm + ' ' + elecTxt(k, S[k])); G.elecFlash = { k, t: 1.2 }; sound.click();
   }
@@ -1878,23 +1878,48 @@
   }
   // the pause: resume, the rider aids, the settings (as in the menu), restart / back to the menu
   function pauseMain(sel) {
-    G.pauseScr = null; $('pauseH').textContent = G.netMenu ? T.toMenu : T.paused; $('pNote').textContent = ''; $('pauseSub').textContent = kicker() + (G.netMenu ? ' · ' + T.netMenuNote : '');
+    G.pauseScr = null; asMode(false); $('pauseH').textContent = G.netMenu ? T.toMenu : T.paused; $('pNote').textContent = ''; $('pauseSub').textContent = kicker() + (G.netMenu ? ' · ' + T.netMenuNote : '');
     LISTS.p.items = [{ label: T.resume, run: togglePause }, { id: 'aids', label: T.assists, run: () => pauseAids(0) }, { label: T.settings, run: () => pauseSettings(0) }].concat(G.net ? [{ label: T.toLobby, run: backToLobby }] : [{ label: T.restart, run: restart }, { label: T.toMenu, run: toMenu }]);
     LISTS.p.sel = sel || 0; renderList(LISTS.p);
   }
   function pauseSettings(sel) {
-    G.pauseScr = 'settings'; $('pauseH').textContent = T.settings; $('pauseSub').textContent = kicker();
+    G.pauseScr = 'settings'; asMode(false); $('pauseH').textContent = T.settings; $('pauseSub').textContent = kicker();
     LISTS.p.items = settingsRows(true).concat([{ id: 'confirm', label: T.confirm, cls: 'act-go' + (pendingGfx() ? ' pend' : ''), note: () => (pendingGfx() ? T.confirmNoteG : T.confirmNoneG), run: confirmPauseSettings },
       { label: T.back, cls: 'small', run: backPauseSettings }]);
     LISTS.p.sel = clamp(sel || 0, 0, LISTS.p.items.length - 1); renderList(LISTS.p);
   }
-  /* the rider aids (the SETUP rows, bikeSet, without the bike): TC, ABS, WC and the engine brake at once, taped as the keys 1-4 tape
-     them (setElec); the camera at once; the level from the next start (levelNext) */
-  function pauseAids(sel) {
-    G.pauseScr = 'aids'; $('pauseH').textContent = T.assists; $('pauseSub').textContent = kicker();
-    LISTS.p.items = bikeSet().map((it) => (it.k === 'assist' ? Object.assign({}, it, { after: null, note: () => T.assistNext })
-      : AX.ELEC_MAX[it.k] != null ? Object.assign({}, it, { set: (v) => setElec(it.k, v) }) : it)).concat([{ label: T.back, cls: 'small', run: () => pauseMain(1) }]);
-    LISTS.p.sel = clamp(sel || 0, 0, LISTS.p.items.length - 1); renderList(LISTS.p);
+  /* the rider aids: GARAGE's panel as it is there (aidsPanel), ZURÜCK under it. TC, ABS, WC and the engine brake at once, taped as the
+     keys 1-4 tape them (setElec); the camera at once; the level from the next start (levelNext), as the note under it says.
+     PA.row: the focused row, SETUP's index (its length: ZURÜCK) */
+  const PA = { row: 0 };
+  function pauseAids(row) {
+    G.pauseScr = 'aids'; if (row != null) PA.row = row; asMode(true); $('pauseH').textContent = T.assists; $('pauseSub').textContent = kicker(); $('pNote').textContent = '';
+    const rows = SETUP(), k = (rows[PA.row] || {}).k, el = $('pList');
+    LISTS.p.items = []; el.innerHTML = aidsPanel((q) => q === k, { assist: T.assistNext }) + '<div class="m-item small' + (PA.row === rows.length ? ' sel' : '') + '" data-back="1"><span class="lab">' + T.back + '</span></div>';
+    setFoot('pKeys', 'nav');
+    const f = el.querySelector('.as-row.focus, [data-back].sel'); if (f) f.scrollIntoView({ block: 'nearest' });      // (a small window: the panel scrolls to the focus)
+  }
+  function asMode(on) { $('pause').classList.toggle('as-mode', on); show('pKeys', on); }
+  // a value of the row: the electronics through setElec (live, taped), the level and the camera into the settings
+  function pauseAidSet(it, v) { if (S[it.k] !== v) { if (AX.ELEC_MAX[it.k] != null) setElec(it.k, v); else { S[it.k] = v; save(); } } sound.click(); pauseAids(); }
+  function pauseAidStep(i, d) { const it = SETUP()[i], j = it.opts.indexOf(curOpt(it)); PA.row = i; pauseAidSet(it, it.opts[(j + d + it.opts.length) % it.opts.length][0]); }
+  // its keys, as GARAGE's: Up / Down the rows and ZURÜCK, Left / Right the focused row's value, Enter steps it on (on ZURÜCK: back), Esc back
+  function pauseAidsKey(code) {
+    const n = SETUP().length, up = code === 'ArrowUp' || code === 'KeyW', down = code === 'ArrowDown' || code === 'KeyS', left = code === 'ArrowLeft' || code === 'KeyA', right = code === 'ArrowRight' || code === 'KeyD';
+    if (up || down) { const to = clamp(PA.row + (up ? -1 : 1), 0, n); if (to !== PA.row) { PA.row = to; sound.click(); pauseAids(); } return true; }
+    if (code === 'Escape' || code === 'Backspace') { sound.click(); pauseMain(1); return true; }
+    if (left || right) { if (PA.row < n) pauseAidStep(PA.row, left ? -1 : 1); return true; }
+    if (code === 'Enter' || code === 'Space') { if (PA.row < n) pauseAidStep(PA.row, 1); else { sound.click(); pauseMain(1); } return true; }
+    return false;
+  }
+  // its mouse, as GARAGE's: a field sets its value, the chooser's arrows step it, a click on a bar steps it on; ZURÜCK back
+  function pauseAidsClick(e) {
+    if (G.pauseScr !== 'aids' || !e.target.closest) return;
+    sound.init();
+    if (e.target.closest('[data-back]')) { sound.click(); pauseMain(1); return; }
+    const oc = e.target.closest('[data-oc]'); if (!oc) return;
+    const i = +oc.dataset.oc.split(':')[1], sg = e.target.closest('[data-ov]'), od = e.target.closest('[data-od]'), it = SETUP()[i];
+    if (sg) { PA.row = i; pauseAidSet(it, it.opts[+sg.dataset.ov][0]); } else pauseAidStep(i, od ? +od.dataset.od : 1);
   }
   function confirmPauseSettings() { const go = pendingGfx(); MS.gfx0 = null; if (go) resize(); pauseMain(2); }
   function backPauseSettings() { dropGfx(); pauseMain(2); }
@@ -1972,7 +1997,7 @@
   function setFoot(id, name) { const el = $(id); el.dataset.hint = name; el.innerHTML = hintHtml(name); }
   function refreshHints() {
     if (G.hintName) $('hint').innerHTML = hintHtml(G.hintName);
-    document.querySelectorAll('#menu [data-hint], #nameBox [data-hint]').forEach((el) => { if (el.innerHTML) el.innerHTML = hintHtml(el.dataset.hint); });
+    document.querySelectorAll('#menu [data-hint], #nameBox [data-hint], #pause [data-hint]').forEach((el) => { if (el.innerHTML) el.innerHTML = hintHtml(el.dataset.hint); });
     if (G.state === 'menu' && MS.scr === 'controls') renderControls();      // (the controls page's pad column: the symbols of the pad in the hand)
   }
   function activeList() { return G.state === 'menu' ? LISTS.m : G.state === 'paused' || G.netMenu ? LISTS.p : LISTS.r; }
@@ -1997,12 +2022,13 @@
   function changeOpt(it, d) {
     const i = it.opts.indexOf(curOpt(it)), o = it.opts[(i + d + it.opts.length) % it.opts.length];
     if (it.before) it.before(); if (it.set) it.set(o[0]); else { S[it.k] = o[0]; save(); } sound.click(); if (it.after) it.after();
-    if (G.state === 'paused' || G.netMenu) { if (G.pauseScr === 'settings') pauseSettings(LISTS.p.sel); else if (G.pauseScr === 'aids') pauseAids(LISTS.p.sel); } else renderMenu();
+    if (G.state === 'paused' || G.netMenu) { if (G.pauseScr === 'settings') pauseSettings(LISTS.p.sel); } else renderMenu();
   }
   function activate(it) { sound.click(); it.run(); }
   function navKey(code) {
     if (G.state === 'menu' && (MS.scr === 'main' || MS.scr === 'lobby')) return mainKey(code);
     if (G.state === 'menu' && PAGES[MS.scr]) return pageKey(code);
+    if ((G.state === 'paused' || G.netMenu) && G.pauseScr === 'aids') return pauseAidsKey(code);
     const L = activeList(), n = L.items.length; if (!n) return false;
     const horiz = L === LISTS.r, it = L.items[L.sel];
     const up = code === 'ArrowUp' || code === 'KeyW' || (horiz && (code === 'ArrowLeft' || code === 'KeyA'));
@@ -2015,7 +2041,7 @@
         if (MS.scr === 'main') return false;
         sound.click(); goBack(); return true;
       }
-      if (G.state === 'paused' || G.netMenu) { if (G.pauseScr === 'settings') { sound.click(); backPauseSettings(); } else if (G.pauseScr === 'aids') { sound.click(); pauseMain(1); } else togglePause(); return true; }
+      if (G.state === 'paused' || G.netMenu) { if (G.pauseScr === 'settings') { sound.click(); backPauseSettings(); } else togglePause(); return true; }
       if (G.state === 'results') { if (G.net) backToLobby(); else toMenu(); return true; }
     }
     return false;
@@ -2153,30 +2179,26 @@
   const cardTitle = (name) => '<h3 style="--ch:' + Array.from(name).length + '">' + escH(name) + '</h3>';      // (its letters: a long name a little smaller, style.css)
   const CHEV = [-1, 1].map((d) => '<div class="mm-chev" data-step="' + d + '"><svg viewBox="0 0 24 48" width="26" height="52"><polyline points="' + (d < 0 ? '18,4 6,24 18,44' : '6,4 18,24 6,44') + '" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>');
   // the bike's settings (GARAGE's right column): one row each, ← → or Enter or a click changes the value; the keys are the rows' keys
-  /* the rider aids and the camera as rows, one definition for both places: GARAGE's panel (SETUP) and the pause's list (bikeSet: the
-     level named FAHRHILFEN, the four electronics indented under it) */
-  function aidRows(pause) {
-    const sub = (it) => (pause ? Object.assign(it, { cls: 'sub' }) : it);
-    return [
-      { k: 'assist', label: pause ? T.assists : T.asPreset, opts: [['easy', T.a0], ['sport', T.a1], ['pro', T.a2]], after: () => { Object.assign(S, AX.ELEC_PRESET[S.assist]); save(); } },
-      sub({ k: 'tc', label: T.eTC, opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']] }),
-      sub({ k: 'abs', label: T.eABS, opts: [[0, T.eOff], [1, T.eFront], [2, T.eCorner]] }),
-      sub({ k: 'wc', label: T.eWC, opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']] }),
-      sub({ k: 'eb', label: T.eEB, opts: [[1, T.eStrong], [2, T.eMid], [3, T.eWeak]] }),
-      { k: 'cam', label: T.camera, opts: [['chase', T.c0], ['pole', T.c4], ['pov', T.c1], ['chest', T.c3], ['tv', T.c2]] }];
-  }
-  const SETUP = () => aidRows(false);
+  /* the rider aids and the camera as rows, one definition for both places: GARAGE's panel and the pause's (aidsPanel) */
+  const SETUP = () => [
+    { k: 'assist', label: T.asPreset, opts: [['easy', T.a0], ['sport', T.a1], ['pro', T.a2]], after: () => { Object.assign(S, AX.ELEC_PRESET[S.assist]); save(); } },
+    { k: 'tc', label: T.eTC, opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']] },
+    { k: 'abs', label: T.eABS, opts: [[0, T.eOff], [1, T.eFront], [2, T.eCorner]] },
+    { k: 'wc', label: T.eWC, opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']] },
+    { k: 'eb', label: T.eEB, opts: [[1, T.eStrong], [2, T.eMid], [3, T.eWeak]] },
+    { k: 'cam', label: T.camera, opts: [['chase', T.c0], ['pole', T.c4], ['pov', T.c1], ['chest', T.c3], ['tv', T.c2]] }];
   function cycleSetup(i, d, list) { const it = (list || SETUP())[i]; if (!it) return; const j = it.opts.indexOf(curOpt(it)); setOpt(it, it.opts[(j + d + it.opts.length) % it.opts.length][0]); }
   function setOpt(it, v) { S[it.k] = v; save(); sound.click(); if (it.after) it.after(); renderMain(); }
   /* GARAGE's rider aids: one panel FAHRHILFEN, a row each - its label above one bar, every bar as wide as the panel and split into fields of
      one width (a click on a field sets it); below them, set apart, the camera as a chooser ‹ VERFOLGER › (five values do not fit one bar).
-     data-oc: the row's index in SETUP; data-od: a chooser arrow's step */
-  function aidsPanel() {
-    const rows = SETUP().map((it, i) => { const cur = curOpt(it), f = onRow(it.k) ? ' focus' : '';
+     data-oc: the row's index in SETUP; data-od: a chooser arrow's step. focus(k): the focused row (GARAGE: the menu's row); note: a line
+     under a row's bar, by its key (the pause: the level waits for the next start) */
+  function aidsPanel(focus = onRow, note = {}) {
+    const rows = SETUP().map((it, i) => { const cur = curOpt(it), f = focus(it.k) ? ' focus' : '';
       if (it.k === 'cam') return '<div class="mm-row as-row as-cam' + f + '" data-row="cam"><div class="lab">' + it.label + '</div><div class="as-pick" data-oc="setup:' + i + '">' +
         ASCHEV[0] + '<b>' + cur[1] + '</b>' + ASCHEV[1] + '</div></div>';
       return '<div class="mm-row as-row' + f + '" data-row="' + it.k + '"><div class="lab">' + it.label + '</div><div class="seg" data-oc="setup:' + i + '" style="--n:' + it.opts.length + '">' +
-        it.opts.map((o, j) => '<span class="' + (o === cur ? 'on' : '') + '" data-ov="' + j + '">' + o[1] + '</span>').join('') + '</div></div>'; });
+        it.opts.map((o, j) => '<span class="' + (o === cur ? 'on' : '') + '" data-ov="' + j + '">' + o[1] + '</span>').join('') + '</div>' + (note[it.k] ? '<div class="as-note">' + note[it.k] + '</div>' : '') + '</div>'; });
     return '<div class="as-panel" data-k="aids"><div class="as-title">' + T.assists + '</div>' + rows.join('') + '</div>';
   }
   const ASCHEV = [-1, 1].map((d) => '<span class="as-chev" data-od="' + d + '"><svg viewBox="0 0 12 24" width="10" height="20"><polyline points="' + (d < 0 ? '9,3 3,12 9,21' : '3,3 9,12 3,21') + '" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>');
@@ -2481,8 +2503,6 @@
     else if (ds.start) { MS.row = 'start'; if (lob) lobbyGo(); else mainStart(); }
     else if (ds.corner) { MS.row = 'corner'; MS.corner = +ds.corner; (lob ? lobbyCorner() : cornerItems())[MS.corner][1](); }
   }
-  // the bike's settings as rows: the pause's aids (pauseAids), from GARAGE's definition (aidRows)
-  const bikeSet = () => aidRows(true);
   function menuItems() {
     const O = AX.Online, scr = MS.scr;
     if (scr === 'lobby') {      // the lobby's actions by id: the corner (lobbyCorner) and APEX._ui.menuItem (tools/net/lobby-checks.md); the screen is renderMain's
@@ -2564,7 +2584,7 @@
   function initUI() {
     S.vol = Math.round(S.vol * 10) / 10;
     AX.Online.Lobby.onchange = lobbyChanged; AX.Online.Lobby.onmsg = lobbyMsg; setInterval(lobbyTick, 500);
-    $('mMain').addEventListener('click', mainClick); initSwipe(); $('mBack').addEventListener('click', () => { sound.init(); sound.click(); goBack(); });
+    $('mMain').addEventListener('click', mainClick); $('pList').addEventListener('click', pauseAidsClick); initSwipe(); $('mBack').addEventListener('click', () => { sound.init(); sound.click(); goBack(); });
     TRACK_PICS.forEach(trackPic);      // (every track's picture loads once, beside the boot's files: browsing the cards finds each one there)
   }
 
