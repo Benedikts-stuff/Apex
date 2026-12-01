@@ -16,7 +16,11 @@ try {
   await page.waitFor('window.APEX && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")', 120000);
   ok(await page.ev('document.getElementById("phone").classList.contains("hidden")'), 'no phone notice on a desktop page');
   const links = await page.ev(`Array.from(document.querySelectorAll('#mLegal a')).map((a) => ({ t: a.textContent, h: a.getAttribute('href'), tg: a.target, rel: a.rel, vis: a.getBoundingClientRect().width > 0 && a.getBoundingClientRect().bottom <= innerHeight }))`);
-  ok(links.length === 2 && links[0].t === 'IMPRESSUM' && links[1].t === 'DATENSCHUTZ' && links.every((l) => l.tg === '_blank' && l.rel.includes('noopener') && l.vis), 'the main screen shows IMPRESSUM and DATENSCHUTZ as links opening in a new tab');
+  ok(links.length === 4 && links[0].t === 'IMPRESSUM' && links[1].t === 'DATENSCHUTZ' && links.slice(0, 3).every((l) => l.tg === '_blank' && l.rel.includes('noopener')) && links.every((l) => l.vis), 'the main screen shows IMPRESSUM, DATENSCHUTZ and DISCORD as links opening in a new tab');
+  ok(links[2].t === 'DISCORD' && /^https:\/\/discord\.gg\//.test(links[2].h) && links[3].t === 'KONTAKT' && /^mailto:[^@\s]+@[^@\s]+$/.test(links[3].h), 'DISCORD links an invite, KONTAKT a mail address');
+  // the contact addresses are placeholders until the game is ready (RELEASE_PLAN, Phase 4): a warning, not a failure
+  const holders = links.filter((l) => /PLATZHALTER/.test(l.h)).map((l) => l.t);
+  if (holders.length) process.stderr.write('WARN placeholders still in CONTACT (js/game.js): ' + holders.join(', ') + '\n');
   ok(await page.ev('APEX._ms.scr') === 'main', 'on the main screen');
   const noCorner = await page.ev(`Array.from(document.querySelectorAll('.mm-corner span')).every((s) => !/IMPRESSUM|DATENSCHUTZ/.test(s.textContent))`);
   ok(noCorner, 'the corner is not given more items');
@@ -27,6 +31,9 @@ try {
   await page.ev(`APEX._ui.goScr('settings')`); await sleep(300);
   const ids = await page.ev(`['impressum','datenschutz'].map((i) => { let opened = null; const o = window.open; window.open = (u, t, f) => { opened = [u, t, f]; return null; }; const r = APEX._ui.menuItem(i); window.open = o; return [r, opened]; })`);
   ok(ids[0][0] && ids[0][1][0] === 'impressum.html' && ids[0][1][1] === '_blank' && ids[1][0] && ids[1][1][0] === 'datenschutz.html', 'the settings page items open both pages in a new tab');
+  const dis = await page.ev(`(() => { let opened = null; const o = window.open; window.open = (u, t) => { opened = [u, t]; return null; }; const r = APEX._ui.menuItem('discord'); window.open = o; return [r, opened]; })()`);
+  ok(dis[0] && /^https:\/\/discord\.gg\//.test(dis[1][0]) && dis[1][1] === '_blank', 'the settings page has DISCORD, opening the invite in a new tab');
+  ok(await page.ev(`!!APEX._ui.menuItems().find((i) => i.id === 'kontakt')`), 'and KONTAKT');
 } catch (e) { ok(false, 'threw ' + e.message); }
 try {
   ph = await openGame(srv.port, { settings: { track: 'waldring', bike: 'corsa', lang: 'de' }, size: [375, 812] });

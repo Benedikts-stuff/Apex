@@ -55,8 +55,8 @@
   Object.assign(STR.de, { assistNext: 'gilt ab Neustart' }); Object.assign(STR.en, { assistNext: 'from the next start' });      // the level chosen in the pause (pauseAids)
   Object.assign(STR.de, { fetching: 'Lädt', building: 'Welt wird gebaut …', warming: 'WIRD VORBEREITET …' }); Object.assign(STR.en, { fetching: 'Loading', building: 'Building the world …', warming: 'GETTING READY …' });      // the loading screen: the files START needs, then the build, then the warm-up (warmUp)
   Object.assign(STR.de, { lbPrep: 'Die Strecke lädt …', lbPrepWait: 'Warte auf die anderen …' }); Object.assign(STR.en, { lbPrep: 'Loading the track …', lbPrepWait: 'Waiting for the others …' });
-  Object.assign(STR.de, { impressum: 'IMPRESSUM', datenschutz: 'DATENSCHUTZ', phone: 'APEX braucht Tastatur oder Gamepad – am besten am Computer.', phoneGo: 'trotzdem ansehen' });      // the legal pages (new tab) and the notice on phones
-  Object.assign(STR.en, { impressum: 'LEGAL NOTICE', datenschutz: 'PRIVACY', phone: 'APEX needs a keyboard or a gamepad – best on a computer.', phoneGo: 'look anyway' });
+  Object.assign(STR.de, { impressum: 'IMPRESSUM', datenschutz: 'DATENSCHUTZ', discord: 'DISCORD', kontakt: 'KONTAKT', phone: 'APEX braucht Tastatur oder Gamepad – am besten am Computer.', phoneGo: 'trotzdem ansehen' });      // the legal pages (new tab) and the notice on phones
+  Object.assign(STR.en, { impressum: 'LEGAL NOTICE', datenschutz: 'PRIVACY', discord: 'DISCORD', kontakt: 'CONTACT', phone: 'APEX needs a keyboard or a gamepad – best on a computer.', phoneGo: 'look anyway' });
   Object.assign(STR.de, { tyrePos: 'REIFENANZEIGE', tyreDown: 'UNTEN', tyreUp: 'OBEN MITTIG', tyreNote: 'Die Leiste, die rot wird, kurz bevor der Reifen wegrutscht: unten in der Mitte oder oben in der Mitte, näher an der Straße vor dir.' });
   Object.assign(STR.en, { tyrePos: 'TYRE GAUGE', tyreDown: 'BOTTOM', tyreUp: 'TOP CENTRE', tyreNote: 'The bar that turns red just before the tyre lets go: bottom centre or top centre, closer to the road ahead.' });
   // the same hints for a pad: {action} becomes the symbol of the pad in the hand (AX.Pad.glyph), see hintHtml
@@ -2167,6 +2167,11 @@
   const modesOn = () => ['tt', 'race'].concat(AX.Online.up !== false ? ['friends'] : []);      // (not known yet counts as online: a stored choice stays)
   const modeLabel = (m) => ({ tt: T.modeTT, race: T.modeRace, friends: T.friendsShort })[m];
   const openLegal = (page) => window.open(page, '_blank', 'noopener');      // (a new tab: the game keeps running as it is)
+  /* where players reach Benedikt, and his Impressum. PLACEHOLDERS until the game is ready (RELEASE_PLAN, Phase 4): fill in the real
+     Discord invite, the contact address and the Impressum page of his own website here - nowhere else. tools/ui/legal.check.mjs warns while
+     a placeholder is left */
+  const CONTACT = { discord: 'https://discord.gg/PLATZHALTER', mail: 'kontakt@PLATZHALTER.invalid', impressum: 'impressum.html' };
+  const openMail = () => { location.href = 'mailto:' + CONTACT.mail; };
   // the corner alone: [label, run, id]. Settings and controls are the lobby's corner too (lobbyCorner); the name and the transfer link
   // are not (a new name or player under a live presence would put the lobby out of step)
   function cornerItems() {
@@ -2619,7 +2624,8 @@
     }
     // (the time trial, race and friends pages draw through pageRows / renderPage, never this list)
     if (scr === 'settings') return settingsRows(false).concat([{ id: 'confirm', label: T.confirm, cls: 'act-go' + (pendingGfx() ? ' pend' : ''), note: () => (pendingGfx() ? T.confirmNote : T.confirmNone), run: confirmSettings },
-      { id: 'impressum', label: T.impressum, cls: 'small', run: () => openLegal('impressum.html') }, { id: 'datenschutz', label: T.datenschutz, cls: 'small', run: () => openLegal('datenschutz.html') },
+      { id: 'impressum', label: T.impressum, cls: 'small', run: () => openLegal(CONTACT.impressum) }, { id: 'datenschutz', label: T.datenschutz, cls: 'small', run: () => openLegal('datenschutz.html') },
+      { id: 'discord', label: T.discord, cls: 'small', run: () => openLegal(CONTACT.discord) }, { id: 'kontakt', label: T.kontakt, cls: 'small', run: openMail },
       { label: T.back, cls: 'small', run: () => goScr(menuHome()) }]);
     return [{ label: T.back, cls: 'small', run: () => goScr(menuHome()) }];
   }
@@ -2658,7 +2664,8 @@
   function applyLang() {
     T = STR[S.lang] || STR.de; document.documentElement.lang = S.lang;
     document.querySelectorAll('[data-i18n]').forEach((e) => { const k = e.dataset.i18n; if (typeof T[k] === 'string') e.textContent = T[k]; });
-    $('lgImp').textContent = T.impressum; $('lgDat').textContent = T.datenschutz;
+    $('lgImp').textContent = T.impressum; $('lgDat').textContent = T.datenschutz; $('lgDis').textContent = T.discord; $('lgMail').textContent = T.kontakt;
+    $('lgImp').href = CONTACT.impressum; $('lgDis').href = CONTACT.discord; $('lgMail').href = 'mailto:' + CONTACT.mail;
   }
   function renderMenu() {
     applyLang(); const L = LISTS.m, main = MS.scr === 'main' || MS.scr === 'lobby' || !!PAGES[MS.scr];      // (the lobby is the main screen in lobby mode)
