@@ -6,15 +6,15 @@ exhaust, cooling and final drive ('engine') and the clip-ons, dash and rearsets 
 
   'body'      the model's shells (blender/gp_shells.glb, cut once by tools/gp_shells.py): fairing, the box wings and side fins, nose with its
               screen, tank cover, tail with the seat, belly pan and front fender, set on the Strada's axles; a carbon hugger as on the Strada.
-              The shells are cut where the Strada's moving parts reach them (bars and fork from lock to lock, STEER = 0.3 rad = the game's
+              The shells are cut where the Strada's moving parts reach them (bars and fork from lock to lock, STEER = 0.22 rad = the game's
               steerMax for this bike; fork travel; the swingarm rising) and where the exhaust passes. A GP exhaust after Benedikt's photos
               (blender/ref/gp/exhaust-*.png) replaces the Strada's megaphones: one silencer out of the tail's rear opening, one beside the
               swingarm; res['exits'] = [upper, lower], each [end, direction, radius] in game space, for the game's glow and flames.
               Livery 'gp': white and green after blender/ref/gp/livery.png, lettering TEMPESTA and APEX; frame, swingarm and rims dark.
 
 Set before exec'ing:  ROOT (the checkout, ending in '/'), STAGES (['body']), SHOTS (preview views, see tools/blender_sport.py),
-EXPORT (bake and export the game's assemblies to blender/bike_gp_<asm>.glb), LIVERY ('mono': every shell in one colour, to judge the
-silhouette; 'gp': the white and green livery, Task 3). Runs the same through the Blender MCP and headless (Blender -b)."""
+EXPORT (bake and export the game's assemblies to blender/bike_gp_<asm>.glb), LIVERY ('gp', the default: the white and green livery the game
+ships; 'mono': every shell in one colour, to judge the silhouette). Runs the same through the Blender MCP and headless (Blender -b)."""
 import bpy, bmesh, math
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
@@ -29,7 +29,7 @@ exec(compile(SPORT, 'blender_sport.py', 'exec'), G)
 globals().update({k: v for k, v in G.items() if k not in ('STAGES', 'SHOTS', 'EXPORT', 'result')})
 STAGES, SHOTS, EXPORT = STAGES2, SHOTS2, EXPORT2
 res = G['res']; res['variant'] = 'gp'; res['stages'] = STAGES
-LIVERY = globals().get('LIVERY', 'mono')
+LIVERY = globals().get('LIVERY', 'gp')
 
 # ------------------------------------------------------------------ out with what a GP bike does not have (number plate holder, mirrors, side stand,
 # headlights): the Strada's chassis, engine and controls stages build none of them - its lights and plate come with its own 'body' stage, which
