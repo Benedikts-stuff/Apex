@@ -250,11 +250,6 @@ table.board tr.gap td { padding-top: 0; padding-bottom: 0; line-height: 1; color
 .res-online table.board tr.me td { color: var(--accent); }
 
 /* the leaderboard screen: the table large in the middle of the screen, the actions in a row below it */
-#menu.board-mode .brand, #menu.board-mode .m-head, #menu.board-mode .m-note, #menu.board-mode .m-keys { display: none; }
-#menu.board-mode .m-list { position: absolute; left: 0; right: 0; bottom: calc(4vh + 34px); flex-direction: row; justify-content: center; gap: 44px; z-index: 2; }
-#menu.board-mode .m-item { padding: 8px 0 8px 22px; font-size: clamp(15px, 1.9vh, 20px); letter-spacing: 0.2em; }
-#menu.board-mode .m-item.sel { transform: none; }
-#menu.board-mode .m-item { width: auto; flex: 0 0 auto; }
 .m-board { position: absolute; left: 6vw; right: 6vw; top: 4vh; bottom: calc(4vh + 96px); display: flex; align-items: center; justify-content: center; text-shadow: var(--shadow); }
 .m-board .card { width: min(1240px, 100%); max-height: 100%; overflow: auto; padding: clamp(18px, 3.2vh, 40px) clamp(22px, 3.4vw, 56px); border-radius: 6px; background: rgba(20, 21, 24, 0.55);
   backdrop-filter: blur(18px) saturate(1.1); -webkit-backdrop-filter: blur(18px) saturate(1.1); border-top: 1px solid var(--rule); }
@@ -280,10 +275,7 @@ table.bigboard tr.p1 td.c0 { color: #e8c35a; } table.bigboard tr.p2 td.c0 { colo
 table.bigboard tr.me td { color: var(--accent); } table.bigboard tr.me { background: rgba(233, 162, 59, 0.08); }
 table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-dim); text-align: center; border-bottom: none; }
 .m-board .bb-me { margin-top: 16px; display: flex; justify-content: space-between; font-size: clamp(13px, 1.7vh, 18px); letter-spacing: 0.14em; color: var(--accent); }
-.bb-keys { position: absolute; left: 0; right: 0; bottom: 4vh; display: flex; justify-content: center; gap: 6px 22px; font-size: 11px; font-weight: 600; letter-spacing: 0.2em; color: var(--paper-faint); }
-.bb-keys span { display: inline-flex; align-items: center; gap: 6px; }
-.bb-keys kbd { height: 19px; min-width: 19px; font-size: 10px; }
-@media (max-width: 1000px) { table.bigboard .c3, table.bigboard .c6 { display: none; } #menu.board-mode .m-list { gap: 24px; } }
+@media (max-width: 1000px) { table.bigboard .c3, table.bigboard .c6 { display: none; } }
 
 /* title: the name of the game in the middle, the way in below it */
 #menu.title-mode .m-col { position: absolute; inset: 0; width: auto; align-items: center; justify-content: center; text-align: center; }
@@ -319,18 +311,10 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .card-item .rec .t { font-size: 20px; font-variant-numeric: tabular-nums; }
 .card-item .rec.me .k, .card-item .rec.me .t { color: var(--accent); }
 
-/* the hub's actions: they wrap on narrow screens; the bike stands out a little */
-#menu.board-mode .m-list { flex-wrap: wrap; row-gap: 4px; padding: 0 4vw; }
-#menu.board-mode .m-item.bike-btn { color: var(--paper-dim); }
-#menu.board-mode .m-item.bike-btn.sel { color: var(--paper); }
 #menu.title-mode::before, #menu.tracks-mode::before { content: ""; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(ellipse 70% 70% at 50% 48%, rgba(12, 13, 16, 0.78), rgba(12, 13, 16, 0.5) 75%, rgba(12, 13, 16, 0.35)); }
 
 /* lobbies and races with friends */
-.m-board .lb-link { margin: -4px 0 18px; font-size: clamp(12px, 1.5vh, 15px); letter-spacing: 0.06em; color: var(--paper-dim); user-select: all; }
-table.bigboard.lobby-t td.c4 { text-align: right; font-size: clamp(12px, 1.5vh, 16px); letter-spacing: 0.16em; color: var(--paper-dim); }
-table.bigboard.lobby-t td.c4.ok { color: var(--good); } table.bigboard.lobby-t td.c4.busy { color: var(--accent); } table.bigboard.lobby-t td.c4.watch { color: var(--paper-dim); font-style: italic; }
-table.bigboard.lobby-t th.c4 { text-align: right; }
 .net-tag { position: absolute; left: 0; top: 0; padding: 3px 8px; border-radius: 3px; background: rgba(20, 21, 24, 0.55); font-size: 12px; font-weight: 600; letter-spacing: 0.14em;
   color: var(--paper); white-space: nowrap; pointer-events: none; text-shadow: none; will-change: transform; }
 #netTower { position: absolute; left: 44px; top: 130px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; letter-spacing: 0.08em; text-shadow: var(--shadow); }
@@ -340,7 +324,6 @@ table.bigboard.lobby-t th.c4 { text-align: right; }
 #netTower b { width: 16px; font-weight: 600; } #netTower span { flex: 1; } #netTower i { font-style: normal; font-variant-numeric: tabular-nums; }
 #resTable td.bk { font-size: 11px; letter-spacing: 0.14em; color: var(--paper-dim); }
 #resTable small { font-size: 11px; color: var(--bad); letter-spacing: 0.08em; }
-#menu.board-mode .m-item.act-go { margin-top: 0; font-weight: 500; }
 /* the photo from the photo point, on the results screen */
 .photo-card { margin: -6px 0 26px; }
 .photo-card img { display: block; width: min(520px, 70vw); border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); }
@@ -629,3 +612,35 @@ table.bigboard.lobby-t th.c4 { text-align: right; }
 .controls .r .ks.pd { min-width: 64px; justify-content: flex-start; }
 .controls > .tip { margin-bottom: 14px; letter-spacing: 0.2em; font-weight: 600; font-size: 11px; }
 @media (max-width: 900px) { #mFoot { display: none; } }      /* (no room beside START in a small window) */
+
+/* ---- the lobby as the main screen (game.js renderMain in lobby mode): the carousels one card wide, the lobby panel beside them in the
+   style of the cards; what the host picks a guest sees locked */
+#menu[data-scr="lobby"] .mm-view { width: calc(var(--cw) + 2 * var(--gap) + 2 * var(--peek)); }
+.lb-top { display: flex; justify-content: center; align-items: stretch; gap: clamp(18px, 2.6vw, 48px); }
+.lb-col { display: flex; flex-direction: column; align-items: center; gap: clamp(14px, 2.4vh, 34px); }
+.lobby-panel { align-self: flex-start; flex-direction: column; justify-content: flex-start; align-items: stretch; gap: clamp(8px, 1.4vh, 16px); box-sizing: border-box; width: clamp(300px, 32vw, 560px);
+  padding: clamp(14px, 2vh, 24px) clamp(16px, 1.4vw, 24px); border-radius: 6px; background: rgba(20, 21, 24, 0.5); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(243, 239, 230, 0.1); color: var(--paper); }
+.lobby-panel .k { font-size: clamp(10px, 1.2vh, 13px); font-weight: 600; letter-spacing: 0.3em; color: var(--accent); text-transform: uppercase; }
+.lobby-panel h2 { margin-top: -0.4vh; font-size: clamp(26px, 4.4vh, 52px); font-weight: 400; letter-spacing: 0.18em; line-height: 1.05; user-select: all; }
+.lobby-panel .lb-laps { justify-content: flex-start; margin-top: 0; gap: 4px; }
+.lobby-panel .lb-laps span { padding: 4px 12px; font-size: clamp(12px, 1.5vh, 16px); letter-spacing: 0.16em; }
+.lobby-panel .lb-laps i, .mm-weather .lock-note { align-self: center; margin: 0 10px 0 0; font-style: normal; font-size: clamp(10px, 1.2vh, 13px); font-weight: 600; letter-spacing: 0.22em; color: var(--paper-dim); }
+.mm-weather .lock-note { margin: 0 0 0 10px; }
+.lb-list { display: flex; flex-direction: column; border-top: 1px solid rgba(243, 239, 230, 0.12); }
+.lb-pl { display: grid; grid-template-columns: 1.2em minmax(0, 1.1fr) minmax(0, 1fr) auto auto; align-items: baseline; gap: 12px; padding: clamp(5px, 0.9vh, 10px) 8px;
+  border-bottom: 1px solid rgba(243, 239, 230, 0.08); border-radius: 3px; font-size: clamp(13px, 1.75vh, 19px); letter-spacing: 0.04em; font-variant-numeric: tabular-nums; cursor: default; }
+.lb-pl b { font-weight: 400; color: var(--paper-dim); }
+.lb-pl > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lb-pl .bk { font-size: clamp(10px, 1.25vh, 13px); letter-spacing: 0.16em; color: var(--paper-dim); }
+.lb-pl .t { text-align: right; }
+.lb-pl i { font-style: normal; text-align: right; font-size: clamp(10px, 1.25vh, 13px); letter-spacing: 0.16em; color: var(--paper-dim); }
+.lb-pl i.ok { color: var(--good); } .lb-pl i.busy { color: var(--accent); } .lb-pl i.watch { font-style: italic; }
+.lb-pl.me .nm, .lb-pl.me b { color: var(--accent); }
+.lb-pl .pbtn { grid-column: 2 / -1; justify-self: end; padding: 6px 14px; }
+.lb-list.focus .lb-pl.on { background: rgba(20, 21, 24, 0.7); box-shadow: inset 0 0 0 1px var(--accent); }
+.lobby-panel .lb-msg { margin-top: 2px; font-size: clamp(11px, 1.4vh, 15px); letter-spacing: 0.04em; color: var(--accent); }
+.mm-row.locked .mm-chev { visibility: hidden; }
+.mm-row.locked .mm-view, .mm-row.locked span { cursor: default; }
+.mm-row.locked span:not(.on):hover { color: var(--paper-dim); }
+.act-start.locked { opacity: 0.5; cursor: default; }

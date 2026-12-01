@@ -45,10 +45,20 @@ async function solo() {
   finally { if (page) await page.close(); srv.stop(); }
 }
 
-// waits for the page in the lobby's menu; on a timeout says where that page stands
+// waits for the page in the lobby's menu (its world built, the loading screen gone); on a timeout says where that page stands.
+// (300 s: two headless browsers building worlds on a busy machine took over 120 s once - Task 3's flaky run)
 async function inLobby(p, who) {
-  try { await p.waitFor('window.AX && AX.Online.Lobby.status === "in" && APEX.state === "menu" && APEX.world', 120000); }
+  try { await p.waitFor('window.AX && AX.Online.Lobby.status === "in" && APEX.state === "menu" && APEX.world && document.getElementById("loading").classList.contains("hidden")', 300000); }
   catch (e) { throw new Error(who + ' not in the lobby: ' + await p.ev('JSON.stringify({ lobby: window.AX && AX.Online.Lobby.status, up: window.AX && AX.Online.up, state: window.APEX && APEX.state, world: !!(window.APEX && APEX.world), scr: window.APEX && APEX._ms.scr, msg: window.APEX && APEX._ms.lobbyMsg })').catch(() => '?')); }
+}
+// the lobby is the main screen (Task 9): its rows by keys, as a player moves on it (APEX._ms.row: an index into these)
+const LROWS = ['track', 'weather', 'bike', 'setup', 'laps', 'players', 'start', 'corner'];
+async function toRow(p, name) {
+  for (let k = 0; k < 10; k++) {
+    const r = LROWS[await p.ev('APEX._ms.row')]; if (r === name) return;
+    await p.key(LROWS.indexOf(r) > LROWS.indexOf(name) ? 'ArrowUp' : 'ArrowDown');
+  }
+  throw new Error('row ' + name + ' not reached (' + LROWS[await p.ev('APEX._ms.row')] + ')');
 }
 async function lobby() {
   const srv = await startServer({ lobby: true });
@@ -62,17 +72,17 @@ async function lobby() {
     await A.waitFor('AX.Online.Lobby.list().length === 2', 20000); await B.waitFor('AX.Online.Lobby.list().length === 2', 20000);
     ok(await A.ev('AX.Online.Lobby.isHost()') && !(await B.ev('AX.Online.Lobby.isHost()')), 'A hosts, B is the guest');
     const a0 = await builds(A), g0 = await builds(B);
-    await B.ev('APEX._ui.menuItem("ready")');
-    for (let k = 0; k < 3; k++) { await A.ev('APEX._ui.menuItem("track")'); await sleep(300); }
+    await toRow(B, 'start'); await B.key('Enter');      // (a guest's START: ready)
+    await toRow(A, 'track'); for (let k = 0; k < 3; k++) { await A.key('ArrowRight'); await sleep(300); }
     const tr = await A.ev('APEX._settings.track');
     await B.waitFor('APEX._settings.track === ' + JSON.stringify(tr), 10000);
     ok(await builds(A) === a0 && await builds(B) === g0, 'the host picks a track three times: nothing built (' + tr + ')');
     await A.waitFor('AX.Online.Lobby.list().every((q) => q.ready || q.id === AX.Online.Lobby.meta.id)', 10000);
-    await A.ev('APEX._ui.menuItem("start")');
-    await A.waitFor('APEX.state === "countdown" || APEX.state === "race"', 120000); await B.waitFor('APEX.state === "countdown" || APEX.state === "race"', 120000);
+    await toRow(A, 'start'); await A.key('Enter');
+    await A.waitFor('APEX.state === "countdown" || APEX.state === "race"', 300000); await B.waitFor('APEX.state === "countdown" || APEX.state === "race"', 300000);
     ok(await builds(A) === a0 + 1 && await builds(B) === g0 + 1, 'the host\'s START: one build each (' + (await builds(A) - a0) + ', ' + (await builds(B) - g0) + ')');
     await A.ev('APEX._ui.backToLobby()'); await A.waitFor('APEX.state === "menu"', 10000);
-    await A.ev('APEX._ui.menuItem("track")'); const tr2 = await A.ev('APEX._settings.track');
+    await toRow(A, 'track'); await A.key('ArrowRight'); const tr2 = await A.ev('APEX._settings.track');
     await sleep(1500);
     await B.ev('APEX._ui.backToLobby()'); await B.waitFor('APEX.state === "menu"', 10000); await sleep(500);
     ok(await B.ev('APEX._settings.track') === tr2 && await B.ev('APEX.track.id') !== tr2, 'the guest takes the host\'s new track as his choice (' + tr2 + '), the world on show stays');

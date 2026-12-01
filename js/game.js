@@ -83,13 +83,16 @@
     ctlPadH: 'TASTATUR + CONTROLLER', padFam: { ps: 'PLAYSTATION', xbox: 'XBOX', switch: 'SWITCH', generic: '' } });
   Object.assign(STR.en, { navMain: [['↑ ↓', 'SELECT'], ['← →', 'CHANGE'], ['Enter', 'OK']], navMainPad: [['D-Pad', 'SELECT'], ['{confirm}', 'OK']], navBoard: [['↑ ↓', 'SELECT'], ['← →', 'CHANGE'], ['PgUp PgDn', 'BIKE FILTER'], ['Enter', 'OK'], ['Esc', 'BACK']], navBoardPad: [['D-Pad', 'SELECT'], ['{prev} {next}', 'BIKE FILTER'], ['{confirm}', 'OK'], ['{back}', 'BACK']],
     ctlPadH: 'KEYS + CONTROLLER', padFam: { ps: 'PLAYSTATION', xbox: 'XBOX', switch: 'SWITCH', generic: '' } });
+  // the lobby as the main screen: what the host picks (track, weather, laps) a guest sees locked; its footer (as wide as the main screen's beside START: Esc goes to VERLASSEN, Enter is OK as there)
+  Object.assign(STR.de, { hostPicks: 'WÄHLT DER GASTGEBER', navLobby: [['↑ ↓', 'WÄHLEN'], ['← →', 'ÄNDERN'], ['Esc', 'VERLASSEN']], navLobbyPad: [['D-Pad', 'WÄHLEN'], ['{confirm}', 'OK'], ['{back}', 'VERLASSEN']] });
+  Object.assign(STR.en, { hostPicks: 'THE HOST PICKS', navLobby: [['↑ ↓', 'SELECT'], ['← →', 'CHANGE'], ['Esc', 'LEAVE']], navLobbyPad: [['D-Pad', 'SELECT'], ['{confirm}', 'OK'], ['{back}', 'LEAVE']] });
   Object.assign(STR.de, { replay: 'WIEDERHOLUNG', replayHint: [['C', 'Kamera'], ['Esc', 'beenden']], replayHintNet: [['← →', 'Fahrer'], ['C', 'Kamera'], ['Esc', 'beenden']] }); Object.assign(STR.en, { replay: 'REPLAY', replayHint: [['C', 'Camera'], ['Esc', 'Stop']], replayHintNet: [['← →', 'Rider'], ['C', 'Camera'], ['Esc', 'Stop']] });
   Object.assign(STR.de, { board: 'BESTENLISTE', boardNote: 'Die schnellsten Zeiten aller Spieler auf dieser Strecke. Jede Zeit hat der Server aus ihrer Aufzeichnung nachgefahren.', allBikes: 'ALLE BIKES', bikeL: 'BIKE',
     nameL: 'NAME', nameSet: 'NAME FESTLEGEN', nameAsk: 'Dein Name für die Bestenliste', nameHint: '2 bis 16 Zeichen · Enter: OK · Esc: abbrechen', nameErr: 'Das ging nicht. Anderer Name, oder keine Verbindung?',
     raceRec: 'GEGEN #1 FAHREN', raceRecNote: 'Die Bestzeit fährt als Geist mit dir den Pass hoch.', offline: 'Die Bestenliste gibt es nur online, auf der Vercel-Seite des Spiels.', loadingB: 'Lade …', emptyB: 'Noch keine Zeiten. Fahr die erste!', credits: 'Karte © OpenStreetMap-Mitwirkende (ODbL) · DGM © Bayerische Vermessungsverwaltung (CC BY 4.0) · Copernicus DEM · Straßenbilder © Mapillary (CC BY-SA 4.0)',
     subCheck: 'BESTENLISTE · wird nachgefahren …', subErr: 'Bestenliste gerade nicht erreichbar.', subNoName: 'Mit einem Namen kommt diese Zeit in die Bestenliste.', subBtn: 'IN DIE BESTENLISTE',
     subFail: 'Nicht gewertet', subNew: 'NEUE BESTZEIT IN DER BESTENLISTE', subOld: 'Keine neue Bestzeit (deine: %t)', place: 'Platz', of: 'von', allB: 'alle Bikes', ghostOf: 'GEIST', youMark: 'DU',
-    cols: ['PLATZ', 'FAHRER', 'BIKE', 'HILFEN', 'ZEIT', 'ABSTAND'], riders: 'Fahrer', rider1: 'Fahrer', bbKeys: [['← →', 'WÄHLEN'], ['↑ ↓', 'BIKE-FILTER'], ['Enter', 'OK'], ['Esc', 'STRECKEN']],
+    cols: ['PLATZ', 'FAHRER', 'BIKE', 'HILFEN', 'ZEIT', 'ABSTAND'], riders: 'Fahrer', rider1: 'Fahrer',
     trKeys: [['← →', 'WÄHLEN'], ['Enter', 'OK'], ['Esc', 'ZURÜCK']], tagline: 'MOTORRAD-BERGRENNEN', play: 'LOS', playSub: 'Strecke wählen', playNote: 'Wähle eine Strecke. Dort findest du ihre Bestenliste, das Zeitfahren und die Rennen.',
     riderL: 'FAHRER', tracksHead: 'STRECKE WÄHLEN', bikeBtn: 'BIKE', bikeNote: 'Bike, Fahrhilfen, Elektronik und Kamera. Gilt fürs Zeitfahren und fürs Rennen.', done: 'FERTIG', confirm: 'BESTÄTIGEN', confirmNote: 'Lädt die geänderte Grafik auf einmal und geht zurück. ZURÜCK verwirft die Grafik-Änderungen.', confirmNone: 'Zurück zum Menü.', pendNote: 'Wird geladen, sobald du BESTÄTIGEN wählst.', pendNoteG: 'Wird übernommen, sobald du BESTÄTIGEN wählst.', confirmNoteG: 'Übernimmt die Grafik-Änderungen und geht zurück: die Auflösung sofort, alles andere ab dem nächsten Start. ZURÜCK verwirft sie.', confirmNoneG: 'Zurück zum Pausenmenü.', toBoard: 'ZUR BESTENLISTE',
     ttNote: 'Allein gegen die Uhr, vom Dorf bis auf den Pass. Jede Zielankunft geht in die Bestenliste.', raceNote2: 'Gegen die KI zum Gipfel. Gegner und Stärke stellst du gleich ein.',
@@ -103,8 +106,7 @@
     lbLeave: 'VERLASSEN', lbTrack: 'STRECKE', lbHost: 'GASTGEBER', lbWait: 'wartet', lbIsReady: 'bereit', lbInRace: 'im Rennen', watching: 'ZUSCHAUEN', viewers1: '1 SCHAUT ZU', viewersN: '%n SCHAUEN ZU', lbWatchRace: 'RENNEN ANSEHEN', watchRest: 'DEN ANDEREN ZUSEHEN', lbWatch: 'ZUSCHAUEN', lbUnwatch: 'DOCH MITFAHREN', lbWatches: 'schaut zu', lbWatchNote: 'Dieses Rennen nicht mitfahren, sondern zusehen.', lbNoRiders: 'Niemand fährt mit: mindestens einer muss bereit sein.', lbJoining: 'Verbinde …', lbFail: 'Keine Verbindung zur Lobby. Später noch mal versuchen.',
     lbFull: 'Die Lobby ist voll (4 Fahrer).', lbAlone: 'Schick den Link an deine Freunde. Du kannst auch allein starten.', lbNotReady: 'Noch nicht alle bereit.', lbAllReady: 'Alle bereit. Der Gastgeber startet.',
     lbHostStart: 'Alle bereit. Du startest mit START.', lbHostWait: 'Du bist Gastgeber. Sobald alle bereit sind, startest du.', lbRacing: 'Gerade läuft ein Rennen. Danach geht es zusammen weiter.', lbReadyNote: 'Zeig, dass du startklar bist.',
-    lbStartNote: 'Startet das Rennen für alle in der Lobby. Die Ampel geht bei allen gleichzeitig aus.', lbLeaveNote: 'Zurück zur Strecke.', lbKeys: [['← →', 'WÄHLEN'], ['Enter', 'OK'], ['Esc', 'VERLASSEN']],
-    lbCols: ['', 'FAHRER', 'BIKE', 'HILFEN', ''], netRiding: 'fährt noch', netGone: 'raus', toLobby: 'ZUR LOBBY', netMenuNote: 'Das Rennen läuft weiter, auch mit offenem Menü.', netHead: 'MULTIPLAYER-RENNEN', netNotCounted: 'nicht gewertet',
+    lbStartNote: 'Startet das Rennen für alle in der Lobby. Die Ampel geht bei allen gleichzeitig aus.', lbLeaveNote: 'Zurück zur Strecke.', netRiding: 'fährt noch', netGone: 'raus', toLobby: 'ZUR LOBBY', netMenuNote: 'Das Rennen läuft weiter, auch mit offenem Menü.', netHead: 'MULTIPLAYER-RENNEN', netNotCounted: 'nicht gewertet',
     welcome: 'WILLKOMMEN BEI APEX', nameWhy: 'Unter diesem Namen stehen deine Zeiten in der Bestenliste. Deine Freunde sehen ihn dort.', nameLater: 'Enter: OK · Esc: später',
     raceNext: 'GEGEN PLATZ %n FAHREN', raceNextNote: 'Die Zeit direkt vor dir fährt als Geist mit. Schlag sie, und du rückst einen Platz vor.',
     boardSub: 'Die schnellsten Zeiten aller Spieler. Du fährst im Zeitfahren mit, jede Zielankunft zählt.', setNameHint: 'Noch ohne Namen: deine Zeiten zählen erst mit Namen.', topL: 'BESTENLISTE #1',
@@ -114,7 +116,7 @@
     raceRec: 'RACE #1', raceRecNote: 'The record run rides up the pass with you as a ghost.', offline: 'The leaderboard is online only, on the game’s Vercel page.', loadingB: 'Loading …', emptyB: 'No times yet. Set the first!', credits: 'Map © OpenStreetMap contributors (ODbL) · DEM © Bayerische Vermessungsverwaltung (CC BY 4.0) · Copernicus DEM · Street imagery © Mapillary (CC BY-SA 4.0)',
     subCheck: 'LEADERBOARD · riding it again …', subErr: 'Leaderboard not reachable right now.', subNoName: 'With a name this time goes on the leaderboard.', subBtn: 'TO THE LEADERBOARD',
     subFail: 'Not counted', subNew: 'NEW BEST ON THE LEADERBOARD', subOld: 'No new best (yours: %t)', place: 'Place', of: 'of', allB: 'all bikes', ghostOf: 'GHOST', youMark: 'YOU',
-    cols: ['POS', 'RIDER', 'BIKE', 'ASSISTS', 'TIME', 'GAP'], riders: 'riders', rider1: 'rider', bbKeys: [['← →', 'SELECT'], ['↑ ↓', 'BIKE FILTER'], ['Enter', 'OK'], ['Esc', 'TRACKS']],
+    cols: ['POS', 'RIDER', 'BIKE', 'ASSISTS', 'TIME', 'GAP'], riders: 'riders', rider1: 'rider',
     trKeys: [['← →', 'SELECT'], ['Enter', 'OK'], ['Esc', 'BACK']], tagline: 'MOTORCYCLE HILL CLIMB', play: 'PLAY', playSub: 'Choose a track', playNote: 'Choose a track. There you find its leaderboard, the time trial and the races.',
     riderL: 'RIDER', tracksHead: 'CHOOSE A TRACK', bikeBtn: 'BIKE', bikeNote: 'Bike, assists, electronics and camera. For the time trial and the race alike.', done: 'DONE', confirm: 'CONFIRM', confirmNote: 'Loads the changed graphics all at once and goes back. BACK drops the graphics changes.', confirmNone: 'Back to the menu.', pendNote: 'Loads once you choose CONFIRM.', pendNoteG: 'Taken over once you choose CONFIRM.', confirmNoteG: 'Takes the graphics changes and goes back: the resolution at once, the rest from the next start. BACK drops them.', confirmNoneG: 'Back to the pause menu.', toBoard: 'TO THE LEADERBOARD',
     ttNote: 'Alone against the clock, from the village up to the pass. Every finish goes to the leaderboard.', raceNote2: 'Against the AI to the summit. Opponents and strength come next.',
@@ -128,8 +130,7 @@
     lbLeave: 'LEAVE', lbTrack: 'TRACK', lbHost: 'HOST', lbWait: 'waiting', lbIsReady: 'ready', lbInRace: 'racing', watching: 'WATCHING', viewers1: '1 WATCHING', viewersN: '%n WATCHING', lbWatchRace: 'WATCH RACE', watchRest: 'WATCH THE OTHERS', lbWatch: 'WATCH', lbUnwatch: 'RACE INSTEAD', lbWatches: 'watching', lbWatchNote: 'Sit this race out and watch it.', lbNoRiders: 'Nobody is racing: at least one rider must be ready.', lbJoining: 'Connecting …', lbFail: 'No connection to the lobby. Try again later.',
     lbFull: 'The lobby is full (4 riders).', lbAlone: 'Send the link to your friends. You can also start alone.', lbNotReady: 'Not everyone is ready yet.', lbAllReady: 'Everyone is ready. The host starts.',
     lbHostStart: 'Everyone is ready. Press START.', lbHostWait: 'You are the host. Once everyone is ready, you start.', lbRacing: 'A race is on. You go on together after it.', lbReadyNote: 'Show that you are set to go.',
-    lbStartNote: 'Starts the race for everyone in the lobby. The lights go out for all at the same moment.', lbLeaveNote: 'Back to the track.', lbKeys: [['← →', 'SELECT'], ['Enter', 'OK'], ['Esc', 'LEAVE']],
-    lbCols: ['', 'RIDER', 'BIKE', 'ASSISTS', ''], netRiding: 'riding', netGone: 'left', toLobby: 'TO THE LOBBY', netMenuNote: 'The race goes on, menu or not.', netHead: 'MULTIPLAYER RACE', netNotCounted: 'not counted',
+    lbStartNote: 'Starts the race for everyone in the lobby. The lights go out for all at the same moment.', lbLeaveNote: 'Back to the track.', netRiding: 'riding', netGone: 'left', toLobby: 'TO THE LOBBY', netMenuNote: 'The race goes on, menu or not.', netHead: 'MULTIPLAYER RACE', netNotCounted: 'not counted',
     welcome: 'WELCOME TO APEX', nameWhy: 'Your times go on the leaderboard under this name. Your friends see it there.', nameLater: 'Enter: OK · Esc: later',
     raceNext: 'RACE PLACE %n', raceNextNote: 'The time just ahead of you rides along as a ghost. Beat it and you move up a place.',
     boardSub: 'The fastest times of all players. Every time trial you finish counts.', setNameHint: 'No name yet: your times count once you have one.', topL: 'LEADERBOARD #1',
@@ -1146,10 +1147,10 @@
     LOAD.need = []; $('loadText').textContent = T.building; $('loadFill').style.width = '100%'; requestAnimationFrame(() => setTimeout(then, 30));
   }
   /* START: the files it needs (your bike, a ghost's, a real track's ground) behind the loading screen, the bikes behind the menu
-     waiting meanwhile; then the world, built once (setupSession) */
-  function startFromMenu() {
+     waiting meanwhile; then the world, built once (setupSession). more: other bikes the race needs (a lobby race: the others') */
+  function startFromMenu(more) {
     sound.init(); sound.click();
-    const ids = [S.bike].concat(G.boardGhost && G.boardGhost.run ? [G.boardGhost.run.bike] : []).filter((id) => AX.BIKES[id]);
+    const ids = [S.bike].concat(G.boardGhost && G.boardGhost.run ? [G.boardGhost.run.bike] : [], more || []).filter((id, i, a) => AX.BIKES[id] && a.indexOf(id) === i);
     const bf = ids.map((id) => AX.Assets.bikeFile(id)), wf = AX.Assets.worldFile(S.track), need = bf.concat(wf).filter((p, i, a) => p && a.indexOf(p) === i);
     loading(true, () => {
       const waits = ids.map((id, i) => AX.Assets.ensureBike(id, loadBytes(bf[i]))), world = AX.Assets.ensureTrackWorld(S.track, loadBytes(wf));      // (a real track's ground data comes as its own file)
@@ -1185,7 +1186,7 @@
     e.loading = true; const O = AX.Online;
     O.check().then((up) => (up ? O.board(track, bike) : Promise.reject(new Error('offline'))))
       .then((j) => { e.j = j; e.err = null; }, (er) => { e.err = er.message === 'offline' ? 'offline' : 'error'; })
-      .then(() => { e.loading = false; e.t = performance.now(); if (G.state === 'menu') renderMenu(); else if (G.state === 'results') renderSub(); });
+      .then(() => { e.loading = false; e.t = performance.now(); if (G.state === 'menu') { if (lobbyBest()) return; renderMenu(); } else if (G.state === 'results') renderSub(); });
     return e;
   }
   function loadBoard() { boardOf(S.track, S.bbike || 'all', true); renderMenu(); }
@@ -1256,12 +1257,6 @@
   }
   const BB_BIKES = () => ['all'].concat(AX.BIKE_ORDER);
   function stepBoardBike(d) { const L = BB_BIKES(), i = Math.max(0, L.indexOf(S.bbike || 'all')); S.bbike = L[(i + d + L.length) % L.length]; save(); sound.click(); loadBoard(); }
-  // in the time trial setup: who is fastest on this bike, and where you stand
-  function topLine(track, bike) {
-    const B = boardOf(track, bike).j; if (!B || !B.rows.length) return '';
-    const t = B.rows[0], m = B.me;
-    return '<div class="rec"><span class="k">' + T.topL + ' · ' + escH(t.name) + (m ? ' · ' + T.youMark + ' ' + m.place + '/' + m.of : '') + '</span><span class="t">' + AX.formatTime(t.time) + wetMark(t) + '</span></div>';
-  }
   function raceGhost(row) {
     AX.Online.ghost(row.runId).then((j) => { G.boardGhost = j; S.mode = 'tt'; save(); startFromMenu(); setTimeout(() => toast(T.ghostOf + ': ' + j.run.name + ' ' + AX.formatTime(j.run.time) + (j.run.weather === 'wet' ? ' · ' + T.wetMark : '')), 1500); }, () => toast(T.subErr));
   }
@@ -1374,7 +1369,7 @@
     MS.lobbyMsg = T.lbJoining; MS.lobbyNote = ''; if (G.state !== 'menu') toMenu('lobby'); else goScr('lobby');
     LB().join(code, { name: AX.Online.me.name, bike: S.bike, level: S.assist, track: S.track, laps: S.laps || 3, sky: S.sky }).then(() => {
       MS.lobbyMsg = ''; try { history.replaceState(null, '', location.pathname + '?lobby=' + code); } catch (e) { /* file:// */ }
-      if (G.state === 'menu' && MS.scr === 'lobby') goScr('lobby');
+      if (G.state === 'menu' && MS.scr === 'lobby') renderMenu();      // (the row you are on stays)
     }, () => { MS.lobbyMsg = LB().full ? T.lbFull : T.lbFail; if (G.state === 'menu') renderMenu(); });
   }
   function leaveLobby() {
@@ -1387,19 +1382,34 @@
   }
   const LAP_STEPS = [1, 2, 3, 5, 10];
   function lobbyLaps() { const h = LB().peers[LB().host()]; return (h && h.laps) || S.laps || 3; }
-  function hostLaps() { const i = LAP_STEPS.indexOf(lobbyLaps()), n = LAP_STEPS[(i + 1) % LAP_STEPS.length]; S.laps = n; save(); LB().update({ laps: n }); }
-  function hostTrack() {
-    const L = LB(), i = MENU_TRACKS.indexOf(L.track() || S.track), id = MENU_TRACKS[(i + 1) % MENU_TRACKS.length];
-    S.track = id; save(); L.update({ track: id }); renderMenu();      // only the choice: everyone builds the world at START (lobbyPrep)
+  const inLobby = () => LB().status === 'in';
+  // the lobby's track, weather and laps are the host's: a guest (or one not in yet) sees them locked on the main screen
+  const hostPicks = () => MS.scr === 'lobby' && !(inLobby() && LB().isHost());
+  function setLaps(n) { if (hostPicks()) return; S.laps = n; save(); LB().update({ laps: n }); }
+  function hostLaps(d = 1) { const i = LAP_STEPS.indexOf(lobbyLaps()); setLaps(LAP_STEPS[(i + d + LAP_STEPS.length) % LAP_STEPS.length]); }
+  const hostTrack = () => pickTrack(1);      // (only the choice: everyone builds the world at START, lobbyPrep)
+  // a note under the lobby's list for a moment (START could not start: why)
+  function lobbyNote(msg) {
+    MS.lobbyNote = msg; renderMenu(); clearTimeout(MS.noteT);
+    MS.noteT = setTimeout(() => { if (MS.lobbyNote !== msg) return; MS.lobbyNote = ''; if (G.state === 'menu' && MS.scr === 'lobby') renderMenu(); }, 4000);
+  }
+  /* your best time in your lobby entry (design E): your own server best on the lobby track with the bike you have chosen, in any
+     weather; wet when that run was (the board's 'me' has no weather: the row of its run says it, when that row is among the 50 sent) */
+  function lobbyBest() {
+    const L = LB(); if (L.status !== 'in' || !L.meta || G.state !== 'menu') return false;
+    const B = boardOf(L.track() || S.track, S.bike).j, m = B && B.me, r = m && B.rows && B.rows.find((x) => x.runId === m.runId);
+    const best = m && isFinite(m.time) ? Math.round(m.time * 1000) : null, wet = !!(r && r.weather === 'wet');
+    if (L.meta.best === best && !!L.meta.wet === wet) return false;
+    L.update({ best, wet }); return true;
   }
   // the host starts: 8 s on the server's clock, time enough for everyone to load the track
   function hostStart() {
     const L = LB(), others = L.list().filter((q) => q.id !== L.meta.id);
-    if (others.some((q) => q.st !== 'lobby' && q.st !== 'watch')) { MS.lobbyNote = T.lbRacing; renderMenu(); return; }      // (a spectator still on the last race never holds the start up)
+    if (others.some((q) => q.st !== 'lobby' && q.st !== 'watch')) { lobbyNote(T.lbRacing); return; }      // (a spectator still on the last race never holds the start up)
     const watches = (q) => q.watch || q.st === 'watch';      // (one still watching the last race watches the next one too)
-    if (others.some((q) => !watches(q) && !q.ready)) { MS.lobbyNote = T.lbNotReady; renderMenu(); return; }
+    if (others.some((q) => !watches(q) && !q.ready)) { lobbyNote(T.lbNotReady); return; }
     const riders = L.list().filter((q) => !watches(q)).map((q) => q.id);      // who races: everyone who does not watch (the host too, unless he watches)
-    if (!riders.length) { MS.lobbyNote = T.lbNoRiders; renderMenu(); return; }
+    if (!riders.length) { lobbyNote(T.lbNoRiders); return; }
     if (MS.prep) return;      // (START again while the track loads)
     const race = Math.max(0, ...L.list().map((q) => q.race || 0)) + 1, track = L.track() || S.track, laps = lobbyLaps(), sky = S.sky;
     const m = { k: 'prep', race, track, laps, sky, riders }; MS.prep = m; MS.lobbyNote = T.lbPrep; renderMenu(); L.send(m); lobbyMsg(m);
@@ -1415,19 +1425,23 @@
   }
   /* START in the lobby: everyone builds the race's world now (picking a track builds nothing), says so in the lobby, and waits on the
      loading screen for the host's start */
+  // the bikes a lobby race shows: yours and the riders' (m.riders; a start from an older browser names nobody: everyone in the lobby)
+  function raceBikes(m) { const L = LB(), ids = Array.isArray(m.riders) ? m.riders : L.list().map((q) => q.id); return [S.bike].concat(ids.map((id) => (L.peers[id] || {}).bike)).filter((id, i, a) => AX.BIKES[id] && a.indexOf(id) === i); }
   function lobbyPrep(m) {
     const L = LB(); if (!L.meta || L.meta.st !== 'lobby' || G.state !== 'menu') return;
     if (AX.TRACKS[m.track]) S.track = m.track; if (SKIES.includes(m.sky)) S.sky = m.sky; save();
     MS.prepRace = m.race; clearTimeout(MS.prepHold);
-    const bf = AX.Assets.bikeFile(S.bike), wf = AX.Assets.worldFile(S.track), live = () => MS.prepRace === m.race && G.state === 'menu';      // (your bike may still be on its way too)
-    loading(true, () => AX.Assets.hold(Promise.all([AX.Assets.ensureBike(S.bike, loadBytes(bf)), AX.Assets.ensureTrackWorld(S.track, loadBytes(wf))])).then((r) => live() && loadBuild(() => {
-      const ok = r[1];
+    // your bike may still be on its way, the others' you may not have yet: their files on the bar with the world's, the bikes behind the menu waiting
+    const ids = raceBikes(m), bf = ids.map((id) => AX.Assets.bikeFile(id)), wf = AX.Assets.worldFile(S.track), live = () => MS.prepRace === m.race && G.state === 'menu';
+    const need = bf.concat(wf).filter((p, i, a) => p && a.indexOf(p) === i);
+    loading(true, () => AX.Assets.hold(Promise.all(ids.map((id, i) => AX.Assets.ensureBike(id, loadBytes(bf[i]))).concat(AX.Assets.ensureTrackWorld(S.track, loadBytes(wf))))).then((r) => live() && loadBuild(() => {
+      const ok = r[r.length - 1];
       if (!live()) return;      // (the start came meanwhile: its own loading screen has it)
       if (ok !== false) { buildWorld(S.track); menuPreview(true); }      // the race's world, the one build of the host's START (no data: the start says so, as before)
       $('loadText').textContent = T.lbPrepWait; show('loadBar', false); L.update({ prep: m.race });
       if (MS.prep && MS.prep.race === m.race) { clearTimeout(MS.prepT); MS.prepT = setTimeout(() => prepGo(true), 25000); }      // (the host has it: one who never says so - gone, or a browser on an older version - holds the start up 25 s at most)
       MS.prepHold = setTimeout(() => { if (G.state === 'menu' && MS.prepRace === m.race) { MS.prepRace = 0; loading(false); renderMenu(); } }, 30000);      // (no start came: the host left)
-    })), [bf, wf].filter(Boolean));
+    })), need);
   }
   // a start: those named in it race, the others watch (a start from an older browser names nobody: everyone races who does not watch)
   function racesIn(m) { const L = LB(); return Array.isArray(m.riders) ? m.riders.includes(L.meta && L.meta.id) : !(L.meta && L.meta.watch); }
@@ -1458,11 +1472,10 @@
     L.update(watch ? { st: 'watch', race: m.race, ready: false, res: null } : { st: 'race', race: m.race, ready: false, res: null, bike: S.bike, level: S.assist });
     S.track = AX.TRACKS[m.track] ? m.track : L.track() || S.track;      // the host's track and sky (lobbyPrep has them built already)
     if (SKIES.includes(m.sky)) S.sky = m.sky;
-    for (const q of L.list()) if (AX.BIKES[q.bike]) AX.Assets.ensureBike(q.bike);      // the others' bikes, in case one is still loading
-    S.mode = 'tt'; G.boardGhost = null; save(); startFromMenu();
+    S.mode = 'tt'; G.boardGhost = null; save(); startFromMenu(raceBikes(m));      // (the others' bikes too, on the bar, in case one is still loading)
   }
   function backToLobby() {
-    tapeSave(false); LB().update(Object.assign({ st: 'lobby', ready: false }, LB().isHost() ? { sky: S.sky } : {}));      // (the host may have changed the sky in the race's menu)
+    tapeSave(false); LB().update(Object.assign({ st: 'lobby', ready: false, level: S.assist }, LB().isHost() ? { sky: S.sky } : {}));      // (a level chosen in the pause is yours from now on; the host may have changed the sky in the race's menu)
     takeLobby();      // the host may have changed the track meanwhile: it becomes your choice, its world is built at his START (lobbyPrep)
     toMenu('lobby');      // (the menu keeps the world of the race)
   }
@@ -1472,7 +1485,8 @@
     if (h && L.meta && h.id !== L.meta.id && h.track && (h.track !== L.meta.track || (h.laps || 3) !== (L.meta.laps || 3) || (h.sky || 'violet') !== (L.meta.sky || 'violet'))) { L.update({ track: h.track, laps: h.laps || 3, sky: h.sky || 'violet' }); return; }
     followLobby(); if (MS.prep) prepGo(false);
     if (L.full) { L.full = false; MS.lobbyMsg = T.lbFull; }
-    if (G.state === 'menu' && (MS.scr === 'lobby' || (MS.scr === 'bike' && MS.bikeFrom === 'lobby'))) renderMenu();
+    if (lobbyBest()) return;      // (your best on the lobby's track with your bike: its update has drawn the lobby again)
+    if (G.state === 'menu' && MS.scr === 'lobby') renderMenu();
     else if (G.state === 'results' && G.net) showResults();
   }
   // a guest rides the host's track under the host's sky: both become his own settings as soon as the lobby says so. The world is
@@ -1500,23 +1514,6 @@
       if (G.netRec && !G.netRec.closed && raceOver()) AX.NetRec.close(G.netRec);      // (everyone is in: the recording is done)
       if (G.netRec && G.netRec.race === m.r) AX.NetRec.add(G.netRec, m.f, { name: r.name, bike: AX.BIKES[m.b] ? m.b : r.b.spec.id, mapCol: r.b.mapCol }, st); if (!r.buf.length || st.ts > r.buf[r.buf.length - 1].ts) { r.buf.push(st); if (r.buf.length > 40) r.buf.shift(); } remoteBike(r, AX.BIKES[m.b] ? m.b : (LB().peers[m.f] || {}).bike); }
     else if (m.k === 'fin' && G.net && m.race === G.net.race && m.f) { G.net.fins[m.f] = m.time; if (G.state === 'results') showResults(); }
-  }
-  // the lobby screen: the code, the riders, who is ready
-  function lobbyHtml() {
-    const L = LB(), me = L.meta, lv = { easy: T.a0, sport: T.a1, pro: T.a2 };
-    let h = '<div class="card lobby"><div class="bb-head"><div><div class="k">' + T.lobby + (L.status === 'in' ? ' · ' + escH(AX.TRACKS[L.track() || S.track].name) : '') + '</div><h2>' + (L.code || '–') + '</h2></div>' +
-      '<div class="bb-cnt">' + (L.status === 'in' ? (thumbTrack(L.track() || S.track).open ? '' : lobbyLaps() + ' ' + T.laps + ' · ') + L.list().length + ' / 4 ' + T.riders : '') + '</div></div>';
-    if (L.status !== 'in' || !me) return h + '<p class="bb-msg">' + (MS.lobbyMsg || T.lbJoining) + '</p></div>';
-    h += '<p class="lb-link">' + escH(L.link()) + '</p>';
-    const host = L.host(), list = L.list();
-    h += '<table class="bigboard lobby-t"><thead><tr>' + T.lbCols.map((c, i) => '<th class="c' + i + '">' + c + '</th>').join('') + '</tr></thead><tbody>' + list.map((q, i) => {
-      const st = q.st === 'race' ? T.lbInRace : q.st === 'watch' || q.watch ? T.lbWatches : q.id === host ? T.lbHost : q.ready ? '✓ ' + T.lbIsReady : T.lbWait;
-      return '<tr class="' + (q.id === me.id ? 'me' : '') + '"><td class="c0">' + (i + 1) + '</td><td class="c1">' + escH(q.name || '?') + '</td><td class="c2">' + escH((AX.BIKES[q.bike] || { name: '' }).name) + '</td><td class="c3">' + (lv[q.level] || '') +
-        '</td><td class="c4 ' + (q.st === 'race' ? 'busy' : q.st === 'watch' || q.watch ? 'watch' : q.ready || q.id === host ? 'ok' : '') + '">' + st + '</td></tr>';
-    }).join('') + '</tbody></table>';
-    const others = list.filter((q) => q.id !== me.id), racing = list.some((q) => q.st === 'race'), allReady = others.every((q) => q.ready);
-    const msg = MS.lobbyNote || (racing ? T.lbRacing : !others.length ? T.lbAlone : L.isHost() ? (allReady ? T.lbHostStart : T.lbHostWait) : allReady ? T.lbAllReady : T.lbNotReady);
-    return h + '<p class="bb-msg hint">' + escH(msg) + '</p></div>';
   }
   // the others on the road: each one a whole bike, fed with the states he sends, drawn 140 ms behind so there is always a pair to blend
   const NET_DELAY = 140, NET_LERP = AX.NET_LERP;      // (the fields blended between two states: js/netrec.js)
@@ -1765,7 +1762,7 @@
      them (setElec); the camera at once; the level from the next start (levelNext) */
   function pauseAids(sel) {
     G.pauseScr = 'aids'; $('pauseH').textContent = T.assists; $('pauseSub').textContent = kicker();
-    LISTS.p.items = bikeSet().filter((it) => it.k !== 'bike').map((it) => (it.k === 'assist' ? Object.assign({}, it, { after: null, note: () => T.assistNext })
+    LISTS.p.items = bikeSet().map((it) => (it.k === 'assist' ? Object.assign({}, it, { after: null, note: () => T.assistNext })
       : AX.ELEC_MAX[it.k] != null ? Object.assign({}, it, { set: (v) => setElec(it.k, v) }) : it)).concat([{ label: T.back, cls: 'small', run: () => pauseMain(1) }]);
     LISTS.p.sel = clamp(sel || 0, 0, LISTS.p.items.length - 1); renderList(LISTS.p);
   }
@@ -1782,7 +1779,7 @@
   function toMenu(scr) {
     tapeSave(false); levelNext(); G.boardGhost = null; G.net = null; G.spectate = false; clearRemotes();
     G.state = 'menu'; G.netMenu = false; show('pause', false); show('results', false); show('hud', false); show('menu', true); document.body.classList.remove('playing');
-    sound.setDuck(0.5); MS.scr = typeof scr === 'string' ? scr : 'main'; MS.row = ROW.start; LISTS.m.sel = 0;
+    sound.setDuck(0.5); MS.scr = typeof scr === 'string' ? scr : 'main'; MS.row = rowOf('start'); LISTS.m.sel = 0;
     for (const k in BOARD) if (k.startsWith(S.track + '|')) BOARD[k].t = 0;      // a new time may stand there now
     menuPreview(true); renderMenu();      // the world of the race stays behind the menu: a new one is built at START
   }
@@ -1892,9 +1889,10 @@
   function activate(it) { sound.click(); it.run(); }
   function navKey(code) {
     if (G.state === 'menu' && MS.scr === 'main') return mainKey(code);
+    if (G.state === 'menu' && MS.scr === 'lobby') return lobbyKey(code);
     if (G.state === 'menu' && PAGES[MS.scr]) return pageKey(code);
     const L = activeList(), n = L.items.length; if (!n) return false;
-    const horiz = L === LISTS.r || (L === LISTS.m && MS.scr === 'lobby'), it = L.items[L.sel];
+    const horiz = L === LISTS.r, it = L.items[L.sel];
     const up = code === 'ArrowUp' || code === 'KeyW' || (horiz && (code === 'ArrowLeft' || code === 'KeyA'));
     const down = code === 'ArrowDown' || code === 'KeyS' || (horiz && (code === 'ArrowRight' || code === 'KeyD'));
     if (up || down) { L.sel = (L.sel + (up ? -1 : 1) + n) % n; markSel(L); sound.click(); return true; }
@@ -1916,12 +1914,10 @@
   function goScr(s) {
     const from = MS.scr; MS.scr = s;
     if (from === 'settings' && s !== 'settings') dropGfx();
-    if (from === 'bike' && AX.Online.Lobby.status === 'in') AX.Online.Lobby.update({ bike: S.bike, level: S.assist });      // the lobby sees your new bike
-    if (s === 'bike' && from !== 'bike') MS.bikeFrom = from === 'lobby' ? 'lobby' : 'main';
     if (s === 'main') MS.row = UP[from] === 'main' ? (from === 'settings' || from === 'controls' ? ROW.corner : ROW.mode) : ROW.start;
     if (s === 'tt' || s === 'race' || s === 'friends') { S.pick = s; save(); MS.prow = 0; MS.pcol = {}; }
-    const want = s === 'lobby' ? (from === 'bike' ? 'bike' : AX.Online.Lobby.isHost() ? 'start' : 'ready') : null;
-    LISTS.m.sel = Math.max(0, menuItems().findIndex((it) => it.id === want));
+    if (s === 'lobby') MS.row = rowOf('start');      // (the lobby: START for the host, READY for a guest)
+    LISTS.m.sel = 0;
     renderMenu();
   }
   /* ---- the main screen */
@@ -2000,7 +1996,7 @@
     { k: 'eb', label: T.eEB, opts: [[1, T.eStrong], [2, T.eMid], [3, T.eWeak]] },
     { k: 'cam', label: T.camera, opts: [['chase', T.c0], ['pole', T.c4], ['pov', T.c1], ['chest', T.c3], ['tv', T.c2]] }];
   function cycleSetup(i, d, list) { const it = (list || SETUP())[i]; if (!it) return; const j = it.opts.indexOf(curOpt(it)); setOpt(it, it.opts[(j + d + it.opts.length) % it.opts.length][0]); }
-  function setOpt(it, v) { S[it.k] = v; save(); sound.click(); if (it.after) it.after(); renderMain(); }
+  function setOpt(it, v) { S[it.k] = v; save(); sound.click(); if (it.after) it.after(); renderMain(); if (it.k === 'assist' && MS.scr === 'lobby' && inLobby()) LB().update({ level: S.assist }); }      // (the lobby's list shows your level)
   // a setting as a card: its name, and all its options with the chosen one lit (a click sets it)
   const optCards = (list, key, focusRow, focusIdx) => list.map((it, i) => { const cur = curOpt(it);
     return '<div class="scard' + (focusRow && i === focusIdx ? ' on' : '') + '" data-oc="' + key + ':' + i + '"><div class="lab">' + it.label + '</div><div class="segs">' +
@@ -2051,24 +2047,98 @@
   // the back arrow (top left on every screen but the main one) and Esc: one step back
   function goBack() {
     if (G.state !== 'menu') return;
-    if (MS.scr === 'lobby') leaveLobby(); else goScr(MS.scr === 'bike' ? MS.bikeFrom || 'main' : UP[MS.scr] || 'main');
+    if (MS.scr === 'lobby') leaveLobby(); else goScr(UP[MS.scr] || 'main');
   }
+  /* the main screen; in a lobby (MS.scr 'lobby') the same carousels and SETUP, with the lobby panel (its code, laps, the players) beside
+     them in place of the modes: what the host picks a guest sees locked; START is the host's START, a guest's READY */
   function renderMain() {
     if (PAGES[MS.scr]) { renderPage(); return; }
-    const el = $('mMain'), row = MS.row, cn = cornerItems();
+    const el = $('mMain'), lob = MS.scr === 'lobby', cn = lob ? lobbyCorner() : cornerItems(), fo = (k) => (onRow(k) ? ' focus' : ''), lk = hostPicks() ? ' locked' : '';
     if (!modesOn().includes(S.pick)) S.pick = 'tt';
     MS.corner = clamp(MS.corner, 0, cn.length - 1);
     const prev = flipFrom(el);
-    el.innerHTML =
-      '<div class="mm-row mm-tracks' + (row === ROW.track ? ' focus' : '') + '">' + CHEV[0] + '<div class="mm-view"><div class="mm-strip">' + strip(MENU_TRACKS, S.track, 'track', 'track-card', trackCardMain) + '</div></div>' + CHEV[1] + '</div>' +
-      '<div class="mm-row mm-modes mm-weather' + (row === ROW.weather ? ' focus' : '') + '">' + SKIES.map((k, i) => '<span data-sky="' + k + '" class="' + (k === S.sky ? 'on' : '') + '">' + T['wx' + i] + '</span>').join('') + '</div>' +
-      '<div class="mm-row mm-bikes' + (row === ROW.bike ? ' focus' : '') + '">' + CHEV[0] + '<div class="mm-view"><div class="mm-strip">' + strip(AX.BIKE_ORDER, S.bike, 'bike', 'bike-card', bikeCardMain) + '</div></div>' + CHEV[1] + '</div>' +
-      '<div class="mm-row mm-setup' + (row === ROW.setup ? ' focus' : '') + '">' + optCards(SETUP(), 'setup', row === ROW.setup, MS.chip || 0) + '</div>' +
-      '<div class="mm-row mm-modes' + (row === ROW.mode ? ' focus' : '') + '">' + modesOn().map((m) => '<span data-pick="' + m + '" class="' + (m === S.pick ? 'on' : '') + '">' + modeLabel(m) + '</span>').join('') + '</div>' +
-      '<div class="act-start' + (row === ROW.start ? ' focus' : '') + '" data-start="1">' + T.start + '</div>' +
-      '<div class="mm-corner' + (row === ROW.corner ? ' focus' : '') + '">' + cn.map((c, i) => '<span data-corner="' + i + '" class="' + (i === MS.corner ? 'on' : '') + '">' + escH(c[0]) + '</span>').join('') + '</div>';
+    const rows = '<div class="mm-row mm-tracks' + fo('track') + lk + '">' + CHEV[0] + '<div class="mm-view"><div class="mm-strip">' + strip(MENU_TRACKS, S.track, 'track', 'track-card', trackCardMain) + '</div></div>' + CHEV[1] + '</div>' +
+      '<div class="mm-row mm-modes mm-weather' + fo('weather') + lk + '">' + SKIES.map((k, i) => '<span data-sky="' + k + '" class="' + (k === S.sky ? 'on' : '') + '">' + T['wx' + i] + '</span>').join('') + (lk ? '<i class="lock-note">' + T.hostPicks + '</i>' : '') + '</div>' +
+      '<div class="mm-row mm-bikes' + fo('bike') + '">' + CHEV[0] + '<div class="mm-view"><div class="mm-strip">' + strip(AX.BIKE_ORDER, S.bike, 'bike', 'bike-card', bikeCardMain) + '</div></div>' + CHEV[1] + '</div>';
+    const setup = '<div class="mm-row mm-setup' + fo('setup') + '">' + optCards(SETUP(), 'setup', onRow('setup'), MS.chip || 0) + '</div>';
+    const start = '<div class="act-start' + fo('start') + (lob && !inLobby() ? ' locked' : '') + '" data-start="1">' + (lob ? lobbyStartLabel() : T.start) + '</div>';
+    const corner = '<div class="mm-corner' + fo('corner') + '">' + cn.map((c, i) => '<span data-corner="' + i + '" class="' + (i === MS.corner ? 'on' : '') + '">' + escH(c[0]) + '</span>').join('') + '</div>';
+    el.innerHTML = lob ? '<div class="lb-top"><div class="lb-col">' + rows + '</div>' + lobbyPanel() + '</div>' + setup + start + corner
+      : rows + setup + '<div class="mm-row mm-modes' + fo('mode') + '">' + modesOn().map((m) => '<span data-pick="' + m + '" class="' + (m === S.pick ? 'on' : '') + '">' + modeLabel(m) + '</span>').join('') + '</div>' + start + corner;
     flipTo(el, prev);
     el.querySelectorAll('canvas[data-map]').forEach((cv) => { const tr = thumbTrack(cv.dataset.map), c = cv.getContext('2d'); trackPath(c, tr, 192, 14, 7, 'rgba(0,0,0,0.25)'); trackPath(c, tr, 192, 14, 2.5, 'rgba(243,239,230,0.92)'); });
+  }
+  /* ---- the lobby on the main screen (design E). Its rows top to bottom as Up/Down walks them (MS.row is an index into LROWS);
+     a guest walks only his own: bike, SETUP, START and the corner - the track, weather and laps are the host's, shown locked, and
+     the players row (choosing one to act on, Task 10) is the host's */
+  const LROWS = ['track', 'weather', 'bike', 'setup', 'laps', 'players', 'start', 'corner'];
+  const rowOf = (k) => (MS.scr === 'lobby' ? LROWS.indexOf(k) : ROW[k]);
+  const onRow = (k) => MS.row === rowOf(k);
+  const lobbyOthers = () => { const L = LB(); return inLobby() && L.meta ? L.list().filter((q) => q.id !== L.meta.id) : []; };
+  const raceOn = () => { const L = LB(); return !!(inLobby() && L.meta && L.meta.st === 'lobby' && L.list().some((q) => q.st === 'race')); };
+  function lobbyRows() {
+    const host = !hostPicks(), laps = !thumbTrack(LB().track() || S.track).open;
+    return LROWS.filter((k) => (k === 'track' || k === 'weather' ? host : k === 'laps' ? host && laps : k === 'players' ? host && lobbyOthers().length > 0 : k === 'start' ? inLobby() : true));
+  }
+  // what the host can do with the player he has chosen in the list (Task 10 puts 'rauswerfen' here): [{ label, run }]
+  function playerActs(q) { return []; }
+  // the corner: watch instead of riding, the link, leave (the lobby's own items, menuItems)
+  const lobbyCorner = () => menuItems().filter((it) => it.id === 'watch' || it.id === 'copy' || it.id === 'leave').map((it) => [it.label, it.run]);
+  // START in the lobby: a race already on - watch it; the host's START; a guest's READY (again: not ready)
+  function lobbyGo() {
+    const L = LB(), me = L.meta; if (!inLobby() || !me) return;
+    if (raceOn()) joinWatch(); else if (L.isHost()) hostStart(); else L.update({ ready: !me.ready, watch: false });
+  }
+  function lobbyStartLabel() { const L = LB(), me = L.meta; return !inLobby() || !me ? T.lbStart : raceOn() ? T.lbWatchRace : L.isHost() ? T.lbStart : me.ready ? T.lbUnready : T.lbReady; }
+  function lobbyPanel() {
+    const L = LB(), me = L.meta, inn = inLobby() && me, list = inn ? L.list() : [], host = L.host();
+    let h = '<div class="mm-row lobby-panel"><div class="k">' + T.lobby + (inn ? ' · ' + list.length + ' / 4 ' + T.riders : '') + '</div><h2>' + escH(L.code || '–') + '</h2>';
+    if (!inn) return h + '<p class="lb-msg">' + escH(MS.lobbyMsg || T.lbJoining) + '</p></div>';
+    if (!thumbTrack(L.track() || S.track).open) h += '<div class="mm-row mm-modes lb-laps' + (onRow('laps') ? ' focus' : '') + (hostPicks() ? ' locked' : '') + '"><i>' + T.laps + '</i>' +
+      LAP_STEPS.map((n) => '<span data-laps="' + n + '" class="' + (n === lobbyLaps() ? 'on' : '') + '">' + n + '</span>').join('') + '</div>';
+    const others = lobbyOthers(); MS.pl = clamp(MS.pl || 0, 0, Math.max(0, others.length - 1));
+    const sel = onRow('players') ? others[MS.pl] : null;
+    h += '<div class="lb-list' + (sel ? ' focus' : '') + '">' + list.map((q) => {
+      const watch = q.st === 'watch' || q.watch, st = q.st === 'race' ? T.lbInRace : watch ? T.lbWatches : q.id === host ? T.lbHost : q.ready ? '✓' : '…';
+      const cls = q.st === 'race' ? 'busy' : watch ? 'watch' : q.ready || q.id === host ? 'ok' : '', acts = q === sel ? playerActs(q) : [];
+      return '<div class="lb-pl' + (q.id === me.id ? ' me' : '') + (q === sel ? ' on' : '') + '" data-pl="' + escH(q.id) + '"><b>' + (q.id === host ? '◆' : '◇') + '</b><span class="nm">' + escH(q.name || '?') + '</span>' +
+        '<span class="bk">' + escH((AX.BIKES[q.bike] || { name: '' }).name) + '</span><span class="t">' + (q.best ? AX.formatTime(q.best / 1000) + (q.wet ? '<span class="wet">' + T.wetMark + '</span>' : '') : '–') + '</span>' +
+        '<i class="' + cls + '">' + st + '</i>' + acts.map((a, j) => '<span class="pbtn" data-pa="' + j + '">' + escH(a.label) + '</span>').join('') + '</div>';
+    }).join('') + '</div>';
+    const rest = list.filter((q) => q.id !== me.id), allReady = rest.every((q) => q.ready);
+    const msg = MS.lobbyNote || (list.some((q) => q.st === 'race') ? T.lbRacing : !rest.length ? T.lbAlone : L.isHost() ? (allReady ? T.lbHostStart : T.lbHostWait) : allReady ? T.lbAllReady : T.lbNotReady);
+    return h + '<p class="lb-msg">' + escH(msg) + '</p></div>';
+  }
+  function lobbyKey(code) {
+    const up = code === 'ArrowUp' || code === 'KeyW', down = code === 'ArrowDown' || code === 'KeyS', left = code === 'ArrowLeft' || code === 'KeyA', right = code === 'ArrowRight' || code === 'KeyD';
+    const free = lobbyRows(), k = LROWS[MS.row], mine = free.includes(k);      // (a locked row - the host's - takes no key)
+    if (up || down) {
+      const to = up ? free.filter((r) => LROWS.indexOf(r) < MS.row).pop() : free.find((r) => LROWS.indexOf(r) > MS.row);
+      if (to) { MS.row = LROWS.indexOf(to); sound.click(); renderMain(); }
+      return true;
+    }
+    if (code === 'Escape' || code === 'Backspace') {      // Esc never leaves the lobby by itself: it goes to VERLASSEN in the corner, Enter there leaves
+      sound.click(); MS.row = rowOf('corner'); MS.corner = lobbyCorner().length - 1; renderMain(); return true;
+    }
+    if (!mine) return left || right || code === 'Enter' || code === 'Space';
+    if (left || right) {
+      const d = left ? -1 : 1; sound.click();
+      if (k === 'track') pickTrack(d); else if (k === 'weather') pickWeather(d); else if (k === 'bike') pickBike(d); else if (k === 'laps') hostLaps(d);
+      else if (k === 'setup') { const n = SETUP().length; MS.chip = ((MS.chip || 0) + d + n) % n; renderMain(); }
+      else if (k === 'players') { const n = lobbyOthers().length; MS.pl = n ? ((MS.pl || 0) + d + n) % n : 0; renderMain(); }
+      else if (k === 'corner') { const n = lobbyCorner().length; MS.corner = (MS.corner + d + n) % n; renderMain(); }
+      return true;
+    }
+    if (code === 'Enter' || code === 'Space') {
+      if (k === 'setup') { cycleSetup(MS.chip || 0, 1); return true; }
+      sound.click();
+      if (k === 'weather') pickWeather(1); else if (k === 'laps') hostLaps(1);
+      else if (k === 'players') { const q = lobbyOthers()[MS.pl || 0], a = q && playerActs(q)[0]; if (a) a.run(); }
+      else if (k === 'corner') lobbyCorner()[MS.corner][1]();
+      else lobbyGo();
+      return true;
+    }
+    return false;
   }
   /* the carousels: a running position per row, so each card keeps its slot from one draw to the next and slides
      from where it was to where it belongs (two cards wait beyond each edge to slide in) */
@@ -2093,8 +2163,8 @@
   // swiping the strip: drag it with the mouse or a finger, or a sideways two-finger swipe on a trackpad
   function initSwipe() {
     const el = $('mMain'); let dr = null, acc = 0, lastW = 0;
-    const pick = (bikes, d) => { MS.row = bikes ? ROW.bike : ROW.track; if (bikes) pickBike(d); else pickTrack(d); };
-    el.addEventListener('pointerdown', (e) => { const v = e.target.closest('.mm-view'); if (!v || e.button) return;
+    const pick = (bikes, d) => { MS.row = rowOf(bikes ? 'bike' : 'track'); if (bikes) pickBike(d); else pickTrack(d); };
+    el.addEventListener('pointerdown', (e) => { const v = e.target.closest('.mm-view'); if (!v || e.button || v.closest('.locked')) return;      // (a guest's track is the host's)
       dr = { v, st: v.firstChild, x0: e.clientX, dx: 0, on: false, id: e.pointerId, bikes: !!v.closest('.mm-bikes') }; });
     el.addEventListener('pointermove', (e) => { if (!dr || e.pointerId !== dr.id) return; dr.dx = e.clientX - dr.x0;
       if (!dr.on && Math.abs(dr.dx) > 6) { dr.on = true; try { dr.v.setPointerCapture(dr.id); } catch (x) {} }
@@ -2105,24 +2175,27 @@
       if (n) { sound.init(); sound.click(); pick(d.bikes, n); }      // the redraw slides the cards on from where the finger left them
       else { d.st.animate([{ transform: 'translateX(' + d.dx + 'px)' }, { transform: 'translateX(0)' }], { duration: 240, easing: 'cubic-bezier(0.22, 0.9, 0.3, 1)' }); d.st.style.transform = ''; } };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-    el.addEventListener('wheel', (e) => { const v = e.target.closest('.mm-view'); if (!v || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; e.preventDefault();
+    el.addEventListener('wheel', (e) => { const v = e.target.closest('.mm-view'); if (!v || v.closest('.locked') || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; e.preventDefault();
       const t = performance.now(); if (t - lastW > 400) acc = 0; acc += e.deltaX;
       if (Math.abs(acc) > 60 && t - (MS.wheelT || 0) > 280) { MS.wheelT = t; pick(!!v.closest('.mm-bikes'), Math.sign(acc)); acc = 0; } lastW = t; }, { passive: false });
   }
   // a new track: the card at once, the 3D world once you stop browsing
   function pickTrack(d) {
-    const L = MENU_TRACKS, i = L.indexOf(S.track); S.track = L[(i + d + L.length) % L.length]; MS.trackPos = (MS.trackPos == null ? i : MS.trackPos) + d; save(); renderMain();      // the 3D world follows at START (building it takes a while)
+    if (hostPicks()) return;      // (a guest rides the host's track)
+    const L = MENU_TRACKS, i = L.indexOf(S.track); S.track = L[(i + d + L.length) % L.length]; MS.trackPos = (MS.trackPos == null ? i : MS.trackPos) + d; save();      // the 3D world follows at START (building it takes a while)
+    if (MS.scr === 'lobby') LB().update({ track: S.track }); else renderMain();      // (the host's: the lobby draws itself again, and everyone builds it at START - lobbyPrep)
   }
   // the weather: the card only; the world follows the sky at START (buildWorld notices the changed sky)
-  const setWeather = (k) => { S.sky = k; save(); renderMain(); };
+  const setWeather = (k) => { if (hostPicks()) return; S.sky = k; save(); if (MS.scr === 'lobby') LB().update({ sky: k }); else renderMain(); };      // (in a lobby the host's, as the track)
   function pickWeather(d) { const i = SKIES.indexOf(S.sky); setWeather(SKIES[(i + d + SKIES.length) % SKIES.length]); }
-  function pickBike(d) { const L = AX.BIKE_ORDER, i = L.indexOf(S.bike); S.bike = L[(i + d + L.length) % L.length]; MS.bikePos = (MS.bikePos == null ? i : MS.bikePos) + d; save(); renderMain();
+  function pickBike(d) { const L = AX.BIKE_ORDER, i = L.indexOf(S.bike); S.bike = L[(i + d + L.length) % L.length]; MS.bikePos = (MS.bikePos == null ? i : MS.bikePos) + d; save();
+    if (MS.scr === 'lobby' && inLobby()) LB().update({ bike: S.bike }); else renderMain();      // (in a lobby everyone sees your new bike, and your best with it: lobbyBest)
     clearTimeout(MS.bikeT); MS.bikeT = setTimeout(() => { if (G.state === 'menu') menuPreview(true); }, 440); }      // the 3D bike once the cards have settled: building it mid-slide would stall the slide
   function pickMode(d) { const L = modesOn(), i = L.indexOf(S.pick); S.pick = L[(i + d + L.length) % L.length]; save(); renderMain(); }
   // the pad's Start button: START on the main screen and the mode pages, nothing in other menus or while the name box is open
   function padStart() {
     if (G.nameOpen) return;
-    if (G.state === 'menu') { if (MS.scr === 'main' || MS.scr === 'tt' || MS.scr === 'race' || MS.scr === 'friends') mainStart(); }
+    if (G.state === 'menu') { if (MS.scr === 'lobby') lobbyGo(); else if (MS.scr === 'main' || MS.scr === 'tt' || MS.scr === 'race' || MS.scr === 'friends') mainStart(); }
     else if (G.state === 'results') { if (G.net) backToLobby(); else restart(); }
     else togglePause();
   }
@@ -2155,24 +2228,29 @@
       else if (st) { MS.prow = rows.length; sound.click(); mainStart(); }
       return;
     }
-    if (MS.scr !== 'main') return;
+    const lob = MS.scr === 'lobby'; if (MS.scr !== 'main' && !lob) return;
+    if (e.target.closest('.locked')) return;      // (in a lobby a guest's track, weather and laps are the host's)
     const oc = e.target.closest('[data-oc]');
-    if (oc) { sound.init(); const i = +oc.dataset.oc.split(':')[1], sg = e.target.closest('[data-ov]'), it = SETUP()[i]; MS.row = ROW.setup; MS.chip = i; if (sg) setOpt(it, it.opts[+sg.dataset.ov][0]); else cycleSetup(i, 1); return; }
-    const t = e.target.closest('[data-step],[data-track],[data-sky],[data-bike],[data-pick],[data-start],[data-corner]'); if (!t) return;
+    if (oc) { sound.init(); const i = +oc.dataset.oc.split(':')[1], sg = e.target.closest('[data-ov]'), it = SETUP()[i]; MS.row = rowOf('setup'); MS.chip = i; if (sg) setOpt(it, it.opts[+sg.dataset.ov][0]); else cycleSetup(i, 1); return; }
+    const t = e.target.closest('[data-step],[data-track],[data-sky],[data-bike],[data-pick],[data-start],[data-corner],[data-laps],[data-pa],[data-pl]'); if (!t) return;
     if (t.closest('.mm-view') && performance.now() - (MS.dragT || 0) < 350) return;      // the end of a swipe, not a click
     sound.init(); sound.click(); const ds = t.dataset;
-    if (ds.step) { const bikes = !!t.closest('.mm-bikes'); MS.row = bikes ? ROW.bike : ROW.track; if (bikes) pickBike(+ds.step); else pickTrack(+ds.step); return; }
-    if (ds.sky) { MS.row = ROW.weather; setWeather(ds.sky); }
-    else if (ds.track) { MS.row = ROW.track; if (+ds.off) pickTrack(+ds.off); else renderMain(); }
-    else if (ds.bike) { MS.row = ROW.bike; if (+ds.off) pickBike(+ds.off); else renderMain(); }
+    if (ds.step) { const bikes = !!t.closest('.mm-bikes'); MS.row = rowOf(bikes ? 'bike' : 'track'); if (bikes) pickBike(+ds.step); else pickTrack(+ds.step); return; }
+    if (ds.sky) { MS.row = rowOf('weather'); setWeather(ds.sky); }
+    else if (ds.track) { MS.row = rowOf('track'); if (+ds.off) pickTrack(+ds.off); else renderMain(); }
+    else if (ds.bike) { MS.row = rowOf('bike'); if (+ds.off) pickBike(+ds.off); else renderMain(); }
     else if (ds.pick) { MS.row = ROW.mode; S.pick = ds.pick; save(); goScr(ds.pick); }
-    else if (ds.start) { MS.row = ROW.start; mainStart(); }
-    else if (ds.corner) { MS.row = ROW.corner; MS.corner = +ds.corner; cornerItems()[MS.corner][1](); }
+    else if (ds.laps) { MS.row = rowOf('laps'); setLaps(+ds.laps); }
+    else if (ds.pl || ds.pa) {      // the host chooses a player in the list (and what to do with him, playerActs)
+      const o = lobbyOthers(), i = o.findIndex((q) => q.id === (ds.pl || t.closest('[data-pl]').dataset.pl)); if (hostPicks() || i < 0) return;
+      MS.row = rowOf('players'); MS.pl = i; if (ds.pa) { const a = playerActs(o[i])[+ds.pa]; if (a) a.run(); } else renderMain();
+    }
+    else if (ds.start) { MS.row = rowOf('start'); if (lob) lobbyGo(); else mainStart(); }
+    else if (ds.corner) { MS.row = rowOf('corner'); MS.corner = +ds.corner; (lob ? lobbyCorner() : cornerItems())[MS.corner][1](); }
   }
-  // the bike and its settings as rows: the bike screen (from the lobby) and, without the bike, the pause's aids (pauseAids)
+  // the bike's settings as rows: the pause's aids (pauseAids)
   function bikeSet() {
     return [
-      { k: 'bike', label: T.chooseBike, opts: AX.BIKE_ORDER.map((id) => [id, AX.BIKES[id].name]), after: () => menuPreview(true) },
       { k: 'assist', label: T.assists, opts: [['easy', T.a0], ['sport', T.a1], ['pro', T.a2]], after: () => { Object.assign(S, AX.ELEC_PRESET[S.assist]); save(); } },
       { k: 'tc', label: T.eTC, cls: 'sub', opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']] },
       { k: 'abs', label: T.eABS, cls: 'sub', opts: [[0, T.eOff], [1, T.eFront], [2, T.eCorner]] },
@@ -2182,17 +2260,15 @@
   }
   function menuItems() {
     const O = AX.Online, scr = MS.scr;
-    if (scr === 'lobby') {
+    if (scr === 'lobby') {      // the lobby's actions by id: the corner (lobbyCorner) and APEX._ui.menuItem (tools/net/lobby-checks.md); the screen is renderMain's
       const L = O.Lobby, me = L.meta, host = L.isHost();
-      if (L.status !== 'in' || !me) return [{ id: 'leave', label: T.lbLeave, note: T.lbLeaveNote, run: leaveLobby }];
-      const it = [host ? { id: 'start', label: T.lbStart, cls: 'act-go', note: T.lbStartNote, run: hostStart }
-        : { id: 'ready', label: me.ready ? T.lbUnready : T.lbReady, note: T.lbReadyNote, run: () => L.update({ ready: !me.ready, watch: false }) },
-        { id: 'watch', label: me.watch ? T.lbUnwatch : T.lbWatch, note: T.lbWatchNote, run: () => L.update({ watch: !me.watch, ready: false }) },
-        { id: 'bike', label: T.bikeBtn + ' · ' + AX.BIKES[S.bike].name, cls: 'bike-btn', note: T.bikeNote, run: () => goScr('bike') }];
-      if (me.st === 'lobby' && L.list().some((q) => q.st === 'race')) it.unshift({ id: 'watchrace', label: T.lbWatchRace, cls: 'act-go', run: joinWatch });      // a race is on: watch it now instead of waiting
+      if (L.status !== 'in' || !me) return [{ id: 'leave', label: T.lbLeave, run: leaveLobby }];
+      const it = [host ? { id: 'start', label: T.lbStart, run: hostStart } : { id: 'ready', label: me.ready ? T.lbUnready : T.lbReady, run: () => L.update({ ready: !me.ready, watch: false }) },
+        { id: 'watch', label: me.watch ? T.lbUnwatch : T.lbWatch, run: () => L.update({ watch: !me.watch, ready: false }) }];
+      if (raceOn()) it.unshift({ id: 'watchrace', label: T.lbWatchRace, run: joinWatch });      // a race is on: watch it now instead of waiting
       if (host && MENU_TRACKS.length > 1) it.push({ id: 'track', label: T.lbTrack + ' · ' + AX.TRACKS[L.track() || S.track].name, run: hostTrack });
-      if (host && !thumbTrack(L.track() || S.track).open) it.push({ id: 'laps', label: T.laps + ' · ' + lobbyLaps(), note: T.raceLapsNote, run: hostLaps });
-      it.push({ id: 'copy', label: T.lbCopy, run: copyLink }, { id: 'leave', label: T.lbLeave, note: T.lbLeaveNote, run: leaveLobby });
+      if (host && !thumbTrack(L.track() || S.track).open) it.push({ id: 'laps', label: T.laps + ' · ' + lobbyLaps(), run: () => hostLaps(1) });
+      it.push({ id: 'copy', label: T.lbCopy, run: copyLink }, { id: 'leave', label: T.lbLeave, run: leaveLobby });
       return it;
     }
     const startIt = { id: 'start', label: T.start, cls: 'act-start', run: mainStart };
@@ -2205,7 +2281,6 @@
     if (scr === 'race') return [].concat(!thumbTrack(S.track).open ? [{ k: 'laps', label: T.laps, opts: [[1, '1'], [2, '2'], [3, '3'], [5, '5'], [10, '10']] }] : [],
       [{ k: 'opp', label: T.opponents, opts: [[3, '3'], [5, '5'], [7, '7'], [9, '9']] }, { k: 'diff', label: T.difficulty, opts: [[0, T.d0], [1, T.d1], [2, T.d2], [3, T.d3]] }, startIt]);
     if (scr === 'friends') return [{ id: 'join', label: T.joinL, run: () => askCode((c) => needName(() => joinLobby(c))) }, startIt];
-    if (scr === 'bike') return bikeSet().concat([{ label: T.done, cls: 'act-go', run: () => goScr(MS.bikeFrom || 'main') }]);      // (from the lobby)
     if (scr === 'settings') return settingsRows(false).concat([{ id: 'confirm', label: T.confirm, cls: 'act-go' + (pendingGfx() ? ' pend' : ''), note: () => (pendingGfx() ? T.confirmNote : T.confirmNone), run: confirmSettings },
       { label: T.back, cls: 'small', run: () => goScr('main') }]);
     return [{ label: T.back, cls: 'small', run: () => goScr('main') }];
@@ -2247,28 +2322,27 @@
     document.querySelectorAll('[data-i18n]').forEach((e) => { const k = e.dataset.i18n; if (typeof T[k] === 'string') e.textContent = T[k]; });
   }
   function renderMenu() {
-    applyLang(); const L = LISTS.m, main = MS.scr === 'main' || !!PAGES[MS.scr];
+    applyLang(); const L = LISTS.m, main = MS.scr === 'main' || MS.scr === 'lobby' || !!PAGES[MS.scr];      // (the lobby is the main screen in lobby mode)
     $('menu').dataset.scr = MS.scr; $('menu').classList.toggle('sub-mode', MS.scr === 'settings' || MS.scr === 'controls');
     $('menu').classList.toggle('main-mode', main); $('menu').classList.toggle('page-mode', !!PAGES[MS.scr]); show('mMain', main);
-    show('mBack', MS.scr !== 'main'); $('mBack').querySelector('span').textContent = { tt: T.modeTT, race: T.modeRace, friends: T.friends, settings: T.settings, controls: T.controls, lobby: T.lobby, bike: T.chooseBike }[MS.scr] || '';
+    show('mBack', MS.scr !== 'main' && MS.scr !== 'lobby'); $('mBack').querySelector('span').textContent = { tt: T.modeTT, race: T.modeRace, friends: T.friends, settings: T.settings, controls: T.controls }[MS.scr] || '';
     const dr = AX.TRACKS[S.track]; $('mCredits').textContent = dr && dr.real ? T.credits : ''; show('mCredits', !!(dr && dr.real) && MS.scr !== 'settings' && MS.scr !== 'controls');
-    show('mFoot', main); if (main) setFoot('mFoot', MS.scr === 'tt' ? 'navBoard' : MS.scr === 'main' ? 'navMain' : 'nav');
-    if (main) { for (const id of ['mSide', 'mControls', 'mBoard', 'bbKeys']) show(id, false); $('menu').classList.remove('board-mode'); renderMain(); return; }
+    show('mFoot', main); if (main) setFoot('mFoot', MS.scr === 'tt' ? 'navBoard' : MS.scr === 'main' ? 'navMain' : MS.scr === 'lobby' ? 'navLobby' : 'nav');
+    if (main) { for (const id of ['mSide', 'mControls', 'mBoard']) show(id, false); renderMain(); return; }
     L.items = menuItems(); L.sel = clamp(L.sel, 0, L.items.length - 1);
-    $('mHead').textContent = { bike: T.chooseBike, race: T.modeRace, tt: T.modeTT, friends: T.friends, settings: T.settings, controls: T.controls, lobby: T.lobby }[MS.scr] || '';
+    $('mHead').textContent = { race: T.modeRace, tt: T.modeTT, friends: T.friends, settings: T.settings, controls: T.controls }[MS.scr] || '';
     $('brandSub').textContent = AX.TRACKS[S.track].name;
     renderList(L); setFoot('mKeys', 'nav'); renderSide();
   }
   function renderSide() {
     const scr = MS.scr, bi = $('bikeInfo'), ti = $('trackInfo'), ctl = $('mControls');
-    show('mSide', scr === 'bike' || scr === 'race' || scr === 'friends'); show('mControls', scr === 'controls'); show('mBoard', scr === 'lobby' || scr === 'tt'); show('bbKeys', scr === 'lobby');
-    $('menu').classList.toggle('board-mode', scr === 'lobby'); $('mBoard').classList.toggle('side-board', scr === 'tt');
+    show('mSide', scr === 'race' || scr === 'friends'); show('mControls', scr === 'controls'); show('mBoard', scr === 'tt');
+    $('mBoard').classList.toggle('side-board', scr === 'tt');
     $('menu').classList.toggle('page-mode', scr === 'tt' || scr === 'race' || scr === 'friends');
     if (scr === 'tt') { for (let mx = 12; ; mx--) {      // as many places as fit beside the list
         $('mBoard').innerHTML = bigBoardHtml(S.track, S.bbike || 'all', mx); const c = $('mBoard').firstChild;
         if (mx <= 5 || !c || c.scrollHeight <= c.clientHeight + 1) break;
       } return; }
-    if (scr === 'lobby') { $('bbKeys').innerHTML = T.lbKeys.map(([k, d]) => '<span>' + k.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('') + ' ' + d + '</span>').join(''); $('mBoard').innerHTML = lobbyHtml(); return; }
     if (scr === 'settings') return;
     if (scr === 'controls') {
       // each row: the keys, the pad's symbol for the same action (the family of the pad in the hand, generic without one), what it does
@@ -2278,7 +2352,7 @@
       ctl.innerHTML = '<div class="tip">' + [T.ctlPadH, T.padFam[fam]].filter(Boolean).join(' · ') + '</div>' + grp(T.ctlRide, T.ctl) + grp(T.ctlBody, T.ctlB).replace('class="grp"', 'class="grp one"') + grp(T.ctlMore, T.ctlM) + '<div class="grp"><div class="rows"><div class="tip">' + T.ctlTip + '</div></div></div>';
       return;
     }
-    if (scr === 'bike' || scr === 'race' || scr === 'friends') {
+    if (scr === 'race' || scr === 'friends') {
       const s = AX.BIKES[S.bike], st = s.stats;
       bi.innerHTML = '<div class="k">' + T.chooseBike + '</div><h3>' + s.name + '</h3><p>' + s.cls + ' · ' + s.engineLabel + ' · ' + s.power + ' kW</p><div class="stats">' +
         [['speed', st.speed], ['accel', st.accel], ['torque', st.torque], ['agility', st.agility], ['lean', st.lean], ['brake', st.brake]].filter((q) => q[1] != null).map((q) => '<span>' + T[q[0]] + '</span><b style="--v:' + Math.round(q[1] * 100) + '%"></b>').join('') + '</div>';
@@ -2288,7 +2362,7 @@
     const climb = tr.open ? Math.round(tr.py[tr.finishIdx] - tr.py[tr.startIdx]) : tr.py ? Math.round(Math.max(...tr.py) - Math.min(...tr.py)) : 0, len = tr.open ? (tr.finishS - (tr.startS || 0)) : tr.length;
     ti.innerHTML = '<div class="k">' + T.chooseTrack + '</div><h3>' + d.name + '</h3><p>' + d.sub[S.lang] + '</p>' +
       '<div class="tmap"><canvas width="192" height="192"></canvas><div class="facts"><span>' + T.length + '</span><b>' + (len / 1000).toFixed(1) + ' km</b><span>' + (d.turns ? T.corners : T.hairpins) + '</span><b>' + (d.real ? (tr.corners || []).filter((c) => c.radius < 25).length : d.turns ? d.turns.length : 10) + '</b><span>' + T.climb + '</span><b>+' + climb + ' m</b></div></div>' +
-      '<div class="rec"><span class="k">' + T.yourBest + '</span><span class="t">' + (rt ? AX.formatTime(rt) : '–') + '</span></div>' + (scr === 'bike' ? topLine(S.track, S.bike) : '') +
+      '<div class="rec"><span class="k">' + T.yourBest + '</span><span class="t">' + (rt ? AX.formatTime(rt) : '–') + '</span></div>' +
       '<div class="medal-row">' + medalTimes(S.bike, S.track).map(([c, , mt]) => '<span class="' + c + (rt && rt <= mt ? ' got' : '') + '">' + AX.formatTime(mt) + '</span>').join('') + '</div>';
     const c = ti.querySelector('canvas').getContext('2d'); trackPath(c, tr, 192, 14, 7, 'rgba(0,0,0,0.25)'); trackPath(c, tr, 192, 14, 2.5, 'rgba(243,239,230,0.92)');
   }

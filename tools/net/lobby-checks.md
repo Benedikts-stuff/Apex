@@ -9,13 +9,27 @@ Setup for all checks:
 4. A tab in the background gets no animation frames (the browser stops them), so its game stands still. In every tab that is not
    in front, first: `window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 16); APEX._r.resetClock(); APEX._r.frame(performance.now())`.
 5. The snippets run in the page's console (`APEX` is the game state, `AX` the namespace, `AX.Online.Lobby` the lobby).
-   Shorthands used below: `L = AX.Online.Lobby`, `item(id)` = run the lobby menu item with that id:
-   `APEX._ui.menuItem(id)` (exposed for these checks).
+   Shorthands used below: `L = AX.Online.Lobby`, `item(id)` = run the lobby action with that id: `APEX._ui.menuItem(id)` (exposed for
+   these checks). Since Task 9 the lobby is the main screen in lobby mode, and the ids are what its controls do: `start` (the host's START),
+   `ready` (a guest's START: BEREIT / DOCH NICHT BEREIT), `watchrace` (START while a race is on: RENNEN ANSEHEN), `track` (the host's
+   track carousel one on), `laps` (the host's laps one on), and the corner's `watch` (ZUSCHAUEN / DOCH MITFAHREN), `copy`, `leave`.
+   The same by keys: `APEX._ms.row` is an index into `['track', 'weather', 'bike', 'setup', 'laps', 'players', 'start', 'corner']`;
+   a guest's Up/Down walks only bike, setup, start and corner (track, weather and laps are the host's, shown locked).
 
 ## Offline smoke (after any change to the session code)
 
 - **race against the AI**: offline, mode race, 3 opponents → after GO `APEX.ai[0] === null && APEX.ai.length === APEX.bikes.length`; after 3 s every AI bike moves and yours only on your input.
 - **circuit time trial**: offline, mode tt, track waldring → `APEX.player.flying === true`.
+
+## Task 9 - the lobby is the main screen
+
+Scripted in `tools/ui/lobby_main.check.mjs` (two headless pages on lobbyserve): the panel with code and players, a guest's Up/Down
+skipping the host's rows, a guest's bike in the host's list, the host's track and weather in the guest's cards without a build, START
+waiting for READY, the best time with NASS, and a guest still downloading his bike at the host's START (progress, one build each). By hand:
+
+- **Esc never leaves by itself**: Escape on the lobby screen → `APEX._ms.row` → 7 (the corner) with VERLASSEN chosen, `L.status` still `'in'`; Enter → left.
+- **host's players row**: A with B in the lobby: from START, ArrowUp → `APEX._ms.row` → 5, B's row in the panel lit (`.lb-pl.on`). (Task 10 hangs its action there.)
+- **level after the pause**: in a race, pause → FAHRHILFEN → another level; *To lobby* → the other tab: `L.peers[<id>].level` is the new level.
 
 ## Task 2 - WATCH, and who races
 
