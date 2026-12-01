@@ -16,7 +16,7 @@ try {
   const row = await page.ev('APEX._ms.row');
   await page.key('ArrowUp');
   const row2 = await page.ev('APEX._ms.row');
-  ok(row2 === row - 1, 'ArrowUp moves the main row ' + row + ' -> ' + row2);
+  ok(row2 === await page.ev('AX.MenuNav.step(AX.MenuNav.rows(APEX._ms.tab, {}), ' + JSON.stringify(row) + ', -1)') && row2 !== row, 'ArrowUp moves the main row ' + row + ' -> ' + row2);
   const file = '/tmp/apex-harness.png';
   try { fs.rmSync(file); } catch (e) { /* none yet */ }
   await page.shot(file);

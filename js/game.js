@@ -81,13 +81,15 @@
   Object.assign(STR.de, { hintPad: [['{throttle}', 'GAS'], ['{frontBrake}', 'BREMSE'], ['{rearBrake}', 'HINTERRAD'], ['{steer}', 'LENKEN'], ['{body}', 'KÖRPER'], ['{camera}', 'KAMERA']], replayHintPad: [['{camera}', 'Kamera'], ['{back}', 'beenden']], replayHintNetPad: [['{prev} {next}', 'Fahrer'], ['{camera}', 'Kamera'], ['{back}', 'beenden']], navPad: [['D-Pad', 'WÄHLEN'], ['{confirm}', 'OK'], ['{back}', 'ZURÜCK']], padOdd: 'Controller nicht erkannt – die Tasten können abweichen' });
   Object.assign(STR.en, { hintPad: [['{throttle}', 'THROTTLE'], ['{frontBrake}', 'BRAKE'], ['{rearBrake}', 'REAR'], ['{steer}', 'STEER'], ['{body}', 'BODY'], ['{camera}', 'CAMERA']], replayHintPad: [['{camera}', 'Camera'], ['{back}', 'Stop']], replayHintNetPad: [['{prev} {next}', 'Rider'], ['{camera}', 'Camera'], ['{back}', 'Stop']], navPad: [['D-Pad', 'SELECT'], ['{confirm}', 'OK'], ['{back}', 'BACK']], padOdd: 'Controller not recognised – the buttons may differ' });
   // the footers of the main screen (no Esc: there is nothing behind it) and of the time trial page (the board's bike tab), and the controls page's pad column
-  Object.assign(STR.de, { navMain: [['↑ ↓', 'WÄHLEN'], ['← →', 'ÄNDERN'], ['Enter', 'OK']], navMainPad: [['D-Pad', 'WÄHLEN'], ['{confirm}', 'OK']], navBoard: [['↑ ↓', 'WÄHLEN'], ['← →', 'ÄNDERN'], ['PgUp PgDn', 'BIKE-FILTER'], ['Enter', 'OK'], ['Esc', 'ZURÜCK']], navBoardPad: [['D-Pad', 'WÄHLEN'], ['{prev} {next}', 'BIKE-FILTER'], ['{confirm}', 'OK'], ['{back}', 'ZURÜCK']],
+  Object.assign(STR.de, { navMain: [['↑ ↓', 'WÄHLEN'], ['← →', 'ÄNDERN'], ['Q E', 'TAB'], ['Enter', 'OK']], navMainPad: [['D-Pad', 'WÄHLEN'], ['{prev} {next}', 'TAB'], ['{confirm}', 'OK']], navBoard: [['↑ ↓', 'WÄHLEN'], ['← →', 'ÄNDERN'], ['PgUp PgDn', 'BIKE-FILTER'], ['Enter', 'OK'], ['Esc', 'ZURÜCK']], navBoardPad: [['D-Pad', 'WÄHLEN'], ['{prev} {next}', 'BIKE-FILTER'], ['{confirm}', 'OK'], ['{back}', 'ZURÜCK']],
     ctlPadH: 'TASTATUR + CONTROLLER', padFam: { ps: 'PLAYSTATION', xbox: 'XBOX', switch: 'SWITCH', generic: '' } });
-  Object.assign(STR.en, { navMain: [['↑ ↓', 'SELECT'], ['← →', 'CHANGE'], ['Enter', 'OK']], navMainPad: [['D-Pad', 'SELECT'], ['{confirm}', 'OK']], navBoard: [['↑ ↓', 'SELECT'], ['← →', 'CHANGE'], ['PgUp PgDn', 'BIKE FILTER'], ['Enter', 'OK'], ['Esc', 'BACK']], navBoardPad: [['D-Pad', 'SELECT'], ['{prev} {next}', 'BIKE FILTER'], ['{confirm}', 'OK'], ['{back}', 'BACK']],
+  Object.assign(STR.en, { navMain: [['↑ ↓', 'SELECT'], ['← →', 'CHANGE'], ['Q E', 'TAB'], ['Enter', 'OK']], navMainPad: [['D-Pad', 'SELECT'], ['{prev} {next}', 'TAB'], ['{confirm}', 'OK']], navBoard: [['↑ ↓', 'SELECT'], ['← →', 'CHANGE'], ['PgUp PgDn', 'BIKE FILTER'], ['Enter', 'OK'], ['Esc', 'BACK']], navBoardPad: [['D-Pad', 'SELECT'], ['{prev} {next}', 'BIKE FILTER'], ['{confirm}', 'OK'], ['{back}', 'BACK']],
     ctlPadH: 'KEYS + CONTROLLER', padFam: { ps: 'PLAYSTATION', xbox: 'XBOX', switch: 'SWITCH', generic: '' } });
   // the lobby as the main screen: what the host picks (track, weather, laps) a guest sees locked; its footer (as wide as the main screen's beside START: Esc goes to VERLASSEN, Enter is OK as there)
-  Object.assign(STR.de, { hostPicks: 'WÄHLT DER GASTGEBER', navLobby: [['↑ ↓', 'WÄHLEN'], ['← →', 'ÄNDERN'], ['Esc', 'VERLASSEN']], navLobbyPad: [['D-Pad', 'WÄHLEN'], ['{confirm}', 'OK'], ['{back}', 'VERLASSEN']] });
-  Object.assign(STR.en, { hostPicks: 'THE HOST PICKS', navLobby: [['↑ ↓', 'SELECT'], ['← →', 'CHANGE'], ['Esc', 'LEAVE']], navLobbyPad: [['D-Pad', 'SELECT'], ['{confirm}', 'OK'], ['{back}', 'LEAVE']] });
+  Object.assign(STR.de, { hostPicks: 'WÄHLT DER GASTGEBER', navLobby: [['↑ ↓', 'WÄHLEN'], ['← →', 'ÄNDERN'], ['Q E', 'TAB'], ['Esc', 'VERLASSEN']], navLobbyPad: [['D-Pad', 'WÄHLEN'], ['{prev} {next}', 'TAB'], ['{confirm}', 'OK'], ['{back}', 'VERLASSEN']] });
+  Object.assign(STR.en, { hostPicks: 'THE HOST PICKS', navLobby: [['↑ ↓', 'SELECT'], ['← →', 'CHANGE'], ['Q E', 'TAB'], ['Esc', 'LEAVE']], navLobbyPad: [['D-Pad', 'SELECT'], ['{prev} {next}', 'TAB'], ['{confirm}', 'OK'], ['{back}', 'LEAVE']] });
+  // the main menu's two tabs: your bike and aids (GARAGE), the track, weather, mode and lobby (FAHREN)
+  Object.assign(STR.de, { tabGarage: 'GARAGE', tabFahren: 'FAHREN' }); Object.assign(STR.en, { tabGarage: 'GARAGE', tabFahren: 'RIDE' });
   // the lobby's rules: the host kicks one out (asked once more), the race ends 45 s after the first finisher, the one still out is not counted
   Object.assign(STR.de, { lbKick: 'RAUSWERFEN', lbKickAsk: 'RAUSWERFEN?', lbKicked: 'Vom Gastgeber aus der Lobby entfernt.', endIn: 'ENDE IN', netDnf: 'nicht im Ziel', backLobby: 'ZURÜCK ZUR LOBBY', lbAtResults: 'beim Ergebnis' });
   Object.assign(STR.en, { lbKick: 'REMOVE', lbKickAsk: 'REMOVE?', lbKicked: 'The host removed you from the lobby.', endIn: 'ENDS IN', netDnf: 'DNF', backLobby: 'BACK TO THE LOBBY', lbAtResults: 'at the results' });
@@ -220,7 +222,7 @@
     if (edge(1)) { press('Escape'); return true; }
     if (!menu) return true;
     if (edge(0)) press('Enter');
-    if (edge(4)) press('PageUp'); if (edge(5)) press('PageDown');      // (LB / RB: the board's bike tab)
+    if (edge(4)) press('PageUp'); if (edge(5)) press('PageDown');      // (LB / RB: the main menu's tabs, the board's bike tab)
     const x = p.axes[0] || 0, y = p.axes[1] || 0, pb = (i) => pr(i);
     const dir = pb(12) || y < -0.55 ? 'ArrowUp' : pb(13) || y > 0.55 ? 'ArrowDown' : pb(14) || x < -0.55 ? 'ArrowLeft' : pb(15) || x > 0.55 ? 'ArrowRight' : '', t = performance.now();
     if (dir !== PADNAV.dir) { PADNAV.dir = dir; PADNAV.next = t + 380; if (dir) press(dir); }
@@ -1883,7 +1885,7 @@
   function toMenu(scr) {
     tapeSave(false); levelNext(); G.boardGhost = null; G.net = null; G.spectate = false; clearRemotes();
     G.state = 'menu'; G.netMenu = false; show('pause', false); show('results', false); show('hud', false); show('menu', true); document.body.classList.remove('playing');
-    sound.setDuck(0.5); MS.scr = typeof scr === 'string' ? scr : 'main'; MS.row = rowOf('start'); LISTS.m.sel = 0;
+    sound.setDuck(0.5); MS.scr = typeof scr === 'string' ? scr : 'main'; MS.tab = AX.MenuNav.START_TAB; MS.row = 'start'; LISTS.m.sel = 0;      // (back on FAHREN, START)
     for (const k in BOARD) if (k.startsWith(S.track + '|')) BOARD[k].t = 0;      // a new time may stand there now
     menuPreview(true); renderMenu();      // the world of the race stays behind the menu: a new one is built at START
   }
@@ -1949,9 +1951,9 @@
   }
 
   /* ------------------------------------------------------------------ menu UI: screens are short lists, driven by keys or mouse */
-  // the main screen: rows 0 track, 1 bike, 2 setup chips, 3 mode, 4 START, 5 the corner (settings, controls, name); in a lobby kicked holds
-  // the ids the host put out of it, kickAsk the one he is asked about (RAUSWERFEN?)
-  const MS = { scr: 'main', row: 4, corner: 0, chip: 0, kicked: new Set(), kickAsk: null };
+  // the main screen: its tab (GARAGE / FAHREN) and the focused row's key (AX.MenuNav.rows: track, weather, mode, bike, assist ... cam, laps,
+  // players, watch, start, corner); in a lobby kicked holds the ids the host put out of it, kickAsk the one he is asked about (RAUSWERFEN?)
+  const MS = { scr: 'main', tab: AX.MenuNav.START_TAB, row: 'start', corner: 0, kicked: new Set(), kickAsk: null };
   const LISTS = { m: { el: 'mList', note: 'mNote', items: [], sel: 0 }, p: { el: 'pList', note: 'pNote', items: [], sel: 0 }, r: { el: 'rList', items: [], sel: 0 } };
   const keyList = (arr) => arr.map(([k, l]) => '<span>' + k.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('') + ' ' + l + '</span>').join('');
   /* a hint row (T.hint, T.nav, T.replayHint ...) for what is in the hands: the keys, or T.<name>Pad with each {action} as the symbol of the
@@ -1994,8 +1996,7 @@
   }
   function activate(it) { sound.click(); it.run(); }
   function navKey(code) {
-    if (G.state === 'menu' && MS.scr === 'main') return mainKey(code);
-    if (G.state === 'menu' && MS.scr === 'lobby') return lobbyKey(code);
+    if (G.state === 'menu' && (MS.scr === 'main' || MS.scr === 'lobby')) return mainKey(code);
     if (G.state === 'menu' && PAGES[MS.scr]) return pageKey(code);
     const L = activeList(), n = L.items.length; if (!n) return false;
     const horiz = L === LISTS.r, it = L.items[L.sel];
@@ -2020,9 +2021,9 @@
   function goScr(s) {
     const from = MS.scr; MS.scr = s;
     if (from === 'settings' && s !== 'settings') dropGfx();
-    if (s === 'main') MS.row = UP[from] === 'main' ? (from === 'settings' || from === 'controls' ? ROW.corner : ROW.mode) : ROW.start;
+    if (s === 'main') { if (from === 'settings' || from === 'controls') MS.row = 'corner'; else if (UP[from] === 'main') { MS.tab = 'fahren'; MS.row = 'mode'; } else MS.row = 'start'; }      // (back where you were: the corner, or the mode row on FAHREN)
     if (s === 'tt' || s === 'race' || s === 'friends') { S.pick = s; save(); MS.prow = 0; MS.pcol = {}; }
-    if (s === 'lobby') MS.row = rowOf('start');      // (the lobby: START for the host, READY for a guest)
+    if (s === 'lobby') MS.row = 'start';      // (the lobby: START for the host, READY for a guest)
     LISTS.m.sel = 0;
     renderMenu();
   }
@@ -2100,7 +2101,7 @@
   }
   // big chevrons either side of a carousel: there is more to the left and to the right
   const CHEV = [-1, 1].map((d) => '<div class="mm-chev" data-step="' + d + '"><svg viewBox="0 0 24 48" width="26" height="52"><polyline points="' + (d < 0 ? '18,4 6,24 18,44' : '6,4 18,24 6,44') + '" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>');
-  // the setup strip: the bike's settings as chips (← → between them, Enter or a click cycles the value)
+  // the bike's settings (GARAGE's right column): one row each, ← → or Enter or a click changes the value; the keys are the rows' keys
   const SETUP = () => [
     { k: 'assist', label: T.assists, opts: [['easy', T.a0], ['sport', T.a1], ['pro', T.a2]], after: () => { Object.assign(S, AX.ELEC_PRESET[S.assist]); save(); } },
     { k: 'tc', label: T.eTC, opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']] },
@@ -2110,9 +2111,9 @@
     { k: 'cam', label: T.camera, opts: [['chase', T.c0], ['pole', T.c4], ['pov', T.c1], ['chest', T.c3], ['tv', T.c2]] }];
   function cycleSetup(i, d, list) { const it = (list || SETUP())[i]; if (!it) return; const j = it.opts.indexOf(curOpt(it)); setOpt(it, it.opts[(j + d + it.opts.length) % it.opts.length][0]); }
   function setOpt(it, v) { S[it.k] = v; save(); sound.click(); if (it.after) it.after(); renderMain(); if (it.k === 'assist' && MS.scr === 'lobby' && inLobby()) LB().update({ level: S.assist }); }      // (the lobby's list shows your level)
-  // a setting as a card: its name, and all its options with the chosen one lit (a click sets it)
-  const optCards = (list, key, focusRow, focusIdx) => list.map((it, i) => { const cur = curOpt(it);
-    return '<div class="scard' + (focusRow && i === focusIdx ? ' on' : '') + '" data-oc="' + key + ':' + i + '"><div class="lab">' + it.label + '</div><div class="segs">' +
+  // a setting as a card: its name, and all its options with the chosen one lit (a click sets it). i0: the first card's index in its list
+  const optCards = (list, key, focusRow, focusIdx, i0 = 0) => list.map((it, i) => { const cur = curOpt(it);
+    return '<div class="scard' + (focusRow && i === focusIdx ? ' on' : '') + '" data-oc="' + key + ':' + (i0 + i) + '"><div class="lab">' + it.label + '</div><div class="segs">' +
       it.opts.map((o, j) => '<span class="seg' + (o === cur ? ' on' : '') + '" data-ov="' + j + '">' + o[1] + '</span>').join('') + '</div></div>'; }).join('');
   // the race page's own settings
   const RACESET = () => (!thumbTrack(S.track).open ? [{ k: 'laps', label: T.laps, opts: [[1, '1'], [2, '2'], [3, '3'], [5, '5'], [10, '10']] }] : []).concat([
@@ -2162,38 +2163,52 @@
     if (G.state !== 'menu') return;
     if (MS.scr === 'lobby') leaveLobby(); else goScr(UP[MS.scr] || 'main');
   }
-  /* the main screen; in a lobby (MS.scr 'lobby') the same carousels and SETUP, with the lobby panel (its code, laps, the players) beside
-     them in place of the modes: what the host picks a guest sees locked; START is the host's START, a guest's READY */
+  /* the main screen: two tabs around the free middle (the bike), each a column left and right, START bottom centre and the corner on both.
+     GARAGE: the bike (left), its settings and the camera (right). FAHREN: the track and weather (left), the modes (right); in a lobby
+     (MS.scr 'lobby') the lobby panel (its code, laps, the players, watching) in place of the modes: what the host picks a guest sees
+     locked; START is the host's START, a guest's READY */
+  const MNAV = AX.MenuNav;
+  // the rows of a tab, top to bottom as Up/Down walks them, for who you are: alone, the lobby's host or a guest (one not in yet: no watching)
+  function menuRows(tab = MS.tab) {
+    if (MS.scr !== 'lobby') return MNAV.rows(tab, {});
+    const host = !hostPicks(), rows = MNAV.rows(tab, { lobby: true, host, laps: host && !thumbTrack(LB().track() || S.track).open, players: host && lobbyOthers().length > 0 });
+    return inLobby() ? rows : rows.filter((k) => k !== 'watch');
+  }
+  const onRow = (k) => MS.row === k;
+  // the other tab (Q / E, PageUp / PageDown, the pad's LB / RB, a click): the row stays if that tab has it (START, the corner), else START
+  function setTab(tab) {
+    if (!MNAV.TABS.includes(tab) || tab === MS.tab) return;
+    MS.tab = tab; MS.row = MNAV.fix(menuRows(), MS.row); sound.click(); renderMain();
+  }
   function renderMain() {
-    if (PAGES[MS.scr]) { renderPage(); return; }
-    const el = $('mMain'), lob = MS.scr === 'lobby'; if (lob) lobbyFocus();
+    const el = $('mMain');
+    if (PAGES[MS.scr]) { el.classList.remove('shell'); renderPage(); return; }
+    const lob = MS.scr === 'lobby'; MS.row = MNAV.fix(menuRows(), MS.row);      // (a row gone - the players row after the last guest, the laps on an open road: START)
     const cn = lob ? lobbyCorner() : cornerItems(), fo = (k) => (onRow(k) ? ' focus' : ''), lk = hostPicks() ? ' locked' : '';
     if (!modesOn().includes(S.pick)) S.pick = 'tt';
     MS.corner = clamp(MS.corner, 0, cn.length - 1);
     const prev = flipFrom(el);
-    const rows = '<div class="mm-row mm-tracks' + fo('track') + lk + '">' + CHEV[0] + '<div class="mm-view"><div class="mm-strip">' + strip(MENU_TRACKS, S.track, 'track', 'track-card', trackCardMain) + '</div></div>' + CHEV[1] + '</div>' +
-      '<div class="mm-row mm-modes mm-weather' + fo('weather') + lk + '">' + SKIES.map((k, i) => '<span data-sky="' + k + '" class="' + (k === S.sky ? 'on' : '') + '">' + T['wx' + i] + '</span>').join('') + (lk ? '<i class="lock-note">' + T.hostPicks + '</i>' : '') + '</div>' +
-      '<div class="mm-row mm-bikes' + fo('bike') + '">' + CHEV[0] + '<div class="mm-view"><div class="mm-strip">' + strip(AX.BIKE_ORDER, S.bike, 'bike', 'bike-card', bikeCardMain) + '</div></div>' + CHEV[1] + '</div>';
-    const setup = '<div class="mm-row mm-setup' + fo('setup') + '">' + optCards(SETUP(), 'setup', onRow('setup'), MS.chip || 0) + '</div>';
-    const start = '<div class="act-start' + fo('start') + (lob && !inLobby() ? ' locked' : '') + '" data-start="1">' + (lob ? lobbyStartLabel() : T.start) + '</div>';
-    const corner = '<div class="mm-corner' + fo('corner') + '">' + cn.map((c, i) => '<span data-corner="' + i + '" class="' + (i === MS.corner ? 'on' : '') + '">' + escH(c[0]) + '</span>').join('') + (cn.some((c) => c[1] === copyTransfer) ? '<div class="corner-note">' + escH(T.trHint) + '</div>' : '') + '</div>';
-    el.innerHTML = lob ? '<div class="lb-top"><div class="lb-col">' + rows + '</div>' + lobbyPanel() + '</div>' + setup + start + corner
-      : rows + setup + '<div class="mm-row mm-modes' + fo('mode') + '">' + modesOn().map((m) => '<span data-pick="' + m + '" class="' + (m === S.pick ? 'on' : '') + '">' + modeLabel(m) + '</span>').join('') + '</div>' + start + corner;
+    const tabs = '<div id="mTabs" class="mm-row mm-modes mm-tabs">' + MNAV.TABS.map((t) => '<span data-tab="' + t + '" class="' + (t === MS.tab ? 'on' : '') + '">' + (t === 'garage' ? T.tabGarage : T.tabFahren) + '</span>').join('') + '</div>';
+    let left, right;
+    if (MS.tab === 'garage') {
+      left = '<div class="mm-row mm-bikes' + fo('bike') + '" data-row="bike">' + CHEV[0] + '<div class="mm-view"><div class="mm-strip">' + strip(AX.BIKE_ORDER, S.bike, 'bike', 'bike-card', bikeCardMain) + '</div></div>' + CHEV[1] + '</div>';
+      right = SETUP().map((it, i) => '<div class="mm-row mm-aid' + fo(it.k) + '" data-row="' + it.k + '">' + optCards([it], 'setup', onRow(it.k), 0, i) + '</div>').join('');
+    } else {
+      left = '<div class="mm-row mm-tracks' + fo('track') + lk + '" data-row="track">' + CHEV[0] + '<div class="mm-view"><div class="mm-strip">' + strip(MENU_TRACKS, S.track, 'track', 'track-card', trackCardMain) + '</div></div>' + CHEV[1] + '</div>' +
+        '<div class="mm-row mm-modes mm-weather' + fo('weather') + lk + '" data-row="weather">' + SKIES.map((k, i) => '<span data-sky="' + k + '" class="' + (k === S.sky ? 'on' : '') + '">' + T['wx' + i] + '</span>').join('') + (lk ? '<i class="lock-note">' + T.hostPicks + '</i>' : '') + '</div>';
+      right = lob ? lobbyPanel() : '<div class="mm-row mm-modes mm-mode' + fo('mode') + '" data-row="mode">' + modesOn().map((m) => '<span data-pick="' + m + '" class="' + (m === S.pick ? 'on' : '') + '">' + modeLabel(m) + '</span>').join('') + '</div>';
+    }
+    const start = '<div class="act-start' + fo('start') + (lob && !inLobby() ? ' locked' : '') + '" data-row="start" data-start="1">' + (lob ? lobbyStartLabel() : T.start) + '</div>';
+    const corner = '<div class="mm-corner' + fo('corner') + '" data-row="corner">' + cn.map((c, i) => '<span data-corner="' + i + '" class="' + (i === MS.corner ? 'on' : '') + '">' + escH(c[0]) + '</span>').join('') + (cn.some((c) => c[1] === copyTransfer) ? '<div class="corner-note">' + escH(T.trHint) + '</div>' : '') + '</div>';
+    el.classList.add('shell');
+    el.innerHTML = tabs + '<div id="mLeft" class="mm-col">' + left + '</div><div id="mRight" class="mm-col">' + right + '</div>' + start + corner;
     flipTo(el, prev);
     el.querySelectorAll('canvas[data-map]').forEach((cv) => { const tr = thumbTrack(cv.dataset.map), c = cv.getContext('2d'); trackPath(c, tr, 192, 14, 7, 'rgba(0,0,0,0.25)'); trackPath(c, tr, 192, 14, 2.5, 'rgba(243,239,230,0.92)'); });
   }
-  /* ---- the lobby on the main screen (design E). Its rows top to bottom as Up/Down walks them (MS.row is an index into LROWS);
-     a guest walks only his own: bike, SETUP, START and the corner - the track, weather and laps are the host's, shown locked, and
-     the players row (choosing one to act on, Task 10) is the host's */
-  const LROWS = ['track', 'weather', 'bike', 'setup', 'laps', 'players', 'start', 'corner'];
-  const rowOf = (k) => (MS.scr === 'lobby' ? LROWS.indexOf(k) : ROW[k]);
-  const onRow = (k) => MS.row === rowOf(k);
+  /* ---- the lobby on the main screen (design E): a guest walks only his own rows (watching, START, the corner) - the track, weather
+     and laps are the host's, shown locked, and the players row (choosing one to act on, Task 10) is the host's (menuRows) */
   const lobbyOthers = () => { const L = LB(); return inLobby() && L.meta ? L.list().filter((q) => q.id !== L.meta.id) : []; };
   const raceOn = () => { const L = LB(); return !!(inLobby() && L.meta && L.meta.st === 'lobby' && L.list().some(racing)); };      // (not one that has ended: lobbyEnded)
-  function lobbyRows() {
-    const host = !hostPicks(), laps = !thumbTrack(LB().track() || S.track).open;
-    return LROWS.filter((k) => (k === 'track' || k === 'weather' ? host : k === 'laps' ? host && laps : k === 'players' ? host && lobbyOthers().length > 0 : k === 'start' ? inLobby() : true));
-  }
   // what the host can do with the player he has chosen in the list: [{ label, run }]. RAUSWERFEN asks once more (RAUSWERFEN?), then kicks
   function playerActs(q) {
     if (!LB().isHost()) return [];
@@ -2206,10 +2221,10 @@
   function kickAgain() { const L = LB(); if (!MS.kicked.size || L.status !== 'in' || !L.isHost()) return; for (const q of L.list()) if (MS.kicked.has(q.id)) L.send({ k: 'kick', id: q.id }); }
   // the lobby's timer, twice a second: the race's end (the host's) and the kicks again
   function lobbyTick() { netEndTick(); netEndMissed(); if ((MS.tick = (MS.tick || 0) + 1) % 4 === 0) kickAgain(); }
-  // a row that is no longer drawn (the players row after the last guest went, the laps on an open road): focus to START
-  function lobbyFocus() { const k = LROWS[MS.row]; if ((k === 'players' && !lobbyOthers().length) || (k === 'laps' && thumbTrack(LB().track() || S.track).open)) MS.row = rowOf('start'); }
-  // the corner: watch instead of riding, the link, leave (the lobby's own items, menuItems)
-  const lobbyCorner = () => menuItems().filter((it) => it.id === 'watch' || it.id === 'copy' || it.id === 'leave').map((it) => [it.label, it.run]);
+  // watching instead of riding (or riding again): the lobby's own item (menuItems), its row in the lobby panel
+  function lobbyWatch() { const it = menuItems().find((q) => q.id === 'watch'); if (it) it.run(); }
+  // the corner: the link, leave (the lobby's own items, menuItems; watching has its row in the panel)
+  const lobbyCorner = () => menuItems().filter((it) => it.id === 'copy' || it.id === 'leave').map((it) => [it.label, it.run]);
   // START in the lobby: a race already on - watch it; the host's START; a guest's READY (again: not ready)
   function lobbyGo() {
     const L = LB(), me = L.meta; if (!inLobby() || !me) return;
@@ -2220,51 +2235,21 @@
     const L = LB(), me = L.meta, inn = inLobby() && me, list = inn ? L.list() : [], host = L.host();
     let h = '<div class="mm-row lobby-panel"><div class="k">' + T.lobby + (inn ? ' · ' + list.length + ' / 4 ' + T.riders : '') + '</div><h2>' + escH(L.code || '–') + '</h2>';
     if (!inn) return h + '<p class="lb-msg">' + escH(MS.lobbyMsg || T.lbJoining) + '</p></div>';
-    if (!thumbTrack(L.track() || S.track).open) h += '<div class="mm-row mm-modes lb-laps' + (onRow('laps') ? ' focus' : '') + (hostPicks() ? ' locked' : '') + '"><i>' + T.laps + '</i>' +
+    if (!thumbTrack(L.track() || S.track).open) h += '<div class="mm-row mm-modes lb-laps' + (onRow('laps') ? ' focus' : '') + (hostPicks() ? ' locked' : '') + '" data-row="laps"><i>' + T.laps + '</i>' +
       LAP_STEPS.map((n) => '<span data-laps="' + n + '" class="' + (n === lobbyLaps() ? 'on' : '') + '">' + n + '</span>').join('') + '</div>';
     const others = lobbyOthers(); MS.pl = clamp(MS.pl || 0, 0, Math.max(0, others.length - 1));
     const sel = onRow('players') ? others[MS.pl] : null; if (!sel || sel.id !== MS.kickAsk) MS.kickAsk = null;      // (RAUSWERFEN? goes when another player or row is chosen)
-    h += '<div class="lb-list' + (sel ? ' focus' : '') + '">' + list.map((q) => {
+    h += '<div class="lb-list' + (sel ? ' focus' : '') + '" data-row="players">' + list.map((q) => {
       const watch = q.st === 'watch' || q.watch, st = atResults(q) ? T.lbAtResults : q.st === 'race' ? T.lbInRace : watch ? T.lbWatches : q.id === host ? T.lbHost : q.ready ? '✓' : '…';
       const cls = atResults(q) ? '' : q.st === 'race' ? 'busy' : watch ? 'watch' : q.ready || q.id === host ? 'ok' : '', acts = q === sel ? playerActs(q) : [];
       return '<div class="lb-pl' + (q.id === me.id ? ' me' : '') + (q === sel ? ' on' : '') + '" data-pl="' + escH(q.id) + '"><b>' + (q.id === host ? '◆' : '◇') + '</b><span class="nm">' + escH(q.name || '?') + '</span>' +
         '<span class="bk">' + escH((AX.BIKES[q.bike] || { name: '' }).name) + '</span><span class="t">' + (q.best ? AX.formatTime(q.best / 1000) + (q.wet ? '<span class="wet">' + T.wetMark + '</span>' : '') : '–') + '</span>' +
         '<i class="' + cls + '">' + st + '</i>' + acts.map((a, j) => '<span class="pbtn" data-pa="' + j + '">' + escH(a.label) + '</span>').join('') + '</div>';
     }).join('') + '</div>';
+    h += '<div class="mm-row lb-watch' + (onRow('watch') ? ' focus' : '') + '" data-row="watch"><span class="pbtn' + (onRow('watch') ? ' on' : '') + '" data-watch="1">' + (me.watch ? T.lbUnwatch : T.lbWatch) + '</span></div>';
     const rest = list.filter((q) => q.id !== me.id && !atResults(q)), allReady = rest.every((q) => q.ready);
     const msg = MS.lobbyNote || (list.some(racing) ? T.lbRacing : !rest.length ? T.lbAlone : L.isHost() ? (allReady ? T.lbHostStart : T.lbHostWait) : allReady ? T.lbAllReady : T.lbNotReady);
     return h + '<p class="lb-msg">' + escH(msg) + '</p></div>';
-  }
-  function lobbyKey(code) {
-    const up = code === 'ArrowUp' || code === 'KeyW', down = code === 'ArrowDown' || code === 'KeyS', left = code === 'ArrowLeft' || code === 'KeyA', right = code === 'ArrowRight' || code === 'KeyD';
-    const free = lobbyRows(), k = LROWS[MS.row], mine = free.includes(k);      // (a locked row - the host's - takes no key)
-    if (up || down) {
-      const to = up ? free.filter((r) => LROWS.indexOf(r) < MS.row).pop() : free.find((r) => LROWS.indexOf(r) > MS.row);
-      if (to) { MS.row = LROWS.indexOf(to); sound.click(); renderMain(); }
-      return true;
-    }
-    if (code === 'Escape' || code === 'Backspace') {      // Esc never leaves the lobby by itself: it goes to VERLASSEN in the corner, Enter there leaves
-      sound.click(); MS.row = rowOf('corner'); MS.corner = lobbyCorner().length - 1; renderMain(); return true;
-    }
-    if (!mine) return left || right || code === 'Enter' || code === 'Space';
-    if (left || right) {
-      const d = left ? -1 : 1; sound.click();
-      if (k === 'track') pickTrack(d); else if (k === 'weather') pickWeather(d); else if (k === 'bike') pickBike(d); else if (k === 'laps') hostLaps(d);
-      else if (k === 'setup') { const n = SETUP().length; MS.chip = ((MS.chip || 0) + d + n) % n; renderMain(); }
-      else if (k === 'players') { const n = lobbyOthers().length; MS.pl = n ? ((MS.pl || 0) + d + n) % n : 0; renderMain(); }
-      else if (k === 'corner') { const n = lobbyCorner().length; MS.corner = (MS.corner + d + n) % n; renderMain(); }
-      return true;
-    }
-    if (code === 'Enter' || code === 'Space') {
-      if (k === 'setup') { cycleSetup(MS.chip || 0, 1); return true; }
-      sound.click();
-      if (k === 'weather') pickWeather(1); else if (k === 'laps') hostLaps(1);
-      else if (k === 'players') { const q = lobbyOthers()[MS.pl || 0], a = q && playerActs(q)[0]; if (a) a.run(); }
-      else if (k === 'corner') lobbyCorner()[MS.corner][1]();
-      else lobbyGo();
-      return true;
-    }
-    return false;
   }
   /* the carousels: a running position per row, so each card keeps its slot from one draw to the next and slides
      from where it was to where it belongs (two cards wait beyond each edge to slide in) */
@@ -2289,7 +2274,7 @@
   // swiping the strip: drag it with the mouse or a finger, or a sideways two-finger swipe on a trackpad
   function initSwipe() {
     const el = $('mMain'); let dr = null, acc = 0, lastW = 0;
-    const pick = (bikes, d) => { MS.row = rowOf(bikes ? 'bike' : 'track'); if (bikes) pickBike(d); else pickTrack(d); };
+    const pick = (bikes, d) => { MS.row = bikes ? 'bike' : 'track'; if (bikes) pickBike(d); else pickTrack(d); };
     el.addEventListener('pointerdown', (e) => { const v = e.target.closest('.mm-view'); if (!v || e.button || v.closest('.locked')) return;      // (a guest's track is the host's)
       dr = { v, st: v.firstChild, x0: e.clientX, dx: 0, on: false, id: e.pointerId, bikes: !!v.closest('.mm-bikes') }; });
     el.addEventListener('pointermove', (e) => { if (!dr || e.pointerId !== dr.id) return; dr.dx = e.clientX - dr.x0;
@@ -2329,17 +2314,39 @@
     if (S.pick === 'friends') { createLobby(); return; }
     S.mode = S.pick === 'race' ? 'race' : 'tt'; if (S.mode === 'tt') G.boardGhost = null; save(); startFromMenu();
   }
-  const ROW = { track: 0, weather: 1, bike: 2, setup: 3, mode: 4, start: 5, corner: 6 };      // the rows of the solo main screen, top to bottom
+  /* the keys of the main screen, alone and in a lobby: Q / E (PageUp / PageDown, the pad's LB / RB) the tab, Up / Down the rows of the
+     tab (menuRows), Left / Right only the focused row's value, Enter its action (START on a carousel row). Escape: nothing when alone (there
+     is nothing behind it); in a lobby it never leaves by itself, it goes to VERLASSEN in the corner and Enter there leaves */
   function mainKey(code) {
     const up = code === 'ArrowUp' || code === 'KeyW', down = code === 'ArrowDown' || code === 'KeyS', left = code === 'ArrowLeft' || code === 'KeyA', right = code === 'ArrowRight' || code === 'KeyD';
-    if (up || down) { MS.row = clamp(MS.row + (up ? -1 : 1), 0, ROW.corner); sound.click(); renderMain(); return true; }
+    const lob = MS.scr === 'lobby', corner = () => (lob ? lobbyCorner() : cornerItems());
+    if (code === 'KeyQ' || code === 'PageUp' || code === 'KeyE' || code === 'PageDown') { setTab(MNAV.tabStep(MS.tab, code === 'KeyQ' || code === 'PageUp' ? -1 : 1)); return true; }
+    const rows = menuRows(), k = MS.row;
+    if (up || down) { const to = MNAV.step(rows, k, up ? -1 : 1); if (to !== k) { MS.row = to; sound.click(); renderMain(); } return true; }
+    if (code === 'Escape' || code === 'Backspace') {
+      if (!lob) return false;
+      sound.click(); MS.row = 'corner'; MS.corner = lobbyCorner().length - 1; renderMain(); return true;
+    }
+    if (!rows.includes(k)) return left || right || code === 'Enter' || code === 'Space';      // (a locked row - the host's - takes no key)
+    const aid = SETUP().findIndex((it) => it.k === k);
     if (left || right) {
-      const d = left ? -1 : 1; sound.click();
-      if (MS.row === ROW.track) pickTrack(d); else if (MS.row === ROW.weather) pickWeather(d); else if (MS.row === ROW.bike) pickBike(d); else if (MS.row === ROW.setup) { const n = SETUP().length; MS.chip = ((MS.chip || 0) + d + n) % n; renderMain(); } else if (MS.row === ROW.mode) pickMode(d);
-      else if (MS.row === ROW.corner) { const n = cornerItems().length; MS.corner = (MS.corner + d + n) % n; renderMain(); }
+      const d = left ? -1 : 1;
+      if (aid >= 0) { cycleSetup(aid, d); return true; }
+      sound.click();
+      if (k === 'track') pickTrack(d); else if (k === 'weather') pickWeather(d); else if (k === 'bike') pickBike(d); else if (k === 'mode') pickMode(d); else if (k === 'laps') hostLaps(d);
+      else if (k === 'players') { const n = lobbyOthers().length; MS.pl = n ? ((MS.pl || 0) + d + n) % n : 0; renderMain(); }
+      else if (k === 'corner') { const n = corner().length; MS.corner = (MS.corner + d + n) % n; renderMain(); }
       return true;
     }
-    if (code === 'Enter' || code === 'Space') { if (MS.row === ROW.setup) { cycleSetup(MS.chip || 0, 1); return true; } sound.click(); if (MS.row === ROW.weather) pickWeather(1); else if (MS.row === ROW.mode) goScr(S.pick); else if (MS.row === ROW.corner) cornerItems()[MS.corner][1](); else mainStart(); return true; }
+    if (code === 'Enter' || code === 'Space') {
+      if (aid >= 0) { cycleSetup(aid, 1); return true; }
+      sound.click();
+      if (k === 'weather') pickWeather(1); else if (k === 'mode') goScr(S.pick); else if (k === 'laps') hostLaps(1); else if (k === 'watch') lobbyWatch();
+      else if (k === 'players') { const q = lobbyOthers()[MS.pl || 0], a = q && playerActs(q)[0]; if (a) a.run(); }
+      else if (k === 'corner') corner()[MS.corner][1]();
+      else if (lob) lobbyGo(); else mainStart();
+      return true;
+    }
     return false;
   }
   function mainClick(e) {
@@ -2355,24 +2362,26 @@
       return;
     }
     const lob = MS.scr === 'lobby'; if (MS.scr !== 'main' && !lob) return;
+    const tb = e.target.closest('[data-tab]'); if (tb) { sound.init(); setTab(tb.dataset.tab); return; }
     if (e.target.closest('.locked')) return;      // (in a lobby a guest's track, weather and laps are the host's)
     const oc = e.target.closest('[data-oc]');
-    if (oc) { sound.init(); const i = +oc.dataset.oc.split(':')[1], sg = e.target.closest('[data-ov]'), it = SETUP()[i]; MS.row = rowOf('setup'); MS.chip = i; if (sg) setOpt(it, it.opts[+sg.dataset.ov][0]); else cycleSetup(i, 1); return; }
-    const t = e.target.closest('[data-step],[data-track],[data-sky],[data-bike],[data-pick],[data-start],[data-corner],[data-laps],[data-pa],[data-pl]'); if (!t) return;
+    if (oc) { sound.init(); const i = +oc.dataset.oc.split(':')[1], sg = e.target.closest('[data-ov]'), it = SETUP()[i]; MS.row = it.k; if (sg) setOpt(it, it.opts[+sg.dataset.ov][0]); else cycleSetup(i, 1); return; }
+    const t = e.target.closest('[data-step],[data-track],[data-sky],[data-bike],[data-pick],[data-start],[data-corner],[data-laps],[data-pa],[data-pl],[data-watch]'); if (!t) return;
     if (t.closest('.mm-view') && performance.now() - (MS.dragT || 0) < 350) return;      // the end of a swipe, not a click
     sound.init(); sound.click(); const ds = t.dataset;
-    if (ds.step) { const bikes = !!t.closest('.mm-bikes'); MS.row = rowOf(bikes ? 'bike' : 'track'); if (bikes) pickBike(+ds.step); else pickTrack(+ds.step); return; }
-    if (ds.sky) { MS.row = rowOf('weather'); setWeather(ds.sky); }
-    else if (ds.track) { MS.row = rowOf('track'); if (+ds.off) pickTrack(+ds.off); else renderMain(); }
-    else if (ds.bike) { MS.row = rowOf('bike'); if (+ds.off) pickBike(+ds.off); else renderMain(); }
-    else if (ds.pick) { MS.row = ROW.mode; S.pick = ds.pick; save(); goScr(ds.pick); }
-    else if (ds.laps) { MS.row = rowOf('laps'); setLaps(+ds.laps); }
+    if (ds.step) { const bikes = !!t.closest('.mm-bikes'); MS.row = bikes ? 'bike' : 'track'; if (bikes) pickBike(+ds.step); else pickTrack(+ds.step); return; }
+    if (ds.sky) { MS.row = 'weather'; setWeather(ds.sky); }
+    else if (ds.track) { MS.row = 'track'; if (+ds.off) pickTrack(+ds.off); else renderMain(); }
+    else if (ds.bike) { MS.row = 'bike'; if (+ds.off) pickBike(+ds.off); else renderMain(); }
+    else if (ds.pick) { MS.row = 'mode'; S.pick = ds.pick; save(); goScr(ds.pick); }
+    else if (ds.laps) { MS.row = 'laps'; setLaps(+ds.laps); }
+    else if (ds.watch) { MS.row = 'watch'; lobbyWatch(); }
     else if (ds.pl || ds.pa) {      // the host chooses a player in the list (and what to do with him, playerActs)
       const o = lobbyOthers(), i = o.findIndex((q) => q.id === (ds.pl || t.closest('[data-pl]').dataset.pl)); if (hostPicks() || i < 0) return;
-      MS.row = rowOf('players'); MS.pl = i; if (ds.pa) { const a = playerActs(o[i])[+ds.pa]; if (a) a.run(); } else renderMain();
+      MS.row = 'players'; MS.pl = i; if (ds.pa) { const a = playerActs(o[i])[+ds.pa]; if (a) a.run(); } else renderMain();
     }
-    else if (ds.start) { MS.row = rowOf('start'); if (lob) lobbyGo(); else mainStart(); }
-    else if (ds.corner) { MS.row = rowOf('corner'); MS.corner = +ds.corner; (lob ? lobbyCorner() : cornerItems())[MS.corner][1](); }
+    else if (ds.start) { MS.row = 'start'; if (lob) lobbyGo(); else mainStart(); }
+    else if (ds.corner) { MS.row = 'corner'; MS.corner = +ds.corner; (lob ? lobbyCorner() : cornerItems())[MS.corner][1](); }
   }
   // the bike's settings as rows: the pause's aids (pauseAids)
   function bikeSet() {
@@ -2687,6 +2696,6 @@
       if (tr) askTake(tr, join); else join();      // (the question first, the lobby behind it)
     }, 40);
   }
-  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._camera = camera; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu, backToLobby, padStart, goScr, mainKey, navKey, renderMain, menuItems, pauseItems: () => LISTS.p.items, menuItem: (id) => { const it = menuItems().find((q) => q.id === id); if (it && it.run) it.run(); return !!it; } }; G._netOrder = () => netOrder(); G._lobbyMsg = (m) => lobbyMsg(m); G._netEnd = () => ({ ne: Object.assign({}, NE), at: netEndAt(), endIn: netEndIn(), now: AX.Online.now() }); /* (hooks for tools/net/lobby-checks.md) */ G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
+  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._camera = camera; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu, backToLobby, padStart, goScr, setTab, mainKey, navKey, renderMain, menuItems, pauseItems: () => LISTS.p.items, menuItem: (id) => { const it = menuItems().find((q) => q.id === id); if (it && it.run) it.run(); return !!it; } }; G._netOrder = () => netOrder(); G._lobbyMsg = (m) => lobbyMsg(m); G._netEnd = () => ({ ne: Object.assign({}, NE), at: netEndAt(), endIn: netEndIn(), now: AX.Online.now() }); /* (hooks for tools/net/lobby-checks.md) */ G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
   boot();
 })();

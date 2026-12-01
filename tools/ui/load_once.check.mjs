@@ -18,19 +18,20 @@ async function solo() {
     page = await openGame(srv.port, { net: { mbit: 20, latencyMs: 20 }, settings: { track: 'pass' } });
     await page.waitFor('window.APEX && APEX.state === "menu" && APEX.world && document.getElementById("loading").classList.contains("hidden")', 120000);
     const b0 = await builds(page);
-    for (let k = 0; k < 5; k++) await page.key('ArrowUp');      // the track row
+    for (let k = 0; k < 5; k++) await page.key('ArrowUp');      // the track row (FAHREN)
     for (let k = 0; k < 6; k++) { await page.key('ArrowRight'); await sleep(150); }
     ok(await page.ev('APEX._settings.track') === 'oberjoch', 'six tracks on: Oberjoch (' + await page.ev('APEX._settings.track') + ')');
     const bike0 = await page.ev('APEX._settings.bike');
-    await page.key('ArrowDown'); await page.key('ArrowDown'); await page.key('ArrowRight'); await sleep(1000);
+    await page.key('KeyQ'); for (let k = 0; k < 9; k++) await page.key('ArrowUp');      // GARAGE, the bike row
+    await page.key('ArrowRight'); await sleep(1000);
     ok(await page.ev('APEX._settings.bike') !== bike0, 'another bike picked');
-    await page.key('ArrowDown'); await page.key('Enter'); await sleep(300);
+    await page.key('ArrowDown'); await page.key('Enter'); await sleep(300);      // (the assist level)
     ok(await builds(page) === b0, 'choosing builds nothing (' + b0 + ' -> ' + await builds(page) + ')');
     const worlds = page.requests().filter((u) => /tracks\/[^/]+\.world\.js/.test(u));
     ok(worlds.length === 0, 'choosing fetches no world file (' + worlds.join(' ') + ')');
     await watchLoad(page);
-    await page.key('ArrowDown'); await page.key('ArrowDown');
-    ok(await page.ev('APEX._ms.row') === 5, 'on START');
+    for (let k = 0; k < 6; k++) await page.key('ArrowDown');
+    ok(await page.ev('APEX._ms.row') === 'start', 'on START');
     await page.key('Enter');
     await page.waitFor('APEX.state === "countdown"', 180000);
     const log = await page.ev('window.__load'), pct = log.map((t) => /(\d+)\s*%/.exec(t)).filter(Boolean).map((m) => +m[1]);
@@ -51,14 +52,16 @@ async function inLobby(p, who) {
   try { await p.waitFor('window.AX && AX.Online.Lobby.status === "in" && APEX.state === "menu" && APEX.world && document.getElementById("loading").classList.contains("hidden")', 300000); }
   catch (e) { throw new Error(who + ' not in the lobby: ' + await p.ev('JSON.stringify({ lobby: window.AX && AX.Online.Lobby.status, up: window.AX && AX.Online.up, state: window.APEX && APEX.state, world: !!(window.APEX && APEX.world), scr: window.APEX && APEX._ms.scr, msg: window.APEX && APEX._ms.lobbyMsg })').catch(() => '?')); }
 }
-// the lobby is the main screen (Task 9): its rows by keys, as a player moves on it (APEX._ms.row: an index into these)
-const LROWS = ['track', 'weather', 'bike', 'setup', 'laps', 'players', 'start', 'corner'];
+// the lobby is the main screen (Task 9): its rows by keys, as a player moves on it (APEX._ms.row: a row key; the rows of the tab on
+// show are the [data-row] elements, top to bottom; a row on the other tab: Q / E first)
 async function toRow(p, name) {
-  for (let k = 0; k < 10; k++) {
-    const r = LROWS[await p.ev('APEX._ms.row')]; if (r === name) return;
-    await p.key(LROWS.indexOf(r) > LROWS.indexOf(name) ? 'ArrowUp' : 'ArrowDown');
+  for (let k = 0; k < 12; k++) {
+    const st = await p.ev('({ tab: APEX._ms.tab, r: APEX._ms.row, rows: [...document.querySelectorAll("#mMain [data-row]")].map((e) => e.dataset.row) })');
+    if (st.r === name) return;
+    if (!st.rows.includes(name)) { await p.key(st.tab === 'garage' ? 'KeyE' : 'KeyQ'); continue; }
+    await p.key(st.rows.indexOf(st.r) > st.rows.indexOf(name) ? 'ArrowUp' : 'ArrowDown');
   }
-  throw new Error('row ' + name + ' not reached (' + LROWS[await p.ev('APEX._ms.row')] + ')');
+  throw new Error('row ' + name + ' not reached (' + await p.ev('APEX._ms.row') + ')');
 }
 async function lobby() {
   const srv = await startServer({ lobby: true });
@@ -106,7 +109,7 @@ async function boot() {
     ok(st.chosen === 'oberjoch' && st.card === 'oberjoch', 'the card shows the saved Oberjoch (' + st.card + ')');
     ok(fetched.length === 0 && !st.oj, 'Oberjoch\'s world neither fetched nor loaded before START (' + fetched.length + ')');
     await watchLoad(page);
-    ok(await page.ev('APEX._ms.row') === 5, 'on START'); await page.key('Enter');
+    ok(await page.ev('APEX._ms.row') === 'start', 'on START'); await page.key('Enter');
     await page.waitFor('APEX.state === "countdown"', 180000);
     const log = await page.ev('window.__load'), pct = log.map((t) => /(\d+)\s*%/.exec(t)).filter(Boolean).map((m) => +m[1]);
     ok(pct.length >= 2 && pct.every((v, i) => i === 0 || v >= pct[i - 1]) && pct[pct.length - 1] > pct[0], 'START: Oberjoch\'s download in percent (' + pct[0] + ' .. ' + pct[pct.length - 1] + ', ' + pct.length + ' steps)');
@@ -125,7 +128,7 @@ async function bootCircuit() {
     await sleep(500);
     const st = await page.ev('({ builds: APEX._builds, shown: APEX.track.id, card: (document.querySelector(".mm-tracks .mm-card.on") || {}).dataset.track })');
     ok(st.builds === 1 && st.shown === 'capovento' && st.card === 'capovento', 'a saved circuit: the boot builds it, card and world match (' + st.shown + ' / ' + st.card + ', ' + st.builds + ' build)');
-    ok(await page.ev('APEX._ms.row') === 5, 'on START'); await page.key('Enter');
+    ok(await page.ev('APEX._ms.row') === 'start', 'on START'); await page.key('Enter');
     await page.waitFor('APEX.state === "countdown" || APEX.state === "race"', 120000);
     ok(await page.ev('APEX._builds') === 1 && await page.ev('APEX.track.id') === 'capovento', 'START builds nothing more (' + await page.ev('APEX._builds') + ' build in all)');
   } catch (e) { bad++; console.log('FAIL ' + e.message); }

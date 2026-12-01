@@ -1,6 +1,7 @@
 /* APEX: the lobby is the main screen (Phase 1 design E). Two browsers in one lobby (tools/lobbyserve.py, no Supabase): A first, the host;
-   B the guest. The main screen in lobby mode has the track carousel and a lobby panel with the code and a row per player (bike, best time,
-   ready). The guest's track, weather and laps are the host's (shown locked, skipped by Up/Down): from START two ArrowUps land on his bike.
+   B the guest. The main screen in lobby mode (FAHREN) has the track carousel and a lobby panel with the code and a row per player (bike,
+   best time, ready). The guest's track, weather and laps are the host's (shown locked, skipped by Up/Down): from START ArrowUp lands on
+   his watching row and goes no further; his bike is on GARAGE.
    A guest's new bike shows in the host's list; the host's new track and weather show in the guest's cards and build nothing; the host's
    START waits for everyone to be ready; a player's server best (his own, on the lobby track with his bike) shows in the list, with NASS
    when it was wet. B's net is slow and his background bikes held: his own new bike is still downloading when the host presses START,
@@ -13,8 +14,9 @@ import { startServer, openGame, sleep } from './lib.mjs';
 let bad = 0;
 const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) bad++; };
 const shots = process.env.SHOTS;
-const ROWS = ['track', 'weather', 'bike', 'setup', 'laps', 'players', 'start', 'corner'];      // the lobby's rows (APEX._ms.row is an index into these)
-const row = (p) => p.ev('APEX._ms.row').then((i) => ROWS[i]);
+const row = (p) => p.ev('APEX._ms.row');      // (a row key: AX.MenuNav.rows)
+// keys on a row: the row set and the keys pressed in one go (a lobby update in between would draw the screen and put a guest's locked row back to START)
+const keysAt = (p, r, codes) => p.ev(`(() => { APEX._ms.row = ${JSON.stringify(r)}; for (const code of ${JSON.stringify(codes)}) for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code, key: code, bubbles: true, cancelable: true })); })()`);
 const builds = (p) => p.ev('APEX._builds');
 const me = (n) => ({ apex_online_v1: { id: 'test-' + n, secret: 'secret-' + n, name: n } });
 const NOT_READY = 'Noch nicht alle bereit.';
@@ -47,18 +49,17 @@ try {
   ok(look.rows === 2 && look.code.includes('TESTA'), 'A: the panel shows the code and 2 player rows (' + look.rows + ')');
   ok((await A.ev('document.getElementById("mFoot").textContent')).includes('Esc'), 'A: the lobby footer comes from the hint rows (Esc in it)');
 
-  // the guest: START first; Up skips the host's rows (track, weather, laps)
-  ok(await row(B) === 'start', 'B starts on START (' + await row(B) + ')');
+  // the guest: START first on FAHREN; Up skips the host's rows (track, weather, laps)
+  ok(await row(B) === 'start' && await B.ev('APEX._ms.tab') === 'fahren', 'B starts on FAHREN, START (' + await row(B) + ')');
   ok((await B.ev('document.querySelector("#mMain .act-start").textContent')) === 'BEREIT', 'B: START reads BEREIT for a guest');
-  await B.key('ArrowUp'); ok(await row(B) === 'setup', 'B: ArrowUp from START: setup');
-  await B.key('ArrowUp'); ok(await row(B) === 'bike', 'B: ArrowUp again: bike (' + await row(B) + ')');
-  await B.key('ArrowUp'); ok(await row(B) === 'bike', 'B: no further up: track and weather are the host\'s');
+  await B.key('ArrowUp'); ok(await row(B) === 'watch', 'B: ArrowUp from START: his watching row (' + await row(B) + ')');
+  await B.key('ArrowUp'); ok(await row(B) === 'watch', 'B: no further up: track and weather are the host\'s');
   const locked = await B.ev('[...document.querySelectorAll("#mMain .mm-row.locked")].map((r) => r.className).join(" | ")');
   ok(/mm-tracks/.test(locked) && /mm-weather/.test(locked) && (await B.ev('document.getElementById("mMain").textContent')).includes('WÄHLT DER GASTGEBER'), 'B: track and weather shown locked, with the note (' + locked + ')');
   // Escape never leaves the lobby by itself: it goes to VERLASSEN in the corner
   await B.key('Escape');
   ok(await row(B) === 'corner' && await B.ev('AX.Online.Lobby.status') === 'in' && await B.ev('document.querySelector("#mMain .mm-corner span.on").textContent') === 'VERLASSEN', 'B: Escape: the corner\'s VERLASSEN, still in the lobby');
-  await B.ev('APEX._ms.row = ' + ROWS.indexOf('bike'));
+  await B.key('KeyQ'); await B.ev('APEX._ms.row = "bike"');      // (GARAGE: his bike)
 
   // the guest's new bike shows in the host's list within 2 s
   const bk0 = await B.ev('APEX._settings.bike');
@@ -69,8 +70,9 @@ try {
 
   // the guest cannot pick the track or the weather
   const tr0 = await B.ev('APEX._settings.track'), sk0 = await B.ev('APEX._settings.sky');
-  await B.ev('APEX._ms.row = 0'); await B.key('ArrowRight'); await B.key('Enter');
-  await B.ev('APEX._ms.row = 1'); await B.key('ArrowRight');
+  await B.key('KeyE');      // (FAHREN)
+  await keysAt(B, 'track', ['ArrowRight', 'Enter']);
+  await keysAt(B, 'weather', ['ArrowRight']);
   await sleep(300);
   ok(await B.ev('APEX._settings.track') === tr0 && await B.ev('APEX._settings.sky') === sk0, 'B: ArrowRight on the track and weather rows changes nothing');
   ok(!(await A.ev('AX.Online.Lobby.peers["test-Bert"].ready')), '... and Enter on the locked track row did not set him ready');
@@ -78,8 +80,8 @@ try {
   ok(await B.ev('APEX._settings.track') === tr0, 'B: a click on the track chevron changes nothing');
 
   // the host picks track and weather: the guest's cards follow, nothing is built
-  await A.ev('APEX._ms.row = 0'); await A.key('ArrowRight'); await A.key('ArrowRight');
-  await A.ev('APEX._ms.row = 1'); await A.key('ArrowRight');
+  await A.ev('APEX._ms.row = "track"'); await A.key('ArrowRight'); await A.key('ArrowRight');
+  await A.ev('APEX._ms.row = "weather"'); await A.key('ArrowRight');
   const tr = await A.ev('APEX._settings.track'), sk = await A.ev('APEX._settings.sky');
   ok(tr !== tr0 && sk !== sk0, 'A: the host picked ' + tr + ' and ' + sk);
   // (30 s: a slow guest's page may be busy a few seconds drawing the cards of a bike that just came in)
@@ -89,17 +91,18 @@ try {
   ok(await builds(A) === a0 && await builds(B) === b0, 'the host\'s picks built nothing (' + (await builds(A) - a0) + ', ' + (await builds(B) - b0) + ')');
 
   // the host's START with the guest not ready: the note, no start
-  await A.ev('APEX._ms.row = ' + ROWS.indexOf('start')); await A.key('Enter'); await sleep(300);
+  await A.ev('APEX._ms.row = "start"'); await A.key('Enter'); await sleep(300);
   ok((await A.ev('document.getElementById("mMain").textContent')).includes(NOT_READY) && await A.ev('APEX.state') === 'menu', 'A: START with B not ready says "' + NOT_READY + '"');
 
   // the host's players row: Left/Right picks a player (Task 10 hangs its action there)
-  await A.key('ArrowUp'); ok(await row(A) === 'players', 'A: ArrowUp from START: the players row (' + await row(A) + ')');
+  await A.key('ArrowUp'); ok(await row(A) === 'watch', 'A: ArrowUp from START: his watching row (' + await row(A) + ')');
+  await A.key('ArrowUp'); ok(await row(A) === 'players', 'A: ArrowUp again: the players row (' + await row(A) + ')');
   ok((await A.ev('(document.querySelector("#mMain .lobby-panel .lb-pl.on") || {}).textContent || ""')).includes('Bert'), 'A: the other player is selected');
 
   // a best time: B's own server best on the lobby track with his bike, wet
   await B.ev(`AX.Online.board = async (track, bike) => ({ track, bike, riders: 1, me: { place: 1, of: 1, time: 101.234, runId: 'r1' },
     rows: [{ place: 1, runId: 'r1', name: 'Bert', me: true, bike, weather: 'wet', time: 101.234 }] })`);
-  await B.ev('APEX._ms.row = ' + ROWS.indexOf('bike')); await B.key('ArrowLeft'); await B.key('ArrowLeft');      // (back past his first bike: one he has not got)
+  await B.key('KeyQ'); await B.ev('APEX._ms.row = "bike"'); await B.key('ArrowLeft'); await B.key('ArrowLeft');      // (back past his first bike: one he has not got)
   const bk2 = await B.ev('APEX._settings.bike'), name2 = await B.ev('AX.BIKES[APEX._settings.bike].name'), file2 = await B.ev('AX.Assets.bikeFile(APEX._settings.bike)');
   try { await A.waitFor(`[...document.querySelectorAll('#mMain .lobby-panel .lb-pl')].some((r) => r.textContent.includes('Bert') && r.textContent.includes('1:41.2') && r.textContent.includes(${JSON.stringify(name2)}))`, 15000); } catch (e) { /* below */ }      // (the stub answers for every bike: wait for his last one)
   const rb = await rowOf(A, 'Bert');
@@ -112,16 +115,17 @@ try {
   ok(!!hostFile, 'B has not got the host\'s bike (' + hostBike + ')');
   await B.ev(`(() => { window.__load = []; const el = document.getElementById('loadText');
     new MutationObserver(() => { const t = el.textContent; if (window.__load[window.__load.length - 1] !== t) { window.__load.push(t); if (/Warte|Waiting/.test(t)) window.__atWait = { own: AX.Assets.bikeReady(${JSON.stringify(bk2)}), host: AX.Assets.bikeReady(${JSON.stringify(hostBike)}) }; } }).observe(el, { childList: true, characterData: true, subtree: true }); })()`);
-  await B.key('ArrowDown'); await B.key('ArrowDown'); ok(await row(B) === 'start', 'B: two ArrowDowns: START');
+  for (let k = 0; k < 7; k++) await B.key('ArrowDown');
+  ok(await row(B) === 'start', 'B: ArrowDown past his aids and camera: START');
   await B.key('Enter');
   await A.waitFor('AX.Online.Lobby.peers["test-Bert"] && AX.Online.Lobby.peers["test-Bert"].ready', 30000);
   ok((await rowOf(A, 'Bert')).includes('✓'), 'A: B\'s row shows him ready');
   if (shots) {
-    fs.mkdirSync(shots, { recursive: true }); await A.ev('APEX._ms.row = ' + ROWS.indexOf('start') + '; APEX._ui.renderMain()'); await sleep(2500);
+    fs.mkdirSync(shots, { recursive: true }); await A.ev('APEX._ms.row = "start"; APEX._ui.renderMain()'); await sleep(2500);
     await A.shot(path.join(shots, 'task-9-host.png')); await B.shot(path.join(shots, 'task-9-guest.png'));
   }
   await A.ev(`(() => { const L = AX.Online.Lobby, s0 = L.send; L.send = (m) => { if (m.k === 'start') window.__start = { prep: (L.peers['test-Bert'] || {}).prep, race: m.race }; return s0(m); }; })()`);
-  await A.ev('APEX._ms.row = ' + ROWS.indexOf('start')); await A.key('Enter');
+  await A.ev('APEX._ms.row = "start"'); await A.key('Enter');
   await A.waitFor('APEX.state === "countdown" || APEX.state === "race"', 300000); await B.waitFor('APEX.state === "countdown" || APEX.state === "race"', 300000);
   const log = await B.ev('window.__load'), pct = log.map((t) => /(\d+)\s*%/.exec(t)).filter(Boolean).map((m) => +m[1]);
   ok(pct.length >= 2 && pct[pct.length - 1] > pct[0], 'B: the loading screen counts his downloads up in percent (' + pct.join(' ') + ')');

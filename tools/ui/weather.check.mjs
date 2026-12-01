@@ -14,9 +14,9 @@ try {
   page = await openGame(srv.port, { settings: { track: 'waldmoto', sky: 'violet', lang: 'de' } });
   await page.waitFor('window.APEX && APEX.state === "menu" && APEX.world && document.getElementById("loading").classList.contains("hidden")', 120000);
   const b0 = await page.ev('APEX._builds');
-  ok(await page.ev('APEX._ms.row') === 5, 'the menu opens on START, row 5 (' + await page.ev('APEX._ms.row') + ')');
-  for (let k = 0; k < 4; k++) await page.key('ArrowUp');
-  ok(await page.ev('APEX._ms.row') === 1, 'ArrowUp x4: the weather row');
+  ok(await page.ev('APEX._ms.row') === 'start' && await page.ev('APEX._ms.tab') === 'fahren', 'the menu opens on FAHREN, START (' + await page.ev('APEX._ms.row') + ')');
+  for (let k = 0; k < 2; k++) await page.key('ArrowUp');
+  ok(await page.ev('APEX._ms.row') === 'weather', 'ArrowUp x2 (mode, weather): the weather row');
   if (shots) { fs.mkdirSync(shots, { recursive: true }); await page.shot(path.join(shots, 'task-5-weather-dry.png')); }
   await page.key('ArrowRight');
   ok(await page.ev('APEX._settings.sky') === 'blue', 'right: blue');
@@ -29,7 +29,7 @@ try {
   if (shots) await page.shot(path.join(shots, 'task-5-weather-wet.png'));
   // a click on a label picks it
   await page.ev('document.querySelector(".mm-weather [data-sky=\\"blue\\"]").click()');
-  ok(await page.ev('APEX._settings.sky') === 'blue' && await page.ev('APEX._ms.row') === 1, 'click on KLAR picks blue');
+  ok(await page.ev('APEX._settings.sky') === 'blue' && await page.ev('APEX._ms.row') === 'weather', 'click on KLAR picks blue');
   await page.ev('document.querySelector(".mm-weather [data-sky=\\"rain\\"]").click()');
   ok(await page.ev('APEX._builds') === b0, 'clicking builds nothing');
   // no sky row in the settings
@@ -38,7 +38,7 @@ try {
   ok(await page.ev('APEX._ui.menuItems().some((i) => i.k === "quality")') === true, '... and still the quality row');
   await page.ev('APEX._ui.goScr("main")');
   // START builds the rain sky once
-  await page.ev('APEX._ms.row = 5'); await page.key('Enter');
+  await page.ev('APEX._ms.row = "start"'); await page.key('Enter');
   await page.waitFor('APEX.state === "countdown" || APEX.state === "race"', 120000);
   ok(await page.ev('APEX._builds') === b0 + 1, 'START built once (' + b0 + ' -> ' + await page.ev('APEX._builds') + ')');
   ok(await page.ev('APEX.player.weather') === 'wet' && !!await page.ev('APEX.world.wet'), 'rain: wet bike and wet world');

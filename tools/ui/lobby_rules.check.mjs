@@ -16,8 +16,7 @@ import { startServer, openGame, sleep } from './lib.mjs';
 let bad = 0;
 const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) bad++; };
 const shots = process.env.SHOTS;
-const ROWS = ['track', 'weather', 'bike', 'setup', 'laps', 'players', 'start', 'corner'];      // the lobby's rows (APEX._ms.row is an index into these)
-const row = (p) => p.ev('APEX._ms.row').then((i) => ROWS[i]);
+const row = (p) => p.ev('APEX._ms.row');      // (a row key: AX.MenuNav.rows)
 const me = (n) => ({ apex_online_v1: { id: 'test-' + n, secret: 'secret-' + n, name: n } });
 const KICKED = 'Vom Gastgeber aus der Lobby entfernt.', ASK = 'RAUSWERFEN?', END_IN = 'ENDE IN', DNF = 'nicht im Ziel', BACK = 'ZURÜCK ZUR LOBBY';
 const IN = 'window.AX && AX.Online.Lobby.status === "in" && APEX.state === "menu" && APEX.world && document.getElementById("loading").classList.contains("hidden")';
@@ -50,7 +49,8 @@ try {
   // the host picks C in the list: Enter asks, Enter again kicks
   await A.ev(`(() => { const L = AX.Online.Lobby, s0 = L.send; window.__kicks = []; L.send = (m) => { if (m.k === 'kick') window.__kicks.push({ id: m.id, t: Date.now() }); return s0(m); }; })()`);
   ok(await row(A) === 'start', 'A starts on START');
-  await A.key('ArrowUp'); ok(await row(A) === 'players', 'A: ArrowUp: the players row');
+  await A.key('ArrowUp'); ok(await row(A) === 'watch', 'A: ArrowUp: his watching row');
+  await A.key('ArrowUp'); ok(await row(A) === 'players', 'A: ArrowUp again: the players row');
   for (let k = 0; k < 3 && !(await selRow(A)).includes('Cleo'); k++) await A.key('ArrowRight');
   ok((await selRow(A)).includes('Cleo'), 'A: Cleo chosen in the list');
   await A.key('Enter');
@@ -87,7 +87,7 @@ try {
   try { await A.waitFor('AX.Online.Lobby.list().length === 2', 10000); } catch (e) { /* below */ }
 
   // focus: the laps row goes with an open road
-  await A.ev('APEX._ms.row = ' + ROWS.indexOf('laps') + '; APEX._ui.renderMain()');
+  await A.ev('APEX._ms.row = "laps"; APEX._ui.renderMain()');
   ok(await row(A) === 'laps', 'A: on the laps row');
   await A.ev('APEX._settings.track = "pass"; AX.Online.Lobby.update({ track: "pass" })'); await sleep(200);
   ok(await row(A) === 'start' && !!(await A.ev('document.querySelector("#mMain .act-start.focus")')), 'A: the track an open road (no laps row): focus on START (' + await row(A) + ')');
@@ -97,7 +97,7 @@ try {
   // the race: B ready, A START
   ok(await row(B) === 'start', 'B on START'); await B.key('Enter');
   await A.waitFor('AX.Online.Lobby.peers["test-Bert"] && AX.Online.Lobby.peers["test-Bert"].ready', 20000);
-  await A.ev('APEX._ms.row = ' + ROWS.indexOf('start')); await A.key('Enter');
+  await A.ev('APEX._ms.row = "start"'); await A.key('Enter');
   await A.waitFor('APEX.state === "race"', 300000); await B.waitFor('APEX.state === "race"', 300000);
   // B loses the host's 'end' (a broadcast can go missing): he must be out all the same
   await B.ev(`(() => { const L = AX.Online.Lobby, o = L.onmsg; window.__endLost = 0; L.onmsg = (m) => { if (m.k === 'end') { window.__endLost++; return; } o(m); }; })()`);
@@ -146,7 +146,7 @@ try {
 
   // focus: the players row goes with the last guest (A back in the lobby from his race)
   await A.ev('APEX._ui.backToLobby()'); await A.waitFor('APEX.state === "menu" && APEX._ms.scr === "lobby"', 30000);
-  await A.key('ArrowUp'); ok(await row(A) === 'players', 'A: on the players row');
+  await A.key('ArrowUp'); await A.key('ArrowUp'); ok(await row(A) === 'players', 'A: on the players row (ArrowUp past his watching row)');
   await B.ev('APEX._ui.menuItem("leave")');
   try { await A.waitFor('AX.Online.Lobby.list().length === 1', 10000); } catch (e) { /* below */ }
   await sleep(200);

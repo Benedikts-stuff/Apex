@@ -45,9 +45,9 @@ try {
   if (shots) { fs.mkdirSync(shots, { recursive: true }); await manual(false); await sleep(2500); await page.shot(path.join(shots, 'task-8-credits-1280.png')); await manual(true); }
   await page.ev('APEX._settings.track = "waldring"; APEX._ui.goScr("tt"); APEX._ui.goScr("main")');
 
-  // the mode pages: the mode row (4), Enter opens the page of the chosen mode
-  await ups(9); await downs(4);
-  ok(await page.ev('APEX._ms.row') === 4, 'the mode row by keys');
+  // the mode pages: the mode row (FAHREN: track, weather, mode), Enter opens the page of the chosen mode
+  await ups(9); await downs(2);
+  ok(await page.ev('APEX._ms.row') === 'mode', 'the mode row by keys');
   await page.key('Enter');
   ok(await scr() === 'tt', 'Enter on the time trial mode opens its page');
   ok((await text('mKeys') + await text('mFoot')).includes('Esc'), 'the page has a footer with Esc');
@@ -62,9 +62,9 @@ try {
 
   // the corner: settings, controls, name
   await downs(2);
-  ok(await page.ev('APEX._ms.row') === 6, 'the corner row by keys');
+  ok(await page.ev('APEX._ms.row') === 'corner', 'the corner row by keys');
   await page.key('Enter'); ok(await scr() === 'settings', 'Enter in the corner: settings');
-  await page.key('Escape'); ok(await scr() === 'main' && await page.ev('APEX._ms.row') === 6, 'Escape: settings back to the corner');
+  await page.key('Escape'); ok(await scr() === 'main' && await page.ev('APEX._ms.row') === 'corner', 'Escape: settings back to the corner');
   await page.key('ArrowRight'); await page.key('Enter'); ok(await scr() === 'controls', 'the corner, right, Enter: controls');
   await page.key('Escape'); ok(await scr() === 'main', 'Escape: controls back to main');
   await page.key('ArrowRight'); await page.key('Enter');
@@ -115,7 +115,7 @@ try {
 
   // in a ride: Escape and pad 9 open and close the pause; Escape in the aids goes back one step
   await manual(false);
-  await page.ev('APEX._ms.row = 5'); await page.key('Enter');
+  await page.ev('APEX._ms.row = "start"'); await page.key('Enter');
   await page.waitFor('APEX.state === "race"', 180000);
   await manual(true);
   await page.key('Escape'); ok(await page.ev('APEX.state') === 'paused', 'Escape opens the pause');

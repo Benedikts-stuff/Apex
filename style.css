@@ -412,20 +412,10 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
   color: var(--paper); opacity: 0.55; cursor: pointer; transition: opacity 0.15s, color 0.15s, background 0.15s; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5)); }
 .mm-chev:hover { opacity: 1; background: rgba(20, 21, 24, 0.35); }
 .mm-row.focus .mm-chev { opacity: 0.95; color: var(--accent); }
-/* the setup strip: the bike's settings as chips */
-.mm-setup { gap: 8px; flex-wrap: wrap; max-width: 92vw; }
-.mm-setup .chip { display: flex; flex-direction: column; align-items: flex-start; min-width: 96px; padding: 7px 14px 8px; border-radius: 4px; cursor: pointer;
-  background: rgba(20, 21, 24, 0.5); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(243, 239, 230, 0.12); transition: border-color 0.15s, background 0.15s; }
-.mm-setup .chip span { font-size: 9px; font-weight: 600; letter-spacing: 0.22em; color: var(--paper-dim); text-transform: uppercase; }
-.mm-setup .chip b { margin-top: 2px; font-size: 13px; font-weight: 600; letter-spacing: 0.14em; color: var(--paper); white-space: nowrap; }
-.mm-setup .chip:hover { background: rgba(20, 21, 24, 0.65); border-color: rgba(243, 239, 230, 0.3); }
-.mm-setup.focus .chip.on { border-color: var(--accent); background: rgba(20, 21, 24, 0.7); }
-.mm-setup.focus .chip.on b { color: var(--accent); }
-.mm-setup .chip b::after { content: " ›"; color: var(--paper-faint, var(--paper-dim)); font-weight: 400; }
 .m-main { gap: 1.6vh; }
 
 /* option cards: a setting with every option shown, the chosen one lit (main screen and race page) */
-.mm-setup, .pg-row { gap: 8px; flex-wrap: wrap; max-width: min(1200px, 94vw); }
+.pg-row { gap: 8px; flex-wrap: wrap; max-width: min(1200px, 94vw); }
 .scard { flex: 1 1 0; min-width: 130px; max-width: 220px; padding: 9px 12px 10px; border-radius: 6px; cursor: pointer; background: rgba(20, 21, 24, 0.55);
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(243, 239, 230, 0.12); transition: border-color 0.15s, background 0.15s; }
 .scard:hover { border-color: rgba(243, 239, 230, 0.3); }
@@ -501,23 +491,13 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .m-back:hover { background: rgba(20, 21, 24, 0.45); color: var(--accent); }
 .m-back svg { filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5)); }
 #menu:not(.main-mode) .m-col { padding-top: 6vh; }
-/* fitting it all on a 720 px screen: smaller cards, the setup strip on one or two lines */
+/* fitting it all on a 720 px screen: smaller cards */
 .m-main { gap: 1.1vh; padding-top: 2.6vh; }
 .mm-card.track-card, .mm-card.bike-card { height: clamp(168px, 24.5vh, 290px); }
 .track-card .tc-head canvas { width: clamp(34px, 5.4vh, 76px); }
 .track-card .tb > div { min-height: clamp(17px, 2.5vh, 26px); }
-.mm-setup { align-items: flex-start; gap: 6px; }
-.mm-setup .scard { flex: 1 1 auto; min-width: 0; max-width: none; padding: 6px 10px 7px; }
-.mm-setup .scard:last-child { flex-grow: 1.6; }
-.mm-setup .scard .segs { margin-top: 4px; gap: 3px; }
-.mm-setup .scard .seg { font-size: 10px; padding: 2px 6px; }
 .pg-wrap.mid { margin-top: 24vh; }
 .pg-row { align-items: flex-start; }
-.mm-setup { flex-wrap: nowrap; }
-.mm-setup .scard { flex: 1 1 0; }
-.mm-setup .scard:last-child { flex-grow: 1.25; }
-.mm-setup .scard .segs { flex-wrap: wrap; }
-.mm-setup { align-items: stretch; }
 /* results: the secondary actions sit beside NOCHMAL as outline buttons of the same height, no dash */
 #rList.horiz { align-items: stretch; }
 #rList .m-item:not(.big) { align-items: center; justify-content: center; padding: 1.6vh 2.4vw; border: 1px solid rgba(243, 239, 230, 0.22); border-radius: 6px; transform: none; }
@@ -535,28 +515,14 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .mm-card.track-card, .mm-card.bike-card { width: var(--cw); transition: border-color 0.15s; }
 .mm-card[data-off="-2"], .mm-card[data-off="2"] { opacity: 0.25; }
 .mm-card img { -webkit-user-drag: none; pointer-events: none; }
-/* the setup cards grow with the screen's height (an ultrawide is tall enough for bigger cards, and wide enough anyway) */
-.mm-setup { max-width: min(94vw, max(1200px, 138vh)); }
-.mm-setup .scard { padding: clamp(6px, 0.75vh, 11px) clamp(10px, 1.05vh, 16px) clamp(7px, 0.85vh, 12px); }
-.mm-setup .scard .lab { font-size: clamp(9px, 1.15vh, 14px); }
-.mm-setup .scard .segs { margin-top: clamp(4px, 0.5vh, 7px); gap: clamp(3px, 0.35vh, 5px); }
-.mm-setup .scard .seg { font-size: clamp(10px, 1.45vh, 17px); padding: 0.2em 0.6em; }
 .mm-tracks, .mm-bikes { --cw: clamp(230px, min(19vw, 30vh), 340px); }
 .mm-modes span { font-size: clamp(14px, 1.9vh, 22px); }
-.mm-setup .scard, .mm-setup .scard:last-child { flex: 1 1 auto; }
-/* each setting card as wide as its options on one line; the camera card takes the rest and wraps if it must */
-.mm-setup { display: grid; grid-template-columns: repeat(5, minmax(max-content, 1fr)) minmax(min-content, 1.8fr); width: min(94vw, 175vh); max-width: none; }
-.mm-setup .scard .lab { white-space: nowrap; overflow: visible; text-overflow: clip; }
 /* ===== room to breathe: every block gets its own space, gaps grow with the screen ===== */
 .m-main { gap: clamp(14px, 2.4vh, 34px); padding-top: clamp(16px, 3.4vh, 48px); }
 .mm-tracks .mm-strip, .mm-bikes .mm-strip { gap: clamp(18px, 1.6vw, 30px); }
 .mm-tracks, .mm-bikes { --gap: clamp(18px, 1.6vw, 30px); }
 .mm-view { width: calc(3 * var(--cw) + 2 * var(--gap) + 2 * var(--peek)); }
 .mm-card.track-card, .mm-card.bike-card { padding: clamp(14px, 2vh, 24px) clamp(16px, 1.4vw, 24px); }
-.mm-setup { gap: clamp(10px, 1vw, 18px); }
-.mm-setup .scard { padding: clamp(9px, 1.15vh, 15px) clamp(12px, 1.3vh, 20px); }
-.mm-setup .scard .segs { margin-top: clamp(7px, 0.9vh, 11px); gap: clamp(4px, 0.45vh, 7px); }
-.mm-setup .scard .seg { padding: 0.28em 0.7em; }
 .mm-modes { gap: clamp(14px, 1.6vw, 30px); }
 .pg-row { gap: clamp(14px, 1.4vw, 24px); }
 .pg-row .scard { padding: clamp(14px, 1.9vh, 22px) clamp(16px, 1.5vw, 24px); }
@@ -578,10 +544,6 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .controls .r .ks { min-width: 120px; }
 /* ---- second pass: breathing room ---- */
 :root { --ui: 1; }
-.mm-setup { grid-template-columns: repeat(6, auto); }
-/* the camera card's five options two to a line, in two columns: three lines, so the strip is no taller than it was with four cameras */
-.mm-setup .scard:last-child { min-width: max-content; }      /* (the cards may shrink below their content; this one is the widest and keeps its two columns - the others give way) */
-.mm-setup .scard:last-child .segs { display: grid; grid-template-columns: repeat(2, max-content); }
 #menu.sub-mode .m-col { left: 0; right: 0; top: 0; bottom: 0; margin: auto; height: fit-content; transform: none; zoom: var(--ui); }
 #menu.sub-mode .m-keys { position: fixed; bottom: 3.4vh; }
 #menu[data-scr="controls"] .controls { zoom: var(--ui); left: 0; right: 0; top: 0; bottom: 0; margin: auto; height: fit-content; transform: none; }
@@ -620,11 +582,8 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .controls > .tip { margin-bottom: 14px; letter-spacing: 0.2em; font-weight: 600; font-size: 11px; }
 @media (max-width: 900px) { #mFoot { display: none; } }      /* (no room beside START in a small window) */
 
-/* ---- the lobby as the main screen (game.js renderMain in lobby mode): the carousels one card wide, the lobby panel beside them in the
-   style of the cards; what the host picks a guest sees locked */
-#menu[data-scr="lobby"] .mm-view { width: calc(var(--cw) + 2 * var(--gap) + 2 * var(--peek)); }
-.lb-top { display: flex; justify-content: center; align-items: stretch; gap: clamp(18px, 2.6vw, 48px); }
-.lb-col { display: flex; flex-direction: column; align-items: center; gap: clamp(14px, 2.4vh, 34px); }
+/* ---- the lobby as the main screen (game.js renderMain in lobby mode): the lobby panel in FAHREN's right column in the style of the cards;
+   what the host picks a guest sees locked */
 .lobby-panel { align-self: flex-start; flex-direction: column; justify-content: flex-start; align-items: stretch; gap: clamp(8px, 1.4vh, 16px); box-sizing: border-box; width: clamp(300px, 32vw, 560px);
   padding: clamp(14px, 2vh, 24px) clamp(16px, 1.4vw, 24px); border-radius: 6px; background: rgba(20, 21, 24, 0.5); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   border: 1px solid rgba(243, 239, 230, 0.1); color: var(--paper); }
@@ -663,3 +622,28 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 #phone span { display: block; margin: 22px auto 0; max-width: 420px; font-size: 14px; line-height: 1.5; letter-spacing: 0.06em; color: var(--paper); }
 #phone button { margin-top: 30px; padding: 14px 26px; font-size: 12px; font-weight: 600; letter-spacing: 0.26em; text-transform: uppercase; color: var(--paper); border: 1px solid var(--rule); border-radius: 5px; background: rgba(243, 239, 230, 0.06); }
 #phone button:active { border-color: var(--accent); color: var(--accent); }
+
+/* ---- the main menu's shell (game.js renderMain): two tabs top centre, a column left (#mLeft) and right (#mRight) no wider than 26vw
+   around the free middle where the bike stands, START bottom centre and the corner bottom right, the same on both tabs */
+.m-main.shell { display: block; padding: 0; }
+.mm-tabs { position: absolute; left: 50%; top: clamp(12px, 2.6vh, 36px); transform: translateX(-50%); margin: 0; }
+.mm-tabs span { min-width: 7em; text-align: center; }
+.mm-col { position: absolute; top: calc(clamp(12px, 2.6vh, 36px) + clamp(50px, 7.5vh, 84px)); bottom: calc(6vh + clamp(70px, 10vh, 112px)); width: min(26vw, 460px);
+  box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; gap: clamp(10px, 1.8vh, 24px); }
+#mLeft { left: 2.4vw; } #mRight { right: 2.4vw; }
+.mm-col > .mm-row { justify-content: flex-start; }
+/* a carousel one card wide in its column, the chevrons at the sides */
+.mm-col .mm-tracks, .mm-col .mm-bikes { --chev: 34px; --cw: calc(min(26vw, 460px) - 2 * var(--chev) - 8px); gap: 4px; justify-content: space-between; }
+.mm-col .mm-view { width: var(--cw); -webkit-mask-image: none; mask-image: none; }
+.mm-col .mm-chev { width: var(--chev); margin: 0; }
+/* the weather, the modes, the laps: equal fields across the column */
+.mm-col .mm-modes { flex-wrap: wrap; gap: 6px; margin: 0; }
+.mm-col .mm-modes span { flex: 1 1 0; min-width: 0; padding: 9px 4px; text-align: center; font-size: clamp(11px, 1.6vh, 18px); letter-spacing: 0.1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-col .mm-weather .lock-note { flex-basis: 100%; margin: 2px 0 0; }
+/* the bike's settings: one card a row, as wide as the column */
+.mm-col .mm-aid .scard { flex: 1 1 auto; min-width: 0; max-width: none; padding: clamp(8px, 1.05vh, 14px) clamp(12px, 1.3vh, 20px); }
+.mm-col .mm-aid .scard .lab { font-size: clamp(9px, 1.15vh, 14px); }
+.mm-col .mm-aid .scard .segs { margin-top: clamp(5px, 0.7vh, 9px); gap: clamp(3px, 0.4vh, 6px); }
+.mm-col .mm-aid .scard .seg { font-size: clamp(10px, 1.45vh, 17px); padding: 0.25em 0.65em; }
+.mm-col .lobby-panel { width: 100%; }
+#mFoot { max-width: calc(50vw - 180px - 2.4vw - 24px); }      /* (wraps upward before it reaches START) */
