@@ -6,7 +6,8 @@
      - close: the live voice as the game runs it (48 kHz, tune.os 1), steady at each of his six points, within 1 dB of his loop in every
        octave band (63 Hz - 8 kHz) and in overall level (measured: within 0.3 dB)
    Always: it is the TERRA's alone, idle 1100 / redline 9000; at 3000 rpm the beat is even (two firings 360 degrees apart: the voice
-   matches itself after one revolution); no broken number, a sensible level; the limiter's cut (every other cylinder at the redline) is heard.
+   matches itself after one revolution); no broken number, a sensible level; the limiter's cut (every other cylinder at the redline) is heard;
+   two voices at the same revs are not one noise stream twice (each its own seed). Without the references it says SKIPPED for those two.
      node tools/sound/terra.check.js */
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
@@ -61,7 +62,7 @@ if (REFS) {
     out.close[nm] = { level: +(db(x) - db(ref)).toFixed(2), bandsDb: d.map((v) => +v.toFixed(1)) };
     assert(Math.abs(out.close[nm].level) < 1 && d.every((v) => Math.abs(v) < 1), nm + ': the live voice within 1 dB of his loop (' + JSON.stringify(out.close[nm]) + ')');
   }
-} else console.log('(his references are not here: tools/sound/r1250gs/refs/ or R1250_REFS - the exact and close checks are skipped)');
+} else console.log('\n*** SKIPPED: the exact and close checks (his references are not here: tools/sound/r1250gs/refs/ or R1250_REFS) ***\n');
 
 /* even beat at 3000 rpm: the match after one revolution (20 ms) close to that after two */
 const match = (x, lag) => { const L = Math.round(lag * SR), n = x.length - L; let s = 0, a = 0, b = 0; for (let i = 0; i < n; i += 2) { s += x[i] * x[i + L]; a += x[i] * x[i]; b += x[i + L] * x[i + L]; } return s / Math.sqrt(a * b + 1e-12); };
@@ -72,5 +73,9 @@ out.peak6000 = +pk.toFixed(3); assert(!nan && pk > 0.05 && pk < 1, 'a sound of s
 // the limiter: with the spark cut the voice drops (every other cylinder at the redline), without it not
 const steady = live(9000, 1, false, 2.4), bounce = live(9000, 1, true, 2.4); out.limiterDb = +(db(bounce) - db(steady)).toFixed(2);
 assert(out.limiterDb < -0.3, 'the limiter is heard (' + out.limiterDb + ' dB)');
+// each voice its own noise (review I2): two TERRAs at the same revs and throttle are two engines, not one stream twice
+// (the difference of the two against the voice: the same seed gives no difference at all, -Infinity dB)
+{ const a = live(3000, 0.5, false, 1.4), b = live(3000, 0.5, false, 1.4); let d = 0, p = 0; for (let i = 0; i < a.length; i++) { d += (a[i] - b[i]) ** 2; p += a[i] * a[i]; }
+  out.twoVoicesDb = +(10 * Math.log10(d / p + 1e-30)).toFixed(1); assert(out.twoVoicesDb > -30, 'two voices are not the same noise (their difference ' + out.twoVoicesDb + ' dB under the voice)'); }
 console.log(JSON.stringify(out));
-console.log('terra voice checks passed');
+console.log(REFS ? 'terra voice checks passed' : 'terra voice checks passed (exact and close SKIPPED)');

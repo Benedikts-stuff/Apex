@@ -612,7 +612,7 @@
       constructor(sr) {
         this.outSr = sr; this.kind = 'boxer';
         this.rpm = 1100; this.rpmT = 1100; this.thr = 0; this.thrT = 0; this.vol = 0; this.volT = 0; this.pan = 0; this.panT = 0; this.cut = 0; this.pop = 0; this.tc = 0;
-        this.seed = 0x51A7F31D; this.os = 0;
+        this.seed = (0x51A7F31D + Math.floor(Math.random() * 1e6)) >>> 0; this.os = 0;      // (each voice its own noise: four TERRAs in a race are four engines, not one. tools/sound/terra.check.js passes his seed)
         this.config({});
       }
       rnd() { this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0; return this.seed / 4294967296; }

@@ -206,6 +206,7 @@
      it twice as fast (steerDamp, physics.js), and blue smoke from its pipes (smoke, game.js) - most of it at low revs and off the throttle. */
   AX.BIKES.fumo = {
     id: 'fumo', name: 'FUMO 500', cls: 'GP 500', engineLabel: '499 cm³ · V4 2T',
+    credit: { de: '3D-Modell: haryaabima_visualgarage (Sketchfab) · CC BY 4.0 · umgestaltet', en: '3D model: haryaabima_visualgarage (Sketchfab) · CC BY 4.0 · restyled' },      // (CREDITS.md; shown on the GARAGE card)
     blurb: { de: 'Ein Zweitakt-GP-Renner. Unten nichts, im Leistungsband die Hölle.', en: 'A two-stroke GP racer. Nothing low down, hell in the power band.' },
     mass: 215, power: 140, redline: 13000, idle: 2600,      // (the idle and redline Benedikt tuned its voice at, tools/nsr500_sound.html)
     gears: [36.51, 48.68, 59.33, 68.78, 76.55, 84],      // (worked out from the gearbox below, as for every bike with one)

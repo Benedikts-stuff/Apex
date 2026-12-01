@@ -1247,7 +1247,8 @@
   function bigBoardHtml(track, bike, max) {
     const e = boardOf(track, bike), B = e.j, lv = { easy: T.a0, sport: T.a1, pro: T.a2 };
     const n = B ? (B.riders != null ? B.riders : B.rows.length) : 0, cnt = B ? (B.rows.length >= 50 ? n + '+' : n) + ' ' + (n === 1 ? T.rider1 : T.riders) : '';      // (all bikes: a rider can stand there once per bike)
-    const tabs = ['all'].concat(AX.BIKE_ORDER).map((id) => '<span data-bike="' + id + '" class="' + (id === bike ? 'on' : '') + '">' + (id === 'all' ? T.allBikes : escH(AX.BIKES[id].name)) + '</span>').join('');
+    // (each bike's name in full and short - 'TERRA': the short ones when the full ones do not fit the row, boardTabs)
+    const tabs = ['all'].concat(AX.BIKE_ORDER).map((id) => '<span data-bike="' + id + '" class="' + (id === bike ? 'on' : '') + '">' + (id === 'all' ? T.allBikes : '<i class="bb-l">' + escH(AX.BIKES[id].name) + '</i><i class="bb-s">' + bikeShort(id) + '</i>') + '</span>').join('');
     let h = '<div class="card"><div class="bb-head"><div><div class="k">' + T.board + '</div><h2>' + escH(AX.TRACKS[track].name) + '</h2></div><div class="bb-cnt">' + cnt + '</div></div><div class="bb-tabs">' + tabs + '</div>';
     if (!B && e.err === 'offline') return localBoardHtml(track);
     if (!B) return h + '<p class="bb-msg">' + (e.err ? T.subErr : T.loadingB) + '</p></div>';
@@ -2227,7 +2228,7 @@
       h += '<div class="mm-row pg-row' + (f ? ' focus' : '') + '">' + (r.type === 'cards' ? optCards(r.items, r.key, f, c) : r.items.map((b, j) => '<div class="pbtn' + (f && j === c ? ' on' : '') + '" data-pb="' + i + ':' + j + '">' + b.label + '</div>').join('')) + '</div>'; });
     const old = el.querySelector('.bb-scroll'), keep = old && { k: old.dataset.k, y: old.scrollTop };      // (the page is drawn anew on every key: the board keeps its place)
     el.innerHTML = '<div class="pg-wrap' + (MS.scr === 'tt' ? '' : ' mid') + '">' + h + '</div><div class="act-start' + (MS.prow === n ? ' focus' : '') + '" data-start="1">' + T.start + '</div>';
-    if (MS.scr === 'tt') { const pb = el.querySelector('.pg-board'); pb.innerHTML = bigBoardHtml(S.track, S.bbike || 'all', Infinity); boardScroll(pb, keep); }
+    if (MS.scr === 'tt') { const pb = el.querySelector('.pg-board'); pb.innerHTML = bigBoardHtml(S.track, S.bbike || 'all', Infinity); boardScroll(pb, keep); boardTabs(pb); }
   }
   // the board's places scroll inside it: back where they were, or your own place in view the first time; faded edges where more is hidden
   function boardScroll(root, keep) {
@@ -2239,6 +2240,16 @@
     sc.addEventListener('scroll', edges, { passive: true }); edges();
   }
   window.addEventListener('resize', () => document.querySelectorAll('.bb-scroll').forEach((sc) => sc.dispatchEvent(new Event('scroll'))));
+  // the board's bike tabs (all bikes and eight more): the bikes' short names when the full ones do not fit the row; when even those do not
+  // (a narrow window) the row scrolls, the chosen tab is brought into view, and a fade at an edge says there is more that way
+  function boardTabs(root) {
+    const t = root.querySelector('.bb-tabs'); if (!t) return;
+    t.classList.remove('short'); if (t.scrollWidth > t.clientWidth + 0.5) t.classList.add('short');
+    const on = t.querySelector('span.on');
+    if (on && t.scrollWidth > t.clientWidth + 0.5) t.scrollLeft = Math.max(0, on.offsetLeft - t.offsetLeft - (t.clientWidth - on.offsetWidth) / 2);
+    const edges = () => { t.classList.toggle('fl', t.scrollLeft > 1); t.classList.toggle('fr', t.scrollLeft + t.clientWidth < t.scrollWidth - 1); };
+    t.addEventListener('scroll', edges, { passive: true }); edges();
+  }
   function pageKey(code) {
     const rows = pageRows(MS.scr), n = rows.length, r = rows[MS.prow];
     const up = code === 'ArrowUp' || code === 'KeyW', down = code === 'ArrowDown' || code === 'KeyS', left = code === 'ArrowLeft' || code === 'KeyA', right = code === 'ArrowRight' || code === 'KeyD';
