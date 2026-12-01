@@ -184,7 +184,7 @@ else:                         # 'gp': white and green after blender/ref/gp/liver
 
 # ================================================================== body
 if 'body' in STAGES:
-    # The bodywork is Kenny Vertex's "Ducati Lenovo Team MotoGP26" (Sketchfab, CC BY 4.0): its shells only, cut out of the model once, turned to the
+    # The bodywork is Kenny Vertex's "Ducati Lenovo Team - MotoGP26" (Sketchfab, CC BY 4.0): its shells only, cut out of the model once, turned to the
     # game's axes and set on this chassis's axles by tools/gp_shells.py (the cut list is in its docstring). None of the model's textures, decals,
     # materials or mechanical parts are used.
     def through(o, kind, **kw):

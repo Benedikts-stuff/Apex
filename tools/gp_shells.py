@@ -1,6 +1,6 @@
 """Cut the TEMPESTA GP's bodywork shells out of the downloaded model, once: blender/gp_shells.glb.
 
-The model is "Ducati Lenovo Team MotoGP26" by Kenny Vertex (Sketchfab, CC BY 4.0,
+The model is "Ducati Lenovo Team - MotoGP26" by Kenny Vertex (Sketchfab, CC BY 4.0,
 https://sketchfab.com/3d-models/ducati-lenovo-team-motogp26-497ac78767344110a0046a3ab4a5d058). Only the shapes of its panels are used:
 no texture, material, decal or lettering of it goes into the game. Run it in the background, never in a working Blender session:
 

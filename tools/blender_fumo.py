@@ -147,7 +147,7 @@ if 'engine2t' in STAGES:
 
 # ================================================================== body
 if 'body' in STAGES:
-    # The bodywork is HARYAABIMA_VISUALGARAGE's "Honda NSR 500 - Mick Doohan #4" (CC BY 4.0, CREDITS.md): its fairing, nose, screen, tank, tail and
+    # The bodywork is haryaabima_visualgarage's "MICK DOOHAN NSR 500 #4 -@HARYAABIMA_VISUALGARAGE" (CC BY 4.0, CREDITS.md): its fairing, nose, screen, tank, tail and
     # seat shells only, scaled to this chassis's wheelbase and set on its axles (blender/fumo_shells.glb, cut out of the model once). Its textures,
     # decals and mechanical parts are not used: the shells get this bike's own gloss colours, painted on in regions, and lettering of our own.
     import bmesh

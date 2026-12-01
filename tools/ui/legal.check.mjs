@@ -3,7 +3,8 @@
    Writes shots/task-12-footer.png and shots/task-12-phone.png when run with SHOTS=dir.   node tools/ui/legal.check.mjs */
 import fs from 'fs';
 import path from 'path';
-import { startServer, openGame, sleep } from './lib.mjs';
+import { spawnSync } from 'child_process';
+import { startServer, openGame, sleep, ROOT } from './lib.mjs';
 
 let bad = 0;
 const ok = (c, msg) => { process.stderr.write((c ? 'ok   ' : 'FAIL ') + msg + '\n'); if (!c) bad++; };
@@ -13,12 +14,14 @@ let page, ph;
 try {
   { const r = await fetch('http://127.0.0.1:' + srv.port + '/credits.html'); const t = await r.text();
     ok(r.ok && t.includes('index.html') && t.includes('style.css'), 'credits.html is served, with the look and a link back');
-    for (const k of ['Kenny Vertex', 'CC BY 4.0', 'HARYAABIMA_VISUALGARAGE', 'OpenStreetMap', 'Ducati Lenovo Team MotoGP26']) ok(t.includes(k), 'credits.html names ' + k);
+    for (const k of ['Kenny Vertex', 'CC BY 4.0', 'haryaabima_visualgarage', 'OpenStreetMap', 'Ducati Lenovo Team - MotoGP26', 'MICK DOOHAN NSR 500 #4 -@HARYAABIMA_VISUALGARAGE']) ok(t.includes(k), 'credits.html names ' + k);
     const hrefs = Array.from(t.matchAll(/href="([^"]+)"/g)).map((m) => m[1]);
     for (const h of ['https://sketchfab.com/3d-models/ducati-lenovo-team-motogp26-497ac78767344110a0046a3ab4a5d058', 'https://sketchfab.com/3d-models/mick-doohan-nsr-500-4-haryaabima-visualgarage-ad35fccc59d64949b5b99aa72984b36f']) ok(hrefs.includes(h), 'link to the model source ' + h.slice(0, 50));
     ok(hrefs.filter((h) => h === 'https://creativecommons.org/licenses/by/4.0/').length >= 2, 'each model links the licence (CC BY 4.0)');
     ok(!/Eigenbau|own build/i.test(t), 'credits.html makes no origin claim about other bikes'); ok(t.includes('three.js') && t.includes('MIT'), 'credits.html credits three.js (MIT)');
-    ok(!/ducati(?! lenovo team motogp26)|lenovo(?! team)/i.test(t.replace(/Ducati Lenovo Team MotoGP26|ducati-lenovo-team-motogp26/g, '')), 'credits.html uses no brand name beyond the source title'); }
+    ok(!/ducati|lenovo|honda/i.test(t.replace(/Ducati Lenovo Team - MotoGP26|ducati-lenovo-team-motogp26/g, '')), 'credits.html uses no brand name beyond the source title'); }
+  { const r = spawnSync(process.execPath, [path.join(ROOT, 'tools/ui/deploy.test.js')], { encoding: 'utf8' });
+    ok(r.status === 0, 'the legal pages, the credits page and every other file the page loads survive .vercelignore (tools/ui/deploy.test.js)' + (r.status ? '\n' + r.stdout : '')); }
   for (const f of ['impressum.html', 'datenschutz.html']) { const r = await fetch('http://127.0.0.1:' + srv.port + '/' + f); const t = await r.text(); ok(r.ok && t.includes('Text folgt') && t.includes('index.html') && t.includes('style.css'), f + ' is served, with the placeholder, the look and a link back'); }
   page = await openGame(srv.port, { settings: { track: 'waldring', bike: 'corsa', pick: 'tt', lang: 'de' }, size: [1280, 720] });
   await page.waitFor('window.APEX && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")', 120000);
@@ -53,5 +56,21 @@ try {
   await ph.reload(); await sleep(2500);
   ok(await ph.ev('document.getElementById("phone").classList.contains("hidden")'), 'it stays closed for the session (a reload)');
 } catch (e) { ok(false, 'threw ' + e.message); }
+// the credits page in each language: only that language's text is shown (no German span in English, no English one in German)
+for (const lang of ['de', 'en']) {
+  let cp;
+  try {
+    cp = await openGame(srv.port, { settings: { lang }, size: [1280, 720] });
+    await cp.cdp('Page.navigate', { url: 'http://localhost:' + srv.port + '/credits.html' });
+    await cp.waitFor('location.pathname === "/credits.html" && document.readyState === "complete" && document.documentElement.lang === ' + JSON.stringify(lang), 30000);
+    const r = await cp.ev(`(() => { const shown = (e) => e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
+      const els = Array.from(document.querySelectorAll('main [lang]'));
+      return { other: els.filter((e) => e.lang !== ${JSON.stringify(lang)} && shown(e)).map((e) => e.textContent.slice(0, 40)),
+        mine: els.filter((e) => e.lang === ${JSON.stringify(lang)}).length, hidden: els.filter((e) => e.lang === ${JSON.stringify(lang)} && !shown(e)).map((e) => e.textContent.slice(0, 40)) }; })()`);
+    ok(r.other.length === 0, 'credits.html in ' + lang + ': no text of the other language is shown' + (r.other.length ? ' (' + r.other.join(' | ') + ')' : ''));
+    ok(r.mine > 0 && r.hidden.length === 0, 'credits.html in ' + lang + ': all ' + r.mine + ' of its own texts are shown' + (r.hidden.length ? ' (hidden: ' + r.hidden.join(' | ') + ')' : ''));
+  } catch (e) { ok(false, 'credits.html in ' + lang + ' threw ' + e.message); }
+  if (cp) await cp.close();
+}
 if (page) await page.close(); if (ph) await ph.close(); srv.stop();
 process.exit(bad ? 1 : 0);
