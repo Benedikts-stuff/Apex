@@ -4,9 +4,10 @@ name, roundel or model badge, an own livery, and far lighter than the source. Bu
 
   STAGES   'base' (read the OBJ, set it in game space at its real size, split it into the game's parts and make it light: new tyres and brake
            discs, the rest decimated where the camera never comes close) -> 'body' (the badges taken off, the bodywork split into panels by its
-           pieces, the livery) -> 'rig' (TODO stage 2: measure what the game's rig needs into blender/renders/terra_export.json)
-  EXPORT   TODO stage 2: bake AO into vertex colours and export the assemblies to blender/bike_terra_<assembly>.glb, then
-           python3 tools/pack_bikes.py terra
+           pieces, the livery; stage 2a: an own slip-on, the rack off) -> 'rig' (measure what the game's rig needs into
+           blender/renders/terra_export.json, copied into js/models.js SPRUNG.terra)
+  EXPORT   bake AO into vertex colours and export the assemblies to blender/bike_terra_<assembly>.glb (body, front, fork, wheelF, wheelR, swing,
+           tele, shockU, shockL, spring; about 25 s, inside the MCP call), then python3 tools/pack_bikes.py terra
   SHOTS    views to render into blender/renders/<PREFIX>_<view>.png (Eevee, neutral studio): side, sideL, front, rear, q1 (front 3/4),
            q3 (rear 3/4, right: the slip-on), q3L (rear 3/4, left: the Paralever), tank (the tank side close up), face (the head, head-on), variants (the two liveries side by side), clayhead (this
            build's head in clay, kept as terra_cmp_<CMP_TAG>_*), compare (the GS's head from the raw import | the kept CMP_PREV heads (default
@@ -147,7 +148,7 @@ SLIPON = globals().get('SLIPON', True); NORACK = globals().get('NORACK', True)
 EXHOFF = [(3, ((-0.95, 0.38, 0.075), (-0.43, 0.82, 0.215))), (0, ((-0.95, 0.38, 0.075), (-0.37, 0.775, 0.209))),
           (0, ((-0.52, 0.30, 0.09), (-0.27, 0.48, 0.19))), (0, ((-0.95, 0.38, 0.075), (-0.70, 0.83, 0.209))),
           (0, [928, 2386, 2387, 2599])]                                   # (and a thin rod left floating over the can)
-RACKOFF = [(12, ((-1.17, 0.775, -0.25), (-0.42, 1.10, 0.25)))]
+RACKOFF = [(12, ((-1.17, 0.775, -0.25), (-0.42, 1.10, 0.25))), (0, [1391, 1396, 1397, 1401, 3217])]      # (and the plugs of its mounts, left floating)
 BODY = 'body' in STAGES                    # without it the parts come out light and split, but unpainted (one grey) and with their badges on
 if 'base' in STAGES:
     ROLE = {n: np.array([SRCROLE[n] if BODY or n in (4, 5, 9) else 'raw'] * FD[n]['k'], dtype=object) for n in FD}
@@ -191,7 +192,10 @@ if 'base' in STAGES:
         ASMI[n][inside(n, (-0.42, 0.38, -0.06), (-0.24, 0.66, 0.06))] = 'shock' if n != 14 else 'spring'
         ASMI[n][inside(n, (0.12, 1.11, -0.5), (0.5, 1.46, 0.5)) & (ROLE[n] != 'paint')] = 'front'
     for i in (3021, 2918): ASMI[0][i] = 'swing'
+    ASMI[0][inside(0, (-0.90, 0.24, -0.20), (-0.69, 0.49, 0.0))] = 'swing'      # (stage 2: the final drive's inner parts round the rear hub turn with the arm)
     for i in (750, 1269, 882): ASMI[0][i] = 'tele'
+    for i in (490, 499, 501, 502, 504): ASMI[12][i] = 'front'           # (stage 2: the top yoke and bar clamps turn with the bars)
+    ASMI[13][0] = 'front'
     for i in (3652, mirror_of(0, 3652)):
         if i is not None: ASMI[0][i] = 'front'
     ASMI[17][:] = 'front'
@@ -212,7 +216,7 @@ LIV = {'paint': ('G_', 'c8b48e', '8e8a83'),        # tank top, beak, fender, tai
        'disc': ('M_', 'a9adb2', 'a9adb2'), 'screen': ('S_', 'cfdae2', 'cfdae2'), 'glass': ('G_', '1c252b', '1c252b'), 'mirror': ('C_', 'e4e7ea', 'e4e7ea'),
        'lens': ('G_', 'e9f1f8', 'e9f1f8'), 'drl': ('G_', 'f4f8ff', 'f4f8ff'), 'tail': ('L_', 'ff2a1e', 'ff2a1e'), 'ind': ('G_', 'f29a1a', 'f29a1a'), 'plate': ('M_', 'e3dfd3', 'e3dfd3'),
        'spring': ('X_', 'c2501f', 'e2a124'), 'raw': ('M_', '9a9ca0', '9a9ca0'),
-       'ti': ('X_', 'aaa69e', 'aaa69e'), 'carbon': ('G_', '1d1e21', '1d1e21'), 'bore': ('M_', '0c0c0d', '0c0c0d')}      # the slip-on: satin titanium, carbon, the outlets' bores
+       'ti': ('X_', 'aaa69e', 'aaa69e'), 'carbon': ('G_', '161719', '161719'), 'bore': ('M_', '0c0c0d', '0c0c0d')}      # the slip-on: satin titanium, carbon, the outlets' bores
 def role_mat(r):
     pre, a, b = LIV[r]; m = mat(pre + 'terra' + r, a if LIVERY == 'A' else b)
     c = lin(a if LIVERY == 'A' else b); m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*c, 1); m['apex_col'] = c; m.diffuse_color = (*c, 1)
@@ -338,6 +342,22 @@ if 'base' in STAGES:
         try: me2.set_sharpness_by_angle(angle=math.radians(40))
         except Exception: pass
         join(o, [ot])
+    # stage 2a: with the rack gone the subframe's rear tubes, which carried it, ran on past the seat and ended in nothing (Benedikt 2026-12-01):
+    # cut at x RACK_CUT, under the seat's rear, and capped
+    if BODY and NORACK:
+        XC = globals().get('RACK_CUT', -0.83); cutk = {(0, i) for i in (933, 935, 787, 776, 733, 3417, 1317, 1322, 727, 729, 732, 873, 908)}
+        o = OUTS[('body', '')]; bm = bmesh.new(); bm.from_mesh(o.data); la, ls_ = bm.faces.layers.int['isl'], bm.faces.layers.int['src']
+        sel = [f for f in bm.faces if (f[ls_], f[la]) in cutk]; vs = list({v for f in sel for v in f.verts}); es = list({e for f in sel for e in f.edges})
+        r_ = bmesh.ops.bisect_plane(bm, geom=vs + es + sel, dist=1e-6, plane_co=V(XC, 0.9, 0), plane_no=Vector((1, 0, 0)))
+        cutv = {v for v in r_['geom_cut'] if isinstance(v, bmesh.types.BMVert)}
+        dead = [f for f in bm.faces if (f[ls_], f[la]) in cutk and f.calc_center_median().x < XC]
+        bmesh.ops.delete(bm, geom=dead, context='FACES')
+        rim = [e for e in bm.edges if e.is_boundary and e.verts[0] in cutv and e.verts[1] in cutv]
+        capped = bmesh.ops.holes_fill(bm, edges=rim, sides=0)['faces'] if rim else []
+        for f in capped:
+            f.smooth = False; nb_ = [l.link_loop_radial_next.face for l in f.loops if l.link_loop_radial_next.face is not f]
+            if nb_: f.material_index = nb_[0].material_index
+        bm.to_mesh(o.data); bm.free(); o.data.update(); res['rack_cut'] = dict(faces_off=len(dead), caps=len(capped))
     res['tris'] = {o.name: tris_of(o) for o in sorted(scene.objects, key=lambda o: o.name) if o.type == 'MESH' and not o.name.startswith(OBJPRE + 'src')}
     res['tris_total'] = sum(res['tris'].values())
     for o in SRCO.values(): me_ = o.data; bpy.data.objects.remove(o); bpy.data.meshes.remove(me_)   # the raw import is not needed any more
@@ -992,23 +1012,25 @@ if 'base' in STAGES and BODY and SLIPON:
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); return bm
     mTi, mCb, mBore = role_mat('ti'), role_mat('carbon'), role_mat('bore')
     # the can: an inlet cone from the link pipe's size, the body, the end cap (carbon) rolling in to a flat back
-    CAPT = SL - 0.055
-    st_ = [(-0.045, 0.52, (0, 0)), (-0.016, 0.90, (0, 0)), (0.0, 1.0, (0, 0)), (CAPT, 1.0, (0, 0)), (CAPT + 0.004, 1.012, (0, 0)), (CAPT + 0.03, 1.0, (0, 0)),
-           (SL - 0.008, 0.95, (0, 0)), (SL, 0.86, (0, 0))]
+    CAPT = SL - 0.07                                                 # the carbon end cap: 7 cm, tapering to a flat back that carries the outlets
+    st_ = [(-0.045, 0.52, (0, 0)), (-0.016, 0.90, (0, 0)), (0.0, 1.0, (0, 0)), (CAPT, 1.0, (0, 0)), (CAPT + 0.004, 1.015, (0, 0)), (CAPT + 0.02, 1.0, (0, 0)),
+           (SL - 0.02, 0.955, (0, 0)), (SL - 0.005, 0.915, (0, 0)), (SL, 0.90, (0, 0))]
     bm = rings_obj('slipcan', st_, lambda i: 1 if i >= 3 else 0, close0=False, close1=True)
     can = obj_from_bm(bm, 'slipcan', mTi, 'body', 40); can.data.materials.append(mCb)
     # the clamp band near the front
     bm = rings_obj('slipclamp', [(0.050, 1.0, (0, 0)), (0.052, 1.045, (0, 0)), (0.066, 1.045, (0, 0)), (0.068, 1.0, (0, 0))], lambda i: 0)
     obj_from_bm(bm, 'slipclamp', mCb, 'body', 40)
-    # two round outlets side by side in the back: titanium tubes standing 2 cm proud, rolled lips, dark bores
+    # two big round outlets one above the other in the back (Benedikt: "übereinander ... viel größer"), filling most of the cap's face:
+    # titanium tubes standing 1.6 cm proud with a 4 mm wall, rolled lips, dark bores
+    OR_, OW_, OY_ = 0.0225, 0.004, 0.0255                            # outer radius, wall, centre above / below the can's axis
     for so in (-1, 1):
-        oc = C0 + CD * SL + CZ * (so * 0.023) + CY * 0.002; n_ = 14; bm = bmesh.new()
+        oc = C0 + CD * SL + CY * (so * OY_); n_ = 20; bm = bmesh.new()
         def oring(t, r): return [bm.verts.new(V(*(oc + CD * t + (CZ * math.cos(2 * math.pi * k / n_) + CY * math.sin(2 * math.pi * k / n_)) * r))) for k in range(n_)]
-        rr_ = [oring(-0.012, 0.0165), oring(0.018, 0.0165), oring(0.021, 0.0145), oring(0.008, 0.0132)]
-        for i in range(3):
+        rr_ = [oring(-0.012, OR_), oring(0.013, OR_), oring(0.016, OR_ - 0.0015), oring(0.016, OR_ - OW_), oring(0.002, OR_ - OW_)]
+        for i in range(4):
             for k in range(n_):
-                f = bm.faces.new([rr_[i][k], rr_[i][(k + 1) % n_], rr_[i + 1][(k + 1) % n_], rr_[i + 1][k]]); f.material_index = 0
-        f = bm.faces.new(rr_[3]); f.material_index = 1
+                f = bm.faces.new([rr_[i][k], rr_[i][(k + 1) % n_], rr_[i + 1][(k + 1) % n_], rr_[i + 1][k]]); f.material_index = 0 if i < 3 else 1
+        f = bm.faces.new(rr_[4]); f.material_index = 1
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
         ot_ = obj_from_bm(bm, 'slipout%d' % (so + 1), mTi, 'body', 50); ot_.data.materials.append(mBore)
     # the link pipe: from inside the mid-pipe's end (a sleeve over it) along its line, bending into the inlet cone
@@ -1033,20 +1055,135 @@ if 'base' in STAGES and BODY and SLIPON:
 if BODY:
     res['body'] = dict(livery=LIVERY, panels=[p[0] for p in PANELS], badges=len(BADGES))
 
-# ------------------------------------------------------------------ rig: TODO stage 2
-# Measure what the game's rig needs (like tools/blender_rr.py 'rig') into blender/renders/terra_export.json for js/models.js SPRUNG.terra:
-# axles (F, A above), the steering axis and rake (from the upper fork tubes, terra_front), the Telelever (A-arm pivot on the engine and its
-# ball joint on the sliders' bridge: terra_tele; the game's fork model needs a 'tele' mode or an approximation by a plain telescopic fork),
-# the Paralever pivot and its torque strut (terra_swing; the strut is in the swing for now), the rear shock's eyes (terra_shock /
-# terra_spring), the bars and grips (terra_front), pegs, seat (rider hip at ~850 mm seat height), dash, exhaust mouth, brake hoses.
+# ------------------------------------------------------------------ rig: what the game's rig has to know (js/models.js SPRUNG.terra), measured
+# on the finished model into blender/renders/terra_export.json (copied into SPRUNG.terra by hand, like the other bikes)
+#   steering: the Telelever's upper fork tubes run on the steering axis (their line passes through the top yoke's middle): their axis is the
+#     game's steering axis and the line the sliders (terra_fork) slide along - a plain telescopic fork in the game, as decided for stage 2
+#   tele: the A-arm (terra_tele, an assembly of its own) turns about its pivot on the engine [x, y] and follows the ball joint on the sliders'
+#     bridge [x, y] (models.js turns it every frame, so it neither clips nor comes loose at full travel)
+#   PIV: the Paralever's pivot (the round covers both sides of it); S0 / S1: the shock's eyes (frame / swingarm: it acts on the arm directly, link 0)
+#   chain: none - shaft drive (models.js draws no chain without one); hose: none (the model's lines stay where they are)
+#   exits: the slip-on's two outlets; heat: the discs' friction rings and the glow in both outlets; bar / grip: the right grip's middle and
+#   its tube's way; dash: the TFT's glass; fit: the rider on the seat (hips 4.5 cm over its top), boots on the pegs
+if 'rig' in STAGES or EXPORT:
+    F, A = tuple(res['base']['F']), tuple(res['base']['A'])          # (the axles: A and F are reused as scratch names above)
 if 'rig' in STAGES:
-    raise NotImplementedError('TERRA rig: stage 2')
+    import json
+    def mverts(o, keys=None):
+        """game-space points of an object (or of its pieces keys = [(src, isl)])"""
+        me = o.data; co = np.zeros(len(me.vertices) * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3); g = np.stack([co[:, 0], co[:, 2], -co[:, 1]], 1)
+        if keys is None: return g
+        nf = len(me.polygons); isl = np.zeros(nf, np.int32); me.attributes['isl'].data.foreach_get('value', isl); src = np.zeros(nf, np.int32); me.attributes['src'].data.foreach_get('value', src)
+        sel = np.where(np.isin(src * 100000 + isl, [s * 100000 + i for s, i in keys]))[0]; vi = set()
+        for f in sel: vi.update(me.polygons[int(f)].vertices)
+        return g[sorted(vi)]
+    def pca(P, up=1):
+        c = P.mean(0); u_, sv, vt = np.linalg.svd(P - c); d = vt[0]; return c, (d if d[up] > 0 else -d), vt
+    r4 = lambda v: [round(float(x), 4) for x in v]
+    OB = {o.name[len(OBJPRE):]: o for o in scene.objects if o.type == 'MESH' and o.name.startswith(OBJPRE)}
+    # steering axis: the two upper fork tubes (terra_front pieces 0:3652 and its twin), their middle line
+    tubes = [pca(mverts(OB['front'], [k])) for k in ((0, 3652), (0, 3654))]
+    d_ = (tubes[0][1] + tubes[1][1]) / 2; d_ /= np.linalg.norm(d_); c_ = (tubes[0][0] + tubes[1][0]) / 2
+    rake = math.degrees(math.atan2(-d_[0], d_[1])); kh = (1.10 - c_[1]) / d_[1]; head = c_ + d_ * kh             # a point on it at the top yoke's height
+    off = float((F[0] - c_[0]) * d_[1] - (F[1] - c_[1]) * d_[0])                                         # the front axle's distance from that line (the fork's offset)
+    # the A-arm: its rear end (pivot on the engine) and front end (ball joint on the sliders' bridge), each the middle of its last 3 cm
+    T_ = mverts(OB['tele']); tp = T_[T_[:, 0] < T_[:, 0].min() + 0.03].mean(0); tb = T_[T_[:, 0] > T_[:, 0].max() - 0.03].mean(0)
+    # the swingarm pivot: the round aluminium covers either side of it (body pieces 12:278 / 12:279)
+    pv = np.concatenate([mverts(OB['body'], [(12, 278)]), mverts(OB['body'], [(12, 279)])]); PIV_ = (pv.min(0) + pv.max(0)) / 2
+    # the shock: its axis (body and spring together); the eyes 12 mm inside its ends
+    SH = np.concatenate([mverts(OB['shock']), mverts(OB['spring'])]); sc_, sd_, _ = pca(SH); st_ = (SH - sc_) @ sd_
+    S0_ = sc_ + sd_ * (st_.max() - 0.012); S1_ = sc_ + sd_ * (st_.min() + 0.012)
+    # the right grip: the bar's outer part (front piece 12:489), its middle and its tube's way outwards
+    BR = mverts(OB['front'], [(12, 489)]); _, bd_, _ = pca(BR, up=2); go = BR[BR[:, 2] > BR[:, 2].max() - 0.075].mean(0)
+    # the dash: the TFT's glass (body piece 18:0): its middle, how far it leans back from upright, its width
+    DS = mverts(OB['body'], [(18, 0)]); dc_, _, dv_ = pca(DS); dn_ = dv_[2] if dv_[2][1] > 0 else -dv_[2]; dn_ = np.array((-abs(dn_[0]), dn_[1], 0.0)); dlean = math.degrees(math.atan2(dn_[1], -dn_[0]))
+    dW = float(DS[:, 2].max() - DS[:, 2].min())
+    # the footpegs (body 12:264 / 265 / 267, the right one) and the seat's top where the rider sits
+    PG = mverts(OB['body'], [(12, 264), (12, 265), (12, 267)]); peg = (PG.min(0) + PG.max(0)) / 2
+    SE = np.concatenate([mverts(OB['p_seat']), mverts(OB['p_seattop'])]); stop = float(SE[np.abs(SE[:, 0] + 0.27) < 0.03][:, 1].max())
+    # the tyres' cross-sections (half axes: the sidewall's height / 2 over the bead, the half width) and the discs' friction rings
+    tyF, tyR = res.get('tyreF') or {}, res.get('tyreR') or {}
+    tyre = dict(ar=round((RR - tyR.get('bead', RR - 0.1)) / 2, 4), br=tyR.get('W', 0.085), af=round((RF - tyF.get('bead', RF - 0.08)) / 2, 4), bf=tyF.get('W', 0.06))
+    # the slip-on's two outlets (stage 2a): the mouths, the way they point, the bore
+    exits = [[r4(C0 + CD * (SL + 0.016) + CY * (so * 0.0255)), r4(CD), 0.0185] for so in (1, -1)] if SLIPON else []
+    hip = (-0.27, stop + 0.045)
+    SP = dict(wb=round(WB, 4), Rr=round(RR, 4), Rf=round(RF, 4), rake=round(rake, 2), head=r4(head[:2]), PIV=r4(PIV_[:2]), S0=r4(S0_[:2]), S1=r4(S1_[:2]), SPR=r4(PIV_[:2]),
+              chain=None, hose=None, tele=[r4(tp[:2]), r4(tb[:2])], travel=1.5, forkMax=0.10, link=0, tyre=tyre, clear=True,
+              ex=exits[0] if exits else None, exits=exits,
+              heat=dict(f=[0.112, 0.1474, 0.0629], r=[0.085, 0.1171, -0.0627], glow=[[r4(np.array(e[0]) - CD * 0.02), e[1], 0.017] for e in exits]),
+              bar=r4(go), grip=r4(list(go) + list(bd_)), lever=[0.05, -0.013], dash=[round(float(dc_[0] + dn_[0] * 0.004), 4), round(float(dc_[1] + dn_[1] * 0.004), 4), round(dlean, 1), round(dW / 0.17 * 0.9, 3)],
+              povMove=[0.18, 0.06, 0.08], steerMax=0.4, gripFollow=True,
+              fit=dict(hip=r4(hip), sh=r4((hip[0] + 0.19, hip[1] + 0.49, hip[0] + 0.33, hip[1] + 0.41)), foot=r4((peg[0], peg[1] + 0.07)) + [0.215], leanVis=0.84,
+                       pov=r4((hip[0], hip[1] + 0.69)) + [0.36], chest=[0.125, 0.55, 0.42]),
+              _measured=dict(axle_off=round(off, 4), seat_top=round(stop, 4), peg=r4(peg), tubes=[r4(t[0]) for t in tubes], dash_w=round(dW, 4), F=r4(F), A=r4(A)))
+    res['sprung'] = SP
+    open(OUT + 'renders/terra_export.json', 'w').write(json.dumps(SP, indent=1))
 
-# ------------------------------------------------------------------ export: TODO stage 2
-# Bake AO into vertex colours and export the assemblies to blender/bike_terra_<asm>.glb as tools/blender_rr.py does (body = terra_body and
-# all terra_p_*; wheelF / wheelR moved to their axles; fork, front, swing, tele, shock, spring), then python3 tools/pack_bikes.py terra.
+# ------------------------------------------------------------------ bake AO into vertex colours and export the game's assemblies (blender/bike_terra_<asm>.glb)
+# body: terra_body, the panels (terra_p_*, not the fender), the headlight unit (terra_hl*), the slip-on (terra_slip*); fork: the sliders and the
+# fender; wheelF / wheelR moved onto their axles; front, swing, tele, spring as they are; the shock split across its axis into shockU (the body,
+# on the frame eye) and shockL (the shaft's end, on the swingarm eye). Then: python3 tools/pack_bikes.py terra
 if EXPORT:
-    raise NotImplementedError('TERRA export: stage 2')
+    import json
+    open(OUT + 'renders/terra_export_started.json', 'w').write(json.dumps({'stages': STAGES}))      # (the glbs are newer than this file when done)
+    OB = {o.name[len(OBJPRE):]: o for o in scene.objects if o.type == 'MESH' and o.name.startswith(OBJPRE) and not o.name.startswith(OBJPRE + 'st_')}
+    parts = {}
+    for k, o in OB.items():
+        asm = 'fork' if k == 'p_fender' else o.get('asm', 'body')
+        if asm == 'shock': continue
+        parts.setdefault(asm, []).append(o)
+    # the shock: split at 45 % of its length from the bottom eye
+    SHO = OB['shock']; Pz = np.zeros(len(SHO.data.vertices) * 3); SHO.data.vertices.foreach_get('co', Pz); Pz = Pz.reshape(-1, 3)
+    Gs = np.stack([Pz[:, 0], Pz[:, 2], -Pz[:, 1]], 1); c__ = Gs.mean(0); _, _, vt__ = np.linalg.svd(Gs - c__); ax__ = vt__[0] if vt__[0][1] > 0 else -vt__[0]
+    tt__ = (Gs - c__) @ ax__; cutT = tt__.min() + 0.45 * (tt__.max() - tt__.min())
+    for nm_, keep in (('shockU', lambda t: t >= cutT), ('shockL', lambda t: t < cutT)):
+        bm = bmesh.new(); bm.from_mesh(SHO.data)
+        dead = [f for f in bm.faces if not keep(float((np.array((lambda c: (c.x, c.z, -c.y))(f.calc_center_median())) - c__) @ ax__))]
+        bmesh.ops.delete(bm, geom=dead, context='FACES'); me_ = bpy.data.meshes.new(OBJPRE + 'x_' + nm_); bm.to_mesh(me_); bm.free()
+        for m_ in SHO.data.materials: me_.materials.append(m_)
+        o_ = bpy.data.objects.new(OBJPRE + 'x_' + nm_, me_); scene.collection.objects.link(o_); parts[nm_] = [o_]
+    SHO.hide_render = True
+    allobj = [o for L_ in parts.values() for o in L_]
+    for o in allobj:
+        me = o.data
+        for a_ in list(me.color_attributes): me.color_attributes.remove(a_)
+        ca = me.color_attributes.new('Col', 'BYTE_COLOR', 'CORNER'); me.color_attributes.active_color = ca
+    gme = bpy.data.meshes.new(OBJPRE + 'xground'); gme.from_pydata([(-3, -3, 0), (3, -3, 0), (3, 3, 0), (-3, 3, 0)], [], [(0, 1, 2, 3)])
+    gnd = bpy.data.objects.new(OBJPRE + 'xground', gme); scene.collection.objects.link(gnd)
+    scene.render.engine = 'CYCLES'
+    try: scene.cycles.device = 'GPU'
+    except Exception: pass
+    scene.cycles.samples = globals().get('BAKE_SAMPLES', 48)
+    if not scene.world: scene.world = bpy.data.worlds.get(OBJPRE + 'studio') or bpy.data.worlds.new(OBJPRE + 'studio')
+    scene.world.light_settings.distance = 0.2
+    win = bpy.context.window; was = win.scene if win else None
+    try:
+        if win: win.scene = scene                                            # (the bake works on the window's scene; put back below)
+        vl = scene.view_layers[0]
+        for o in scene.objects: o.select_set(False)
+        for o in allobj: o.select_set(True)
+        vl.objects.active = allobj[0]
+        bpy.ops.object.bake(type='AO', target='VERTEX_COLORS', use_clear=True)
+        for o in allobj:      # each face's material colour shaded by the AO (light and DRL: white)
+            me = o.data; ca = me.color_attributes['Col']
+            for poly in me.polygons:
+                m = me.materials[poly.material_index]; base = (1, 1, 1) if m.name[:2] in ('L_', 'P_') or m.name == 'G_terradrl' else m['apex_col']
+                for li in poly.loop_indices:
+                    pc = ca.data[li]; a_ = 0.35 + 0.65 * pc.color[0]; pc.color = (base[0] * a_, base[1] * a_, base[2] * a_, 1)
+        bpy.data.objects.remove(gnd)
+        for asm, L_ in parts.items():
+            shift = -V(F[0], F[1], 0) if asm == 'wheelF' else -V(A[0], A[1], 0) if asm == 'wheelR' else Vector((0, 0, 0))
+            for o in L_: o.location = shift
+            for o in scene.objects: o.select_set(False)
+            for o in L_: o.select_set(True)
+            vl.objects.active = L_[0]
+            bpy.ops.export_scene.gltf(filepath=OUT + 'bike_terra_' + asm + '.glb', export_format='GLB', use_selection=True, use_active_scene=True, export_apply=True,
+                                      export_vertex_color='ACTIVE', export_yup=True, export_normals=True, export_texcoords=False, export_materials='EXPORT')
+            for o in L_: o.location = (0, 0, 0)
+    finally:
+        if win and was: win.scene = was
+    res['exported'] = {asm: [o.name for o in L_] for asm, L_ in parts.items()}
+    res['export_tris'] = {asm: sum(tris_of(o) for o in L_) for asm, L_ in parts.items()}
 
 # ------------------------------------------------------------------ renders for judging: Eevee, a neutral studio (grey floor, soft key light)
 if SHOTS:
@@ -1103,7 +1240,7 @@ if SHOTS:
              'q1': ((3.6, 1.45, 3.4), (0.05, 0.62, 0.0), 55), 'q3': ((-3.7, 1.55, 3.2), (-0.05, 0.62, 0.0), 55), 'q3L': ((-3.7, 1.55, -3.2), (-0.05, 0.62, 0.0), 55),
              'front': ((6.0, 0.9, 0.0), (0.0, 0.7, 0.0), 85), 'rear': ((-6.0, 1.0, 0.0), (0.0, 0.7, 0.0), 85),
              'tank': ((0.32, 1.02, 1.05), (0.06, 0.9, 0.18), 50), 'tankL': ((0.32, 1.02, -1.05), (0.06, 0.9, -0.18), 50),
-             'tail': ((-1.9, 1.15, 0.9), (-0.85, 0.85, 0.0), 50), 'face': ((4.0, 1.0, 0.0), (0.70, 0.93, 0.0), 150),
+             'tail': ((-1.9, 0.55, 0.9), (-0.85, 0.85, 0.0), 45), 'exhaust': ((-1.45, 0.95, 0.62), (-0.89, 0.74, 0.16), 55), 'face': ((4.0, 1.0, 0.0), (0.70, 0.93, 0.0), 150),
              'cq': ((1.9, 1.15, 1.0), (0.66, 0.92, 0.0), 50), 'cs': ((0.62, 0.95, 2.6), (0.62, 0.95, 0.0), 50)}
     VIEWS.update(globals().get('MOREVIEWS', {}))
     def render(v, fn):
