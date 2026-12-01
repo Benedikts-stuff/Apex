@@ -376,7 +376,7 @@
       // more drive to lift the front; hanging off drops the centre of mass in the bike's plane, which helps keep it down too
       const leanA = Math.abs(this.lean), cgHl = spec.cgH * (1 - 0.07 * Math.abs(this.hang) * smoothstep(0.1, 0.45, leanA));
       const bEff = cgB * cp - cgHl * sp, hEff = cgHl * cp + cgB * sp;
-      const aeroHold = (spec.style.winglets ? 0.0011 : 0.0006) * vf * vf;
+      const aeroHold = (spec.aero != null ? spec.aero : spec.style.winglets ? 0.0011 : 0.0006) * vf * vf;      // spec.aero: a bike's own wing downforce (core.js)
       const gPlane = Math.min(G * 2.2, Math.hypot(G * lerp(1, this.gLoad, SUSP_LIFT), ayDem));      // over a crest the front comes up more easily
       const aBal = gPlane * bEff / hEff + aeroHold;
       const aDemRaw = aDem;               // what the engine delivers before wheelie control / instinct trim it

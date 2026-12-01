@@ -216,6 +216,24 @@
   };
   AX.BIKE_ORDER.splice(AX.BIKE_ORDER.indexOf('saetta') + 1, 0, 'fumo');
 
+  /* The prototype: a modern MotoGP bike with wings (docs/superpowers/specs/2026-12-01-gp-bike-design.md), the fastest bike in the game -
+     quicker to 200 km/h than the FUMO and the highest top speed of all. A V4 like the Strada's (and its voice), leaner low down, revving
+     to 18000; the wings press the front down harder at speed (aero: the wheelie balance's downforce factor, physics.js; without it
+     winglets ? 0.0011 : 0.0006), and still it keeps wanting to lift. Its paint is baked into the model (no livery). */
+  AX.BIKES.tempesta = {
+    id: 'tempesta', name: 'TEMPESTA GP', cls: 'GP', engineLabel: '1000 cm³ · V4',
+    blurb: { de: 'Ein Prototyp mit Flügeln. Das schnellste Bike – und es will ständig steigen.', en: 'A winged prototype. The fastest bike – and it never stops wanting to lift.' },
+    mass: 228, power: 188, redline: 18000, idle: 1700,
+    gears: [39.42, 50.8, 61.6, 71.42, 80.13, 88],      // (worked out from the gearbox below, as for every bike with one)
+    gearbox: { ratios: [2.50, 1.94, 1.60, 1.38, 1.23, 1.12], top: 88, primary: 1.0, chain: 1.0, from: 'geschätzt: MotoGP-Prototyp' },
+    torqueShape: [[0, 0.4], [0.2, 0.52], [0.4, 0.74], [0.55, 0.92], [0.7, 1.0], [0.82, 1.0], [0.92, 0.95], [1.0, 0.86]],      // the Strada's V4, leaner below 40 % of the revs
+    wheelbase: 1.45, cgB: 0.67, cgH: 0.62, mu: 1.66, maxLean: 59, leanRate: 10.5, brake: 14.0, dragTop: 88,
+    aero: 0.0016,
+    stats: { speed: 1.0, accel: 1.0, torque: 0.85, agility: 0.82, lean: 0.92, brake: 0.95 },
+    engine: AX.BIKES.strada.engine,
+    style: { fairing: 'full', model: 'gp', tail: 'tall', exhaust: 'side', bars: 'clipon', winglets: true, scale: 1.0 }
+  };
+
   /* Two-stroke smoke (bikes with spec.smoke, js/game.js): puffs a second from one pipe end, by revs (n: share of the redline), throttle
      (0..1) and seconds since the throttle shut. Most at idle and low revs, a cloud for a second or two after shutting the throttle,
      a puff when it is opened from low down, hardly any on full throttle in the power band. Smooth in every input (no flicker), at most
