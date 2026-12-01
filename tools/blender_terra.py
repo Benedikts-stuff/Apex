@@ -8,8 +8,9 @@ name, roundel or model badge, an own livery, and far lighter than the source. Bu
   EXPORT   TODO stage 2: bake AO into vertex colours and export the assemblies to blender/bike_terra_<assembly>.glb, then
            python3 tools/pack_bikes.py terra
   SHOTS    views to render into blender/renders/<PREFIX>_<view>.png (Eevee, neutral studio): side, sideL, front, rear, q1 (front 3/4),
-           q3 (rear 3/4), tank (the tank side close up), face (the head, head-on), variants (the two liveries side by side), compare (the
-           GS's head from the raw import above the TERRA's, in clay)
+           q3 (rear 3/4), tank (the tank side close up), face (the head, head-on), variants (the two liveries side by side), clayhead (this
+           build's head in clay, kept as terra_cmp_<CMP_TAG>_*), compare (the GS's head from the raw import | the kept CMP_PREV heads | this
+           build's, in clay, side by side)
   LIVERY   'B' (Basalt: warm grey, black, ochre; the default) or 'A' (Dune: sand, charcoal, terracotta) - the materials keep their names, only
            the colours change
   RESHAPE  True (default with 'body'): the GS's own features made our own (stage 1b): a shorter, blunter, square beak cap, one symmetric
@@ -455,58 +456,139 @@ if 'base' in STAGES and RESHAPE:
         return sp, PT, OUT_
 
     O = {k[1] or k[0]: o for k, o in OUTS.items()}
-    # ---- the beak: the GS's long pointed beak cut back to XT; an own cap over its front: shorter, blunt and square at the tip, its line
-    # rising to the tip (the beak points less down). The old beak's lip goes (FACEOFF), its shell and underside are cut off 20 mm behind the cap's
-    # rear edge, so nothing of the GS's beak shows under it
-    B_TOP = [(0.745, -0.150), (0.80, -0.142), (0.855, -0.122), (XT - 0.012, -0.104), (XT, -0.090)]
-    B_BOT = [(u, -v) for (u, v) in B_TOP]
-    B_FRT = [(XT, -0.090), (XT + 0.004, -0.03), (XT + 0.004, 0.03), (XT, 0.090)]
-    B_RER = [(0.745, -0.150), (0.75, 0.0), (0.745, 0.150)]
-    B_OUT = B_TOP + B_FRT[1:] + B_BOT[::-1][1:] + B_RER[::-1][1:-1]
-    def in_beak(x, y, z): return x > 0.70 and 0.72 < y < 0.97 and abs(z) < 0.21
-    for o in (O['tanktop'], O['body']):
-        cut(o, lambda x, y, z: in_beak(x, y, z) and x > 0.765, planes=[(V(0.765, 0.9, 0), Vector((1, 0, 0)))])
-    KT = tree([(O['tanktop'], in_beak)])
-    # the cap's surface: across, a much flatter crown than the GS's beak (whose sides stand up round its notch: fitted at the cap's rear edge,
-    # then a third of its curve, its middle raised 22 mm); along, a flatter angle than the GS's (BEAK_SLOPE; the GS's: about -0.6)
-    hs_ = []
-    for v in np.linspace(-0.15, 0.15, 31):
-        o_, d_ = TOPF.ray(0.75, v); h_ = KT.ray_cast(o_, d_)
-        if h_[0] is not None: hs_.append((v, TOPF.uvw(h_[0])[2]))
-    hs_ = np.array(hs_); rc_ = np.polyfit(hs_[:, 0] ** 2, hs_[:, 1], 1)
-    SLOPE = globals().get('BEAK_SLOPE', -0.40)
-    cap, CPT, _ = overlay('beakcap', (B_TOP, B_FRT, B_BOT, B_RER), TOPF, KT, (15, 11), role_mat('accent'), [O['tanktop'], O['body']],
-                          lips={'top': ((0.004, 0.014), (0.008, 0.034)), 'bot': ((0.004, 0.014), (0.008, 0.034)), 'frt': ((0.003, 0.025), (0.005, 0.055))},
-                          surf=lambda u, v: rc_[1] + 0.022 + 0.35 * rc_[0] * v * v + SLOPE * (u - 0.75),
-                          rise=lambda u, v: 0.010 * max(0.0, (u - 0.80) / (XT - 0.80)) ** 2)
-    res['beak_root'] = [round(float(c), 4) for c in rc_] + [len(hs_)]
-    cap['asm'] = 'body'
+    BEAK = globals().get('BEAK', 'snout')     # 'snout' (stage 1c) or 'cap' (stage 1b: a blunt cap and a flat headlight mask)
+    SN_X0 = 0.64; SN_LAMP_Y = globals().get('SN_LAMP_Y', 0.975)
+    if BEAK == 'cap':
+        # ---- the beak: the GS's long pointed beak cut back to XT; an own cap over its front: shorter, blunt and square at the tip, its line
+        # rising to the tip (the beak points less down). The old beak's lip goes (FACEOFF), its shell and underside are cut off 20 mm behind the cap's
+        # rear edge, so nothing of the GS's beak shows under it
+        B_TOP = [(0.745, -0.150), (0.80, -0.142), (0.855, -0.122), (XT - 0.012, -0.104), (XT, -0.090)]
+        B_BOT = [(u, -v) for (u, v) in B_TOP]
+        B_FRT = [(XT, -0.090), (XT + 0.004, -0.03), (XT + 0.004, 0.03), (XT, 0.090)]
+        B_RER = [(0.745, -0.150), (0.75, 0.0), (0.745, 0.150)]
+        B_OUT = B_TOP + B_FRT[1:] + B_BOT[::-1][1:] + B_RER[::-1][1:-1]
+        def in_beak(x, y, z): return x > 0.70 and 0.72 < y < 0.97 and abs(z) < 0.21
+        for o in (O['tanktop'], O['body']):
+            cut(o, lambda x, y, z: in_beak(x, y, z) and x > 0.765, planes=[(V(0.765, 0.9, 0), Vector((1, 0, 0)))])
+        KT = tree([(O['tanktop'], in_beak)])
+        # the cap's surface: across, a much flatter crown than the GS's beak (whose sides stand up round its notch: fitted at the cap's rear edge,
+        # then a third of its curve, its middle raised 22 mm); along, a flatter angle than the GS's (BEAK_SLOPE; the GS's: about -0.6)
+        hs_ = []
+        for v in np.linspace(-0.15, 0.15, 31):
+            o_, d_ = TOPF.ray(0.75, v); h_ = KT.ray_cast(o_, d_)
+            if h_[0] is not None: hs_.append((v, TOPF.uvw(h_[0])[2]))
+        hs_ = np.array(hs_); rc_ = np.polyfit(hs_[:, 0] ** 2, hs_[:, 1], 1)
+        SLOPE = globals().get('BEAK_SLOPE', -0.40)
+        cap, CPT, _ = overlay('beakcap', (B_TOP, B_FRT, B_BOT, B_RER), TOPF, KT, (15, 11), role_mat('accent'), [O['tanktop'], O['body']],
+                              lips={'top': ((0.004, 0.014), (0.008, 0.034)), 'bot': ((0.004, 0.014), (0.008, 0.034)), 'frt': ((0.003, 0.025), (0.005, 0.055))},
+                              surf=lambda u, v: rc_[1] + 0.022 + 0.35 * rc_[0] * v * v + SLOPE * (u - 0.75),
+                              rise=lambda u, v: 0.010 * max(0.0, (u - 0.80) / (XT - 0.80)) ** 2)
+        res['beak_root'] = [round(float(c), 4) for c in rc_] + [len(hs_)]
+        cap['asm'] = 'body'
 
-    # ---- the headlight: one wide light, symmetric, in a plain mask that fills the face between the cowls, from the beak up to the screen
-    LEAN = math.radians(globals().get('HL_LEAN', 22)); P0 = (0.738, 0.99, 0.0); EY = (-math.sin(LEAN), math.cos(LEAN), 0.0)
-    def chamf(pts, r=0.012):
-        out = []
-        for i, p in enumerate(pts):
-            a, b = pts[i - 1], pts[(i + 1) % len(pts)]
-            da, db = math.dist(p, a), math.dist(p, b)
-            out += [(p[0] + (a[0] - p[0]) * r / da, p[1] + (a[1] - p[1]) * r / da), (p[0] + (b[0] - p[0]) * r / db, p[1] + (b[1] - p[1]) * r / db)]
-        return out
-    def rrect(w, h, r, cy=0.0, n=6):
-        out = []
-        for (cx_, cy_, a0) in ((w - r, h - r, 0), (-w + r, h - r, 90), (-w + r, -h + r, 180), (w - r, -h + r, 270)):
-            out += [(cx_ + r * math.cos(math.radians(a0 + 90 * k / n)), cy + cy_ + r * math.sin(math.radians(a0 + 90 * k / n))) for k in range(n + 1)]
-        return out
-    MASK = chamf([(-0.128, 0.088), (0.128, 0.088), (0.150, 0.0), (0.140, -0.125), (-0.140, -0.125), (-0.150, 0.0)], 0.018)
-    LAMP = rrect(0.092, 0.030, 0.022, cy=-0.012); DRL = rrect(0.070, 0.0055, 0.005, cy=0.050)
-    hl = []
-    hl.append(cutplate('hlmask', MASK, [rrect(0.108, 0.046, 0.032, cy=-0.012), DRL], 0.008, role_mat('paint'), 'body', origin=P0, ex=(0, 0, -1), ey=EY, off=0.0))
-    hl.append(cutplate('hlrecess', rrect(0.110, 0.048, 0.033, cy=-0.012), [LAMP], 0.006, role_mat('cowl'), 'body', origin=P0, ex=(0, 0, -1), ey=EY, off=-0.002))
-    hl.append(cutplate('hlbezel', rrect(0.098, 0.036, 0.026, cy=-0.012), [LAMP], 0.004, role_mat('alu'), 'body', origin=P0, ex=(0, 0, -1), ey=EY, off=0.005))
-    hl.append(plate('hllens', rrect(0.094, 0.032, 0.024, cy=-0.012), 0.004, role_mat('lens'), 'body', origin=P0, ex=(0, 0, -1), ey=EY, off=-0.008, bevel=0.0015))
-    hl.append(plate('hldrl', rrect(0.072, 0.0075, 0.006, cy=0.050), 0.004, role_mat('lens'), 'body', origin=P0, ex=(0, 0, -1), ey=EY, off=-0.006, bevel=0.001))
-    hl.append(plate('hlback', [(x * 1.02, y) for (x, y) in MASK], 0.004, role_mat('dark'), 'body', origin=P0, ex=(0, 0, -1), ey=EY, off=-0.03, bevel=0.0))
-    hl.append(plate('hldrlback', rrect(0.074, 0.009, 0.008, cy=0.050), 0.004, role_mat('cowl'), 'body', origin=P0, ex=(0, 0, -1), ey=EY, off=-0.009, bevel=0.0))
-    for o in hl: o['asm'] = 'body'
+        # ---- the headlight: one wide light, symmetric, in a plain mask that fills the face between the cowls, from the beak up to the screen
+        LEAN = math.radians(globals().get('HL_LEAN', 22)); P0 = (0.738, 0.99, 0.0); EY = (-math.sin(LEAN), math.cos(LEAN), 0.0)
+        def chamf(pts, r=0.012):
+            out = []
+            for i, p in enumerate(pts):
+                a, b = pts[i - 1], pts[(i + 1) % len(pts)]
+                da, db = math.dist(p, a), math.dist(p, b)
+                out += [(p[0] + (a[0] - p[0]) * r / da, p[1] + (a[1] - p[1]) * r / da), (p[0] + (b[0] - p[0]) * r / db, p[1] + (b[1] - p[1]) * r / db)]
+            return out
+        def rrect(w, h, r, cy=0.0, n=6):
+            out = []
+            for (cx_, cy_, a0) in ((w - r, h - r, 0), (-w + r, h - r, 90), (-w + r, -h + r, 180), (w - r, -h + r, 270)):
+                out += [(cx_ + r * math.cos(math.radians(a0 + 90 * k / n)), cy + cy_ + r * math.sin(math.radians(a0 + 90 * k / n))) for k in range(n + 1)]
+            return out
+        MASK = chamf([(-0.128, 0.088), (0.128, 0.088), (0.150, 0.0), (0.140, -0.125), (-0.140, -0.125), (-0.150, 0.0)], 0.018)
+        LAMP = rrect(0.092, 0.030, 0.022, cy=-0.012); DRL = rrect(0.070, 0.0055, 0.005, cy=0.050)
+        hl = []
+        hl.append(cutplate('hlmask', MASK, [rrect(0.108, 0.046, 0.032, cy=-0.012), DRL], 0.008, role_mat('paint'), 'body', origin=P0, ex=(0, 0, -1), ey=EY, off=0.0))
+        hl.append(cutplate('hlrecess', rrect(0.110, 0.048, 0.033, cy=-0.012), [LAMP], 0.006, role_mat('cowl'), 'body', origin=P0, ex=(0, 0, -1), ey=EY, off=-0.002))
+        hl.append(cutplate('hlbezel', rrect(0.098, 0.036, 0.026, cy=-0.012), [LAMP], 0.004, role_mat('alu'), 'body', origin=P0, ex=(0, 0, -1), ey=EY, off=0.005))
+        hl.append(plate('hllens', rrect(0.094, 0.032, 0.024, cy=-0.012), 0.004, role_mat('lens'), 'body', origin=P0, ex=(0, 0, -1), ey=EY, off=-0.008, bevel=0.0015))
+        hl.append(plate('hldrl', rrect(0.072, 0.0075, 0.006, cy=0.050), 0.004, role_mat('lens'), 'body', origin=P0, ex=(0, 0, -1), ey=EY, off=-0.006, bevel=0.001))
+        hl.append(plate('hlback', [(x * 1.02, y) for (x, y) in MASK], 0.004, role_mat('dark'), 'body', origin=P0, ex=(0, 0, -1), ey=EY, off=-0.03, bevel=0.0))
+        hl.append(plate('hldrlback', rrect(0.074, 0.009, 0.008, cy=0.050), 0.004, role_mat('cowl'), 'body', origin=P0, ex=(0, 0, -1), ey=EY, off=-0.009, bevel=0.0))
+        for o in hl: o['asm'] = 'body'
+    # ---- stage 1c (default): the beak as a long, slim snout that grows out of the headlight cowl (Benedikt 2026-12-01: the blunt cap of 1b
+    # "looks cut off"; orientation: the Multistrada V4's front - its flowing, integrated shape, not its outlines). One closed shell from the
+    # screen's foot to the tip: its top runs forward and down out of the cowl into the beak, narrowing to a slightly down-turned point ahead of
+    # and just above the front fender; a crease runs along each flank back into the scoop panels; the underside is flat, its edge a sharp line;
+    # the lower flank of the snout's front half is the ochre lip. In the cowl's face, low above the beak: one wide slim headlight under a sharp
+    # brow of light (the DRL), symmetric.
+    else:
+        def nondark(o, f): return o.data.materials[f.material_index].name[2:] in ('terrapaint', 'terradark', 'terracowl')
+        for o in (O['tanktop'], O['body']):                   # the old sand beak and its underside, from where the snout starts
+            bm = bmesh.new(); bm.from_mesh(o.data)
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-6, plane_co=V(SN_X0, 0.9, 0), plane_no=Vector((1, 0, 0)))
+            dead = [f for f in bm.faces if nondark(o, f) and (lambda c: c.x > SN_X0 and 0.72 < c.z < 1.0 + 0.5 * (c.x - 0.70) and abs(c.y) < 0.21)(f.calc_center_median())]
+            bmesh.ops.delete(bm, geom=dead, context='FACES'); bm.to_mesh(o.data); bm.free()
+        # side view: the top's centre line (Yc), the flank's lower edge (Ye), the half width (W) at stations along x; between them a smooth curve
+        SN = [(0.640, 1.066, 0.862, 0.150), (0.700, 1.058, 0.861, 0.146), (0.750, 1.022, 0.858, 0.138), (0.800, 0.958, 0.853, 0.112),
+              (0.850, 0.906, 0.845, 0.084), (0.900, 0.866, 0.833, 0.062), (0.945, 0.832, 0.816, 0.042), (0.980, 0.806, 0.797, 0.024),
+              (1.002, 0.789, 0.784, 0.008)]
+        SN, par_ = catmull([Vector(q) for q in SN], 6)
+        # the section, half: (t across 0..1, h up 0..1) - the cowl's face is broad with round shoulders, the snout's top narrows to a ridge; the
+        # crease at t 0.72 (top and flank meet at an angle: a sharp edge in the shading)
+        FACE_P = [(0.0, 1.0), (0.25, 0.99), (0.45, 0.965), (0.6, 0.93), (0.72, 0.88), (0.80, 0.70), (0.88, 0.45), (0.95, 0.18), (1.0, 0.0)]
+        BEAK_P = [(0.0, 1.0), (0.25, 0.95), (0.45, 0.86), (0.6, 0.76), (0.72, 0.66), (0.80, 0.52), (0.88, 0.34), (0.95, 0.14), (1.0, 0.0)]
+        bm = bmesh.new(); rings = []; NP = len(FACE_P)
+        for st in SN:
+            x, yc, ye, w = st; k = min(1.0, max(0.0, (x - 0.74) / 0.12)); k = k * k * (3 - 2 * k)
+            half = [(FACE_P[i][0] * (1 - k) + BEAK_P[i][0] * k, FACE_P[i][1] * (1 - k) + BEAK_P[i][1] * k) for i in range(NP)]
+            top = [(-t, h) for (t, h) in reversed(half[1:])] + half                       # left edge .. crown .. right edge
+            yb = ye + 0.004
+            ring = [V(x, ye + (yc - ye) * h, w * t) for (t, h) in top] + [V(x, yb, w * t * 0.9) for t in (0.6, 0.2, -0.2, -0.6)]
+            rings.append([bm.verts.new(p) for p in ring])
+        NR = len(rings[0]); faces = []
+        for i in range(len(rings) - 1):
+            for j in range(NR):
+                f = bm.faces.new([rings[i][j], rings[i][(j + 1) % NR], rings[i + 1][(j + 1) % NR], rings[i + 1][j]]); faces.append((f, i, j))
+        bm.faces.new(list(reversed(rings[0])))
+        tipc = bm.verts.new(sum((v.co for v in rings[-1]), Vector()) / NR + Vector((0.004, 0, -0.001)))
+        for j in range(NR): bm.faces.new([rings[-1][j], rings[-1][(j + 1) % NR], tipc])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        # the ochre lip: the lower flank band (the outer two strips of the section on each side) and the underside, from x 0.84 to the tip
+        lip_j = {0, 1, 2 * (NP - 1) - 2, 2 * (NP - 1) - 1} | set(range(2 * (NP - 1), NR))
+        for f, i, j in faces:
+            if f.calc_center_median().x > 0.84 and j in lip_j: f.material_index = 1
+        for f in bm.faces:
+            if f.material_index == 0 and f.calc_center_median().x > 0.97: f.material_index = 1
+        sn = obj_from_bm(bm, 'snout', role_mat('paint'), 'body', 26); sn.data.materials.append(role_mat('accent')); sn['asm'] = 'body'
+        # the headlight, laid onto the cowl's face: a frame at the face's centre (u across, v up the face, w out of it)
+        ST = BVHTree.FromObject(sn, bpy.context.evaluated_depsgraph_get())
+        h_ = ST.ray_cast(V(2.0, SN_LAMP_Y, 0.0), Vector((-1, 0, 0))); C_ = (h_[0].x, h_[0].z); N_ = Vector((h_[1].x, h_[1].z)).normalized(); EY_ = Vector((-N_.y, N_.x))
+        FACEF = Frame(lambda u, v, w: (C_[0] + EY_.x * v + N_.x * w, C_[1] + EY_.y * v + N_.y * w, u),
+                      lambda x, y, z: (z, (x - C_[0]) * EY_.x + (y - C_[1]) * EY_.y, (x - C_[0]) * N_.x + (y - C_[1]) * N_.y), 0.5, -0.2)
+        def onstrip(name, top, bot, lift, m, n=8, rows=4):
+            """a thin band on the snout's face between two lines (FACEF's (u, v)), split n times along each segment and rows times across,
+            so it follows the face"""
+            def fine(pl): return [(pl[i][0] + (pl[i + 1][0] - pl[i][0]) * k / n, pl[i][1] + (pl[i + 1][1] - pl[i][1]) * k / n) for i in range(len(pl) - 1) for k in range(n)] + [pl[-1]]
+            T_, B_ = fine(top), fine(bot); bm = bmesh.new()
+            def put(q): o_, d_ = FACEF.ray(*q); h = ST.ray_cast(o_, d_); return bm.verts.new(h[0] + h[1] * lift)
+            G = [[put((b_[0] + (t_[0] - b_[0]) * r / rows, b_[1] + (t_[1] - b_[1]) * r / rows)) for t_, b_ in zip(T_, B_)] for r in range(rows + 1)]
+            for r in range(rows):
+                for k in range(len(T_) - 1): bm.faces.new([G[r][k], G[r][k + 1], G[r + 1][k + 1], G[r + 1][k]])
+            bm.normal_update(); toward = -FACEF.ray(0, 0)[1]
+            for f_ in bm.faces:
+                if f_.normal.dot(toward) < 0: f_.normal_flip()
+            o = obj_from_bm(bm, name, m, 'body', 80); o['asm'] = 'body'; return o
+        # the face: a dark visor band across it, its top edge sweeping up at the ends (the brow), the wide slim lamp in it, the light strip
+        # (DRL) along the brow
+        def visor(w, y0, y1, yb, sweep):
+            top = [(-w, y1 + sweep), (-w * 0.7, y1 + sweep * 0.35), (-w * 0.35, y1), (w * 0.35, y1), (w * 0.7, y1 + sweep * 0.35), (w, y1 + sweep)]
+            bot = [(-w * 0.97, yb + sweep * 0.5), (-w * 0.7, y0), (-w * 0.35, y0), (w * 0.35, y0), (w * 0.7, y0), (w * 0.97, yb + sweep * 0.5)]
+            return top, bot
+        onstrip('hlvisor', *visor(0.134, -0.030, 0.034, -0.026, 0.018), 0.0016, role_mat('cowl'), n=10)
+        def pill(w, hh, r, cy, n=48):
+            """a rounded slot as two lines (top, bottom) over the same u: for onstrip, which follows the face's curve both ways"""
+            us = np.linspace(-w, w, n); hs = [hh if abs(u) <= w - r else (hh - r) + math.sqrt(max(0.0, r * r - (abs(u) - (w - r)) ** 2)) for u in us]
+            return [(float(u), cy + h) for u, h in zip(us, hs)], [(float(u), cy - h) for u, h in zip(us, hs)]
+        onstrip('hllens', *pill(0.112, 0.0135, 0.010, -0.006), 0.0036, role_mat('lens'), n=1, rows=6)
+        drl_t, drl_b = visor(0.128, 0.026, 0.031, 0.024, 0.017)
+        onstrip('hldrl', drl_t, [(u, v - 0.004) for (u, v) in drl_t], 0.0036, role_mat('lens'), n=10, rows=1)
+        res['snout'] = dict(face_centre=[round(C_[0], 3), round(C_[1], 3)], face_normal=[round(N_.x, 3), round(N_.y, 3)])
 
     # ---- the side scoops beside the headlight: an own plain panel over each, straight-edged, its top parallel to the beak's line
     S_TOP = [(0.455, 0.962), (0.58, 0.933), (0.70, 0.905)]
@@ -518,7 +600,7 @@ if 'base' in STAGES and RESHAPE:
         KS = tree([(O['cowl'], in_scoop(sg)), (O['tanktop'], in_scoop(sg))])
         sc_, _, _ = overlay('scoop%d' % sg, (S_TOP, S_FRT, S_BOT, S_RER), SIDEF[sg], KS, (13, 8), role_mat('cowl'), [O['cowl'], O['body'], O['tanktop']])
         sc_['asm'] = 'body'
-    res['reshape'] = dict(beak_tip=XT, headlight='one wide lamp + light strip in a symmetric mask')
+    res['reshape'] = dict(beak=BEAK, tip=XT if BEAK == 'cap' else 1.002)
     res['tris'] = {o.name: tris_of(o) for o in sorted(scene.objects, key=lambda o: o.name) if o.type == 'MESH'}
     res['tris_total'] = sum(res['tris'].values())
 
@@ -618,11 +700,14 @@ if SHOTS:
             im = bpy.data.images.new(OBJPRE + 'variants', W_, 2 * H_); im.pixels = both.ravel(); im.filepath_raw = OUT + 'renders/%s_variants.png' % PREFIX
             im.file_format = 'PNG'; im.save(); bpy.data.images.remove(im); done.append(OUT + 'renders/%s_variants.png' % PREFIX)
             continue
-        if v == 'compare':           # the GS's head (the raw import) above the TERRA's, both in plain clay: 3/4 and side
+        if v in ('compare', 'clayhead'):   # heads in plain clay, 3/4 (cq) and side (cs): 'clayhead' keeps this build's as terra_cmp_<CMP_TAG>_*.png;
+            # 'compare' puts the GS's (the raw import) | the kept ones of CMP_PREV (if there) | this build's side by side
             clay = bpy.data.materials.get(OBJPRE + 'clay') or bpy.data.materials.new(OBJPRE + 'clay'); clay.use_nodes = True
             cb = clay.node_tree.nodes['Principled BSDF']; cb.inputs['Base Color'].default_value = (0.2, 0.2, 0.21, 1); cb.inputs['Roughness'].default_value = 0.5
-            vl = scene.view_layers[0]; vl.material_override = clay; rows = []
-            terra_ = [render(c, OUT + 'renders/%s_cmp_terra_%s.png' % (PREFIX, c)) for c in ('cq', 'cs')]
+            vl = scene.view_layers[0]; vl.material_override = clay
+            tag = globals().get('CMP_TAG', 'new') if v == 'clayhead' else 'new'
+            mine_ = {c: render(c, OUT + 'renders/%s_cmp_%s_%s.png' % (PREFIX, tag, c)) for c in ('cq', 'cs')}
+            if v == 'clayhead': vl.material_override = None; done += list(mine_.values()); continue
             mine = [o for o in scene.objects if o.type == 'MESH' and not o.name.startswith(OBJPRE + 'st_')]
             for o in mine: o.hide_render = True
             with bpy.context.temp_override(scene=scene, view_layer=vl, collection=scene.collection):
@@ -630,16 +715,22 @@ if SHOTS:
             raw = [o for o in scene.objects if o.type == 'MESH' and o.name.startswith('object_')]
             for o in raw:
                 o.name = o.data.name = OBJPRE + 'cmp_' + o.name; o.data.transform(Matrix.Translation((-MID, 0, -GND)) @ TURN @ o.matrix_world); o.matrix_world = Matrix.Identity(4)
-            gs_ = [render(c, OUT + 'renders/%s_cmp_gs_%s.png' % (PREFIX, c)) for c in ('cq', 'cs')]
+            gs_ = {c: render(c, OUT + 'renders/%s_cmp_gs_%s.png' % (PREFIX, c)) for c in ('cq', 'cs')}
             for o in raw: me_ = o.data; bpy.data.objects.remove(o); bpy.data.meshes.remove(me_)
             for m_ in [m_ for m_ in bpy.data.materials if m_.users == 0 and m_.name.startswith('object_')]: bpy.data.materials.remove(m_)
             for o in mine: o.hide_render = False
             vl.material_override = None
-            def px_(fn):
-                im = bpy.data.images.load(fn, check_existing=False); W_, H_ = im.size; a = np.array(im.pixels[:], np.float32).reshape(H_, W_, 4)
-                bpy.data.images.remove(im); os.remove(fn); return a
-            top = np.concatenate([px_(f) for f in gs_], 1); bot = np.concatenate([px_(f) for f in terra_], 1)
-            both = np.concatenate([bot, top], 0); H2, W2 = both.shape[:2]
+            def px_(fn, keep=False):
+                im = bpy.data.images.load(fn, check_existing=False); W_, H_ = im.size; a_ = np.array(im.pixels[:], np.float32).reshape(H_, W_, 4)
+                bpy.data.images.remove(im)
+                if not keep: os.remove(fn)
+                return a_
+            prev = globals().get('CMP_PREV', 'prev'); cols = [gs_]
+            if os.path.exists(OUT + 'renders/%s_cmp_%s_cq.png' % (PREFIX, prev)):
+                cols.append({c: OUT + 'renders/%s_cmp_%s_%s.png' % (PREFIX, prev, c) for c in ('cq', 'cs')})
+            cols.append(mine_)
+            rows = [np.concatenate([px_(col[c], keep=(col is not gs_ and col is not mine_)) for col in cols], 1) for c in ('cs', 'cq')]   # bottom row first
+            both = np.concatenate(rows, 0); H2, W2 = both.shape[:2]
             im = bpy.data.images.new(OBJPRE + 'compare', W2, H2); im.pixels = both.ravel(); im.filepath_raw = OUT + 'renders/%s_compare.png' % PREFIX
             im.file_format = 'PNG'; im.save(); bpy.data.images.remove(im); done.append(OUT + 'renders/%s_compare.png' % PREFIX)
             continue
