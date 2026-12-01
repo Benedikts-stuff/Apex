@@ -199,10 +199,6 @@ td.fl { color: var(--purple); }
 .elec i.off { color: var(--paper-dim); opacity: 0.55; }
 .elec i.act { background: #ffb000; border-color: #ffb000; color: #111; opacity: 1; }
 .elec i.flash { border-color: #3aa0ff; box-shadow: 0 0 0 1px #3aa0ff; }
-/* the electronics rows under the assist level: a step in, a little smaller */
-.m-item.opt.sub { font-size: 12px; padding-top: 7px; padding-bottom: 7px; padding-left: 40px; color: var(--paper-dim); }
-.m-item.opt.sub .val { font-size: 13px; }
-.m-item.opt.sub.sel { color: var(--paper); }
 
 /* online: the leaderboard's line on the result screen, the name box */
 .wet { margin-left: 0.5em; font-size: 0.8em; letter-spacing: 0.14em; color: #7fb6d8; }      /* the wet mark on a board row (After the rain) */
@@ -513,7 +509,8 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
    Its measures, shared: --col the columns' width (below 900 px they may reach over the bike, at least 230 px); --cols-top where the columns
    (and GARAGE's lobby strip) begin under the tabs; START one box whatever it says (--start-w fits DOCH NICHT BEREIT at .long), --start-h
    its height; --beside-start what the footer's hints and the corner have beside it; --corner-h the corner's height (game.js cornerFit) */
-#menu { --col: max(min(26vw, 460px), min(36vw, 230px)); --tabs-top: clamp(12px, 2.6vh, 36px); --cols-top: calc(var(--tabs-top) + clamp(50px, 7.5vh, 84px));
+#menu, #pause { --col: max(min(26vw, 460px), min(36vw, 230px)); }      /* (the pause's aids panel is GARAGE's: the same width) */
+#menu { --tabs-top: clamp(12px, 2.6vh, 36px); --cols-top: calc(var(--tabs-top) + clamp(50px, 7.5vh, 84px));
   --start-fs: clamp(18px, 3.6vh, 40px); --start-w: calc(13.5 * var(--start-fs)); --start-h: calc(4.2vh + 1.2 * var(--start-fs)); --beside-start: calc(50vw - var(--start-w) / 2 - 2.4vw - 24px);
   --card-px: clamp(12px, 1.1vw, 20px); --chev-w: clamp(26px, 2.2vw, 40px); --corner-h: 0px; }
 .m-main.shell { display: block; padding: 0; }
@@ -590,6 +587,7 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .as-panel { box-sizing: border-box; width: 100%; padding: clamp(10px, 1.6vh, 20px) clamp(12px, 1.1vw, 20px) clamp(12px, 1.8vh, 22px); border-radius: 6px; background: rgba(20, 21, 24, 0.5);
   backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(243, 239, 230, 0.1); color: var(--paper); }
 .as-title { font-size: clamp(10px, 1.25vh, 14px); font-weight: 600; letter-spacing: 0.24em; color: var(--paper); white-space: nowrap; }
+#pause .as-title { display: none; }      /* (the pause's big heading already says FAHRHILFEN) */
 .mm-row.as-row { display: block; margin-top: clamp(9px, 1.6vh, 20px); }
 .as-row .lab { font-size: clamp(9px, min(1.15vh, 0.78vw), 13px); font-weight: 600; letter-spacing: 0.18em; color: var(--paper-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color 0.15s; }
 .as-row.focus .lab { color: var(--paper); }
@@ -607,6 +605,14 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .as-chev { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; width: clamp(26px, 2.2vw, 40px); align-self: stretch; border-radius: 3px; color: var(--paper-dim); transition: color 0.15s, background 0.15s; }
 .as-chev:hover { color: var(--paper); background: rgba(243, 239, 230, 0.1); }
 .as-row.focus .as-chev { color: var(--accent); }
+/* the pause's rider aids: GARAGE's panel as it is there - its width (--col, the menu's formula) and size (the overlay's zoom undone), ZURÜCK
+   under it, the footer's keys below; in a small window the panel and ZURÜCK scroll between the heading and the footer */
+.as-note { margin-top: clamp(4px, 0.6vh, 8px); font-size: clamp(9px, min(1.15vh, 0.78vw), 13px); font-weight: 500; letter-spacing: 0.06em; color: var(--paper-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#pause.as-mode .ov { display: flex; flex-direction: column; box-sizing: border-box; max-height: calc(100vh / var(--ui)); padding: 2vh 0; }
+#pause.as-mode .ov h2 { flex: 0 0 auto; margin-bottom: clamp(12px, 2.4vh, 26px); }
+#pause.as-mode #pList { zoom: calc(1 / var(--ui)); width: var(--col); flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+#pause.as-mode #pNote { display: none; }
+#pause #pKeys { flex: 0 0 auto; margin-top: clamp(10px, 2vh, 22px); }
 /* ---- small windows (spec: up to 900 px the columns narrower, below that they may reach over the bike; 640x360 still usable, nothing over
    START): smaller words where three share a row, the track's facts on two lines, the corner and the legal line smaller; a short window
    keeps the route and the picture side by side in a low strip, the top 3 go, the bike's picture lower */

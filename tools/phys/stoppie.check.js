@@ -44,7 +44,7 @@ for (const b of BIKES) {
 /* with ABS on the front only (level 1) the stoppie is the rider's as well - no rear-lift mitigation (Benedikt: as with the wheelie, where
    only the wheelie control holds it) - but it lets the rear up more slowly than no ABS: more time to react; cornering ABS (level 2) keeps it down */
 function absRun(b, abs, script) {
-  const E = L.ENGINES.alt, bk = new AX.Bike(AX.BIKES[b], L.track('flat'), { assist: AX.makeAssist('sport', { abs }), isPlayer: true }); E.spawn(bk, 30);      // (108 km/h: with ABS 1 the tall rally bike needs it to get over)
+  const E = L.ENGINES.alt, bk = new AX.Bike(AX.BIKES[b], L.track('flat'), { assist: AX.makeAssist('sport', { tc: 0, abs, wc: 0, eb: 1 }), isPlayer: true }); E.spawn(bk, 30);      // (108 km/h: with ABS 1 the tall rally bike needs it to get over)
   const inp = {}; let crash = null, pk = 0, t10 = null, t30 = null;
   for (let i = 0; i < Math.round(3 / L.H); i++) { Object.assign(inp, L.BASE, script(i * L.H, bk)); bk.step(L.H, inp); pk = Math.max(pk, up(bk)); if (t10 == null && up(bk) > 10) t10 = i * L.H; if (t30 == null && up(bk) > 30) t30 = i * L.H; if (bk.crashed) { crash = bk.crashType; break; } }
   return { crash, peak: +pk.toFixed(0), t10to30: t10 != null && t30 != null ? +(t30 - t10).toFixed(2) : null };
