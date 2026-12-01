@@ -3,7 +3,8 @@
    the wheel turns it by WHEEL_RAD per unit, but not over a panel that scrolls itself; the pad's right stick turns it at STICK_RAD;
    every bike stands with its front tyre on the floor and its rear tyre 2-5 cm up; START builds the world once; a tab switch moves
    nothing; back in the menu the garage is drawn again (not the world) from the start pose, and START on the same track builds
-   nothing more. 1280x720.
+   nothing more. The stick turns it as a drag does and ignores a stick resting under 0.2; the build phase shows a moving stripe; a
+   garage that cannot be built still lets the menu come. 1280x720.
    Writes shots/task-3-orbit-{1,2,3}.png when run with SHOTS=dir.   node tools/ui/garage.check.mjs */
 import fs from 'fs';
 import path from 'path';
@@ -69,11 +70,20 @@ try {
   await page.ev('document.getElementById("__sc1").remove(); document.getElementById("__sc2").remove()');
 
   // the pad's right stick, full right for 0.5 s: STICK_RAD x 0.5 = 1.1 rad
+  const PAD = (ax) => page.pad({ id: 'Standard Gamepad', buttons: [], axes: ax });
   y0 = await camYaw();
-  await page.pad({ id: 'Standard Gamepad', buttons: [], axes: [0, 0, 1, 0] }); await frames(30);
-  await page.pad({ id: 'Standard Gamepad', buttons: [], axes: [0, 0, 0, 0] }); await frames(180); await page.pad(null);
-  dy = Math.abs(turned(y0, await camYaw()));
+  await PAD([0, 0, 1, 0]); await frames(30);
+  await PAD([0, 0, 0, 0]); await frames(180); await page.pad(null);
+  const stickYaw = turned(y0, await camYaw()); dy = Math.abs(stickYaw);
   ok(Math.abs(dy - 1.1) <= 0.04, 'the right stick, full for 0.5 s: ' + dy.toFixed(3) + ' rad (want 1.1)');
+  // ... down: the camera's pitch target goes the way a drag down takes it (checked against the drag below)
+  let p0 = await page.ev('APEX._orbit.tPitch'); await PAD([0, 0, 0, 0.6]); await frames(6); await PAD([0, 0, 0, 0]); await frames(2); await page.pad(null);
+  const stickPitch = (await page.ev('APEX._orbit.tPitch')) - p0;
+  // a worn stick resting a little off centre (0.15 right, 0.15 down) turns nothing: the menu's dead zone is 0.2
+  const t0 = await page.ev('[APEX._orbit.tYaw, APEX._orbit.tPitch]');
+  await PAD([0, 0, 0.15, 0.15]); await frames(120); await page.pad(null);
+  const t1 = await page.ev('[APEX._orbit.tYaw, APEX._orbit.tPitch]');
+  ok(t1[0] === t0[0] && t1[1] === t0[1], 'a stick resting at 0.15 moves neither target (' + t0 + ' -> ' + t1 + ')');
   ok(await page.ev('APEX._ms.tab') === 'fahren' && await page.ev('APEX._ms.row') === 'start', 'the right stick moved no menu focus');
 
   // a drag on the free middle turns it too
@@ -81,12 +91,19 @@ try {
   await page.cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: 600, y: 330, button: 'left', clickCount: 1 });
   for (let i = 1; i <= 10; i++) await page.cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 600 + i * 10, y: 330, button: 'left', buttons: 1 });
   await page.cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 700, y: 330, button: 'left', clickCount: 1 });
-  await sleep(600); await frames(180); dy = Math.abs(turned(y0, await camYaw()));      // (sleep: Chrome hands mouse moves to the page with its next frame)
+  await sleep(600); await frames(180); const dragYaw = turned(y0, await camYaw()); dy = Math.abs(dragYaw);      // (sleep: Chrome hands mouse moves to the page with its next frame)
   const drag = 100 * await page.ev('AX.Garage.DRAG_RAD');
   ok(Math.abs(dy - drag) <= 0.03 * drag, 'a drag of 100 px turns it by ' + dy.toFixed(3) + ' rad (want ' + drag.toFixed(3) + ')');
+  ok(Math.sign(dragYaw) === Math.sign(stickYaw), 'a drag right and the stick right turn the same way (' + dragYaw.toFixed(3) + ', ' + stickYaw.toFixed(3) + ')');
+  p0 = await page.ev('APEX._orbit.tPitch');
+  await page.cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: 600, y: 300, button: 'left', clickCount: 1 });
+  for (let i = 1; i <= 4; i++) await page.cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 600, y: 300 + i * 4, button: 'left', buttons: 1 });
+  await page.cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 600, y: 316, button: 'left', clickCount: 1 });
+  await sleep(600); await frames(2); const dragPitch = (await page.ev('APEX._orbit.tPitch')) - p0;
+  ok(dragPitch !== 0 && Math.sign(dragPitch) === Math.sign(stickPitch), 'a drag down and the stick down move the pitch the same way (' + dragPitch.toFixed(3) + ', ' + stickPitch.toFixed(3) + ')');
 
-  // a tab switch moves nothing
-  prev = await cam(); await page.key('KeyQ'); await frames(30); await page.key('KeyE'); await frames(30);
+  // a tab switch moves nothing (the camera settled first)
+  await frames(300); prev = await cam(); await page.key('KeyQ'); await frames(30); await page.key('KeyE'); await frames(30);
   const tabMove = Math.max(...(await cam()).map((v, k) => Math.abs(v - prev[k])));
   ok(tabMove <= 1e-6, 'switching tabs GARAGE / FAHREN leaves the camera where it is (' + tabMove.toExponential(2) + ')');
 
@@ -116,9 +133,14 @@ try {
 
   // START builds the world, once
   ok(await page.ev('APEX._ms.row') === 'start', 'on START');
+  // (the loading screen as the build begins: what the bar does, noted the moment its class changes)
+  await page.ev(`(() => { const b = document.getElementById('loadBar'), f = document.getElementById('loadFill'); window.__bar = [];
+    new MutationObserver(() => window.__bar.push({ cls: b.className, anim: getComputedStyle(f).animationName, w: f.getBoundingClientRect().width, bw: b.getBoundingClientRect().width })).observe(b, { attributes: true, attributeFilter: ['class'] }); })()`);
   await page.key('Enter');
   await page.waitFor(RIDE, 300000);
   ok(await page.ev('APEX._builds') === 1, 'START built the world once (' + await page.ev('APEX._builds') + ')');
+  const bar = (await page.ev('window.__bar')).find((q) => /building/.test(q.cls));
+  ok(!!bar && bar.anim === 'loadSweep' && bar.w < 0.5 * bar.bw, 'the build phase: a short stripe moving on the compositor, not a full still bar (' + JSON.stringify(bar) + ')');
   await sleep(500);
   ok(await page.ev('APEX._drawn') === 'world', 'riding: the world is drawn (' + await page.ev('APEX._drawn') + ')');
 
@@ -135,6 +157,15 @@ try {
   await page.key('Enter');
   await page.waitFor(RIDE, 300000);
   ok(await page.ev('APEX._builds') === 1, 'START again on the same track builds nothing more (' + await page.ev('APEX._builds') + ' build in all)');
+
+  // the room cannot be built (here: no spot light, no reflections): the boot still reaches the menu, on a bare stage with the bike
+  await page.close(); page = null;
+  page = await openGame(srv.port, { settings: { track: 'waldmoto', lang: 'de' }, size: [1280, 720] });
+  await page.cdp('Page.addScriptToEvaluateOnNewDocument', { source: `document.addEventListener('DOMContentLoaded', () => { THREE.SpotLight = function () { throw new Error('test: no spot light'); };
+    THREE.PMREMGenerator.prototype.fromScene = function () { throw new Error('test: no reflections'); }; });` });
+  await page.reload(); await sleep(1000);
+  await page.waitFor(MENU, 240000);
+  ok(await page.ev('!!AX.Garage.bike && AX.Garage.floorY() === 0 && !AX.Garage.env'), 'a garage that fails to build: the menu comes anyway, the bike on a bare stage');
 } catch (e) { bad++; console.log('FAIL ' + e.message); }
 finally { if (page) await page.close(); srv.stop(); }
 process.exit(bad ? 1 : 0);

@@ -71,17 +71,30 @@
     const cam = new T.Object3D(); cam.name = 'cam'; cam.position.set(0.3, 0.8, 0); g.add(cam);      // (today's look target: a little ahead of the bike's middle, 0.8 m up)
     return g;
   }
+  // the bare stage when the room itself cannot be built: the two anchors and a light, so the menu still comes (with the bike on it)
+  function emptyStage() {
+    const T = root.THREE, g = new T.Group(); g.name = 'garage'; g.add(new T.HemisphereLight(0xffffff, 0x202022, 1.1));
+    for (const [k, y] of [['stand', 0], ['cam', 0.8]]) { const o = new T.Object3D(); o.name = k; o.position.set(k === 'cam' ? 0.3 : 0, y, 0); g.add(o); }
+    return g;
+  }
   /* the garage group into the scene: the Blender garage once there is one (Task 8: a model 'garage' with its anchors in
-     AX.GARAGE_ANCHORS = { stand: [x, y, z], cam: [x, y, z] }), else the placeholder room. opts.renderer: for the room's reflections */
+     AX.GARAGE_ANCHORS = { stand: [x, y, z], cam: [x, y, z] }), else the placeholder room; if that fails too, the bare stage. It never
+     throws: the boot goes on to the menu whatever happens here. opts.renderer: for the room's reflections */
   function build(scene, opts) {
     const T = root.THREE; opts = opts || {};
     if (group) { if (group.parent !== scene) scene.add(group); return Promise.resolve(); }
-    if (AX.Assets && AX.Assets.has('garage')) {
-      group = new T.Group(); group.name = 'garage'; group.add(AX.Assets.instance('garage'));
-      for (const k of ['stand', 'cam']) { const o = new T.Object3D(), a = (AX.GARAGE_ANCHORS || {})[k]; o.name = k; if (a) o.position.fromArray(a); group.add(o); }
-    } else group = placeholder();
+    const warn = (what, e) => console.warn('[garage] ' + what, e);
+    try {
+      const inst = AX.Assets && AX.Assets.has('garage') ? AX.Assets.instance('garage') : null;
+      if (inst) {
+        group = new T.Group(); group.name = 'garage'; group.add(inst);
+        for (const k of ['stand', 'cam']) { const o = new T.Object3D(), a = (AX.GARAGE_ANCHORS || {})[k]; o.name = k; if (a) o.position.fromArray(a); group.add(o); }
+      }
+    } catch (e) { warn('the garage model', e); group = null; }
+    if (!group) try { group = placeholder(); } catch (e) { warn('the placeholder room', e); group = emptyStage(); }
     anchors = { stand: group.getObjectByName('stand'), cam: group.getObjectByName('cam') };
-    env = makeEnv(opts.renderer); scene.background = lin(0x111214); scene.add(group); group.updateMatrixWorld(true);
+    try { env = makeEnv(opts.renderer); } catch (e) { warn('the reflections', e); env = null; }
+    scene.background = lin(0x111214); scene.add(group); group.updateMatrixWorld(true);
     return Promise.resolve();
   }
   function show(on) { if (group) group.visible = !!on; }
@@ -145,7 +158,7 @@
     get shown() { return !!group && group.visible; },
     get env() { return env; },
     // the camera's centre (the `cam` anchor) and the floor under the bike (the `stand` anchor), in world space
-    center() { const p = anchors.cam.getWorldPosition(_v()); return { x: p.x, y: p.y, z: p.z }; },
-    floorY() { return anchors.stand.getWorldPosition(_v()).y; }
+    center() { if (!anchors) return { x: 0.3, y: 0.8, z: 0 }; const p = anchors.cam.getWorldPosition(_v()); return { x: p.x, y: p.y, z: p.z }; },
+    floorY() { return anchors ? anchors.stand.getWorldPosition(_v()).y : 0; }
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

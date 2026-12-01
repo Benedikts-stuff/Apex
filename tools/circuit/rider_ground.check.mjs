@@ -206,11 +206,12 @@ async function run(pair, port) {
   const page = await openGame(port, { host: '127.0.0.1', settings: { lang: 'de', quality: 'high', bike, cam: 'chase', mode: 'tt', track, sky: 'violet', assist: 'sport' } });
   const ev = page.ev;
   try {
-    await page.waitFor('window.APEX && APEX.state === "menu" && APEX.world', 600000);
-    const set = JSON.parse(await ev('JSON.stringify({ vol: APEX._settings.vol, track: APEX.track && APEX.track.id, bike: APEX._settings.bike })'));
+    await page.waitFor('window.APEX && APEX._ready && APEX.state === "menu"', 600000);      // (the menu stands in the garage: the world is built at START)
+    const set = JSON.parse(await ev('JSON.stringify({ vol: APEX._settings.vol, track: APEX._settings.track, bike: APEX._settings.bike })'));
     if (set.vol !== 0 || set.track !== track) throw new Error('settings not taken: ' + JSON.stringify(set));
     await ev('(() => { const G = APEX; G._manual = true; G._noRender = true; G._ui.startFromMenu(); })()');
-    for (let k = 0; k < 300; k++) { await sleep(500); if (await ev('APEX.state === "countdown" || APEX.state === "race"')) break; }
+    for (let k = 0; k < 1200; k++) { await sleep(500); if (await ev('APEX.state === "countdown" || APEX.state === "race"')) break; }      // (START builds the world now: up to 10 min on a busy machine)
+    if (await ev('APEX.track.id') !== track) throw new Error('START built another track: ' + await ev('APEX.track.id'));
     await ev('(() => { const G = APEX; G.ai[0] = new AX.AIRider(G.player, G.track, 0.97, 5); G.ai[0].react = 0; G.player.assist = AX.ASSISTS.ai; G.lightsT = G.goT - 0.02; })()');
     await ev(SETUP);
     // one lap (or to the end of an open road): frames as the game draws them, 60 Hz, the probe every second one

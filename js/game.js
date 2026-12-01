@@ -320,9 +320,10 @@
     for (const p of pickPad(pads)) {
       const b = (i) => (p.buttons[i] ? p.buttons[i].value : 0), pr = (i) => !!(p.buttons[i] && p.buttons[i].pressed);
       const dz = (v) => (Math.abs(v) < 0.1 ? 0 : (v - Math.sign(v) * 0.1) / 0.9);
+      const dzMenu = (v) => (Math.abs(v) < 0.2 ? 0 : (v - Math.sign(v) * 0.2) / 0.8);      // (the garage camera: a worn stick resting off centre must not turn it)
       { const edge = (i) => pr(i) && !padPrev[i];      // in a menu the pad drives the menu, not the bike (Start: padStart, as in a run)
         if (padKeys(p, pr, edge)) {
-          if (G.state === 'menu') { ORBIT.stickX = dz(p.axes[2] || 0); ORBIT.stickY = dz(p.axes[3] || 0); }      // (the right stick turns the camera round the bike)
+          if (G.state === 'menu') { ORBIT.stickX = dzMenu(p.axes[2] || 0); ORBIT.stickY = dzMenu(p.axes[3] || 0); }      // (the right stick turns the camera round the bike)
           if (edge(9)) padStart(); padPrev = {}; for (let i = 0; i < p.buttons.length; i++) padPrev[i] = pr(i); break;
         } }
       const ax = dz(p.axes[0] || 0);
@@ -1166,6 +1167,7 @@
     LOAD.need = on && need ? need.slice() : null; LOAD.got = {};
     if (on) {
       $('loadText').textContent = !LOAD.need ? T.loading : LOAD.need.length ? T.fetching : T.building; $('loadFill').style.width = LOAD.need && !LOAD.need.length ? '100%' : '0';
+      $('loadBar').classList.toggle('building', !!LOAD.need && !LOAD.need.length);      // (the build: a stripe that keeps moving, style.css)
       show('loadBar', !!LOAD.need); $('loadCredits').textContent = AX.TRACKS[S.track] && AX.TRACKS[S.track].real ? T.credits : '';
     }
     show('loading', on); if (then) requestAnimationFrame(() => setTimeout(then, 30));
@@ -1182,7 +1184,7 @@
   // the files are in: the build, once the loading screen says so
   function loadBuild(then) {
     if (!LOAD.need || !LOAD.need.length) { then(); return; }
-    LOAD.need = []; $('loadText').textContent = T.building; $('loadFill').style.width = '100%'; requestAnimationFrame(() => setTimeout(then, 30));
+    LOAD.need = []; $('loadText').textContent = T.building; $('loadFill').style.width = '100%'; $('loadBar').classList.add('building'); requestAnimationFrame(() => setTimeout(then, 30));
   }
   /* START: the files it needs (your bike, a ghost's, a real track's ground) behind the loading screen, the bikes behind the menu
      waiting meanwhile; then the world, built once (setupSession). more: other bikes the race needs (a lobby race: the others') */
@@ -2539,7 +2541,7 @@
   const GARAGE_LOOK = { exp: 1.0, bloom: 0.45, vig: 0.36, sat: 1.05 };
   function garageFrame(dt) {
     const R = AX.Garage.STICK_RAD * dt;
-    G._orbit = AX.Garage.orbitStep(G._orbit, { dYaw: ORBIT.dYaw - ORBIT.stickX * R, dPitch: ORBIT.dPitch - ORBIT.stickY * R }, dt); ORBIT.dYaw = ORBIT.dPitch = 0;
+    G._orbit = AX.Garage.orbitStep(G._orbit, { dYaw: ORBIT.dYaw + ORBIT.stickX * R, dPitch: ORBIT.dPitch + ORBIT.stickY * R }, dt); ORBIT.dYaw = ORBIT.dPitch = 0;      // (the stick turns it the way a drag in the same direction does)
     const q = AX.Garage.camPose(G._orbit, AX.Garage.center());
     camera.position.set(q.pos.x, q.pos.y, q.pos.z); camera.up.set(0, 1, 0); camera.lookAt(q.look.x, q.look.y, q.look.z);
     if (camera.fov !== 30) { camera.fov = 30; camera.updateProjectionMatrix(); }
@@ -2714,7 +2716,7 @@
     setTimeout(async () => {
       // the menu needs your bike, the rider and the garage - no world: that is built at START, whatever track is saved
       try { await AX.Assets.ensureBike(S.bike); await AX.Assets.loadAll((f) => { $('loadText').textContent = T.loading + ' ' + Math.round(f * 100) + '%'; }); } catch (e) { console.warn('assets', e); }
-      await AX.Garage.build(garage, { renderer });
+      try { await AX.Garage.build(garage, { renderer }); } catch (e) { console.warn('garage', e); }      // (the menu comes anyway: the garage falls back to a bare stage, js/garage.js)
       toMenu(); G._ready = true;
       // the other bikes behind the menu, one by one: each one in, its card gets its picture
       AX.Assets.loadOtherBikes(() => { if (!MS.profT) MS.profT = setTimeout(makeProfiles, 60); }); show('loading', false); requestAnimationFrame(frame); setTimeout(welcomeName, 700); AX.Online.check().then(() => { if (G.state === 'menu') renderMenu(); });

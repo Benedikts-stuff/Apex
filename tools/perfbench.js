@@ -14,7 +14,7 @@
 
   B.setup = async function (track, opts) {
     const G = window.APEX; opts = opts || {};
-    await until(() => G.state === 'menu', 60000);
+    await until(() => G._ready && G.state === 'menu', 60000);
     Object.assign(G._settings, { track, mode: 'race', cam: 'chase', quality: opts.quality || 'high', vol: 0, opp: 5 });
     G._manual = false;
     // the same riders, colours and start every time: the game seeds its choices from the clock
@@ -31,7 +31,7 @@
      await APEXBENCH.setupAt('waldring', 330, 2)  - the hairpin at T1, looking into the sun (the slowest view found so far) */
   B.setupAt = async function (track, idx, d) {
     const G = window.APEX;
-    await until(() => G.state === 'menu', 60000);
+    await until(() => G._ready && G.state === 'menu', 60000);
     Object.assign(G._settings, { track, mode: 'tt', cam: 'chase', quality: 'high', vol: 0 });
     G._manual = false;
     for (let k = 0; k < 20 && G.state === 'menu'; k++) { G._ui.startFromMenu(); await until(() => G.state !== 'menu', 4000); }

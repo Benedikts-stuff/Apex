@@ -207,6 +207,11 @@ td.fl { color: var(--purple); }
 #loading span { display: block; margin-top: 18px; font-size: 11px; font-weight: 600; letter-spacing: 0.34em; color: var(--paper-dim); }
 #loadBar { width: 180px; height: 1px; margin: 16px auto 0; background: var(--rule); }      /* the bytes of what START needs, in (game.js loading) */
 #loadFill { width: 0; height: 100%; background: var(--accent); }
+/* the build phase: no bytes to count and the page busy for many seconds - a short stripe glides slowly to and fro instead of a full,
+   still bar that reads as hung. Transform only, so the compositor keeps it moving while the build blocks the page */
+#loadBar.building { overflow: hidden; }
+#loadBar.building #loadFill { width: 30% !important; opacity: 0.85; will-change: transform; animation: loadSweep 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate; }
+@keyframes loadSweep { from { transform: translateX(0); } to { transform: translateX(233.3%); } }
 
 @media (max-height: 760px) { .brand { margin-bottom: 4vh; } .m-item { padding-top: 6px; padding-bottom: 6px; } .m-item.opt { padding-top: 8px; padding-bottom: 8px; } .m-note { min-height: 44px; } }
 @media (max-width: 1100px) { .m-side { width: 280px; } .m-col { width: 380px; } }

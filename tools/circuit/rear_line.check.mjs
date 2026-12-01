@@ -98,12 +98,13 @@ async function run(spec, port, old) {
     await send('Page.addScriptToEvaluateOnNewDocument', { source: `try { const o = JSON.parse(localStorage.getItem('apex3_settings') || '{}'); Object.assign(o, { vol: 0, lang: 'de', quality: '${quality}', bike: '${bike}', cam: 'chase', mode: 'race', opp: 1, track: '${track}', sky: 'violet', assist: '${assist}' }); localStorage.setItem('apex3_settings', JSON.stringify(o)); } catch (e) {}` +
       (pad ? `\nwindow.__padT = 0; navigator.getGamepads = () => [{ connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ value: i === 7 ? window.__padT : 0, pressed: i === 7 && window.__padT > 0.5 })) }];` : '') });
     await send('Page.navigate', { url: 'http://127.0.0.1:' + port + '/index.html' });
-    let up = false; for (let k = 0; k < 600 && !up; k++) { await sleep(1000); try { up = await ev('!!(window.APEX && APEX.state === "menu" && APEX.world)'); } catch (e) { /* loading */ } }
+    let up = false; for (let k = 0; k < 600 && !up; k++) { await sleep(1000); try { up = await ev('!!(window.APEX && APEX._ready && APEX.state === "menu")'); } catch (e) { /* loading */ } }
     if (!up) throw new Error('the game did not load');
-    const set = JSON.parse(await ev('JSON.stringify({ vol: APEX._settings.vol, track: APEX.track && APEX.track.id, bike: APEX._settings.bike, q: APEX._settings.quality })'));
+    const set = JSON.parse(await ev('JSON.stringify({ vol: APEX._settings.vol, track: APEX._settings.track, bike: APEX._settings.bike, q: APEX._settings.quality })'));
     if (set.vol !== 0 || set.track !== track || set.bike !== bike || set.q !== quality) throw new Error('settings not taken: ' + JSON.stringify(set));
     await ev('(() => { const G = APEX; G._manual = true; G._ui.startFromMenu(); })()');
-    for (let k = 0; k < 300; k++) { await sleep(300); if (await ev('APEX.state === "countdown" || APEX.state === "race"')) break; }
+    for (let k = 0; k < 2000; k++) { await sleep(300); if (await ev('APEX.state === "countdown" || APEX.state === "race"')) break; }      // (START builds the world now: up to 10 min on a busy machine)
+    if (await ev('APEX.track.id') !== track) throw new Error('START built another track: ' + await ev('APEX.track.id'));
     const gpu = await ev(SETUP(!!old, !!SAVE));
     // the lights skipped: half a second to green, standing still; then full throttle from the first frame
     await ev('(() => { const G = APEX; G.lightsT = G.goT - 0.3; window.__rlT = performance.now(); for (let q = 0; q < 30; q++) { __rlT += 1000 / 60; G._r.frame(__rlT); } })()');

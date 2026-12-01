@@ -26,7 +26,7 @@ const SPOT = process.env.SPOT ? process.env.SPOT.split(',').map(Number) : null; 
     await p.addInitScript(() => { let a = 12345; Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; });      // (the same start lights and riders every time, as far as the page allows)
     await p.addInitScript((s) => localStorage.setItem('apex3_settings', JSON.stringify(s)), { lang: 'de', quality: 'low', bike: 'strada', vol: 0, mode: 'race', track: 'waldring', laps: 3, opp: 5, diff: 1, sky: 'rain', cam: 'chase' });
     await p.goto('file://' + path.join(GAME, 'index.html'), { waitUntil: 'commit', timeout: 600000 });
-    await p.waitForFunction(() => window.APEX && window.APEX.state === 'menu' && window.APEX.world, null, { timeout: 600000 });
+    await p.waitForFunction(() => window.APEX && window.APEX.state === 'menu' && window.APEX._ready, null, { timeout: 600000 });
     await p.evaluate(() => { const G = window.APEX, dn = Date.now; G._manual = true; G._noRender = true; Date.now = () => 1700000000000; G._ui.startFromMenu(); Date.now = dn; });      // (the game seeds the riders' choices from the clock: tools/perfbench.js)
     await p.waitForFunction(() => window.APEX.state === 'countdown' || window.APEX.state === 'race', null, { timeout: 300000 });
     const r = await p.evaluate((SPOT) => {

@@ -52,7 +52,9 @@ function serve(dir) {
 const MENU = 'window.APEX && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")';
 const WATCH = `(() => { const w = window.__w = { t0: performance.now(), last: performance.now(), gap: 0, longTask: 0, rideAt: null };
   try { new PerformanceObserver((l) => { for (const e of l.getEntries()) w.longTask = Math.max(w.longTask, Math.round(e.duration)); }).observe({ entryTypes: ['longtask'] }); } catch (e) { /* none */ }
-  const tick = (t) => { if (w.rideAt === null) { w.gap = Math.max(w.gap, t - w.last); w.last = t; if (APEX.state === 'countdown' || APEX.state === 'race') w.rideAt = t; requestAnimationFrame(tick); } };
+  // (the clock read in the callback, not rAF's own time stamp: after a long task - a build after START - that stamp can be older than the
+  // task's end, and the ride came out shorter than the build itself)
+  const tick = () => { const t = performance.now(); if (w.rideAt === null) { w.gap = Math.max(w.gap, t - w.last); w.last = t; if (APEX.state === 'countdown' || APEX.state === 'race') w.rideAt = t; requestAnimationFrame(tick); } };
   requestAnimationFrame(tick); APEX._ui.startFromMenu(); })()`;
 const poll = async (page, expr, ms, what) => {      // -> performance.now() of the page at the first time expr is true
   const t0 = Date.now();

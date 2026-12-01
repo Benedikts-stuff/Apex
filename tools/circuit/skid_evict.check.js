@@ -20,7 +20,7 @@ const GAME = path.resolve(__dirname, '../..');
     const errs = []; p.on('pageerror', (e) => errs.push(e.message));
     await p.addInitScript((s) => localStorage.setItem('apex3_settings', JSON.stringify(s)), { lang: 'de', quality: 'low', bike: 'strada', vol: 0, mode: 'race', track: 'waldring', laps: 3, opp: 5, diff: 1, sky: 'rain', cam: 'chase' });
     await p.goto('file://' + path.join(GAME, 'index.html'), { waitUntil: 'commit', timeout: 600000 });
-    await p.waitForFunction(() => window.APEX && window.APEX.state === 'menu' && window.APEX.world, null, { timeout: 600000 });
+    await p.waitForFunction(() => window.APEX && window.APEX.state === 'menu' && window.APEX._ready, null, { timeout: 600000 });
     await p.evaluate(() => { const G = window.APEX, dn = Date.now; G._manual = true; G._noRender = true; Date.now = () => 1700000000000; G._ui.startFromMenu(); Date.now = dn; });
     await p.waitForFunction(() => window.APEX.state === 'countdown' || window.APEX.state === 'race', null, { timeout: 300000 });
     const r = await p.evaluate(() => {
