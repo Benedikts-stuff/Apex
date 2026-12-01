@@ -11,9 +11,13 @@
    each bar's fields one width, at every usual window; the camera a chooser ‹ VERFOLGER › through its five values.
    The lobby (Task 7, a lobby of four put into the page, no server): at every usual window each player's row whole inside the right
    column - state, best, GASTGEBER, device and rank slot whole, a long name or bike cut with an ellipsis (never under 3 em), all four rows
-   in view without scrolling; GARAGE's strip between the columns, below the tabs, its four dots.
+   in view without scrolling; GARAGE's strip between the columns, below the tabs, its four dots (down to 640 px).
+   Every window size (Task 9): 640x360 up to 2560x1440, both tabs, alone, as host and as guest - START overlaps nothing, from 1100 px the
+   middle band >= 30 % of the width, no text cut without an ellipsis or out of its column, every row Up / Down reaches in view; START one
+   width for every label (de, en); LINK KOPIEREN once, in the lobby's head (Left from VERLASSEN); no host diamond; device symbols >= 28 px
+   with a mark for Xbox / PlayStation; a watching guest's READY does nothing; the card titles big at 1280; one --col; a resize keeps tab and row.
    Writes shots/task-2-garage.png, task-2-fahren.png, task-4-fahren-1280.png, task-4-fahren-1920.png, task-5-garage-1280.png,
-   task-5-garage-1920.png and task-5-loading-1280.png when run with SHOTS=dir (SHOTS_ONLY=regex: only the names it matches).
+   task-5-garage-1920.png, task-5-loading-1280.png and task-9-{solo,host}-{garage,fahren}-{640,1280,1920,2560}.png when run with SHOTS=dir (SHOTS_ONLY=regex: only the names it matches).
    node tools/ui/menu_tabs.check.mjs */
 import fs from 'fs';
 import path from 'path';
@@ -74,7 +78,7 @@ try {
   ok(await page.ev('document.querySelectorAll("#mMain [data-row=mode] span").length') === 3, 'online: three modes');
   await shot('task-2-fahren.png');
   await page.ev('APEX._settings.track = "pass"');      // (the longest name, SCHWARZHORNPASS)
-  for (const [w, h] of [[1280, 720], [1280, 800], [1280, 1024], [1440, 900], [1512, 982], [1920, 1080], [2560, 1440]]) {
+  for (const [w, h] of [[1280, 720], [1280, 800], [1280, 1024], [1440, 900], [1512, 982], [1920, 1080], [1920, 800], [2560, 1080], [2560, 1440]]) {      // (and wide, short ones: the bike's picture capped, the card still inside)
     await page.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(200);
     const cut = await page.ev(`(() => { APEX._ui.renderMain(); return [...document.querySelectorAll('#mMain .mm-col .mm-modes span, #mMain .mm-col .mm-weather span, #mMain .tk-facts span, #mMain .tk-facts b, #mMain .tk-name h3')].filter((s) => {
       const c = s.closest('.mm-col').getBoundingClientRect(), r = s.getBoundingClientRect();
@@ -289,8 +293,8 @@ try {
     const rows = [...document.querySelectorAll('#mMain .lobby-panel .lb-pl')];
     if (rows.length !== 4) cut.push(rows.length + ' rows');
     for (const r of rows) {
-      for (const sel of ['.lb-state', '.lb-best', '.lb-host', '.lb-dev', '.lb-rank', '.lb-mk']) for (const e of r.querySelectorAll(sel)) { const b = e.getBoundingClientRect();
-        if (e.scrollWidth > e.clientWidth + 0.5 && sel !== '.lb-mk' || b.left < col.left - 0.5 || b.right > col.right + 0.5) cut.push(sel + ' ' + e.textContent + ' ' + e.clientWidth + '/' + e.scrollWidth); }
+      for (const sel of ['.lb-state', '.lb-best', '.lb-host', '.lb-dev', '.lb-rank']) for (const e of r.querySelectorAll(sel)) { const b = e.getBoundingClientRect();
+        if (e.scrollWidth > e.clientWidth + 0.5 || b.left < col.left - 0.5 || b.right > col.right + 0.5) cut.push(sel + ' ' + e.textContent + ' ' + e.clientWidth + '/' + e.scrollWidth); }
       for (const sel of ['.lb-name', '.lb-bike']) { const e = r.querySelector(sel), b = e.getBoundingClientRect();
         if (b.left < col.left - 0.5 || b.right > col.right + 0.5) cut.push(sel + ' ' + e.textContent + ' outside');
         if (e.scrollWidth > e.clientWidth + 0.5 && (getComputedStyle(e).textOverflow !== 'ellipsis' || e.clientWidth < 3 * em(e))) cut.push(sel + ' ' + e.textContent + ' cut to ' + e.clientWidth + ' px'); }
@@ -317,7 +321,143 @@ try {
     await page.ev('APEX._ms.tab = "garage"; APEX._ui.renderMain()'); const sc = await stripFit();
     ok(sc.length === 0, w + 'x' + h + ': GARAGE\'s lobby strip below the tabs, between the columns, four dots' + (sc.length ? ' (' + sc.join(', ') + ')' : ''));
   }
+  // the strip at narrow windows too: its four dots never spill out of the band between the columns
+  for (const [w, h] of [[900, 600], [800, 600], [640, 360]]) {
+    await page.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(200);
+    await page.ev('APEX._ms.tab = "garage"; APEX._ui.renderMain()'); const sc = await stripFit();
+    ok(sc.length === 0, w + 'x' + h + ': GARAGE\'s lobby strip below the tabs, between the columns, four dots' + (sc.length ? ' (' + sc.join(', ') + ')' : ''));
+  }
   await page.cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }); await sleep(200);
+
+  /* every window size (Task 9): at 640x360, 1280x720, 1920x1080 and 2560x1440 (and a narrow, a mid and a wide short one), both tabs,
+     alone and as the lobby's host - START overlaps nothing else of the menu; from 1100 px on the band between the columns is >= 30 % of
+     the width; no text cut without an ellipsis, nothing out of its column or the window; every row Up / Down reaches is in view (a long
+     panel scrolls to it); the shots task-9-{solo,host}-{garage,fahren}-{640,1280,1920,2560}.png */
+  await page.ev(`window.__t9 = {
+    vis(e) { if (!e.getClientRects().length) return null; const cs = getComputedStyle(e); if (cs.visibility !== 'visible' || +cs.opacity === 0) return null;
+      const r = e.getBoundingClientRect(); let x0 = r.left, y0 = r.top, x1 = r.right, y1 = r.bottom;
+      for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) { const ps = getComputedStyle(p); if (+ps.opacity === 0) return null;
+        if (ps.overflowX !== 'visible' || ps.overflowY !== 'visible') { const q = p.getBoundingClientRect(); x0 = Math.max(x0, q.left); y0 = Math.max(y0, q.top); x1 = Math.min(x1, q.right); y1 = Math.min(y1, q.bottom); } }
+      return x1 - x0 > 0.5 && y1 - y0 > 0.5 ? [x0, y0, x1, y1] : null; },
+    name(e) { return e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.getAttribute('class') ? '.' + e.getAttribute('class').trim().split(/\\s+/).join('.') : '') + ' "' + (e.textContent || '').trim().slice(0, 24) + '"'; },
+    // what of the menu START's box overlaps (a part scrolled out of its panel does not count)
+    start() { const s = document.querySelector('#mMain .act-start'); if (!s) return ['no START']; const S = s.getBoundingClientRect();
+      return [...document.querySelectorAll('#menu *')].filter((e) => e !== s && !s.contains(e) && !e.contains(s)).filter((e) => { const v = this.vis(e);
+        return v && v[0] < S.right - 0.5 && v[2] > S.left + 0.5 && v[1] < S.bottom - 0.5 && v[3] > S.top + 0.5; }).map((e) => this.name(e)); },
+    // a text cut off without an ellipsis, spilling out of its box, out of its column or out of the window (inside a panel that scrolls: only cut / spill)
+    cut() { const out = [];
+      for (const e of document.querySelectorAll('#mMain *, #mFoot *, #mLegal *')) {
+        if (!this.vis(e) || ![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+        const cs = getComputedStyle(e), r = e.getBoundingClientRect(), wide = e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 0.5;
+        if (wide && (cs.overflowX === 'visible' || cs.textOverflow !== 'ellipsis')) { out.push('cut ' + this.name(e) + ' ' + e.clientWidth + '/' + e.scrollWidth); continue; }
+        let sc = false; for (let p = e.parentElement; p && p.id !== 'mMain'; p = p.parentElement) { const ps = getComputedStyle(p); if (ps.overflowY === 'auto' || ps.overflowY === 'scroll') sc = true; }
+        if (sc) continue;
+        if (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) out.push('off the window ' + this.name(e));
+        const col = e.closest('.mm-col'); if (col) { const c = col.getBoundingClientRect(); if (r.left < c.left - 0.5 || r.right > c.right + 0.5 || r.bottom > c.bottom + 0.5) out.push('out of its column ' + this.name(e)); }
+      }
+      return [...new Set(out)]; },
+    // the focused row in view: whole inside the window and inside the panel it scrolls in (the players row: the chosen player)
+    seen() { const k = APEX._ms.row; if (k === 'corner') return true; let e = document.querySelector('#mMain [data-row="' + k + '"]'); if (!e) return false;
+      if (k === 'players') e = e.querySelector('.lb-pl.on') || e;
+      const v = this.vis(e), r = e.getBoundingClientRect(); return !!v && Math.abs(v[1] - r.top) < 1 && Math.abs(v[3] - r.bottom) < 1 && r.bottom <= innerHeight + 0.5 && r.top >= -0.5; },
+  }`);
+  const LOBBY4 = `(() => { const L = AX.Online.Lobby;
+    const P = (id, name, bike, x) => Object.assign({ id, name, bike, joined: 0, st: 'lobby', ready: false, race: 0, best: null, wet: false, dev: 'keys' }, x);
+    const ps = [P('p1', 'Maximilian Huber', 'duetto', { joined: 1, best: 101234, wet: true, dev: 'ps', track: 'pass', laps: 3, sky: 'violet' }), P('p2', 'Wolfgang-Amadeus', 'saetta', { joined: 2, ready: true, best: 99999, wet: true, dev: 'xbox' }),
+      P('p3', 'Annegret Schulze', 'duetto', { joined: 3, watch: true, dev: 'switch' }), P('p4', 'Ottokar Brennecke', 'saetta', { joined: 4, dev: 'generic', best: 75500, wet: true })];
+    L.status = 'in'; L.code = 'TESTA'; L.meta = Object.assign({}, ps[0]); L.peers = {}; for (const p of ps) L.peers[p.id] = p; APEX._ms.endedRace = 0; APEX._ui.goScr('lobby'); })()`;
+  const as = async (who) => { if (who === 'solo') await page.ev('APEX._ui.goScr("main")'); else { await page.ev(LOBBY4); if (who === 'guest') await page.ev('AX.Online.Lobby.meta = Object.assign({}, AX.Online.Lobby.peers.p2); APEX._ui.renderMain()'); } };
+  const size = async (w, h) => { await page.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(250); };
+  await page.ev('APEX._settings.track = "pass"; AX.Online.up = true; window.__me0 = AX.Online.me; AX.Online.me = { id: "t9", secret: "t9", name: "Wolfgang-Amadeus" }');      // (online, a name: the corner at its fullest)
+  for (const [w, h] of [[640, 360], [800, 600], [900, 600], [1100, 700], [1280, 720], [1920, 1080], [2560, 1080], [2560, 1440]]) {
+    await size(w, h);
+    for (const who of ['solo', 'host', 'guest']) {
+      await as(who);
+      for (const t of ['garage', 'fahren']) {
+        await page.ev('APEX._ms.tab = "' + t + '"; APEX._ms.row = "start"; APEX._ui.renderMain()');
+        const st = await page.ev('__t9.start()');
+        ok(st.length === 0, w + 'x' + h + ' ' + who + ' ' + t + ': START overlaps nothing' + (st.length ? ' (' + st.join(', ') + ')' : ''));
+        if (w >= 1100) { const band = await page.ev('(() => { const l = document.getElementById("mLeft").getBoundingClientRect(), r = document.getElementById("mRight").getBoundingClientRect(); return Math.round(r.left - l.right); })()');
+          ok(band >= 0.3 * w, w + 'x' + h + ' ' + who + ' ' + t + ': the band between the columns ' + band + ' px >= 30 % of ' + w); }
+        const cut = await page.ev('__t9.cut()');
+        ok(cut.length === 0, w + 'x' + h + ' ' + who + ' ' + t + ': no text cut without an ellipsis, nothing out of its column or the window' + (cut.length ? ' (' + cut.join(', ') + ')' : ''));
+        // every row Up / Down reaches, in view (from the top row down to the corner)
+        const unseen = [];
+        for (let i = 0; i < 12; i++) await page.key('ArrowUp');
+        for (let i = 0; i < 12; i++) { if (!(await page.ev('__t9.seen()'))) unseen.push(await row()); const r0 = await row(); await page.key('ArrowDown'); if (await row() === r0) break; }
+        ok(unseen.length === 0, w + 'x' + h + ' ' + who + ' ' + t + ': every row Up / Down reaches is in view' + (unseen.length ? ' (not: ' + unseen.join(', ') + ')' : ''));
+        await page.ev('APEX._ms.row = "start"; APEX._ui.renderMain()');
+        const sh = { 640: 640, 1280: 1280, 1920: 1920, 2560: 2560 }[w];
+        if (sh && (w !== 2560 || h === 1440) && who !== 'guest') await shot('task-9-' + who + '-' + t + '-' + sh + '.png');
+      }
+    }
+  }
+  await size(1280, 720);
+  // START one box whatever it says (START, BEREIT, DOCH NICHT BEREIT, RENNEN ANSEHEN; READY, NOT READY, WATCH RACE), its text whole, the footer's hints beside it
+  for (const [w, h] of [[640, 360], [1024, 768], [1280, 720], [2560, 1440]]) {
+    await size(w, h); const boxes = [], cuts = [];
+    for (const lang of ['de', 'en']) {
+      await page.ev('APEX._settings.lang = "' + lang + '"; APEX._ui.goScr("main")');
+      const get = () => page.ev('(() => { const s = document.querySelector("#mMain .act-start"), r = s.getBoundingClientRect(), f = document.getElementById("mFoot").getBoundingClientRect(); return { t: s.textContent, w: Math.round(r.width * 10) / 10, cut: s.scrollWidth > s.clientWidth + 0.5, foot: f.width > 0 && f.right > r.left - 8 && f.bottom > r.top }; })()');
+      let b = await get(); boxes.push(b);
+      await page.ev(LOBBY4);
+      for (const set of ['', 'p2', 'p2 ready', 'p2 race']) {
+        await page.ev(`(() => { const L = AX.Online.Lobby, id = ${JSON.stringify(set.split(' ')[0] || 'p1')}; L.meta = Object.assign({}, L.peers[id]); L.meta.ready = ${set.includes('ready')}; L.peers.p4.st = ${set.includes('race') ? "'race'" : "'lobby'"}; L.peers.p4.race = ${set.includes('race') ? 1 : 0}; APEX._ms.tab = 'fahren'; APEX._ui.renderMain(); })()`);
+        b = await get(); boxes.push(b);
+      }
+    }
+    for (const b of boxes) if (b.cut || b.foot) cuts.push(b.t + (b.cut ? ' cut' : '') + (b.foot ? ' under the hints' : ''));
+    const ws = boxes.map((b) => b.w);
+    ok(Math.max(...ws) - Math.min(...ws) <= 0.5, w + 'x' + h + ': START one width whatever it says (' + boxes.map((b) => b.t + ' ' + b.w).join(', ') + ')');
+    ok(cuts.length === 0, w + 'x' + h + ': its text whole, the footer\'s hints clear of it' + (cuts.length ? ' (' + cuts.join(', ') + ')' : ''));
+    await page.ev('APEX._settings.lang = "de"; AX.Online.Lobby.peers.p4.st = "lobby"; AX.Online.Lobby.meta = Object.assign({}, AX.Online.Lobby.peers.p1); APEX._ui.renderMain()');
+  }
+  await size(1280, 720);
+  // the lobby's head: LINK KOPIEREN only there (not in the corner), reached by keys - Left from VERLASSEN - and Enter copies; VERLASSEN alone in the corner
+  await page.ev(LOBBY4); await page.ev('APEX._ms.tab = "fahren"; APEX._ms.row = "start"; APEX._ui.renderMain()');
+  const cornerTxt = () => page.ev('[...document.querySelectorAll("#mMain .mm-corner [data-corner]")].map((e) => e.textContent).join("|")');
+  ok(await cornerTxt() === 'VERLASSEN', 'the lobby\'s corner: VERLASSEN alone (' + await cornerTxt() + ')');
+  ok(await page.ev('document.querySelectorAll("#mMain .lb-copy").length') === 1 && await page.ev('[...document.querySelectorAll("#mMain *")].filter((e) => e.children.length === 0 && e.textContent === "LINK KOPIEREN").length') === 1, 'LINK KOPIEREN once, in the panel\'s head');
+  await page.key('Escape');
+  ok(await row() === 'corner' && await page.ev('(document.querySelector("#mMain .mm-corner span.on") || {}).textContent') === 'VERLASSEN', 'Escape: VERLASSEN chosen');
+  await page.key('ArrowLeft');
+  ok(await row() === 'corner' && await page.ev('!!document.querySelector("#mMain .lb-copy.on") && !document.querySelector("#mMain .mm-corner span.on")'), 'Left from VERLASSEN: LINK KOPIEREN in the head chosen');
+  await page.ev('AX.Online.Lobby.__link = AX.Online.Lobby.link; AX.Online.Lobby.link = () => "copied-link"; APEX._ms.lobbyNote = ""');
+  await page.key('Enter'); await sleep(300);
+  ok(/copied-link|Link kopiert/.test(await page.ev('document.querySelector("#mMain .lb-msg").textContent')), 'Enter on it: the link copied (or shown to copy by hand)');
+  await page.ev('AX.Online.Lobby.link = AX.Online.Lobby.__link; APEX._ms.lobbyNote = ""');
+  await page.key('ArrowRight'); ok(await page.ev('(document.querySelector("#mMain .mm-corner span.on") || {}).textContent') === 'VERLASSEN', 'Right: VERLASSEN again');
+  await page.key('KeyQ'); ok(await tab() === 'garage' && await row() === 'corner' && await page.ev('(document.querySelector("#mMain .mm-corner span.on") || {}).textContent') === 'VERLASSEN', 'Q in the corner: GARAGE, VERLASSEN still chosen');
+  await page.key('ArrowLeft'); ok(await page.ev('(document.querySelector("#mMain .mm-corner span.on") || {}).textContent') === 'VERLASSEN', 'GARAGE: the corner has VERLASSEN alone (no head to copy from)');
+  await page.key('KeyE'); await page.ev('APEX._ms.row = "start"; APEX._ui.renderMain()');
+  // the players: no host diamond, the GASTGEBER chip; the device symbols big enough at 1280 and Xbox / PlayStation told apart by a mark
+  const pl = await page.ev(`(() => { const rows = [...document.querySelectorAll('#mMain .lb-pl')]; return { marks: rows.filter((r) => /[◆◇]/.test(r.textContent)).length, chip: rows.filter((r) => r.querySelector('.lb-host')).length,
+    dev: Object.fromEntries(rows.map((r) => { const d = r.querySelector('.lb-dev'), s = d.querySelector('svg'); return [d.dataset.dev, { w: Math.round(s.getBoundingClientRect().width), mark: (d.querySelector('[data-fam]') || {}).textContent || '' }]; })) }; })()`);
+  ok(pl.marks === 0 && pl.chip === 1, 'no ◆ / ◇ mark, one GASTGEBER chip (' + JSON.stringify(pl) + ')');
+  ok(['xbox', 'ps', 'switch', 'generic'].every((d) => pl.dev[d] && pl.dev[d].w >= 28), '1280x720: every device symbol at least 28 px wide (' + JSON.stringify(pl.dev) + ')');
+  ok(pl.dev.xbox.mark && pl.dev.ps.mark && pl.dev.xbox.mark !== pl.dev.ps.mark, 'Xbox and PlayStation each carry their own family mark (' + pl.dev.xbox.mark + ' / ' + pl.dev.ps.mark + ')');
+  // a guest who watches: READY (the lobby's 'ready' item) does nothing, as his big button does nothing
+  await page.ev('(() => { const L = AX.Online.Lobby; L.meta = Object.assign({}, L.peers.p3); window.__upd = []; L.__update = L.update; L.update = (o) => { window.__upd.push(o); }; APEX._ui.renderMain(); })()');
+  await page.ev('APEX._ui.menuItem("ready")'); await page.ev('APEX._ui.renderMain(); document.querySelector("#mMain .act-start").click()');
+  ok(await page.ev('window.__upd.length') === 0, 'a watching guest: READY and his big button send nothing (' + await page.ev('JSON.stringify(window.__upd)') + ')');
+  await page.ev('(() => { const L = AX.Online.Lobby; L.update = L.__update; L.meta = Object.assign({}, L.peers.p1); APEX._ui.renderMain(); })()');
+  // the card titles big at 1280: a short name >= 22 px, the longest (SCHWARZHORNPASS) >= 19 px, both whole
+  const ttl = await page.ev(`(() => { const o = {}; for (const tr of ['waldring', 'pass']) { APEX._settings.track = tr; APEX._ms.tab = 'fahren'; APEX._ui.renderMain(); const e = document.querySelector('#mMain .tk-name h3'); o[tr] = [parseFloat(getComputedStyle(e).fontSize), e.scrollWidth <= e.clientWidth]; }
+    APEX._ms.tab = 'garage'; APEX._ui.renderMain(); const b = document.querySelector('#mMain .bk-name h3'); o.bike = [parseFloat(getComputedStyle(b).fontSize), b.scrollWidth <= b.clientWidth]; APEX._ms.tab = 'fahren'; APEX._ui.renderMain(); return o; })()`);
+  ok(ttl.waldring[0] >= 22 && ttl.bike[0] >= 22 && ttl.pass[0] >= 19 && ttl.waldring[1] && ttl.pass[1] && ttl.bike[1], '1280x720: the card titles big and whole (' + JSON.stringify(ttl) + ')');
+  // one --col: the column's width written once in style.css
+  const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  ok((css.match(/min\(26vw,\s*460px\)/g) || []).length === 1 && /--col:/.test(css), 'style.css: the column width min(26vw, 460px) written once, as --col (' + (css.match(/min\(26vw,\s*460px\)/g) || []).length + 'x)');
+  // a resize keeps the tab and the row (1280x720 > 640x360 > 1280x720)
+  for (const who of ['solo', 'host']) {
+    await as(who); await page.ev('APEX._ms.tab = "garage"; APEX._ms.row = "wc"; APEX._ui.renderMain()');
+    await size(640, 360); const a = [await tab(), await row(), await focused()];
+    await size(1280, 720); const b2 = [await tab(), await row(), await focused()];
+    ok(a.join() === 'garage,wc,wc' && b2.join() === 'garage,wc,wc', who + ': a resize to 640x360 and back keeps GARAGE and the row (' + a + ' / ' + b2 + ')');
+  }
+  await page.ev('AX.Online.up = ' + JSON.stringify(up0) + '; AX.Online.me = window.__me0; APEX._settings.track = "waldring"');
+  await size(1280, 720);
+  await page.ev(LOBBY4); await page.ev('AX.Online.Lobby.peers.p4.st = "race"; AX.Online.Lobby.peers.p4.race = 1; APEX._ms.endedRace = 1');
   await page.ev('(() => { const L = AX.Online.Lobby, o = window.__lb0; Object.assign(L, o); APEX._ms.endedRace = 0; APEX._ui.goScr("main"); APEX._ms.tab = "garage"; APEX._ms.row = "start"; APEX._ui.renderMain(); })()');
   ok(await page.ev('APEX._ms.scr') === 'main' && await tab() === 'garage' && await row() === 'start' && !(await page.ev('document.querySelector("#mMain .lb-strip")')), 'the lobby put away: the main screen, GARAGE, START, no strip');
 

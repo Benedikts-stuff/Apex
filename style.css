@@ -51,29 +51,6 @@ body.playing #vignette { opacity: 0; }
 .m-keys span { display: inline-flex; align-items: center; gap: 6px; }
 .m-keys kbd { height: 19px; min-width: 19px; font-size: 10px; }
 
-/* side cards: bike and pass */
-.m-side { width: 340px; display: flex; flex-direction: column; justify-content: flex-end; gap: 14px; text-shadow: var(--shadow); }
-.info { padding: 18px 20px 16px; border-radius: 4px; background: rgba(20, 21, 24, 0.42); backdrop-filter: blur(14px) saturate(1.1); -webkit-backdrop-filter: blur(14px) saturate(1.1); border-top: 1px solid var(--rule); }
-.info:empty { display: none; }
-.info .k { font-size: 11px; font-weight: 600; letter-spacing: 0.32em; color: var(--paper-dim); }
-.info h3 { margin-top: 8px; font-size: 22px; font-weight: 500; letter-spacing: 0.16em; }
-.info p { margin-top: 4px; font-size: 13px; color: var(--paper-dim); letter-spacing: 0.04em; line-height: 1.45; }
-.info .stats { margin-top: 14px; display: grid; grid-template-columns: 92px 1fr; gap: 8px 12px; align-items: center; font-size: 10px; font-weight: 600; letter-spacing: 0.24em; color: var(--paper-dim); }
-.info .stats b { display: block; height: 2px; background: rgba(243, 239, 230, 0.16); position: relative; }
-.info .stats b::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--v); background: var(--paper); transition: width 0.35s; }
-.info .tmap { display: flex; gap: 16px; align-items: center; margin-top: 12px; }
-.info canvas { width: 96px; height: 96px; flex-shrink: 0; }
-.info .facts { display: grid; grid-template-columns: auto auto; gap: 4px 14px; font-size: 13px; color: var(--paper-dim); letter-spacing: 0.04em; }
-.info .facts b { color: var(--paper); font-weight: 500; font-variant-numeric: tabular-nums; }
-.info .rec .k { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: 12px; }
-.info .rec { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(243, 239, 230, 0.12); display: flex; justify-content: space-between; align-items: baseline; }
-.info .rec .t { font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
-.medal-row { display: flex; gap: 10px; margin-top: 10px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--paper-dim); letter-spacing: 0.04em; }
-.medal-row span { display: inline-flex; align-items: center; gap: 6px; }
-.medal-row span::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: 0.35; }
-.medal-row .g { color: var(--gold); } .medal-row .s { color: var(--silver); } .medal-row .b { color: var(--bronze); }
-.medal-row .got::before { opacity: 1; }
-
 /* controls sheet */
 .controls { position: absolute; right: 6vw; bottom: 6vh; width: min(720px, 52vw); padding: 26px 30px; border-radius: 4px; background: rgba(20, 21, 24, 0.5); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-top: 1px solid var(--rule); text-shadow: var(--shadow); }
 .controls .grp { margin-bottom: 18px; }
@@ -214,7 +191,7 @@ td.fl { color: var(--purple); }
 @keyframes loadSweep { from { transform: translateX(0); } to { transform: translateX(233.3%); } }
 
 @media (max-height: 760px) { .brand { margin-bottom: 4vh; } .m-item { padding-top: 6px; padding-bottom: 6px; } .m-item.opt { padding-top: 8px; padding-bottom: 8px; } .m-note { min-height: 44px; } }
-@media (max-width: 1100px) { .m-side { width: 280px; } .m-col { width: 380px; } }
+@media (max-width: 1100px) { .m-col { width: 380px; } }
 
 /* electronics: the level of each, lit amber while it works, blue for a moment after it was changed */
 .elec { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
@@ -227,15 +204,8 @@ td.fl { color: var(--purple); }
 .m-item.opt.sub .val { font-size: 13px; }
 .m-item.opt.sub.sel { color: var(--paper); }
 
-/* online: the leaderboard beside the menu, its line on the result screen, the name box */
-.info table.board { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 13px; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
-.info table.board td { padding: 4px 6px 4px 0; color: var(--paper-dim); white-space: nowrap; }
-.info table.board td:first-child { width: 22px; color: var(--paper-faint, var(--paper-dim)); }
-.info table.board td:nth-child(2) { color: var(--paper); overflow: hidden; text-overflow: ellipsis; max-width: 130px; }
+/* online: the leaderboard's line on the result screen, the name box */
 .wet { margin-left: 0.5em; font-size: 0.8em; letter-spacing: 0.14em; color: #7fb6d8; }      /* the wet mark on a board row (After the rain) */
-.info table.board td.bk { font-size: 11px; letter-spacing: 0.12em; }
-.info table.board td.t { text-align: right; color: var(--paper); }
-.info table.board tr.me td { color: var(--accent); }
 .res-online { margin: 14px 0 4px; font-size: 13px; letter-spacing: 0.08em; color: var(--paper-dim); }
 .res-online b { color: var(--accent); font-weight: 600; letter-spacing: 0.16em; }
 #nameBox { z-index: 50; }
@@ -251,7 +221,6 @@ td.fl { color: var(--purple); }
 #nameBox h2 { font-size: 32px; letter-spacing: 0.06em; margin: 16px 0 10px; }
 #nameBox .name-why { font-size: 14px; line-height: 1.5; color: var(--paper-dim); letter-spacing: 0.03em; max-width: 460px; }
 table.board tr.gap td { padding-top: 0; padding-bottom: 0; line-height: 1; color: var(--paper-dim); }
-.info .b-hint { margin-top: 10px; font-size: 12px; color: var(--accent); }
 .res-online > div { line-height: 1.6; }
 .res-online table.board { width: 380px; margin-top: 10px; border-collapse: collapse; font-size: 14px; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
 .res-online table.board td { padding: 3px 10px 3px 0; white-space: nowrap; }
@@ -288,43 +257,6 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .m-board .bb-me { margin-top: 16px; display: flex; justify-content: space-between; font-size: clamp(13px, 1.7vh, 18px); letter-spacing: 0.14em; color: var(--accent); }
 @media (max-width: 1000px) { table.bigboard .c3, table.bigboard .c6 { display: none; } }
 
-/* title: the name of the game in the middle, the way in below it */
-#menu.title-mode .m-col { position: absolute; inset: 0; width: auto; align-items: center; justify-content: center; text-align: center; }
-#menu.title-mode .brand { margin-bottom: 3vh; display: flex; flex-direction: column; align-items: center; }
-#menu.title-mode .brand-mark { font-size: clamp(64px, 14vh, 156px); margin-right: -0.42em; }
-#menu.title-mode .brand-sub { margin-top: 2vh; font-size: clamp(11px, 1.5vh, 15px); }
-#menu.title-mode .brand-sub::after { content: ""; width: 28px; height: 1px; background: var(--accent); }
-#menu.title-mode .m-head { margin: 0 0 4vh; color: var(--accent); min-height: 14px; }
-#menu.title-mode .m-list { align-items: center; }
-#menu.title-mode .m-item { justify-content: center; gap: 0; flex-direction: column; align-items: center; padding-right: 22px; }
-#menu.title-mode .m-item:not(.small) { font-size: clamp(26px, 4vh, 40px); letter-spacing: 0.3em; }
-#menu.title-mode .m-item .sub { margin-top: 6px; }
-#menu.title-mode .m-item.sel { transform: none; }
-#menu.title-mode .m-note { min-height: 0; margin-top: 3vh; max-width: 520px; }
-#menu.title-mode .m-keys { position: absolute; left: 0; right: 0; bottom: 4vh; justify-content: center; }
-
-/* tracks: one card per track, side by side in the middle */
-#menu.tracks-mode .m-col { position: absolute; inset: 0; width: auto; align-items: center; justify-content: center; }
-#menu.tracks-mode .brand, #menu.tracks-mode .m-note, #menu.tracks-mode .m-keys { display: none; }
-#menu.tracks-mode .m-head { font-size: clamp(12px, 1.6vh, 16px); margin-bottom: 4vh; color: var(--accent); }
-#menu.tracks-mode .m-list { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 28px; max-width: 92vw; }
-.m-item.card-item { display: block; width: clamp(260px, 26vw, 380px); padding: clamp(18px, 2.6vh, 30px) clamp(18px, 1.8vw, 28px); border-radius: 6px; background: rgba(20, 21, 24, 0.5);
-  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(243, 239, 230, 0.1); border-top-color: var(--rule); color: var(--paper); font-size: 14px; letter-spacing: 0.04em; transition: border-color 0.15s, background 0.15s, transform 0.15s; }
-.m-item.card-item::before { display: none; }
-.m-item.card-item.sel { transform: translateY(-4px); border-color: var(--accent); background: rgba(20, 21, 24, 0.62); }
-.card-item canvas { display: block; width: 100%; max-width: 220px; aspect-ratio: 1; height: auto; margin: 0 auto 1.6vh; }
-.card-item h3 { font-size: clamp(20px, 2.8vh, 30px); font-weight: 400; letter-spacing: 0.16em; }
-.card-item p { margin-top: 4px; font-size: 13px; color: var(--paper-dim); }
-.card-item .facts { margin-top: 12px; display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 13px; color: var(--paper-dim); }
-.card-item .facts b { color: var(--paper); font-weight: 500; }
-.card-item .rec { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(243, 239, 230, 0.12); display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-.card-item .rec .k { font-size: 11px; font-weight: 600; letter-spacing: 0.22em; color: var(--paper-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.card-item .rec .t { font-size: 20px; font-variant-numeric: tabular-nums; }
-.card-item .rec.me .k, .card-item .rec.me .t { color: var(--accent); }
-
-#menu.title-mode::before, #menu.tracks-mode::before { content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(ellipse 70% 70% at 50% 48%, rgba(12, 13, 16, 0.78), rgba(12, 13, 16, 0.5) 75%, rgba(12, 13, 16, 0.35)); }
-
 /* lobbies and races with friends */
 .net-tag { position: absolute; left: 0; top: 0; padding: 3px 8px; border-radius: 3px; background: rgba(20, 21, 24, 0.55); font-size: 12px; font-weight: 600; letter-spacing: 0.14em;
   color: var(--paper); white-space: nowrap; pointer-events: none; text-shadow: none; will-change: transform; }
@@ -340,10 +272,9 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .photo-card img { display: block; width: min(520px, 70vw); border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); }
 .photo-card .photo-dl { display: inline-block; margin-top: 10px; padding: 7px 14px; border: 1px solid rgba(243,239,230,0.5); border-radius: 4px; color: var(--paper, #f3efe6); font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-decoration: none; }
 .photo-card .photo-dl:hover { background: rgba(243,239,230,0.12); }
-.card-item .kind { margin-top: 10px; font-size: 11px; font-weight: 600; letter-spacing: 0.24em; color: var(--accent); }
 
 /* ---- the main screen: the track and bike cards, the modes, one big START (game.js renderMain) */
-#menu.main-mode .m-col, #menu.main-mode .m-side { display: none; }
+#menu.main-mode .m-col { display: none; }
 #menu.main-mode::before { content: ""; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(ellipse 75% 70% at 50% 45%, rgba(12, 13, 16, 0.55), rgba(12, 13, 16, 0.25) 75%, rgba(12, 13, 16, 0.1)); }
 .m-main { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2vh; padding: 4vh 4vw calc(6vh + 120px); text-shadow: var(--shadow); }
@@ -354,23 +285,18 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .mm-modes span.on { color: var(--paper); background: rgba(20, 21, 24, 0.55); border-color: rgba(243, 239, 230, 0.25); }
 .mm-modes.focus span.on { border-color: var(--accent); color: var(--accent); }
 /* START: the same place on the main screen and on every mode page */
-.act-start { position: absolute; left: 50%; bottom: 6vh; transform: translateX(-50%); min-width: 360px; padding: 2.1vh 0; text-align: center; border-radius: 6px;
-  font-size: clamp(24px, 3.6vh, 40px); font-weight: 700; letter-spacing: 0.4em; text-indent: 0.4em; color: #141518; background: var(--accent); cursor: pointer; text-shadow: none;
+.act-start { position: absolute; left: 50%; bottom: 6vh; transform: translateX(-50%); box-sizing: border-box; width: var(--start-w); padding: 2.1vh 0; text-align: center; border-radius: 6px;
+  font-size: var(--start-fs); line-height: 1.2; font-weight: 700; letter-spacing: 0.4em; text-indent: 0.4em; white-space: nowrap; overflow: hidden; color: #141518; background: var(--accent); cursor: pointer; text-shadow: none;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); transition: filter 0.15s, box-shadow 0.15s; }
+.act-start.long { letter-spacing: 0.08em; text-indent: 0.08em; }      /* (DOCH NICHT BEREIT, RENNEN ANSEHEN: the same box, the letters closer) */
 .act-start:hover, .act-start.focus { filter: brightness(1.12); box-shadow: 0 0 0 3px rgba(243, 239, 230, 0.6), 0 10px 30px rgba(0, 0, 0, 0.35); }
-.mm-corner { position: absolute; right: 2.4vw; bottom: 2.6vh; display: flex; flex-wrap: wrap; justify-content: flex-end; max-width: 34vw; gap: 0 18px; font-size: 12px; font-weight: 600; letter-spacing: 0.18em; color: var(--paper-faint, var(--paper-dim)); }
+.mm-corner { position: absolute; right: 2.4vw; bottom: 2.6vh; display: flex; flex-wrap: wrap; justify-content: flex-end; max-width: var(--beside-start); gap: 0 18px; font-size: 12px; font-weight: 600; letter-spacing: 0.18em; color: var(--paper-faint, var(--paper-dim)); }
 .mm-corner .corner-note { order: -1; flex-basis: 100%; text-align: right; font-size: 11px; font-weight: 400; letter-spacing: 0.06em; pointer-events: none; }
 .mm-corner span { cursor: pointer; padding: 4px 0; border-bottom: 1px solid transparent; }
 .mm-corner span:hover { color: var(--paper); }
 .mm-corner.focus span.on { color: var(--paper); border-bottom-color: var(--accent); }
 /* the mode pages: their settings on the left, START where it is on the main screen, no notes */
 #menu.page-mode .m-note { display: none; }
-.m-list .m-item.act-start { position: absolute; left: 50%; bottom: 6vh; width: 360px; min-width: 360px; transform: translateX(-50%); justify-content: center; padding: 2.1vh 0; color: #141518; }
-.m-list .m-item.act-start::before, .m-list .m-item.act-start::after { display: none; }
-.m-list .m-item.act-start .lab { font-size: inherit; letter-spacing: inherit; color: inherit; }
-.m-list .m-item.act-start.sel { transform: translateX(-50%); filter: brightness(1.12); box-shadow: 0 0 0 3px rgba(243, 239, 230, 0.6), 0 10px 30px rgba(0, 0, 0, 0.35); }
-.m-board.side-board { left: calc(6vw + 470px); right: 4vw; top: 6vh; bottom: calc(6vh + 13vh); }
-.m-board.side-board .card { width: 100%; }
 /* results: NOCHMAL is the big one */
 #rList .m-item.big { padding: 1.6vh 3.2vw; border-radius: 6px; background: var(--accent); color: #141518; font-weight: 700; letter-spacing: 0.3em; }
 #rList .m-item.big::before { display: none; }
@@ -540,11 +466,10 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .lobby-panel .lb-laps span { padding: 4px 12px; font-size: clamp(12px, 1.5vh, 16px); letter-spacing: 0.16em; }
 .lobby-panel .lb-laps i { align-self: center; margin: 0 10px 0 0; font-style: normal; font-size: clamp(10px, 1.2vh, 13px); font-weight: 600; letter-spacing: 0.22em; color: var(--paper-dim); }
 .lb-list { display: flex; flex-direction: column; border-top: 1px solid rgba(243, 239, 230, 0.12); }
-/* a player: his mark, device and rank slot (fixed widths: the names start in one line, a rank coming in Phase 3 moves nothing), then two
+/* a player: his device and rank slot (fixed widths: the names start in one line, a rank coming in Phase 3 moves nothing), then two
    lines - name (and the host's GASTGEBER) with his state at the right; his bike with his best at the right. Text sized by the column */
-.lb-pl { display: grid; grid-template-columns: 0.9em 2em 1.2em minmax(0, 1fr); column-gap: clamp(5px, 0.5vw, 9px); row-gap: 4px; align-items: start; padding: clamp(5px, 0.9vh, 10px) 6px;
-  border-bottom: 1px solid rgba(243, 239, 230, 0.08); border-radius: 3px; font-size: clamp(12px, min(1.75vh, calc(min(26vw, 460px) / 24)), 19px); letter-spacing: 0.04em; font-variant-numeric: tabular-nums; cursor: default; }
-.lb-pl .lb-mk { font-weight: 400; line-height: 1.35; color: var(--paper-dim); }
+.lb-pl { display: grid; grid-template-columns: 2.4em 1.2em minmax(0, 1fr); column-gap: clamp(5px, 0.5vw, 9px); row-gap: 4px; align-items: start; padding: clamp(5px, 0.9vh, 10px) 6px;
+  border-bottom: 1px solid rgba(243, 239, 230, 0.08); border-radius: 3px; font-size: clamp(12px, min(1.75vh, calc(var(--col) / 24)), 19px); letter-spacing: 0.04em; font-variant-numeric: tabular-nums; cursor: default; }
 .lb-pl .lb-dev { display: flex; align-items: center; height: 1.35em; color: var(--paper-dim); }
 .lb-pl .lb-dev svg { display: block; width: 100%; height: auto; }
 .lb-pl .lb-rank { height: 1.35em; }
@@ -558,21 +483,22 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .lb-state.ok { color: var(--good); } .lb-state.busy { color: var(--accent); } .lb-state.watch { font-style: italic; }
 .lb-bike { font-size: 0.72em; letter-spacing: 0.1em; color: var(--paper-dim); }
 .lb-best { font-size: 0.86em; }
-.lb-pl.me .lb-name, .lb-pl.me .lb-mk { color: var(--accent); }
-.lb-pl .pbtn { grid-column: 4; justify-self: end; padding: 6px 14px; }
+.lb-pl.me .lb-name { color: var(--accent); }
+.lb-pl .pbtn { grid-column: 3; justify-self: end; padding: 6px 14px; }
 .lb-list.focus .lb-pl.on { background: rgba(20, 21, 24, 0.7); box-shadow: inset 0 0 0 1px var(--accent); }
-.lobby-panel .lb-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: -0.4vh; }
+.lobby-panel .lb-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; margin-top: -0.4vh; }
 .lobby-panel .lb-head h2 { margin-top: 0; }
-.lb-copy { flex: 0 0 auto; padding: 4px 0; font-size: clamp(9px, min(1.2vh, calc(min(26vw, 460px) / 34)), 13px); font-weight: 600; letter-spacing: 0.18em; color: var(--paper-dim); white-space: nowrap; cursor: pointer;
+.lb-copy { flex: 0 0 auto; padding: 4px 0; font-size: clamp(9px, min(1.2vh, calc(var(--col) / 34)), 13px); font-weight: 600; letter-spacing: 0.18em; color: var(--paper-dim); white-space: nowrap; cursor: pointer;
   border-bottom: 1px solid transparent; transition: color 0.15s, border-color 0.15s; }
-.lb-copy:hover { color: var(--paper); border-bottom-color: var(--accent); }
+.lb-copy:hover, .lb-copy.on { color: var(--paper); border-bottom-color: var(--accent); }      /* (focused: the corner's first stop, LINK KOPIEREN, lives in the head) */
 /* GARAGE in a lobby: the strip under the tabs - LOBBY, the code, a dot per player (initials; ready / waiting / watching); a click: FAHREN */
-.lb-strip { position: absolute; left: 50%; top: calc(clamp(12px, 2.6vh, 36px) + clamp(50px, 7.5vh, 84px)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: 40vw;
+.lb-strip { position: absolute; left: 50%; top: var(--cols-top); transform: translateX(-50%); box-sizing: border-box; display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 4.8vw - 2 * var(--col) - 16px);
   padding: 6px 10px 6px 14px; border-radius: 6px; background: rgba(20, 21, 24, 0.5); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(243, 239, 230, 0.1);
   color: var(--paper); cursor: pointer; transition: border-color 0.15s; white-space: nowrap; }
 .lb-strip:hover { border-color: var(--accent); }
 .lb-strip .k { font-size: clamp(9px, 1.15vh, 12px); font-weight: 600; letter-spacing: 0.26em; color: var(--accent); }
 .lb-strip b { margin-right: 4px; font-size: clamp(13px, 1.8vh, 19px); font-weight: 400; letter-spacing: 0.16em; }
+@media (max-width: 800px) { .lb-strip { gap: 6px; padding: 5px 8px; } .lb-strip .k, .lb-strip b { display: none; } }      /* (a narrow window: the dots alone; the code is on FAHREN) */
 .lb-dot { display: inline-flex; align-items: center; justify-content: center; width: clamp(22px, 3vh, 30px); height: clamp(22px, 3vh, 30px); border-radius: 50%; box-sizing: border-box;
   font-style: normal; font-size: clamp(9px, 1.15vh, 12px); font-weight: 600; letter-spacing: 0.04em; color: var(--paper-dim); border: 1.5px solid var(--rule); }
 .lb-dot.ready { color: var(--good); border-color: var(--good); background: rgba(143, 214, 162, 0.14); }
@@ -597,42 +523,51 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 #phone button:active { border-color: var(--accent); color: var(--accent); }
 
 /* ---- the main menu's shell (game.js renderMain): two tabs top centre, a column left (#mLeft) and right (#mRight) no wider than 26vw
-   around the free middle where the bike stands, START bottom centre and the corner bottom right, the same on both tabs */
+   around the free middle where the bike stands, START bottom centre and the corner bottom right, the same on both tabs.
+   Its measures, shared: --col the columns' width (below 900 px they may reach over the bike, at least 230 px); --cols-top where the columns
+   (and GARAGE's lobby strip) begin under the tabs; START one box whatever it says (--start-w fits DOCH NICHT BEREIT at .long), --start-h
+   its height; --beside-start what the footer's hints and the corner have beside it; --corner-h the corner's height (game.js cornerFit) */
+#menu { --col: max(min(26vw, 460px), min(36vw, 230px)); --tabs-top: clamp(12px, 2.6vh, 36px); --cols-top: calc(var(--tabs-top) + clamp(50px, 7.5vh, 84px));
+  --start-fs: clamp(18px, 3.6vh, 40px); --start-w: calc(13.5 * var(--start-fs)); --start-h: calc(4.2vh + 1.2 * var(--start-fs)); --beside-start: calc(50vw - var(--start-w) / 2 - 2.4vw - 24px);
+  --card-px: clamp(12px, 1.1vw, 20px); --chev-w: clamp(26px, 2.2vw, 40px); --corner-h: 0px; }
 .m-main.shell { display: block; padding: 0; }
-.mm-tabs { position: absolute; left: 50%; top: clamp(12px, 2.6vh, 36px); transform: translateX(-50%); margin: 0; }
+.mm-tabs { position: absolute; left: 50%; top: var(--tabs-top); transform: translateX(-50%); margin: 0; }
 .mm-tabs span { min-width: 7em; text-align: center; }
-.mm-col { position: absolute; top: calc(clamp(12px, 2.6vh, 36px) + clamp(50px, 7.5vh, 84px)); bottom: calc(6vh + clamp(70px, 10vh, 112px)); width: min(26vw, 460px);
+.mm-col { position: absolute; top: var(--cols-top); bottom: calc(6vh + var(--start-h) + clamp(10px, 2vh, 24px)); width: var(--col);
   box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; gap: clamp(10px, 1.8vh, 24px); }
-#mLeft { left: 2.4vw; } #mRight { right: 2.4vw; }
+#mLeft { left: 2.4vw; } #mRight { right: 2.4vw; bottom: max(calc(6vh + var(--start-h) + clamp(10px, 2vh, 24px)), calc(2.6vh + var(--corner-h) + clamp(8px, 1.4vh, 16px))); }      /* (and above the corner) */
+/* a panel taller than its column (a small window) scrolls, the focused row kept in view (game.js keepInView) */
+.mm-col > .as-panel, .mm-col > .lobby-panel { flex: 0 1 auto; min-height: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
 .mm-col > .mm-row { justify-content: flex-start; }
 /* the weather, the modes, the laps: equal fields across the column */
 .mm-col .mm-modes { flex-wrap: wrap; gap: 6px; margin: 0; }
 /* (the text sized by the column's width, not the window's height: MULTIPLAYER and ABENDSONNE whole in a third of the column at any shape) */
-.mm-col .mm-modes span { flex: 1 1 0; min-width: 0; padding: 9px 3px; text-align: center; font-size: clamp(10px, min(1.6vh, calc(min(26vw, 460px) / 30)), 18px); letter-spacing: 0.06em; white-space: nowrap; }
+.mm-col .mm-modes span { flex: 1 1 0; min-width: 0; padding: 9px 3px; text-align: center; font-size: clamp(10px, min(1.6vh, calc(var(--col) / 30)), 18px); letter-spacing: 0.06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* the bike's settings: one card a row, as wide as the column */
 .mm-col .lobby-panel { width: 100%; }
-#mFoot { max-width: calc(50vw - 180px - 2.4vw - 24px); }      /* (wraps upward before it reaches START) */
+#mFoot { max-width: var(--beside-start); }      /* (wraps upward before it reaches START) */
 /* ---- FAHREN's track card (game.js trackCardMain): one big card as wide as the left column - the name (sized by the column: the longest,
    SCHWARZHORNPASS, whole) and its count between the chevrons, the route and the track's picture side by side, length / height / your best below them, the top 3; the weather under it */
 .mm-col .mm-tracks, .mm-col .mm-bikes { display: block; }
-.tk-card, .bk-card { box-sizing: border-box; width: 100%; padding: clamp(10px, 1.6vh, 20px) clamp(12px, 1.1vw, 20px) clamp(10px, 1.4vh, 18px); border-radius: 6px; background: rgba(20, 21, 24, 0.5);
+.tk-card, .bk-card { box-sizing: border-box; width: 100%; padding: clamp(10px, 1.6vh, 20px) var(--card-px) clamp(10px, 1.4vh, 18px); border-radius: 6px; background: rgba(20, 21, 24, 0.5);
   backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(243, 239, 230, 0.1); color: var(--paper); cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; }
 .mm-row.focus .tk-card, .mm-row.focus .bk-card { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .mm-row.locked .tk-card { cursor: default; }
 .tk-head { display: flex; align-items: center; gap: 4px; }
-.mm-col .tk-head .mm-chev { width: clamp(26px, 2.2vw, 40px); height: clamp(40px, 5.6vh, 60px); margin: 0; }
+.mm-col .tk-head .mm-chev { width: var(--chev-w); height: clamp(28px, 5.6vh, 60px); margin: 0; }
 .tk-head .mm-chev svg { width: 60%; height: auto; }
 .tk-name, .bk-name { flex: 1 1 0; min-width: 0; text-align: center; }
-.tk-name h3, .bk-name h3 { font-size: clamp(14px, min(2.8vh, calc((min(26vw, 460px) - 120px) / 13.5)), 30px); font-weight: 400; letter-spacing: 0.1em; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* (the name as big as the window's height allows, smaller only where it is long: --ch its letters, about 0.8 em each, in what the chevrons leave) */
+.tk-name h3, .bk-name h3 { font-size: clamp(11px, min(3.4vh, calc((var(--col) - 2 * var(--card-px) - 2 * var(--chev-w) - 14px) / (0.8 * var(--ch, 12) + 0.3))), 36px); font-weight: 400; letter-spacing: 0.1em; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tk-count, .bk-count { display: block; margin-top: 2px; font-size: clamp(10px, 1.25vh, 14px); font-weight: 600; letter-spacing: 0.24em; color: var(--paper-dim); font-variant-numeric: tabular-nums; }
 .tk-vis { display: grid; grid-template-columns: 1fr 1.45fr; gap: clamp(6px, 0.8vh, 10px); margin-top: clamp(8px, 1.3vh, 16px); }
 .tk-map { aspect-ratio: 1; border-radius: 4px; background: rgba(243, 239, 230, 0.04); }
 .tk-map canvas { display: block; width: 100%; height: 100%; }
 .tk-img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; border-radius: 4px; -webkit-user-drag: none; pointer-events: none; }
 .tk-img.ph { background: linear-gradient(160deg, rgba(243, 239, 230, 0.09), rgba(243, 239, 230, 0.025) 70%); }
-.tk-facts { display: grid; grid-template-columns: 1fr 1fr 1.35fr; gap: 8px; margin-top: clamp(8px, 1.4vh, 18px); }
-.tk-facts span { display: block; font-size: clamp(9px, min(1.15vh, 0.78vw), 13px); font-weight: 600; letter-spacing: 0.14em; color: var(--paper-dim); white-space: nowrap; }
-.tk-facts b { display: block; margin-top: 3px; font-size: clamp(14px, min(2.1vh, 1.35vw), 24px); font-weight: 500; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tk-facts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr); gap: 8px; margin-top: clamp(8px, 1.4vh, 18px); }
+.tk-facts span { display: block; font-size: clamp(9px, min(1.15vh, 0.78vw), 13px); font-weight: 600; letter-spacing: 0.14em; color: var(--paper-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk-facts b { display: block; margin-top: 3px; font-size: clamp(14px, min(2.1vh, 1.35vw), 24px); font-weight: 500; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tk-card .lock-note { display: block; margin-top: clamp(6px, 1vh, 12px); text-align: center; font-style: normal; font-size: clamp(10px, 1.2vh, 13px); font-weight: 600; letter-spacing: 0.22em; color: var(--paper-dim); }
 /* its top 3 (and your place below them): four lines kept, so the weather does not move from track to track */
 .tk-card .tb { margin-top: clamp(8px, 1.3vh, 16px); padding-top: clamp(4px, 0.8vh, 10px); min-height: calc(4 * clamp(18px, 2.6vh, 28px)); border-top: 1px solid rgba(243, 239, 230, 0.12); font-variant-numeric: tabular-nums; }
@@ -679,3 +614,26 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .as-chev { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; width: clamp(26px, 2.2vw, 40px); align-self: stretch; border-radius: 3px; color: var(--paper-dim); transition: color 0.15s, background 0.15s; }
 .as-chev:hover { color: var(--paper); background: rgba(243, 239, 230, 0.1); }
 .as-row.focus .as-chev { color: var(--accent); }
+/* ---- small windows (spec: up to 900 px the columns narrower, below that they may reach over the bike; 640x360 still usable, nothing over
+   START): smaller words where three share a row, the track's facts on two lines, the corner and the legal line smaller; a short window
+   keeps the route and the picture side by side in a low strip, the top 3 go, the bike's picture lower */
+@media (max-width: 900px) {
+  .mm-col .mm-modes span { font-size: 9px; letter-spacing: 0.02em; padding-left: 2px; padding-right: 2px; }
+  .tk-facts span { white-space: normal; letter-spacing: 0.08em; }
+  .mm-corner { gap: 0 12px; font-size: 10px; letter-spacing: 0.1em; } .mm-corner span { padding: 2px 0; }
+  .mm-corner .corner-note { font-size: 9px; }
+  .m-legal { gap: 12px; font-size: 8px; letter-spacing: 0.1em; }
+  .lb-pl { grid-template-columns: 2.2em 0 minmax(0, 1fr); }      /* (the rank slot, empty until Phase 3, folded; a name too long beside GASTGEBER and its state: they go to the next line) */
+  .lb-l1 { flex-wrap: wrap; }
+}
+@media (max-height: 520px) {
+  .mm-col { gap: 6px; }
+  .tk-vis { grid-template-columns: auto minmax(0, 1fr); }
+  .tk-map { width: 19vh; height: 19vh; }
+  .tk-img { height: 19vh; }
+  .tk-card.locked .tk-map { width: 15vh; height: 15vh; } .tk-card.locked .tk-img { height: 15vh; } .tk-card .lock-note { margin-top: 3px; }      /* (a guest's card: room for its note) */
+  .tk-card .tb { display: none; }
+  .bk-vis { max-height: 20vh; }
+  .lobby-panel h2 { font-size: max(20px, 4.4vh); }
+  .m-legal { bottom: 2px; }
+}

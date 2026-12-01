@@ -13,7 +13,7 @@ Setup for all checks:
    these checks). Since Task 9 the lobby is the main screen in lobby mode, and the ids are what its controls do: `start` (the host's START),
    `ready` (a guest's START: BEREIT / DOCH NICHT BEREIT), `watchrace` (START while a race is on: RENNEN ANSEHEN), `track` (the host's
    track carousel one on), `laps` (the host's laps one on), `watch` (the panel's row: ZUSCHAUEN / DOCH MITFAHREN), and the corner's
-   `copy`, `leave`. The same by keys: `APEX._ms.tab` is `'garage'` or `'fahren'` (Q / E), `APEX._ms.row` a row key of
+   `copy` (LINK KOPIEREN, drawn in the lobby panel's head: on FAHREN the corner's first stop, Left from VERLASSEN), `leave`. The same by keys: `APEX._ms.tab` is `'garage'` or `'fahren'` (Q / E), `APEX._ms.row` a row key of
    `AX.MenuNav.rows(tab, { lobby, host, laps, players })`; on FAHREN a guest's Up/Down walks only watch, start and corner (track, weather
    and laps are the host's, shown locked); his bike and aids are on GARAGE.
 

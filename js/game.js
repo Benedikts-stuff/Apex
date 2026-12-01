@@ -8,45 +8,37 @@
 
   /* ------------------------------------------------------------------ text */
   const STR = {
-    de: { lap: 'RUNDE', best: 'BEST', last: 'LETZTE', modeRace: 'RENNEN', modeTT: 'ZEITFAHREN', laps: 'RUNDEN', opponents: 'GEGNER', difficulty: 'KI-STÄRKE', d0: 'LEICHT', d1: 'MITTEL', d2: 'SCHWER', d3: 'PROFI',
+    de: { lap: 'RUNDE', best: 'BEST', modeRace: 'RENNEN', modeTT: 'ZEITFAHREN', laps: 'RUNDEN', opponents: 'GEGNER', difficulty: 'KI-STÄRKE', d0: 'LEICHT', d1: 'MITTEL', d2: 'SCHWER', d3: 'PROFI',
       assists: 'FAHRHILFEN', a0: 'VOLL', a1: 'SPORT', a2: 'AUS', camera: 'KAMERA', c0: 'VERFOLGER', c1: 'FAHRERSICHT', c2: 'VON OBEN', c3: 'BRUSTKAMERA', c4: 'HECKKAMERA', quality: 'GRAFIK', qT: 'TRASH', qU: 'ULTRA NIEDRIG', q0: 'NIEDRIG', q1: 'MITTEL', q2: 'HOCH', volume: 'LAUTSTÄRKE', kbAssist: 'LENKHILFE', on: 'AN', off: 'AUS', noteKbA: 'Tastatur: A/D halten legt das Motorrad so weit in die Kurve, wie die Straße vor dir verlangt. Länger halten = mehr Schräglage.', noteKbOff: 'Tastatur: A/D halten legt das Motorrad voll um, Antippen hält eine mittlere Schräglage.',
-      start: 'START', chooseBike: 'MOTORRAD', chooseTrack: 'STRECKE', paused: 'PAUSE', resume: 'WEITER', restart: 'NEUSTART', toMenu: 'MENÜ', again: 'NOCHMAL',
-      noteEasy: 'Traktions-, Wheelie- und Kurven-ABS greifen früh ein. Zum Reinkommen.', noteSport: 'Keine Hilfen: Highsider, Überschlag und wegrutschendes Vorderrad gibt es. Hinterradbremse und Slides gehören dir.', notePro: 'Wie Sport, nur mit mehr Spielraum: ein paar Grad mehr Schräglage, etwas mehr Grip am Limit, Slides kommen leichter und werfen dich später ab, Trail-Braking zieht stärker. Schneller als Sport, wenn du es kannst.',
-      speed: 'TEMPO', accel: 'SCHUB', torque: 'DURCHZUG', agility: 'HANDLING', lean: 'SCHRÄGLAGE', brake: 'BREMSE', record: 'REKORD', go: 'LOS!', finish: 'ZIEL', result: 'ERGEBNIS', ttResult: 'ZEITFAHREN', place: 'PLATZ', fastest: 'SCHNELLSTE RUNDE', newBest: 'NEUE BESTZEIT', lastLap: 'LETZTE RUNDE',
-      wheelie: 'WHEELIE', crash_lowside: 'LOWSIDER', crash_highside: 'HIGHSIDER', crash_wall: 'EINSCHLAG', crash_loop: 'ÜBERSCHLAG', crash_stoppie: 'STOPPIE-ABFLUG', crash_offroad: 'ABFLUG', crash_contact: 'KOLLISION', you: 'DU', lapsDone: 'Runden', bestLap: 'Beste Runde', loading: 'STRECKE WIRD GEBAUT', trackMissing: 'Streckendaten fehlen',
+      start: 'START', paused: 'PAUSE', resume: 'WEITER', restart: 'NEUSTART', toMenu: 'MENÜ', again: 'NOCHMAL',
+      speed: 'TEMPO', accel: 'SCHUB', agility: 'HANDLING', lean: 'SCHRÄGLAGE', brake: 'BREMSE', go: 'LOS!', finish: 'ZIEL', place: 'PLATZ', fastest: 'SCHNELLSTE RUNDE', newBest: 'NEUE BESTZEIT', lastLap: 'LETZTE RUNDE',
+      wheelie: 'WHEELIE', crash_lowside: 'LOWSIDER', crash_highside: 'HIGHSIDER', crash_wall: 'EINSCHLAG', crash_loop: 'ÜBERSCHLAG', crash_stoppie: 'STOPPIE-ABFLUG', crash_offroad: 'ABFLUG', crash_contact: 'KOLLISION', you: 'DU', bestLap: 'Beste Runde', loading: 'STRECKE WIRD GEBAUT', trackMissing: 'Streckendaten fehlen',
       keys: '<kbd>A</kbd><kbd>D</kbd> Lenken · <kbd>W</kbd> Gas · <kbd>S</kbd> Vorderradbremse · <kbd>Leertaste</kbd> Hinterradbremse<br><kbd>←</kbd><kbd>→</kbd> Körper zur Kurveninnenseite (mehr Grip, mehr Schräglage) · <kbd>↑</kbd> Gewicht nach vorn (besser beschleunigen, weniger Wheelie, Windschatten) · <kbd>↓</kbd> Gewicht nach hinten / aufrichten (besser bremsen, kein Stoppie, Wheelie mit Gas)<br>Leicht bremsen in Schräglage (Trail-Braking) lenkt schärfer ein · Hinterradbremse oder Gewicht nach vorn beim Bremsen stellt das Heck quer<br><kbd>Shift</kbd> halten: sanft Gas geben und bremsen · ohne Körper-Taste hängt sich der Fahrer selbst in die Kurve<br><kbd>C</kbd> Kamera · <kbd>R</kbd> Zurücksetzen · <kbd>Esc</kbd> Pause · <kbd>M</kbd> Ton',
-      cam_chase: 'VERFOLGER', cam_pole: 'HECKKAMERA', cam_pov: 'FAHRERSICHT', cam_chest: 'BRUSTKAMERA', cam_tv: 'TOP-DOWN', cam_follow: 'MITDREHEND', toSummit: 'BIS ZUM GIPFEL', alt: 'HÖHE', hillclimb: 'Bergrennen', summit: 'GIPFEL',
+      cam_chase: 'VERFOLGER', cam_pole: 'HECKKAMERA', cam_pov: 'FAHRERSICHT', cam_chest: 'BRUSTKAMERA', cam_tv: 'TOP-DOWN', cam_follow: 'MITDREHEND', toSummit: 'BIS ZUM GIPFEL', alt: 'HÖHE',
       hint: [['W', 'GAS'], ['S', 'BREMSE'], ['Leertaste', 'HINTERRAD'], ['A D', 'LENKEN'], ['← → ↑ ↓', 'KÖRPER'], ['C', 'KAMERA']],
-      settings: 'EINSTELLUNGEN', setNext: 'Gilt ab dem nächsten Start (Neustart oder nächstes Rennen). Die Auflösung ändert sich sofort.', wx0: 'ABENDSONNE', wx1: 'KLAR', wx2: 'NASS', wetMark: 'NASS', controls: 'STEUERUNG', back: 'ZURÜCK', mainHead: 'HAUPTMENÜ', subTT: 'Allein gegen die Uhr', subRace: 'Gegen die KI zum Gipfel',
-      noteTT: 'Du gegen die Uhr, vom Dorf bis auf den Pass. Deine Bestfahrt fährt als Ghost mit, Zwischenzeiten zeigen dir, wo du Zeit gewinnst oder verlierst.',
-      noteRace: 'Massenstart auf der Passstraße gegen KI-Fahrer. Wer zuerst oben ist, gewinnt.', noteSettings: 'Grafik, Lenkhilfe, Lautstärke und Sprache.', noteControls: 'Alle Tasten und ein paar Fahrtipps.',
-      nav: [['↑ ↓', 'WÄHLEN'], ['← →', 'ÄNDERN'], ['Enter', 'OK'], ['Esc', 'ZURÜCK']], noteStart: 'Los geht’s.',
-      camNote: { chase: 'Hinter dem Motorrad, schwenkt sanft mit.', pole: 'Wie an einer Stange am Heck: dicht hinter dem Fahrer, der ganze Hinterreifen im Bild, der Horizont bleibt fast gerade.', pov: 'Cockpit-Sicht über dem Tank, ruhig geführt.', chest: 'Kamera auf der Brust: geht mit dem Fahrer mit, Arme und Knie im Bild.', tv: 'Hoch von oben, wie eine Übersichtskarte.' },
+      settings: 'EINSTELLUNGEN', setNext: 'Gilt ab dem nächsten Start (Neustart oder nächstes Rennen). Die Auflösung ändert sich sofort.', wx0: 'ABENDSONNE', wx1: 'KLAR', wx2: 'NASS', wetMark: 'NASS', controls: 'STEUERUNG', back: 'ZURÜCK',
+      nav: [['↑ ↓', 'WÄHLEN'], ['← →', 'ÄNDERN'], ['Enter', 'OK'], ['Esc', 'ZURÜCK']],
       qNote: { trash: 'Für ganz schwache Rechner: kaum Gras, wenige Bäume, feste Schatten (das Motorrad wirft keinen), niedrige Auflösung.', ultra: 'Für schwache Rechner: viel weniger Gras und Bäume abseits der Straße, einfachere Schatten, geringere Auflösung.', low: 'Für ältere Rechner: weniger Gras, kleinere Schatten.', medium: 'Ausgewogen: scharfes Bild, etwas weniger Gras.', high: 'Volle Schärfe, volles Gras, feinste Schatten. Wird es zu langsam, senkt das Spiel die Auflösung selbst.' },
-      volNote: 'Gesamtlautstärke. M schaltet im Spiel stumm.', langNote: 'Sprache der Menüs.', oppNote: 'Anzahl der KI-Fahrer.', diffNote: 'Wie schnell die KI fährt.',
-      length: 'LÄNGE', hairpins: 'KEHREN', corners: 'KURVEN', climb: 'HÖHE', yourBest: 'DEINE BESTZEIT', sector: 'SEKTOR', gold: 'GOLD', silver: 'SILBER', bronze: 'BRONZE', toBest: 'ZUR BESTZEIT', firstRun: 'ERSTE ZEIT',
+      volNote: 'Gesamtlautstärke. M schaltet im Spiel stumm.', langNote: 'Sprache der Menüs.',
+      length: 'LÄNGE', climb: 'HÖHE', yourBest: 'DEINE BESTZEIT', sector: 'SEKTOR', gold: 'GOLD', silver: 'SILBER', bronze: 'BRONZE', toBest: 'ZUR BESTZEIT', firstRun: 'ERSTE ZEIT',
       ctlRide: 'FAHREN', ctlBody: 'KÖRPER', ctlMore: 'SONSTIGES',
       ctl: [['W', 'Gas'], ['S', 'Vorderradbremse'], ['Leertaste', 'Hinterradbremse'], ['A D', 'Lenken'], ['Shift', 'gehalten: sanft Gas und Bremse']],
       ctlB: [['← →', 'Hanging-off zur Seite: mehr Grip, mehr Schräglage'], ['↑', 'Gewicht vorne: Wheelie unterdrücken, Windschatten'], ['↓', 'Gewicht hinten: stabiler bremsen, Wheelie mit Gas']],
       ctlM: [['C', 'Kamera'], ['Q', 'nach hinten schauen (halten)'], ['R', 'zurück auf die Straße'], ['Esc', 'Pause'], ['M', 'Ton aus'], ['F', 'FPS'], ['Mausrad', 'Kamera-Abstand']],
       ctlTip: 'Leicht weiterbremsen beim Einlenken zieht das Motorrad enger in die Kurve. Hart bremsen und kurz lenken, dazu die Hinterradbremse, stellt das Heck quer. Ohne Körper-Taste hängt sich der Fahrer selbst in die Kurve.' },
-    en: { lap: 'LAP', best: 'BEST', last: 'LAST', modeRace: 'RACE', modeTT: 'TIME TRIAL', laps: 'LAPS', opponents: 'OPPONENTS', difficulty: 'AI LEVEL', d0: 'EASY', d1: 'MEDIUM', d2: 'HARD', d3: 'EXPERT',
+    en: { lap: 'LAP', best: 'BEST', modeRace: 'RACE', modeTT: 'TIME TRIAL', laps: 'LAPS', opponents: 'OPPONENTS', difficulty: 'AI LEVEL', d0: 'EASY', d1: 'MEDIUM', d2: 'HARD', d3: 'EXPERT',
       assists: 'ASSISTS', a0: 'FULL', a1: 'SPORT', a2: 'OFF', camera: 'CAMERA', c0: 'CHASE', c1: 'HELMET', c2: 'TOP-DOWN', c3: 'CHEST CAM', c4: 'TAIL CAM', quality: 'GRAPHICS', qT: 'TRASH', qU: 'ULTRA LOW', q0: 'LOW', q1: 'MEDIUM', q2: 'HIGH', volume: 'VOLUME', kbAssist: 'STEER ASSIST', on: 'ON', off: 'OFF', noteKbA: 'Keyboard: holding A/D leans the bike as far as the road ahead needs. Hold longer for more lean.', noteKbOff: 'Keyboard: holding A/D leans the bike all the way, tapping holds a medium lean.',
-      start: 'START', chooseBike: 'BIKE', chooseTrack: 'CIRCUIT', paused: 'PAUSED', resume: 'RESUME', restart: 'RESTART', toMenu: 'MENU', again: 'AGAIN',
-      noteEasy: 'Traction, wheelie and cornering ABS step in early. Good for learning.', noteSport: 'No assists: highsides, loop-outs and front-end tucks included. The rear brake and the slides are all yours.', notePro: 'Like Sport with more room: a few degrees more lean, a little more grip at the limit, slides come easier and throw you off later, trail braking bites harder. Faster than Sport if you can ride it.',
-      speed: 'SPEED', accel: 'DRIVE', torque: 'TORQUE', agility: 'HANDLING', lean: 'LEAN', brake: 'BRAKES', record: 'RECORD', go: 'GO!', finish: 'FINISH', result: 'RESULT', ttResult: 'TIME TRIAL', place: 'PLACE', fastest: 'FASTEST LAP', newBest: 'NEW BEST LAP', lastLap: 'FINAL LAP',
-      wheelie: 'WHEELIE', crash_lowside: 'LOWSIDE', crash_highside: 'HIGHSIDE', crash_wall: 'IMPACT', crash_loop: 'LOOPED IT', crash_stoppie: 'OVER THE BARS', crash_offroad: 'OFF THE ROAD', crash_contact: 'CONTACT', you: 'YOU', lapsDone: 'laps', bestLap: 'Best lap', loading: 'BUILDING CIRCUIT', trackMissing: 'Track data missing',
+      start: 'START', paused: 'PAUSED', resume: 'RESUME', restart: 'RESTART', toMenu: 'MENU', again: 'AGAIN',
+      speed: 'SPEED', accel: 'DRIVE', agility: 'HANDLING', lean: 'LEAN', brake: 'BRAKES', go: 'GO!', finish: 'FINISH', place: 'PLACE', fastest: 'FASTEST LAP', newBest: 'NEW BEST LAP', lastLap: 'FINAL LAP',
+      wheelie: 'WHEELIE', crash_lowside: 'LOWSIDE', crash_highside: 'HIGHSIDE', crash_wall: 'IMPACT', crash_loop: 'LOOPED IT', crash_stoppie: 'OVER THE BARS', crash_offroad: 'OFF THE ROAD', crash_contact: 'CONTACT', you: 'YOU', bestLap: 'Best lap', loading: 'BUILDING CIRCUIT', trackMissing: 'Track data missing',
       keys: '<kbd>A</kbd><kbd>D</kbd> steer · <kbd>W</kbd> throttle · <kbd>S</kbd> front brake · <kbd>Space</kbd> rear brake<br><kbd>←</kbd><kbd>→</kbd> hang off to the inside (more grip, more lean) · <kbd>↑</kbd> weight forward (better drive, fewer wheelies, tucks in) · <kbd>↓</kbd> weight back / sit up (better braking, no stoppie, wheelie with throttle)<br>Light braking while leaned (trail braking) turns in sharper · rear brake or weight forward under braking backs the rear in<br>Hold <kbd>Shift</kbd> for gentle throttle and brakes · with no body key held the rider hangs off into the corner by himself<br><kbd>C</kbd> camera · <kbd>R</kbd> reset · <kbd>Esc</kbd> pause · <kbd>M</kbd> mute',
-      cam_chase: 'CHASE', cam_pole: 'TAIL CAM', cam_pov: 'HELMET CAM', cam_chest: 'CHEST CAM', cam_tv: 'TOP-DOWN', cam_follow: 'ROTATING', toSummit: 'TO SUMMIT', alt: 'ALTITUDE', hillclimb: 'Hill climb', summit: 'SUMMIT',
+      cam_chase: 'CHASE', cam_pole: 'TAIL CAM', cam_pov: 'HELMET CAM', cam_chest: 'CHEST CAM', cam_tv: 'TOP-DOWN', cam_follow: 'ROTATING', toSummit: 'TO SUMMIT', alt: 'ALTITUDE',
       hint: [['W', 'THROTTLE'], ['S', 'BRAKE'], ['Space', 'REAR'], ['A D', 'STEER'], ['← → ↑ ↓', 'BODY'], ['C', 'CAMERA']],
-      settings: 'SETTINGS', setNext: 'Takes effect from the next start (restart or next race). The resolution changes at once.', wx0: 'GOLDEN HOUR', wx1: 'CLEAR', wx2: 'WET', wetMark: 'WET', controls: 'CONTROLS', back: 'BACK', mainHead: 'MAIN MENU', subTT: 'Alone against the clock', subRace: 'Race the AI to the summit',
-      noteTT: 'You against the clock, from the village to the top of the pass. Your best run rides along as a ghost, split times show where you gain or lose.',
-      noteRace: 'Mass start on the pass road against AI riders. First to the top wins.', noteSettings: 'Graphics, steer assist, volume and language.', noteControls: 'Every key and a few riding tips.',
-      nav: [['↑ ↓', 'SELECT'], ['← →', 'CHANGE'], ['Enter', 'OK'], ['Esc', 'BACK']], noteStart: 'Let’s go.',
-      camNote: { chase: 'Behind the bike, swings round gently.', pole: 'As if on a pole on the tail: close behind the rider, the whole rear tyre in shot, the horizon kept nearly level.', pov: 'Cockpit view over the tank, steady.', chest: 'Camera on the chest: moves with the rider, arms and knees in shot.', tv: 'High overhead, like a map.' },
+      settings: 'SETTINGS', setNext: 'Takes effect from the next start (restart or next race). The resolution changes at once.', wx0: 'GOLDEN HOUR', wx1: 'CLEAR', wx2: 'WET', wetMark: 'WET', controls: 'CONTROLS', back: 'BACK',
+      nav: [['↑ ↓', 'SELECT'], ['← →', 'CHANGE'], ['Enter', 'OK'], ['Esc', 'BACK']],
       qNote: { trash: 'For the weakest computers: hardly any grass, few trees, fixed shadows (the bike throws none), a low resolution.', ultra: 'For weak computers: far less grass and fewer trees away from the road, simpler shadows, a lower resolution.', low: 'For older computers: less grass, smaller shadows.', medium: 'Balanced: a sharp picture, slightly less grass.', high: 'Full sharpness, full grass, finest shadows. If it runs slow, the game lowers the resolution by itself.' },
-      volNote: 'Master volume. M mutes in game.', langNote: 'Menu language.', oppNote: 'Number of AI riders.', diffNote: 'How fast the AI rides.',
-      length: 'LENGTH', hairpins: 'HAIRPINS', corners: 'CORNERS', climb: 'CLIMB', yourBest: 'YOUR BEST', sector: 'SECTOR', gold: 'GOLD', silver: 'SILVER', bronze: 'BRONZE', toBest: 'TO YOUR BEST', firstRun: 'FIRST TIME',
+      volNote: 'Master volume. M mutes in game.', langNote: 'Menu language.',
+      length: 'LENGTH', climb: 'CLIMB', yourBest: 'YOUR BEST', sector: 'SECTOR', gold: 'GOLD', silver: 'SILVER', bronze: 'BRONZE', toBest: 'TO YOUR BEST', firstRun: 'FIRST TIME',
       ctlRide: 'RIDING', ctlBody: 'BODY', ctlMore: 'MORE',
       ctl: [['W', 'Throttle'], ['S', 'Front brake'], ['Space', 'Rear brake'], ['A D', 'Steer'], ['Shift', 'held: gentle throttle and brakes']],
       ctlB: [['← →', 'Hang off to the side: more grip, more lean'], ['↑', 'Weight forward: keep the front down, tuck in'], ['↓', 'Weight back: steadier braking, wheelie on the gas']],
@@ -58,18 +50,8 @@
   /* ------------------------------------------------------------------ settings */
   const KEY = 'apex3_settings';
   // electronics (physics.js AX.ELEC): names, levels and what each does, for the menu, the dash and the keys 1-4
-  Object.assign(STR.de, { eTC: 'TRAKTIONSKONTROLLE', eABS: 'ABS', eWC: 'WHEELIE-KONTROLLE', eEB: 'MOTORBREMSE', eOff: 'AUS', eFront: 'NUR VORNE', eCorner: 'KURVEN-ABS', eStrong: 'STARK', eMid: 'MITTEL', eWeak: 'SCHWACH',
-    eNote: { tc: 'Lässt das Heck durchdrehen und rutschen bis zu einem Winkel, dann nimmt sie Leistung weg (der Motor stottert). 1: richtiger Slide, 2: kleiner, 3: fast gerade. Im Lauf: Taste 1.',
-      abs: 'Nur vorne: das Vorderrad blockiert nicht, hinten bleibt frei zum Reinsliden, den Stoppie hältst du selbst; in Schräglage zu hart gebremst schiebt es trotzdem. Kurven-ABS: vorne und hinten, in Schräglage nur so viel Bremse, wie der Reifen trägt, das Hinterrad bleibt unten. Im Lauf: Taste 2.',
-      wc: 'Wie hoch das Vorderrad kommen darf. 3: kaum, 2: etwas, 1: ein richtiger Wheelie (mit Gewicht hinten mehr). Im Lauf: Taste 3.',
-      eb: 'Wie stark der Motor beim Gaswegnehmen bremst. Stark hilft beim Reinsliden, schwach hält das Heck ruhig. Im Lauf: Taste 4.' },
-    eSet: 'Fahrhilfen-Stufe setzt die Elektronik auf ihre Werte.' });
-  Object.assign(STR.en, { eTC: 'TRACTION CONTROL', eABS: 'ABS', eWC: 'WHEELIE CONTROL', eEB: 'ENGINE BRAKE', eOff: 'OFF', eFront: 'FRONT ONLY', eCorner: 'CORNERING', eStrong: 'STRONG', eMid: 'MEDIUM', eWeak: 'WEAK',
-    eNote: { tc: 'Lets the rear spin and slide up to an angle, then takes power away (the engine stutters). 1: a proper slide, 2: a small one, 3: nearly straight. On the bike: key 1.',
-      abs: 'Front only: the front cannot lock, the rear stays free for backing in, the stoppie is yours to hold; braking too hard leaned over it still pushes wide. Cornering: front and rear, leaned over only as much brake as the tyre carries, the rear stays down. On the bike: key 2.',
-      wc: 'How high the front may come. 3: barely, 2: a little, 1: a proper wheelie (more sitting back). On the bike: key 3.',
-      eb: 'How hard the engine brakes off the throttle. Strong helps backing in, weak keeps the rear calm. On the bike: key 4.' },
-    eSet: 'The assist level sets the electronics to its values.' });
+  Object.assign(STR.de, { eTC: 'TRAKTIONSKONTROLLE', eABS: 'ABS', eWC: 'WHEELIE-KONTROLLE', eEB: 'MOTORBREMSE', eOff: 'AUS', eFront: 'NUR VORNE', eCorner: 'KURVEN-ABS', eStrong: 'STARK', eMid: 'MITTEL', eWeak: 'SCHWACH'});
+  Object.assign(STR.en, { eTC: 'TRACTION CONTROL', eABS: 'ABS', eWC: 'WHEELIE CONTROL', eEB: 'ENGINE BRAKE', eOff: 'OFF', eFront: 'FRONT ONLY', eCorner: 'CORNERING', eStrong: 'STRONG', eMid: 'MEDIUM', eWeak: 'WEAK'});
   Object.assign(STR.de, { assistNext: 'gilt ab Neustart' }); Object.assign(STR.en, { assistNext: 'from the next start' });      // the level chosen in the pause (pauseAids)
   Object.assign(STR.de, { fetching: 'Lädt', building: 'Welt wird gebaut …' }); Object.assign(STR.en, { fetching: 'Loading', building: 'Building the world …' });      // the loading screen: the files START needs, then the build
   Object.assign(STR.de, { lbPrep: 'Die Strecke lädt …', lbPrepWait: 'Warte auf die anderen …' }); Object.assign(STR.en, { lbPrep: 'Loading the track …', lbPrepWait: 'Waiting for the others …' });
@@ -102,53 +84,49 @@
   Object.assign(STR.de, { trItem: 'AUF ANDEREM GERÄT WEITERFAHREN', trTake: 'Als %n weiterfahren? Die Zeiten dieses Browsers gehen verloren.', trWarn: 'Wer diesen Link hat, fährt unter deinem Namen.', trYes: 'JA', trNo: 'NEIN', trKick: 'WEITERFAHREN', trHint: 'Deine Zeiten hängen an diesem Browser.', trShowNav: [['Strg C', 'KOPIEREN'], ['Enter', 'OK'], ['Esc', 'ZU']], trShowNavPad: [['{confirm}', 'OK'], ['{back}', 'ZU']], trNav: [['← →', 'WÄHLEN'], ['Enter', 'OK'], ['Esc', 'NEIN']], trNavPad: [['D-Pad', 'WÄHLEN'], ['{confirm}', 'OK'], ['{back}', 'NEIN']] });
   Object.assign(STR.en, { trItem: 'CONTINUE ON ANOTHER DEVICE', trTake: 'Continue as %n? The times of this browser will be lost.', trWarn: 'Whoever has this link rides under your name.', trYes: 'YES', trNo: 'NO', trKick: 'CONTINUE', trHint: 'Your times are tied to this browser.', trShowNav: [['Ctrl C', 'COPY'], ['Enter', 'OK'], ['Esc', 'CLOSE']], trShowNavPad: [['{confirm}', 'OK'], ['{back}', 'CLOSE']], trNav: [['← →', 'SELECT'], ['Enter', 'OK'], ['Esc', 'NO']], trNavPad: [['D-Pad', 'SELECT'], ['{confirm}', 'OK'], ['{back}', 'NO']] });
   Object.assign(STR.de, { replay: 'WIEDERHOLUNG', replayHint: [['C', 'Kamera'], ['Esc', 'beenden']], replayHintNet: [['← →', 'Fahrer'], ['C', 'Kamera'], ['Esc', 'beenden']] }); Object.assign(STR.en, { replay: 'REPLAY', replayHint: [['C', 'Camera'], ['Esc', 'Stop']], replayHintNet: [['← →', 'Rider'], ['C', 'Camera'], ['Esc', 'Stop']] });
-  Object.assign(STR.de, { board: 'BESTENLISTE', boardNote: 'Die schnellsten Zeiten aller Spieler auf dieser Strecke. Jede Zeit hat der Server aus ihrer Aufzeichnung nachgefahren.', allBikes: 'ALLE BIKES', bikeL: 'BIKE',
-    nameL: 'NAME', nameSet: 'NAME FESTLEGEN', nameAsk: 'Dein Name für die Bestenliste', nameHint: '2 bis 16 Zeichen · Enter: OK · Esc: abbrechen', nameErr: 'Das ging nicht. Anderer Name, oder keine Verbindung?',
-    raceRec: 'GEGEN #1 FAHREN', raceRecNote: 'Die Bestzeit fährt als Geist mit dir den Pass hoch.', offline: 'Die Bestenliste gibt es nur online, auf der Vercel-Seite des Spiels.', loadingB: 'Lade …', emptyB: 'Noch keine Zeiten. Fahr die erste!', credits: 'Karte © OpenStreetMap-Mitwirkende (ODbL) · DGM © Bayerische Vermessungsverwaltung (CC BY 4.0) · Copernicus DEM · Straßenbilder © Mapillary (CC BY-SA 4.0)',
+  Object.assign(STR.de, { board: 'BESTENLISTE', allBikes: 'ALLE BIKES',
+    nameSet: 'NAME FESTLEGEN', nameAsk: 'Dein Name für die Bestenliste', nameHint: '2 bis 16 Zeichen · Enter: OK · Esc: abbrechen', nameErr: 'Das ging nicht. Anderer Name, oder keine Verbindung?',
+    raceRec: 'GEGEN #1 FAHREN', offline: 'Die Bestenliste gibt es nur online, auf der Vercel-Seite des Spiels.', loadingB: 'Lade …', emptyB: 'Noch keine Zeiten. Fahr die erste!', credits: 'Karte © OpenStreetMap-Mitwirkende (ODbL) · DGM © Bayerische Vermessungsverwaltung (CC BY 4.0) · Copernicus DEM · Straßenbilder © Mapillary (CC BY-SA 4.0)',
     subCheck: 'BESTENLISTE · wird nachgefahren …', subErr: 'Bestenliste gerade nicht erreichbar.', subNoName: 'Mit einem Namen kommt diese Zeit in die Bestenliste.', subBtn: 'IN DIE BESTENLISTE',
     subFail: 'Nicht gewertet', subNew: 'NEUE BESTZEIT IN DER BESTENLISTE', subOld: 'Keine neue Bestzeit (deine: %t)', place: 'Platz', of: 'von', allB: 'alle Bikes', ghostOf: 'GEIST', youMark: 'DU',
     cols: ['PLATZ', 'FAHRER', 'BIKE', 'HILFEN', 'ZEIT', 'ABSTAND'], riders: 'Fahrer', rider1: 'Fahrer',
-    trKeys: [['← →', 'WÄHLEN'], ['Enter', 'OK'], ['Esc', 'ZURÜCK']], tagline: 'MOTORRAD-BERGRENNEN', play: 'LOS', playSub: 'Strecke wählen', playNote: 'Wähle eine Strecke. Dort findest du ihre Bestenliste, das Zeitfahren und die Rennen.',
-    riderL: 'FAHRER', tracksHead: 'STRECKE WÄHLEN', bikeBtn: 'BIKE', bikeNote: 'Bike, Fahrhilfen, Elektronik und Kamera. Gilt fürs Zeitfahren und fürs Rennen.', done: 'FERTIG', confirm: 'BESTÄTIGEN', confirmNote: 'Lädt die geänderte Grafik auf einmal und geht zurück. ZURÜCK verwirft die Grafik-Änderungen.', confirmNone: 'Zurück zum Menü.', pendNote: 'Wird geladen, sobald du BESTÄTIGEN wählst.', pendNoteG: 'Wird übernommen, sobald du BESTÄTIGEN wählst.', confirmNoteG: 'Übernimmt die Grafik-Änderungen und geht zurück: die Auflösung sofort, alles andere ab dem nächsten Start. ZURÜCK verwirft sie.', confirmNoneG: 'Zurück zum Pausenmenü.', toBoard: 'ZUR BESTENLISTE',
-    ttNote: 'Allein gegen die Uhr, vom Dorf bis auf den Pass. Jede Zielankunft geht in die Bestenliste.', raceNote2: 'Gegen die KI zum Gipfel. Gegner und Stärke stellst du gleich ein.',
+    confirm: 'BESTÄTIGEN', confirmNote: 'Lädt die geänderte Grafik auf einmal und geht zurück. ZURÜCK verwirft die Grafik-Änderungen.', confirmNone: 'Zurück zum Menü.', pendNote: 'Wird geladen, sobald du BESTÄTIGEN wählst.', pendNoteG: 'Wird übernommen, sobald du BESTÄTIGEN wählst.', confirmNoteG: 'Übernimmt die Grafik-Änderungen und geht zurück: die Auflösung sofort, alles andere ab dem nächsten Start. ZURÜCK verwirft sie.', confirmNoneG: 'Zurück zum Pausenmenü.',
     noTime: 'Noch keine Zeit', localHead: 'OFFLINE · DEINE BESTZEITEN', localNote: 'Die Bestenliste aller Spieler gibt es nur online.',
-    lapNote: 'Freie Runden gegen die Uhr. Jede neue Bestrunde fährt der Server nach und trägt sie in die Bestenliste ein.', bestLap: 'BESTE RUNDE', range: 'HÖHE',
+    bestLap: 'BESTE RUNDE', range: 'HÖHE',
     friendsShort: 'MULTIPLAYER', nameShort: 'NAME',
-    chainBroken: 'Die Runden zählen erst nach einem Neustart wieder für die Bestenliste', chainLost: 'Keine Verbindung: Die Runden zählen erst nach einem Neustart wieder für die Bestenliste.', lapOk: 'BESTENLISTE', raceLapsNote: 'So viele Runden fahrt ihr.',
-    friends: 'MULTIPLAYER', friendsNote: 'Eine private Lobby für bis zu 4 Fahrer. Schick den Link an deine Freunde, ihr startet gemeinsam und fahrt gleichzeitig. Zusammenstöße gibt es keine. Die Zeiten zählen nur unter euch, die Bestenliste ist fürs Zeitfahren.',
-    joinL: 'LOBBY BEITRETEN', joinNote: 'Mit dem Code, den dir ein Freund geschickt hat.', codeAsk: 'Code der Lobby', codeWhy: 'Fünf Zeichen, zum Beispiel KXQ7R. Mit dem Link deines Freundes geht es auch direkt.',
+    chainBroken: 'Die Runden zählen erst nach einem Neustart wieder für die Bestenliste', chainLost: 'Keine Verbindung: Die Runden zählen erst nach einem Neustart wieder für die Bestenliste.', lapOk: 'BESTENLISTE',
+    friends: 'MULTIPLAYER',
+    joinL: 'LOBBY BEITRETEN', codeAsk: 'Code der Lobby', codeWhy: 'Fünf Zeichen, zum Beispiel KXQ7R. Mit dem Link deines Freundes geht es auch direkt.',
     codeHint: 'Enter: OK · Esc: abbrechen', codeErr: 'Das ist kein gültiger Code.', lobby: 'LOBBY', lbReady: 'BEREIT', lbUnready: 'DOCH NICHT BEREIT', lbStart: 'START', lbCopy: 'LINK KOPIEREN', lbCopied: 'Link kopiert.',
-    lbLeave: 'VERLASSEN', lbTrack: 'STRECKE', lbHost: 'GASTGEBER', lbWait: 'wartet', lbIsReady: 'bereit', lbInRace: 'im Rennen', watching: 'ZUSCHAUEN', viewers1: '1 SCHAUT ZU', viewersN: '%n SCHAUEN ZU', lbWatchRace: 'RENNEN ANSEHEN', watchRest: 'DEN ANDEREN ZUSEHEN', lbWatch: 'ZUSCHAUEN', lbUnwatch: 'DOCH MITFAHREN', lbWatches: 'schaut zu', lbWatchNote: 'Dieses Rennen nicht mitfahren, sondern zusehen.', lbNoRiders: 'Niemand fährt mit: mindestens einer muss bereit sein.', lbJoining: 'Verbinde …', lbFail: 'Keine Verbindung zur Lobby. Später noch mal versuchen.',
+    lbLeave: 'VERLASSEN', lbTrack: 'STRECKE', lbHost: 'GASTGEBER', lbWait: 'wartet', lbInRace: 'im Rennen', watching: 'ZUSCHAUEN', viewers1: '1 SCHAUT ZU', viewersN: '%n SCHAUEN ZU', lbWatchRace: 'RENNEN ANSEHEN', watchRest: 'DEN ANDEREN ZUSEHEN', lbWatch: 'ZUSCHAUEN', lbUnwatch: 'DOCH MITFAHREN', lbWatches: 'schaut zu', lbNoRiders: 'Niemand fährt mit: mindestens einer muss bereit sein.', lbJoining: 'Verbinde …', lbFail: 'Keine Verbindung zur Lobby. Später noch mal versuchen.',
     lbFull: 'Die Lobby ist voll (4 Fahrer).', lbAlone: 'Schick den Link an deine Freunde. Du kannst auch allein starten.', lbNotReady: 'Noch nicht alle bereit.', lbAllReady: 'Alle bereit. Der Gastgeber startet.',
-    lbHostStart: 'Alle bereit. Du startest mit START.', lbHostWait: 'Du bist Gastgeber. Sobald alle bereit sind, startest du.', lbRacing: 'Gerade läuft ein Rennen. Danach geht es zusammen weiter.', lbReadyNote: 'Zeig, dass du startklar bist.',
-    lbStartNote: 'Startet das Rennen für alle in der Lobby. Die Ampel geht bei allen gleichzeitig aus.', lbLeaveNote: 'Zurück zur Strecke.', netRiding: 'fährt noch', netGone: 'raus', toLobby: 'ZUR LOBBY', netMenuNote: 'Das Rennen läuft weiter, auch mit offenem Menü.', netHead: 'MULTIPLAYER-RENNEN', netNotCounted: 'nicht gewertet',
+    lbHostStart: 'Alle bereit. Du startest mit START.', lbHostWait: 'Du bist Gastgeber. Sobald alle bereit sind, startest du.', lbRacing: 'Gerade läuft ein Rennen. Danach geht es zusammen weiter.',
+    netRiding: 'fährt noch', netGone: 'raus', toLobby: 'ZUR LOBBY', netMenuNote: 'Das Rennen läuft weiter, auch mit offenem Menü.', netHead: 'MULTIPLAYER-RENNEN', netNotCounted: 'nicht gewertet',
     welcome: 'WILLKOMMEN BEI APEX', nameWhy: 'Unter diesem Namen stehen deine Zeiten in der Bestenliste. Deine Freunde sehen ihn dort.', nameLater: 'Enter: OK · Esc: später',
-    raceNext: 'GEGEN PLATZ %n FAHREN', raceNextNote: 'Die Zeit direkt vor dir fährt als Geist mit. Schlag sie, und du rückst einen Platz vor.',
-    boardSub: 'Die schnellsten Zeiten aller Spieler. Du fährst im Zeitfahren mit, jede Zielankunft zählt.', setNameHint: 'Noch ohne Namen: deine Zeiten zählen erst mit Namen.', topL: 'BESTENLISTE #1',
+    raceNext: 'GEGEN PLATZ %n FAHREN',
+    setNameHint: 'Noch ohne Namen: deine Zeiten zählen erst mit Namen.',
     why: { time: 'Zeit passt nicht', drift: 'Lauf weicht ab', 'no finish': 'nicht im Ziel', tape: 'Aufzeichnung fehlerhaft', level: 'Fahrhilfen', weather: 'Wetter', elec: 'Elektronik', events: 'Aufzeichnung fehlerhaft', track: 'Strecke', bike: 'Bike', version: 'neue Version – Seite neu laden (F5)' }, newVer: 'NEUE VERSION – SEITE NEU LADEN (F5), SONST ZÄHLT DIE ZEIT NICHT', devCol: 'GERÄT', dev: { keys: 'TASTATUR', pad: 'CONTROLLER' } });
-  Object.assign(STR.en, { board: 'LEADERBOARD', boardNote: 'The fastest times of all players on this track. The server rode every one of them again from its recording.', allBikes: 'ALL BIKES', bikeL: 'BIKE',
-    nameL: 'NAME', nameSet: 'SET NAME', nameAsk: 'Your name for the leaderboard', nameHint: '2 to 16 characters · Enter: OK · Esc: cancel', nameErr: 'That did not work. Another name, or no connection?',
-    raceRec: 'RACE #1', raceRecNote: 'The record run rides up the pass with you as a ghost.', offline: 'The leaderboard is online only, on the game’s Vercel page.', loadingB: 'Loading …', emptyB: 'No times yet. Set the first!', credits: 'Map © OpenStreetMap contributors (ODbL) · DEM © Bayerische Vermessungsverwaltung (CC BY 4.0) · Copernicus DEM · Street imagery © Mapillary (CC BY-SA 4.0)',
+  Object.assign(STR.en, { board: 'LEADERBOARD', allBikes: 'ALL BIKES',
+    nameSet: 'SET NAME', nameAsk: 'Your name for the leaderboard', nameHint: '2 to 16 characters · Enter: OK · Esc: cancel', nameErr: 'That did not work. Another name, or no connection?',
+    raceRec: 'RACE #1', offline: 'The leaderboard is online only, on the game’s Vercel page.', loadingB: 'Loading …', emptyB: 'No times yet. Set the first!', credits: 'Map © OpenStreetMap contributors (ODbL) · DEM © Bayerische Vermessungsverwaltung (CC BY 4.0) · Copernicus DEM · Street imagery © Mapillary (CC BY-SA 4.0)',
     subCheck: 'LEADERBOARD · riding it again …', subErr: 'Leaderboard not reachable right now.', subNoName: 'With a name this time goes on the leaderboard.', subBtn: 'TO THE LEADERBOARD',
     subFail: 'Not counted', subNew: 'NEW BEST ON THE LEADERBOARD', subOld: 'No new best (yours: %t)', place: 'Place', of: 'of', allB: 'all bikes', ghostOf: 'GHOST', youMark: 'YOU',
     cols: ['POS', 'RIDER', 'BIKE', 'ASSISTS', 'TIME', 'GAP'], riders: 'riders', rider1: 'rider',
-    trKeys: [['← →', 'SELECT'], ['Enter', 'OK'], ['Esc', 'BACK']], tagline: 'MOTORCYCLE HILL CLIMB', play: 'PLAY', playSub: 'Choose a track', playNote: 'Choose a track. There you find its leaderboard, the time trial and the races.',
-    riderL: 'RIDER', tracksHead: 'CHOOSE A TRACK', bikeBtn: 'BIKE', bikeNote: 'Bike, assists, electronics and camera. For the time trial and the race alike.', done: 'DONE', confirm: 'CONFIRM', confirmNote: 'Loads the changed graphics all at once and goes back. BACK drops the graphics changes.', confirmNone: 'Back to the menu.', pendNote: 'Loads once you choose CONFIRM.', pendNoteG: 'Taken over once you choose CONFIRM.', confirmNoteG: 'Takes the graphics changes and goes back: the resolution at once, the rest from the next start. BACK drops them.', confirmNoneG: 'Back to the pause menu.', toBoard: 'TO THE LEADERBOARD',
-    ttNote: 'Alone against the clock, from the village up to the pass. Every finish goes to the leaderboard.', raceNote2: 'Against the AI to the summit. Opponents and strength come next.',
+    confirm: 'CONFIRM', confirmNote: 'Loads the changed graphics all at once and goes back. BACK drops the graphics changes.', confirmNone: 'Back to the menu.', pendNote: 'Loads once you choose CONFIRM.', pendNoteG: 'Taken over once you choose CONFIRM.', confirmNoteG: 'Takes the graphics changes and goes back: the resolution at once, the rest from the next start. BACK drops them.', confirmNoneG: 'Back to the pause menu.',
     noTime: 'No time yet', localHead: 'OFFLINE · YOUR BEST TIMES', localNote: 'The leaderboard of all players is online only.',
-    lapNote: 'Free laps against the clock. The server rides every new best lap again and puts it on the leaderboard.', bestLap: 'BEST LAP', range: 'ELEVATION',
+    bestLap: 'BEST LAP', range: 'ELEVATION',
     friendsShort: 'MULTIPLAYER', nameShort: 'NAME',
-    chainBroken: 'Your laps count for the leaderboard again after a restart', chainLost: 'No connection: your laps count for the leaderboard again after a restart.', lapOk: 'LEADERBOARD', raceLapsNote: 'How many laps you ride.',
-    friends: 'MULTIPLAYER', friendsNote: 'A private lobby for up to 4 riders. Send the link to your friends; you start together and ride at the same time. Nobody collides. The times count among you; the leaderboard is the time trial’s.',
-    joinL: 'JOIN A LOBBY', joinNote: 'With the code a friend sent you.', codeAsk: 'Lobby code', codeWhy: 'Five characters, like KXQ7R. Your friend’s link takes you straight in as well.',
+    chainBroken: 'Your laps count for the leaderboard again after a restart', chainLost: 'No connection: your laps count for the leaderboard again after a restart.', lapOk: 'LEADERBOARD',
+    friends: 'MULTIPLAYER',
+    joinL: 'JOIN A LOBBY', codeAsk: 'Lobby code', codeWhy: 'Five characters, like KXQ7R. Your friend’s link takes you straight in as well.',
     codeHint: 'Enter: OK · Esc: cancel', codeErr: 'That is not a valid code.', lobby: 'LOBBY', lbReady: 'READY', lbUnready: 'NOT READY', lbStart: 'START', lbCopy: 'COPY LINK', lbCopied: 'Link copied.',
-    lbLeave: 'LEAVE', lbTrack: 'TRACK', lbHost: 'HOST', lbWait: 'waiting', lbIsReady: 'ready', lbInRace: 'racing', watching: 'WATCHING', viewers1: '1 WATCHING', viewersN: '%n WATCHING', lbWatchRace: 'WATCH RACE', watchRest: 'WATCH THE OTHERS', lbWatch: 'WATCH', lbUnwatch: 'RACE INSTEAD', lbWatches: 'watching', lbWatchNote: 'Sit this race out and watch it.', lbNoRiders: 'Nobody is racing: at least one rider must be ready.', lbJoining: 'Connecting …', lbFail: 'No connection to the lobby. Try again later.',
+    lbLeave: 'LEAVE', lbTrack: 'TRACK', lbHost: 'HOST', lbWait: 'waiting', lbInRace: 'racing', watching: 'WATCHING', viewers1: '1 WATCHING', viewersN: '%n WATCHING', lbWatchRace: 'WATCH RACE', watchRest: 'WATCH THE OTHERS', lbWatch: 'WATCH', lbUnwatch: 'RACE INSTEAD', lbWatches: 'watching', lbNoRiders: 'Nobody is racing: at least one rider must be ready.', lbJoining: 'Connecting …', lbFail: 'No connection to the lobby. Try again later.',
     lbFull: 'The lobby is full (4 riders).', lbAlone: 'Send the link to your friends. You can also start alone.', lbNotReady: 'Not everyone is ready yet.', lbAllReady: 'Everyone is ready. The host starts.',
-    lbHostStart: 'Everyone is ready. Press START.', lbHostWait: 'You are the host. Once everyone is ready, you start.', lbRacing: 'A race is on. You go on together after it.', lbReadyNote: 'Show that you are set to go.',
-    lbStartNote: 'Starts the race for everyone in the lobby. The lights go out for all at the same moment.', lbLeaveNote: 'Back to the track.', netRiding: 'riding', netGone: 'left', toLobby: 'TO THE LOBBY', netMenuNote: 'The race goes on, menu or not.', netHead: 'MULTIPLAYER RACE', netNotCounted: 'not counted',
+    lbHostStart: 'Everyone is ready. Press START.', lbHostWait: 'You are the host. Once everyone is ready, you start.', lbRacing: 'A race is on. You go on together after it.',
+    netRiding: 'riding', netGone: 'left', toLobby: 'TO THE LOBBY', netMenuNote: 'The race goes on, menu or not.', netHead: 'MULTIPLAYER RACE', netNotCounted: 'not counted',
     welcome: 'WELCOME TO APEX', nameWhy: 'Your times go on the leaderboard under this name. Your friends see it there.', nameLater: 'Enter: OK · Esc: later',
-    raceNext: 'RACE PLACE %n', raceNextNote: 'The time just ahead of you rides along as a ghost. Beat it and you move up a place.',
-    boardSub: 'The fastest times of all players. Every time trial you finish counts.', setNameHint: 'No name yet: your times count once you have one.', topL: 'LEADERBOARD #1',
+    raceNext: 'RACE PLACE %n',
+    setNameHint: 'No name yet: your times count once you have one.',
     why: { time: 'time does not match', drift: 'run drifts off', 'no finish': 'did not finish', tape: 'recording broken', level: 'assists', weather: 'weather', elec: 'electronics', events: 'recording broken', track: 'track', bike: 'bike', version: 'new version – reload the page (F5)' }, newVer: 'NEW VERSION – RELOAD THE PAGE (F5), OR THE TIME WILL NOT COUNT', devCol: 'INPUT', dev: { keys: 'KEYS', pad: 'PAD' } });
   STR.de.ctlM.splice(2, 0, ['1 2 3 4', 'Traktion · ABS · Wheelie · Motorbremse umschalten']); STR.en.ctlM.splice(2, 0, ['1 2 3 4', 'Traction · ABS · wheelie · engine brake']);
   const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', sky: 'violet', rec: 'off', pick: 'tt', tyrePos: 'bottom' },
@@ -1253,21 +1231,6 @@
     }
     return '<table class="board">' + h + '</table>';
   }
-  // the board card: top 'max', and your own place below if you are further back; 'quiet': nothing at all where there is no server
-  function boardHtml(track, bike, max, quiet) {
-    const e = boardOf(track, bike), B = e.j, O = AX.Online;
-    if (quiet && (e.err === 'offline' || (!B && !e.err))) return '';      // (no longer used on a screen of its own)
-    let h = '<div class="k">' + T.board + '</div><h3>' + escH(AX.TRACKS[track].name) + '</h3><p>' + (bike !== 'all' ? escH(AX.BIKES[bike].name) : T.allBikes) + '</p>';
-    if (!B) return h + '<p>' + (e.err === 'offline' ? T.offline : e.err ? T.subErr : T.loadingB) + '</p>';
-    if (!B.rows.length) h += '<p>' + T.emptyB + '</p>';
-    else {
-      const meIn = B.rows.slice(0, max).some((r) => r.me), mp = B.me && B.me.place;
-      h += boardRows(B.rows, meIn || !mp ? B.rows.slice(0, max).map((r) => r.place) : B.rows.slice(0, max - 2).map((r) => r.place).concat([mp - 1, mp]));
-      if (mp && !B.rows.some((r) => r.me)) h += '<div class="rec"><span class="k">' + T.youMark + ' · ' + T.place + ' ' + mp + ' ' + T.of + ' ' + B.me.of + '</span><span class="t">' + AX.formatTime(B.me.time) + '</span></div>';
-    }
-    if (!O.hasName()) h += '<p class="b-hint">' + T.setNameHint + '</p>';
-    return h;
-  }
   // the table of a board: its header on top, the places below it in a box of their own that scrolls (style.css: .bb-scroll)
   const boardTable = (head, body, k) => '<div class="bb-thead"><table class="bigboard"><thead><tr>' + head + '</tr></thead></table></div>' +
     '<div class="bb-scroll" data-scroll data-k="' + escH(k) + '"><table class="bigboard"><tbody>' + body + '</tbody></table></div>';
@@ -1537,7 +1500,7 @@
   // into a race that is already on, as a spectator: no countdown, the race's clock from the states that come in (js/netrec.js goAt)
   function joinWatch() {
     const L = LB(), q = L.list().find(racing); if (!q) return;
-    const h = L.peers[L.host()] || {}; L.update({ watch: true, ready: false });      // (he chose to watch: the next race he watches too, until he sets READY)
+    const h = L.peers[L.host()] || {}; L.update({ watch: true, ready: false });      // (he chose to watch: the next race he watches too, until his watching row takes it back - DOCH MITFAHREN)
     startNetWatch({ race: q.race, at: null, track: L.track() || S.track, laps: lobbyLaps(), sky: h.sky || S.sky });
   }
   // every racer of this lobby race finished or gone
@@ -2070,7 +2033,7 @@
     const span = tr.open ? '+' + Math.round(tr.py[tr.finishIdx] - tr.py[tr.startIdx]) + ' m' : tr.py ? Math.round(Math.max(...tr.py) - Math.min(...tr.py)) + ' m' : '–';
     const fact = (k, v) => '<div><span>' + k + '</span><b>' + v + '</b></div>';
     return '<div class="tk-card' + (lk ? ' locked' : '') + '" data-track="' + id + '">' +
-      '<div class="tk-head">' + CHEV[0] + '<div class="tk-name"><h3>' + escH(d.name) + '</h3><span class="tk-count">' + (MENU_TRACKS.indexOf(id) + 1) + ' / ' + MENU_TRACKS.length + '</span></div>' + CHEV[1] + '</div>' +
+      '<div class="tk-head">' + CHEV[0] + '<div class="tk-name">' + cardTitle(d.name) + '<span class="tk-count">' + (MENU_TRACKS.indexOf(id) + 1) + ' / ' + MENU_TRACKS.length + '</span></div>' + CHEV[1] + '</div>' +
       '<div class="tk-vis"><div class="tk-map"><canvas data-map="' + id + '" width="320" height="320"></canvas></div>' + (pic ? '<img class="tk-img" src="' + pic + '" alt="">' : '<div class="tk-img ph"></div>') + '</div>' +
       '<div class="tk-facts">' + fact(T.length, (len / 1000).toFixed(1) + ' km') + fact(T.climb, span) + fact(T.yourBest, best ? AX.formatTime(best) : '–') + '</div>' +
       cardBoard(id) + (lk ? '<i class="lock-note">' + T.hostPicks + '</i>' : '') + '</div>';
@@ -2154,13 +2117,14 @@
   function bikeCardMain(id) {
     const s = AX.BIKES[id], st = s.stats || {}, im = bikeProfile(id), L = AX.BIKE_ORDER, wait = !AX.Assets.bikeReady(id);
     return '<div class="bk-card' + (wait ? ' loading' : '') + '" data-bike="' + id + '">' +
-      '<div class="tk-head">' + CHEV[0] + '<div class="bk-name"><h3>' + escH(s.name) + '</h3><span class="bk-count">' + (L.indexOf(id) + 1) + ' / ' + L.length + '</span></div>' + CHEV[1] + '</div>' +
+      '<div class="tk-head">' + CHEV[0] + '<div class="bk-name">' + cardTitle(s.name) + '<span class="bk-count">' + (L.indexOf(id) + 1) + ' / ' + L.length + '</span></div>' + CHEV[1] + '</div>' +
       '<div class="bk-kind">' + escH(bikeKind(s)) + '</div>' +
       '<div class="bk-vis">' + (im ? '<img class="bk-side" src="' + im + '" alt="">' : '<div class="bk-side ph"></div>') + (wait ? '<i class="bk-load">' + T.bkLoading + '</i>' : '') + '</div>' +
       '<div class="bk-bars">' + [['speed', st.speed], ['accel', st.accel], ['agility', st.agility]].filter((q) => q[1] != null)
         .map((q) => '<span>' + T[q[0]] + '</span><b style="--v:' + Math.round(q[1] * 100) + '%"></b>').join('') + '</div></div>';
   }
   // big chevrons either side of a card's name: there is more to the left and to the right
+  const cardTitle = (name) => '<h3 style="--ch:' + Array.from(name).length + '">' + escH(name) + '</h3>';      // (its letters: a long name a little smaller, style.css)
   const CHEV = [-1, 1].map((d) => '<div class="mm-chev" data-step="' + d + '"><svg viewBox="0 0 24 48" width="26" height="52"><polyline points="' + (d < 0 ? '18,4 6,24 18,44' : '6,4 18,24 6,44') + '" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>');
   // the bike's settings (GARAGE's right column): one row each, ← → or Enter or a click changes the value; the keys are the rows' keys
   const SETUP = () => [
@@ -2181,7 +2145,7 @@
         ASCHEV[0] + '<b>' + cur[1] + '</b>' + ASCHEV[1] + '</div></div>';
       return '<div class="mm-row as-row' + f + '" data-row="' + it.k + '"><div class="lab">' + it.label + '</div><div class="seg" data-oc="setup:' + i + '" style="--n:' + it.opts.length + '">' +
         it.opts.map((o, j) => '<span class="' + (o === cur ? 'on' : '') + '" data-ov="' + j + '">' + o[1] + '</span>').join('') + '</div></div>'; });
-    return '<div class="as-panel"><div class="as-title">' + T.assists + '</div>' + rows.join('') + '</div>';
+    return '<div class="as-panel" data-k="aids"><div class="as-title">' + T.assists + '</div>' + rows.join('') + '</div>';
   }
   const ASCHEV = [-1, 1].map((d) => '<span class="as-chev" data-od="' + d + '"><svg viewBox="0 0 12 24" width="10" height="20"><polyline points="' + (d < 0 ? '9,3 3,12 9,21' : '3,3 9,12 3,21') + '" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>');
   // a setting as a card: its name, and all its options with the chosen one lit (a click sets it). i0: the first card's index in its list
@@ -2251,7 +2215,10 @@
   // the other tab (Q / E, PageUp / PageDown, the pad's LB / RB, a click): the row stays if that tab has it (START, the corner), else START
   function setTab(tab) {
     if (!MNAV.TABS.includes(tab) || tab === MS.tab) return;
-    MS.tab = tab; MS.row = MNAV.fix(menuRows(), MS.row); sound.click(); renderMain();
+    const was = MS.scr === 'lobby' && MS.row === 'corner' ? (lobbyCorner()[MS.corner] || [])[2] : null;      // (the lobby's corner differs per tab: VERLASSEN stays chosen)
+    MS.tab = tab; MS.row = MNAV.fix(menuRows(), MS.row);
+    if (was) { const ids = lobbyCorner().map((c) => c[2]); MS.corner = ids.includes(was) ? ids.indexOf(was) : ids.length - 1; }
+    sound.click(); renderMain();
   }
   function renderMain() {
     const el = $('mMain');
@@ -2270,13 +2237,30 @@
         '<div class="mm-row mm-modes mm-weather' + fo('weather') + lk + '" data-row="weather">' + SKIES.map((k, i) => '<span data-sky="' + k + '" class="' + (k === S.sky ? 'on' : '') + '">' + T['wx' + i] + '</span>').join('') + '</div>';      // (a guest's: locked, the card above says who picks)
       right = lob ? lobbyPanel() : '<div class="mm-row mm-modes mm-mode' + fo('mode') + '" data-row="mode">' + modesOn().map((m) => '<span data-pick="' + m + '" class="' + (m === S.pick ? 'on' : '') + '">' + modeLabel(m) + '</span>').join('') + '</div>';
     }
-    const start = '<div class="act-start' + fo('start') + (lob && (!inLobby() || watchWaits()) ? ' locked' : '') + '" data-row="start" data-start="1">' + (lob ? lobbyStartLabel() : T.start) + '</div>';
-    const corner = '<div class="mm-corner' + fo('corner') + '" data-row="corner">' + cn.map((c, i) => '<span data-corner="' + i + '" class="' + (i === MS.corner ? 'on' : '') + '">' + escH(c[0]) + '</span>').join('') + (cn.some((c) => c[1] === copyTransfer) ? '<div class="corner-note">' + escH(T.trHint) + '</div>' : '') + '</div>';
+    const sl = lob ? lobbyStartLabel() : T.start;      // (one box whatever it says: a long label has its letters closer, style.css .long)
+    const start = '<div class="act-start' + fo('start') + (Array.from(sl).length > 10 ? ' long' : '') + (lob && (!inLobby() || watchWaits()) ? ' locked' : '') + '" data-row="start" data-start="1">' + sl + '</div>';
+    // (the lobby's LINK KOPIEREN is the corner's first stop but stands in the panel's head: not drawn here)
+    const corner = '<div class="mm-corner' + fo('corner') + '" data-row="corner">' + cn.map((c, i) => (c[2] === 'copy' ? '' : '<span data-corner="' + i + '" class="' + (i === MS.corner ? 'on' : '') + '">' + escH(c[0]) + '</span>')).join('') + (cn.some((c) => c[1] === copyTransfer) ? '<div class="corner-note">' + escH(T.trHint) + '</div>' : '') + '</div>';
+    const keep = [...el.querySelectorAll('.mm-col > [data-k]')].map((p) => [p.dataset.k, p.scrollTop]);      // (the page is drawn anew on every key: a panel that scrolls keeps its place)
     el.classList.add('shell');
     el.innerHTML = tabs + (lob && MS.tab === 'garage' ? lobbyStrip() : '') + '<div id="mLeft" class="mm-col">' + left + '</div><div id="mRight" class="mm-col">' + right + '</div>' + start + corner;
+    if (lob && MS.row === 'corner' && (cn[MS.corner] || [])[2] === 'copy') { const c = el.querySelector('.lb-copy'); if (c) c.classList.add('on'); }
+    cornerFit();
+    for (const [k, y] of keep) { const p = el.querySelector('.mm-col > [data-k="' + k + '"]'); if (p) p.scrollTop = y; }
+    keepInView();
     el.querySelectorAll('canvas[data-map]').forEach(drawRoute);
     const dir = MS.tkDir, tk = dir && el.querySelector('.tk-card, .bk-card'); MS.tkDir = 0;      // another track or bike: its card's insides slide in a little from the side it came from
     if (tk) for (const q of tk.querySelectorAll('.tk-name, .tk-vis, .tk-facts, .tb, .bk-name, .bk-kind, .bk-vis, .bk-bars')) q.animate([{ transform: 'translateX(' + 14 * dir + 'px)', opacity: 0.25 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(0.22, 0.9, 0.3, 1)' });
+  }
+  // the corner's height for the right column, which ends above it (style.css --corner-h: in a narrow window the corner wraps upward)
+  function cornerFit() { const el = $('mMain'), c = el.querySelector('.mm-corner'); if (c) el.style.setProperty('--corner-h', c.offsetHeight + 'px'); }
+  window.addEventListener('resize', () => { if (G.state === 'menu' && $('mMain').classList.contains('shell')) { cornerFit(); keepInView(); } });
+  // a panel taller than its column (a small window) scrolls: the focused row (the host's chosen player) in view in it, nothing else moved
+  function keepInView() {
+    let f = $('mMain').querySelector('.mm-col [data-row].focus, .mm-col .lb-copy.on'); if (!f) return;
+    f = f.querySelector('.lb-pl.on') || f; const p = f.closest('.mm-col > [data-k]'); if (!p || p.scrollHeight <= p.clientHeight + 1) return;
+    const r = f.getBoundingClientRect(), b = p.getBoundingClientRect();
+    if (r.top < b.top) p.scrollTop -= b.top - r.top + 6; else if (r.bottom > b.bottom) p.scrollTop += r.bottom - b.bottom + 6;
   }
   /* ---- the lobby on the main screen (design E): a guest walks only his own rows (watching, START, the corner) - the track, weather
      and laps are the host's, shown locked, and the players row (choosing one to act on, Task 10) is the host's (menuRows) */
@@ -2296,8 +2280,9 @@
   function lobbyTick() { netEndTick(); netEndMissed(); if ((MS.tick = (MS.tick || 0) + 1) % 4 === 0) kickAgain(); }
   // watching instead of riding (or riding again): the lobby's own item (menuItems), its row in the lobby panel
   function lobbyWatch() { const it = menuItems().find((q) => q.id === 'watch'); if (it) it.run(); }
-  // the corner: the link, leave (the lobby's own items, menuItems; watching has its row in the panel)
-  const lobbyCorner = () => menuItems().filter((it) => it.id === 'copy' || it.id === 'leave').map((it) => [it.label, it.run]);
+  /* the corner: the link (on FAHREN, drawn in the lobby panel's head: Left from VERLASSEN), leave (the lobby's own items, menuItems; watching
+     has its row in the panel). [label, run, id] */
+  const lobbyCorner = () => menuItems().filter((it) => (it.id === 'copy' && MS.tab === 'fahren') || it.id === 'leave').map((it) => [it.label, it.run, it.id]);
   // START in the lobby: a race already on - watch it; the host's START; a guest's READY (again: not ready)
   function lobbyGo() {
     const L = LB(), me = L.meta; if (!inLobby() || !me) return;
@@ -2315,10 +2300,11 @@
     if (watch) return { txt: T.lbWatches, cls: 'watch', dot: 'watch' };
     return q.ready || host ? { txt: T.lbReadyMark, cls: 'ok', dot: 'ready' } : { txt: T.lbWait, cls: 'wait', dot: 'wait' };
   }
-  // the input device's symbol (the presence's dev; one from an older browser has none: an empty slot): keyboard, or a pad marked by its family
+  /* the input device's symbol (the presence's dev; one from an older browser has none: an empty slot): keyboard, or a pad marked by its
+     family - Xbox and PlayStation by a disc in their colour with their letter (data-fam), told apart without hovering */
   const DEVS = ['keys', 'xbox', 'ps', 'switch', 'generic'];
-  const PAD_FACE = { xbox: '<circle cx="18.6" cy="8.6" r="1.15" fill="#5dc26a"/><circle cx="20.6" cy="6.6" r="1.15" fill="#e2544a"/><circle cx="16.6" cy="6.6" r="1.15" fill="#4a8fe2"/><circle cx="18.6" cy="4.6" r="1.15" fill="#e9c548"/>',
-    ps: '<path d="M17.6 4.2l1.1 1.8h-2.2z" fill="none" stroke="#4fc3b0" stroke-width=".8"/><circle cx="20.6" cy="6.6" r=".95" fill="none" stroke="#e2544a" stroke-width=".8"/><path d="M15.7 6.1l1.2 1.2m0-1.2l-1.2 1.2" stroke="#6f9be8" stroke-width=".8"/><rect x="17.9" y="7.7" width="1.6" height="1.6" fill="none" stroke="#e58bc0" stroke-width=".8"/>',
+  const famMark = (fill, ch) => '<circle cx="18" cy="6.7" r="3.6" fill="' + fill + '"/><text data-fam x="18" y="8.75" font-size="5.6" font-weight="700" font-family="Arial, sans-serif" text-anchor="middle" fill="#141518">' + ch + '</text>';
+  const PAD_FACE = { xbox: famMark('#5dc26a', 'X'), ps: famMark('#6f9be8', 'P'),
     switch: '<path d="M12 2.2H8.2a5.6 5.6 0 0 0 0 11.2H12z" fill="#2fb4e6"/><path d="M12 2.2h3.8a5.6 5.6 0 0 1 0 11.2H12z" fill="#ee4b3f"/>', generic: '' };
   function devIcon(d) {
     if (d === 'keys') return '<svg viewBox="0 0 24 16" aria-hidden="true"><rect x="1.5" y="3" width="21" height="10.5" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5 6.4h1.4M8.6 6.4H10M12.2 6.4h1.4M15.8 6.4h1.4M5 9.4h1.4M15.8 9.4h3.2M8.6 9.4h5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
@@ -2333,12 +2319,12 @@
     return '<div class="lb-strip" data-strip="1" title="' + escH(T.tabFahren) + '"><span class="k">' + T.lobby + '</span><b>' + escH(L.code || '–') + '</b>' + list.map((q) => { const s = plState(q);
       return '<i class="lb-dot ' + s.dot + (q.id === me.id ? ' me' : '') + '" title="' + escH((q.name || '?') + ' · ' + s.txt) + '">' + escH(initials(q.name)) + '</i>'; }).join('') + '</div>';
   }
-  /* FAHREN's right column in a lobby: its head (riders, the code, LINK KOPIEREN), the laps, a row per player - the host's mark, his
+  /* FAHREN's right column in a lobby: its head (riders, the code, LINK KOPIEREN), the laps, a row per player - his
      device, his rank (Phase 3: the slot is kept so nothing moves then), name, state; under the name his bike and best (NASS) - and the
      watching row */
   function lobbyPanel() {
     const L = LB(), me = L.meta, inn = inLobby() && me, list = inn ? L.list() : [], host = L.host();
-    let h = '<div class="mm-row lobby-panel"><div class="k">' + T.lobby + (inn ? ' · ' + list.length + ' / 4 ' + T.riders : '') + '</div><div class="lb-head"><h2>' + escH(L.code || '–') + '</h2>' +
+    let h = '<div class="mm-row lobby-panel" data-k="lobby"><div class="k">' + T.lobby + (inn ? ' · ' + list.length + ' / 4 ' + T.riders : '') + '</div><div class="lb-head"><h2>' + escH(L.code || '–') + '</h2>' +
       (inn ? '<span class="lb-copy" data-copy="1">' + T.lbCopy + '</span>' : '') + '</div>';
     if (!inn) return h + '<p class="lb-msg">' + escH(MS.lobbyMsg || T.lbJoining) + '</p></div>';
     if (!thumbTrack(L.track() || S.track).open) h += '<div class="mm-row mm-modes lb-laps' + (onRow('laps') ? ' focus' : '') + (hostPicks() ? ' locked' : '') + '" data-row="laps"><i>' + T.laps + '</i>' +
@@ -2347,7 +2333,7 @@
     const sel = onRow('players') ? others[MS.pl] : null; if (!sel || sel.id !== MS.kickAsk) MS.kickAsk = null;      // (RAUSWERFEN? goes when another player or row is chosen)
     h += '<div class="lb-list' + (sel ? ' focus' : '') + '" data-row="players" data-scroll>' + list.map((q) => {
       const s = plState(q), d = DEVS.includes(q.dev) ? q.dev : '', acts = q === sel ? playerActs(q) : [];
-      return '<div class="lb-pl' + (q.id === me.id ? ' me' : '') + (q === sel ? ' on' : '') + '" data-pl="' + escH(q.id) + '"><b class="lb-mk">' + (q.id === host ? '◆' : '◇') + '</b>' +
+      return '<div class="lb-pl' + (q.id === me.id ? ' me' : '') + (q === sel ? ' on' : '') + '" data-pl="' + escH(q.id) + '">' +
         '<span class="lb-dev" data-dev="' + d + '"' + (d ? ' title="' + escH(T.devName[d]) + '"' : '') + '>' + (d ? devIcon(d) : '') + '</span><span class="lb-rank"></span>' +
         '<div class="lb-body"><div class="lb-l1"><span class="lb-name">' + escH(q.name || '?') + '</span>' + (q.id === host ? '<em class="lb-host">' + T.lbHost + '</em>' : '') + '<i class="lb-state ' + s.cls + '">' + s.txt + '</i></div>' +
         '<div class="lb-l2"><span class="lb-bike">' + escH((AX.BIKES[q.bike] || { name: '' }).name) + '</span><span class="lb-best">' + (q.best ? AX.formatTime(q.best / 1000) + (q.wet ? '<span class="wet">' + T.wetMark + '</span>' : '') : '–') + '</span></div></div>' +
@@ -2474,7 +2460,7 @@
     if (scr === 'lobby') {      // the lobby's actions by id: the corner (lobbyCorner) and APEX._ui.menuItem (tools/net/lobby-checks.md); the screen is renderMain's
       const L = O.Lobby, me = L.meta, host = L.isHost();
       if (L.status !== 'in' || !me) return [{ id: 'leave', label: T.lbLeave, run: leaveLobby }];
-      const it = [host ? { id: 'start', label: T.lbStart, run: hostStart } : { id: 'ready', label: me.ready ? T.lbUnready : T.lbReady, run: () => L.update({ ready: !me.ready, watch: false }) },
+      const it = [host ? { id: 'start', label: T.lbStart, run: hostStart } : { id: 'ready', label: me.ready ? T.lbUnready : T.lbReady, run: () => { if (!me.watch) L.update({ ready: !me.ready }); } },      // (one who watches: nothing, as his big button - his watching row takes it back)
         { id: 'watch', label: me.watch ? T.lbUnwatch : T.lbWatch, run: () => L.update({ watch: !me.watch, ready: false }) }];
       if (raceOn()) it.unshift({ id: 'watchrace', label: T.lbWatchRace, run: joinWatch });      // a race is on: watch it now instead of waiting
       if (host && MENU_TRACKS.length > 1) it.push({ id: 'track', label: T.lbTrack + ' · ' + AX.TRACKS[L.track() || S.track].name, run: hostTrack });
@@ -2482,7 +2468,7 @@
       it.push({ id: 'copy', label: T.lbCopy, run: copyLink }, { id: 'leave', label: T.lbLeave, run: leaveLobby });
       return it;
     }
-    const startIt = { id: 'start', label: T.start, cls: 'act-start', run: mainStart };
+    const startIt = { id: 'start', label: T.start, run: mainStart };
     if (scr === 'tt') {
       const B = boardOf(S.track, 'all').j || {}, top = B.rows && B.rows[0], ahead = B.me && B.me.place > 1 && B.rows ? B.rows.find((r) => r.place === B.me.place - 1) : null, it = [];
       if (top && !(B.me && B.me.place === 1)) it.push({ id: 'rec', label: T.raceRec + ' · ' + escH(top.name) + wetMark(top), run: () => raceGhost(top) });
@@ -2541,43 +2527,21 @@
     show('mBack', MS.scr !== 'main' && MS.scr !== 'lobby'); $('mBack').querySelector('span').textContent = { tt: T.modeTT, race: T.modeRace, friends: T.friends, settings: T.settings, controls: T.controls }[MS.scr] || '';
     const dr = AX.TRACKS[S.track]; $('mCredits').textContent = dr && dr.real ? T.credits : ''; show('mCredits', !!(dr && dr.real) && MS.scr !== 'settings' && MS.scr !== 'controls');
     show('mLegal', main); show('mFoot', main); if (main) setFoot('mFoot', MS.scr === 'tt' ? 'navBoard' : MS.scr === 'main' ? 'navMain' : MS.scr === 'lobby' ? 'navLobby' : 'nav');
-    if (main) { for (const id of ['mSide', 'mControls', 'mBoard']) show(id, false); renderMain(); return; }
+    if (main) { for (const id of ['mControls', 'mBoard']) show(id, false); renderMain(); return; }
     L.items = menuItems(); L.sel = clamp(L.sel, 0, L.items.length - 1);
     $('mHead').textContent = { race: T.modeRace, tt: T.modeTT, friends: T.friends, settings: T.settings, controls: T.controls }[MS.scr] || '';
     $('brandSub').textContent = AX.TRACKS[S.track].name;
     renderList(L); setFoot('mKeys', 'nav'); renderSide();
   }
+  // the other screens' side: the controls page's two columns (the keys, the pad's symbol of the pad in the hand)
   function renderSide() {
-    const scr = MS.scr, bi = $('bikeInfo'), ti = $('trackInfo'), ctl = $('mControls');
-    show('mSide', scr === 'race' || scr === 'friends'); show('mControls', scr === 'controls'); show('mBoard', scr === 'tt');
-    $('mBoard').classList.toggle('side-board', scr === 'tt');
-    $('menu').classList.toggle('page-mode', scr === 'tt' || scr === 'race' || scr === 'friends');
-    if (scr === 'tt') { for (let mx = 12; ; mx--) {      // as many places as fit beside the list
-        $('mBoard').innerHTML = bigBoardHtml(S.track, S.bbike || 'all', mx); const c = $('mBoard').firstChild;
-        if (mx <= 5 || !c || c.scrollHeight <= c.clientHeight + 1) break;
-      } return; }
-    if (scr === 'settings') return;
-    if (scr === 'controls') {
-      // each row: the keys, the pad's symbol for the same action (the family of the pad in the hand, generic without one), what it does
-      const fam = G.pad ? G.pad.family : 'generic', PADOF = { W: 'throttle', S: 'frontBrake', Leertaste: 'rearBrake', Space: 'rearBrake', 'A D': 'steer', '← →': 'body', '↑': 'body', '↓': 'body', C: 'camera', Q: 'look', R: 'respawn', Esc: 'pause' };
-      const kbds = (txt) => txt.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('');
-      const grp = (h, rows) => '<div class="grp"><h4>' + h + '</h4><div class="rows">' + rows.map(([k, d]) => '<div class="r"><span class="ks">' + kbds(k) + '</span><span class="ks pd">' + (PADOF[k] ? kbds(AX.Pad.glyph(fam, PADOF[k])) : '') + '</span><span class="d">' + d + '</span></div>').join('') + '</div></div>';
-      ctl.innerHTML = '<div class="tip">' + [T.ctlPadH, T.padFam[fam]].filter(Boolean).join(' · ') + '</div>' + grp(T.ctlRide, T.ctl) + grp(T.ctlBody, T.ctlB).replace('class="grp"', 'class="grp one"') + grp(T.ctlMore, T.ctlM) + '<div class="grp"><div class="rows"><div class="tip">' + T.ctlTip + '</div></div></div>';
-      return;
-    }
-    if (scr === 'race' || scr === 'friends') {
-      const s = AX.BIKES[S.bike], st = s.stats;
-      bi.innerHTML = '<div class="k">' + T.chooseBike + '</div><h3>' + s.name + '</h3><p>' + escH(bikeKind(s)) + '</p><div class="stats">' +
-        [['speed', st.speed], ['accel', st.accel], ['torque', st.torque], ['agility', st.agility], ['lean', st.lean], ['brake', st.brake]].filter((q) => q[1] != null).map((q) => '<span>' + T[q[0]] + '</span><b style="--v:' + Math.round(q[1] * 100) + '%"></b>').join('') + '</div>';
-    } else bi.innerHTML = '';
-    const d = AX.TRACKS[S.track], tr = thumbTrack(S.track), rec = loadRec(S.track, S.bike), rt = rec && rec.t;
-    // (the facts: a real road counts its hairpins, a circuit with named corners (def.turns) its corners; the pass and the Waldring keep their 10)
-    const climb = tr.open ? Math.round(tr.py[tr.finishIdx] - tr.py[tr.startIdx]) : tr.py ? Math.round(Math.max(...tr.py) - Math.min(...tr.py)) : 0, len = tr.open ? (tr.finishS - (tr.startS || 0)) : tr.length;
-    ti.innerHTML = '<div class="k">' + T.chooseTrack + '</div><h3>' + d.name + '</h3><p>' + d.sub[S.lang] + '</p>' +
-      '<div class="tmap"><canvas width="192" height="192"></canvas><div class="facts"><span>' + T.length + '</span><b>' + (len / 1000).toFixed(1) + ' km</b><span>' + (d.turns ? T.corners : T.hairpins) + '</span><b>' + (d.real ? (tr.corners || []).filter((c) => c.radius < 25).length : d.turns ? d.turns.length : 10) + '</b><span>' + T.climb + '</span><b>+' + climb + ' m</b></div></div>' +
-      '<div class="rec"><span class="k">' + T.yourBest + '</span><span class="t">' + (rt ? AX.formatTime(rt) : '–') + '</span></div>' +
-      '<div class="medal-row">' + medalTimes(S.bike, S.track).map(([c, , mt]) => '<span class="' + c + (rt && rt <= mt ? ' got' : '') + '">' + AX.formatTime(mt) + '</span>').join('') + '</div>';
-    const c = ti.querySelector('canvas').getContext('2d'); trackPath(c, tr, 192, 14, 7, 'rgba(0,0,0,0.25)'); trackPath(c, tr, 192, 14, 2.5, 'rgba(243,239,230,0.92)');
+    const ctl = $('mControls'); show('mControls', MS.scr === 'controls'); show('mBoard', false);
+    if (MS.scr !== 'controls') return;
+    // each row: the keys, the pad's symbol for the same action (the family of the pad in the hand, generic without one), what it does
+    const fam = G.pad ? G.pad.family : 'generic', PADOF = { W: 'throttle', S: 'frontBrake', Leertaste: 'rearBrake', Space: 'rearBrake', 'A D': 'steer', '← →': 'body', '↑': 'body', '↓': 'body', C: 'camera', Q: 'look', R: 'respawn', Esc: 'pause' };
+    const kbds = (txt) => txt.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('');
+    const grp = (h, rows) => '<div class="grp"><h4>' + h + '</h4><div class="rows">' + rows.map(([k, d]) => '<div class="r"><span class="ks">' + kbds(k) + '</span><span class="ks pd">' + (PADOF[k] ? kbds(AX.Pad.glyph(fam, PADOF[k])) : '') + '</span><span class="d">' + d + '</span></div>').join('') + '</div></div>';
+    ctl.innerHTML = '<div class="tip">' + [T.ctlPadH, T.padFam[fam]].filter(Boolean).join(' · ') + '</div>' + grp(T.ctlRide, T.ctl) + grp(T.ctlBody, T.ctlB).replace('class="grp"', 'class="grp one"') + grp(T.ctlMore, T.ctlM) + '<div class="grp"><div class="rows"><div class="tip">' + T.ctlTip + '</div></div></div>';
   }
   const thumbs = {}; function thumbTrack(id) { return thumbs[id] || (thumbs[id] = (G.track && G.track.id === id) ? G.track : new AX.Track(id)); }
   function initUI() {
