@@ -173,6 +173,10 @@
     SHARED.suit = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.0, envMap: env, envMapIntensity: 0.3 });
     SHARED.screen = new THREE.MeshStandardMaterial({ color: lin(0x10151c), roughness: 0.08, metalness: 0.4, transparent: true, opacity: 0.62, envMap: env, envMapIntensity: 1.4, side: THREE.DoubleSide });
     SHARED.clear = new THREE.MeshStandardMaterial({ color: lin(0xe6eef4), roughness: 0.04, metalness: 0.0, transparent: true, opacity: 0.14, depthWrite: false, envMap: env, envMapIntensity: 1.6, side: THREE.DoubleSide });   // a clear race screen: one looks through it, the sky glints on it
+    // the TERRA's screen (MD.clear 'smoke'): a lightly smoked clear, cool grey - one sees the dash, the bars and the road through it; its rim
+    // (T_ in the model) a darker, more opaque band so it still reads as a screen. Neither writes depth: the rider and the dash behind stay whole
+    SHARED.smoke = new THREE.MeshStandardMaterial({ color: lin(0x9aa4ad), roughness: 0.05, metalness: 0.0, transparent: true, opacity: 0.2, depthWrite: false, envMap: env, envMapIntensity: 0.8, side: THREE.DoubleSide });
+    SHARED.smokeRim = new THREE.MeshStandardMaterial({ color: lin(0x2b3036), roughness: 0.2, metalness: 0.0, transparent: true, opacity: 0.6, depthWrite: false, envMap: env, envMapIntensity: 0.6, side: THREE.DoubleSide });
     SHARED.visor = new THREE.MeshStandardMaterial({ color: lin(0x0b0d12), roughness: 0.06, metalness: 0.7, envMap: env, envMapIntensity: 1.6 });
     return SHARED;
   }
@@ -457,9 +461,9 @@
        Its Telelever front is drawn as a plain telescopic fork (the sliders run on the upper tubes, whose line is the steering axis; forkMax 0.10: the
        tyre clears the radiator liners); tele: the A-arm, an assembly of its own, turns about its pivot on the engine [x, y] so that its front end
        follows the ball joint on the sliders' bridge [x, y]. Shaft drive: no chain (chain null); the shock acts on the Paralever directly (link 0);
-       hose null: the model's own lines stay as they are. exits: the slip-on's two big outlets, one above the other - open bores, the mouths of the inner pipes; the heat glows 4.5 cm inside. No number on it (no plate, no side) */
+       hose null: the model's own lines stay as they are. exits: the slip-on's two big outlets, one above the other - open bores, the mouths of the inner pipes; the heat glows 4.5 cm inside. No number on it (its rear plate stays blank, no side). clear 'smoke': its screen a lightly smoked clear (shared smoke / smokeRim) */
     terra: { wb: 1.5165, Rr: 0.3286, Rf: 0.322, rake: 22.96, head: [0.4313, 1.1], PIV: [-0.1566, 0.4578], S0: [-0.2967, 0.6244], S1: [-0.3666, 0.4009], SPR: [-0.1566, 0.4578], chain: null, hose: null,
-      tele: [[0.3704, 0.6565], [0.5849, 0.6739]], travel: 1.5, forkMax: 0.1, link: 0, tyre: { ar: 0.0516, br: 0.0829, af: 0.0361, bf: 0.0734 }, clear: true,
+      tele: [[0.3704, 0.6565], [0.5849, 0.6739]], travel: 1.5, forkMax: 0.1, link: 0, tyre: { ar: 0.0516, br: 0.0829, af: 0.0361, bf: 0.0734 }, clear: 'smoke',
       ex: [[-0.8857, 0.7676, 0.16], [-0.8241, 0.5664, 0.0], 0.0134], exits: [[[-0.8857, 0.7676, 0.16], [-0.8241, 0.5664, 0.0], 0.0134], [[-0.9146, 0.7256, 0.16], [-0.8241, 0.5664, 0.0], 0.0134]],
       heat: { f: [0.112, 0.1474, 0.0629], r: [0.085, 0.1171, -0.0627], glow: [[[-0.8486, 0.7421, 0.16], [-0.8241, 0.5664, 0.0], 0.012], [[-0.8775, 0.7001, 0.16], [-0.8241, 0.5664, 0.0], 0.012]] },
       bar: [0.2993, 1.1576, 0.3932], grip: [0.2993, 1.1576, 0.3932, -0.4215, -0.0129, 0.9067], lever: [0.05, -0.013], dash: [0.5214, 1.1703, 38.2, 0.813], povMove: [0.18, 0.06, 0.08], steerMax: 0.4, gripFollow: true,
@@ -616,7 +620,7 @@
     if (BMOD) {
       const sx = wb / BWB, Sx = new THREE.Matrix4().makeScale(sx, 1, 1);
       paint.vertexColors = true;
-      const catMat = (n) => /^P_/.test(n) ? paint : /^X_/.test(n) ? mats.metal : /^C_/.test(n) ? mats.chrome : /^G_/.test(n) ? mats.gloss : /^S_/.test(n) ? (MD && MD.clear ? mats.clear : mats.screen) : /^L_/.test(n) ? brakeMat : mats.matte;
+      const catMat = (n) => /^P_/.test(n) ? paint : /^X_/.test(n) ? mats.metal : /^C_/.test(n) ? mats.chrome : /^G_/.test(n) ? mats.gloss : /^S_/.test(n) ? (MD && MD.clear === 'smoke' ? mats.smoke : MD && MD.clear ? mats.clear : mats.screen) : /^T_/.test(n) ? mats.smokeRim : /^L_/.test(n) ? brakeMat : mats.matte;
       const merged = (name, pre) => {
         const groups = new Map();
         for (const p of AX.Assets.get(name).parts) { const k = (p.material.name || 'M_').slice(0, 2); (groups.get(k) || groups.set(k, []).get(k)).push(p.geometry); }

@@ -9,7 +9,9 @@ name, roundel or model badge, an own livery, and far lighter than the source. Bu
   EXPORT   bake AO into vertex colours and export the assemblies to blender/bike_terra_<assembly>.glb (body, front, fork, wheelF, wheelR, swing,
            tele, shockU, shockL, spring; about 25 s, inside the MCP call), then python3 tools/pack_bikes.py terra
   SHOTS    views to render into blender/renders/<PREFIX>_<view>.png (Eevee, neutral studio): side, sideL, front, rear, q1 (front 3/4),
-           q3 (rear 3/4, right: the slip-on), q3L (rear 3/4, left: the Paralever), tank (the tank side close up), face (the head, head-on), variants (the two liveries side by side), clayhead (this
+           q3 (rear 3/4, right: the slip-on), q3L (rear 3/4, left: the Paralever), tank (the tank side close up), face (the head, head-on), tail / tailR
+           (the tail close, left / right rear 3/4), tailU (the tail from below), rearC (the tail straight from behind, close), exhaust_logo (the slip-on's
+           logo side, close), screen (the screen from the front), variants (the two liveries side by side), clayhead (this
            build's head in clay, kept as terra_cmp_<CMP_TAG>_*), compare (the GS's head from the raw import | the kept CMP_PREV heads (default
            'prev' = 1b, 'snout' = 1c) | this build's, in clay, side by side)
   LIVERY   'B' (Basalt: warm grey, black, ochre; the default) or 'A' (Dune: sand, charcoal, terracotta) - the materials keep their names, only
@@ -143,8 +145,10 @@ if BEAK != 'deform': FACEOFF.append((0, [1503]))                  # 1b/1c: the b
 # stage 2a (Benedikt 2026-12-01): the stock silencer goes for an own slip-on (SLIPON, built below), the luggage rack and grab rails come off
 # (NORACK). EXHOFF: the can, its end caps and outlets (object 3), its heat shield, hanger and the black link pipe from the collector box
 # (object 0); the collector under the swingarm pivot stays and the slip-on's link pipe starts at its outlet. RACKOFF: the rack, its plate and grab
-# rails (object 12 above and behind the seat; the number plate's bolts are put back)
-SLIPON = globals().get('SLIPON', True); NORACK = globals().get('NORACK', True)
+# rails (object 12 above and behind the seat; the number plate's bolts are put back). Stage 3 (Benedikt 2026-12-02: "Ja auch Gepäckträger"):
+# the whole original tail is back - the rack and grab rails on their own tubes (no cut), the tail cover, tail light, plate holder with its
+# blank plate, the indicators and the hugger as in stage 1; NORACK=True still takes the rack off (and cuts and caps its tubes)
+SLIPON = globals().get('SLIPON', True); NORACK = globals().get('NORACK', False)
 EXHOFF = [(3, ((-0.95, 0.38, 0.075), (-0.43, 0.82, 0.215))), (0, ((-0.95, 0.38, 0.075), (-0.37, 0.775, 0.209))),
           (0, ((-0.52, 0.30, 0.09), (-0.27, 0.48, 0.19))), (0, ((-0.95, 0.38, 0.075), (-0.70, 0.83, 0.209))),
           (0, [928, 2386, 2387, 2599])]                                   # (and a thin rod left floating over the can)
@@ -217,11 +221,24 @@ LIV = {'paint': ('G_', 'c8b48e', '8e8a83'),        # tank top, beak, fender, tai
        'lens': ('G_', 'e9f1f8', 'e9f1f8'), 'drl': ('G_', 'f4f8ff', 'f4f8ff'), 'tail': ('L_', 'ff2a1e', 'ff2a1e'), 'ind': ('G_', 'f29a1a', 'f29a1a'), 'plate': ('M_', 'e3dfd3', 'e3dfd3'),
        'spring': ('X_', 'c2501f', 'e2a124'), 'raw': ('M_', '9a9ca0', '9a9ca0'),
        'ti': ('X_', 'aaa69e', 'aaa69e'), 'carbon': ('G_', '161719', '161719'), 'bore': ('M_', '0c0c0d', '0c0c0d'),
-       'tiheat': ('X_', '8f7d72', '8f7d72'), 'boremid': ('X_', '2b2724', '2b2724')}      # the slip-on: satin titanium, carbon, the outlets' bores
+       'tiheat': ('X_', '8f7d72', '8f7d72'), 'boremid': ('X_', '2b2724', '2b2724'),      # the slip-on: satin titanium, carbon, the outlets' bores
+       'badge': ('X_', 'cfccc4', 'cfccc4'), 'logo': ('M_', '141416', '141416'),          # stage 3: its badge plate (polished titanium) and the lettering
+       'screenrim': ('T_', '2b3036', '2b3036')}          # stage 3: the screen's smoked rim (T_: drawn as the screen's darker edge in the game)
 def role_mat(r):
     pre, a, b = LIV[r]; m = mat(pre + 'terra' + r, a if LIVERY == 'A' else b)
     c = lin(a if LIVERY == 'A' else b); m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*c, 1); m['apex_col'] = c; m.diffuse_color = (*c, 1)
     return m
+def set_tint(o, fn):
+    """a colour multiplier per face corner, the plain FLOAT_VECTOR attribute 'tint' (stage 3: the slip-on's brushing, heat tint and carbon weave).
+    The export's AO bake multiplies it into the vertex colours; the renders read it in the material (attribute node). fn(face centre, face normal,
+    corner point - game space, numpy) -> (r, g, b)"""
+    me = o.data; a = me.attributes.get('tint') or me.attributes.new('tint', 'FLOAT_VECTOR', 'CORNER')
+    co = np.zeros(len(me.vertices) * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3); G_ = np.stack([co[:, 0], co[:, 2], -co[:, 1]], 1)
+    li_v = np.zeros(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', li_v); vals = np.ones((len(me.loops), 3), np.float32)
+    for p in me.polygons:
+        c, n = p.center, p.normal; fc, fn_ = np.array((c.x, c.z, -c.y)), np.array((n.x, n.z, -n.y))
+        for li in p.loop_indices: vals[li] = fn(fc, fn_, G_[li_v[li]])
+    a.data.foreach_set('vector', vals.ravel())
 def set_livery(v):
     """recolour the materials in place (the renders of both liveries)"""
     global LIVERY
@@ -996,7 +1013,9 @@ if 'base' in STAGES and BODY and SLIPON:
             a, b = np.array(Q[i - 1]), np.array(Q[(i + 1) % 6]); q = np.array(q)
             pa = q + (a - q) / np.linalg.norm(a - q) * HR; pb = q + (b - q) / np.linalg.norm(b - q) * HR
             for t in (0.0, 0.5, 1.0): out.append(tuple(sc * ((1 - t) ** 2 * pa + 2 * (1 - t) * t * q + t * t * pb)))
-        return out
+        # stage 3: every step round it in SUB (fine lengthwise brushing streaks and a fine carbon weave are painted per point / per face)
+        SUB = globals().get('SLIP_SUB', 4); n_ = len(out)
+        return [tuple(np.array(out[i]) + (np.array(out[(i + 1) % n_]) - np.array(out[i])) * (j / SUB)) for i in range(n_) for j in range(SUB)]
     SEC = section()
     def gpt(t, o, u, sc=1.0): return C0 + CD * t + CZ * o * sc + CY * u * sc
     def rings_obj(name, stations, m_of, close0=False, close1=False):
@@ -1014,8 +1033,9 @@ if 'base' in STAGES and BODY and SLIPON:
     mTi, mCb, mBore = role_mat('ti'), role_mat('carbon'), role_mat('bore')
     # the can: an inlet cone from the link pipe's size, the body, the end cap (carbon) rolling in to a flat back
     CAPT = SL - 0.07                                                 # the carbon end cap: 7 cm, tapering to a flat back that carries the outlets
-    st_ = [(-0.045, 0.52, (0, 0)), (-0.016, 0.90, (0, 0)), (0.0, 1.0, (0, 0)), (CAPT, 1.0, (0, 0)), (CAPT + 0.004, 1.015, (0, 0)), (CAPT + 0.02, 1.0, (0, 0)),
-           (SL - 0.02, 0.955, (0, 0)), (SL - 0.005, 0.915, (0, 0)), (SL, 0.90, (0, 0))]
+    st_ = [(-0.045, 0.52, (0, 0)), (-0.016, 0.90, (0, 0)), (0.0, 1.0, (0, 0)), (CAPT, 1.0, (0, 0)), (CAPT + 0.004, 1.015, (0, 0)), (CAPT + 0.02, 1.0, (0, 0))]
+    st_ += [(CAPT + 0.02 + k * 0.005, 1.0 - 0.045 * k / 6, (0, 0)) for k in range(1, 6)]       # (stage 3: rings every 5 mm along the cap: its weave)
+    st_ += [(SL - 0.02, 0.955, (0, 0)), (SL - 0.005, 0.915, (0, 0)), (SL, 0.90, (0, 0))]
     bm = rings_obj('slipcan', st_, lambda i: 1 if i >= 3 else 0, close0=False, close1=False)
     can = obj_from_bm(bm, 'slipcan', mTi, 'body', 40); can.data.materials.append(mCb)
     # the clamp band near the front
@@ -1065,9 +1085,115 @@ if 'base' in STAGES and BODY and SLIPON:
     bm = bmesh.new(); P8 = [bm.verts.new(V(*(p + s1 * wv_ + s2 * th_))) for p in (top_ - ax_ * 0.01, lug_ + ax_ * 0.012) for (s1, s2) in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
     for q in ((0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)): bm.faces.new([P8[i] for i in q])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); obj_from_bm(bm, 'sliphanger', role_mat('dark'), 'body', 30)
+    # ---- stage 3 (Benedikt 2026-12-02: "Kannst du beim Auspuff noch ein Logo und etwas Textur hinzufügen?"). Textures as colour per point / face
+    # (the bike's pipeline has vertex colours and no textures; set_tint): the titanium brushed lengthwise - streaks round the can, one value per
+    # point of its section, the same all along it; a light heat tint, blue-violet on the link pipe from the mid-pipe, straw where it meets the can
+    # and on the can's front up to the clamp; the carbon a fine 2/2 twill (5 mm tows: two tones of near-black, checked diagonally per face)
+    rng_ = np.random.default_rng(1250); STRK = 1.0 + 0.075 * (rng_.random(len(SEC)) * 2 - 1) + 0.035 * np.sin(np.arange(len(SEC)) * 2.3)
+    ANG = np.array([math.atan2(u / HH, o / HW) for (o, u) in SEC])
+    def l3(h): return np.array(lin(h))
+    TI = l3(LIV['ti'][2]); STRAW = l3('c9aa72') / TI; BLUE = l3('6d6a9c') / TI      # (the heat colours as multipliers of the titanium)
+    def heat(t):          # along the can [m from its body's front]: straw from the inlet cone to just past the clamp
+        w_ = 0.55 * (1 - min(1, max(0, (t - 0.02) / 0.09))); return 1 + (STRAW - 1) * w_
+    def brushed(p):       # the streak of the nearest section point round the can
+        q = p - C0; a_ = math.atan2(float(q @ CY) / HH, float(q @ CZ) / HW); return STRK[int(np.argmin(np.abs((ANG - a_ + math.pi) % (2 * math.pi) - math.pi)))]
+    CB_LO, CB_HI = 0.85, 1.65
+    def weave(fc, fn_):   # 2/2 twill: on the cap's sides by (along, round), on its back plate by (out, up)
+        q = fc - C0
+        if abs(float(fn_ @ CD)) > 0.7: i_, j_ = math.floor(float(q @ CZ) / 0.005), math.floor(float(q @ CY) / 0.005)
+        else: i_, j_ = math.floor(float(q @ CD) / 0.005), math.floor(math.atan2(float(q @ CY) / HH, float(q @ CZ) / HW) * 0.062 / 0.005)
+        return CB_HI if (i_ + j_) % 4 < 2 else CB_LO
+    def can_tint(fc, fn_, p):
+        if float((fc - C0) @ CD) > CAPT + 0.001: return (weave(fc, fn_),) * 3            # the carbon cap
+        return tuple(brushed(p) * heat(float((p - C0) @ CD)))
+    set_tint(can, can_tint)
+    set_tint(scene.objects[OBJPRE + 'slipclamp'], lambda fc, fn_, p: (weave(fc, fn_),) * 3)
+    set_tint(scene.objects[OBJPRE + 'slipback'], lambda fc, fn_, p: (weave(fc, fn_),) * 3)
+    LA_, LB_ = a_, b_                                                   # the link pipe: blue-violet from the mid-pipe, straw into the can
+    def link_tint(fc, fn_, p):
+        u_ = min(1.0, max(0.0, float((p - LA_) @ (LB_ - LA_)) / float((LB_ - LA_) @ (LB_ - LA_))))
+        c_ = BLUE + (STRAW - BLUE) * min(1.0, u_ * 1.6); w_ = 0.75 - 0.25 * u_; return tuple((1 + (c_ - 1) * w_) * (1 + 0.04 * math.sin(u_ * 40)))
+    set_tint(scene.objects[OBJPRE + 'sliplink'], link_tint)
+    for so in (-1, 1): set_tint(scene.objects[OBJPRE + 'slipout%d' % (so + 1)], lambda fc, fn_, p: (1.0, 1.0, 1.0))
+    # ---- the logo: our own (no maker's): APEX in a bold sans, TITANIO small under it, near black on a polished titanium badge plate with a rivet at
+    # each end, 16 x 4.4 cm, on the can's upper outer face (the side the chase camera and the garage look at), reading from the back to the front.
+    # Every point is dropped onto the can along the face's normal, the plate 1.2 mm proud with a rim down to the can, the letters on it
+    from mathutils.geometry import delaunay_2d_cdt
+    FA_, FB_ = np.array((HW, 0.0)), np.array((0.62 * HW, HH)); FL_ = float(np.linalg.norm(FB_ - FA_)); EW_ = (FB_ - FA_) / FL_; FN_ = np.array((EW_[1], -EW_[0]))
+    N3 = CZ * FN_[0] + CY * FN_[1]; LT0, LW0 = globals().get('LOGO_AT', 0.225), FL_ / 2      # the plate's centre: along the can, across the face
+    def drop(u, w, lift):
+        """(u: along the reading direction, from the front of the bike's view - towards the bike's front; w: up the face) -> a point on the can"""
+        sec_ = FA_ + EW_ * (LW0 + w); P_ = C0 + CD * (LT0 - u) + CZ * sec_[0] + CY * sec_[1] + N3 * 0.04
+        ok, loc, nrm_, idx = can.ray_cast(V(*P_), -V(*N3)); assert ok, ('logo', u, w)
+        return loc + V(*N3) * lift
+    PU, PW, PR = 0.080, 0.022, 0.007
+    def rrect(hu, hw, r, n=6):
+        out = []
+        for cu, cw, a0 in ((hu - r, hw - r, 0), (-(hu - r), hw - r, 90), (-(hu - r), -(hw - r), 180), (hu - r, -(hw - r), 270)):
+            for k in range(n + 1): a = math.radians(a0 + 90 * k / n); out.append((cu + r * math.cos(a), cw + r * math.sin(a)))
+        return out
+    OL = rrect(PU, PW, PR); inner = [(u, w) for u in np.arange(-PU + 0.004, PU - 0.002, 0.005) for w in np.arange(-PW + 0.004, PW - 0.002, 0.005) if inpoly((u, w), rrect(PU - 0.002, PW - 0.002, PR))]
+    vin = [Vector(q) for q in OL + inner]; ein = [(i, (i + 1) % len(OL)) for i in range(len(OL))]
+    vc_, ed_, fc_, ov_, oe_, of_ = delaunay_2d_cdt(vin, ein, [], 0, 1e-7)
+    bm = bmesh.new(); top_ = [bm.verts.new(drop(v.x, v.y, 0.0012)) for v in vc_]
+    for f in fc_:
+        c_ = (sum(vc_[i].x for i in f) / len(f), sum(vc_[i].y for i in f) / len(f))
+        if inpoly(c_, OL): bm.faces.new([top_[i] for i in f])
+    base_ = [bm.verts.new(drop(u, w, -0.0004)) for (u, w) in OL]; ix_ = [min(range(len(vc_)), key=lambda i: (vc_[i].x - u) ** 2 + (vc_[i].y - w) ** 2) for (u, w) in OL]
+    for k in range(len(OL)): bm.faces.new([top_[ix_[k]], base_[k], base_[(k + 1) % len(OL)], top_[ix_[(k + 1) % len(OL)]]])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); bm.normal_update()
+    if sum((f.normal.dot(V(*N3)) for f in bm.faces if len(f.verts) == 3)) < 0:
+        for f in bm.faces: f.normal_flip()
+    obj_from_bm(bm, 'slipbadge', role_mat('badge'), 'body', 30)
+    def word(name, text, h, wc, track, lift=0.0021, bold=0.02):
+        cu = bpy.data.curves.new(OBJPRE + 'txt', 'FONT'); cu.body = text; cu.size = 1.0; cu.align_x = 'CENTER'; cu.align_y = 'CENTER'; cu.resolution_u = 3; cu.offset = bold; cu.space_character = track
+        ob = bpy.data.objects.new(OBJPRE + 'txt', cu); scene.collection.objects.link(ob)
+        me_ = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(ob); bpy.data.curves.remove(cu)
+        bm = bmesh.new(); bm.from_mesh(me_); bpy.data.meshes.remove(me_); k_ = h / 0.72
+        for v in bm.verts: v.co = drop(v.co.x * k_, wc + v.co.y * k_, lift)
+        bm.normal_update()
+        for f in bm.faces:
+            if f.normal.dot(V(*N3)) < 0: f.normal_flip()
+        res.setdefault('logo', {})[name] = round(max(v.co.x for v in bm.verts) - min(v.co.x for v in bm.verts), 3)
+        return obj_from_bm(bm, name, role_mat('logo'), 'body', 80)
+    word('sliplogo', 'APEX', 0.020, 0.0045, 1.35, bold=0.055)
+    word('sliplogo2', 'TITANIO', 0.0062, -0.0125, 2.0, bold=0.045)
+    for su in (-1, 1):                                                  # the two rivets: low domes, r 2.8 mm
+        bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=6, radius=0.0028); n_ = V(*N3).normalized()
+        P_ = drop(su * (PU - 0.0085), 0.0, 0.0012)
+        for v in bm.verts: d_ = v.co.dot(n_); v.co = P_ + (v.co - n_ * d_) + n_ * (d_ * 0.45)
+        obj_from_bm(bm, 'sliprivet%d' % (su + 1), role_mat('mirror'), 'body', 60)
     for o in scene.objects:
         if o.name.startswith(OBJPRE + 'slip'): o['asm'] = 'body'
     res['slipon'] = dict(tris=sum(tris_of(o) for o in scene.objects if o.name.startswith(OBJPRE + 'slip')), end=[round(float(c), 3) for c in C0 + CD * SL])
+
+# ================================================================== stage 3: a see-through screen (Benedikt 2026-12-02: "sonst sieht man ja nix"). The
+# model's screen is a sheet with two skins (front and back, about 3 mm apart), and in the game each is drawn from both sides: four layers of
+# tinted plastic read as an opaque grey-white panel. The back skin goes; the front one keeps the screen's paint (S_: a light smoked clear in the
+# game, models.js MD.clear 'smoke'), and a 1.2 cm band round its edge (inset in the sheet) gets the darker, more opaque rim (T_)
+if 'base' in STAGES and BODY and globals().get('CLEARSCREEN', True):
+    o = scene.objects[OBJPRE + 'body']; me = o.data
+    si = [i for i, m in enumerate(me.materials) if m and m.name.startswith('S_')]
+    if si:
+        si = si[0]; bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table()
+        fs = {f for f in bm.faces if f.material_index == si}; seen = set(); skins = []
+        for f in fs:
+            if f in seen: continue
+            st, comp = [f], []; seen.add(f)
+            while st:
+                g = st.pop(); comp.append(g)
+                for e in g.edges:
+                    for h in e.link_faces:
+                        if h in fs and h not in seen: seen.add(h); st.append(h)
+            skins.append(comp)
+        def facing(comp): return sum(((f.normal * f.calc_area()).x for f in comp))      # (Blender x = the game's x: the front skin faces forward)
+        back = [f for comp in skins if facing(comp) < 0 for f in comp]; front = [f for comp in skins if facing(comp) >= 0 for f in comp]
+        bmesh.ops.delete(bm, geom=back, context='FACES')
+        me.materials.append(role_mat('screenrim')); ri = len(me.materials) - 1
+        rim = bmesh.ops.inset_region(bm, faces=front, thickness=globals().get('SCREEN_RIM', 0.012), depth=0.0, use_even_offset=True, use_boundary=True)['faces']
+        for f in rim: f.material_index = ri
+        bm.to_mesh(me); bm.free()
+        res['screen'] = dict(skins=len(skins), back_off=len(back), front=len(front), rim=len(rim))
 
 # ================================================================== body: the restyle (done inside 'base', which splits the model by it)
 # With 'body' in STAGES the base build above takes the badges off (BADGES), splits the named panels out (PANELS: terra_p_<name>) and paints
@@ -1128,7 +1254,7 @@ if 'rig' in STAGES:
     exits = [[r4(C0 + CD * (SL + 0.0095) + CY * (so * 0.0255)), r4(CD), 0.0134] for so in (1, -1)] if SLIPON else []      # (the inner pipes' mouths)
     hip = (-0.27, stop + 0.045)
     SP = dict(wb=round(WB, 4), Rr=round(RR, 4), Rf=round(RF, 4), rake=round(rake, 2), head=r4(head[:2]), PIV=r4(PIV_[:2]), S0=r4(S0_[:2]), S1=r4(S1_[:2]), SPR=r4(PIV_[:2]),
-              chain=None, hose=None, tele=[r4(tp[:2]), r4(tb[:2])], travel=1.5, forkMax=0.10, link=0, tyre=tyre, clear=True,
+              chain=None, hose=None, tele=[r4(tp[:2]), r4(tb[:2])], travel=1.5, forkMax=0.10, link=0, tyre=tyre, clear='smoke',
               ex=exits[0] if exits else None, exits=exits,
               heat=dict(f=[0.112, 0.1474, 0.0629], r=[0.085, 0.1171, -0.0627], glow=[[r4(np.array(e[0]) - CD * 0.045), e[1], 0.012] for e in exits]),
               bar=r4(go), grip=r4(list(go) + list(bd_)), lever=[0.05, -0.013], dash=[round(float(dc_[0] + dn_[0] * 0.004), 4), round(float(dc_[1] + dn_[1] * 0.004), 4), round(dlean, 1), round(dW / 0.17 * 0.9, 3)],
@@ -1184,12 +1310,14 @@ if EXPORT:
         for o in allobj: o.select_set(True)
         vl.objects.active = allobj[0]
         bpy.ops.object.bake(type='AO', target='VERTEX_COLORS', use_clear=True)
-        for o in allobj:      # each face's material colour shaded by the AO (light and DRL: white)
-            me = o.data; ca = me.color_attributes['Col']
+        for o in allobj:      # each face's material colour shaded by the AO (light and DRL: white), times its tint where it has one (set_tint)
+            me = o.data; ca = me.color_attributes['Col']; tn = me.attributes.get('tint')
+            if tn: tv = np.zeros(len(me.loops) * 3); tn.data.foreach_get('vector', tv); tv = tv.reshape(-1, 3)
             for poly in me.polygons:
                 m = me.materials[poly.material_index]; base = (1, 1, 1) if m.name[:2] in ('L_', 'P_') or m.name == 'G_terradrl' else m['apex_col']
                 for li in poly.loop_indices:
-                    pc = ca.data[li]; a_ = 0.35 + 0.65 * pc.color[0]; pc.color = (base[0] * a_, base[1] * a_, base[2] * a_, 1)
+                    pc = ca.data[li]; a_ = 0.35 + 0.65 * pc.color[0]; t_ = tv[li] if tn else (1, 1, 1)
+                    pc.color = (min(1.0, base[0] * a_ * t_[0]), min(1.0, base[1] * a_ * t_[1]), min(1.0, base[2] * a_ * t_[2]), 1)
         bpy.data.objects.remove(gnd)
         for asm, L_ in parts.items():
             shift = -V(F[0], F[1], 0) if asm == 'wheelF' else -V(A[0], A[1], 0) if asm == 'wheelR' else Vector((0, 0, 0))
@@ -1231,10 +1359,15 @@ if SHOTS:
         if not b_: continue
         p_ = m_.name[0]; b_.inputs['Metallic'].default_value = {'X': 0.85, 'C': 1.0}.get(p_, 0.0)
         b_.inputs['Roughness'].default_value = {'X': 0.35, 'C': 0.08, 'G': 0.22, 'S': 0.05, 'L': 0.3}.get(p_, 0.6)
-        if p_ == 'S':
-            b_.inputs['Alpha'].default_value = 0.28
+        if p_ in ('S', 'T'):              # the screen a light smoked clear, its rim darker (as the game draws them: models.js smoke / smokeRim)
+            b_.inputs['Alpha'].default_value = 0.2 if p_ == 'S' else 0.6
+            if p_ == 'S': b_.inputs['Base Color'].default_value = (0.42, 0.46, 0.5, 1)
             try: m_.surface_render_method = 'BLENDED'
             except Exception: pass
+        if m_.name in ('X_terrati', 'G_terracarbon') and not m_.node_tree.nodes.get('tint'):      # the slip-on's tint (set_tint) on its colour
+            nt = m_.node_tree; at_ = nt.nodes.new('ShaderNodeAttribute'); at_.name = 'tint'; at_.attribute_name = 'tint'; at_.attribute_type = 'GEOMETRY'
+            mx_ = nt.nodes.new('ShaderNodeVectorMath'); mx_.operation = 'MULTIPLY'; mx_.inputs[0].default_value = b_.inputs['Base Color'].default_value[:3]
+            nt.links.new(at_.outputs['Vector'], mx_.inputs[1]); nt.links.new(mx_.outputs['Vector'], b_.inputs['Base Color'])
         if m_.name == 'G_terradrl':      # the headlight's light strip (DRL) and LED bar lit for the render
             b_.inputs['Emission Color'].default_value = (*m_['apex_col'], 1); b_.inputs['Emission Strength'].default_value = 4.0
         if p_ == 'L':
@@ -1260,7 +1393,8 @@ if SHOTS:
              'q1': ((3.6, 1.45, 3.4), (0.05, 0.62, 0.0), 55), 'q3': ((-3.7, 1.55, 3.2), (-0.05, 0.62, 0.0), 55), 'q3L': ((-3.7, 1.55, -3.2), (-0.05, 0.62, 0.0), 55),
              'front': ((6.0, 0.9, 0.0), (0.0, 0.7, 0.0), 85), 'rear': ((-6.0, 1.0, 0.0), (0.0, 0.7, 0.0), 85),
              'tank': ((0.32, 1.02, 1.05), (0.06, 0.9, 0.18), 50), 'tankL': ((0.32, 1.02, -1.05), (0.06, 0.9, -0.18), 50),
-             'tail': ((-1.9, 0.55, 0.9), (-0.85, 0.85, 0.0), 45), 'exhaust': ((-1.34, 1.07, 0.30), (-0.905, 0.75, 0.16), 75), 'exhaustS': ((-1.45, 0.95, 0.62), (-0.89, 0.74, 0.16), 55), 'face': ((4.0, 1.0, 0.0), (0.70, 0.93, 0.0), 150),
+             'tail': ((-1.9, 1.05, -1.0), (-0.92, 0.82, 0.0), 45), 'tailR': ((-1.9, 1.05, 1.0), (-0.92, 0.82, 0.0), 45), 'tailU': ((-1.6, 0.35, -0.55), (-0.95, 0.85, 0.0), 45),
+             'rearC': ((-3.0, 0.95, 0.0), (-0.95, 0.8, 0.0), 45), 'exhaust_logo': ((-0.62, 0.92, 1.15), (-0.69, 0.62, 0.19), 50), 'screen': ((1.9, 1.5, 0.9), (0.55, 1.2, 0.0), 45), 'exhaust': ((-1.34, 1.07, 0.30), (-0.905, 0.75, 0.16), 75), 'exhaustS': ((-1.45, 0.95, 0.62), (-0.89, 0.74, 0.16), 55), 'face': ((4.0, 1.0, 0.0), (0.70, 0.93, 0.0), 150),
              'cq': ((1.9, 1.15, 1.0), (0.66, 0.92, 0.0), 50), 'cs': ((0.62, 0.95, 2.6), (0.62, 0.95, 0.0), 50)}
     VIEWS.update(globals().get('MOREVIEWS', {}))
     def render(v, fn):
