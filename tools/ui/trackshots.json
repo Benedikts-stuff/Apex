@@ -1,0 +1,9 @@
+{
+  "waldmoto": { "s": 360, "side": 8, "h": 10, "yawDeg": -7.6, "pitchDeg": -9.2, "fov": 50 },
+  "waldring": { "s": 960, "side": 0, "h": 10, "yawDeg": -12.1, "pitchDeg": -2.9, "fov": 50 },
+  "pass": { "s": 1500, "side": 0, "h": 25, "yawDeg": 135, "pitchDeg": -30.8, "fov": 55 },
+  "mesaroja": { "s": 640, "side": -10, "h": 8, "yawDeg": -4.5, "pitchDeg": 4, "fov": 45 },
+  "capovento": { "s": 420, "side": -35, "h": 20, "yawDeg": 11.8, "pitchDeg": -1, "fov": 40 },
+  "kesselberg": { "s": 850, "side": -15, "h": 50, "yawDeg": 140.4, "pitchDeg": -19.7, "fov": 55 },
+  "oberjoch": { "s": 3192, "side": -14, "h": 35, "yawDeg": 114.3, "pitchDeg": -16.4, "fov": 50 }
+}

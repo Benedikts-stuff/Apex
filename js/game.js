@@ -2082,7 +2082,7 @@
   }
   /* the track pictures (assets/tracks/<id>.webp, rendered from the game): only the tracks listed here have one, so a file that is not
      there is never asked for (no 404 in the console); they load with the menu, and until a picture is in its card shows a quiet placeholder */
-  const TRACK_PICS = [];
+  const TRACK_PICS = ['pass', 'waldring', 'waldmoto', 'capovento', 'mesaroja', 'kesselberg', 'oberjoch'];      // (all 7, tools/ui/trackshots.mjs)
   const PIC_V = (() => { const sc = document.currentScript, m = sc && /[?&]v=([^&]+)/.exec(sc.src); return m ? '?v=' + m[1] : ''; })();
   const PICS = {};      // id -> 'load' | 'ok' | 'none' (its file failed: the placeholder stays)
   function trackPic(id) {
@@ -2747,7 +2747,7 @@
       // the menu needs your bike, the rider and the garage - no world: that is built at START, whatever track is saved
       try { await AX.Assets.ensureBike(S.bike); await AX.Assets.loadAll((f) => { $('loadText').textContent = T.loading + ' ' + Math.round(f * 100) + '%'; }); } catch (e) { console.warn('assets', e); }
       try { await AX.Garage.build(garage, { renderer }); } catch (e) { console.warn('garage', e); }      // (the menu comes anyway: the garage falls back to a bare stage, js/garage.js)
-      toMenu(); G._ready = true;
+      toMenu(); G._ready = true; TRACK_PICS.forEach(trackPic);      // (every track's picture with the menu: browsing the cards finds each one there)
       // the other bikes behind the menu, one by one: each one in, its card gets its picture
       AX.Assets.loadOtherBikes(() => { if (!MS.profT) MS.profT = setTimeout(makeProfiles, 60); }); show('loading', false); requestAnimationFrame(frame); setTimeout(welcomeName, 700); AX.Online.check().then(() => { if (G.state === 'menu') renderMenu(); });
       const lc = AX.Online.Lobby.cleanCode(new URLSearchParams(location.search).get('lobby'));
