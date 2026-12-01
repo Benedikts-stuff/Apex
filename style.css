@@ -618,10 +618,10 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .tk-card .tb .tb-me { margin-top: 4px; } .tk-card .tb .tb-me b { width: auto; font-size: 0.8em; letter-spacing: 0.18em; }
 .tk-card .tb .tb-empty { display: block; padding-top: 4px; color: var(--paper-dim); font-size: clamp(11px, 1.4vh, 14px); line-height: 1.45; }
 /* ---- GARAGE's bike card (game.js bikeCardMain): the track card's sibling (same frame, head, name and count, shared above) - its class and
-   engine, the side view small (the big picture is the bike on the stand), TEMPO / SCHUB / HANDLING as bars of one length (one grid column).
+   engine, a big side view as wide as the card (2 : 1, at most 28vh so the card stays clear of the footer; drawn at 2x), TEMPO / SCHUB / HANDLING as bars of one length (one grid column).
    .loading while the picked bike's file is still coming: the side view dimmed, LÄDT …, a stripe gliding along its foot (transform only) */
 .bk-kind { margin-top: clamp(4px, 0.8vh, 10px); text-align: center; font-size: clamp(10px, min(1.3vh, 0.85vw), 14px); letter-spacing: 0.08em; color: var(--paper-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bk-vis { position: relative; height: clamp(70px, 13vh, 150px); margin-top: clamp(8px, 1.3vh, 16px); border-radius: 4px; background: rgba(243, 239, 230, 0.04); overflow: hidden; }
+.bk-vis { position: relative; aspect-ratio: 2 / 1; max-height: 28vh; margin-top: clamp(8px, 1.3vh, 16px); border-radius: 4px; background: rgba(243, 239, 230, 0.04); overflow: hidden; }
 .bk-side { display: block; width: 100%; height: 100%; object-fit: contain; -webkit-user-drag: none; pointer-events: none; transition: opacity 0.2s; }
 .bk-load { position: absolute; left: 0; right: 0; bottom: clamp(6px, 1vh, 12px); text-align: center; font-style: normal; font-size: clamp(10px, 1.25vh, 14px); font-weight: 600; letter-spacing: 0.24em; color: var(--accent); white-space: nowrap; }
 .bk-card.loading .bk-side { opacity: 0.3; }
@@ -641,14 +641,14 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .as-row .seg, .as-pick { box-sizing: border-box; width: 100%; margin-top: clamp(4px, 0.6vh, 8px); padding: 3px; border-radius: 5px; background: rgba(243, 239, 230, 0.05); border: 1px solid rgba(243, 239, 230, 0.08); cursor: pointer; transition: border-color 0.15s; }
 .as-row .seg { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; }
 .as-row .seg span { min-width: 0; padding: clamp(4px, 0.8vh, 9px) 2px; border-radius: 3px; text-align: center; font-size: clamp(10px, min(1.45vh, 0.9vw), 16px); font-weight: 600; letter-spacing: 0.06em;
-  color: var(--paper-dim); white-space: nowrap; overflow: hidden; transition: background 0.12s, color 0.12s; }
+  color: var(--paper-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background 0.12s, color 0.12s; }
 .as-row .seg span:hover { color: var(--paper); background: rgba(243, 239, 230, 0.1); }
 .as-row .seg span.on { color: #141518; background: var(--paper); }
 .as-row.focus .seg, .as-row.focus .as-pick { border-color: var(--accent); }
 .as-row.focus .seg span.on { background: var(--accent); }
 .mm-row.as-cam { margin-top: clamp(12px, 2vh, 26px); padding-top: clamp(10px, 1.6vh, 20px); border-top: 1px solid rgba(243, 239, 230, 0.12); }
 .as-pick { display: flex; align-items: center; }
-.as-pick b { flex: 1 1 0; min-width: 0; padding: clamp(4px, 0.8vh, 9px) 2px; text-align: center; font-size: clamp(10px, min(1.45vh, 0.9vw), 16px); font-weight: 600; letter-spacing: 0.14em; white-space: nowrap; overflow: hidden; }
+.as-pick b { flex: 1 1 0; min-width: 0; padding: clamp(4px, 0.8vh, 9px) 2px; text-align: center; font-size: clamp(10px, min(1.45vh, 0.9vw), 16px); font-weight: 600; letter-spacing: 0.14em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .as-chev { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; width: clamp(26px, 2.2vw, 40px); align-self: stretch; border-radius: 3px; color: var(--paper-dim); transition: color 0.15s, background 0.15s; }
 .as-chev:hover { color: var(--paper); background: rgba(243, 239, 230, 0.1); }
 .as-row.focus .as-chev { color: var(--accent); }

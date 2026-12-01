@@ -91,7 +91,7 @@
   // the main menu's two tabs: your bike and aids (GARAGE), the track, weather, mode and lobby (FAHREN)
   Object.assign(STR.de, { tabGarage: 'GARAGE', tabFahren: 'FAHREN' }); Object.assign(STR.en, { tabGarage: 'GARAGE', tabFahren: 'RIDE' });
   // GARAGE: the bike card's mark while the picked bike's file is still coming; the aids panel's first row (its heading is FAHRHILFEN)
-  Object.assign(STR.de, { bkLoading: 'LÄDT …', asPreset: 'VOREINSTELLUNG' }); Object.assign(STR.en, { bkLoading: 'LOADING …', asPreset: 'PRESET' });
+  Object.assign(STR.de, { bkLoading: 'LÄDT …', asPreset: 'VOREINSTELLUNG', oneCyl: '1 Zyl.' }); Object.assign(STR.en, { bkLoading: 'LOADING …', asPreset: 'PRESET', oneCyl: '1 cyl.' });
   // the lobby's rules: the host kicks one out (asked once more), the race ends 45 s after the first finisher, the one still out is not counted
   Object.assign(STR.de, { lbKick: 'RAUSWERFEN', lbKickAsk: 'RAUSWERFEN?', lbKicked: 'Vom Gastgeber aus der Lobby entfernt.', endIn: 'ENDE IN', netDnf: 'nicht im Ziel', backLobby: 'ZURÜCK ZUR LOBBY', lbAtResults: 'beim Ergebnis' });
   Object.assign(STR.en, { lbKick: 'REMOVE', lbKickAsk: 'REMOVE?', lbKicked: 'The host removed you from the lobby.', endIn: 'ENDS IN', netDnf: 'DNF', backLobby: 'BACK TO THE LOBBY', lbAtResults: 'at the results' });
@@ -2107,7 +2107,7 @@
     else h = '<div class="tb-row ph"></div>'.repeat(3);
     return '<div class="tb">' + h + '</div>';
   }
-  /* the bike from the side, for its card: drawn once per bike with a small renderer of its own (transparent), then kept as a picture */
+  /* the bike from the side, for its card: drawn once per bike with a renderer of its own (transparent, 720 x 360: twice what the card shows at 1280, so sharp up to 2560), then kept as a picture */
   const PROFILES = {};
   function bikeProfile(id) {
     const p = PROFILES[id]; if (p) return p === 'none' ? null : p;
@@ -2117,7 +2117,7 @@
   function makeProfiles() {
     MS.profT = null; let r = null;
     try {
-      const W = 360, Hh = 180; r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+      const W = 720, Hh = 360; r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
       r.setPixelRatio(1); r.setSize(W, Hh, false); r.outputEncoding = THREE.sRGBEncoding; r.toneMapping = THREE.ACESFilmicToneMapping; r.setClearColor(0x000000, 0);
       const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(16, W / Hh, 0.1, 100);
       scene.add(new THREE.HemisphereLight(0xfff1e0, 0x30343c, 1.15));
@@ -2143,11 +2143,13 @@
   /* GARAGE's bike card: one big card, the chosen bike alone - its name and count between the chevrons, its class and engine, its
      side view small (the big picture is the bike on the stand), TEMPO / SCHUB / HANDLING as bars of one length. While its file is still
      coming (the stand keeps the old bike: showBike) the card says so (.loading) */
+  // a bike's class, engine and power in the chosen language (the bike data writes a single as '1 Zyl.')
+  const bikeKind = (s) => s.cls + ' · ' + s.engineLabel.replace('1 Zyl.', T.oneCyl) + ' · ' + s.power + ' kW';
   function bikeCardMain(id) {
     const s = AX.BIKES[id], st = s.stats || {}, im = bikeProfile(id), L = AX.BIKE_ORDER, wait = !AX.Assets.bikeReady(id);
     return '<div class="bk-card' + (wait ? ' loading' : '') + '" data-bike="' + id + '">' +
       '<div class="tk-head">' + CHEV[0] + '<div class="bk-name"><h3>' + escH(s.name) + '</h3><span class="bk-count">' + (L.indexOf(id) + 1) + ' / ' + L.length + '</span></div>' + CHEV[1] + '</div>' +
-      '<div class="bk-kind">' + escH(s.cls + ' · ' + s.engineLabel + ' · ' + s.power + ' kW') + '</div>' +
+      '<div class="bk-kind">' + escH(bikeKind(s)) + '</div>' +
       '<div class="bk-vis">' + (im ? '<img class="bk-side" src="' + im + '" alt="">' : '<div class="bk-side ph"></div>') + (wait ? '<i class="bk-load">' + T.bkLoading + '</i>' : '') + '</div>' +
       '<div class="bk-bars">' + [['speed', st.speed], ['accel', st.accel], ['agility', st.agility]].filter((q) => q[1] != null)
         .map((q) => '<span>' + T[q[0]] + '</span><b style="--v:' + Math.round(q[1] * 100) + '%"></b>').join('') + '</div></div>';
@@ -2523,7 +2525,7 @@
     }
     if (scr === 'race' || scr === 'friends') {
       const s = AX.BIKES[S.bike], st = s.stats;
-      bi.innerHTML = '<div class="k">' + T.chooseBike + '</div><h3>' + s.name + '</h3><p>' + s.cls + ' · ' + s.engineLabel + ' · ' + s.power + ' kW</p><div class="stats">' +
+      bi.innerHTML = '<div class="k">' + T.chooseBike + '</div><h3>' + s.name + '</h3><p>' + escH(bikeKind(s)) + '</p><div class="stats">' +
         [['speed', st.speed], ['accel', st.accel], ['torque', st.torque], ['agility', st.agility], ['lean', st.lean], ['brake', st.brake]].filter((q) => q[1] != null).map((q) => '<span>' + T[q[0]] + '</span><b style="--v:' + Math.round(q[1] * 100) + '%"></b>').join('') + '</div>';
     } else bi.innerHTML = '';
     const d = AX.TRACKS[S.track], tr = thumbTrack(S.track), rec = loadRec(S.track, S.bike), rt = rec && rec.t;

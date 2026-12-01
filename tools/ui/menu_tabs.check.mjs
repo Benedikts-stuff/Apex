@@ -7,7 +7,7 @@
    row as wide as the card in three equal fields, both inside the left column at every usual window; a guest's card locked with the note.
    GARAGE (Task 5): one bike card, its count "i / n", TEMPO / SCHUB / HANDLING as bars of one length; a picked bike that is loaded on
    the stand at once, one still loading: its card at once with the loading mark and the old bike on the stand until the file is in;
-   seven fast presses end with the stand on the last pick; the aids in one panel, a label above one bar each, all bars one width and
+   eight fast presses end with the stand on the last pick (not the first); the bike's picture big (2x, >= 0.9 of the card, >= 130 px); the aids in one panel, a label above one bar each, all bars one width and
    each bar's fields one width, at every usual window; the camera a chooser ‹ VERFOLGER › through its five values.
    Writes shots/task-2-garage.png, task-2-fahren.png, task-4-fahren-1280.png, task-4-fahren-1920.png, task-5-garage-1280.png,
    task-5-garage-1920.png and task-5-loading-1280.png when run with SHOTS=dir (SHOTS_ONLY=regex: only the names it matches).
@@ -208,6 +208,13 @@ try {
   ok(b.n === 1 && b.id === BO[0] && b.ids.join() === BO[0], 'one bike card, nothing of another bike in the page (' + b.n + ' cards, ids ' + b.ids + ')');
   ok(b.count === '1 / ' + NB, 'the first bike reads 1 / ' + NB + ' (' + b.count + ')');
   ok(/TEMPO/.test(b.text) && /SCHUB/.test(b.text) && /HANDLING/.test(b.text) && b.bars.length === 3 && Math.max(...b.bars) - Math.min(...b.bars) <= 1 && b.bars[0] > 60, 'TEMPO, SCHUB, HANDLING: three bars of one length (' + b.bars + ')');
+  // the bike's picture big: nearly the card's inner width, at least 130 px high, drawn sharp (2x), the card clear of the footer (1280x720)
+  const pic = await page.ev(`(() => { const c = document.querySelector('#mMain .bk-card'), v = c.querySelector('.bk-vis'), cs = getComputedStyle(c), f = document.getElementById('mFoot').getBoundingClientRect();
+    const inner = c.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), r = v.getBoundingClientRect(), im = v.querySelector('img.bk-side'), cr = c.getBoundingClientRect();
+    return { w: Math.round(r.width), h: Math.round(r.height), inner: Math.round(inner), img: im ? im.naturalWidth : -1, bottom: Math.round(cr.bottom), foot: Math.round(f.top) }; })()`);
+  ok(pic.w >= 0.9 * pic.inner && pic.h >= 130, 'the bike\'s picture big: ' + pic.w + 'x' + pic.h + ' in a card ' + pic.inner + ' px wide inside');
+  ok(pic.img >= 720, 'its side view drawn at 2x (' + pic.img + ' px wide)');
+  ok(pic.bottom <= pic.foot, 'the card clear of the footer (card bottom ' + pic.bottom + ', footer top ' + pic.foot + ')');
   await page.key('ArrowLeft'); b = await bk();
   ok(b.n === 1 && b.count === NB + ' / ' + NB && b.id === BO[NB - 1] && b.ids.join() === b.id, 'ArrowLeft from the first: ' + NB + ' / ' + NB + ', ' + BO[NB - 1] + ' alone (' + b.count + ', ' + b.ids + ')');
   await page.ev('document.querySelector("#mMain .bk-card [data-step=\\"1\\"]").click()'); b = await bk();
@@ -232,13 +239,13 @@ try {
   await unstub(); await frames(2); b = await bk();
   ok(b.garage === slow && !b.loading, 'its file in: the stand shows ' + b.garage + ', the loading mark gone');
   // seven fast presses, one bike on the way not loaded (its file comes in only after the last press): the stand ends on the last pick
-  const late = nextId(slow, 2);
+  const late = nextId(slow, 2), end = nextId(slow, 8);      // (eight presses over seven bikes: the burst ends one past where it began)
   await stub(late);
-  await page.ev(`(() => { for (let i = 0; i < 7; i++) for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code: 'ArrowRight', key: 'ArrowRight', bubbles: true, cancelable: true })); })()`);
+  await page.ev(`(() => { for (let i = 0; i < 8; i++) for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code: 'ArrowRight', key: 'ArrowRight', bubbles: true, cancelable: true })); })()`);
   await frames(2); b = await bk();
-  ok(b.bike === slow && b.garage === b.bike && !b.loading, '7 fast ArrowRight: the card and the stand on ' + b.bike + ' (stand ' + b.garage + ')');
+  ok(b.bike === end && b.bike !== slow && b.garage === b.bike && !b.loading, '8 fast ArrowRight: the card and the stand on ' + b.bike + ', not the start ' + slow + ' (stand ' + b.garage + ')');
   await unstub(); await frames(2); b = await bk();
-  ok(b.garage === b.bike && b.bike === slow, '... and the late file of ' + late + ' does not take the stand (' + b.garage + ')');
+  ok(b.garage === b.bike && b.bike === end, '... and the late file of ' + late + ' does not take the stand (' + b.garage + ')');
   // the rider aids: one panel, a label above one bar each; the camera a chooser ‹ VERFOLGER ›, Left / Right through its five values
   const ev0 = await page.ev('__even()');
   ok(ev0.ok, 'the aid bars one width, each bar\'s fields one width (' + JSON.stringify(ev0) + ')');
