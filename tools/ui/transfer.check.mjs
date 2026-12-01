@@ -5,7 +5,7 @@
    - Page 2 (127.0.0.1) has its own player P2 and opens the link: the fragment is gone from the address at once (a ?lobby= query stays),
      the box asks. NEIN by the pad's B: P2 kept. Opened again, JA by keys (Left, Enter): AX.Online.me is P1, stored too.
    - A bad fragment asks nothing and is gone from the address too.
-   Writes shots/task-11-confirm.png and shots/task-11-profile.png (1280x720) when run with SHOTS=dir.   node tools/ui/transfer.check.mjs */
+   Writes shots/task-11-confirm.png, task-11-profile.png and task-11-copyfail.png (1280x720) when run with SHOTS=dir.   node tools/ui/transfer.check.mjs */
 import path from 'path';
 import { startServer, openGame, sleep } from './lib.mjs';
 
@@ -40,6 +40,25 @@ try {
   ok(tt === 'Wer diesen Link hat, fährt unter deinem Namen.', 'the warning shows: ' + tt);
   if (shots) { await A.ev('window.__toast = null'); await A.ev('document.getElementById("toast").classList.contains("show") || [...document.querySelectorAll("#mMain [data-corner]")].find((e) => e.textContent.includes("WEITERFAHREN")).click()'); await sleep(600); await A.shot(path.join(shots, 'task-11-profile.png')); }
 
+  ok((await A.ev('(document.querySelector("#mMain .corner-note") || {}).textContent')) === 'Deine Zeiten hängen an diesem Browser.', 'the note that times belong to this browser stands with the item');
+
+  // the clipboard refuses (a pad press in Firefox / Safari, http, no permission): the link in a box to copy by hand, never in a toast
+  await A.ev('(() => { navigator.clipboard.writeText = () => Promise.reject(new Error("denied")); window.__toast = null; })()');
+  await A.ev('[...document.querySelectorAll("#mMain [data-corner]")].find((e) => e.textContent.includes("WEITERFAHREN")).click()');
+  await A.waitFor('document.getElementById("nameBox") && !document.getElementById("nameBox").classList.contains("hidden")', 5000);
+  const fb = await A.ev('(() => { const i = document.getElementById("nameIn"); return { mode: document.getElementById("nameBox").mode, v: i.value, ro: i.readOnly, sel: i.selectionStart === 0 && i.selectionEnd === i.value.length, why: document.getElementById("nameWhy").textContent, toast: window.__toast || "", focus: document.activeElement === i }; })()');
+  ok(fb.mode === 'show' && fb.v === link && fb.ro && fb.sel && fb.focus, 'clipboard refused: the link stands in a read-only, selected, focused field');
+  ok(fb.why === 'Wer diesen Link hat, fährt unter deinem Namen.', 'with the warning beside it');
+  ok(!fb.toast.includes('#me=') && !fb.toast.includes(P1.secret), 'and no toast carries the link');
+  if (shots) await A.shot(path.join(shots, 'task-11-copyfail.png'));
+  await A.pad({ id: 'Standard Gamepad', buttons: [0, 1] }); await sleep(1200); await A.pad(null);
+  await A.waitFor('document.getElementById("nameBox").classList.contains("hidden")', 5000);
+  ok(!(await A.ev('APEX.nameOpen')), 'pad A / B closes the box');
+  await A.ev('[...document.querySelectorAll("#mMain [data-corner]")].find((e) => e.textContent.includes("WEITERFAHREN")).click()');
+  await A.waitFor('document.getElementById("nameBox").mode === "show" && !document.getElementById("nameBox").classList.contains("hidden")', 5000);
+  await key(A, 'Escape'); await A.waitFor('document.getElementById("nameBox").classList.contains("hidden")', 5000);
+  ok(true, 'Esc closes it too');
+
   // page 2: its own player, the link opened. NEIN by the pad
   B = await openGame(srv.port, { host: '127.0.0.1', storage: { apex_online_v1: P2 }, settings: SET, query: '?lobby=TESTA' + u.hash, size: [1280, 720] });
   await B.waitFor(MENU, 300000); await B.waitFor(BOX, 20000);
@@ -49,6 +68,8 @@ try {
   ok(await B.ev('document.querySelector("#takeBtns .on").textContent') === 'NEIN', 'NEIN is chosen at first');
   ok((await B.ev('document.getElementById("nameHint").textContent')).includes('NEIN'), 'the hint row names Esc: NEIN');
   ok(await B.ev('AX.Online.Lobby.status') !== 'in', 'the lobby waits behind the question');
+  ok(await B.ev('document.getElementById("nameKick").textContent') === 'WEITERFAHREN', 'the box has its own kicker');
+  ok(await B.ev('document.getElementById("takeBtns").nextElementSibling.id') === 'nameHint', 'the hints stand below the buttons');
   if (shots) await B.shot(path.join(shots, 'task-11-confirm.png'));
   await B.pad({ id: 'Standard Gamepad', buttons: [0, 1] }); await sleep(250); await B.pad(null);
   await B.waitFor('document.getElementById("nameBox").classList.contains("hidden")', 5000);
@@ -77,6 +98,18 @@ try {
   await C.waitFor(MENU, 300000); await sleep(1500);
   ok(await C.ev('location.hash') === '' && !(await C.ev(BOX)) && !(await C.ev('AX.Online.Lobby.status === "in"')), 'a bad fragment: gone from the address, no question');
   ok(await C.ev('AX.Online.me.id') === P2.id, 'and his player stays');
+
+  // the link pasted into a tab where the game is already open (no reload, only a hashchange): out of the address at once, then asked
+  await C.ev('location.hash = ' + JSON.stringify(u.hash));
+  await C.waitFor(BOX, 10000);
+  ok(await C.ev('location.hash') === '', 'hashchange: the fragment is gone from the address, the box asks');
+  await key(C, 'Escape'); await C.waitFor('document.getElementById("nameBox").classList.contains("hidden")', 5000);
+  // the link of the player he already is: stripped, nothing asked
+  const own = '#me=' + Buffer.from(JSON.stringify(P2)).toString('base64url');
+  await C.ev('location.hash = ' + JSON.stringify(own)); await sleep(1500);
+  ok(await C.ev('location.hash') === '' && !(await C.ev(BOX)), 'the link of his own player: stripped, no question');
+  await C.ev('location.hash = ' + JSON.stringify(u.hash));
+  await C.waitFor(BOX, 10000); ok(true, 'and again a different player: asked');
 } catch (e) { console.log('FAIL ' + e.message); bad++; }
 finally { for (const p of [A, B, C]) if (p) await p.close(); srv.stop(); }
 process.exit(bad ? 1 : 0);
