@@ -638,7 +638,8 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .mm-col .mm-chev { width: var(--chev); margin: 0; }
 /* the weather, the modes, the laps: equal fields across the column */
 .mm-col .mm-modes { flex-wrap: wrap; gap: 6px; margin: 0; }
-.mm-col .mm-modes span { flex: 1 1 0; min-width: 0; padding: 9px 4px; text-align: center; font-size: clamp(11px, 1.6vh, 18px); letter-spacing: 0.1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* (the text sized by the column's width, not the window's height: MULTIPLAYER and ABENDSONNE whole in a third of the column at any shape) */
+.mm-col .mm-modes span { flex: 1 1 0; min-width: 0; padding: 9px 3px; text-align: center; font-size: clamp(10px, min(1.6vh, calc(min(26vw, 460px) / 30)), 18px); letter-spacing: 0.06em; white-space: nowrap; }
 .mm-col .mm-weather .lock-note { flex-basis: 100%; margin: 2px 0 0; }
 /* the bike's settings: one card a row, as wide as the column */
 .mm-col .mm-aid .scard { flex: 1 1 auto; min-width: 0; max-width: none; padding: clamp(8px, 1.05vh, 14px) clamp(12px, 1.3vh, 20px); }

@@ -2023,7 +2023,7 @@
     if (from === 'settings' && s !== 'settings') dropGfx();
     if (s === 'main') { if (from === 'settings' || from === 'controls') MS.row = 'corner'; else if (UP[from] === 'main') { MS.tab = 'fahren'; MS.row = 'mode'; } else MS.row = 'start'; }      // (back where you were: the corner, or the mode row on FAHREN)
     if (s === 'tt' || s === 'race' || s === 'friends') { S.pick = s; save(); MS.prow = 0; MS.pcol = {}; }
-    if (s === 'lobby') MS.row = 'start';      // (the lobby: START for the host, READY for a guest)
+    if (s === 'lobby') { MS.tab = AX.MenuNav.START_TAB; MS.row = 'start'; }      // (the lobby: on FAHREN, START for the host, READY for a guest - from whichever tab it was opened)
     LISTS.m.sel = 0;
     renderMenu();
   }

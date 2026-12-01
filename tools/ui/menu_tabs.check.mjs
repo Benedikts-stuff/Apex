@@ -45,7 +45,20 @@ try {
   const kb0 = await kbds();
   ok(/\bQ\b/.test(kb0) && /\bE\b/.test(kb0), 'the footer shows the tab keys Q E (' + kb0 + ')');
   const box0 = await startBox();
+  // the mode and weather labels whole, inside their column, at every usual window (online: three modes)
+  const up0 = await page.ev('AX.Online.up');
+  await page.ev('AX.Online.up = true; APEX._ui.renderMain()');
+  ok(await page.ev('document.querySelectorAll("#mMain [data-row=mode] span").length') === 3, 'online: three modes');
   await shot('task-2-fahren.png');
+  for (const [w, h] of [[1280, 720], [1280, 800], [1280, 1024], [1440, 900], [1512, 982], [1920, 1080], [2560, 1440]]) {
+    await page.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(200);
+    const cut = await page.ev(`(() => { APEX._ui.renderMain(); return [...document.querySelectorAll('#mMain .mm-col .mm-modes span, #mMain .mm-col .mm-weather span')].filter((s) => {
+      const c = s.closest('.mm-col').getBoundingClientRect(), r = s.getBoundingClientRect();
+      return s.scrollWidth > s.clientWidth || r.left < c.left - 0.5 || r.right > c.right + 0.5; }).map((s) => s.textContent + ' ' + s.clientWidth + '/' + s.scrollWidth); })()`);
+    ok(cut.length === 0, w + 'x' + h + ': every mode and weather label whole and inside its column' + (cut.length ? ' (' + cut.join(', ') + ')' : ''));
+  }
+  await page.cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }); await sleep(200);
+  await page.ev('AX.Online.up = ' + JSON.stringify(up0) + '; APEX._ui.renderMain()');
 
   // Escape on the solo main screen does nothing
   await page.key('Escape'); await sleep(100);
@@ -111,6 +124,11 @@ try {
   ok(await row() === 'abs' && await page.ev('APEX._settings.abs') === 1, 'a click on ABS NUR VORNE: the abs row, abs 1');
   for (let i = 0; i < 4; i++) await page.key('ArrowDown');
   ok(await row() === 'start', 'down to START');
+  // a lobby opened from GARAGE (its START with MULTIPLAYER chosen) shows FAHREN: the code and the players
+  await page.ev('APEX._ui.goScr("lobby")');
+  ok(await page.ev('APEX._ms.scr') === 'lobby' && await tab() === 'fahren' && await row() === 'start' && !!(await page.ev('document.querySelector("#mMain .lobby-panel")')), 'a lobby entered from GARAGE: on FAHREN, START, the lobby panel');
+  await page.ev('APEX._ui.goScr("main")'); await page.key('KeyQ');
+  ok(await page.ev('APEX._ms.scr') === 'main' && await tab() === 'garage' && await row() === 'start', 'back on the main screen, GARAGE, START');
   await shot('task-2-garage.png');
 
   // START on GARAGE starts the mode chosen on FAHREN
