@@ -453,6 +453,17 @@
       plate: [0.749, 0.79, 0.12, 25], plateFixed: true, side: [-0.76, 0.90, 0.144, 0.12, -0.465],      // (plate and side measured on the finished shells by ray casts - the board's face at y 0.79 leans back 25 degrees, the tail's flank at x -0.76 faces 26.6 degrees up - not the export's first guesses)
       damper: [[0.3698, 0.8471, -0.11], [0.4621, 0.898, -0.03], 0.085, 0.012],
       fit: { hip: [-0.215, 0.87], sh: [0.156, 1.16, 0.246, 1.07], foot: [-0.19, 0.475, 0.215], pov: [-0.075, 1.37, 0.36], chest: [-0.03, 0.47, 0.36], chestLegs: false } },
+    /* the adventure bike (tools/blender_terra.py): a restyled bought-in model (CC BY 4.0, CREDITS.md), every point measured on it (blender/renders/terra_export.json).
+       Its Telelever front is drawn as a plain telescopic fork (the sliders run on the upper tubes, whose line is the steering axis; forkMax 0.10: the
+       tyre clears the radiator liners); tele: the A-arm, an assembly of its own, turns about its pivot on the engine [x, y] so that its front end
+       follows the ball joint on the sliders' bridge [x, y]. Shaft drive: no chain (chain null); the shock acts on the Paralever directly (link 0);
+       hose null: the model's own lines stay as they are. exits: the slip-on's two big outlets, one above the other. No number on it (no plate, no side) */
+    terra: { wb: 1.5165, Rr: 0.3286, Rf: 0.322, rake: 22.96, head: [0.4313, 1.1], PIV: [-0.1566, 0.4578], S0: [-0.2967, 0.6244], S1: [-0.3666, 0.4009], SPR: [-0.1566, 0.4578], chain: null, hose: null,
+      tele: [[0.3704, 0.6565], [0.5849, 0.6739]], travel: 1.5, forkMax: 0.1, link: 0, tyre: { ar: 0.0516, br: 0.0829, af: 0.0361, bf: 0.0734 }, clear: true,
+      ex: [[-0.8911, 0.7713, 0.16], [-0.8241, 0.5664, 0.0], 0.0185], exits: [[[-0.8911, 0.7713, 0.16], [-0.8241, 0.5664, 0.0], 0.0185], [[-0.92, 0.7293, 0.16], [-0.8241, 0.5664, 0.0], 0.0185]],
+      heat: { f: [0.112, 0.1474, 0.0629], r: [0.085, 0.1171, -0.0627], glow: [[[-0.8746, 0.76, 0.16], [-0.8241, 0.5664, 0.0], 0.017], [[-0.9035, 0.718, 0.16], [-0.8241, 0.5664, 0.0], 0.017]] },
+      bar: [0.2993, 1.1576, 0.3932], grip: [0.2993, 1.1576, 0.3932, -0.4215, -0.0129, 0.9067], lever: [0.05, -0.013], dash: [0.5214, 1.1703, 38.2, 0.813], povMove: [0.18, 0.06, 0.08], steerMax: 0.4, gripFollow: true,
+      fit: { hip: [-0.27, 0.9552], sh: [-0.08, 1.4452, 0.06, 1.3652], foot: [-0.2332, 0.419, 0.215], leanVis: 0.84, pov: [-0.27, 1.6452, 0.36], chest: [0.125, 0.55, 0.42] } },
     corsa600: { wb: 1.38, Rr: 0.317, Rf: 0.30, rake: 24, head: [0.4145, 0.8451], PIV: [-0.1, 0.43], S0: [-0.145, 0.665], S1: [-0.208, 0.325], SPR: [-0.0287, 0.435], chain: [0.0407, 0.1037, -0.122, 110],
       hose: [[0.5461, 0.746, 0.02], [0.5466, 0.6959, 0.07], [0.5269, 0.5558, 0.093], [0.5538, 0.4583, 0.099], [0.5084, 0.3127, 0.085]], hoseSides: [-1, 1],
       forkMax: 0.12, link: 0.4, linkage: { F0: [-0.13, 0.3], R0: [-0.325, 0.338], R2: [-0.185, 0.255] }, tyre: { ar: 0.0505, br: 0.096, af: 0.042, bf: 0.06 }, clear: true,
@@ -595,7 +606,7 @@
     const wheelF = new THREE.Mesh(wheelGeometry(Rf, wF, RIMS[spec.id] || 0x222, false), mats.gloss);
     const wfHolder = new THREE.Group(); wfHolder.applyMatrix4(M(hx, Rf, 0).premultiply(inv)); wfHolder.add(wheelF); steerG.add(wfHolder);
     // where each tyre touches the road the ground shader darkens it (contactGround, contactUpdate): half the tread's width [m], front and rear
-    const tw = spec.id === 'supermoto' ? [0.055, 0.075] : spec.id === 'rally' ? [0.045, 0.07] : [0.06, 0.095];
+    const tw = spec.id === 'supermoto' ? [0.055, 0.075] : spec.id === 'rally' ? [0.045, 0.07] : spec.id === 'terra' ? [0.05, 0.08] : [0.06, 0.095];
     const wheelR = new THREE.Mesh(wheelGeometry(Rr, wR, RIMS[spec.id] || 0x222, true), mats.gloss); wheelR.position.set(-hx, Rr, 0); bodyG.add(wheelR);
 
     // ---- Blender superbike (faired bikes): swap the procedural parts for the modelled ones, keep the rig
@@ -658,12 +669,20 @@
           lk = { linkG, rodG, F0, r0: R0.clone().sub(PIV), s1: S1.clone().sub(F0), a, b, tr: MD.linkRange || [-0.24, 0.11], a0: Math.atan2(R2.y - F0.y, R2.x - F0.x), b0: Math.atan2(R2.y - R0.y, R2.x - R0.x),
             sg: (R2.x - F0.x) * -dy + (R2.y - F0.y) * dx > 0 ? 1 : -1 };      // sg: which side of the line pivot - swingarm eye the rocker's eye lies on (it stays there)
         }
+        // the Telelever's A-arm (the TERRA): it turns about its pivot on the engine so that its front end stays on the ball joint, which rides on the sliders
+        let tele = null;
+        if (MD.tele && AX.Assets.has(nm + 'tele')) {
+          const TP = V3(MD.tele[0][0] * sx, MD.tele[0][1], 0), TB = V3(MD.tele[1][0] * sx, MD.tele[1][1], 0), teleG = new THREE.Group(); teleG.position.copy(TP); susG.add(teleG);
+          merged(nm + 'tele', Tm(TP)).forEach((m) => teleG.add(m));
+          const ball = new THREE.Object3D(); ball.position.copy(TB).applyMatrix4(inv); forkG.add(ball);      // (in the fork's frame: it slides with the sliders)
+          tele = { g: teleG, ball, P: TP, a0: Math.atan2(TB.y - TP.y, TB.x - TP.x) };
+        }
         // chain: outer and inner links by turns, laid round the two sprockets every frame
-        const NL = MD.chain[3], pitch = 0.01634, chain = [0, 1].map((k) => { const im = new THREE.InstancedMesh(linkGeometry(!k, pitch), mats.metal, NL / 2); im.frustumCulled = false; susG.add(im); return im; });
+        const NL = MD.chain ? MD.chain[3] : 0, pitch = 0.01634, chain = MD.chain ? [0, 1].map((k) => { const im = new THREE.InstancedMesh(linkGeometry(!k, pitch), mats.metal, NL / 2); im.frustumCulled = false; susG.add(im); return im; }) : null;      // (none on a shaft drive: MD.chain null)
         // brake hoses from the splitter on the lower clamp down to the calipers: the top is clamped, the bottom rides with the fork
-        const HP = MD.hose, hoses = MD.hoseSides.map((sd) => {
+        const HP = MD.hose, hoses = !HP ? [] : MD.hoseSides.map((sd) => {      // (MD.hose null: the model's own lines)
           const m = hoseMesh(mats.metal, 0x3c3e43, 22, 6); m.userData.pts = HP.map((q) => V3(q[0] * sx, q[1], q[2] * sd).applyMatrix4(inv)); m.userData.cur = m.userData.pts.map((q) => q.clone()); steerG.add(m); return m; });
-        susp = { forkG, swingG, shU, shL, spring, chain, hoses, PIV, S0, SPR, k: MD.travel || 1, dmax: MD.forkMax || 0.13, link: MD.link || 0, lk, r1: MD.chain[0], r2: MD.chain[1], cz: MD.chain[2], s1r: S1.clone().sub(PIV), sl, L: Math.hypot(-hx - PIV.x, Rr - PIV.y), psi0: Math.atan2(Rr - PIV.y, -hx - PIV.x), axle0: wfHolder.position.clone(), NL, pitch, d: 1, th: 0, ph: 0, top: 0 };
+        susp = { forkG, swingG, shU, shL, spring, chain, hoses, tele, PIV, S0, SPR, k: MD.travel || 1, dmax: MD.forkMax || 0.13, link: MD.link || 0, lk, r1: MD.chain ? MD.chain[0] : 0, r2: MD.chain ? MD.chain[1] : 0, cz: MD.chain ? MD.chain[2] : 0, s1r: S1.clone().sub(PIV), sl, L: Math.hypot(-hx - PIV.x, Rr - PIV.y), psi0: Math.atan2(Rr - PIV.y, -hx - PIV.x), axle0: wfHolder.position.clone(), NL, pitch, d: 1, th: 0, ph: 0, top: 0 };
         // number and name on the tank side panels
         for (const [dn, tex] of [['decalR', panelTexture(rider.num)], ['decalL', panelTexture(null)]]) {
           if (!AX.Assets.has(nm + dn)) continue;
@@ -739,7 +758,7 @@
       for (const q of HT.glow) { const ex = put(new THREE.CircleGeometry(q[2], 20), mE, susG, q[0][0] * wb / BWB, q[0][1], q[0][2]); ex.quaternion.setFromUnitVectors(V3(0, 0, 1), V3(q[1][0], q[1][1], q[1][2]).normalize()); }
       heat = { mF, mR, mE, tf: 0, tr: 0, te: 0, flash: 0 };
     }
-    const rain = !!opts.rain && mdl !== 'rally';      // after the rain: rain tyres (the rally bike keeps its knobblies)
+    const rain = !!opts.rain && mdl !== 'rally' && mdl !== 'terra';      // after the rain: rain tyres (the rally bike keeps its knobblies, the TERRA its block tread)
     const wear = MD && BMOD ? [tyreSkin(wheelF, mats.matte, Rf - MD.tyre.af, MD.tyre.bf + 0.001, rain), tyreSkin(wheelR, mats.matte, Rr - MD.tyre.ar, MD.tyre.br + 0.0016, rain)] : null;
     // where the pipe ends, which way it points and how wide it is (in the sprung body's own frame)
     const EX = MD && BMOD ? [V3(MD.ex[0][0] * wb / BWB, MD.ex[0][1], MD.ex[0][2]), V3(MD.ex[1][0], MD.ex[1][1], MD.ex[1][2]), MD.ex[2]] : CORSA ? [V3(-0.87 * wb / 1.42, 0.876, 0), V3(-1, 0.12, 0), 0.028] : SUP ? [V3(-0.73 * wb / 1.42, 0.55, 0.205), V3(-0.9, 0.42, 0.04), 0.034] : st.exhaust === 'under' ? [V3(-0.78, 0.82, 0), V3(-1, 0.12, 0), 0.028]
@@ -1292,7 +1311,7 @@ float axContact( vec3 vp ) {
   }
 
   /* ---------------------------------------------------------------- per-frame sync from physics */
-  const _mw = new THREE.Matrix4(), _fw = new THREE.Vector3();
+  const _mw = new THREE.Matrix4(), _fw = new THREE.Vector3(), _tb = new THREE.Vector3();
   const _pin = new Float32Array(220), _m1 = new THREE.Matrix4();
   /* what a bike stands on at (x, z), the way you see it. The physics rides on the road's plane, carried on sideways past its edge;
      off the asphalt of a circuit (trk.groundY) that is the ground you see instead - in the infield it can lie well above or below
@@ -1428,25 +1447,27 @@ float axContact( vec3 vp ) {
       const vx = s1x - S.S0.x, vy = s1y - S.S0.y, ls = Math.hypot(vx, vy), ph = Math.atan2(vy, vx);
       S.shU.rotation.z = ph; S.shL.rotation.z = ph; S.shL.position.set(s1x, s1y, 0);
       const ks = (ls - 0.3 * S.sl) / (0.7 * S.sl); for (const m of S.spring) { m.scale.x = ks; m.position.x = 0.15 * S.sl * (1 - ks); }
-      // chain: round the rear sprocket, along the top run to the gearbox sprocket, round it and back along the bottom
-      const r1 = S.r1, r2 = S.r2, c2x = S.PIV.x + S.L * Math.cos(psi - sa), c2y = S.PIV.y + S.L * Math.sin(psi - sa), dx = S.SPR.x - c2x, dy = S.SPR.y - c2y, Dc = Math.hypot(dx, dy), cph = Math.atan2(dy, dx), al = Math.acos((r2 - r1) / Dc);
-      const Lr = r2 * (2 * Math.PI - 2 * al), Lf = r1 * 2 * al, Ls = Math.sqrt(Dc * Dc - (r2 - r1) * (r2 - r1)), Lt = Lr + Lf + 2 * Ls, pt = Lt / S.NL, adv = rollR * r2 / (2 * pt);
-      S.ph = ((S.ph - (Math.abs(adv) > 0.37 ? Math.sign(adv) * 0.37 : adv)) % 1 + 1) % 1;      // faster than the eye (and the frame rate) can follow: keep it running forwards instead of flickering
-      const a0x = c2x + r2 * Math.cos(cph - al), a0y = c2y + r2 * Math.sin(cph - al), b0x = S.SPR.x + r1 * Math.cos(cph - al), b0y = S.SPR.y + r1 * Math.sin(cph - al);
-      const a1x = c2x + r2 * Math.cos(cph + al), a1y = c2y + r2 * Math.sin(cph + al), b1x = S.SPR.x + r1 * Math.cos(cph + al), b1y = S.SPR.y + r1 * Math.sin(cph + al);
-      const pin = (k, o) => {
-        let q = (S.ph * 2 + k) * pt % Lt;
-        if (q < Lr) { const an = cph + al + q / r2; _pin[o] = c2x + r2 * Math.cos(an); _pin[o + 1] = c2y + r2 * Math.sin(an); return; } q -= Lr;
-        if (q < Ls) { const f = q / Ls; _pin[o] = a0x + (b0x - a0x) * f; _pin[o + 1] = a0y + (b0y - a0y) * f; return; } q -= Ls;
-        if (q < Lf) { const an = cph - al + q / r1; _pin[o] = S.SPR.x + r1 * Math.cos(an); _pin[o + 1] = S.SPR.y + r1 * Math.sin(an); return; } q -= Lf;
-        const f = q / Ls; _pin[o] = b1x + (a1x - b1x) * f; _pin[o + 1] = b1y + (a1y - b1y) * f;
-      };
-      for (let k = 0; k <= S.NL; k++) pin(k, k * 2);
-      for (let k = 0; k < S.NL; k++) {
-        const ax = _pin[k * 2], ay = _pin[k * 2 + 1], ex = _pin[k * 2 + 2] - ax, ey = _pin[k * 2 + 3] - ay, el = Math.hypot(ex, ey) || 1, sc2 = el / S.pitch, e = S.chain[k & 1].instanceMatrix.array, o = (k >> 1) * 16;
-        e[o] = ex / el * sc2; e[o + 1] = ey / el * sc2; e[o + 2] = 0; e[o + 3] = 0; e[o + 4] = -ey / el; e[o + 5] = ex / el; e[o + 6] = 0; e[o + 7] = 0; e[o + 8] = 0; e[o + 9] = 0; e[o + 10] = 1; e[o + 11] = 0; e[o + 12] = ax; e[o + 13] = ay; e[o + 14] = S.cz; e[o + 15] = 1;
+      if (S.chain) {      // (a shaft drive has none)
+        // chain: round the rear sprocket, along the top run to the gearbox sprocket, round it and back along the bottom
+        const r1 = S.r1, r2 = S.r2, c2x = S.PIV.x + S.L * Math.cos(psi - sa), c2y = S.PIV.y + S.L * Math.sin(psi - sa), dx = S.SPR.x - c2x, dy = S.SPR.y - c2y, Dc = Math.hypot(dx, dy), cph = Math.atan2(dy, dx), al = Math.acos((r2 - r1) / Dc);
+        const Lr = r2 * (2 * Math.PI - 2 * al), Lf = r1 * 2 * al, Ls = Math.sqrt(Dc * Dc - (r2 - r1) * (r2 - r1)), Lt = Lr + Lf + 2 * Ls, pt = Lt / S.NL, adv = rollR * r2 / (2 * pt);
+        S.ph = ((S.ph - (Math.abs(adv) > 0.37 ? Math.sign(adv) * 0.37 : adv)) % 1 + 1) % 1;      // faster than the eye (and the frame rate) can follow: keep it running forwards instead of flickering
+        const a0x = c2x + r2 * Math.cos(cph - al), a0y = c2y + r2 * Math.sin(cph - al), b0x = S.SPR.x + r1 * Math.cos(cph - al), b0y = S.SPR.y + r1 * Math.sin(cph - al);
+        const a1x = c2x + r2 * Math.cos(cph + al), a1y = c2y + r2 * Math.sin(cph + al), b1x = S.SPR.x + r1 * Math.cos(cph + al), b1y = S.SPR.y + r1 * Math.sin(cph + al);
+        const pin = (k, o) => {
+          let q = (S.ph * 2 + k) * pt % Lt;
+          if (q < Lr) { const an = cph + al + q / r2; _pin[o] = c2x + r2 * Math.cos(an); _pin[o + 1] = c2y + r2 * Math.sin(an); return; } q -= Lr;
+          if (q < Ls) { const f = q / Ls; _pin[o] = a0x + (b0x - a0x) * f; _pin[o + 1] = a0y + (b0y - a0y) * f; return; } q -= Ls;
+          if (q < Lf) { const an = cph - al + q / r1; _pin[o] = S.SPR.x + r1 * Math.cos(an); _pin[o + 1] = S.SPR.y + r1 * Math.sin(an); return; } q -= Lf;
+          const f = q / Ls; _pin[o] = b1x + (a1x - b1x) * f; _pin[o + 1] = b1y + (a1y - b1y) * f;
+        };
+        for (let k = 0; k <= S.NL; k++) pin(k, k * 2);
+        for (let k = 0; k < S.NL; k++) {
+          const ax = _pin[k * 2], ay = _pin[k * 2 + 1], ex = _pin[k * 2 + 2] - ax, ey = _pin[k * 2 + 3] - ay, el = Math.hypot(ex, ey) || 1, sc2 = el / S.pitch, e = S.chain[k & 1].instanceMatrix.array, o = (k >> 1) * 16;
+          e[o] = ex / el * sc2; e[o + 1] = ey / el * sc2; e[o + 2] = 0; e[o + 3] = 0; e[o + 4] = -ey / el; e[o + 5] = ex / el; e[o + 6] = 0; e[o + 7] = 0; e[o + 8] = 0; e[o + 9] = 0; e[o + 10] = 1; e[o + 11] = 0; e[o + 12] = ax; e[o + 13] = ay; e[o + 14] = S.cz; e[o + 15] = 1;
+        }
+        S.chain[0].instanceMatrix.needsUpdate = true; S.chain[1].instanceMatrix.needsUpdate = true;
       }
-      S.chain[0].instanceMatrix.needsUpdate = true; S.chain[1].instanceMatrix.needsUpdate = true;
     }
     vis.wheelR.rotation.z -= rollR; vis.wheelF.rotation.z -= p.pitch > 0.06 ? roll * 0.6 : roll;
     // steering: counter-steers into a slide, turns in at walking pace; the front wheel keeps its line while the rear wanders (psi)
@@ -1464,6 +1485,10 @@ float axContact( vec3 vp ) {
       if (Math.abs(d - S.d) > 2e-4) {
         S.d = d; S.forkG.position.y = d;
         for (const h of S.hoses) { const P = h.userData.pts, C = h.userData.cur; C[3].copy(P[3]); C[3].y += d * 0.55; C[4].copy(P[4]); C[4].y += d; hoseUpdate(h, C, 0.0045); }
+      }
+      if (S.tele) {      // the A-arm follows the ball joint on the sliders (the TERRA's Telelever)
+        const T = S.tele; S.forkG.updateMatrixWorld(true); _tb.setFromMatrixPosition(T.ball.matrixWorld); vis.susG.worldToLocal(_tb);
+        T.g.rotation.z = Math.atan2(_tb.y - T.P.y, _tb.x - T.P.x) - T.a0;
       }
     } else { _fw.set(hx, vis.Rf - dFront, 0).applyMatrix4(vis.bodyG.matrixWorld); vis.wfHolder.parent.worldToLocal(_fw); vis.wfHolder.position.copy(_fw); }   // unsprung: keep the axle where the body says it is
     // brake light

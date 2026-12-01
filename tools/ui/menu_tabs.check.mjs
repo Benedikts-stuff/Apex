@@ -246,12 +246,12 @@ try {
   await shot('task-5-loading-1280.png');
   await unstub(); await frames(2); b = await bk();
   ok(b.garage === slow && !b.loading, 'its file in: the stand shows ' + b.garage + ', the loading mark gone');
-  // seven fast presses, one bike on the way not loaded (its file comes in only after the last press): the stand ends on the last pick
-  const late = nextId(slow, 2), end = nextId(slow, 8);      // (eight presses over seven bikes: the burst ends one past where it began)
+  // a burst of fast presses, one bike on the way not loaded (its file comes in only after the last press): the stand ends on the last pick
+  const late = nextId(slow, 2), end = nextId(slow, NB + 1);      // (NB + 1 presses over NB bikes: the burst ends one past where it began)
   await stub(late);
-  await page.ev(`(() => { for (let i = 0; i < 8; i++) for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code: 'ArrowRight', key: 'ArrowRight', bubbles: true, cancelable: true })); })()`);
+  await page.ev(`(() => { for (let i = 0; i < ${NB + 1}; i++) for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code: 'ArrowRight', key: 'ArrowRight', bubbles: true, cancelable: true })); })()`);
   await frames(2); b = await bk();
-  ok(b.bike === end && b.bike !== slow && b.garage === b.bike && !b.loading, '8 fast ArrowRight: the card and the stand on ' + b.bike + ', not the start ' + slow + ' (stand ' + b.garage + ')');
+  ok(b.bike === end && b.bike !== slow && b.garage === b.bike && !b.loading, (NB + 1) + ' fast ArrowRight: the card and the stand on ' + b.bike + ', not the start ' + slow + ' (stand ' + b.garage + ')');
   await unstub(); await frames(2); b = await bk();
   ok(b.garage === b.bike && b.bike === end, '... and the late file of ' + late + ' does not take the stand (' + b.garage + ')');
   // the rider aids: one panel, a label above one bar each; the camera a chooser ‹ VERFOLGER ›, Left / Right through its five values

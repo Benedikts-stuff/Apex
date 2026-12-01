@@ -8,6 +8,7 @@
   'assets/bike_rr.js': 2961950,
   'assets/bike_stradav4.js': 3222063,
   'assets/bike_supermoto.js': 2212845,
+  'assets/bike_terra.js': 1924818,
   'tracks/kesselberg.world.js': 3290451,
   'tracks/oberjoch.world.js': 3297146
 }; })(typeof globalThis !== 'undefined' ? globalThis : window);

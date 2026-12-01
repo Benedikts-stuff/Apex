@@ -2173,7 +2173,8 @@
       '<div class="bk-kind">' + escH(bikeKind(s)) + '</div>' +
       '<div class="bk-vis">' + (im ? '<img class="bk-side" src="' + im + '" alt="">' : '<div class="bk-side ph"></div>') + (wait ? '<i class="bk-load">' + T.bkLoading + '</i>' : '') + '</div>' +
       '<div class="bk-bars">' + [['speed', st.speed], ['accel', st.accel], ['agility', st.agility]].filter((q) => q[1] != null)
-        .map((q) => '<span>' + T[q[0]] + '</span><b style="--v:' + Math.round(q[1] * 100) + '%"></b>').join('') + '</div></div>';
+        .map((q) => '<span>' + T[q[0]] + '</span><b style="--v:' + Math.round(q[1] * 100) + '%"></b>').join('') + '</div>' +
+      (s.credit ? '<div class="bk-credit">' + escH(s.credit[S.lang] || s.credit.en) + '</div>' : '') + '</div>';      // (a bike from someone else's model: its credit line, CREDITS.md)
   }
   // big chevrons either side of a card's name: there is more to the left and to the right
   const cardTitle = (name) => '<h3 style="--ch:' + Array.from(name).length + '">' + escH(name) + '</h3>';      // (its letters: a long name a little smaller, style.css)

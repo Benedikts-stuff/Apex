@@ -216,6 +216,35 @@
   };
   AX.BIKE_ORDER.splice(AX.BIKE_ORDER.indexOf('saetta') + 1, 0, 'fumo');
 
+  /* The adventure bike (tools/blender_terra.py): a big boxer twin on a restyled CC BY 4.0 model of an adventure tourer (CREDITS.md) - our own
+     beak and headlight, a slip-on with two outlets, Basalt grey. Heavy (322 kg with the rider), tall (seat 0.91 m), a high centre of mass, a long
+     wheelbase: slower than the sportbikes on a circuit and calm and forgiving on the passes. A broad boxer torque curve (peak at 69 % of the
+     revs, power at 86 %), wide bars for leverage but a lazy roll rate, a stiff front that hardly dives (the Telelever), little engine braking
+     (shaft drive and a slipper clutch: engBrake), a steering damper's worth of stability (steerDamp), long road-going travel (susp). The voice
+     is its own: a deep, even boxer twin (two firings a revolution apart, two headers into one slip-on), lazier than the Duetto's V2 */
+  AX.BIKES.terra = {
+    id: 'terra', name: 'TERRA 1250', cls: 'Adventure', engineLabel: '1254 cm³ · Boxer 2',
+    credit: { de: '3D-Modell: arunachaljob.in (Sketchfab) · CC BY 4.0 · umgestaltet', en: '3D model: arunachaljob.in (Sketchfab) · CC BY 4.0 · restyled' },      // (CREDITS.md; shown on the GARAGE card)
+    blurb: { de: 'Ein großer Boxer für jede Straße. Schwer und hoch, aber ruhig, gutmütig und mit Schub aus jeder Drehzahl.', en: 'A big boxer for every road. Heavy and tall, but calm, forgiving and pulling from any revs.' },
+    mass: 322, power: 100, redline: 9000, idle: 1050,
+    gears: [18.89, 26.87, 35.53, 43.49, 50.83, 58],      // (worked out from the gearbox below, as for every bike with one)
+    gearbox: { ratios: [2.438, 1.714, 1.296, 1.059, 0.906, 0.794], top: 58, primary: 1.659, chain: 2.75, from: 'geschätzt nach BMW R 1250 GS (Kardan statt Kette: chain = Hinterachsübersetzung)' },
+    torqueShape: [[0, 0.7], [0.2, 0.84], [0.4, 0.94], [0.55, 0.98], [0.69, 1.0], [0.8, 0.96], [0.88, 0.9], [0.95, 0.8], [1.0, 0.7]],
+    wheelbase: 1.5165, cgB: 0.70, cgH: 0.66, mu: 1.5, maxLean: 49, leanRate: 9.0, brake: 12.4, dragTop: 58,      // (road tyres with a block tread; the AI: between the Duetto and the Rally on the circuits, on the real passes too)
+    susp: { sag: [0.045, 0.06], travel: [0.12, 0.19], hz: [1.75, 1.5], zeta: [0.5, 0.5] },      // a stiff front that hardly dives (forkMax 0.10 in models.js: the wheel clears the liners), a long soft rear
+    engBrake: 0.7, steerDamp: 0.6,
+    stats: { speed: 0.58, accel: 0.64, torque: 0.92, agility: 0.66, lean: 0.62, brake: 0.8 },
+    // a 1254 cm³ boxer twin: the two cylinders fire 360 degrees apart (an even beat, two firings in 720 degrees), each through its own header
+    // (a little different in length: the boxer's left and right) into one silencer. Deeper and lazier than the Duetto's V2: longer pulses,
+    // a lower intake box and pipe, a darker top, less lumpy, the redline at 9000
+    engine: { cyl: 2, fire: [0, 0.5], rough: 0.08, pipe: 0.0056, bright: 0.62, body: 1.65,
+      multi: { fire: [0, 0.5], rough: 0.08,
+        tune: { cg: [1, 0.93], hd: [0, 0.00022], pulse: 0.0011, header: 0.0016, silencer: 0.0013, boom: 1.6, bark: 1.0, barkHz: 480, crack: 0.9, rasp: 0.06, low: 0.7, intake: 1.1, boxHz: 170, runnerHz: 400, mech: 0.3, pops: 0.8, lump: 0.7, jitter: 0.00003, tail: 0.7, valve: 0.6, fill: 2.4, step: 0.2, gain: 0.66, vnoise: 0.03, inoise: 0.15, hiss: 0.015, top: 7800, pack: 0.3, tickQ: 1.5, edge: 1.2, popNoise: 0.35, ceil: 1 } } },
+    // (fairing 'naked': the rider sits upright with his elbows out, as on the other tall bikes - the beak is the model's own)
+    style: { fairing: 'naked', model: 'terra', tail: 'tall', exhaust: 'side', bars: 'wide', winglets: false, scale: 1.0 }
+  };
+  AX.BIKE_ORDER.push('terra');      // last, after the Rally: the two tall bikes side by side
+
   /* Two-stroke smoke (bikes with spec.smoke, js/game.js): puffs a second from one pipe end, by revs (n: share of the redline), throttle
      (0..1) and seconds since the throttle shut. Most at idle and low revs, a cloud for a second or two after shutting the throttle,
      a puff when it is opened from low down, hardly any on full throttle in the power band. Smooth in every input (no flicker), at most

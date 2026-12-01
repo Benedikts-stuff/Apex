@@ -580,6 +580,7 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .bk-card.loading .bk-vis::after { content: ""; position: absolute; left: 0; bottom: 0; width: 30%; height: 2px; background: var(--accent); will-change: transform; animation: loadSweep 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate; }
 .bk-bars { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(6px, 1vh, 12px) 14px; align-items: center; margin-top: clamp(10px, 1.6vh, 20px); }
 .bk-bars span { font-size: clamp(9px, min(1.15vh, 0.78vw), 13px); font-weight: 600; letter-spacing: 0.14em; color: var(--paper-dim); white-space: nowrap; }
+.bk-credit { margin-top: clamp(6px, 1vh, 12px); text-align: center; font-size: clamp(8px, min(1vh, 0.7vw), 11px); letter-spacing: 0.04em; color: var(--paper-dim); opacity: 0.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bk-bars b { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--accent) var(--v), rgba(243, 239, 230, 0.15) var(--v)); }
 /* ---- GARAGE's rider aids (game.js aidsPanel): one panel FAHRHILFEN as wide as the right column; a row each, its label above one bar
    as wide as the panel, the bar split into fields of one width (a grid of --n equal columns, the text sized by the column); below them,

@@ -6,7 +6,7 @@
 'use strict';
 const assert = require('assert');
 const L = require('./lib.js'), DEG = L.DEG, AX = L.AX;
-const BIKES = ['corsa', 'strada', 'saetta', 'duetto', 'supermoto', 'rally', 'fumo'];
+const BIKES = ['corsa', 'strada', 'saetta', 'duetto', 'supermoto', 'rally', 'fumo', 'terra'];
 const KEYS = { analog: false, steerAnalog: false, leanAssist: true, autoHang: true };
 const SCEN = {
   neutral: () => ({ bodyY: 0 }),
