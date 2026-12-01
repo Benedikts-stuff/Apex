@@ -9,12 +9,13 @@ name, roundel or model badge, an own livery, and far lighter than the source. Bu
            python3 tools/pack_bikes.py terra
   SHOTS    views to render into blender/renders/<PREFIX>_<view>.png (Eevee, neutral studio): side, sideL, front, rear, q1 (front 3/4),
            q3 (rear 3/4), tank (the tank side close up), face (the head, head-on), variants (the two liveries side by side), clayhead (this
-           build's head in clay, kept as terra_cmp_<CMP_TAG>_*), compare (the GS's head from the raw import | the kept CMP_PREV heads | this
-           build's, in clay, side by side)
+           build's head in clay, kept as terra_cmp_<CMP_TAG>_*), compare (the GS's head from the raw import | the kept CMP_PREV heads (default
+           'prev' = 1b, 'snout' = 1c) | this build's, in clay, side by side)
   LIVERY   'B' (Basalt: warm grey, black, ochre; the default) or 'A' (Dune: sand, charcoal, terracotta) - the materials keep their names, only
            the colours change
-  RESHAPE  True (default with 'body'): the GS's own features made our own (stage 1b): a shorter, blunter, square beak cap, one symmetric
-           headlight face instead of the asymmetric twin, simple own panels over the side scoops
+  RESHAPE  True (default with 'body'): the GS's own features made our own. BEAK picks how: 'deform' (stage 1d, the default: the GS's own
+           beak, cowl and scoops reshaped by smooth deformations - a longer, slimmer beak, the scoops tucked in, the front in one paint - and our
+           own symmetric headlight unit in the opening), 'snout' (1c: a lofted snout shell) or 'cap' (1b: a blunt cap); the D_* globals tune 1d
   ROOT     the checkout to read from and write into (default: the main checkout); SRC: the OBJ (default: the main checkout's assets/src/terra)
 
 Game coordinates as in tools/blender_kit.py: x forward, y up, z lateral (right = +z), origin on the ground at mid wheelbase. Blender: X = x, Y = -z, Z = y.
@@ -134,7 +135,9 @@ BADGES = [(15, [13, 14, 18, 19, 20, 26, 15, 16, 17, 22, 23, 24]),            # t
 # stage 1b: what goes with the GS's face - the asymmetric twin headlight and its housing, the grille under it and the U-shaped trims round it
 # (object 0: every piece inside the box; object 8: its splinters there; object 15: the trims); the new face is built in their place below
 FACEOFF = [(0, ((0.60, 0.84, -0.145), (0.80, 1.12, 0.145))), (8, ((0.60, 0.84, -0.145), (0.80, 1.12, 0.145), 3)), (15, list(range(30, 40))),
-           (10, [0]), (0, [1503])]                                # the twin headlight's glass; the beak's long lip
+           (10, [0])]                                             # the twin headlight's glass
+BEAK = globals().get('BEAK', 'deform')     # 'deform' (stage 1d, default): the GS's own beak, cowl and scoops reshaped; 'snout' (1c) / 'cap' (1b)
+if BEAK != 'deform': FACEOFF.append((0, [1503]))                  # 1b/1c: the beak's long lip goes (their new shells take its place)
 
 BODY = 'body' in STAGES                    # without it the parts come out light and split, but unpainted (one grey) and with their badges on
 if 'base' in STAGES:
@@ -144,6 +147,10 @@ if 'base' in STAGES:
         ids = range(FD[n]['k']) if ids == 'all' else list(ids) + [j for j in (mirror_of(n, i) for i in ids) if j is not None]
         for i in ids: ROLE[n][i] = role; PANEL[n][i] = name
     for n, ids, role in (RECOLOR if BODY else []):
+        ROLE[n][slice(None) if ids == 'all' else list(ids)] = role
+    # stage 1d: the front in one colour (Benedikt 2026-12-01: "einheitliche Farbe") - the beak's lip, the radiator cowls with the side scoops and
+    # their badge caps in the bodywork's paint; the scoops' intake inserts dark (the vents)
+    for n, ids, role in (((0, [2720, 2718, 1503], 'paint'), (13, 'all', 'paint'), (8, [2, 3], 'dark')) if BODY and BEAK == 'deform' else ()):
         ROLE[n][slice(None) if ids == 'all' else list(ids)] = role
     RESHAPE = BODY and globals().get('RESHAPE', True)
     for n, sel in (BADGES if BODY else []) + (FACEOFF if RESHAPE else []):
@@ -193,7 +200,7 @@ LIV = {'paint': ('G_', 'c8b48e', '8e8a83'),        # tank top, beak, fender, tai
        'pipe': ('X_', 'a29b90', '8f9196'), 'seat': ('M_', '18191b', '18191b'), 'seattop': ('M_', '34302b', '2c2d31'),
        'rubber': ('M_', '1b1b1d', '1b1b1d'), 'rim': ('G_', '17181b', '17181b'), 'spoke': ('X_', 'c9ccd0', 'c9ccd0'), 'hub': ('X_', '8d9197', '8d9197'),
        'disc': ('M_', 'a9adb2', 'a9adb2'), 'screen': ('S_', 'cfdae2', 'cfdae2'), 'glass': ('G_', '1c252b', '1c252b'), 'mirror': ('C_', 'e4e7ea', 'e4e7ea'),
-       'lens': ('G_', 'e9f1f8', 'e9f1f8'), 'tail': ('L_', 'ff2a1e', 'ff2a1e'), 'ind': ('G_', 'f29a1a', 'f29a1a'), 'plate': ('M_', 'e3dfd3', 'e3dfd3'),
+       'lens': ('G_', 'e9f1f8', 'e9f1f8'), 'drl': ('G_', 'f4f8ff', 'f4f8ff'), 'tail': ('L_', 'ff2a1e', 'ff2a1e'), 'ind': ('G_', 'f29a1a', 'f29a1a'), 'plate': ('M_', 'e3dfd3', 'e3dfd3'),
        'spring': ('X_', 'c2501f', 'e2a124'), 'raw': ('M_', '9a9ca0', '9a9ca0')}
 def role_mat(r):
     pre, a, b = LIV[r]; m = mat(pre + 'terra' + r, a if LIVERY == 'A' else b)
@@ -456,7 +463,6 @@ if 'base' in STAGES and RESHAPE:
         return sp, PT, OUT_
 
     O = {k[1] or k[0]: o for k, o in OUTS.items()}
-    BEAK = globals().get('BEAK', 'snout')     # 'snout' (stage 1c) or 'cap' (stage 1b: a blunt cap and a flat headlight mask)
     SN_X0 = 0.64; SN_LAMP_Y = globals().get('SN_LAMP_Y', 0.975)
     if BEAK == 'cap':
         # ---- the beak: the GS's long pointed beak cut back to XT; an own cap over its front: shorter, blunt and square at the tip, its line
@@ -511,13 +517,13 @@ if 'base' in STAGES and RESHAPE:
         hl.append(plate('hlback', [(x * 1.02, y) for (x, y) in MASK], 0.004, role_mat('dark'), 'body', origin=P0, ex=(0, 0, -1), ey=EY, off=-0.03, bevel=0.0))
         hl.append(plate('hldrlback', rrect(0.074, 0.009, 0.008, cy=0.050), 0.004, role_mat('cowl'), 'body', origin=P0, ex=(0, 0, -1), ey=EY, off=-0.009, bevel=0.0))
         for o in hl: o['asm'] = 'body'
-    # ---- stage 1c (default): the beak as a long, slim snout that grows out of the headlight cowl (Benedikt 2026-12-01: the blunt cap of 1b
+    # ---- stage 1c: the beak as a long, slim snout that grows out of the headlight cowl (Benedikt 2026-12-01: the blunt cap of 1b
     # "looks cut off"; orientation: the Multistrada V4's front - its flowing, integrated shape, not its outlines). One closed shell from the
     # screen's foot to the tip: its top runs forward and down out of the cowl into the beak, narrowing to a slightly down-turned point ahead of
     # and just above the front fender; a crease runs along each flank back into the scoop panels; the underside is flat, its edge a sharp line;
     # the lower flank of the snout's front half is the ochre lip. In the cowl's face, low above the beak: one wide slim headlight under a sharp
     # brow of light (the DRL), symmetric.
-    else:
+    elif BEAK == 'snout':
         def nondark(o, f): return o.data.materials[f.material_index].name[2:] in ('terrapaint', 'terradark', 'terracowl')
         for o in (O['tanktop'], O['body']):                   # the old sand beak and its underside, from where the snout starts
             bm = bmesh.new(); bm.from_mesh(o.data)
@@ -590,13 +596,255 @@ if 'base' in STAGES and RESHAPE:
         onstrip('hldrl', drl_t, [(u, v - 0.004) for (u, v) in drl_t], 0.0036, role_mat('lens'), n=10, rows=1)
         res['snout'] = dict(face_centre=[round(C_[0], 3), round(C_[1], 3)], face_normal=[round(N_.x, 3), round(N_.y, 3)])
 
-    # ---- the side scoops beside the headlight: an own plain panel over each, straight-edged, its top parallel to the beak's line
+    # ---- stage 1d (default): the GS's own beak, headlight cowl and scoops reshaped by smooth deformations instead of a new shell (Benedikt
+    # 2026-12-01: 1b's cap looks cut off, 1c's snout a paper blade stuck on; orientation still the Multistrada V4's long integrated beak, not its
+    # outlines). The beak's shell, lip and underside are welded into one surface and smoothed (the GS's facets, the lip's step and its toothed
+    # front rolled away), then one space warp acts on all the bodywork alike, so every seam stays closed: the beak longer and slimmer to a
+    # rounded point, its underside lifted into one clean line (no hook), the scoops' front edges tucked in and their outer walls slimmed. In the
+    # opening of the GS's twin headlight sits our own symmetric unit.
+    else:
+        def sstep(a, b, t):
+            k = np.clip((t - a) / (b - a), 0.0, 1.0); return k * k * (3 - 2 * k)
+        D_X0, D_XT = globals().get('D_X0', 0.58), 0.965
+        D_DX = globals().get('D_DX', 0.06); D_LIFT = globals().get('D_LIFT', 0.35); D_YR = globals().get('D_YR', 0.86); D_NZ = globals().get('D_NZ', 0.22)
+        D_TUCK = globals().get('D_TUCK', 0.03); D_SLIM = globals().get('D_SLIM', 0.35); D_UP = globals().get('D_UP', 0.014)
+        def dwarp(P):
+            """the smooth space warp of the beak and the scoops (game x, y, z per row)"""
+            x, y, z = P[:, 0].copy(), P[:, 1].copy(), P[:, 2].copy()
+            u = np.clip((x - D_X0) / (D_XT - D_X0), 0.0, 1.0); f = u * u
+            wy = 1.0 - sstep(0.97, 1.06, y)
+            wb = wy * (1.0 - sstep(0.17, 0.24, np.abs(z)))            # the beak (not the scoops' outer walls)
+            lo = np.where(y < D_YR, 1.0, 0.0)
+            y2 = y + (D_YR - y) * D_LIFT * f * lo * wb
+            y2 = y2 + D_UP * f * wb * sstep(0.785, 0.84, y2)          # the top near the tip raised a little: a fuller nose, a flatter line
+            z2 = z * (1.0 - D_NZ * f * wb)
+            # the scoops: their front edges tucked in towards the beak (the outer walls more than the inner)
+            g = sstep(0.36, 0.70, x) * wy * sstep(0.10, 0.20, np.abs(z)) * sstep(0.62, 0.76, y)
+            az = np.abs(z2); az = az - D_TUCK * g - D_SLIM * g * np.maximum(0.0, az - 0.15)
+            z2 = np.sign(z) * az
+            x2 = x + D_DX * f * wy
+            return np.stack([x2, y2, z2], 1)
+        # ---- the beak as one surface: its shell (the tank-top paint's pieces forward of the headlight), the lip and the underside welded together,
+        # split once and smoothed (Taubin, the seams to the rest held), so the GS's facets, the lip's step and its notch roll into one smooth beak.
+        # Then every face goes back into its own object (paint, lip, underside keep their colours)
+        def piece_keys(o):
+            me = o.data; nf = len(me.polygons)
+            isl = np.zeros(nf, np.int32); me.attributes['isl'].data.foreach_get('value', isl)
+            src = np.zeros(nf, np.int32); me.attributes['src'].data.foreach_get('value', src)
+            c = np.zeros(nf * 3); me.polygons.foreach_get('center', c); c = c.reshape(-1, 3); g = np.stack([c[:, 0], c[:, 2], -c[:, 1]], 1)
+            return src * 100000 + isl, g
+        BEAKSET = {'tanktop': None, 'beaklip': None, 'body': {1480, 1482}}
+        SM_IT = globals().get('D_SMIT', 3)
+        if SM_IT:
+            bmB = bmesh.new(); L_obj = bmB.faces.layers.int.new('obj'); L_isl = bmB.faces.layers.int.new('isl'); L_src = bmB.faces.layers.int.new('src')
+            taken = {}
+            for k_, (nm, only) in enumerate(BEAKSET.items()):
+                o = O[nm]; taken[k_] = o
+                key, g = piece_keys(o)
+                sel = np.zeros(len(key), bool)
+                for kk in np.unique(key):
+                    m_ = key == kk; P_ = g[m_]
+                    if only is not None: ok = (kk % 100000) in only and kk // 100000 == 0
+                    else: ok = P_[:, 0].max() > 0.62 and 0.74 < P_[:, 1].mean() < 1.02 and np.abs(P_[:, 2]).max() < 0.26
+                    sel |= m_ & ok
+                bm = bmesh.new(); bm.from_mesh(o.data); bm.faces.ensure_lookup_table()
+                li, ls_ = bm.faces.layers.int['isl'], bm.faces.layers.int['src']; vm = {}; dead = []
+                for fi in np.where(sel)[0]:
+                    f = bm.faces[int(fi)]
+                    nf = bmB.faces.new([vm[v] if v in vm else vm.setdefault(v, bmB.verts.new(v.co)) for v in f.verts])
+                    nf[L_obj] = k_; nf[L_isl] = f[li]; nf[L_src] = f[ls_]; nf.material_index = 0; nf.smooth = True
+                    nf.material_index = [x.name for x in o.data.materials].index(o.data.materials[f.material_index].name) + 100 * k_
+                    dead.append(f)
+                bmesh.ops.delete(bm, geom=dead, context='FACES'); bm.to_mesh(o.data); bm.free()
+            bmesh.ops.remove_doubles(bmB, verts=bmB.verts[:], dist=globals().get('D_WELD', 0.0015))
+            if globals().get('D_SUB', 1): bmesh.ops.subdivide_edges(bmB, edges=bmB.edges[:], cuts=1, use_grid_fill=True)
+            bmB.verts.ensure_lookup_table()
+            # Taubin smoothing: the boundary and everything behind x 0.60 held, eased in to x 0.68
+            P = np.array([v.co[:] for v in bmB.verts]); nb = [[e.other_vert(v).index for e in v.link_edges] for v in bmB.verts]
+            gx = P[:, 0]; wgt = np.clip((gx - 0.60) / 0.08, 0, 1); wgt[[v.is_boundary for v in bmB.verts]] = 0.0
+            for it in range(SM_IT):
+                for lam in (0.55, -0.58):
+                    A = np.array([P[n].mean(0) if n else P[i] for i, n in enumerate(nb)]); P = P + lam * wgt[:, None] * (A - P)
+            # the lip: smoothed much harder (plain Laplacian, its edges held where they meet the shell and the underside): its facets, the shelf
+            # and the step roll into one smooth band
+            Lo_ = bmB.faces.layers.int['obj']; lipv = np.zeros(len(P), bool)
+            for f in bmB.faces:
+                if f[Lo_] == 1:
+                    for v in f.verts: lipv[v.index] = True
+            wl = wgt * lipv
+            # the free edges forward of the headlight (the lip's toothed front, the shell's ragged inner edges) smoothed along themselves first
+            bnb = [[e.other_vert(v).index for e in v.link_edges if e.is_boundary] for v in bmB.verts]
+            wbd = np.array([1.0 if v.is_boundary and len(bnb[v.index]) == 2 else 0.0 for v in bmB.verts]) * np.clip((P[:, 0] - globals().get('D_EDGEX', 0.66)) / 0.06, 0, 1)
+            for it in range(globals().get('D_EDGEIT', 25)):
+                A = np.array([P[n].mean(0) if len(n) == 2 else P[i] for i, n in enumerate(bnb)]); P = P + 0.5 * wbd[:, None] * (A - P)
+            wl = np.maximum(wl, 0) 
+            for it in range(globals().get('D_LIPIT', 20)):
+                A = np.array([P[n].mean(0) if n else P[i] for i, n in enumerate(nb)]); P = P + 0.5 * wl[:, None] * (A - P)
+            P0_ = np.array([v.co[:] for v in bmB.verts])
+            res['beaksm'] = dict(verts=len(bmB.verts), faces=len(bmB.faces), bnd=int(sum(v.is_boundary for v in bmB.verts)), free=int((wgt > 0).sum()),
+                                 move_mm=[round(float(q), 1) for q in np.percentile(np.linalg.norm(P - P0_, axis=1) * 1000, [50, 90, 99])])
+            for v, p in zip(bmB.verts, P): v.co = p
+            # a panel gap where the lip meets the shell and the underside (one paint now: the line keeps the structure): those edges pressed in
+            bmB.normal_update(); Lo_ = bmB.faces.layers.int['obj']
+            seam = [v for v in bmB.verts if len({f[Lo_] for f in v.link_faces}) > 1 and v.co.x > 0.70]
+            for v in seam: v.co -= v.normal * globals().get('D_GAP', 0.0025)
+            res['beaksm']['gap_verts'] = len(seam)
+            # back into the objects
+            for k_, o in taken.items():
+                bk = bmB.copy(); lo_ = bk.faces.layers.int['obj']
+                bmesh.ops.delete(bk, geom=[f for f in bk.faces if f[lo_] != k_], context='FACES')
+                for f in bk.faces: f.material_index -= 100 * k_
+                bk.faces.layers.int.remove(lo_)
+                me_n = bpy.data.meshes.new(o.name + '_bk'); bk.to_mesh(me_n); bk.free()
+                for m_ in o.data.materials: me_n.materials.append(m_)
+                on = bpy.data.objects.new(o.name + '_bk', me_n); scene.collection.objects.link(on); join(o, [on])
+            bmB.free()
+            for o in (O['tanktop'], O['beaklip']):
+                try: o.data.set_sharpness_by_angle(angle=math.radians(globals().get('D_SHARP', 30)))   # the creases stay crisp
+                except Exception: pass
+        D_ROLES = ('terrapaint', 'terraaccent', 'terracowl', 'terradark', 'terrapanel')
+        dmoved = {}
+        for o in [o for o in scene.objects if o.type == 'MESH' and o.name.startswith(OBJPRE) and o.get('asm') == 'body']:
+            me = o.data; nv = len(me.vertices)
+            ok_m = np.array([m_.name[2:] in D_ROLES for m_ in me.materials] or [False])
+            mi = np.zeros(len(me.polygons), np.int32); me.polygons.foreach_get('material_index', mi)
+            ls = np.zeros(len(me.polygons), np.int64); me.polygons.foreach_get('loop_start', ls)
+            lt = np.zeros(len(me.polygons), np.int64); me.polygons.foreach_get('loop_total', lt)
+            lv = np.zeros(len(me.loops), np.int64); me.loops.foreach_get('vertex_index', lv)
+            fo = np.repeat(ok_m[mi], lt); vok = np.zeros(nv, bool); vok[lv[fo]] = True
+            co = np.zeros(nv * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+            G = np.stack([co[:, 0], co[:, 2], -co[:, 1]], 1); G2 = dwarp(G)
+            G2[~vok] = G[~vok]
+            n_ = int((np.abs(G2 - G).max(1) > 1e-6).sum())
+            if n_:
+                co2 = np.stack([G2[:, 0], -G2[:, 2], G2[:, 1]], 1); me.vertices.foreach_set('co', co2.ravel()); me.update(); dmoved[o.name] = n_
+        res['deform'] = dmoved
+
+        # ---- the headlight: our own symmetric unit in the cowl's opening (the GS's asymmetric twin is gone, FACEOFF): a dark surround that fills the
+        # opening, its rim rolled back under the beak's edges; one wide slim lamp let into it (a pocket with a chrome reflector, two projector lenses and a
+        # clear cover flush with the surround); a slim light strip (DRL) as a brow along its top. Built in the opening's own frame (u across, v up the
+        # face, w out of it; leaning back HL_LEAN)
+        HL_C = globals().get('HL_C', (0.718, 0.985)); HL_LEAN = math.radians(globals().get('HL_LEAN', 15)); HL_W0 = globals().get('HL_W0', -0.02)
+        EV = (-math.sin(HL_LEAN), math.cos(HL_LEAN)); EN = (math.cos(HL_LEAN), math.sin(HL_LEAN))
+        def hlg(u, v, w): return V(HL_C[0] + v * EV[0] + w * EN[0], HL_C[1] + v * EV[1] + w * EN[1], u)
+        def hl_w(u, v): return HL_W0 + 0.013 * (1 - min(1.0, (u / 0.16) ** 2)) + 0.004 * (1 - min(1.0, (v / 0.11) ** 2))
+        # the surround's outline (half, bottom to top; mirrored) and the lamp's
+        HL_OUT = globals().get('HL_OUT', [(0.0, -0.098), (0.040, -0.097), (0.062, -0.085), (0.092, -0.055), (0.118, -0.018), (0.134, 0.022), (0.140, 0.060),
+                                          (0.132, 0.088), (0.100, 0.097), (0.0, 0.099)])
+        def hl_poly(half):
+            return [(u, v) for (u, v) in half] + [(-u, v) for (u, v) in reversed(half[1:-1])]
+        def lamp_poly(n=40, w=0.106, vb=0.006, vt=0.046, rise=0.016):
+            """a wide slim slot, its ends rounded and lifted a little (the outer ends sweep up)"""
+            top, bot = [], []
+            for k in range(n + 1):
+                u = -w + 2 * w * k / n; t = abs(u) / w; lift = rise * t ** 2
+                hh = (vt - vb) / 2 * math.sqrt(max(0.0, 1 - max(0.0, (t - 0.86) / 0.14) ** 2)); vc = (vt + vb) / 2 + lift
+                top.append((u, vc + hh)); bot.append((u, vc - hh))
+            return bot + top[::-1][1:-1]
+        def ray_poly(poly, c, ang):
+            """where the ray from c at angle ang leaves the (star-shaped round c) polygon"""
+            dx, dy = math.cos(ang), math.sin(ang); best = None
+            for i in range(len(poly)):
+                (x1, y1), (x2, y2) = poly[i], poly[(i + 1) % len(poly)]
+                ex, ey = x2 - x1, y2 - y1; den = dx * ey - dy * ex
+                if abs(den) < 1e-12: continue
+                t = ((x1 - c[0]) * ey - (y1 - c[1]) * ex) / den; s_ = ((x1 - c[0]) * dy - (y1 - c[1]) * dx) / den
+                if t > 0 and -1e-9 <= s_ <= 1 + 1e-9 and (best is None or t < best): best = t
+            return (c[0] + dx * best, c[1] + dy * best)
+        OUTP = hl_poly(HL_OUT); LMP = lamp_poly(); LC = (0.0, 0.034)
+        NA = 128; KF = 7
+        bm = bmesh.new(); rows = []; rmat = []
+        angs = [2 * math.pi * k / NA - math.pi / 2 for k in range(NA)]
+        Lr = [ray_poly(LMP, LC, a) for a in angs]; Or = [ray_poly(OUTP, LC, a) for a in angs]
+        def ring(pts, wf): return [bm.verts.new(hlg(u, v, wf(u, v))) for (u, v) in pts]
+        # the lamp's pocket: walls going in, a reflector at the back
+        rows.append(ring([(LC[0] + (u - LC[0]) * 0.93, LC[1] + (v - LC[1]) * 0.80) for (u, v) in Lr], lambda u, v: hl_w(u, v) - 0.020)); rmat.append(2)
+        rows.append(ring([(LC[0] + (u - LC[0]) * 0.985, LC[1] + (v - LC[1]) * 0.96) for (u, v) in Lr], lambda u, v: hl_w(u, v) - 0.010)); rmat.append(1)
+        rows.append(ring(Lr, lambda u, v: hl_w(u, v) - 0.002)); rmat.append(1)
+        for k in range(KF + 1):                                           # the surround's face, from the lamp's edge out to the outline
+            s_ = k / KF; s_ = s_ ** 1.15
+            rows.append(ring([(a[0] + (b[0] - a[0]) * s_, a[1] + (b[1] - a[1]) * s_) for a, b in zip(Lr, Or)], hl_w)); rmat.append(0)
+        def grow(p, d): return (p[0] + (p[0] - LC[0]) * d / max(1e-6, math.hypot(p[0] - LC[0], p[1] - LC[1])), p[1] + (p[1] - LC[1]) * d / max(1e-6, math.hypot(p[0] - LC[0], p[1] - LC[1])))
+        rows.append(ring([grow(p, 0.007) for p in Or], lambda u, v: hl_w(u, v) - 0.007)); rmat.append(0)    # the rim rolls back under the beak's edges
+        rows.append(ring([grow(p, 0.010) for p in Or], lambda u, v: hl_w(u, v) - 0.030)); rmat.append(0)
+        for i in range(len(rows) - 1):
+            for k in range(NA):
+                f = bm.faces.new([rows[i][k], rows[i][(k + 1) % NA], rows[i + 1][(k + 1) % NA], rows[i + 1][k]]); f.material_index = rmat[i + 1] if rmat[i + 1] != 0 or rmat[i] == 0 else 1
+        cb_ = bm.verts.new(hlg(LC[0], LC[1], hl_w(*LC) - 0.021))
+        for k in range(NA):
+            f = bm.faces.new([rows[0][(k + 1) % NA], rows[0][k], cb_]); f.material_index = 2
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        hl = obj_from_bm(bm, 'hlunit', role_mat('cowl'), 'body', 50)
+        for r in ('dark', 'mirror'): hl.data.materials.append(role_mat(r))
+        # the clear cover over the lamp, flush with the surround
+        bm = bmesh.new(); cr = [bm.verts.new(hlg(u, v, hl_w(u, v) - 0.0015)) for (u, v) in Lr]; cc = bm.verts.new(hlg(LC[0], LC[1], hl_w(*LC) + 0.001))
+        for k in range(NA): bm.faces.new([cr[k], cr[(k + 1) % NA], cc])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        obj_from_bm(bm, 'hlcover', role_mat('screen'), 'body', 60)
+        # two projector lenses and an LED bar between them, in the pocket
+        for su in (-1, 1):
+            uc = su * 0.058; vc = 0.029 + 0.016 * (0.058 / 0.106) ** 2
+            bm = bmesh.new(); n_ = 28; R_ = 0.0135
+            def cring(r, w): return [bm.verts.new(hlg(uc + r * math.cos(2 * math.pi * k / n_), vc + r * math.sin(2 * math.pi * k / n_), w)) for k in range(n_)]
+            w0 = hl_w(uc, vc) - 0.019; ra = cring(R_ * 1.15, w0); rb = cring(R_ * 1.15, w0 + 0.010); rc = cring(R_, w0 + 0.011); rd = cring(R_ * 0.9, w0 + 0.013)
+            for A_, B_, mi_ in ((ra, rb, 1), (rb, rc, 1), (rc, rd, 0)):
+                for k in range(n_): f = bm.faces.new([A_[k], A_[(k + 1) % n_], B_[(k + 1) % n_], B_[k]]); f.material_index = mi_
+            f = bm.faces.new(rd); f.material_index = 0
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+            pj = obj_from_bm(bm, 'hlproj%d' % (su + 1), role_mat('glass'), 'body', 40); pj.data.materials.append(role_mat('mirror'))
+        bm = bmesh.new(); pts = [(u, 0.030 + 0.016 * (abs(u) / 0.106) ** 2) for u in np.linspace(-0.032, 0.032, 9)]
+        top_ = [bm.verts.new(hlg(u, v + 0.004, hl_w(u, v) - 0.012)) for u, v in pts]; bot_ = [bm.verts.new(hlg(u, v - 0.004, hl_w(u, v) - 0.012)) for u, v in pts]
+        for k in range(len(pts) - 1): bm.faces.new([bot_[k], bot_[k + 1], top_[k + 1], top_[k]])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        obj_from_bm(bm, 'hlled', role_mat('drl'), 'body', 40)
+        # the DRL: a slim light bar as a brow along the surround's top, its ends sweeping down along the sides
+        DRL = globals().get('DRL', [(-0.128, 0.040), (-0.118, 0.066), (-0.090, 0.079), (-0.045, 0.083), (0.0, 0.084)])
+        DRL = DRL + [(-u, v) for (u, v) in reversed(DRL[:-1])]
+        bm = bmesh.new(); dl = []
+        for i in range(len(DRL) - 1):
+            for t in np.linspace(0, 1, 8, endpoint=False): dl.append((DRL[i][0] + (DRL[i + 1][0] - DRL[i][0]) * t, DRL[i][1] + (DRL[i + 1][1] - DRL[i][1]) * t))
+        dl.append(DRL[-1]); DH = 0.0042
+        sec = [(-DH, 0.0), (-DH, 0.0035), (DH, 0.0035), (DH, 0.0)]                                   # (across, out) - a low bar on the surround
+        R2 = []
+        for i, (u, v) in enumerate(dl):
+            a, b = dl[max(0, i - 1)], dl[min(len(dl) - 1, i + 1)]; tx, ty = b[0] - a[0], b[1] - a[1]; L_ = math.hypot(tx, ty) or 1; nx, ny = -ty / L_, tx / L_
+            R2.append([bm.verts.new(hlg(u + nx * s, v + ny * s, hl_w(u, v) + o_ - 0.001)) for (s, o_) in sec])
+        for i in range(len(R2) - 1):
+            for j in range(3): bm.faces.new([R2[i][j], R2[i][j + 1], R2[i + 1][j + 1], R2[i + 1][j]])
+        bm.faces.new(R2[0][::-1]); bm.faces.new(R2[-1])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        obj_from_bm(bm, 'hldrl', role_mat('drl'), 'body', 50)
+        # the opening's frame: a rolled lip in the bodywork's paint right round the surround, standing proud of it (the headlight sits a step in)
+        FR_G, FR_W, FR_H = globals().get('HL_FRAME', (0.006, 0.0065, 0.013))
+        fo = [grow(p, FR_G) for p in Or]; sec = [(-FR_W, -0.004), (-FR_W * 0.95, 0.4 * FR_H), (-FR_W * 0.55, 0.85 * FR_H), (0.0, FR_H), (FR_W * 0.55, 0.85 * FR_H),
+                                                (FR_W * 0.95, 0.4 * FR_H), (FR_W, -0.004)]
+        bm = bmesh.new(); R3 = []
+        for i, (u, v) in enumerate(fo):
+            a, b = fo[i - 1], fo[(i + 1) % NA]; tx, ty = b[0] - a[0], b[1] - a[1]; L_ = math.hypot(tx, ty) or 1; nx, ny = ty / L_, -tx / L_
+            R3.append([bm.verts.new(hlg(u + nx * s_, v + ny * s_, hl_w(u, v) - 0.004 + o_)) for (s_, o_) in sec])
+        for i in range(NA):
+            for j in range(len(sec) - 1): bm.faces.new([R3[i][j], R3[i][j + 1], R3[(i + 1) % NA][j + 1], R3[(i + 1) % NA][j]])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        obj_from_bm(bm, 'hlframe', role_mat('paint'), 'body', 50)
+        # a fine ochre line under the light strip (the brow's trim)
+        bm = bmesh.new(); R4 = []
+        for i, (u, v) in enumerate(dl):
+            a, b = dl[max(0, i - 1)], dl[min(len(dl) - 1, i + 1)]; tx, ty = b[0] - a[0], b[1] - a[1]; L_ = math.hypot(tx, ty) or 1; nx, ny = -ty / L_, tx / L_
+            R4.append([bm.verts.new(hlg(u + nx * s_, v + ny * s_, hl_w(u, v) + o_ - 0.001)) for (s_, o_) in ((-DH - 0.0045, 0.0), (-DH - 0.0045, 0.0022), (-DH - 0.001, 0.0022), (-DH - 0.001, 0.0))])
+        for i in range(len(R4) - 1):
+            for j in range(3): bm.faces.new([R4[i][j], R4[i][j + 1], R4[i + 1][j + 1], R4[i + 1][j]])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        obj_from_bm(bm, 'hltrim', role_mat('accent'), 'body', 50)
+        for o in scene.objects:
+            if o.name.startswith(OBJPRE + 'hl'): o['asm'] = 'body'
+        res['hl'] = dict(tris=sum(tris_of(o) for o in scene.objects if o.name.startswith(OBJPRE + 'hl')))
+    # ---- the side scoops beside the headlight (1b, 1c): an own plain panel over each, straight-edged, its top parallel to the beak's line
     S_TOP = [(0.455, 0.962), (0.58, 0.933), (0.70, 0.905)]
     S_FRT = [(0.70, 0.905), (0.712, 0.868), (0.716, 0.832)]
     S_BOT = [(0.448, 0.832), (0.58, 0.828), (0.716, 0.832)]
     S_RER = [(0.455, 0.962), (0.449, 0.90), (0.448, 0.832)]
     def in_scoop(sg): return lambda x, y, z: 0.38 < x < 0.80 and 0.74 < y < 1.06 and z * sg > 0.08
-    for sg in (-1, 1):
+    for sg in ((-1, 1) if BEAK in ('cap', 'snout') else ()):
         KS = tree([(O['cowl'], in_scoop(sg)), (O['tanktop'], in_scoop(sg))])
         sc_, _, _ = overlay('scoop%d' % sg, (S_TOP, S_FRT, S_BOT, S_RER), SIDEF[sg], KS, (13, 8), role_mat('cowl'), [O['cowl'], O['body'], O['tanktop']])
         sc_['asm'] = 'body'
@@ -655,6 +903,8 @@ if SHOTS:
             b_.inputs['Alpha'].default_value = 0.28
             try: m_.surface_render_method = 'BLENDED'
             except Exception: pass
+        if m_.name == 'G_terradrl':      # the headlight's light strip (DRL) and LED bar lit for the render
+            b_.inputs['Emission Color'].default_value = (*m_['apex_col'], 1); b_.inputs['Emission Strength'].default_value = 4.0
         if p_ == 'L':
             b_.inputs['Emission Color'].default_value = (*m_['apex_col'], 1); b_.inputs['Emission Strength'].default_value = 3.0
     fm = bpy.data.materials.get(OBJPRE + 'floor') or bpy.data.materials.new(OBJPRE + 'floor'); fm.use_nodes = True
@@ -725,9 +975,10 @@ if SHOTS:
                 bpy.data.images.remove(im)
                 if not keep: os.remove(fn)
                 return a_
-            prev = globals().get('CMP_PREV', 'prev'); cols = [gs_]
-            if os.path.exists(OUT + 'renders/%s_cmp_%s_cq.png' % (PREFIX, prev)):
-                cols.append({c: OUT + 'renders/%s_cmp_%s_%s.png' % (PREFIX, prev, c) for c in ('cq', 'cs')})
+            prevs = globals().get('CMP_PREV', ['prev', 'snout']); cols = [gs_]
+            for prev in ([prevs] if isinstance(prevs, str) else prevs):
+                if os.path.exists(OUT + 'renders/%s_cmp_%s_cq.png' % (PREFIX, prev)):
+                    cols.append({c: OUT + 'renders/%s_cmp_%s_%s.png' % (PREFIX, prev, c) for c in ('cq', 'cs')})
             cols.append(mine_)
             rows = [np.concatenate([px_(col[c], keep=(col is not gs_ and col is not mine_)) for col in cols], 1) for c in ('cs', 'cq')]   # bottom row first
             both = np.concatenate(rows, 0); H2, W2 = both.shape[:2]
