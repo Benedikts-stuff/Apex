@@ -8,7 +8,7 @@ const OUT = process.argv[2] || 'st', BIKE = process.argv[3] || 'strada', VIEWS =
   await p.addInitScript((h) => { window.HEAT = h; }, +(process.env.HEAT || 0));
   await p.addInitScript(() => localStorage.setItem('apex3_settings', JSON.stringify({ quality: 'high', mode: 'tt' })));
   await p.goto('file://' + path.resolve(__dirname, '../apex/index.html'), { waitUntil: 'commit', timeout: 600000 });
-  await p.waitForFunction(() => window.APEX && window.APEX.state === 'menu' && window.APEX.world, null, { timeout: 600000 });
+  await p.waitForFunction(() => window.APEX && window.APEX.state === 'menu' && window.APEX._ready, null, { timeout: 600000 });
   await p.evaluate(([id, norider, seq, flameK]) => {
     const G = window.APEX, T = window.THREE; G._manual = true; G._noRender = true;
     const r = G._r.renderer; r.setPixelRatio(1); r.setSize(innerWidth, innerHeight, false); G._r.post.setSize(innerWidth, innerHeight, 4); G._r.post.tilt = 0;
@@ -18,7 +18,7 @@ const OUT = process.argv[2] || 'st', BIKE = process.argv[3] || 'strada', VIEWS =
     const sun = new T.DirectionalLight(P.sun, 1.5); sun.position.set(-3, 5, 4); sc.add(sun); G._r.renderer.toneMappingExposure = 1.0;
     const fill = new T.DirectionalLight(0xffffff, 0.35); fill.position.set(4, 2, -3); sc.add(fill);
     const fl = new T.Mesh(new T.CircleGeometry(6, 48), new T.MeshStandardMaterial({ color: 0xd9d5df, roughness: 1 })); fl.rotation.x = -Math.PI / 2; sc.add(fl);
-    const v = AX.Models.buildBike(AX.BIKES[id], AX.RIDERS[0], { env: G.world.env, batch: false }); AX.PassStyle.tameBike(v.root); sc.add(v.root);
+    const v = AX.Models.buildBike(AX.BIKES[id], AX.RIDERS[0], { env: AX.Garage.env, batch: false }); AX.PassStyle.tameBike(v.root); sc.add(v.root);
     if (norider) v.rider.group.visible = false;
     if (window.HEAT && v.heat) { const k = window.HEAT, H = v.heat, ge = 0.05 + 0.4 * k * k; H.mF.opacity = Math.sqrt(k) * 0.9; H.mF.color.setRGB(0.55 + 0.45 * k, 0.02 + 0.15 * k * k, 0.004); H.mR.opacity = Math.sqrt(k * 0.5) * 0.9; H.mR.color.setRGB(0.55 + 0.22 * k, 0.02 + 0.04 * k * k, 0.004); H.mE.color.setRGB(ge * 1.1, ge * 0.14, ge * 0.015); v.brakeMat.color.setRGB(3.2, 0.22, 0.12); }
     window.ST = { sc, v };

@@ -12,7 +12,7 @@ const srv = await startServer();
 let page;
 try {
   page = await openGame(srv.port, { settings: { track: 'waldmoto', sky: 'violet', lang: 'de' } });
-  await page.waitFor('window.APEX && APEX.state === "menu" && APEX.world && document.getElementById("loading").classList.contains("hidden")', 120000);
+  await page.waitFor('window.APEX && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")', 120000);
   const b0 = await page.ev('APEX._builds');
   ok(await page.ev('APEX._ms.row') === 'start' && await page.ev('APEX._ms.tab') === 'fahren', 'the menu opens on FAHREN, START (' + await page.ev('APEX._ms.row') + ')');
   for (let k = 0; k < 2; k++) await page.key('ArrowUp');

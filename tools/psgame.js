@@ -9,7 +9,7 @@ const OUT = process.argv[2] || 'pg', STEPS = (process.argv[3] || '1500').split('
   await p.addInitScript((d) => { window.DBG = d; }, +(process.env.DBG || 0));
   await p.addInitScript(([cam, bk]) => localStorage.setItem('apex3_settings', JSON.stringify({ lang: 'de', quality: 'high', bike: bk, cam, assist: 'sport', mode: 'tt', look: 'on' })), [CAM, process.env.BIKE || 'strada']);
   await p.goto('file://' + path.resolve(__dirname, '../apex/index.html'), { waitUntil: 'commit', timeout: 600000 });
-  await p.waitForFunction(() => window.APEX && window.APEX.state === 'menu' && window.APEX.world, null, { timeout: 600000 });
+  await p.waitForFunction(() => window.APEX && window.APEX.state === 'menu' && window.APEX._ready, null, { timeout: 600000 });
   await p.evaluate(() => { const G = window.APEX; G._manual = true; G._noRender = true; G._ui.startFromMenu(); });
   await p.waitForFunction(() => window.APEX.state === 'countdown' || window.APEX.state === 'race', null, { timeout: 300000 });
   await p.evaluate(() => { const G = window.APEX; G.ai[0] = new AX.AIRider(G.player, G.track, 0.97, 5); G.ai[0].react = 0; G.player.assist = AX.ASSISTS.ai; G.lightsT = G.goT - 0.02; document.querySelectorAll('body > div').forEach((d) => { if (d.id !== 'vignette' && d.id !== 'hud') d.style.visibility = 'hidden'; }); });

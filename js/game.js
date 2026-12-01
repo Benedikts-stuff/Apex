@@ -169,14 +169,18 @@
   const camera = new THREE.PerspectiveCamera(27, 1, 0.3, 9000);
   const post = new AX.PostFX(renderer);
   const sound = new AX.Sound(); sound.volume = S.vol;
+  const garage = new THREE.Scene();      // the menu's room (js/garage.js): drawn instead of the world while the menu is up
 
   const G = {
     state: 'menu', track: null, world: null, bikes: [], vis: [], ai: [], player: null, skid: null, smoke: null, sparks: null,
     acc: 0, time: 0, raceTime: 0, lightsT: 0, lightsN: 0, goT: 0, order: [], finishCount: 0, winnerDone: false,
     zoom: 1, camYaw: 0, camLook: new THREE.Vector3(), camPos: new THREE.Vector3(), camInit: false, shake: 0,
-    ghost: null, ghostVis: null, rs: [], lastDown: -1e9, downs: 0, dyn: 1, pr: 1, fpsT: 0, fpsN: 0, fps: 60, slowT: 0, fastT: 0, rec: null, recT: 0, best: null, fastest: 0, wheelieDist: 0, towerT: 0, menuAng: 0, hintT: 0, hintName: '', device: 'keys', pad: null, bannerT: 0, revRpm: 1500, quality: null
+    ghost: null, ghostVis: null, rs: [], lastDown: -1e9, downs: 0, dyn: 1, pr: 1, fpsT: 0, fpsN: 0, fps: 60, slowT: 0, fastT: 0, rec: null, recT: 0, best: null, fastest: 0, wheelieDist: 0, towerT: 0, hintT: 0, hintName: '', device: 'keys', pad: null, bannerT: 0, revRpm: 1500, quality: null
   };
   window.APEX = G; G._builds = 0;   // handy for debugging in the console
+  G._ready = false; G._drawn = null;      // (for tools/ui: the boot is done and the menu up; what the last frame drew, 'garage' or 'world')
+  G._orbit = Object.assign({}, AX.Garage.START);      // the menu camera round the bike (js/garage.js), moved only by input:
+  const ORBIT = { dYaw: 0, dPitch: 0, stickX: 0, stickY: 0, drag: null };      // the wheel and drags since the last frame, the right stick now
 
   function resize() {
     if (G.state === 'menu' && MS.scr === 'tt') renderMain();      // the board shows as many places as fit
@@ -257,7 +261,28 @@
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; kbSync(); if (!G.net && (G.state === 'race' || G.state === 'countdown')) togglePause(); });      // (a lobby race goes on without you)
   window.addEventListener('pointerdown', () => sound.init());
   window.addEventListener('mousedown', () => setDevice('keys'));
-  window.addEventListener('wheel', (e) => { if (G.state !== 'menu') G.zoom = clamp(G.zoom * (e.deltaY > 0 ? 1.08 : 0.925), 0.6, 1.7); }, { passive: true });
+  /* in the menu the wheel and a drag on the free middle of the screen turn the camera round the bike (js/garage.js); the wheel not
+     over a panel that scrolls itself (one marked data-scroll, or any that overflows and may scroll), nor where a card strip took it */
+  function scrollsItself(t) {
+    for (let e = t; e && e.nodeType === 1 && e !== document.body; e = e.parentElement) {
+      if (e.dataset && e.dataset.scroll != null) return true;
+      if (e.scrollHeight > e.clientHeight + 1) { const oy = getComputedStyle(e).overflowY; if (oy === 'auto' || oy === 'scroll') return true; }
+    }
+    return false;
+  }
+  window.addEventListener('wheel', (e) => {
+    if (G.state !== 'menu') { G.zoom = clamp(G.zoom * (e.deltaY > 0 ? 1.08 : 0.925), 0.6, 1.7); return; }
+    if (e.defaultPrevented || scrollsItself(e.target)) return;
+    const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1;      // (lines, pages: as pixels)
+    ORBIT.dYaw += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * k * AX.Garage.WHEEL_RAD;
+  }, { passive: true });
+  const orbitGround = (t) => t === canvas || t.id === 'menu' || t.id === 'mMain' || (t.classList && t.classList.contains('mm-col'));      // (the screen between the cards)
+  window.addEventListener('mousedown', (e) => { if (G.state === 'menu' && e.button === 0 && orbitGround(e.target)) ORBIT.drag = { x: e.clientX, y: e.clientY }; });
+  window.addEventListener('mousemove', (e) => {
+    const d = ORBIT.drag; if (!d) return; if (!(e.buttons & 1) || G.state !== 'menu') { ORBIT.drag = null; return; }
+    ORBIT.dYaw += (e.clientX - d.x) * AX.Garage.DRAG_RAD; ORBIT.dPitch += (e.clientY - d.y) * AX.Garage.DRAG_RAD; d.x = e.clientX; d.y = e.clientY;
+  });
+  window.addEventListener('mouseup', () => { ORBIT.drag = null; });
   /* the pad, once a frame (its menu keys and buttons act here, once); what it asks of the bike is kept in padIn for readInput */
   const padIn = { on: false, act: false, st: 0, gt: 0, gb: 0, rb: 0, rx: 0, ry: 0 };
   /* which pad is in the hand: the one that last had input (a button newly pressed, a stick newly past half), else the one that was, else
@@ -290,13 +315,17 @@
   window.addEventListener('gamepaddisconnected', (e) => { if (e.gamepad) delete padSig[e.gamepad.index]; if (e.gamepad && G.pad && G.pad.index === e.gamepad.index) { G.pad = null; setDevice('keys'); refreshHints(); } });
   function readPad() {
     if (G.netMenu) { for (const k in keys) keys[k] = false; kbSync(); }      // the menu over a lobby race takes the keys; the bike rolls on by itself
-    padIn.on = false;
+    padIn.on = false; ORBIT.stickX = ORBIT.stickY = 0;
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const p of pickPad(pads)) {
       const b = (i) => (p.buttons[i] ? p.buttons[i].value : 0), pr = (i) => !!(p.buttons[i] && p.buttons[i].pressed);
+      const dz = (v) => (Math.abs(v) < 0.1 ? 0 : (v - Math.sign(v) * 0.1) / 0.9);
       { const edge = (i) => pr(i) && !padPrev[i];      // in a menu the pad drives the menu, not the bike (Start: padStart, as in a run)
-        if (padKeys(p, pr, edge)) { if (edge(9)) padStart(); padPrev = {}; for (let i = 0; i < p.buttons.length; i++) padPrev[i] = pr(i); break; } }
-      const dz = (v) => (Math.abs(v) < 0.1 ? 0 : (v - Math.sign(v) * 0.1) / 0.9); const ax = dz(p.axes[0] || 0);
+        if (padKeys(p, pr, edge)) {
+          if (G.state === 'menu') { ORBIT.stickX = dz(p.axes[2] || 0); ORBIT.stickY = dz(p.axes[3] || 0); }      // (the right stick turns the camera round the bike)
+          if (edge(9)) padStart(); padPrev = {}; for (let i = 0; i < p.buttons.length; i++) padPrev[i] = pr(i); break;
+        } }
+      const ax = dz(p.axes[0] || 0);
       const gs = ax + (pr(15) ? 1 : 0) - (pr(14) ? 1 : 0), gt = Math.max(b(7), pr(0) && !p.buttons[7] ? 1 : 0), gb = b(6);
       padIn.on = true; padIn.act = Math.abs(gs) > 0.02 || gt > 0.02 || gb > 0.02; if (padIn.act) sound.init();
       padIn.st = clamp(Math.sign(gs) * Math.pow(Math.abs(gs), 1.5), -1, 1); padIn.gt = gt; padIn.gb = gb; padIn.rb = b(4); padIn.rx = dz(p.axes[2] || 0); padIn.ry = dz(p.axes[3] || 0);
@@ -963,9 +992,9 @@
   function updateCamera(dt) {
     if (!G.player) return; watchKeep(); const p = viewed();
     const sf = clamp(p.speed / 68, 0, 1), fx = Math.cos(p.yaw), fz = Math.sin(p.yaw);
-    const mode = G.state === 'menu' ? 'menu' : S.cam; let fov = 27; const py = p.y || 0, t = G.track;
+    const mode = S.cam; let fov = 27; const py = p.y || 0, t = G.track;      // (the menu has a camera of its own: garageFrame)
     // Q (pad X) held: a look back over the shoulder - from just ahead of the bike, back down the road, in any of the riding cameras
-    const back = (keys.KeyQ || G.padBack) && mode !== 'menu' && mode !== 'tv' && !p.crashed && (G.state === 'race' || G.state === 'countdown' || G.state === 'finished');
+    const back = (keys.KeyQ || G.padBack) && mode !== 'tv' && !p.crashed && (G.state === 'race' || G.state === 'countdown' || G.state === 'finished');
     if (back) {
       setPov(false); G.poleOn = false;
       _pos.set(p.x + fx * 3.4, py + 2.5, p.z + fz * 3.4); _look.set(p.x - fx * 16, py + 0.6, p.z - fz * 16);      // high enough to see past your own helmet
@@ -977,14 +1006,11 @@
     if (G.camBack) { G.camBack = false; G.camInit = false; }      // back to the road ahead at once, not swung round
     if (mode !== 'pole' || p.crashed) G.poleOn = false;
     setPov((mode === 'pov' || mode === 'chest') && !p.crashed ? mode : false);
-    if (mode === 'menu') {
-      G.menuAng += dt; const a = p.yaw + 0.62 + (G.mx || 0) * 0.16, R = 8.2;      // a three-quarter view from the front; the mouse sways it a little
-      _look.set(p.x + fx * 0.3, py + 0.8, p.z + fz * 0.3); _pos.set(p.x + Math.cos(a) * R, py + 1.9 - (G.my || 0) * 0.35 + Math.sin(G.menuAng * 0.5) * 0.04, p.z + Math.sin(a) * R); fov = 30;
-    } else if (mode === 'pov' && !p.crashed) {
+    if (mode === 'pov' && !p.crashed) {
       return povCamera(p, dt);
     } else if (mode === 'chest' && !p.crashed) {
       return chestCamera(p, dt);
-    } else if (mode === 'pole' && !p.crashed && G.state !== 'menu') {
+    } else if (mode === 'pole' && !p.crashed) {
       return poleCamera(p, dt);
     } else if (mode === 'chase' || mode === 'pole' || mode === 'pov' || mode === 'chest') {
       G.camYaw += AX.wrapAngle(Math.atan2(p.vz, p.vx) * (p.speed > 4 ? 1 : 0) + (p.speed > 4 ? 0 : p.yaw) - G.camYaw) * (1 - Math.exp(-4.2 * dt));
@@ -1001,13 +1027,13 @@
         const cx = Math.cos(G.camYaw), cz = Math.sin(G.camYaw); _look.set(tx + cx * h * 0.16, py, tz + cz * h * 0.16); _pos.set(_look.x - cx * h * 0.6, py + h, _look.z - cz * h * 0.6);
       } else { _look.set(tx, py, tz - h * 0.03); _pos.set(_look.x, py + h, _look.z + h * 0.62); G.camYaw = p.yaw; }
     }
-    const k = G.camInit ? 1 - Math.exp(-(mode === 'chase' || mode === 'pole' || mode === 'pov' || mode === 'chest' ? 14 : mode === 'menu' ? 3 : 6.5) * dt) : 1; G.camInit = true;
+    const k = G.camInit ? 1 - Math.exp(-(mode === 'chase' || mode === 'pole' || mode === 'pov' || mode === 'chest' ? 14 : 6.5) * dt) : 1; G.camInit = true;
     G.camLook.lerp(_look, k); G.camPos.lerp(_pos, k);
     camera.position.copy(G.camPos);
     if (G.shake > 0.01) { camera.position.x += (Math.random() - 0.5) * G.shake * 0.9; camera.position.y += (Math.random() - 0.5) * G.shake * 0.5; camera.position.z += (Math.random() - 0.5) * G.shake * 0.9; G.shake *= Math.exp(-7 * dt); }
     camera.up.set(0, 1, 0); camera.lookAt(G.camLook); if (mode === 'chase' || mode === 'pole') windCam(p, dt);
     if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = damp(camera.fov, fov, 6, dt); camera.updateProjectionMatrix(); }
-    post.tilt = mode === 'chase' || mode === 'pole' ? 0 : mode === 'pov' || mode === 'chest' ? 0 : mode === 'menu' ? 0.7 : 1; post.focusY = mode === 'menu' ? 0.45 : 0.5;
+    post.tilt = mode === 'chase' || mode === 'pole' ? 0 : mode === 'pov' || mode === 'chest' ? 0 : 1; post.focusY = 0.5;
   }
 
   /* ------------------------------------------------------------------ HUD */
@@ -1178,7 +1204,7 @@
   function beginSession() {
     levelNext();
     if (G.nameOpen) closeName();      // (the welcome box may have opened just as you pressed START)
-    setupSession(); G.netMenu = false; show('menu', false); show('results', false); show('pause', false); show('hud', true); document.body.classList.add('playing'); $('banner').classList.add('hidden');
+    setupSession(); AX.Garage.show(false); G.netMenu = false; show('menu', false); show('results', false); show('pause', false); show('hud', true); document.body.classList.add('playing'); $('banner').classList.add('hidden');
     setHint('hint'); $('hint').style.opacity = 1; G.hintT = 9; G.camInit = false; G.zoom = 1; G.towerT = 0; sound.setDuck(1);
     if (G.net && G.spectate && !G.net.startAt) { G.state = 'race'; show('lights', false); G.world.setStartLights(0); }      // (watching a race already on: straight in)
     else if (S.mode === 'race' || G.track.open || G.net) { G.state = 'countdown'; G.lightsT = 0; G.lightsN = 0; G.goT = G.net ? 7 : 5.6 + 0.5 + Math.random() * 1.3; G.revRpm = G.player.spec.idle; G.world.setStartLights(0); setLights(0); }
@@ -1231,7 +1257,7 @@
   }
   // the table of a board: its header on top, the places below it in a box of their own that scrolls (style.css: .bb-scroll)
   const boardTable = (head, body, k) => '<div class="bb-thead"><table class="bigboard"><thead><tr>' + head + '</tr></thead></table></div>' +
-    '<div class="bb-scroll" data-k="' + escH(k) + '"><table class="bigboard"><tbody>' + body + '</tbody></table></div>';
+    '<div class="bb-scroll" data-scroll data-k="' + escH(k) + '"><table class="bigboard"><tbody>' + body + '</tbody></table></div>';
   // the leaderboard on the time trial's page: every place the server sent, in a box that scrolls once they do not fit
   function bigBoardHtml(track, bike, max) {
     const e = boardOf(track, bike), B = e.j, lv = { easy: T.a0, sport: T.a1, pro: T.a2 };
@@ -1486,7 +1512,7 @@
     loading(true, () => AX.Assets.hold(Promise.all(ids.map((id, i) => AX.Assets.ensureBike(id, loadBytes(bf[i]))).concat(AX.Assets.ensureTrackWorld(S.track, loadBytes(wf))))).then((r) => live() && loadBuild(() => {
       const ok = r[r.length - 1];
       if (!live()) return;      // (the start came meanwhile: its own loading screen has it)
-      if (ok !== false) { buildWorld(S.track); menuPreview(true); }      // the race's world, the one build of the host's START (no data: the start says so, as before)
+      if (ok !== false) buildWorld(S.track);      // the race's world, the one build of the host's START, behind the garage (no data: the start says so, as before)
       $('loadText').textContent = T.lbPrepWait; show('loadBar', false); L.update({ prep: m.race });
       if (MS.prep && MS.prep.race === m.race) { clearTimeout(MS.prepT); MS.prepT = setTimeout(() => prepGo(true), 25000); }      // (the host has it: one who never says so - gone, or a browser on an older version - holds the start up 25 s at most)
       MS.prepHold = setTimeout(() => { if (G.state === 'menu' && MS.prepRace === m.race) { MS.prepRace = 0; loading(false); renderMenu(); } }, 30000);      // (no start came: the host left)
@@ -1875,42 +1901,19 @@
   function confirmPauseSettings() { const go = pendingGfx(); MS.gfx0 = null; if (go) resize(); pauseMain(2); }
   function backPauseSettings() { dropGfx(); pauseMain(2); }
   function leavePauseSettings() { if (G.pauseScr === 'settings') dropGfx(); }      // the pause closes over the settings (resumed, the results): unconfirmed graphics are dropped, as with BACK
-  /* the world the boot builds behind the menu. A circuit (procedural, no world file): the saved track itself, as before - you most
-     often ride it again, so START is instant and there is one wait. A real road (AX.TRACKS[id].real: a world file to download,
-     Kesselberg, Oberjoch, any later pass) waits for START, its one long wait with progress; meanwhile the menu stands on
-     MENU_WORLD, the quickest circuit to build (weak laptop, tools/ui/loadtime.mjs, 30.11.: Waldmoto 23 s, Mesa Roja 30,
-     Capo Vento 41, Pass 44, Waldring 48; Kesselberg 58 and Oberjoch 67 + 3.3 MB each) */
-  const MENU_WORLD = MENU_TRACKS.includes('waldmoto') ? 'waldmoto' : MENU_TRACKS[0];
-  const bootWorld = () => (AX.TRACKS[S.track] && !AX.TRACKS[S.track].real ? S.track : MENU_WORLD);
+  /* the menu: the garage behind it (js/garage.js), your bike on the stand, the camera at its start. The world of the race (if any) stays
+     in memory, not drawn: START on the same track builds nothing (buildWorld), any other track is built at START (the Leitregel) */
   function toMenu(scr) {
-    tapeSave(false); levelNext(); G.boardGhost = null; G.net = null; G.spectate = false; clearRemotes();
+    tapeSave(false); levelNext(); G.boardGhost = null; G.net = null; G.spectate = false; clearRemotes(); clearBikes();      // (no physics bike behind the menu)
     G.state = 'menu'; G.netMenu = false; show('pause', false); show('results', false); show('hud', false); show('menu', true); document.body.classList.remove('playing');
     sound.setDuck(0.5); MS.scr = typeof scr === 'string' ? scr : 'main'; MS.tab = AX.MenuNav.START_TAB; MS.row = 'start'; LISTS.m.sel = 0;      // (back on FAHREN, START)
     for (const k in BOARD) if (k.startsWith(S.track + '|')) BOARD[k].t = 0;      // a new time may stand there now
-    menuPreview(true); renderMenu();      // the world of the race stays behind the menu: a new one is built at START
+    AX.Garage.show(true); orbitHome(); showBike(S.bike); renderMenu();
   }
-  /* the 3D world behind the menu with your bike on it. The world on show stays its track: a track you choose is built at START
-     (the Leitregel: choosing only redraws the cards). keepWorld: the world as it is; without it the world on show is built again
-     if the quality changed (graphics CONFIRM). With no world yet (the boot): S.track if it is a circuit, else
-     MENU_WORLD - the card still shows the real road, START loads and builds it (bootWorld) */
-  function menuPreview(keepWorld) {
-    const tr = G.world ? G.track.id : bootWorld(), keep = keepWorld && !!G.world;
-    if (!AX.Assets.bikeReady(S.bike)) {      // still loading: what is on show stays until it is in (unless the world itself needs building)
-      const id = S.bike; AX.Assets.ensureBike(id).then(() => { if (G.state === 'menu' && S.bike === id) menuPreview(keepWorld); });
-      if (G.player && G.world && (keep || (G.quality === S.quality && G.sky === S.sky))) return;
-    }
-    if (!AX.Assets.worldReady(tr)) {      // (the boot) a real track's data is not in yet: what is on show stays until it is
-      const path = AX.Assets.worldFile(tr);
-      loading(true, null, [path]); AX.Assets.hold(AX.Assets.ensureTrackWorld(tr, loadBytes(path))).then((ok) => loadBuild(() => {
-        if (ok) { if (G.state === 'menu' && !G.world) menuPreview(keepWorld); loading(false); return; }
-        loading(false); toast(T.trackMissing); S.track = G.world ? G.track.id : MENU_TRACKS[0]; save(); if (!G.world && G.state === 'menu') menuPreview(keepWorld);      // (back to the track on show: no retry, no second toast)
-      }));
-      return;
-    }
-    if (!keep) buildWorld(tr);
-    clearBikes(); G.skid.clear(); G.smoke.clear(); G.sparks.clear(); if (G.spray) G.spray.clear();
-    const p = addBike(AX.BIKES[S.bike], AX.RIDERS[0], { isPlayer: true, weather: AX.weatherOf(G.sky) }); p.placeOnGrid(0); G.player = p; G.ai.push(null); G.order = [0]; G.camInit = false;
-    AX.Models.syncBike(G.vis[0], p, 0.016, 0); G.world.setStartLights(0);
+  // the bike on the stand: at once when its file is in, else the one on show stays until it is (the Leitregel's one exception)
+  function showBike(id) {
+    if (AX.Garage.setBike(id)) return;
+    AX.Assets.ensureBike(id).then(() => { if (G.state === 'menu' && S.bike === id) AX.Garage.setBike(id); });
   }
 
   // medal times: a fixed percent of the par per bike and track (js/medals.js; pars from the clean AI runs of tools/circuit/ai.check.js)
@@ -2239,7 +2242,7 @@
       LAP_STEPS.map((n) => '<span data-laps="' + n + '" class="' + (n === lobbyLaps() ? 'on' : '') + '">' + n + '</span>').join('') + '</div>';
     const others = lobbyOthers(); MS.pl = clamp(MS.pl || 0, 0, Math.max(0, others.length - 1));
     const sel = onRow('players') ? others[MS.pl] : null; if (!sel || sel.id !== MS.kickAsk) MS.kickAsk = null;      // (RAUSWERFEN? goes when another player or row is chosen)
-    h += '<div class="lb-list' + (sel ? ' focus' : '') + '" data-row="players">' + list.map((q) => {
+    h += '<div class="lb-list' + (sel ? ' focus' : '') + '" data-row="players" data-scroll>' + list.map((q) => {
       const watch = q.st === 'watch' || q.watch, st = atResults(q) ? T.lbAtResults : q.st === 'race' ? T.lbInRace : watch ? T.lbWatches : q.id === host ? T.lbHost : q.ready ? '✓' : '…';
       const cls = atResults(q) ? '' : q.st === 'race' ? 'busy' : watch ? 'watch' : q.ready || q.id === host ? 'ok' : '', acts = q === sel ? playerActs(q) : [];
       return '<div class="lb-pl' + (q.id === me.id ? ' me' : '') + (q === sel ? ' on' : '') + '" data-pl="' + escH(q.id) + '"><b>' + (q.id === host ? '◆' : '◇') + '</b><span class="nm">' + escH(q.name || '?') + '</span>' +
@@ -2301,7 +2304,7 @@
   function pickWeather(d) { const i = SKIES.indexOf(S.sky); setWeather(SKIES[(i + d + SKIES.length) % SKIES.length]); }
   function pickBike(d) { const L = AX.BIKE_ORDER, i = L.indexOf(S.bike); S.bike = L[(i + d + L.length) % L.length]; MS.bikePos = (MS.bikePos == null ? i : MS.bikePos) + d; save();
     if (MS.scr === 'lobby' && inLobby()) LB().update({ bike: S.bike }); else renderMain();      // (in a lobby everyone sees your new bike, and your best with it: lobbyBest)
-    clearTimeout(MS.bikeT); MS.bikeT = setTimeout(() => { if (G.state === 'menu') menuPreview(true); }, 440); }      // the 3D bike once the cards have settled: building it mid-slide would stall the slide
+    if (G.state === 'menu') showBike(S.bike); }      // the bike on the stand swaps with the card
   function pickMode(d) { const L = modesOn(), i = L.indexOf(S.pick); S.pick = L[(i + d + L.length) % L.length]; save(); renderMain(); }
   // the pad's Start button: START on the main screen and the mode pages, nothing in other menus or while the name box is open
   function padStart() {
@@ -2434,7 +2437,7 @@
   function confirmSettings() {
     const go = pendingGfx(); MS.gfx0 = null;
     if (!go) { goScr('main'); return; }
-    loading(true, () => { resize(); menuPreview(); loading(false); goScr('main'); }, []);      // (the world on show, built again in the new quality)
+    resize(); goScr('main');      // (no world on show: the next START builds it in the new quality)
   }
   function settingsRows(inGame) {
     const rows = [
@@ -2508,7 +2511,6 @@
     S.vol = Math.round(S.vol * 10) / 10;
     AX.Online.Lobby.onchange = lobbyChanged; AX.Online.Lobby.onmsg = lobbyMsg; setInterval(lobbyTick, 500);
     $('mMain').addEventListener('click', mainClick); initSwipe(); $('mBack').addEventListener('click', () => { sound.init(); sound.click(); goBack(); });
-    window.addEventListener('mousemove', (e) => { G.mx = (e.clientX / innerWidth) * 2 - 1; G.my = (e.clientY / innerHeight) * 2 - 1; });
     $('mBoard').addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-bike]'); if (b) { S.bbike = b.dataset.bike; save(); sound.click(); loadBoard(); } });
   }
 
@@ -2533,11 +2535,34 @@
     u.uHzR.value.set(rs, rs * (r1 / r0) * (d0 / Math.max(d1, 0.5)), G.time, camera.aspect); u.uHzA.value = rs * 0.055 * str;
   }
 
+  /* the menu's frame: the garage, the camera round the bike as the input since the last frame turned it (and never otherwise) */
+  const GARAGE_LOOK = { exp: 1.0, bloom: 0.45, vig: 0.36, sat: 1.05 };
+  function garageFrame(dt) {
+    const R = AX.Garage.STICK_RAD * dt;
+    G._orbit = AX.Garage.orbitStep(G._orbit, { dYaw: ORBIT.dYaw - ORBIT.stickX * R, dPitch: ORBIT.dPitch - ORBIT.stickY * R }, dt); ORBIT.dYaw = ORBIT.dPitch = 0;
+    const q = AX.Garage.camPose(G._orbit, AX.Garage.center());
+    camera.position.set(q.pos.x, q.pos.y, q.pos.z); camera.up.set(0, 1, 0); camera.lookAt(q.look.x, q.look.y, q.look.z);
+    if (camera.fov !== 30) { camera.fov = 30; camera.updateProjectionMatrix(); }
+    post.tilt = 0.7; post.focusY = 0.45; post.mFinal.uniforms.uHzA.value = 0;
+    updateAudio(dt); G._drawn = 'garage';
+    if (G._noRender) return;
+    // the garage's own exposure and grade for this picture; the world's (js/passstyle.js applyRenderer) stay as they are around it
+    const u = post.mFinal.uniforms, keep = [renderer.toneMappingExposure, u.uBloom.value, u.uVig.value, u.uSat.value];
+    renderer.toneMappingExposure = GARAGE_LOOK.exp; u.uBloom.value = GARAGE_LOOK.bloom; u.uVig.value = GARAGE_LOOK.vig; u.uSat.value = GARAGE_LOOK.sat;
+    post.render(garage, camera);
+    [renderer.toneMappingExposure, u.uBloom.value, u.uVig.value, u.uSat.value] = keep;
+  }
+  // the menu camera back to its start: the three-quarter view from the front
+  function orbitHome() { G._orbit = Object.assign({}, AX.Garage.START); ORBIT.dYaw = ORBIT.dPitch = 0; ORBIT.drag = null; }
+
   function frame(now) {
     if (!G._manual) requestAnimationFrame(frame);
-    const rawDt = (now - last) / 1000, dt = Math.min(0.05, rawDt); last = now; if (!G.world) return;
+    const rawDt = (now - last) / 1000, dt = Math.min(0.05, rawDt); last = now;
     measure(rawDt);
     readPad();
+    if (G.state === 'menu') { G.time += dt; garageFrame(dt); return; }      // (no world behind the menu: it is built at START)
+    if (!G.world) return;
+    G._drawn = 'world';
     const running = G.state === 'race' || G.state === 'countdown' || G.state === 'finished' || G.state === 'results' || G.state === 'replay';
     const sub = running && (!G._manual || G._clock);      // the keys by their own moments (above); a tool's frames: as the frame begins
     if (!sub) readInput(kbSync());
@@ -2546,7 +2571,7 @@
       // a step covers the moments from now - G.acc on (G.acc in s, the clock in ms), one step long: it takes the keys as they were halfway through it
       while (G.acc >= H && n++ < 8) { if (sub) readInput(kbAt(now - (G.acc - H * 0.5) * 1000)); stepSim(); G.acc -= H; }
       if (n >= 8) { G.acc = 0; kbAt(now); }
-    } else G.time += G.state === 'menu' ? dt : 0;
+    }
     const p = G.player;
     // draw every bike between its last two physics states, so motion is smooth at any refresh rate
     const a = running ? clamp(G.acc / H, 0, 1) : 1;
@@ -2593,7 +2618,7 @@
     // speed lines: from about 70 km/h, fully there from about 160; not in the TV camera, looking back, or lying on the road
     if (G.speedLines) { const p = viewed(), on = p && !p.crashed && !G.camBack && S.cam !== 'tv' && (G.state === 'race' || G.state === 'finished' || G.state === 'countdown' || G.state === 'replay' || G.state === 'paused');
       G.speedLines.update(G.state === 'paused' ? 0 : dt, on ? smoothstep(20, 45, p.speed) : 0, p ? p.speed : 0, camera, renderer.domElement.height); } G.world.update(G.camLook, G.time); if (G.world.styled) AX.PassStyle.update(G.world, camera.position);
-    if (G.state !== 'menu') { updateHUD(dt); updateRadar(dt); }
+    updateHUD(dt); updateRadar(dt);
     updateAudio(dt);
     G.world.scene.updateMatrixWorld(); AX.RiderBatch.flush(G.world.scene);
     AX.Models.contactUpdate(G.vis.concat(G.remote ? Object.values(G.remote).map((r) => r.vis) : []));      // where the tyres touch: the ground shader darkens it
@@ -2640,8 +2665,9 @@
   // a rider online, as the sound wants a bike: his velocity from heading and speed, no tyre sounds (they are not on the wire)
   function listenerOf(b) { return Object.assign(LST, b, { vx: Math.cos(b.yaw) * (b.speed || 0), vz: Math.sin(b.yaw) * (b.speed || 0), fx: NOFX, limiter: false, shiftT: 0, tcCut: 0, idx: Math.round(b.idx) || 0, fb: 0 }); }
   function updateAudio(dt) {
+    if (G.state === 'menu') { const sp = AX.BIKES[S.bike]; if (sound.ready && sp) sound.update(dt, { player: { rpm: sp.idle, thr: 0, spec: sp, vol: 0.35 }, others: [], speed: 0 }); return; }      // (the bike on the stand, idling)
     if (!G.player || !sound.ready) return; const W = G.watch && G.remote && G.remote[G.watch], p = W ? listenerOf(W.b) : G.player;      // (looking at a rider online: his engine and his wind are yours)
-    if (G.state === 'menu' || G.state === 'paused') { sound.update(dt, { player: { rpm: p.spec.idle, thr: 0, spec: p.spec, vol: G.state === 'menu' ? 0.35 : 0 }, others: [], speed: 0 }); return; }
+    if (G.state === 'paused') { sound.update(dt, { player: { rpm: p.spec.idle, thr: 0, spec: p.spec, vol: 0 }, others: [], speed: 0 }); return; }
     others.length = 0; const rx = camera.matrixWorld.elements[0], rz = camera.matrixWorld.elements[2];
     for (let i = W ? 0 : 1; i < G.bikes.length; i++) { const b = G.bikes[i]; if (W && (G.spectate || b === G.player)) continue; const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz); if (d < 90) others.push({ rpm: b.rpm, thr: b.crashed ? 0 : b.throttle, cut: b.limiter || b.shiftT > 0, spec: b.spec, dist: d, pan: clamp((dx * rx + dz * rz) / 30, -0.85, 0.85), doppler: 1 + clamp(((p.vx - b.vx) * dx + (p.vz - b.vz) * dz) / (d + 0.5) / 343, -0.12, 0.12) }); }
     // riders online: the same voices, fed with the state they send (drawRemotes blends it); no velocity on the wire, so it is the heading times the speed
@@ -2686,16 +2712,18 @@
     const tr = takeHash();      // (a transfer link: the secret leaves the address bar at once)
     initUI(); applyLang(); resize(); phoneNotice(); $('loadText').textContent = T.loading; $('loadCredits').textContent = AX.TRACKS[S.track] && AX.TRACKS[S.track].real ? T.credits : ''; show('loading', true);
     setTimeout(async () => {
+      // the menu needs your bike, the rider and the garage - no world: that is built at START, whatever track is saved
       try { await AX.Assets.ensureBike(S.bike); await AX.Assets.loadAll((f) => { $('loadText').textContent = T.loading + ' ' + Math.round(f * 100) + '%'; }); } catch (e) { console.warn('assets', e); }
-      toMenu();
+      await AX.Garage.build(garage, { renderer });
+      toMenu(); G._ready = true;
       // the other bikes behind the menu, one by one: each one in, its card gets its picture
-      AX.Assets.loadOtherBikes(() => { if (!MS.profT) MS.profT = setTimeout(makeProfiles, 60); }); if (G.world) show('loading', false); requestAnimationFrame(frame); setTimeout(welcomeName, 700); AX.Online.check().then(() => { if (G.state === 'menu') renderMenu(); });      // (no world yet: a real track's ground still on its way, its loading screen goes once it is built)
+      AX.Assets.loadOtherBikes(() => { if (!MS.profT) MS.profT = setTimeout(makeProfiles, 60); }); show('loading', false); requestAnimationFrame(frame); setTimeout(welcomeName, 700); AX.Online.check().then(() => { if (G.state === 'menu') renderMenu(); });
       const lc = AX.Online.Lobby.cleanCode(new URLSearchParams(location.search).get('lobby'));
       const join = () => { if (lc) AX.Online.check().then((up) => { if (up) needName(() => joinLobby(lc)); }); };
       if (lc) G.linkLobby = lc;
       if (tr) askTake(tr, join); else join();      // (the question first, the lobby behind it)
     }, 40);
   }
-  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._camera = camera; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu, backToLobby, padStart, goScr, setTab, mainKey, navKey, renderMain, menuItems, pauseItems: () => LISTS.p.items, menuItem: (id) => { const it = menuItems().find((q) => q.id === id); if (it && it.run) it.run(); return !!it; } }; G._netOrder = () => netOrder(); G._lobbyMsg = (m) => lobbyMsg(m); G._netEnd = () => ({ ne: Object.assign({}, NE), at: netEndAt(), endIn: netEndIn(), now: AX.Online.now() }); /* (hooks for tools/net/lobby-checks.md) */ G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
+  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._camera = camera; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu, backToLobby, padStart, goScr, setTab, mainKey, navKey, renderMain, menuItems, orbitHome, pauseItems: () => LISTS.p.items, menuItem: (id) => { const it = menuItems().find((q) => q.id === id); if (it && it.run) it.run(); return !!it; } }; G._netOrder = () => netOrder(); G._lobbyMsg = (m) => lobbyMsg(m); G._netEnd = () => ({ ne: Object.assign({}, NE), at: netEndAt(), endIn: netEndIn(), now: AX.Online.now() }); /* (hooks for tools/net/lobby-checks.md) */ G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
   boot();
 })();

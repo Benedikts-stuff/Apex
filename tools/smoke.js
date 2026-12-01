@@ -7,7 +7,7 @@ const { chromium } = require('/opt/npm-tools/node_modules/playwright'); const pa
     p.on('console', m => { if (m.type()==='error') console.log(look,'[console]', m.text()); });
     await p.addInitScript(([l, bk]) => localStorage.setItem('apex3_settings', JSON.stringify({ lang: 'de', quality: 'low', bike: bk })), [look, process.env.BIKE || 'duetto']);
     await p.goto('file://' + path.resolve(__dirname, '../apex/index.html'), {waitUntil:'commit', timeout:600000});
-    await p.waitForFunction(() => window.APEX && window.APEX.state === 'menu' && window.APEX.world, null, {timeout:600000});
+    await p.waitForFunction(() => window.APEX && window.APEX.state === 'menu' && window.APEX._ready, null, {timeout:600000});
     await p.waitForTimeout(8000);
     // a stored best lap for every bike/track, so the ghost path is exercised too
     await p.evaluate(() => { const g = []; for (let i = 0; i < 4000; i++) g.push(i * 0.5, 0, 0, 0, 0, 0); for (let i = 0; i < localStorage.length; i++) void 0; window.__g = JSON.stringify({ t: 99, v: 6, g, sp: [] }); const set = localStorage.setItem.bind(localStorage), get = Storage.prototype.getItem; Storage.prototype.getItem = function (k) { const v = get.call(this, k); return v == null && /rec|best/i.test(k) ? window.__g : v; }; });

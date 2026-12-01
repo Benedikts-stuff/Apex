@@ -13,7 +13,7 @@ let page, ph;
 try {
   for (const f of ['impressum.html', 'datenschutz.html']) { const r = await fetch('http://127.0.0.1:' + srv.port + '/' + f); const t = await r.text(); ok(r.ok && t.includes('Text folgt') && t.includes('index.html') && t.includes('style.css'), f + ' is served, with the placeholder, the look and a link back'); }
   page = await openGame(srv.port, { settings: { track: 'waldring', bike: 'corsa', pick: 'tt', lang: 'de' }, size: [1280, 720] });
-  await page.waitFor('window.APEX && APEX.state === "menu" && APEX.world && document.getElementById("loading").classList.contains("hidden")', 120000);
+  await page.waitFor('window.APEX && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")', 120000);
   ok(await page.ev('document.getElementById("phone").classList.contains("hidden")'), 'no phone notice on a desktop page');
   const links = await page.ev(`Array.from(document.querySelectorAll('#mLegal a')).map((a) => ({ t: a.textContent, h: a.getAttribute('href'), tg: a.target, rel: a.rel, vis: a.getBoundingClientRect().width > 0 && a.getBoundingClientRect().bottom <= innerHeight }))`);
   ok(links.length === 2 && links[0].t === 'IMPRESSUM' && links[1].t === 'DATENSCHUTZ' && links.every((l) => l.tg === '_blank' && l.rel.includes('noopener') && l.vis), 'the main screen shows IMPRESSUM and DATENSCHUTZ as links opening in a new tab');

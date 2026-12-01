@@ -33,7 +33,7 @@ const srv = await startServer();
 let page;
 try {
   page = await openGame(srv.port, { settings: { track: TRACK, bike: BIKE, pick: 'tt', assist: 'sport', tc: 0, abs: 0, wc: 0, eb: 1, cam: 'chase', sky: 'violet', lang: 'de' }, size: [1280, 720] });
-  await page.waitFor('window.APEX && APEX.state === "menu" && APEX.world && document.getElementById("loading").classList.contains("hidden")', 120000);
+  await page.waitFor('window.APEX && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")', 120000);
   await page.ev('APEX._ms.row = "start"'); await page.key('Enter');
   await page.waitFor('APEX.state === "race"', 180000);
   await sleep(1000);

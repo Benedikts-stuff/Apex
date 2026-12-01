@@ -18,7 +18,7 @@ let page;
 try {
   page = await openGame(srv.port, { settings: { track: 'waldring', bike: 'corsa', pick: 'tt', lang: 'de' }, size: [1280, 720] });
   await page.cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
-  await page.waitFor('window.APEX && APEX.state === "menu" && APEX.world && document.getElementById("loading").classList.contains("hidden")', 120000);
+  await page.waitFor('window.APEX && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")', 120000);
   // headless Chrome draws a few frames a second: the tool drives the frames itself (as nav.check.mjs does) so the pad is read
   const manual = async (on) => { await page.ev(on ? 'APEX._manual = true; APEX._noRender = true' : 'APEX._manual = false; APEX._noRender = false; APEX._r.frame(performance.now())'); if (on) { await sleep(300); await page.ev('APEX._r.resetClock()'); } };
   const frames = (n) => page.ev(`(() => { const G = APEX; let t = performance.now(); for (let i = 0; i < ${n}; i++) { t += 1000 / 60; G._r.frame(t); } })()`);

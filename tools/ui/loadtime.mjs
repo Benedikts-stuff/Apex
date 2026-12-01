@@ -1,10 +1,10 @@
 /* APEX: how long the game takes to load, on a "weak laptop" (CPU 4x slower, 20 Mbit/s, 40 ms latency), per track:
    cold = the first visit (empty browser cache), warm = the page loaded a second time in the same browser.
      toMenuS  navigation -> the menu is up and the loading screen gone
-     toRideS  START -> the countdown or the race begins (START is pressed when the page can take it: a page still busy building behind
-              the menu answers late, so this can come out short)
+     toRideS  START -> the countdown or the race begins (START is pressed when the page can take it: a page still busy behind the menu
+              answers late, so this can come out short)
      totalS   navigation -> the countdown or the race begins: menu plus START, with such a build in it. The number to compare
-     buildMs  the world's own build time (APEX._buildMs: the last buildWorld, from START or, for a track the boot builds, the boot)
+     buildMs  the world's own build time (APEX._buildMs: the last buildWorld, from START; the boot builds none)
      stall    during START -> ride: the longest gap between two frames and the longest long task (ms): a frozen progress bar
    node tools/ui/loadtime.mjs [--root <folder of a checkout>] [--tracks capovento,oberjoch] [--loads cold]   (--loads cold: no warm visit)
    The folder is served the way Vercel serves it: gzip for text, ETag + 304, Cache-Control from that folder's vercel.json (without a

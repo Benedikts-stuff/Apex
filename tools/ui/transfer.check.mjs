@@ -15,7 +15,7 @@ const shots = process.env.SHOTS;
 const P1 = { id: '11111111-1111-4111-8111-111111111111', secret: 'a1'.repeat(24), name: 'Anna' };
 const P2 = { id: '22222222-2222-4222-8222-222222222222', secret: 'b2'.repeat(24), name: 'Bert' };
 const SET = { track: 'pass', bike: 'corsa', lang: 'de', quality: 'trash' };
-const MENU = 'window.AX && APEX.state === "menu" && APEX.world && document.getElementById("loading").classList.contains("hidden")';
+const MENU = 'window.AX && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")';
 const BOX = '(() => { const b = document.getElementById("nameBox"); return !!b && !b.classList.contains("hidden") && b.classList.contains("take"); })()';
 const key = (p, k) => p.ev(`(() => { const t = document.getElementById("nameIn"); for (const ty of ['keydown', 'keyup']) t.dispatchEvent(new KeyboardEvent(ty, { key: ${JSON.stringify(k)}, code: ${JSON.stringify(k)}, bubbles: true })); })()`);
 const stored = (p) => p.ev('JSON.parse(localStorage.getItem("apex_online_v1")).id');

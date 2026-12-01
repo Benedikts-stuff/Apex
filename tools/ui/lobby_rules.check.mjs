@@ -19,7 +19,7 @@ const shots = process.env.SHOTS;
 const row = (p) => p.ev('APEX._ms.row');      // (a row key: AX.MenuNav.rows)
 const me = (n) => ({ apex_online_v1: { id: 'test-' + n, secret: 'secret-' + n, name: n } });
 const KICKED = 'Vom Gastgeber aus der Lobby entfernt.', ASK = 'RAUSWERFEN?', END_IN = 'ENDE IN', DNF = 'nicht im Ziel', BACK = 'ZURÜCK ZUR LOBBY';
-const IN = 'window.AX && AX.Online.Lobby.status === "in" && APEX.state === "menu" && APEX.world && document.getElementById("loading").classList.contains("hidden")';
+const IN = 'window.AX && AX.Online.Lobby.status === "in" && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")';
 
 async function inLobby(p, who) {
   try { await p.waitFor(IN, 300000); }
@@ -72,10 +72,10 @@ try {
   // (the host sends the kick the moment he sees her back in the lobby: from then on, 3 s)
   try { await A.waitFor('window.__kicks.length > ' + k0, 300000); }
   catch (e) { throw new Error('the host never sent the kick again: ' + await C.ev('JSON.stringify({ href: location.href, st: window.AX && AX.Online.Lobby.status, scr: window.APEX && APEX._ms.scr, toast: document.getElementById("toast").textContent })').catch(() => '?') + ' A sees ' + await A.ev('AX.Online.Lobby.list().map((q) => q.id).join()')); }
-  // (from when the host sees her, or - if later - from when her page is free to act: building the boot world blocks a page for
-  // 10 s and more, under swiftshader on a busy machine far longer, and no message is handled meanwhile)
+  // (from when the host sees her, or - if later - from when her page is free to act: loading the boot's files blocks a page for
+  // a few seconds, under swiftshader on a busy machine far longer, and no message is handled meanwhile)
   const tSeen = (await A.ev('window.__kicks'))[k0].t;
-  await C.waitFor('window.APEX && APEX.world && document.getElementById("loading").classList.contains("hidden")', 300000); const tFree = Date.now();
+  await C.waitFor('window.APEX && APEX._ready && document.getElementById("loading").classList.contains("hidden")', 300000); const tFree = Date.now();
   const tin = Math.max(tSeen, tFree - 250);      // (the page answered within a poll of being free)
   try { await C.waitFor('AX.Online.Lobby.status === "off" && document.getElementById("toast").textContent === ' + JSON.stringify(KICKED), Math.max(500, 3000 - (Date.now() - tin))); } catch (e) { /* below */ }
   const dt = Date.now() - tin, gone = await C.ev('AX.Online.Lobby.status') === 'off';

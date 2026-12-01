@@ -25,7 +25,7 @@ try {
   page = await openGame(srv.port, { settings: { track: 'waldring', bike: 'corsa', pick: 'tt', lang: 'de' }, storage: { apex_online_v1: { id: 'test-nav', secret: 'secret-nav', name: 'Nav' } }, size: [1280, 720] });
   const scr = () => page.ev('APEX._ms.scr');
   const text = (id) => page.ev('document.getElementById("' + id + '").textContent');
-  await page.waitFor('window.APEX && APEX.state === "menu" && APEX.world && document.getElementById("loading").classList.contains("hidden")', 120000);
+  await page.waitFor('window.APEX && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")', 120000);
   // headless Chrome draws a few frames a second, so the tool drives the frames itself (G._manual, G._noRender), as pad_hints.check.mjs does
   const manual = async (on) => { await page.ev(on ? 'APEX._manual = true; APEX._noRender = true' : 'APEX._manual = false; APEX._noRender = false; APEX._r.frame(performance.now())'); if (on) { await sleep(300); await page.ev('APEX._r.resetClock()'); } };
   const frames = (n) => page.ev(`(() => { const G = APEX; let t = performance.now(); for (let i = 0; i < ${n}; i++) { t += 1000 / 60; G._r.frame(t); } })()`);
@@ -133,7 +133,7 @@ try {
   // the same in a small window
   const small = await openGame(srv.port, { settings: { track: 'oberjoch', bike: 'corsa', pick: 'tt', lang: 'de' }, storage: { apex_online_v1: { id: 'test-nav', secret: 'secret-nav', name: 'Nav' } }, size: [640, 360] });
   try {
-    await small.waitFor('window.APEX && APEX.state === "menu" && APEX.world && document.getElementById("loading").classList.contains("hidden")', 120000);
+    await small.waitFor('window.APEX && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")', 120000);
     await small.waitFor('!document.getElementById("mFoot").classList.contains("hidden") && document.getElementById("mFoot").innerHTML', 20000);
     ok(await creditsClear(small), 'Oberjoch: the credits line and the main footer do not overlap (640x360)');
     if (shots) { await sleep(2500); await small.shot(path.join(shots, 'task-8-credits-640.png')); }

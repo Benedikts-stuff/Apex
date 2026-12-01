@@ -1,7 +1,7 @@
 /* APEX: the world is built once, after START (Leitregel, Phase 1 design A). Choosing a track, a bike or a SETUP chip builds
    nothing and fetches no world file; START on Oberjoch shows its download in percent and builds once; the menu after the race
    keeps that world. In a lobby: the host's track picks build nothing, his START builds once in every browser, and back in the
-   lobby after the race (the host has picked another track meanwhile) nothing is built. A saved real road is not built at boot (a saved circuit is).   node tools/ui/load_once.check.mjs [solo|boot|lobby|fallback] */
+   lobby after the race (the host has picked another track meanwhile) nothing is built. The boot builds nothing, whatever track is saved.   node tools/ui/load_once.check.mjs [solo|boot|lobby|fallback] */
 import { startServer, openGame, sleep } from './lib.mjs';
 
 let bad = 0;
@@ -16,7 +16,7 @@ async function solo() {
   let page;
   try {
     page = await openGame(srv.port, { net: { mbit: 20, latencyMs: 20 }, settings: { track: 'pass' } });
-    await page.waitFor('window.APEX && APEX.state === "menu" && APEX.world && document.getElementById("loading").classList.contains("hidden")', 120000);
+    await page.waitFor('window.APEX && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")', 120000);
     const b0 = await builds(page);
     for (let k = 0; k < 5; k++) await page.key('ArrowUp');      // the track row (FAHREN)
     for (let k = 0; k < 6; k++) { await page.key('ArrowRight'); await sleep(150); }
@@ -46,10 +46,10 @@ async function solo() {
   finally { if (page) await page.close(); srv.stop(); }
 }
 
-// waits for the page in the lobby's menu (its world built, the loading screen gone); on a timeout says where that page stands.
+// waits for the page in the lobby's menu (the boot done, the loading screen gone); on a timeout says where that page stands.
 // (300 s: two headless browsers building worlds on a busy machine took over 120 s once - Task 3's flaky run)
 async function inLobby(p, who) {
-  try { await p.waitFor('window.AX && AX.Online.Lobby.status === "in" && APEX.state === "menu" && APEX.world && document.getElementById("loading").classList.contains("hidden")', 300000); }
+  try { await p.waitFor('window.AX && AX.Online.Lobby.status === "in" && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")', 300000); }
   catch (e) { throw new Error(who + ' not in the lobby: ' + await p.ev('JSON.stringify({ lobby: window.AX && AX.Online.Lobby.status, up: window.AX && AX.Online.up, state: window.APEX && APEX.state, world: !!(window.APEX && APEX.world), scr: window.APEX && APEX._ms.scr, msg: window.APEX && APEX._ms.lobbyMsg })').catch(() => '?')); }
 }
 // the lobby is the main screen (Task 9): its rows by keys, as a player moves on it (APEX._ms.row: a row key; the rows of the tab on
@@ -88,49 +88,48 @@ async function lobby() {
     await toRow(A, 'track'); await A.key('ArrowRight'); const tr2 = await A.ev('APEX._settings.track');
     await sleep(1500);
     await B.ev('APEX._ui.backToLobby()'); await B.waitFor('APEX.state === "menu"', 10000); await sleep(500);
-    ok(await B.ev('APEX._settings.track') === tr2 && await B.ev('APEX.track.id') !== tr2, 'the guest takes the host\'s new track as his choice (' + tr2 + '), the world on show stays');
+    ok(await B.ev('APEX._settings.track') === tr2 && await B.ev('APEX.track.id') !== tr2, 'the guest takes the host\'s new track as his choice (' + tr2 + '), the race\'s world stays in memory');
     ok(await builds(A) === a0 + 1 && await builds(B) === g0 + 1, 'back in the lobby after the host changed track: nothing built (' + (await builds(A) - a0) + ', ' + (await builds(B) - g0) + ')');
   } catch (e) { bad++; console.log('FAIL ' + e.message); }
   finally { if (A) await A.close(); if (B) await B.close(); srv.stop(); }
 }
 
-// a saved real road (Oberjoch): the boot builds the menu world (Waldmoto), never fetches or builds Oberjoch; the card shows Oberjoch,
-// and START builds it, once, with its download in percent (ruling R10)
+// the boot builds nothing (the garage stands behind the menu, menu redesign Task 3), whatever track is saved: a real road (Oberjoch)
+// is neither fetched nor built before START, and START builds it once with its download in percent; a saved circuit (Capo Vento)
+// is not built at boot either, START builds it once
 async function boot() {
   const srv = await startServer();
   let page;
   try {
     page = await openGame(srv.port, { net: { mbit: 20, latencyMs: 20 }, settings: { track: 'oberjoch' } });
-    await page.waitFor('window.APEX && APEX.state === "menu" && APEX.world && document.getElementById("loading").classList.contains("hidden")', 120000);
+    await page.waitFor('window.APEX && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")', 120000);
     await sleep(500);
-    const st = await page.ev('({ builds: APEX._builds, shown: APEX.track.id, chosen: APEX._settings.track, card: (document.querySelector(".mm-tracks .mm-card.on") || {}).dataset.track, real: !!AX.TRACKS[APEX.track.id].real, oj: !!(AX.TRACK_WORLD && AX.TRACK_WORLD.oberjoch) })');
-    const fetched = page.requests().filter((u) => /tracks\/oberjoch\.world\.js/.test(u));
-    ok(st.builds === 1 && st.shown !== 'oberjoch' && !st.real, 'the menu stands on one cheap world (' + st.shown + ', ' + st.builds + ' build)');
+    const st = await page.ev('({ builds: APEX._builds, world: !!APEX.world, chosen: APEX._settings.track, card: (document.querySelector(".mm-tracks .mm-card.on") || {}).dataset.track, oj: !!(AX.TRACK_WORLD && AX.TRACK_WORLD.oberjoch) })');
+    const fetched = page.requests().filter((u) => /tracks\/[^/]+\.world\.js/.test(u));
+    ok(st.builds === 0 && !st.world, 'the boot builds nothing (' + st.builds + ' builds, world ' + st.world + ')');
     ok(st.chosen === 'oberjoch' && st.card === 'oberjoch', 'the card shows the saved Oberjoch (' + st.card + ')');
-    ok(fetched.length === 0 && !st.oj, 'Oberjoch\'s world neither fetched nor loaded before START (' + fetched.length + ')');
+    ok(fetched.length === 0 && !st.oj, 'no world file fetched or loaded before START (' + fetched.length + ')');
     await watchLoad(page);
     ok(await page.ev('APEX._ms.row') === 'start', 'on START'); await page.key('Enter');
     await page.waitFor('APEX.state === "countdown"', 180000);
     const log = await page.ev('window.__load'), pct = log.map((t) => /(\d+)\s*%/.exec(t)).filter(Boolean).map((m) => +m[1]);
     ok(pct.length >= 2 && pct.every((v, i) => i === 0 || v >= pct[i - 1]) && pct[pct.length - 1] > pct[0], 'START: Oberjoch\'s download in percent (' + pct[0] + ' .. ' + pct[pct.length - 1] + ', ' + pct.length + ' steps)');
-    ok(await page.ev('APEX._builds') === 2 && await page.ev('APEX.track.id') === 'oberjoch', 'START built Oberjoch once (' + await page.ev('APEX._builds') + ' builds in all)');
+    ok(await page.ev('APEX._builds') === 1 && await page.ev('APEX.track.id') === 'oberjoch', 'START built Oberjoch once (' + await page.ev('APEX._builds') + ' build in all)');
   } catch (e) { bad++; console.log('FAIL ' + e.message); }
   finally { if (page) await page.close(); srv.stop(); }
 }
-
-// a saved circuit (Capo Vento, no world file): the boot builds it, as before, and START builds nothing more (ruling R11)
 async function bootCircuit() {
   const srv = await startServer();
   let page;
   try {
     page = await openGame(srv.port, { settings: { track: 'capovento', mode: 'tt', pick: 'tt' } });
-    await page.waitFor('window.APEX && APEX.state === "menu" && APEX.world && document.getElementById("loading").classList.contains("hidden")', 120000);
+    await page.waitFor('window.APEX && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")', 120000);
     await sleep(500);
-    const st = await page.ev('({ builds: APEX._builds, shown: APEX.track.id, card: (document.querySelector(".mm-tracks .mm-card.on") || {}).dataset.track })');
-    ok(st.builds === 1 && st.shown === 'capovento' && st.card === 'capovento', 'a saved circuit: the boot builds it, card and world match (' + st.shown + ' / ' + st.card + ', ' + st.builds + ' build)');
+    const st = await page.ev('({ builds: APEX._builds, world: !!APEX.world, card: (document.querySelector(".mm-tracks .mm-card.on") || {}).dataset.track })');
+    ok(st.builds === 0 && !st.world && st.card === 'capovento', 'a saved circuit: the boot builds nothing, the card shows it (' + st.card + ', ' + st.builds + ' builds)');
     ok(await page.ev('APEX._ms.row') === 'start', 'on START'); await page.key('Enter');
-    await page.waitFor('APEX.state === "countdown" || APEX.state === "race"', 120000);
-    ok(await page.ev('APEX._builds') === 1 && await page.ev('APEX.track.id') === 'capovento', 'START builds nothing more (' + await page.ev('APEX._builds') + ' build in all)');
+    await page.waitFor('APEX.state === "countdown" || APEX.state === "race"', 240000);
+    ok(await page.ev('APEX._builds') === 1 && await page.ev('APEX.track.id') === 'capovento', 'START built Capo Vento once (' + await page.ev('APEX._builds') + ' build in all)');
   } catch (e) { bad++; console.log('FAIL ' + e.message); }
   finally { if (page) await page.close(); srv.stop(); }
 }
@@ -142,7 +141,7 @@ async function fallback() {
   let page;
   try {
     page = await openGame(srv.port, { net: { mbit: 40, latencyMs: 20 }, settings: { track: 'kesselberg', lang: 'de' } });      // (German: x,x MB)
-    await page.waitFor('window.APEX && APEX.state === "menu" && APEX.world && document.getElementById("loading").classList.contains("hidden")', 120000);
+    await page.waitFor('window.APEX && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")', 120000);
     const b0 = await builds(page);
     // (a real track for START, its size forgotten)
     await page.ev('APEX._settings.track = "oberjoch"; delete AX.FILE_SIZES["tracks/oberjoch.world.js"]');
@@ -155,7 +154,7 @@ async function fallback() {
   finally { if (page) await page.close(); srv.stop(); }
   try {
     page = await openGame(0, { file: true, settings: { track: 'pass' } });
-    await page.waitFor('window.APEX && APEX.state === "menu" && APEX.world && document.getElementById("loading").classList.contains("hidden")', 120000);
+    await page.waitFor('window.APEX && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")', 120000);
     const b0 = await builds(page);
     await page.ev('APEX._settings.track = "oberjoch"'); await watchLoad(page); await page.ev('APEX._ui.startFromMenu()');
     await page.waitFor('APEX.state === "countdown"', 180000);

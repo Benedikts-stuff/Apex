@@ -22,7 +22,7 @@ const me = (n) => ({ apex_online_v1: { id: 'test-' + n, secret: 'secret-' + n, n
 const NOT_READY = 'Noch nicht alle bereit.';
 
 async function inLobby(p, who) {
-  try { await p.waitFor('window.AX && AX.Online.Lobby.status === "in" && APEX.state === "menu" && APEX.world && document.getElementById("loading").classList.contains("hidden")', 300000); }
+  try { await p.waitFor('window.AX && AX.Online.Lobby.status === "in" && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")', 300000); }
   catch (e) { throw new Error(who + ' not in the lobby: ' + await p.ev('JSON.stringify({ lobby: window.AX && AX.Online.Lobby.status, state: window.APEX && APEX.state, world: !!(window.APEX && APEX.world), scr: window.APEX && APEX._ms.scr, msg: window.APEX && APEX._ms.lobbyMsg })').catch(() => '?')); }
 }
 // B's row in A's player list: its text

@@ -24,7 +24,7 @@ try {
   const frames = (n, draw) => page.ev(`(() => { const G = APEX; let t = performance.now(); for (let i = 0; i < ${n}; i++) { t += 1000 / 60; G._noRender = ${draw ? 'i < ' + (n - 1) : 'true'}; G._r.frame(t); } })()`);
   // a picture: the browser's own frames run for a moment (a screenshot waits for one), then the tool's again
   const shot = async (name) => { process.stderr.write('shot ' + name + '\n'); if (!shots) return; fs.mkdirSync(shots, { recursive: true }); await page.ev('(() => { APEX._manual = false; APEX._noRender = false; APEX._r.frame(performance.now()); })()'); await sleep(2500); await page.shot(path.join(shots, name)); await page.ev('APEX._manual = true; APEX._noRender = true'); await sleep(300); await page.ev('APEX._r.resetClock()'); };
-  await page.waitFor('window.APEX && APEX.state === "menu" && APEX.world && document.getElementById("loading").classList.contains("hidden")', 120000);
+  await page.waitFor('window.APEX && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")', 120000);
   await page.ev('APEX._ms.row = "start"'); await page.key('Enter');
   await page.waitFor('APEX.state === "countdown" || APEX.state === "race"', 180000);
   await page.ev('APEX._manual = true; APEX._noRender = true'); await sleep(300);      // (the browser's own frames stop)

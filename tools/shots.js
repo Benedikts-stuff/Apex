@@ -22,7 +22,7 @@ const save = (name, url) => fs.writeFileSync(path.join(OUT, name + '.png'), Buff
   if (SPEC.nostore) await p.addInitScript(() => localStorage.removeItem('apex3_settings')); else await p.addInitScript((s) => localStorage.setItem('apex3_settings', JSON.stringify(s)), set);
   const t0 = Date.now();
   await p.goto('file://' + path.resolve(GAME, 'index.html'), { waitUntil: 'commit', timeout: 600000 });
-  await p.waitForFunction(() => window.APEX && window.APEX.state === 'menu' && window.APEX.world, null, { timeout: 600000 });
+  await p.waitForFunction(() => window.APEX && window.APEX.state === 'menu' && window.APEX._ready, null, { timeout: 600000 });
   console.log('loaded', ((Date.now() - t0) / 1000).toFixed(1) + 's', JSON.stringify(await p.evaluate(() => ({ q: APEX._settings.quality, pr: APEX._r.renderer.getPixelRatio(), w: APEX._r.post.w, h: APEX._r.post.h, sky: APEX._settings.sky }))));
   if (SPEC.menu) {
     const u = await p.evaluate(() => { const G = window.APEX; G._manual = true; let t = performance.now(); for (let q = 0; q < 3; q++) { t += 16.7; G._r.frame(t); } return G._r.renderer.domElement.toDataURL('image/png'); });
