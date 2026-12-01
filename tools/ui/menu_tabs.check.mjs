@@ -2,10 +2,14 @@
    PageUp / PageDown and the pad's LB / RB switch the tab; each tab's rows, in DOM order, are AX.MenuNav.rows of that tab, and
    Up / Down walks them; Left / Right only changes the focused row's value; START is the same box on both tabs; the footer shows the
    tab keys (Q E, LB RB on a pad); Enter on START starts; Escape on the solo main screen does nothing. 1280x720.
-   Writes shots/task-2-garage.png and task-2-fahren.png when run with SHOTS=dir.   node tools/ui/menu_tabs.check.mjs */
+   FAHREN's track card (Task 4): one card, nothing of another track in the page, its count "i / 7", route, picture (or the quiet
+   placeholder where assets/tracks/<id>.webp is not there, fetched never and no console error), length, height, best time; the weather
+   row as wide as the card in three equal fields, both inside the left column at every usual window; a guest's card locked with the note.
+   Writes shots/task-2-garage.png, task-2-fahren.png, task-4-fahren-1280.png and task-4-fahren-1920.png when run with SHOTS=dir.
+   node tools/ui/menu_tabs.check.mjs */
 import fs from 'fs';
 import path from 'path';
-import { startServer, openGame, sleep } from './lib.mjs';
+import { startServer, openGame, sleep, ROOT } from './lib.mjs';
 
 let bad = 0;
 const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) bad++; };
@@ -50,15 +54,57 @@ try {
   await page.ev('AX.Online.up = true; APEX._ui.renderMain()');
   ok(await page.ev('document.querySelectorAll("#mMain [data-row=mode] span").length') === 3, 'online: three modes');
   await shot('task-2-fahren.png');
+  await page.ev('APEX._settings.track = "pass"');      // (the longest name, SCHWARZHORNPASS)
   for (const [w, h] of [[1280, 720], [1280, 800], [1280, 1024], [1440, 900], [1512, 982], [1920, 1080], [2560, 1440]]) {
     await page.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(200);
-    const cut = await page.ev(`(() => { APEX._ui.renderMain(); return [...document.querySelectorAll('#mMain .mm-col .mm-modes span, #mMain .mm-col .mm-weather span')].filter((s) => {
+    const cut = await page.ev(`(() => { APEX._ui.renderMain(); return [...document.querySelectorAll('#mMain .mm-col .mm-modes span, #mMain .mm-col .mm-weather span, #mMain .tk-facts span, #mMain .tk-facts b, #mMain .tk-name h3')].filter((s) => {
       const c = s.closest('.mm-col').getBoundingClientRect(), r = s.getBoundingClientRect();
       return s.scrollWidth > s.clientWidth || r.left < c.left - 0.5 || r.right > c.right + 0.5; }).map((s) => s.textContent + ' ' + s.clientWidth + '/' + s.scrollWidth); })()`);
-    ok(cut.length === 0, w + 'x' + h + ': every mode and weather label whole and inside its column' + (cut.length ? ' (' + cut.join(', ') + ')' : ''));
+    ok(cut.length === 0, w + 'x' + h + ': every mode, weather and track label whole and inside its column' + (cut.length ? ' (' + cut.join(', ') + ')' : ''));
+    const g = await page.ev(`(() => { const c = document.querySelector('#mMain .tk-card'), wx = document.querySelector('#mMain .mm-weather'), col = document.getElementById('mLeft'); if (!c || !wx) return null;
+      const rc = c.getBoundingClientRect(), rw = wx.getBoundingClientRect(), rl = col.getBoundingClientRect(), f = [...wx.querySelectorAll('[data-sky]')].map((s) => s.getBoundingClientRect().width);
+      return { cw: Math.round(rc.width * 10) / 10, ww: Math.round(rw.width * 10) / 10, f: f.map((v) => Math.round(v * 10) / 10), inside: rc.left >= rl.left - 0.5 && rc.right <= rl.right + 0.5 && rw.right <= rl.right + 0.5 && rw.bottom <= rl.bottom + 0.5 && rc.bottom <= rw.top }; })()`);
+    ok(!!g && Math.abs(g.cw - g.ww) <= 1 && g.f.length === 3 && Math.max(...g.f) - Math.min(...g.f) <= 1, w + 'x' + h + ': the weather row as wide as the track card, three equal fields (' + JSON.stringify(g) + ')');
+    ok(!!g && g.inside, w + 'x' + h + ': the card, the weather below it, both inside the left column');
   }
   await page.cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }); await sleep(200);
-  await page.ev('AX.Online.up = ' + JSON.stringify(up0) + '; APEX._ui.renderMain()');
+  await page.ev('AX.Online.up = ' + JSON.stringify(up0) + '; APEX._settings.track = "waldring"; APEX._ui.renderMain()');
+
+  // the track card (Task 4): one card, nothing of another track, its count; the first track 1 / 7, ArrowLeft from it 7 / 7 (an open road: +N m)
+  const card = () => page.ev(`(() => { const v = [...document.querySelectorAll('#mMain .tk-card')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth; });
+    const c = v[0], im = c && c.querySelector('img.tk-img');
+    return { n: v.length, id: c ? c.dataset.track : '', ids: [...new Set([...document.querySelectorAll('#mMain [data-track], #mMain [data-map]')].map((e) => e.dataset.track || e.dataset.map))], count: c ? (c.querySelector('.tk-count') || {}).textContent : '',
+      text: c ? c.textContent : '', ph: !!(c && c.querySelector('.tk-img.ph')), img: im ? im.naturalWidth : 0, map: c ? (c.querySelector('.tk-map canvas[data-map]') || { width: 0 }).width : 0, locked: !!(c && c.classList.contains('locked')) }; })()`);
+  await page.ev('APEX._settings.track = "pass"; APEX._ms.row = "track"; APEX._ui.renderMain()');
+  let c = await card();
+  ok(c.n === 1 && c.id === 'pass' && c.ids.join() === 'pass', 'one track card, nothing of another track in the page (' + c.n + ' cards, ids ' + c.ids + ')');
+  ok(c.count === '1 / 7', 'the first track reads 1 / 7 (' + c.count + ')');
+  ok(c.map >= 256, 'the route drawn on a big canvas (' + c.map + ' px)');
+  ok(/LÄNGE\s*[\d.]+ km/.test(c.text) && /HÖHE\s*\+?\d+ m/.test(c.text) && c.text.includes('DEINE BESTZEIT'), 'length, height and DEINE BESTZEIT on the card');
+  await page.key('ArrowLeft'); c = await card();
+  ok(c.count === '7 / 7' && c.n === 1 && c.ids.join() === c.id && c.id === 'oberjoch', 'ArrowLeft from the first: 7 / 7, Oberjoch alone (' + c.count + ', ' + c.ids + ')');
+  ok(/HÖHE\s*\+\d+ m/.test(c.text), 'an open road\'s height reads +N m');
+  await page.key('ArrowRight'); ok((await card()).count === '1 / 7', 'ArrowRight: 1 / 7 again');
+  // the picture, or where its file is not there the placeholder: such a file is never asked for, and nothing goes to the console
+  for (let i = 0; i < 7; i++) {
+    c = await card(); const has = fs.existsSync(path.join(ROOT, 'assets/tracks', c.id + '.webp'));
+    if (has) { try { await page.waitFor('(document.querySelector("#mMain img.tk-img") || {}).naturalWidth > 0', 5000); } catch (e) { /* below */ } c = await card(); }
+    ok(has ? c.img > 0 && !c.ph : c.ph && !c.img, c.id + ': ' + (has ? 'its picture' : 'no picture file: the placeholder .tk-img.ph'));
+    await page.key('ArrowRight');
+  }
+  const asked = page.requests().filter((u) => /assets\/tracks\//.test(u) && !fs.existsSync(path.join(ROOT, new URL(u).pathname)));
+  ok(asked.length === 0, 'no missing picture file was asked for (' + asked.join(', ') + ')');
+  const errs = page.errors().filter((e) => !/\/api\//.test(e));      // (serve.py has no /api: the game's online parts fail to load, as they should)
+  ok(errs.length === 0, 'no console error so far, /api aside (' + errs.join(' | ') + ')');
+  // a guest (the lobby, not the host): the card locked, with the note
+  await page.ev('APEX._ui.goScr("lobby")'); c = await card();
+  ok(c.n === 1 && c.locked && c.text.includes('WÄHLT DER GASTGEBER'), 'a guest: the card .locked with WÄHLT DER GASTGEBER');
+  await page.ev('APEX._ui.goScr("main"); APEX._ms.row = "start"; APEX._ui.renderMain()');
+  await shot('task-4-fahren-1280.png');
+  await page.cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false }); await sleep(200);
+  await page.ev('APEX._ms.row = "track"; APEX._ui.renderMain()'); await shot('task-4-fahren-1920.png');
+  await page.cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }); await sleep(200);
+  await page.ev('APEX._settings.track = "waldring"; APEX._ms.row = "start"; APEX._ui.renderMain()');
 
   // Escape on the solo main screen does nothing
   await page.key('Escape'); await sleep(100);

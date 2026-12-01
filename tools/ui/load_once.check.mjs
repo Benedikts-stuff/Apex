@@ -104,7 +104,7 @@ async function boot() {
     page = await openGame(srv.port, { net: { mbit: 20, latencyMs: 20 }, settings: { track: 'oberjoch' } });
     await page.waitFor('window.APEX && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")', 120000);
     await sleep(500);
-    const st = await page.ev('({ builds: APEX._builds, world: !!APEX.world, chosen: APEX._settings.track, card: (document.querySelector(".mm-tracks .mm-card.on") || {}).dataset.track, oj: !!(AX.TRACK_WORLD && AX.TRACK_WORLD.oberjoch) })');
+    const st = await page.ev('({ builds: APEX._builds, world: !!APEX.world, chosen: APEX._settings.track, card: (document.querySelector("#mMain .tk-card") || {}).dataset.track, oj: !!(AX.TRACK_WORLD && AX.TRACK_WORLD.oberjoch) })');
     const fetched = page.requests().filter((u) => /tracks\/[^/]+\.world\.js/.test(u));
     ok(st.builds === 0 && !st.world, 'the boot builds nothing (' + st.builds + ' builds, world ' + st.world + ')');
     ok(st.chosen === 'oberjoch' && st.card === 'oberjoch', 'the card shows the saved Oberjoch (' + st.card + ')');
@@ -125,7 +125,7 @@ async function bootCircuit() {
     page = await openGame(srv.port, { settings: { track: 'capovento', mode: 'tt', pick: 'tt' } });
     await page.waitFor('window.APEX && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")', 120000);
     await sleep(500);
-    const st = await page.ev('({ builds: APEX._builds, world: !!APEX.world, card: (document.querySelector(".mm-tracks .mm-card.on") || {}).dataset.track })');
+    const st = await page.ev('({ builds: APEX._builds, world: !!APEX.world, card: (document.querySelector("#mMain .tk-card") || {}).dataset.track })');
     ok(st.builds === 0 && !st.world && st.card === 'capovento', 'a saved circuit: the boot builds nothing, the card shows it (' + st.card + ', ' + st.builds + ' builds)');
     ok(await page.ev('APEX._ms.row') === 'start', 'on START'); await page.key('Enter');
     await page.waitFor('APEX.state === "countdown" || APEX.state === "race"', 240000);

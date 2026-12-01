@@ -1139,8 +1139,11 @@
   }
   function buildMinimap() {
     mapBase = document.createElement('canvas'); mapBase.width = mapBase.height = 220; const c = mapBase.getContext('2d');
-    trackPath(c, G.track, 220, 22, 8, 'rgba(0,0,0,0.28)'); mapT = trackPath(c, G.track, 220, 22, 2.5, 'rgba(243,239,230,0.9)');
-    const t = G.track; for (const [i, col] of t.open ? [[t.startIdx, '#8fd6a2'], [t.finishIdx, '#e9a23b']] : [[0, '#e9a23b']]) { c.fillStyle = col; c.save(); c.translate(t.px[i] * mapT.sc + mapT.ox, t.pz[i] * mapT.sc + mapT.oz); c.rotate(t.yaw[i]); c.fillRect(-1.5, -7, 3, 14); c.restore(); }
+    trackPath(c, G.track, 220, 22, 8, 'rgba(0,0,0,0.28)'); mapT = trackPath(c, G.track, 220, 22, 2.5, 'rgba(243,239,230,0.9)'); routeMarks(c, G.track, mapT, 1);
+  }
+  // the start line (an open road: its start green, its finish amber) across the route drawn by trackPath (m: its scale and offset), k times the minimap's size
+  function routeMarks(c, t, m, k) {
+    for (const [i, col] of t.open ? [[t.startIdx, '#8fd6a2'], [t.finishIdx, '#e9a23b']] : [[0, '#e9a23b']]) { c.fillStyle = col; c.save(); c.translate(t.px[i] * m.sc + m.ox, t.pz[i] * m.sc + m.oz); c.rotate(t.yaw[i]); c.fillRect(-1.5 * k, -7 * k, 3 * k, 14 * k); c.restore(); }
   }
   // the others on the minimap: one colour each, clearly apart from each other and from you (amber), and readable on the dark map and
   // the white road - not the riders' own colours, two of which look like yours and two of which vanish (white, near black)
@@ -2047,23 +2050,55 @@
     const l = AX.Online.transferLink(), warn = () => toast(T.trWarn, 'warn', 5000), by_hand = () => showLink(l);      // (never in a toast: it is a key)
     try { navigator.clipboard.writeText(l).then(warn, by_hand); } catch (e) { by_hand(); }
   }
-  // the list turned so that the chosen one sits in the middle
+  /* FAHREN's track card: one big card, the chosen track alone - its name and count between the chevrons, the route and its picture
+     side by side, length, height (a circuit: from its lowest to its highest point; an open road: the climb, +N m), your best, the top 3.
+     A guest sees the host's track, locked, with the note */
   function trackCardMain(id) {
-    const d = AX.TRACKS[id], tr = thumbTrack(id), len = tr.open ? (tr.finishS - (tr.startS || 0)) : tr.length;
-    const span = tr.open ? '+' + Math.round(tr.py[tr.finishIdx] - tr.py[tr.startIdx]) + ' m' : tr.py ? Math.round(Math.max(...tr.py) - Math.min(...tr.py)) + ' m' : '';
-    return '<h3>' + escH(d.name) + '</h3><div class="tc-head"><canvas data-map="' + id + '" width="192" height="192"></canvas><p class="fact">' + (len / 1000).toFixed(1) + ' km · ' + span + '</p></div>' + (id === S.track ? cardBoard(id) : '');
+    const d = AX.TRACKS[id], tr = thumbTrack(id), len = tr.open ? (tr.finishS - (tr.startS || 0)) : tr.length, lk = hostPicks(), pic = trackPic(id), best = ownBest(id);
+    const span = tr.open ? '+' + Math.round(tr.py[tr.finishIdx] - tr.py[tr.startIdx]) + ' m' : tr.py ? Math.round(Math.max(...tr.py) - Math.min(...tr.py)) + ' m' : '–';
+    const fact = (k, v) => '<div><span>' + k + '</span><b>' + v + '</b></div>';
+    return '<div class="tk-card' + (lk ? ' locked' : '') + '" data-track="' + id + '">' +
+      '<div class="tk-head">' + CHEV[0] + '<div class="tk-name"><h3>' + escH(d.name) + '</h3><span class="tk-count">' + (MENU_TRACKS.indexOf(id) + 1) + ' / ' + MENU_TRACKS.length + '</span></div>' + CHEV[1] + '</div>' +
+      '<div class="tk-vis"><div class="tk-map"><canvas data-map="' + id + '" width="320" height="320"></canvas></div>' + (pic ? '<img class="tk-img" src="' + pic + '" alt="">' : '<div class="tk-img ph"></div>') + '</div>' +
+      '<div class="tk-facts">' + fact(T.length, (len / 1000).toFixed(1) + ' km') + fact(T.climb, span) + fact(T.yourBest, best ? AX.formatTime(best) : '–') + '</div>' +
+      cardBoard(id) + (lk ? '<i class="lock-note">' + T.hostPicks + '</i>' : '') + '</div>';
   }
-  // the chosen track's card: who you have to beat (top 3) and where you stand; offline your own best; loading: empty lines (no jump)
+  // your best on a track: on this device with any bike (in the chosen weather, as the records are kept), or your place on the board if faster
+  function ownBest(id) {
+    const t = AX.BIKE_ORDER.map((b) => loadRec(id, b)).filter((r) => r && r.t).map((r) => r.t), B = boardOf(id, 'all').j;
+    if (B && B.me && B.me.time) t.push(B.me.time);
+    return t.length ? Math.min(...t) : null;
+  }
+  // the route on the card's canvas: the line with its shadow, the start (and an open road's finish) marked as on the minimap
+  function drawRoute(cv) {
+    const t = thumbTrack(cv.dataset.map), n = cv.width, c = cv.getContext('2d');
+    trackPath(c, t, n, n * 0.08, n * 0.034, 'rgba(0,0,0,0.3)'); routeMarks(c, t, trackPath(c, t, n, n * 0.08, n * 0.012, 'rgba(243,239,230,0.95)'), n / 220);
+  }
+  /* the track pictures (assets/tracks/<id>.webp, rendered from the game): only the tracks listed here have one, so a file that is not
+     there is never asked for (no 404 in the console); they load with the menu, and until a picture is in its card shows a quiet placeholder */
+  const TRACK_PICS = [];
+  const PIC_V = (() => { const sc = document.currentScript, m = sc && /[?&]v=([^&]+)/.exec(sc.src); return m ? '?v=' + m[1] : ''; })();
+  const PICS = {};      // id -> 'load' | 'ok' | 'none' (its file failed: the placeholder stays)
+  function trackPic(id) {
+    if (!TRACK_PICS.includes(id)) return null;
+    const url = 'assets/tracks/' + id + '.webp' + PIC_V;
+    if (!PICS[id]) {
+      PICS[id] = 'load'; const im = new Image();
+      im.onload = () => { PICS[id] = 'ok'; if (G.state === 'menu' && (MS.scr === 'main' || MS.scr === 'lobby') && MS.tab === 'fahren' && S.track === id) renderMain(); };
+      im.onerror = () => { PICS[id] = 'none'; };
+      im.src = url;
+    }
+    return PICS[id] === 'ok' ? url : null;
+  }
+  // the chosen track's top 3 (who you have to beat) and your place below them if you are further down; offline a note; loading: empty lines (no jump)
   function cardBoard(id) {
     const e = boardOf(id, 'all'), B = e.j, line = (cls, a, b, c) => '<div class="' + cls + '"><b>' + a + '</b><span>' + b + '</span><i>' + c + '</i></div>';
     let h = '';
     if (B) {
       h = B.rows.slice(0, 3).map((r) => line('tb-row' + (r.me ? ' me' : ''), r.place, escH(r.name), AX.formatTime(r.time))).join('') || '<div class="tb-empty">' + T.emptyB + '</div>';
       if (B.me && B.me.place > 3) h += line('tb-me', T.youMark + ' · ' + B.me.place, '', AX.formatTime(B.me.time));
-    } else if (e.err) {
-      const rec = AX.BIKE_ORDER.map((b) => loadRec(id, b)).filter((r) => r && r.t).sort((x, y) => x.t - y.t)[0];
-      h = line('tb-me', T.yourBest, '', rec ? AX.formatTime(rec.t) : '–');
-    } else h = '<div class="tb-row ph"></div>'.repeat(3);
+    } else if (e.err) h = '<div class="tb-empty">' + T.offline + '</div>';
+    else h = '<div class="tb-row ph"></div>'.repeat(3);
     return '<div class="tb">' + h + '</div>';
   }
   /* the bike from the side, for its card: drawn once per bike with a small renderer of its own (transparent), then kept as a picture */
@@ -2199,8 +2234,8 @@
       left = '<div class="mm-row mm-bikes' + fo('bike') + '" data-row="bike">' + CHEV[0] + '<div class="mm-view"><div class="mm-strip">' + strip(AX.BIKE_ORDER, S.bike, 'bike', 'bike-card', bikeCardMain) + '</div></div>' + CHEV[1] + '</div>';
       right = SETUP().map((it, i) => '<div class="mm-row mm-aid' + fo(it.k) + '" data-row="' + it.k + '">' + optCards([it], 'setup', onRow(it.k), 0, i) + '</div>').join('');
     } else {
-      left = '<div class="mm-row mm-tracks' + fo('track') + lk + '" data-row="track">' + CHEV[0] + '<div class="mm-view"><div class="mm-strip">' + strip(MENU_TRACKS, S.track, 'track', 'track-card', trackCardMain) + '</div></div>' + CHEV[1] + '</div>' +
-        '<div class="mm-row mm-modes mm-weather' + fo('weather') + lk + '" data-row="weather">' + SKIES.map((k, i) => '<span data-sky="' + k + '" class="' + (k === S.sky ? 'on' : '') + '">' + T['wx' + i] + '</span>').join('') + (lk ? '<i class="lock-note">' + T.hostPicks + '</i>' : '') + '</div>';
+      left = '<div class="mm-row mm-tracks' + fo('track') + lk + '" data-row="track">' + trackCardMain(S.track) + '</div>' +
+        '<div class="mm-row mm-modes mm-weather' + fo('weather') + lk + '" data-row="weather">' + SKIES.map((k, i) => '<span data-sky="' + k + '" class="' + (k === S.sky ? 'on' : '') + '">' + T['wx' + i] + '</span>').join('') + '</div>';      // (a guest's: locked, the card above says who picks)
       right = lob ? lobbyPanel() : '<div class="mm-row mm-modes mm-mode' + fo('mode') + '" data-row="mode">' + modesOn().map((m) => '<span data-pick="' + m + '" class="' + (m === S.pick ? 'on' : '') + '">' + modeLabel(m) + '</span>').join('') + '</div>';
     }
     const start = '<div class="act-start' + fo('start') + (lob && !inLobby() ? ' locked' : '') + '" data-row="start" data-start="1">' + (lob ? lobbyStartLabel() : T.start) + '</div>';
@@ -2208,7 +2243,9 @@
     el.classList.add('shell');
     el.innerHTML = tabs + '<div id="mLeft" class="mm-col">' + left + '</div><div id="mRight" class="mm-col">' + right + '</div>' + start + corner;
     flipTo(el, prev);
-    el.querySelectorAll('canvas[data-map]').forEach((cv) => { const tr = thumbTrack(cv.dataset.map), c = cv.getContext('2d'); trackPath(c, tr, 192, 14, 7, 'rgba(0,0,0,0.25)'); trackPath(c, tr, 192, 14, 2.5, 'rgba(243,239,230,0.92)'); });
+    el.querySelectorAll('canvas[data-map]').forEach(drawRoute);
+    const dir = MS.tkDir, tk = dir && el.querySelector('.tk-card'); MS.tkDir = 0;      // another track: its card's insides slide in a little from the side it came from
+    if (tk) for (const q of tk.querySelectorAll('.tk-name, .tk-vis, .tk-facts, .tb')) q.animate([{ transform: 'translateX(' + 14 * dir + 'px)', opacity: 0.25 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(0.22, 0.9, 0.3, 1)' });
   }
   /* ---- the lobby on the main screen (design E): a guest walks only his own rows (watching, START, the corner) - the track, weather
      and laps are the host's, shown locked, and the players row (choosing one to act on, Task 10) is the host's (menuRows) */
@@ -2276,7 +2313,7 @@
       q.c.animate([{ transform: 'translateX(' + dx + 'px) scale(' + (p ? p.s : q.s) + ')', opacity: p ? p.o : 0 }, { transform: 'translateX(0) scale(' + q.s + ')', opacity: q.o }],
         { duration: 420, easing: 'cubic-bezier(0.22, 0.9, 0.3, 1)' }); }
   }
-  // swiping the strip: drag it with the mouse or a finger, or a sideways two-finger swipe on a trackpad
+  // swiping the strip: drag it with the mouse or a finger, or a sideways two-finger swipe on a trackpad (that also on the track card)
   function initSwipe() {
     const el = $('mMain'); let dr = null, acc = 0, lastW = 0;
     const pick = (bikes, d) => { MS.row = bikes ? 'bike' : 'track'; if (bikes) pickBike(d); else pickTrack(d); };
@@ -2291,14 +2328,14 @@
       if (n) { sound.init(); sound.click(); pick(d.bikes, n); }      // the redraw slides the cards on from where the finger left them
       else { d.st.animate([{ transform: 'translateX(' + d.dx + 'px)' }, { transform: 'translateX(0)' }], { duration: 240, easing: 'cubic-bezier(0.22, 0.9, 0.3, 1)' }); d.st.style.transform = ''; } };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-    el.addEventListener('wheel', (e) => { const v = e.target.closest('.mm-view'); if (!v || v.closest('.locked') || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; e.preventDefault();
+    el.addEventListener('wheel', (e) => { const v = e.target.closest('.mm-view, .tk-card'); if (!v || v.closest('.locked') || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; e.preventDefault();
       const t = performance.now(); if (t - lastW > 400) acc = 0; acc += e.deltaX;
       if (Math.abs(acc) > 60 && t - (MS.wheelT || 0) > 280) { MS.wheelT = t; pick(!!v.closest('.mm-bikes'), Math.sign(acc)); acc = 0; } lastW = t; }, { passive: false });
   }
   // a new track: the card at once, the 3D world once you stop browsing
   function pickTrack(d) {
     if (hostPicks()) return;      // (a guest rides the host's track)
-    const L = MENU_TRACKS, i = L.indexOf(S.track); S.track = L[(i + d + L.length) % L.length]; MS.trackPos = (MS.trackPos == null ? i : MS.trackPos) + d; save();      // the 3D world follows at START (building it takes a while)
+    const L = MENU_TRACKS, i = L.indexOf(S.track); S.track = L[(i + d + L.length) % L.length]; MS.tkDir = Math.sign(d); save();      // the 3D world follows at START (building it takes a while)
     if (MS.scr === 'lobby') LB().update({ track: S.track }); else renderMain();      // (the host's: the lobby draws itself again, and everyone builds it at START - lobbyPrep)
   }
   // the weather: the card only; the world follows the sky at START (buildWorld notices the changed sky)
@@ -2513,6 +2550,7 @@
     S.vol = Math.round(S.vol * 10) / 10;
     AX.Online.Lobby.onchange = lobbyChanged; AX.Online.Lobby.onmsg = lobbyMsg; setInterval(lobbyTick, 500);
     $('mMain').addEventListener('click', mainClick); initSwipe(); $('mBack').addEventListener('click', () => { sound.init(); sound.click(); goBack(); });
+    MENU_TRACKS.forEach(trackPic);      // (the track pictures load with the menu)
     $('mBoard').addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-bike]'); if (b) { S.bbike = b.dataset.bike; save(); sound.click(); loadBoard(); } });
   }
 

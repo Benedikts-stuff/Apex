@@ -1,5 +1,5 @@
 /* APEX: the lobby is the main screen (Phase 1 design E). Two browsers in one lobby (tools/lobbyserve.py, no Supabase): A first, the host;
-   B the guest. The main screen in lobby mode (FAHREN) has the track carousel and a lobby panel with the code and a row per player (bike,
+   B the guest. The main screen in lobby mode (FAHREN) has the track card and a lobby panel with the code and a row per player (bike,
    best time, ready). The guest's track, weather and laps are the host's (shown locked, skipped by Up/Down): from START ArrowUp lands on
    his watching row and goes no further; his bike is on GARAGE.
    A guest's new bike shows in the host's list; the host's new track and weather show in the guest's cards and build nothing; the host's
@@ -45,7 +45,7 @@ try {
   const look = await A.ev(`({ scr: APEX._ms.scr, main: !document.getElementById('mMain').classList.contains('hidden'), tracks: !!document.querySelector('#mMain .mm-tracks'),
     panel: !!document.querySelector('#mMain .lobby-panel'), rows: document.querySelectorAll('#mMain .lobby-panel .lb-pl').length, code: (document.querySelector('#mMain .lobby-panel') || {}).textContent || '',
     board: !document.getElementById('mBoard').classList.contains('hidden') })`);
-  ok(look.scr === 'lobby' && look.main && look.tracks && look.panel && !look.board, 'A: the main screen with the track carousel and the lobby panel, no separate lobby board');
+  ok(look.scr === 'lobby' && look.main && look.tracks && look.panel && !look.board, 'A: the main screen with the track card and the lobby panel, no separate lobby board');
   ok(look.rows === 2 && look.code.includes('TESTA'), 'A: the panel shows the code and 2 player rows (' + look.rows + ')');
   ok((await A.ev('document.getElementById("mFoot").textContent')).includes('Esc'), 'A: the lobby footer comes from the hint rows (Esc in it)');
 
@@ -85,7 +85,7 @@ try {
   const tr = await A.ev('APEX._settings.track'), sk = await A.ev('APEX._settings.sky');
   ok(tr !== tr0 && sk !== sk0, 'A: the host picked ' + tr + ' and ' + sk);
   // (30 s: a slow guest's page may be busy a few seconds drawing the cards of a bike that just came in)
-  try { await B.waitFor(`APEX._settings.track === ${JSON.stringify(tr)} && APEX._settings.sky === ${JSON.stringify(sk)} && (document.querySelector('#mMain .mm-tracks .mm-card.on') || {}).dataset.track === ${JSON.stringify(tr)}`, 30000); }
+  try { await B.waitFor(`APEX._settings.track === ${JSON.stringify(tr)} && APEX._settings.sky === ${JSON.stringify(sk)} && (document.querySelector('#mMain .tk-card') || {}).dataset.track === ${JSON.stringify(tr)}`, 30000); }
   catch (e) { throw new Error('B did not follow the host: ' + await B.ev('JSON.stringify({ track: APEX._settings.track, sky: APEX._settings.sky, meta: AX.Online.Lobby.meta.track, host: AX.Online.Lobby.peers["test-Anna"] && AX.Online.Lobby.peers["test-Anna"].track, hsky: AX.Online.Lobby.peers["test-Anna"] && AX.Online.Lobby.peers["test-Anna"].sky })')); }
   ok(await B.ev('document.querySelector("#mMain .mm-weather span.on").dataset.sky') === sk, 'B: his card shows the host\'s track and weather');
   ok(await builds(A) === a0 && await builds(B) === b0, 'the host\'s picks built nothing (' + (await builds(A) - a0) + ', ' + (await builds(B) - b0) + ')');

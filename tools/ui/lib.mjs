@@ -3,7 +3,8 @@
      const srv = await startServer({ lobby }); const page = await openGame(srv.port, { settings, query, host, cpu, net });
      page.ev(expr) / reload() / key(code) / pad(state|[states]|null) / shot(file) / waitFor(expr, ms) / requests() / close();   srv.stop()
    openGame's `file: true` opens index.html from file:// (no server; port unused); `size` ([w, h], default [640, 360]) is the window; `storage` ({ key: value }) goes into localStorage before the page loads (e.g. apex_online_v1: a player with a name);
-   requests() lists the URLs the page asked for so far (CDP Network.requestWillBeSent).
+   requests() lists the URLs the page asked for so far (CDP Network.requestWillBeSent); errors() the console's errors so far (an uncaught
+   exception, console.error, a failed load such as a 404: CDP Runtime and Log), as text.
    Needs python3 and Chrome: CHROME=<path>, else the usual place on macOS or /usr/bin/google-chrome. */
 import { spawn } from 'child_process';
 import fs from 'fs';
@@ -39,11 +40,14 @@ export async function openGame(port, { settings = {}, query = '', host = 'localh
     let tgt; for (let k = 0; k < 60 && !tgt; k++) { await sleep(300); try { tgt = (await (await fetch('http://127.0.0.1:' + dbg + '/json')).json()).find((t) => t.type === 'page'); } catch (e) { /* not up yet */ } }
     if (!tgt) throw new Error('no Chrome');
     ws = new WebSocket(tgt.webSocketDebuggerUrl); await new Promise((r) => { ws.onopen = r; });
-    let id = 0; const pend = new Map(), reqs = [];
-    ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); } else if (d.method === 'Network.requestWillBeSent') reqs.push(d.params.request.url); };
+    let id = 0; const pend = new Map(), reqs = [], errs = [];
+    ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); } else if (d.method === 'Network.requestWillBeSent') reqs.push(d.params.request.url);
+      else if (d.method === 'Runtime.exceptionThrown') errs.push('exception: ' + ((d.params.exceptionDetails.exception || {}).description || d.params.exceptionDetails.text));
+      else if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') errs.push('console.error: ' + d.params.args.map((a) => a.value != null ? a.value : a.description).join(' '));
+      else if (d.method === 'Log.entryAdded' && d.params.entry.level === 'error') errs.push(d.params.entry.source + ': ' + d.params.entry.text + (d.params.entry.url ? ' ' + d.params.entry.url : '')); };
     const send = (method, params = {}) => new Promise((r) => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
     const ev = async (expr) => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 600)); return r.result.result.value; };
-    await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable');
+    await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable'); await send('Log.enable');
     if (cpu !== 1) await send('Emulation.setCPUThrottlingRate', { rate: cpu });
     if (net) { await send('Network.emulateNetworkConditions', { offline: false, latency: net.latencyMs || 0, downloadThroughput: net.mbit * 125000, uploadThroughput: net.mbit * 125000 }); }
     // the settings (sound off) before anything of the game runs
@@ -67,6 +71,7 @@ export async function openGame(port, { settings = {}, query = '', host = 'localh
         throw new Error('timed out waiting for: ' + expr);
       },
       requests: () => reqs.slice(),
+      errors: () => errs.slice(),
       close: async () => cleanup(),
     };
     return page;
