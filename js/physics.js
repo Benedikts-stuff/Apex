@@ -91,6 +91,11 @@
   const STOPPIE_RELEASE = 4;             // the lever let go: pull back down, share of g per radian of height
   const WHEELIE_LOOK = 0.25;            // keys, no wheelie control: how far ahead [s] the rider's instinct sees a rising front coming
   const SUSP_LIFT = 0.3;                // ... and how much of it goes into how easily the front comes up
+  /* wheelie control: the closer the front gets to the height its level allows (and the faster it is coming), the more drive it takes;
+     with all of it gone and the front still climbing past that height (the weight snapped back pops it up: as.kick) it keeps cutting -
+     the shut throttle drags the rear and pulls the nose down, up to this share of g. Before, it stopped at no drive, and the pop alone
+     carried the front over the tipping point on every level (tools/phys/wckick.check.js) */
+  const WC_PULL = 1 * G;
 
   /* tc: traction-control slip ceiling (0 = off) · wcBase / wcBack: wheelie height the assist allows with neutral / weight-back body
      (null = no wheelie control) · catchSa / catchK: slide angle where the assist steps in and how hard the chassis pulls straight
@@ -380,11 +385,12 @@
       const gPlane = Math.min(G * 2.2, Math.hypot(G * lerp(1, this.gLoad, SUSP_LIFT), ayDem));      // over a crest the front comes up more easily
       const aBal = gPlane * bEff / hEff + aeroHold;
       const aDemRaw = aDem;               // what the engine delivers before wheelie control / instinct trim it
-      let wcOn = 0;
+      let wcOn = 0, wcPull = 0;
       if (as.wcBase != null && this.throttle > 0) {
         const tp = lerp(as.wcBase, as.wcBack, smoothstep(0.2, 0.9, back)) * (1 - smoothstep(0.15, 0.8, fwd));
         const lim = aBal + 56 * (tp - this.pitch) - 17 * this.pitchVel;
         if (aDem > lim) { if (aDem - lim > 0.5 && this.pitch > 0.005) wcOn = 1; aDem = Math.max(0, lim); }
+        if (lim < 0 && this.pitch > 0 && vf > 1) wcPull = Math.min(-lim, WC_PULL);      // past all the drive: the shut throttle pulls the nose down (WC_PULL)
       }
       // no assist, keys only: a rider instinctively rolls off before the bike loops (weight back lets it go higher)
       this.wcAct = approach(this.wcAct || 0, wcOn, 20, 3, dt);
@@ -652,7 +658,7 @@
 
       // ---- pitch: wheelie about the rear contact, stoppie about the front. One state at a time, so a stoppie
       //      that rebounds lands on the rear wheel instead of snapping back, and a stoppie past the tipping point goes over.
-      const J = 0.95; const aNet = (rearUp ? 0 : Math.min(aDemP, Gr * KxR)) - aBrk - (this.pitch > 0 ? dab + (this.rearBrake * RB_WHEELIE + this.brake * FB_WHEELIE) * G : 0);   // the brakes pull the nose down as well (RB_WHEELIE, FB_WHEELIE)
+      const J = 0.95; const aNet = (rearUp ? 0 : Math.min(aDemP, Gr * KxR)) - aBrk - (this.pitch > 0 ? dab + wcPull + (this.rearBrake * RB_WHEELIE + this.brake * FB_WHEELIE) * G : 0);   // the brakes pull the nose down as well (RB_WHEELIE, FB_WHEELIE)
       const qB = (pq) => { const cq = Math.cos(pq), sq = Math.sin(pq); const bf = (spec.wheelbase - cgB) * cq - spec.cgH * sq, hf = spec.cgH * cq + (spec.wheelbase - cgB) * sq; return [bf, hf]; };
       if (this.pitch > 0 || (this.pitch === 0 && (aNet > aBal || this.pitchVel > 0))) {
         this.pitchVel += ((aNet - aBal) * hEff / (J * WHEELIE_J) - (this.pitchVel > 0 ? WHEELIE_DAMP_UP : WHEELIE_DAMP_DOWN) * this.pitchVel) * dt;
