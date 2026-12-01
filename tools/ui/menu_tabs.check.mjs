@@ -81,7 +81,7 @@ try {
   await page.ev('APEX._settings.track = "pass"');      // (the longest name, SCHWARZHORNPASS)
   for (const [w, h] of [[1280, 720], [1280, 800], [1280, 1024], [1440, 900], [1512, 982], [1920, 1080], [1920, 800], [2560, 1080], [2560, 1440]]) {      // (and wide, short ones: the bike's picture capped, the card still inside)
     await page.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(200);
-    const cut = await page.ev(`(() => { APEX._ui.renderMain(); return [...document.querySelectorAll('#mMain .mm-col .mm-modes span, #mMain .mm-col .mm-weather span, #mMain .tk-facts span, #mMain .tk-facts b, #mMain .tk-name h3')].filter((s) => {
+    const cut = await page.ev(`(() => { APEX._ui.renderMain(); return [...document.querySelectorAll('#mMain .mm-col .mm-modes span, #mMain .mm-col .mm-weather span, #mMain .mm-weather em, #mMain .tk-facts span, #mMain .tk-facts b, #mMain .tk-name h3')].filter((s) => {
       const c = s.closest('.mm-col').getBoundingClientRect(), r = s.getBoundingClientRect();
       return s.scrollWidth > s.clientWidth || r.left < c.left - 0.5 || r.right > c.right + 0.5; }).map((s) => s.textContent + ' ' + s.clientWidth + '/' + s.scrollWidth); })()`);
     ok(cut.length === 0, w + 'x' + h + ': every mode, weather and track label whole and inside its column' + (cut.length ? ' (' + cut.join(', ') + ')' : ''));
