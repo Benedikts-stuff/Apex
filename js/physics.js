@@ -122,7 +122,7 @@
     eb: [{}, { slipper: 1 }, { slipper: 0.65 }, { slipper: 0.35 }]
   };
   AX.ELEC_MAX = { tc: 3, abs: 2, wc: 3, eb: 3 };
-  AX.ELEC_PRESET = { easy: { tc: 3, abs: 2, wc: 3, eb: 3 }, sport: { tc: 0, abs: 0, wc: 0, eb: 1 }, pro: { tc: 0, abs: 0, wc: 0, eb: 1 } };
+  AX.ELEC_PRESET = { easy: { tc: 3, abs: 2, wc: 3, eb: 3 }, sport: { tc: 1, abs: 1, wc: 2, eb: 2 }, pro: { tc: 0, abs: 0, wc: 0, eb: 1 } };
   // an assist level with its electronics set as given (missing ones: as the level's preset)
   AX.makeAssist = function (level, e) {
     const a = Object.assign({}, AX.ASSISTS[level] || AX.ASSISTS.pro), p = AX.ELEC_PRESET[level] || AX.ELEC_PRESET.pro, el = {};

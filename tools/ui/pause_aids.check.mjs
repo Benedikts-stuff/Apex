@@ -35,6 +35,23 @@ let page;
 try {
   page = await openGame(srv.port, { settings: { track: TRACK, bike: BIKE, pick: 'tt', assist: 'sport', tc: 0, abs: 0, wc: 0, eb: 1, cam: 'chase', sky: 'violet', lang: 'de' }, size: [1280, 720] });
   await page.waitFor('window.APEX && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")', 120000);
+
+  /* GARAGE's preset row (Task 10): VOLL, AUS and SPORT each set their electronics; SPORT is TC 1, ABS front only, wheelie 2, engine
+     brake medium, and the panel shows them */
+  const elec = () => page.ev('JSON.stringify({ tc: APEX._settings.tc, abs: APEX._settings.abs, wc: APEX._settings.wc, eb: APEX._settings.eb })');
+  await page.ev('APEX._ui.setTab("garage"); APEX._ms.row = "assist"; APEX._ui.renderMain()');
+  await page.key('ArrowLeft');
+  ok(await page.ev('APEX._settings.assist') === 'easy' && await elec() === '{"tc":3,"abs":2,"wc":3,"eb":3}', 'GARAGE: VOLL sets TC 3, ABS 2, WC 3, EB 3 (' + await elec() + ')');
+  await page.key('ArrowRight'); await page.key('ArrowRight');
+  ok(await page.ev('APEX._settings.assist') === 'pro' && await elec() === '{"tc":0,"abs":0,"wc":0,"eb":1}', 'GARAGE: AUS sets TC 0, ABS 0, WC 0, EB 1 (' + await elec() + ')');
+  await page.key('ArrowLeft');
+  ok(await page.ev('APEX._settings.assist') === 'sport' && await elec() === '{"tc":1,"abs":1,"wc":2,"eb":2}', 'GARAGE: SPORT sets TC 1, ABS 1, WC 2, EB 2 (' + await elec() + ')');
+  const shown = await page.ev('["tc", "abs", "wc", "eb"].map((k) => document.querySelector("#mMain .as-panel [data-row=" + k + "] .seg .on").textContent).join(" / ")');
+  ok(shown === '1 / NUR VORNE / 2 / MITTEL', 'GARAGE shows SPORT\'s TC 1 / NUR VORNE / 2 / MITTEL (' + shown + ')');
+  if (shots) { fs.mkdirSync(shots, { recursive: true }); await page.shot(path.join(shots, 'task-10-garage-sport-1280.png')); }
+  // (the ride below starts from the seeded electronics: sport, all off)
+  await page.ev('Object.assign(APEX._settings, { assist: "sport", tc: 0, abs: 0, wc: 0, eb: 1 }); APEX._ui.setTab("fahren")');
+
   await page.ev('APEX._ms.row = "start"'); await page.key('Enter');
   await page.waitFor('APEX.state === "race"', 180000);
   await sleep(1000);
