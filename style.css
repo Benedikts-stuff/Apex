@@ -651,3 +651,15 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .mm-row.locked .mm-view, .mm-row.locked span { cursor: default; }
 .mm-row.locked span:not(.on):hover { color: var(--paper-dim); }
 .act-start.locked { opacity: 0.5; cursor: default; }
+
+/* the legal links: a quiet line at the foot of the main screen (the data credits sit just above it); the notice on phones */
+.m-legal { position: absolute; left: 2.4vw; bottom: 6px; z-index: 3; display: flex; justify-content: flex-start; gap: 22px; font-size: 10px; font-weight: 600; letter-spacing: 0.18em; text-shadow: var(--shadow); }
+.m-legal a { color: var(--paper-faint); text-decoration: none; padding: 2px 0; border-bottom: 1px solid transparent; }
+.m-legal a:hover, .m-legal a:focus-visible { color: var(--paper); border-bottom-color: var(--accent); outline: none; }
+#menu .m-credits { left: calc(2.4vw + 210px); }      /* (the credits centre in what the legal links leave) */
+@media (max-width: 600px) { .m-legal { left: 8px; bottom: 1px; gap: 12px; font-size: 8px; letter-spacing: 0.1em; } #menu .m-credits { left: 150px; } }
+#phone { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #15171a; z-index: 30; text-align: center; padding: 0 24px; }
+#phone b { display: block; font-size: 44px; font-weight: 300; letter-spacing: 0.42em; margin-right: -0.42em; }
+#phone span { display: block; margin: 22px auto 0; max-width: 420px; font-size: 14px; line-height: 1.5; letter-spacing: 0.06em; color: var(--paper); }
+#phone button { margin-top: 30px; padding: 14px 26px; font-size: 12px; font-weight: 600; letter-spacing: 0.26em; text-transform: uppercase; color: var(--paper); border: 1px solid var(--rule); border-radius: 5px; background: rgba(243, 239, 230, 0.06); }
+#phone button:active { border-color: var(--accent); color: var(--accent); }

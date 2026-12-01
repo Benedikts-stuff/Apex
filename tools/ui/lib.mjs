@@ -51,7 +51,7 @@ export async function openGame(port, { settings = {}, query = '', host = 'localh
     const url = (file ? 'file://' + ROOT : 'http://' + host + ':' + port) + '/index.html' + query;
     await send('Page.navigate', { url });
     const page = {
-      ev,
+      ev, cdp: async (method, params) => (await send(method, params)).result,      // (a raw DevTools call, e.g. touch emulation)
       reload: () => send('Page.navigate', { url }),      // the same address once more, with whatever the browser cache keeps now
       key: async (code) => { await ev(`(() => { for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code: ${JSON.stringify(code)}, key: ${JSON.stringify(code)}, bubbles: true, cancelable: true })); })()`); },
       // pad(state): ONE fake pad at index 0; pad([s0, s1, ...]): one per index (null = none there); pad(null): none. A state is
