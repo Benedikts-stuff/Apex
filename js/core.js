@@ -227,7 +227,7 @@
     gears: [39.42, 50.8, 61.6, 71.42, 80.13, 88],      // (worked out from the gearbox below, as for every bike with one)
     gearbox: { ratios: [2.50, 1.94, 1.60, 1.38, 1.23, 1.12], top: 88, primary: 1.0, chain: 1.0, from: 'geschätzt: MotoGP-Prototyp' },
     torqueShape: [[0, 0.4], [0.2, 0.52], [0.4, 0.74], [0.55, 0.92], [0.7, 1.0], [0.82, 1.0], [0.92, 0.95], [1.0, 0.86]],      // the Strada's V4, leaner below 40 % of the revs
-    wheelbase: 1.45, cgB: 0.67, cgH: 0.62, mu: 1.66, maxLean: 59, leanRate: 10.5, brake: 14.0, dragTop: 88,
+    wheelbase: 1.45, cgB: 0.67, cgH: 0.60, mu: 1.70, maxLean: 59, leanRate: 10.5, brake: 14.0, dragTop: 88,      // (mu, cgH: below the FUMO's medal pars on every track, tools/circuit/ai.check.js)
     aero: 0.0016,
     stats: { speed: 1.0, accel: 1.0, torque: 0.85, agility: 0.82, lean: 0.92, brake: 0.95 },
     engine: AX.BIKES.strada.engine,

@@ -1,6 +1,7 @@
 /* APEX circuit check: the AI rides a clean lap of a circuit on every bike (M.aiLap, tools/phys/manoeuvres.js: pace 0.97, from the grid).
-     node tools/circuit/ai.check.js <id> [--wet] [--max-both <s>] [--front-off <min>,<max> [--front-bikes a,b] [--at <s0>,<s1>]]
+     node tools/circuit/ai.check.js <id> [--bikes a,b] [--wet] [--max-both <s>] [--front-off <min>,<max> [--front-bikes a,b] [--at <s0>,<s1>]]
                                      [--air <min>,<max> [--air-bikes a,b]] [--air-max <s>] [--air-at <s0>,<s1>]
+   --bikes        the bikes to ride (default AX.BIKE_ORDER; a bike not yet in the menu, like the tempesta, by name)
    --wet          a wet road (AX.gripOf('wet'), set as the game sets it, before the AI plans)
    --max-both     a bike fails when both its wheels are off the road for longer than this at a stretch [s], anywhere on the lap
    --front-off    the bikes in --front-bikes (default strada,saetta) fail when their front wheel is off the road (b.airF) for less than min
@@ -31,7 +32,7 @@ require('../../tracks/roads.js');      // the real roads (kesselberg, oberjoch) 
 const argv = process.argv.slice(2), id = argv[0], wet = argv.includes('--wet');
 const arg = (k) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : null; };
 const nums = (v) => v.split(',').map(Number);
-if (!id || id.startsWith('--') || !AX.TRACKS[id]) { console.log('usage: node tools/circuit/ai.check.js <id> [--wet] [--max-both <s>] [--front-off <min>,<max> [--front-bikes a,b] [--at <s0>,<s1>]] [--air <min>,<max> [--air-bikes a,b]] [--air-max <s>] [--air-at <s0>,<s1>]' + (id ? ' (no such track: ' + id + ')' : '')); process.exit(2); }
+if (!id || id.startsWith('--') || !AX.TRACKS[id]) { console.log('usage: node tools/circuit/ai.check.js <id> [--bikes a,b] [--wet] [--max-both <s>] [--front-off <min>,<max> [--front-bikes a,b] [--at <s0>,<s1>]] [--air <min>,<max> [--air-bikes a,b]] [--air-max <s>] [--air-at <s0>,<s1>]' + (id ? ' (no such track: ' + id + ')' : '')); process.exit(2); }
 const t = L.track(id), def = t.def, sc = def.elev ? t.length / (def.elevLen || 2983) : 1;
 const crests = ((def.rough && def.rough.swells) || []).map((e) => e[0] * sc);
 const rel = (s, c) => { let d = s - c; if (d > t.length / 2) d -= t.length; if (d < -t.length / 2) d += t.length; return d; };
@@ -52,13 +53,15 @@ const airMax = arg('air-max') != null ? +arg('air-max') : TA && TA.max != null ?
 if ((air || airMax != null) && !airAt) { console.log('--air and --air-max need --air-at (the track has no jump)'); process.exit(2); }
 const inAir = (s) => airAt[0] <= airAt[1] ? s >= airAt[0] && s <= airAt[1] : s >= airAt[0] || s <= airAt[1];
 
+const BIKES = arg('bikes') ? arg('bikes').split(',') : AX.BIKE_ORDER;
+const unknown = BIKES.filter((b) => !AX.BIKES[b]); if (unknown.length) { console.log('no such bike: ' + unknown.join(', ')); process.exit(2); }
 let bad = 0; const par = {};
 console.log('circuit ' + id + ', ' + (wet ? 'wet' : 'dry') + ', AI pace 0.97' + (maxBoth != null ? ', both off <= ' + maxBoth + ' s' : '') +
   CG.map((g) => ', ' + (g.name || 'crest') + ' ' + g.at.join('-') + ' m:' + (g.front ? ' front off ' + g.front.join('-') + ' s for ' + (g.of ? g.of.join(',') : 'all') : '') + (g.both != null ? ' both off <= ' + g.both + ' s' : '')).join('') +
   (frontOff ? ', front off ' + frontOff.join('-') + ' s for ' + frontBikes.join(',') + ' between ' + at.map((v) => Math.round(v)).join('-') + ' m' : '') +
   (air ? ', jump flight ' + air.join('-') + ' s for ' + airBikes.join(',') : '') + (airMax != null ? ', jump flight <= ' + airMax + ' s for all' : '') +
   (airAt && (air || airMax != null) ? ' (starting ' + airAt.map((v) => Math.round(v)).join('-') + ' m)' : ''));
-for (const bike of AX.BIKE_ORDER) {
+for (const bike of BIKES) {
   const front = crests.map(() => 0), cgF = CG.map(() => 0), cgB = CG.map(() => 0); let both = 0, bothMax = 0, frontAt = 0, flight = 0, flying = false, fromJump = false, jumpAir = 0;
   const r = M.aiLap('alt', bike, id, { weather: wet ? 'wet' : undefined, onStep: (b) => {
     const s = b.idx * t.ds;

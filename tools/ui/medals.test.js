@@ -20,6 +20,15 @@ const T = {
       if (tr === 'kesselberg') assert(p > 120, bike + ' on ' + tr + ' par ' + p);
       if (tr === 'oberjoch') assert(p > 150, bike + ' on ' + tr + ' par ' + p);
     }
+  },
+  // the TEMPESTA GP is the fastest bike: on every track its own par, below the FUMO's and below every other bike's
+  // (named here: it is not in AX.BIKE_ORDER until its model is in the game)
+  'tempesta has its own par below every other bike on every track': () => {
+    for (const tr of TRACKS) {
+      const p = tr === 'pass' ? Medals.PAR.tempesta : Medals.PAR_TRACK[tr].tempesta;
+      assert(Number.isFinite(p), 'tempesta on ' + tr); assert.strictEqual(Medals.par('tempesta', tr), p);
+      for (const bike of AX.BIKE_ORDER.filter((b) => b !== 'tempesta')) assert(p < Medals.par(bike, tr), 'tempesta ' + p + ' not below ' + bike + ' ' + Medals.par(bike, tr) + ' on ' + tr);
+    }
   }
 };
 let bad = 0; for (const [n, f] of Object.entries(T)) { try { f(); console.log('ok   ' + n); } catch (e) { bad++; console.log('FAIL ' + n + ': ' + e.message); } }
