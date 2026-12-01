@@ -1,6 +1,7 @@
 /* APEX: what the live page needs is deployed. Vercel uploads the folder minus .vercelignore; this applies its rules (gitignore
    semantics: a pattern without a slash matches a name at any depth, one with a slash is anchored at the root, a trailing slash
-   matches directories only, the last matching rule wins, '!' re-includes, and nothing is re-included under an excluded directory)
+   matches directories only, the last matching rule wins, '!' re-includes, and nothing is re-included under an excluded directory;
+   and as Vercel walks folders by their bare name, a folder-only re-include ('!x/') does not reopen a folder an earlier rule excludes)
    to every file the page loads, and fails on any that would be dropped. The list is not kept by hand; it is read from the code:
      - index.html: its scripts, styles and the pages it links;
      - js/game.js: the pages the settings open (openLegal), the track pictures (TRACK_PICS, assets/tracks/<id>.webp);
@@ -53,6 +54,9 @@ function dropped(rules, file) {
   for (let i = 1; i <= parts.length; i++) {
     const p = parts.slice(0, i).join('/'), r = decide(rules, p, i < parts.length);
     if (r && !r.neg) return (i < parts.length ? 'its folder ' + p + '/ is excluded by ' : 'excluded by ') + r.src;
+    // Vercel walks the folders and asks about each one by its name without a trailing slash, so a folder-only re-include
+    // ('!assets/tracks/') does not save a folder an earlier rule excludes ('assets/*'): the walk never goes in (seen live 01.12.)
+    if (i < parts.length) { const w = decide(rules, p, false); if (w && !w.neg) return 'Vercel skips the folder ' + p + ' (excluded by ' + w.src + '; a re-include needs no trailing slash)'; }
   }
   return null;
 }
@@ -101,13 +105,14 @@ const rules = parseIgnore(read('.vercelignore'));
 const T = {
   // the reader itself, on the cases the file uses
   'the rules read as gitignore: anchored, any depth, directories, last match wins, no re-include under an excluded folder': () => {
-    const R = parseIgnore('tools/\n*.html\n!index.html\nassets/*\n!assets/pack_*.js\n!assets/keep/\nx/\n!x/y.js\n');
+    const R = parseIgnore('tools/\n*.html\n!index.html\nassets/*\n!assets/pack_*.js\n!assets/keep/\n!assets/open\nx/\n!x/y.js\n');
     assert.strictEqual(dropped(R, 'index.html'), null);
     assert(dropped(R, 'credits.html')); assert(dropped(R, 'docs/a.html'), '*.html at any depth');
     assert(dropped(R, 'tools/ui/a.js'), 'a folder rule takes its files');
     assert.strictEqual(dropped(R, 'assets/pack_rider.js'), null); assert(dropped(R, 'assets/bike_gp.js'));
     assert(dropped(R, 'assets/tracks/a.webp'), 'assets/* takes the folder assets/tracks/');
-    assert.strictEqual(dropped(R, 'assets/keep/a.webp'), null, '!assets/keep/ brings the folder back');
+    assert(dropped(R, 'assets/keep/a.webp'), '!assets/keep/ (trailing slash) does not bring the folder back on Vercel');
+    assert.strictEqual(dropped(R, 'assets/open/a.webp'), null, '!assets/open (no slash) brings the folder back');
     assert(dropped(R, 'x/y.js'), 'no file is re-included under an excluded folder');
   },
   'the list of files the page loads is read from the code, and each of them is in the repository': () => {

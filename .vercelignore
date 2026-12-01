@@ -10,7 +10,7 @@ _alpha_backup/
 assets/*
 !assets/pack_*.js
 !assets/bike_*.js
-!assets/tracks/
+!assets/tracks
 *.pdf
 *.mp3
 *.png
