@@ -9,6 +9,9 @@
    the stand at once, one still loading: its card at once with the loading mark and the old bike on the stand until the file is in;
    eight fast presses end with the stand on the last pick (not the first); the bike's picture big (2x, >= 0.9 of the card, >= 130 px); the aids in one panel, a label above one bar each, all bars one width and
    each bar's fields one width, at every usual window; the camera a chooser ‹ VERFOLGER › through its five values.
+   The lobby (Task 7, a lobby of four put into the page, no server): at every usual window each player's row whole inside the right
+   column - state, best, GASTGEBER, device and rank slot whole, a long name or bike cut with an ellipsis (never under 3 em), all four rows
+   in view without scrolling; GARAGE's strip between the columns, below the tabs, its four dots.
    Writes shots/task-2-garage.png, task-2-fahren.png, task-4-fahren-1280.png, task-4-fahren-1920.png, task-5-garage-1280.png,
    task-5-garage-1920.png and task-5-loading-1280.png when run with SHOTS=dir (SHOTS_ONLY=regex: only the names it matches).
    node tools/ui/menu_tabs.check.mjs */
@@ -275,6 +278,48 @@ try {
   await page.ev('APEX._ui.goScr("main")'); await page.key('KeyQ');
   ok(await page.ev('APEX._ms.scr') === 'main' && await tab() === 'garage' && await row() === 'start', 'back on the main screen, GARAGE, START');
   await shot('task-2-garage.png');
+
+  // the lobby's player list (Task 7): a lobby of four put into the page - long names, the longest bike names, every state
+  await page.ev(`(() => { const L = AX.Online.Lobby; window.__lb0 = { status: L.status, code: L.code, meta: L.meta, peers: L.peers };
+    const P = (id, name, bike, x) => Object.assign({ id, name, bike, joined: 0, st: 'lobby', ready: false, race: 0, best: null, wet: false, dev: 'keys' }, x);
+    const ps = [P('p1', 'Maximilian Huber', 'duetto', { joined: 1, best: 101234, wet: true, dev: 'ps', track: 'waldring', laps: 3, sky: 'violet' }), P('p2', 'Wolfgang-Amadeus', 'saetta', { joined: 2, ready: true, best: 99999, wet: true, dev: 'xbox' }),
+      P('p3', 'Annegret Schulze', 'duetto', { joined: 3, watch: true, dev: 'switch' }), P('p4', 'Ottokar Brennecke', 'saetta', { joined: 4, st: 'race', race: 1, dev: 'generic', best: 75500, wet: true })];
+    L.status = 'in'; L.code = 'TESTA'; L.meta = Object.assign({}, ps[0]); L.peers = {}; for (const p of ps) L.peers[p.id] = p; APEX._ms.endedRace = 1; APEX._ui.goScr('lobby'); })()`);
+  const lbFit = () => page.ev(`(() => { const cut = [], col = document.getElementById('mRight').getBoundingClientRect(), em = (e) => parseFloat(getComputedStyle(e).fontSize);
+    const rows = [...document.querySelectorAll('#mMain .lobby-panel .lb-pl')];
+    if (rows.length !== 4) cut.push(rows.length + ' rows');
+    for (const r of rows) {
+      for (const sel of ['.lb-state', '.lb-best', '.lb-host', '.lb-dev', '.lb-rank', '.lb-mk']) for (const e of r.querySelectorAll(sel)) { const b = e.getBoundingClientRect();
+        if (e.scrollWidth > e.clientWidth + 0.5 && sel !== '.lb-mk' || b.left < col.left - 0.5 || b.right > col.right + 0.5) cut.push(sel + ' ' + e.textContent + ' ' + e.clientWidth + '/' + e.scrollWidth); }
+      for (const sel of ['.lb-name', '.lb-bike']) { const e = r.querySelector(sel), b = e.getBoundingClientRect();
+        if (b.left < col.left - 0.5 || b.right > col.right + 0.5) cut.push(sel + ' ' + e.textContent + ' outside');
+        if (e.scrollWidth > e.clientWidth + 0.5 && (getComputedStyle(e).textOverflow !== 'ellipsis' || e.clientWidth < 3 * em(e))) cut.push(sel + ' ' + e.textContent + ' cut to ' + e.clientWidth + ' px'); }
+      if (!r.querySelector('.lb-dev svg')) cut.push('no device symbol: ' + r.querySelector('.lb-name').textContent);
+    }
+    const ranks = rows.map((r) => Math.round(r.querySelector('.lb-rank').getBoundingClientRect().left)), names = rows.map((r) => Math.round(r.querySelector('.lb-name').getBoundingClientRect().left));
+    if (new Set(ranks).size !== 1 || new Set(names).size !== 1) cut.push('the rank slots or names not in one line (' + ranks + ' / ' + names + ')');
+    const ls = document.querySelector('#mMain .lb-list'), p = document.querySelector('#mMain .lobby-panel').getBoundingClientRect();
+    if (ls.scrollHeight > ls.clientHeight + 1 || p.bottom > col.bottom + 0.5) cut.push('the list does not fit (' + ls.clientHeight + '/' + ls.scrollHeight + ', panel bottom ' + Math.round(p.bottom) + ' > ' + Math.round(col.bottom) + ')');
+    for (const e of document.querySelectorAll('#mMain .lobby-panel .k, #mMain .lb-copy, #mMain .lobby-panel h2')) { const b = e.getBoundingClientRect(); if (e.scrollWidth > e.clientWidth + 0.5 || b.right > col.right + 0.5) cut.push(e.textContent + ' cut'); }
+    return cut; })()`);
+  const stripFit = () => page.ev(`(() => { const s = document.querySelector('#mMain .lb-strip'); if (!s) return ['no strip'];
+    const b = s.getBoundingClientRect(), t = document.getElementById('mTabs').getBoundingClientRect(), l = document.getElementById('mLeft').getBoundingClientRect(), r = document.getElementById('mRight').getBoundingClientRect(), cut = [];
+    if (b.top < t.bottom || b.left < l.right || b.right > r.left) cut.push('the strip overlaps the tabs or a column');
+    if (s.querySelectorAll('.lb-dot').length !== 4 || s.scrollWidth > s.clientWidth + 0.5) cut.push('dots ' + s.querySelectorAll('.lb-dot').length + ', ' + s.clientWidth + '/' + s.scrollWidth);
+    return cut; })()`);
+  for (const [w, h] of [[1280, 720], [1280, 800], [1440, 900], [1512, 982], [1920, 1080], [2560, 1440]]) {
+    await page.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(200);
+    for (const [who, id] of [['host', 'p1'], ['guest', 'p2']]) {
+      await page.ev('AX.Online.Lobby.meta = Object.assign({}, AX.Online.Lobby.peers.' + id + '); APEX._ms.tab = "fahren"; APEX._ms.row = "start"; APEX._ui.renderMain()');
+      const cut = await lbFit();
+      ok(cut.length === 0, w + 'x' + h + ' (' + who + '): the lobby\'s four rows whole inside the right column, long names and bikes with an ellipsis' + (cut.length ? ' (' + cut.join(', ') + ')' : ''));
+    }
+    await page.ev('APEX._ms.tab = "garage"; APEX._ui.renderMain()'); const sc = await stripFit();
+    ok(sc.length === 0, w + 'x' + h + ': GARAGE\'s lobby strip below the tabs, between the columns, four dots' + (sc.length ? ' (' + sc.join(', ') + ')' : ''));
+  }
+  await page.cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }); await sleep(200);
+  await page.ev('(() => { const L = AX.Online.Lobby, o = window.__lb0; Object.assign(L, o); APEX._ms.endedRace = 0; APEX._ui.goScr("main"); APEX._ms.tab = "garage"; APEX._ms.row = "start"; APEX._ui.renderMain(); })()');
+  ok(await page.ev('APEX._ms.scr') === 'main' && await tab() === 'garage' && await row() === 'start' && !(await page.ev('document.querySelector("#mMain .lb-strip")')), 'the lobby put away: the main screen, GARAGE, START, no strip');
 
   // START on GARAGE starts the mode chosen on FAHREN
   await manual(false);

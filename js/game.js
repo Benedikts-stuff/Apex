@@ -95,6 +95,9 @@
   // the lobby's rules: the host kicks one out (asked once more), the race ends 45 s after the first finisher, the one still out is not counted
   Object.assign(STR.de, { lbKick: 'RAUSWERFEN', lbKickAsk: 'RAUSWERFEN?', lbKicked: 'Vom Gastgeber aus der Lobby entfernt.', endIn: 'ENDE IN', netDnf: 'nicht im Ziel', backLobby: 'ZURÜCK ZUR LOBBY', lbAtResults: 'beim Ergebnis' });
   Object.assign(STR.en, { lbKick: 'REMOVE', lbKickAsk: 'REMOVE?', lbKicked: 'The host removed you from the lobby.', endIn: 'ENDS IN', netDnf: 'DNF', backLobby: 'BACK TO THE LOBBY', lbAtResults: 'at the results' });
+  // the lobby in the one menu (menu redesign, Task 7): a player's state and device in the list, a spectator's big button before the start
+  Object.assign(STR.de, { lbReadyMark: 'bereit ✓', lbWatchWait: 'ZUSEHEN', devName: { keys: 'Tastatur', xbox: 'Xbox-Controller', ps: 'PlayStation-Controller', switch: 'Switch-Controller', generic: 'Controller' } });
+  Object.assign(STR.en, { lbReadyMark: 'ready ✓', lbWatchWait: 'WATCHING', devName: { keys: 'Keyboard', xbox: 'Xbox controller', ps: 'PlayStation controller', switch: 'Switch controller', generic: 'Controller' } });
   // continue on another device (a link with your player in its fragment)
   Object.assign(STR.de, { trItem: 'AUF ANDEREM GERÄT WEITERFAHREN', trTake: 'Als %n weiterfahren? Die Zeiten dieses Browsers gehen verloren.', trWarn: 'Wer diesen Link hat, fährt unter deinem Namen.', trYes: 'JA', trNo: 'NEIN', trKick: 'WEITERFAHREN', trHint: 'Deine Zeiten hängen an diesem Browser.', trShowNav: [['Strg C', 'KOPIEREN'], ['Enter', 'OK'], ['Esc', 'ZU']], trShowNavPad: [['{confirm}', 'OK'], ['{back}', 'ZU']], trNav: [['← →', 'WÄHLEN'], ['Enter', 'OK'], ['Esc', 'NEIN']], trNavPad: [['D-Pad', 'WÄHLEN'], ['{confirm}', 'OK'], ['{back}', 'NEIN']] });
   Object.assign(STR.en, { trItem: 'CONTINUE ON ANOTHER DEVICE', trTake: 'Continue as %n? The times of this browser will be lost.', trWarn: 'Whoever has this link rides under your name.', trYes: 'YES', trNo: 'NO', trKick: 'CONTINUE', trHint: 'Your times are tied to this browser.', trShowNav: [['Ctrl C', 'COPY'], ['Enter', 'OK'], ['Esc', 'CLOSE']], trShowNavPad: [['{confirm}', 'OK'], ['{back}', 'CLOSE']], trNav: [['← →', 'SELECT'], ['Enter', 'OK'], ['Esc', 'NO']], trNavPad: [['D-Pad', 'SELECT'], ['{confirm}', 'OK'], ['{back}', 'NO']] });
@@ -296,9 +299,12 @@
   function setPad(p) {
     const n = padInfo(p), o = G.pad; padOdd(p);
     if (o && o.index === n.index && o.family === n.family && o.std === n.std) return;
-    G.pad = n; refreshHints();
+    G.pad = n; refreshHints(); pubDev();
   }
-  function setDevice(d) { if (G.device === d) return; G.device = d; refreshHints(); }
+  function setDevice(d) { if (G.device === d) return; G.device = d; refreshHints(); pubDev(); }
+  // the device in the hands as the lobby shows it (the presence's dev): the keys, or the pad's family; published only when it changes
+  const curDev = () => (G.device === 'pad' ? (G.pad && G.pad.family) || 'generic' : 'keys');
+  function pubDev() { const L = AX.Online && AX.Online.Lobby; if (L && L.status === 'in' && L.meta && L.meta.dev !== curDev()) L.update({ dev: curDev() }); }
   function pickPad(pads) {
     let cur = null, fresh = null, first = null;
     for (const p of pads) {
@@ -1448,8 +1454,8 @@
   function createLobby() { needName(() => joinLobby(LB().newCode(), true)); }
   function joinLobby(code) {
     MS.lobbyMsg = T.lbJoining; MS.lobbyNote = ''; MS.kicked = new Set(); MS.kickAsk = null; MS.endedRace = 0; if (G.state !== 'menu') toMenu('lobby'); else goScr('lobby');
-    LB().join(code, { name: AX.Online.me.name, bike: S.bike, level: S.assist, track: S.track, laps: S.laps || 3, sky: S.sky }).then(() => {
-      MS.lobbyMsg = ''; try { history.replaceState(null, '', location.pathname + '?lobby=' + code); } catch (e) { /* file:// */ }
+    LB().join(code, { name: AX.Online.me.name, bike: S.bike, level: S.assist, track: S.track, laps: S.laps || 3, sky: S.sky, dev: curDev() }).then(() => {
+      MS.lobbyMsg = ''; pubDev(); try { history.replaceState(null, '', location.pathname + '?lobby=' + code); } catch (e) { /* file:// */ }      // (pubDev: a device changed while joining)
       if (G.state === 'menu' && MS.scr === 'lobby') renderMenu();      // (the row you are on stays)
     }, () => { MS.lobbyMsg = LB().full ? T.lbFull : T.lbFail; if (G.state === 'menu') renderMenu(); });
   }
@@ -2264,10 +2270,10 @@
         '<div class="mm-row mm-modes mm-weather' + fo('weather') + lk + '" data-row="weather">' + SKIES.map((k, i) => '<span data-sky="' + k + '" class="' + (k === S.sky ? 'on' : '') + '">' + T['wx' + i] + '</span>').join('') + '</div>';      // (a guest's: locked, the card above says who picks)
       right = lob ? lobbyPanel() : '<div class="mm-row mm-modes mm-mode' + fo('mode') + '" data-row="mode">' + modesOn().map((m) => '<span data-pick="' + m + '" class="' + (m === S.pick ? 'on' : '') + '">' + modeLabel(m) + '</span>').join('') + '</div>';
     }
-    const start = '<div class="act-start' + fo('start') + (lob && !inLobby() ? ' locked' : '') + '" data-row="start" data-start="1">' + (lob ? lobbyStartLabel() : T.start) + '</div>';
+    const start = '<div class="act-start' + fo('start') + (lob && (!inLobby() || watchWaits()) ? ' locked' : '') + '" data-row="start" data-start="1">' + (lob ? lobbyStartLabel() : T.start) + '</div>';
     const corner = '<div class="mm-corner' + fo('corner') + '" data-row="corner">' + cn.map((c, i) => '<span data-corner="' + i + '" class="' + (i === MS.corner ? 'on' : '') + '">' + escH(c[0]) + '</span>').join('') + (cn.some((c) => c[1] === copyTransfer) ? '<div class="corner-note">' + escH(T.trHint) + '</div>' : '') + '</div>';
     el.classList.add('shell');
-    el.innerHTML = tabs + '<div id="mLeft" class="mm-col">' + left + '</div><div id="mRight" class="mm-col">' + right + '</div>' + start + corner;
+    el.innerHTML = tabs + (lob && MS.tab === 'garage' ? lobbyStrip() : '') + '<div id="mLeft" class="mm-col">' + left + '</div><div id="mRight" class="mm-col">' + right + '</div>' + start + corner;
     el.querySelectorAll('canvas[data-map]').forEach(drawRoute);
     const dir = MS.tkDir, tk = dir && el.querySelector('.tk-card, .bk-card'); MS.tkDir = 0;      // another track or bike: its card's insides slide in a little from the side it came from
     if (tk) for (const q of tk.querySelectorAll('.tk-name, .tk-vis, .tk-facts, .tb, .bk-name, .bk-kind, .bk-vis, .bk-bars')) q.animate([{ transform: 'translateX(' + 14 * dir + 'px)', opacity: 0.25 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(0.22, 0.9, 0.3, 1)' });
@@ -2295,26 +2301,60 @@
   // START in the lobby: a race already on - watch it; the host's START; a guest's READY (again: not ready)
   function lobbyGo() {
     const L = LB(), me = L.meta; if (!inLobby() || !me) return;
-    if (raceOn()) joinWatch(); else if (L.isHost()) hostStart(); else L.update({ ready: !me.ready, watch: false });
+    if (raceOn()) joinWatch(); else if (L.isHost()) hostStart(); else if (!me.watch) L.update({ ready: !me.ready, watch: false });      // (a guest who watches: ZUSEHEN waits for the start - his watching row takes it back)
   }
-  function lobbyStartLabel() { const L = LB(), me = L.meta; return !inLobby() || !me ? T.lbStart : raceOn() ? T.lbWatchRace : L.isHost() ? T.lbStart : me.ready ? T.lbUnready : T.lbReady; }
+  // a guest who chose to watch, no race on: his big button ZUSEHEN, locked until the host starts (the host's stays START)
+  const watchWaits = () => { const L = LB(); return inLobby() && !!L.meta && !L.isHost() && !!L.meta.watch && !raceOn(); };
+  function lobbyStartLabel() { const L = LB(), me = L.meta; return !inLobby() || !me ? T.lbStart : raceOn() ? T.lbWatchRace : L.isHost() ? T.lbStart : me.watch ? T.lbWatchWait : me.ready ? T.lbUnready : T.lbReady; }
+  /* a player as the lobby shows him: his state's words, its class in the list, his dot in GARAGE's strip (ready | wait | watch). The host
+     is ready by being host (his START starts); one on the results of an ended race, or still in a race, waits */
+  function plState(q) {
+    const host = q.id === LB().host(), watch = q.st === 'watch' || q.watch;
+    if (atResults(q)) return { txt: T.lbAtResults, cls: 'res', dot: 'wait' };
+    if (q.st === 'race') return { txt: T.lbInRace, cls: 'busy', dot: 'wait' };
+    if (watch) return { txt: T.lbWatches, cls: 'watch', dot: 'watch' };
+    return q.ready || host ? { txt: T.lbReadyMark, cls: 'ok', dot: 'ready' } : { txt: T.lbWait, cls: 'wait', dot: 'wait' };
+  }
+  // the input device's symbol (the presence's dev; one from an older browser has none: an empty slot): keyboard, or a pad marked by its family
+  const DEVS = ['keys', 'xbox', 'ps', 'switch', 'generic'];
+  const PAD_FACE = { xbox: '<circle cx="18.6" cy="8.6" r="1.15" fill="#5dc26a"/><circle cx="20.6" cy="6.6" r="1.15" fill="#e2544a"/><circle cx="16.6" cy="6.6" r="1.15" fill="#4a8fe2"/><circle cx="18.6" cy="4.6" r="1.15" fill="#e9c548"/>',
+    ps: '<path d="M17.6 4.2l1.1 1.8h-2.2z" fill="none" stroke="#4fc3b0" stroke-width=".8"/><circle cx="20.6" cy="6.6" r=".95" fill="none" stroke="#e2544a" stroke-width=".8"/><path d="M15.7 6.1l1.2 1.2m0-1.2l-1.2 1.2" stroke="#6f9be8" stroke-width=".8"/><rect x="17.9" y="7.7" width="1.6" height="1.6" fill="none" stroke="#e58bc0" stroke-width=".8"/>',
+    switch: '<path d="M12 2.2H8.2a5.6 5.6 0 0 0 0 11.2H12z" fill="#2fb4e6"/><path d="M12 2.2h3.8a5.6 5.6 0 0 1 0 11.2H12z" fill="#ee4b3f"/>', generic: '' };
+  function devIcon(d) {
+    if (d === 'keys') return '<svg viewBox="0 0 24 16" aria-hidden="true"><rect x="1.5" y="3" width="21" height="10.5" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5 6.4h1.4M8.6 6.4H10M12.2 6.4h1.4M15.8 6.4h1.4M5 9.4h1.4M15.8 9.4h3.2M8.6 9.4h5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+    const face = PAD_FACE[d] || '', sw = d === 'switch';
+    return '<svg viewBox="0 0 24 16" aria-hidden="true">' + (sw ? face : '<path d="M7.2 2.6h9.6c2.7 0 4.3 1.9 5 5.2l.8 3.9c.4 2-1.9 3.2-3.3 1.6l-2.3-2.7H7l-2.3 2.7c-1.4 1.6-3.7.4-3.3-1.6l.8-3.9c.7-3.3 2.3-5.2 5-5.2z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>' +
+      '<path d="M5.4 5.4v2.8M4 6.8h2.8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>' + (face || '<circle cx="18.2" cy="5.6" r=".9" fill="currentColor"/><circle cx="18.2" cy="8.2" r=".9" fill="currentColor"/>')) + '</svg>';
+  }
+  const initials = (name) => { const w = String(name || '?').trim().split(/[\s._-]+/).filter(Boolean), a = (x) => Array.from(x || '')[0] || ''; return ((w.length > 1 ? a(w[0]) + a(w[1]) : Array.from(w[0] || '?').slice(0, 2).join(''))).toUpperCase(); };
+  // GARAGE in a lobby: a narrow strip under the tabs - the code and a dot per player (his initials, his state); a click goes to FAHREN
+  function lobbyStrip() {
+    const L = LB(), me = L.meta, list = inLobby() && me ? L.list() : [];
+    return '<div class="lb-strip" data-strip="1" title="' + escH(T.tabFahren) + '"><span class="k">' + T.lobby + '</span><b>' + escH(L.code || '–') + '</b>' + list.map((q) => { const s = plState(q);
+      return '<i class="lb-dot ' + s.dot + (q.id === me.id ? ' me' : '') + '" title="' + escH((q.name || '?') + ' · ' + s.txt) + '">' + escH(initials(q.name)) + '</i>'; }).join('') + '</div>';
+  }
+  /* FAHREN's right column in a lobby: its head (riders, the code, LINK KOPIEREN), the laps, a row per player - the host's mark, his
+     device, his rank (Phase 3: the slot is kept so nothing moves then), name, state; under the name his bike and best (NASS) - and the
+     watching row */
   function lobbyPanel() {
     const L = LB(), me = L.meta, inn = inLobby() && me, list = inn ? L.list() : [], host = L.host();
-    let h = '<div class="mm-row lobby-panel"><div class="k">' + T.lobby + (inn ? ' · ' + list.length + ' / 4 ' + T.riders : '') + '</div><h2>' + escH(L.code || '–') + '</h2>';
+    let h = '<div class="mm-row lobby-panel"><div class="k">' + T.lobby + (inn ? ' · ' + list.length + ' / 4 ' + T.riders : '') + '</div><div class="lb-head"><h2>' + escH(L.code || '–') + '</h2>' +
+      (inn ? '<span class="lb-copy" data-copy="1">' + T.lbCopy + '</span>' : '') + '</div>';
     if (!inn) return h + '<p class="lb-msg">' + escH(MS.lobbyMsg || T.lbJoining) + '</p></div>';
     if (!thumbTrack(L.track() || S.track).open) h += '<div class="mm-row mm-modes lb-laps' + (onRow('laps') ? ' focus' : '') + (hostPicks() ? ' locked' : '') + '" data-row="laps"><i>' + T.laps + '</i>' +
       LAP_STEPS.map((n) => '<span data-laps="' + n + '" class="' + (n === lobbyLaps() ? 'on' : '') + '">' + n + '</span>').join('') + '</div>';
     const others = lobbyOthers(); MS.pl = clamp(MS.pl || 0, 0, Math.max(0, others.length - 1));
     const sel = onRow('players') ? others[MS.pl] : null; if (!sel || sel.id !== MS.kickAsk) MS.kickAsk = null;      // (RAUSWERFEN? goes when another player or row is chosen)
     h += '<div class="lb-list' + (sel ? ' focus' : '') + '" data-row="players" data-scroll>' + list.map((q) => {
-      const watch = q.st === 'watch' || q.watch, st = atResults(q) ? T.lbAtResults : q.st === 'race' ? T.lbInRace : watch ? T.lbWatches : q.id === host ? T.lbHost : q.ready ? '✓' : '…';
-      const cls = atResults(q) ? '' : q.st === 'race' ? 'busy' : watch ? 'watch' : q.ready || q.id === host ? 'ok' : '', acts = q === sel ? playerActs(q) : [];
-      return '<div class="lb-pl' + (q.id === me.id ? ' me' : '') + (q === sel ? ' on' : '') + '" data-pl="' + escH(q.id) + '"><b>' + (q.id === host ? '◆' : '◇') + '</b><span class="nm">' + escH(q.name || '?') + '</span>' +
-        '<span class="bk">' + escH((AX.BIKES[q.bike] || { name: '' }).name) + '</span><span class="t">' + (q.best ? AX.formatTime(q.best / 1000) + (q.wet ? '<span class="wet">' + T.wetMark + '</span>' : '') : '–') + '</span>' +
-        '<i class="' + cls + '">' + st + '</i>' + acts.map((a, j) => '<span class="pbtn" data-pa="' + j + '">' + escH(a.label) + '</span>').join('') + '</div>';
+      const s = plState(q), d = DEVS.includes(q.dev) ? q.dev : '', acts = q === sel ? playerActs(q) : [];
+      return '<div class="lb-pl' + (q.id === me.id ? ' me' : '') + (q === sel ? ' on' : '') + '" data-pl="' + escH(q.id) + '"><b class="lb-mk">' + (q.id === host ? '◆' : '◇') + '</b>' +
+        '<span class="lb-dev" data-dev="' + d + '"' + (d ? ' title="' + escH(T.devName[d]) + '"' : '') + '>' + (d ? devIcon(d) : '') + '</span><span class="lb-rank"></span>' +
+        '<div class="lb-body"><div class="lb-l1"><span class="lb-name">' + escH(q.name || '?') + '</span>' + (q.id === host ? '<em class="lb-host">' + T.lbHost + '</em>' : '') + '<i class="lb-state ' + s.cls + '">' + s.txt + '</i></div>' +
+        '<div class="lb-l2"><span class="lb-bike">' + escH((AX.BIKES[q.bike] || { name: '' }).name) + '</span><span class="lb-best">' + (q.best ? AX.formatTime(q.best / 1000) + (q.wet ? '<span class="wet">' + T.wetMark + '</span>' : '') : '–') + '</span></div></div>' +
+        acts.map((a, j) => '<span class="pbtn" data-pa="' + j + '">' + escH(a.label) + '</span>').join('') + '</div>';
     }).join('') + '</div>';
     h += '<div class="mm-row lb-watch' + (onRow('watch') ? ' focus' : '') + '" data-row="watch"><span class="pbtn' + (onRow('watch') ? ' on' : '') + '" data-watch="1">' + (me.watch ? T.lbUnwatch : T.lbWatch) + '</span></div>';
-    const rest = list.filter((q) => q.id !== me.id && !atResults(q)), allReady = rest.every((q) => q.ready);
+    const rest = list.filter((q) => q.id !== me.id && !atResults(q)), allReady = rest.every((q) => q.ready || q.id === host || q.watch || q.st === 'watch');      // (the host and one who watches count as ready, as in the list and hostStart)
     const msg = MS.lobbyNote || (list.some(racing) ? T.lbRacing : !rest.length ? T.lbAlone : L.isHost() ? (allReady ? T.lbHostStart : T.lbHostWait) : allReady ? T.lbAllReady : T.lbNotReady);
     return h + '<p class="lb-msg">' + escH(msg) + '</p></div>';
   }
@@ -2398,6 +2438,8 @@
     }
     const lob = MS.scr === 'lobby'; if (MS.scr !== 'main' && !lob) return;
     const tb = e.target.closest('[data-tab]'); if (tb) { sound.init(); setTab(tb.dataset.tab); return; }
+    if (lob && e.target.closest('[data-strip]')) { sound.init(); setTab('fahren'); return; }      // (GARAGE's lobby strip: the lobby is on FAHREN)
+    if (lob && e.target.closest('[data-copy]')) { sound.init(); sound.click(); copyLink(); return; }
     if (e.target.closest('.locked')) return;      // (in a lobby a guest's track, weather and laps are the host's)
     const oc = e.target.closest('[data-oc]');
     if (oc) { sound.init(); const i = +oc.dataset.oc.split(':')[1], sg = e.target.closest('[data-ov]'), od = e.target.closest('[data-od]'), it = SETUP()[i]; MS.row = it.k; if (sg) setOpt(it, it.opts[+sg.dataset.ov][0]); else cycleSetup(i, od ? +od.dataset.od : 1); return; }
