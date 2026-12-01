@@ -58,22 +58,23 @@ Two more closed circuits, both 12 m wide and driven in the menu right after the 
 ## What's in it
 - **Physics** (`js/physics.js`): steering asks for a lean angle and the bike has to roll into it. One friction circle per tyre, so too much throttle while leaned slides the rear and leaves a black line, and braking while leaned pushes the front. Wheelies and stoppies come from the real weight transfer. Automatic 6-speed gearbox, rev limiter, engine braking. Surfaces are tarmac, kerbs, grass and gravel traps. Crashes: lowside, highside, loop-out, over the bars, wall impact, contact.
 - **Assists**: *Full* (learning), *Sport* (no aids, anything goes), *Off* (no aids, more lean and grip at the limit and more room before a slide throws you off: fastest, hardest).
-- **3 bikes**: Corsa 600 (inline-4), Strada V4 (superbike), Duetto 1200 (naked V-twin). Each has its own handling, power curve and engine sound.
-
-## Bikes
-- **Corsa 600**: inline-4 supersport.
-- **Strada V4**: V4 superbike.
-- **Saetta 1000**: inline-4 superbike.
-- **Fumo 500**: two-stroke 500 in the style of a 1990s GP bike.
-- **Duetto 1200**: naked V-twin.
-- **Motard 450**: supermoto.
-- **Rally 450**: Dakar-style rally bike.
-- **Tempesta GP**: the GP bike on the Strada's chassis and V4, the fastest bike in the game.
+- **8 bikes** (see *Bikes* below). Each has its own handling, power curve and engine sound.
 - **The circuits** are generated from spline data, with an automatically computed racing line, kerbs, gravel traps, tyre walls, pit building, grandstands with crowds, sponsor boards, marshal posts and scenery. (The three original ones, Kiefernring, Hafenkurs and Alpenspeedway, are out of the game; `tools/phys/oldtracks.js` keeps them for the physics tests.)
 - **AI riders** use the same physics and inputs as you, follow the racing line, overtake, give room and make the odd mistake. There are 4 difficulty levels.
 - **Modes**: Race (start lights, standings tower, results, fastest lap) and Time Trial (ghost of your best lap and a live delta). Best laps are saved per track and bike.
 - **Sound** (`js/audio.js`): the engines are synthesised in real time in an AudioWorklet, with per-cylinder firing order, exhaust resonance, quick-shifter and limiter cuts, overrun burble and pops. On top of that come tyre squeal, kerb rumble, wind, gravel, crashes and Doppler on passing bikes. The three bikes play through a per-cylinder voice (the `multi` block in each bike's `engine` data in `js/core.js`): real firing orders (even inline four, twin-pulse V4, 90° V-twin), every cylinder with its own pulse into a header and silencer model, airbox, valve train and overrun pops. The Corsa is tuned against a recording of a 600 supersport (harmonics and overall spectrum at idle, 8,000 and 13,000 rpm, and on the overrun). Delete a bike's `multi` block to get its original voice back. A single-cylinder voice on the same model (450 supermoto) is ready as `AX.ENGINES.single450` for a bike with `engine: AX.ENGINES.single450`; no bike uses it yet. Open `soundlab.html` to hear and tune all of them without starting the game; its "Alter Klang" switch plays the original voices for comparison.
 - **Graphics**: procedurally modelled bikes and animated riders who hang off, tuck and sit up under braking. Shadows, environment reflections, tilt-shift, bloom, persistent tyre marks, smoke, dirt and sparks. The *Graphics* setting (low/medium/high) scales resolution, shadows, grass and leaves.
+
+## Bikes
+In the menu's order:
+- **Corsa 600**: inline-4 supersport.
+- **Strada V4**: V4 superbike.
+- **Saetta 1000**: inline-4 superbike.
+- **Fumo 500**: two-stroke 500 in the style of a 1990s GP bike.
+- **Tempesta GP**: the GP bike on the Strada's chassis and V4, the fastest bike in the game.
+- **Duetto 1200**: naked V-twin.
+- **Motard 450**: supermoto.
+- **Rally 450**: Dakar-style rally bike.
 
 ## 3D asset kits
 The trees, bushes, rocks, grass and flowers come from **Quaternius – Stylized Nature MegaKit** (CC0). The grandstands, pit garages, tents, flags, cones and light posts come from **Kenney – Racing Kit** (CC0). Both zips sit in `assets/`, and their extracted files are in `assets/src/`.
