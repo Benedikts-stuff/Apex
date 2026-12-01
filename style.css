@@ -342,20 +342,12 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .photo-card .photo-dl:hover { background: rgba(243,239,230,0.12); }
 .card-item .kind { margin-top: 10px; font-size: 11px; font-weight: 600; letter-spacing: 0.24em; color: var(--accent); }
 
-/* ---- the main screen: track and bike carousels, the modes, one big START (game.js renderMain) */
+/* ---- the main screen: the track and bike cards, the modes, one big START (game.js renderMain) */
 #menu.main-mode .m-col, #menu.main-mode .m-side { display: none; }
 #menu.main-mode::before { content: ""; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(ellipse 75% 70% at 50% 45%, rgba(12, 13, 16, 0.55), rgba(12, 13, 16, 0.25) 75%, rgba(12, 13, 16, 0.1)); }
 .m-main { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2vh; padding: 4vh 4vw calc(6vh + 120px); text-shadow: var(--shadow); }
 .mm-row { display: flex; justify-content: center; align-items: stretch; gap: 18px; position: relative; }
-.mm-card { flex: 0 0 auto; border-radius: 6px; background: rgba(20, 21, 24, 0.5); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(243, 239, 230, 0.1); color: var(--paper); cursor: pointer; overflow: hidden; opacity: 0.5; transform: scale(0.9); transition: opacity 0.15s, transform 0.15s, border-color 0.15s; }
-.mm-card.on { opacity: 1; transform: none; }
-.mm-row.focus .mm-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.bike-card { width: clamp(180px, 15vw, 230px); padding: 12px 16px; }
-.bike-card h3 { font-size: clamp(15px, 1.9vh, 19px); font-weight: 500; letter-spacing: 0.14em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bike-card .bars { margin-top: 8px; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; font-size: 10px; letter-spacing: 0.14em; color: var(--paper-dim); text-transform: uppercase; }
-.bike-card .bars b { height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--accent) var(--v), rgba(243, 239, 230, 0.15) var(--v)); }
 .mm-modes { gap: 10px; margin-top: 0.6vh; }
 .mm-modes span { padding: 10px 22px; border-radius: 4px; font-size: clamp(14px, 1.8vh, 18px); font-weight: 600; letter-spacing: 0.24em; color: var(--paper-dim); cursor: pointer; border: 1px solid transparent; }
 .mm-modes span:hover { color: var(--paper); }
@@ -383,12 +375,7 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 #rList .m-item.big { padding: 1.6vh 3.2vw; border-radius: 6px; background: var(--accent); color: #141518; font-weight: 700; letter-spacing: 0.3em; }
 #rList .m-item.big::before { display: none; }
 #rList .m-item.big.sel { filter: brightness(1.12); box-shadow: 0 0 0 3px rgba(243, 239, 230, 0.6); }
-.bike-card .bike-side { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; margin: -4px 0 4px; }
-.bike-card .bike-side.ph { background: none; }
-/* the bike carousel's card size */
-.mm-card.bike-card { box-sizing: border-box; width: clamp(230px, 19vw, 290px); height: clamp(196px, 29vh, 290px); padding: clamp(12px, 1.6vh, 18px) clamp(14px, 1.2vw, 20px); display: flex; flex-direction: column; }
-.bike-card .bike-side { flex: 1 1 0; min-height: 0; width: 100%; height: auto; aspect-ratio: auto; object-fit: contain; margin: 0 0 6px; }
-/* the chevrons beside the carousels */
+/* the chevrons beside a card's name */
 .mm-chev { flex: 0 0 auto; align-self: center; display: flex; align-items: center; justify-content: center; width: 48px; height: 84px; margin: 0 6px; border-radius: 6px;
   color: var(--paper); opacity: 0.55; cursor: pointer; transition: opacity 0.15s, color 0.15s, background 0.15s; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5)); }
 .mm-chev:hover { opacity: 1; background: rgba(20, 21, 24, 0.35); }
@@ -407,8 +394,6 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .scard .seg.on { color: #141518; background: var(--paper); }
 .mm-row.focus .scard.on { border-color: var(--accent); }
 .mm-row.focus .scard.on .seg.on { background: var(--accent); }
-/* the carousels' moving strip */
-.mm-strip { display: flex; gap: 18px; align-items: stretch; will-change: transform; }
 /* a mode's page: centred like the main screen */
 .pg-wrap { display: flex; flex-direction: column; align-items: center; gap: 2.2vh; width: 100%; margin-top: 9vh; }
 /* the time trial's leaderboard: it takes the room between the back arrow and the buttons above START, never more; once its places
@@ -474,7 +459,6 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 #menu:not(.main-mode) .m-col { padding-top: 6vh; }
 /* fitting it all on a 720 px screen: smaller cards */
 .m-main { gap: 1.1vh; padding-top: 2.6vh; }
-.mm-card.bike-card { height: clamp(168px, 24.5vh, 290px); }
 .pg-wrap.mid { margin-top: 24vh; }
 .pg-row { align-items: flex-start; }
 /* results: the secondary actions sit beside NOCHMAL as outline buttons of the same height, no dash */
@@ -483,25 +467,9 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 #rList .m-item:not(.big)::before { display: none; }
 #rList .m-item:not(.big).sel, #rList .m-item:not(.big):hover { color: var(--paper); border-color: var(--accent); }
 #rList .m-item.big { display: flex; align-items: center; justify-content: center; }
-/* the carousels as a swipeable strip: three cards in view, the next ones peek in at the faded edges */
-.mm-bikes { --cw: clamp(230px, 19vw, 290px); --peek: clamp(40px, 4vw, 90px); }
-.mm-view { position: relative; width: calc(3 * var(--cw) + 2 * 18px + 2 * var(--peek)); padding: 3px 0; overflow: hidden; display: flex; justify-content: center;
-  touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--peek), #000 calc(100% - var(--peek)), transparent);
-          mask-image: linear-gradient(to right, transparent, #000 var(--peek), #000 calc(100% - var(--peek)), transparent); }
-.mm-view:active { cursor: grabbing; }
-.mm-view .mm-strip { flex: 0 0 auto; }
-.mm-card.bike-card { width: var(--cw); transition: border-color 0.15s; }
-.mm-card[data-off="-2"], .mm-card[data-off="2"] { opacity: 0.25; }
-.mm-card img { -webkit-user-drag: none; pointer-events: none; }
-.mm-bikes { --cw: clamp(230px, min(19vw, 30vh), 340px); }
 .mm-modes span { font-size: clamp(14px, 1.9vh, 22px); }
 /* ===== room to breathe: every block gets its own space, gaps grow with the screen ===== */
 .m-main { gap: clamp(14px, 2.4vh, 34px); padding-top: clamp(16px, 3.4vh, 48px); }
-.mm-bikes .mm-strip { gap: clamp(18px, 1.6vw, 30px); }
-.mm-bikes { --gap: clamp(18px, 1.6vw, 30px); }
-.mm-view { width: calc(3 * var(--cw) + 2 * var(--gap) + 2 * var(--peek)); }
-.mm-card.bike-card { padding: clamp(14px, 2vh, 24px) clamp(16px, 1.4vw, 24px); }
 .mm-modes { gap: clamp(14px, 1.6vw, 30px); }
 .pg-row { gap: clamp(14px, 1.4vw, 24px); }
 .pg-row .scard { padding: clamp(14px, 1.9vh, 22px) clamp(16px, 1.5vw, 24px); }
@@ -585,7 +553,7 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .lb-list.focus .lb-pl.on { background: rgba(20, 21, 24, 0.7); box-shadow: inset 0 0 0 1px var(--accent); }
 .lobby-panel .lb-msg { margin-top: 2px; font-size: clamp(11px, 1.4vh, 15px); letter-spacing: 0.04em; color: var(--accent); }
 .mm-row.locked .mm-chev { visibility: hidden; }
-.mm-row.locked .mm-view, .mm-row.locked span { cursor: default; }
+.mm-row.locked span { cursor: default; }
 .mm-row.locked span:not(.on):hover { color: var(--paper-dim); }
 .act-start.locked { opacity: 0.5; cursor: default; }
 
@@ -610,34 +578,26 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
   box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; gap: clamp(10px, 1.8vh, 24px); }
 #mLeft { left: 2.4vw; } #mRight { right: 2.4vw; }
 .mm-col > .mm-row { justify-content: flex-start; }
-/* a carousel one card wide in its column, the chevrons at the sides */
-.mm-col .mm-bikes { --chev: 34px; --cw: calc(min(26vw, 460px) - 2 * var(--chev) - 8px); gap: 4px; justify-content: space-between; }
-.mm-col .mm-view { width: var(--cw); -webkit-mask-image: none; mask-image: none; }
-.mm-col .mm-chev { width: var(--chev); margin: 0; }
 /* the weather, the modes, the laps: equal fields across the column */
 .mm-col .mm-modes { flex-wrap: wrap; gap: 6px; margin: 0; }
 /* (the text sized by the column's width, not the window's height: MULTIPLAYER and ABENDSONNE whole in a third of the column at any shape) */
 .mm-col .mm-modes span { flex: 1 1 0; min-width: 0; padding: 9px 3px; text-align: center; font-size: clamp(10px, min(1.6vh, calc(min(26vw, 460px) / 30)), 18px); letter-spacing: 0.06em; white-space: nowrap; }
 /* the bike's settings: one card a row, as wide as the column */
-.mm-col .mm-aid .scard { flex: 1 1 auto; min-width: 0; max-width: none; padding: clamp(8px, 1.05vh, 14px) clamp(12px, 1.3vh, 20px); }
-.mm-col .mm-aid .scard .lab { font-size: clamp(9px, 1.15vh, 14px); }
-.mm-col .mm-aid .scard .segs { margin-top: clamp(5px, 0.7vh, 9px); gap: clamp(3px, 0.4vh, 6px); }
-.mm-col .mm-aid .scard .seg { font-size: clamp(10px, 1.45vh, 17px); padding: 0.25em 0.65em; }
 .mm-col .lobby-panel { width: 100%; }
 #mFoot { max-width: calc(50vw - 180px - 2.4vw - 24px); }      /* (wraps upward before it reaches START) */
 /* ---- FAHREN's track card (game.js trackCardMain): one big card as wide as the left column - the name (sized by the column: the longest,
    SCHWARZHORNPASS, whole) and its count between the chevrons, the route and the track's picture side by side, length / height / your best below them, the top 3; the weather under it */
-.mm-col .mm-tracks { display: block; }
-.tk-card { box-sizing: border-box; width: 100%; padding: clamp(10px, 1.6vh, 20px) clamp(12px, 1.1vw, 20px) clamp(10px, 1.4vh, 18px); border-radius: 6px; background: rgba(20, 21, 24, 0.5);
+.mm-col .mm-tracks, .mm-col .mm-bikes { display: block; }
+.tk-card, .bk-card { box-sizing: border-box; width: 100%; padding: clamp(10px, 1.6vh, 20px) clamp(12px, 1.1vw, 20px) clamp(10px, 1.4vh, 18px); border-radius: 6px; background: rgba(20, 21, 24, 0.5);
   backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(243, 239, 230, 0.1); color: var(--paper); cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; }
-.mm-row.focus .tk-card { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.mm-row.focus .tk-card, .mm-row.focus .bk-card { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .mm-row.locked .tk-card { cursor: default; }
 .tk-head { display: flex; align-items: center; gap: 4px; }
 .mm-col .tk-head .mm-chev { width: clamp(26px, 2.2vw, 40px); height: clamp(40px, 5.6vh, 60px); margin: 0; }
 .tk-head .mm-chev svg { width: 60%; height: auto; }
-.tk-name { flex: 1 1 0; min-width: 0; text-align: center; }
-.tk-name h3 { font-size: clamp(14px, min(2.8vh, calc((min(26vw, 460px) - 120px) / 13.5)), 30px); font-weight: 400; letter-spacing: 0.1em; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tk-count { display: block; margin-top: 2px; font-size: clamp(10px, 1.25vh, 14px); font-weight: 600; letter-spacing: 0.24em; color: var(--paper-dim); font-variant-numeric: tabular-nums; }
+.tk-name, .bk-name { flex: 1 1 0; min-width: 0; text-align: center; }
+.tk-name h3, .bk-name h3 { font-size: clamp(14px, min(2.8vh, calc((min(26vw, 460px) - 120px) / 13.5)), 30px); font-weight: 400; letter-spacing: 0.1em; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk-count, .bk-count { display: block; margin-top: 2px; font-size: clamp(10px, 1.25vh, 14px); font-weight: 600; letter-spacing: 0.24em; color: var(--paper-dim); font-variant-numeric: tabular-nums; }
 .tk-vis { display: grid; grid-template-columns: 1fr 1.45fr; gap: clamp(6px, 0.8vh, 10px); margin-top: clamp(8px, 1.3vh, 16px); }
 .tk-map { aspect-ratio: 1; border-radius: 4px; background: rgba(243, 239, 230, 0.04); }
 .tk-map canvas { display: block; width: 100%; height: 100%; }
@@ -657,3 +617,38 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .tk-card .tb .me, .tk-card .tb .tb-me, .tk-card .tb .tb-me b { color: var(--accent); }
 .tk-card .tb .tb-me { margin-top: 4px; } .tk-card .tb .tb-me b { width: auto; font-size: 0.8em; letter-spacing: 0.18em; }
 .tk-card .tb .tb-empty { display: block; padding-top: 4px; color: var(--paper-dim); font-size: clamp(11px, 1.4vh, 14px); line-height: 1.45; }
+/* ---- GARAGE's bike card (game.js bikeCardMain): the track card's sibling (same frame, head, name and count, shared above) - its class and
+   engine, the side view small (the big picture is the bike on the stand), TEMPO / SCHUB / HANDLING as bars of one length (one grid column).
+   .loading while the picked bike's file is still coming: the side view dimmed, LÄDT …, a stripe gliding along its foot (transform only) */
+.bk-kind { margin-top: clamp(4px, 0.8vh, 10px); text-align: center; font-size: clamp(10px, min(1.3vh, 0.85vw), 14px); letter-spacing: 0.08em; color: var(--paper-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bk-vis { position: relative; height: clamp(70px, 13vh, 150px); margin-top: clamp(8px, 1.3vh, 16px); border-radius: 4px; background: rgba(243, 239, 230, 0.04); overflow: hidden; }
+.bk-side { display: block; width: 100%; height: 100%; object-fit: contain; -webkit-user-drag: none; pointer-events: none; transition: opacity 0.2s; }
+.bk-load { position: absolute; left: 0; right: 0; bottom: clamp(6px, 1vh, 12px); text-align: center; font-style: normal; font-size: clamp(10px, 1.25vh, 14px); font-weight: 600; letter-spacing: 0.24em; color: var(--accent); white-space: nowrap; }
+.bk-card.loading .bk-side { opacity: 0.3; }
+.bk-card.loading .bk-vis::after { content: ""; position: absolute; left: 0; bottom: 0; width: 30%; height: 2px; background: var(--accent); will-change: transform; animation: loadSweep 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate; }
+.bk-bars { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(6px, 1vh, 12px) 14px; align-items: center; margin-top: clamp(10px, 1.6vh, 20px); }
+.bk-bars span { font-size: clamp(9px, min(1.15vh, 0.78vw), 13px); font-weight: 600; letter-spacing: 0.14em; color: var(--paper-dim); white-space: nowrap; }
+.bk-bars b { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--accent) var(--v), rgba(243, 239, 230, 0.15) var(--v)); }
+/* ---- GARAGE's rider aids (game.js aidsPanel): one panel FAHRHILFEN as wide as the right column; a row each, its label above one bar
+   as wide as the panel, the bar split into fields of one width (a grid of --n equal columns, the text sized by the column); below them,
+   set apart, the camera as a chooser ‹ VERFOLGER › of the same width */
+.as-panel { box-sizing: border-box; width: 100%; padding: clamp(10px, 1.6vh, 20px) clamp(12px, 1.1vw, 20px) clamp(12px, 1.8vh, 22px); border-radius: 6px; background: rgba(20, 21, 24, 0.5);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(243, 239, 230, 0.1); color: var(--paper); }
+.as-title { font-size: clamp(10px, 1.25vh, 14px); font-weight: 600; letter-spacing: 0.24em; color: var(--paper); white-space: nowrap; }
+.mm-row.as-row { display: block; margin-top: clamp(9px, 1.6vh, 20px); }
+.as-row .lab { font-size: clamp(9px, min(1.15vh, 0.78vw), 13px); font-weight: 600; letter-spacing: 0.18em; color: var(--paper-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color 0.15s; }
+.as-row.focus .lab { color: var(--paper); }
+.as-row .seg, .as-pick { box-sizing: border-box; width: 100%; margin-top: clamp(4px, 0.6vh, 8px); padding: 3px; border-radius: 5px; background: rgba(243, 239, 230, 0.05); border: 1px solid rgba(243, 239, 230, 0.08); cursor: pointer; transition: border-color 0.15s; }
+.as-row .seg { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; }
+.as-row .seg span { min-width: 0; padding: clamp(4px, 0.8vh, 9px) 2px; border-radius: 3px; text-align: center; font-size: clamp(10px, min(1.45vh, 0.9vw), 16px); font-weight: 600; letter-spacing: 0.06em;
+  color: var(--paper-dim); white-space: nowrap; overflow: hidden; transition: background 0.12s, color 0.12s; }
+.as-row .seg span:hover { color: var(--paper); background: rgba(243, 239, 230, 0.1); }
+.as-row .seg span.on { color: #141518; background: var(--paper); }
+.as-row.focus .seg, .as-row.focus .as-pick { border-color: var(--accent); }
+.as-row.focus .seg span.on { background: var(--accent); }
+.mm-row.as-cam { margin-top: clamp(12px, 2vh, 26px); padding-top: clamp(10px, 1.6vh, 20px); border-top: 1px solid rgba(243, 239, 230, 0.12); }
+.as-pick { display: flex; align-items: center; }
+.as-pick b { flex: 1 1 0; min-width: 0; padding: clamp(4px, 0.8vh, 9px) 2px; text-align: center; font-size: clamp(10px, min(1.45vh, 0.9vw), 16px); font-weight: 600; letter-spacing: 0.14em; white-space: nowrap; overflow: hidden; }
+.as-chev { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; width: clamp(26px, 2.2vw, 40px); align-self: stretch; border-radius: 3px; color: var(--paper-dim); transition: color 0.15s, background 0.15s; }
+.as-chev:hover { color: var(--paper); background: rgba(243, 239, 230, 0.1); }
+.as-row.focus .as-chev { color: var(--accent); }

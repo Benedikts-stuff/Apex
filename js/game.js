@@ -90,6 +90,8 @@
   Object.assign(STR.en, { hostPicks: 'THE HOST PICKS', navLobby: [['↑ ↓', 'SELECT'], ['← →', 'CHANGE'], ['Q E', 'TAB'], ['Esc', 'LEAVE']], navLobbyPad: [['D-Pad', 'SELECT'], ['{prev} {next}', 'TAB'], ['{confirm}', 'OK'], ['{back}', 'LEAVE']] });
   // the main menu's two tabs: your bike and aids (GARAGE), the track, weather, mode and lobby (FAHREN)
   Object.assign(STR.de, { tabGarage: 'GARAGE', tabFahren: 'FAHREN' }); Object.assign(STR.en, { tabGarage: 'GARAGE', tabFahren: 'RIDE' });
+  // GARAGE: the bike card's mark while the picked bike's file is still coming; the aids panel's first row (its heading is FAHRHILFEN)
+  Object.assign(STR.de, { bkLoading: 'LÄDT …', asPreset: 'VOREINSTELLUNG' }); Object.assign(STR.en, { bkLoading: 'LOADING …', asPreset: 'PRESET' });
   // the lobby's rules: the host kicks one out (asked once more), the race ends 45 s after the first finisher, the one still out is not counted
   Object.assign(STR.de, { lbKick: 'RAUSWERFEN', lbKickAsk: 'RAUSWERFEN?', lbKicked: 'Vom Gastgeber aus der Lobby entfernt.', endIn: 'ENDE IN', netDnf: 'nicht im Ziel', backLobby: 'ZURÜCK ZUR LOBBY', lbAtResults: 'beim Ergebnis' });
   Object.assign(STR.en, { lbKick: 'REMOVE', lbKickAsk: 'REMOVE?', lbKicked: 'The host removed you from the lobby.', endIn: 'ENDS IN', netDnf: 'DNF', backLobby: 'BACK TO THE LOBBY', lbAtResults: 'at the results' });
@@ -1918,7 +1920,11 @@
   // the bike on the stand: at once when its file is in, else the one on show stays until it is (the Leitregel's one exception)
   function showBike(id) {
     if (AX.Garage.setBike(id)) return;
-    AX.Assets.ensureBike(id).then(() => { if (G.state === 'menu' && S.bike === id) AX.Garage.setBike(id); });
+    AX.Assets.ensureBike(id).then(() => {      // (only if it is still the pick: the last pick wins)
+      if (G.state !== 'menu' || S.bike !== id) return;
+      AX.Garage.setBike(id);
+      if ((MS.scr === 'main' || MS.scr === 'lobby') && MS.tab === 'garage') renderMain();      // (its card's loading mark goes)
+    });
   }
 
   // medal times: a fixed percent of the par per bike and track (js/medals.js; pars from the clean AI runs of tools/circuit/ai.check.js)
@@ -2134,16 +2140,23 @@
     if (r) { r.dispose(); if (r.forceContextLoss) r.forceContextLoss(); }
     if (G.state === 'menu' && MS.scr === 'main') renderMain();
   }
+  /* GARAGE's bike card: one big card, the chosen bike alone - its name and count between the chevrons, its class and engine, its
+     side view small (the big picture is the bike on the stand), TEMPO / SCHUB / HANDLING as bars of one length. While its file is still
+     coming (the stand keeps the old bike: showBike) the card says so (.loading) */
   function bikeCardMain(id) {
-    const s = AX.BIKES[id], st = s.stats || {}, im = bikeProfile(id);
-    return (im ? '<img class="bike-side" src="' + im + '" alt="">' : '<div class="bike-side ph"></div>') + '<h3>' + escH(s.name) + '</h3><div class="bars">' + [['speed', st.speed], ['accel', st.accel], ['agility', st.agility]].filter((q) => q[1] != null)
-      .map((q) => '<span>' + T[q[0]] + '</span><b style="--v:' + Math.round(q[1] * 100) + '%"></b>').join('') + '</div>';
+    const s = AX.BIKES[id], st = s.stats || {}, im = bikeProfile(id), L = AX.BIKE_ORDER, wait = !AX.Assets.bikeReady(id);
+    return '<div class="bk-card' + (wait ? ' loading' : '') + '" data-bike="' + id + '">' +
+      '<div class="tk-head">' + CHEV[0] + '<div class="bk-name"><h3>' + escH(s.name) + '</h3><span class="bk-count">' + (L.indexOf(id) + 1) + ' / ' + L.length + '</span></div>' + CHEV[1] + '</div>' +
+      '<div class="bk-kind">' + escH(s.cls + ' · ' + s.engineLabel + ' · ' + s.power + ' kW') + '</div>' +
+      '<div class="bk-vis">' + (im ? '<img class="bk-side" src="' + im + '" alt="">' : '<div class="bk-side ph"></div>') + (wait ? '<i class="bk-load">' + T.bkLoading + '</i>' : '') + '</div>' +
+      '<div class="bk-bars">' + [['speed', st.speed], ['accel', st.accel], ['agility', st.agility]].filter((q) => q[1] != null)
+        .map((q) => '<span>' + T[q[0]] + '</span><b style="--v:' + Math.round(q[1] * 100) + '%"></b>').join('') + '</div></div>';
   }
-  // big chevrons either side of a carousel: there is more to the left and to the right
+  // big chevrons either side of a card's name: there is more to the left and to the right
   const CHEV = [-1, 1].map((d) => '<div class="mm-chev" data-step="' + d + '"><svg viewBox="0 0 24 48" width="26" height="52"><polyline points="' + (d < 0 ? '18,4 6,24 18,44' : '6,4 18,24 6,44') + '" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>');
   // the bike's settings (GARAGE's right column): one row each, ← → or Enter or a click changes the value; the keys are the rows' keys
   const SETUP = () => [
-    { k: 'assist', label: T.assists, opts: [['easy', T.a0], ['sport', T.a1], ['pro', T.a2]], after: () => { Object.assign(S, AX.ELEC_PRESET[S.assist]); save(); } },
+    { k: 'assist', label: T.asPreset, opts: [['easy', T.a0], ['sport', T.a1], ['pro', T.a2]], after: () => { Object.assign(S, AX.ELEC_PRESET[S.assist]); save(); } },
     { k: 'tc', label: T.eTC, opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']] },
     { k: 'abs', label: T.eABS, opts: [[0, T.eOff], [1, T.eFront], [2, T.eCorner]] },
     { k: 'wc', label: T.eWC, opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']] },
@@ -2151,6 +2164,18 @@
     { k: 'cam', label: T.camera, opts: [['chase', T.c0], ['pole', T.c4], ['pov', T.c1], ['chest', T.c3], ['tv', T.c2]] }];
   function cycleSetup(i, d, list) { const it = (list || SETUP())[i]; if (!it) return; const j = it.opts.indexOf(curOpt(it)); setOpt(it, it.opts[(j + d + it.opts.length) % it.opts.length][0]); }
   function setOpt(it, v) { S[it.k] = v; save(); sound.click(); if (it.after) it.after(); renderMain(); if (it.k === 'assist' && MS.scr === 'lobby' && inLobby()) LB().update({ level: S.assist }); }      // (the lobby's list shows your level)
+  /* GARAGE's rider aids: one panel FAHRHILFEN, a row each - its label above one bar, every bar as wide as the panel and split into fields of
+     one width (a click on a field sets it); below them, set apart, the camera as a chooser ‹ VERFOLGER › (five values do not fit one bar).
+     data-oc: the row's index in SETUP; data-od: a chooser arrow's step */
+  function aidsPanel() {
+    const rows = SETUP().map((it, i) => { const cur = curOpt(it), f = onRow(it.k) ? ' focus' : '';
+      if (it.k === 'cam') return '<div class="mm-row as-row as-cam' + f + '" data-row="cam"><div class="lab">' + it.label + '</div><div class="as-pick" data-oc="setup:' + i + '">' +
+        ASCHEV[0] + '<b>' + cur[1] + '</b>' + ASCHEV[1] + '</div></div>';
+      return '<div class="mm-row as-row' + f + '" data-row="' + it.k + '"><div class="lab">' + it.label + '</div><div class="seg" data-oc="setup:' + i + '" style="--n:' + it.opts.length + '">' +
+        it.opts.map((o, j) => '<span class="' + (o === cur ? 'on' : '') + '" data-ov="' + j + '">' + o[1] + '</span>').join('') + '</div></div>'; });
+    return '<div class="as-panel"><div class="as-title">' + T.assists + '</div>' + rows.join('') + '</div>';
+  }
+  const ASCHEV = [-1, 1].map((d) => '<span class="as-chev" data-od="' + d + '"><svg viewBox="0 0 12 24" width="10" height="20"><polyline points="' + (d < 0 ? '9,3 3,12 9,21' : '3,3 9,12 3,21') + '" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>');
   // a setting as a card: its name, and all its options with the chosen one lit (a click sets it). i0: the first card's index in its list
   const optCards = (list, key, focusRow, focusIdx, i0 = 0) => list.map((it, i) => { const cur = curOpt(it);
     return '<div class="scard' + (focusRow && i === focusIdx ? ' on' : '') + '" data-oc="' + key + ':' + (i0 + i) + '"><div class="lab">' + it.label + '</div><div class="segs">' +
@@ -2227,12 +2252,11 @@
     const cn = lob ? lobbyCorner() : cornerItems(), fo = (k) => (onRow(k) ? ' focus' : ''), lk = hostPicks() ? ' locked' : '';
     if (!modesOn().includes(S.pick)) S.pick = 'tt';
     MS.corner = clamp(MS.corner, 0, cn.length - 1);
-    const prev = flipFrom(el);
     const tabs = '<div id="mTabs" class="mm-row mm-modes mm-tabs">' + MNAV.TABS.map((t) => '<span data-tab="' + t + '" class="' + (t === MS.tab ? 'on' : '') + '">' + (t === 'garage' ? T.tabGarage : T.tabFahren) + '</span>').join('') + '</div>';
     let left, right;
     if (MS.tab === 'garage') {
-      left = '<div class="mm-row mm-bikes' + fo('bike') + '" data-row="bike">' + CHEV[0] + '<div class="mm-view"><div class="mm-strip">' + strip(AX.BIKE_ORDER, S.bike, 'bike', 'bike-card', bikeCardMain) + '</div></div>' + CHEV[1] + '</div>';
-      right = SETUP().map((it, i) => '<div class="mm-row mm-aid' + fo(it.k) + '" data-row="' + it.k + '">' + optCards([it], 'setup', onRow(it.k), 0, i) + '</div>').join('');
+      left = '<div class="mm-row mm-bikes' + fo('bike') + '" data-row="bike">' + bikeCardMain(S.bike) + '</div>';
+      right = aidsPanel();
     } else {
       left = '<div class="mm-row mm-tracks' + fo('track') + lk + '" data-row="track">' + trackCardMain(S.track) + '</div>' +
         '<div class="mm-row mm-modes mm-weather' + fo('weather') + lk + '" data-row="weather">' + SKIES.map((k, i) => '<span data-sky="' + k + '" class="' + (k === S.sky ? 'on' : '') + '">' + T['wx' + i] + '</span>').join('') + '</div>';      // (a guest's: locked, the card above says who picks)
@@ -2242,10 +2266,9 @@
     const corner = '<div class="mm-corner' + fo('corner') + '" data-row="corner">' + cn.map((c, i) => '<span data-corner="' + i + '" class="' + (i === MS.corner ? 'on' : '') + '">' + escH(c[0]) + '</span>').join('') + (cn.some((c) => c[1] === copyTransfer) ? '<div class="corner-note">' + escH(T.trHint) + '</div>' : '') + '</div>';
     el.classList.add('shell');
     el.innerHTML = tabs + '<div id="mLeft" class="mm-col">' + left + '</div><div id="mRight" class="mm-col">' + right + '</div>' + start + corner;
-    flipTo(el, prev);
     el.querySelectorAll('canvas[data-map]').forEach(drawRoute);
-    const dir = MS.tkDir, tk = dir && el.querySelector('.tk-card'); MS.tkDir = 0;      // another track: its card's insides slide in a little from the side it came from
-    if (tk) for (const q of tk.querySelectorAll('.tk-name, .tk-vis, .tk-facts, .tb')) q.animate([{ transform: 'translateX(' + 14 * dir + 'px)', opacity: 0.25 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(0.22, 0.9, 0.3, 1)' });
+    const dir = MS.tkDir, tk = dir && el.querySelector('.tk-card, .bk-card'); MS.tkDir = 0;      // another track or bike: its card's insides slide in a little from the side it came from
+    if (tk) for (const q of tk.querySelectorAll('.tk-name, .tk-vis, .tk-facts, .tb, .bk-name, .bk-kind, .bk-vis, .bk-bars')) q.animate([{ transform: 'translateX(' + 14 * dir + 'px)', opacity: 0.25 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(0.22, 0.9, 0.3, 1)' });
   }
   /* ---- the lobby on the main screen (design E): a guest walks only his own rows (watching, START, the corner) - the track, weather
      and laps are the host's, shown locked, and the players row (choosing one to act on, Task 10) is the host's (menuRows) */
@@ -2293,44 +2316,12 @@
     const msg = MS.lobbyNote || (list.some(racing) ? T.lbRacing : !rest.length ? T.lbAlone : L.isHost() ? (allReady ? T.lbHostStart : T.lbHostWait) : allReady ? T.lbAllReady : T.lbNotReady);
     return h + '<p class="lb-msg">' + escH(msg) + '</p></div>';
   }
-  /* the carousels: a running position per row, so each card keeps its slot from one draw to the next and slides
-     from where it was to where it belongs (two cards wait beyond each edge to slide in) */
-  function strip(L, cur, key, cls, html) {
-    const n = L.length, i = Math.max(0, L.indexOf(cur)), K = key + 'Pos'; let p = MS[K] == null ? i : MS[K];
-    const m = ((p % n) + n) % n; if (m !== i) { let d = i - m; if (d > n / 2) d -= n; if (d < -n / 2) d += n; p += d; } MS[K] = p;
-    let h = ''; for (let k = -2; k <= 2; k++) { const id = L[(((p + k) % n) + n) % n];
-      h += '<div class="mm-card ' + cls + (k ? '' : ' on') + '" data-' + key + '="' + id + '" data-slot="' + (p + k) + '" data-off="' + k + '">' + html(id) + '</div>'; }
-    return h;
-  }
-  const cardsOf = (el) => [...el.querySelectorAll('.mm-strip .mm-card')].map((c) => { const r = c.getBoundingClientRect();
-    return { c, k: (c.closest('.mm-bikes') ? 'b' : 't') + c.dataset.slot, x: r.left + r.width / 2, s: c.offsetWidth ? r.width / c.offsetWidth : 1, o: +getComputedStyle(c).opacity }; });
-  function flipFrom(el) { const m = {}; for (const q of cardsOf(el)) m[q.k] = q; return m; }
-  function flipTo(el, prev) {
-    const now = cardsOf(el), sh = {};
-    for (const q of now) if (prev[q.k]) sh[q.k[0]] = prev[q.k].x - q.x;
-    for (const q of now) { const p = prev[q.k], dx = p ? p.x - q.x : sh[q.k[0]] || 0;
-      if (Math.abs(dx) < 0.5 && (!p || (Math.abs(p.o - q.o) < 0.01 && Math.abs(p.s - q.s) < 0.005))) continue;
-      q.c.animate([{ transform: 'translateX(' + dx + 'px) scale(' + (p ? p.s : q.s) + ')', opacity: p ? p.o : 0 }, { transform: 'translateX(0) scale(' + q.s + ')', opacity: q.o }],
-        { duration: 420, easing: 'cubic-bezier(0.22, 0.9, 0.3, 1)' }); }
-  }
-  // swiping the strip: drag it with the mouse or a finger, or a sideways two-finger swipe on a trackpad (that also on the track card)
+  // a sideways two-finger swipe on a trackpad over the track or bike card: the next or previous one
   function initSwipe() {
-    const el = $('mMain'); let dr = null, acc = 0, lastW = 0;
-    const pick = (bikes, d) => { MS.row = bikes ? 'bike' : 'track'; if (bikes) pickBike(d); else pickTrack(d); };
-    el.addEventListener('pointerdown', (e) => { const v = e.target.closest('.mm-view'); if (!v || e.button || v.closest('.locked')) return;      // (a guest's track is the host's)
-      dr = { v, st: v.firstChild, x0: e.clientX, dx: 0, on: false, id: e.pointerId, bikes: !!v.closest('.mm-bikes') }; });
-    el.addEventListener('pointermove', (e) => { if (!dr || e.pointerId !== dr.id) return; dr.dx = e.clientX - dr.x0;
-      if (!dr.on && Math.abs(dr.dx) > 6) { dr.on = true; try { dr.v.setPointerCapture(dr.id); } catch (x) {} }
-      if (dr.on) dr.st.style.transform = 'translateX(' + dr.dx + 'px)'; });
-    const up = () => { if (!dr) return; const d = dr; dr = null; if (!d.on) return; MS.dragT = performance.now();
-      const cs = d.st.children, step = cs.length > 1 ? Math.abs(cs[1].getBoundingClientRect().left - cs[0].getBoundingClientRect().left) : 300;
-      let n = -Math.round(d.dx / step); if (!n && Math.abs(d.dx) > 40) n = -Math.sign(d.dx); n = clamp(n, -2, 2);
-      if (n) { sound.init(); sound.click(); pick(d.bikes, n); }      // the redraw slides the cards on from where the finger left them
-      else { d.st.animate([{ transform: 'translateX(' + d.dx + 'px)' }, { transform: 'translateX(0)' }], { duration: 240, easing: 'cubic-bezier(0.22, 0.9, 0.3, 1)' }); d.st.style.transform = ''; } };
-    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-    el.addEventListener('wheel', (e) => { const v = e.target.closest('.mm-view, .tk-card'); if (!v || v.closest('.locked') || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; e.preventDefault();
+    let acc = 0, lastW = 0;
+    $('mMain').addEventListener('wheel', (e) => { const v = e.target.closest('.tk-card, .bk-card'); if (!v || v.closest('.locked') || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; e.preventDefault();
       const t = performance.now(); if (t - lastW > 400) acc = 0; acc += e.deltaX;
-      if (Math.abs(acc) > 60 && t - (MS.wheelT || 0) > 280) { MS.wheelT = t; pick(!!v.closest('.mm-bikes'), Math.sign(acc)); acc = 0; } lastW = t; }, { passive: false });
+      if (Math.abs(acc) > 60 && t - (MS.wheelT || 0) > 280) { MS.wheelT = t; const bikes = !!v.closest('.bk-card'); MS.row = bikes ? 'bike' : 'track'; if (bikes) pickBike(Math.sign(acc)); else pickTrack(Math.sign(acc)); acc = 0; } lastW = t; }, { passive: false });
   }
   // a new track: the card at once, the 3D world once you stop browsing
   function pickTrack(d) {
@@ -2341,7 +2332,7 @@
   // the weather: the card only; the world follows the sky at START (buildWorld notices the changed sky)
   const setWeather = (k) => { if (hostPicks()) return; S.sky = k; save(); if (MS.scr === 'lobby') LB().update({ sky: k }); else renderMain(); };      // (in a lobby the host's, as the track)
   function pickWeather(d) { const i = SKIES.indexOf(S.sky); setWeather(SKIES[(i + d + SKIES.length) % SKIES.length]); }
-  function pickBike(d) { const L = AX.BIKE_ORDER, i = L.indexOf(S.bike); S.bike = L[(i + d + L.length) % L.length]; MS.bikePos = (MS.bikePos == null ? i : MS.bikePos) + d; save();
+  function pickBike(d) { const L = AX.BIKE_ORDER, i = L.indexOf(S.bike); S.bike = L[(i + d + L.length) % L.length]; MS.tkDir = Math.sign(d); save();
     if (MS.scr === 'lobby' && inLobby()) LB().update({ bike: S.bike }); else renderMain();      // (in a lobby everyone sees your new bike, and your best with it: lobbyBest)
     if (G.state === 'menu') showBike(S.bike); }      // the bike on the stand swaps with the card
   function pickMode(d) { const L = modesOn(), i = L.indexOf(S.pick); S.pick = L[(i + d + L.length) % L.length]; save(); renderMain(); }
@@ -2407,14 +2398,13 @@
     const tb = e.target.closest('[data-tab]'); if (tb) { sound.init(); setTab(tb.dataset.tab); return; }
     if (e.target.closest('.locked')) return;      // (in a lobby a guest's track, weather and laps are the host's)
     const oc = e.target.closest('[data-oc]');
-    if (oc) { sound.init(); const i = +oc.dataset.oc.split(':')[1], sg = e.target.closest('[data-ov]'), it = SETUP()[i]; MS.row = it.k; if (sg) setOpt(it, it.opts[+sg.dataset.ov][0]); else cycleSetup(i, 1); return; }
+    if (oc) { sound.init(); const i = +oc.dataset.oc.split(':')[1], sg = e.target.closest('[data-ov]'), od = e.target.closest('[data-od]'), it = SETUP()[i]; MS.row = it.k; if (sg) setOpt(it, it.opts[+sg.dataset.ov][0]); else cycleSetup(i, od ? +od.dataset.od : 1); return; }
     const t = e.target.closest('[data-step],[data-track],[data-sky],[data-bike],[data-pick],[data-start],[data-corner],[data-laps],[data-pa],[data-pl],[data-watch]'); if (!t) return;
-    if (t.closest('.mm-view') && performance.now() - (MS.dragT || 0) < 350) return;      // the end of a swipe, not a click
     sound.init(); sound.click(); const ds = t.dataset;
-    if (ds.step) { const bikes = !!t.closest('.mm-bikes'); MS.row = bikes ? 'bike' : 'track'; if (bikes) pickBike(+ds.step); else pickTrack(+ds.step); return; }
+    if (ds.step) { const bikes = !!t.closest('.bk-card'); MS.row = bikes ? 'bike' : 'track'; if (bikes) pickBike(+ds.step); else pickTrack(+ds.step); return; }
     if (ds.sky) { MS.row = 'weather'; setWeather(ds.sky); }
-    else if (ds.track) { MS.row = 'track'; if (+ds.off) pickTrack(+ds.off); else renderMain(); }
-    else if (ds.bike) { MS.row = 'bike'; if (+ds.off) pickBike(+ds.off); else renderMain(); }
+    else if (ds.track) { MS.row = 'track'; renderMain(); }      // (a click on a card: its row)
+    else if (ds.bike) { MS.row = 'bike'; renderMain(); }
     else if (ds.pick) { MS.row = 'mode'; S.pick = ds.pick; save(); goScr(ds.pick); }
     else if (ds.laps) { MS.row = 'laps'; setLaps(+ds.laps); }
     else if (ds.watch) { MS.row = 'watch'; lobbyWatch(); }

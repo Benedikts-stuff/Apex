@@ -5,7 +5,12 @@
    FAHREN's track card (Task 4): one card, nothing of another track in the page, its count "i / 7", route, picture (or the quiet
    placeholder where assets/tracks/<id>.webp is not there, fetched never and no console error), length, height, best time; the weather
    row as wide as the card in three equal fields, both inside the left column at every usual window; a guest's card locked with the note.
-   Writes shots/task-2-garage.png, task-2-fahren.png, task-4-fahren-1280.png and task-4-fahren-1920.png when run with SHOTS=dir.
+   GARAGE (Task 5): one bike card, its count "i / n", TEMPO / SCHUB / HANDLING as bars of one length; a picked bike that is loaded on
+   the stand at once, one still loading: its card at once with the loading mark and the old bike on the stand until the file is in;
+   seven fast presses end with the stand on the last pick; the aids in one panel, a label above one bar each, all bars one width and
+   each bar's fields one width, at every usual window; the camera a chooser ‹ VERFOLGER › through its five values.
+   Writes shots/task-2-garage.png, task-2-fahren.png, task-4-fahren-1280.png, task-4-fahren-1920.png, task-5-garage-1280.png,
+   task-5-garage-1920.png and task-5-loading-1280.png when run with SHOTS=dir (SHOTS_ONLY=regex: only the names it matches).
    node tools/ui/menu_tabs.check.mjs */
 import fs from 'fs';
 import path from 'path';
@@ -13,7 +18,7 @@ import { startServer, openGame, sleep, ROOT } from './lib.mjs';
 
 let bad = 0;
 const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) bad++; };
-const shots = process.env.SHOTS;
+const shots = process.env.SHOTS, only = process.env.SHOTS_ONLY ? new RegExp(process.env.SHOTS_ONLY) : null;
 const GEN = { id: 'Standard Gamepad', mapping: 'standard', buttons: [] };
 const held = (base, ...idx) => Object.assign({}, base, { buttons: Array.from({ length: Math.max(...idx) + 1 }, (_, i) => (idx.includes(i) ? 1 : 0)) });
 
@@ -34,7 +39,7 @@ try {
   const tabOn = () => page.ev('[...document.querySelectorAll("#mTabs [data-tab].on")].map((e) => e.dataset.tab).join()');
   const startBox = () => page.ev('(() => { const r = document.querySelector("#mMain .act-start").getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((v) => Math.round(v)).join(); })()');
   const kbds = () => page.ev('[...document.querySelectorAll("#mFoot kbd")].map((k) => k.textContent).join(" ")');
-  const shot = async (name) => { if (!shots) return; fs.mkdirSync(shots, { recursive: true }); await manual(false); await sleep(2500); await page.shot(path.join(shots, name)); await manual(true); };
+  const shot = async (name) => { if (!shots || (only && !only.test(name))) return; fs.mkdirSync(shots, { recursive: true }); await manual(false); await sleep(2500); await page.shot(path.join(shots, name)); await manual(true); };
   await manual(true);
 
   // it opens on FAHREN, START focused
@@ -52,6 +57,17 @@ try {
   // the mode and weather labels whole, inside their column, at every usual window (online: three modes)
   const up0 = await page.ev('AX.Online.up');
   await page.ev('AX.Online.up = true; APEX._ui.renderMain()');
+  // (in the page: the labels cut off or out of their column; the aid bars' widths - one width for all, one per field within a bar)
+  await page.ev(`window.__cut = (sel) => [...document.querySelectorAll(sel)].filter((s) => { const c = s.closest('.mm-col').getBoundingClientRect(), r = s.getBoundingClientRect();
+      return s.scrollWidth > s.clientWidth + 0.5 || r.left < c.left - 0.5 || r.right > c.right + 0.5; }).map((s) => s.textContent + ' ' + s.clientWidth + '/' + s.scrollWidth);
+    window.__even = () => { const col = document.getElementById('mRight').getBoundingClientRect(), W = (e) => Math.round(e.getBoundingClientRect().width * 10) / 10;
+      const rows = ['assist', 'tc', 'abs', 'wc', 'eb'].map((k) => document.querySelector('#mMain .as-panel [data-row=' + k + ']'));
+      if (rows.some((r) => !r)) return { ok: false, why: 'rows missing' };
+      const bars = rows.map((r) => r.querySelectorAll('.seg')), one = bars.every((b) => b.length === 1), w = bars.map((b) => b[0] && W(b[0])), f = bars.map((b) => b[0] ? [...b[0].querySelectorAll('[data-ov]')].map(W) : []);
+      const above = rows.every((r) => { const l = r.querySelector('.lab'), s = r.querySelector('.seg'); return l && s && l.getBoundingClientRect().bottom <= s.getBoundingClientRect().top + 0.5; });
+      const inside = [...document.querySelectorAll('#mMain .as-panel')].every((p) => { const r = p.getBoundingClientRect(); return r.left >= col.left - 0.5 && r.right <= col.right + 0.5 && r.bottom <= col.bottom + 0.5; });
+      const ok = one && above && inside && Math.max(...w) - Math.min(...w) <= 1 && f.every((x) => x.length > 1 && Math.max(...x) - Math.min(...x) <= 1);
+      return { ok, w, f, above, inside }; };`);
   ok(await page.ev('document.querySelectorAll("#mMain [data-row=mode] span").length') === 3, 'online: three modes');
   await shot('task-2-fahren.png');
   await page.ev('APEX._settings.track = "pass"');      // (the longest name, SCHWARZHORNPASS)
@@ -66,6 +82,14 @@ try {
       return { cw: Math.round(rc.width * 10) / 10, ww: Math.round(rw.width * 10) / 10, f: f.map((v) => Math.round(v * 10) / 10), inside: rc.left >= rl.left - 0.5 && rc.right <= rl.right + 0.5 && rw.right <= rl.right + 0.5 && rw.bottom <= rl.bottom + 0.5 && rc.bottom <= rw.top }; })()`);
     ok(!!g && Math.abs(g.cw - g.ww) <= 1 && g.f.length === 3 && Math.max(...g.f) - Math.min(...g.f) <= 1, w + 'x' + h + ': the weather row as wide as the track card, three equal fields (' + JSON.stringify(g) + ')');
     ok(!!g && g.inside, w + 'x' + h + ': the card, the weather below it, both inside the left column');
+    // GARAGE at the same size, every bike (one not loaded yet shows its loading mark): the bike card's and the aids' labels whole, the bars even
+    const gg = await page.ev(`(() => { const S = APEX._settings, b0 = S.bike, cut = [], geo = []; APEX._ms.tab = 'garage';
+      for (const b of AX.BIKE_ORDER) { S.bike = b; APEX._ui.renderMain(); cut.push(...__cut('#mMain .bk-name h3, #mMain .bk-count, #mMain .bk-kind, #mMain .bk-bars span, #mMain .bk-load, #mMain .as-panel .lab, #mMain .as-panel .seg span, #mMain .as-pick b, #mMain .as-title'));
+        const c = document.querySelector('#mMain .bk-card'), l = document.getElementById('mLeft').getBoundingClientRect(), r = c && c.getBoundingClientRect();
+        if (!c || r.left < l.left - 0.5 || r.right > l.right + 0.5 || r.bottom > l.bottom + 0.5) cut.push(b + ': the bike card outside the left column'); }
+      const ev = __even(); S.bike = b0; APEX._ms.tab = 'fahren'; APEX._ui.renderMain(); return { cut: [...new Set(cut)], ev }; })()`);
+    ok(gg.cut.length === 0, w + 'x' + h + ': GARAGE, every bike: the bike card\'s and the aids\' labels whole and inside their column' + (gg.cut.length ? ' (' + gg.cut.join(', ') + ')' : ''));
+    ok(gg.ev.ok, w + 'x' + h + ': GARAGE: the aid bars one width, each bar\'s fields one width, the label above its bar, inside the column (' + JSON.stringify(gg.ev) + ')');
   }
   await page.cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }); await sleep(200);
   await page.ev('AX.Online.up = ' + JSON.stringify(up0) + '; APEX._settings.track = "waldring"; APEX._ui.renderMain()');
@@ -170,6 +194,74 @@ try {
   ok(await row() === 'abs' && await page.ev('APEX._settings.abs') === 1, 'a click on ABS NUR VORNE: the abs row, abs 1');
   for (let i = 0; i < 4; i++) await page.key('ArrowDown');
   ok(await row() === 'start', 'down to START');
+
+  // GARAGE's bike card (Task 5): one card, nothing of another bike, its count, TEMPO / SCHUB / HANDLING as bars of one length
+  const NB = await page.ev('AX.BIKE_ORDER.length'), BO = await page.ev('AX.BIKE_ORDER');
+  const bk = () => page.ev(`(() => { const v = [...document.querySelectorAll('#mMain .bk-card')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth; });
+    const c = v[0];
+    return { n: v.length, id: c ? c.dataset.bike : '', ids: [...new Set([...document.querySelectorAll('#mMain [data-bike]')].map((e) => e.dataset.bike))], count: c ? (c.querySelector('.bk-count') || {}).textContent : '',
+      text: c ? c.textContent : '', bars: c ? [...c.querySelectorAll('.bk-bars b')].map((b) => Math.round(b.getBoundingClientRect().width * 10) / 10) : [], loading: !!(c && c.classList.contains('loading')),
+      garage: AX.Garage.id, bike: APEX._settings.bike }; })()`);
+  const bk0 = await page.ev('APEX._settings.bike');
+  await page.ev('APEX._settings.bike = AX.BIKE_ORDER[0]; APEX._ms.row = "bike"; APEX._ui.renderMain()');
+  let b = await bk();
+  ok(b.n === 1 && b.id === BO[0] && b.ids.join() === BO[0], 'one bike card, nothing of another bike in the page (' + b.n + ' cards, ids ' + b.ids + ')');
+  ok(b.count === '1 / ' + NB, 'the first bike reads 1 / ' + NB + ' (' + b.count + ')');
+  ok(/TEMPO/.test(b.text) && /SCHUB/.test(b.text) && /HANDLING/.test(b.text) && b.bars.length === 3 && Math.max(...b.bars) - Math.min(...b.bars) <= 1 && b.bars[0] > 60, 'TEMPO, SCHUB, HANDLING: three bars of one length (' + b.bars + ')');
+  await page.key('ArrowLeft'); b = await bk();
+  ok(b.n === 1 && b.count === NB + ' / ' + NB && b.id === BO[NB - 1] && b.ids.join() === b.id, 'ArrowLeft from the first: ' + NB + ' / ' + NB + ', ' + BO[NB - 1] + ' alone (' + b.count + ', ' + b.ids + ')');
+  await page.ev('document.querySelector("#mMain .bk-card [data-step=\\"1\\"]").click()'); b = await bk();
+  ok(b.count === '1 / ' + NB && await row() === 'bike', 'a click on the card\'s right chevron: 1 / ' + NB + ' again, the bike row');
+  // a picked bike whose file is in: on the stand at once (no frame between)
+  const nextId = (id, d = 1) => BO[(BO.indexOf(id) + d + NB) % NB];
+  await page.waitFor('AX.BIKE_ORDER.every((id) => AX.Assets.bikeReady(id))', 300000);
+  await page.waitFor('AX.Garage.id === APEX._settings.bike', 30000);
+  const sw = await page.ev(`(() => { const t = performance.now(); window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowRight', key: 'ArrowRight', bubbles: true, cancelable: true }));
+    const ms = performance.now() - t; window.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowRight', key: 'ArrowRight', bubbles: true, cancelable: true })); return { ms: Math.round(ms), garage: AX.Garage.id, bike: APEX._settings.bike }; })()`);
+  ok(sw.garage === sw.bike && sw.bike === nextId(BO[0]), 'ArrowRight to a loaded bike: the stand shows it at once (' + sw.garage + ' = ' + sw.bike + ', the key took ' + sw.ms + ' ms)');
+  ok(!(await bk()).loading, '... and its card has no loading mark');
+  // a bike whose file is not in yet: its card at once with the loading mark, the old bike stays until the file is in, then the new one
+  const stub = (id) => page.ev(`(() => { const A = AX.Assets, id = ${JSON.stringify(id)}, o = window.__stub = { ready: A.bikeReady, ensure: A.ensureBike };
+    o.p = new Promise((r) => { o.res = r; }); A.bikeReady = (b) => (b === id ? false : o.ready(b)); A.ensureBike = (b, f) => (b === id ? o.p : o.ensure(b, f)); })()`);
+  const unstub = () => page.ev('(async () => { const A = AX.Assets, o = window.__stub; A.bikeReady = o.ready; A.ensureBike = o.ensure; o.res(); await o.p; await new Promise((r) => setTimeout(r, 0)); })()');
+  const was = sw.bike, slow = nextId(was);
+  await stub(slow); await page.key('ArrowRight'); await frames(5); b = await bk();
+  ok(b.bike === slow && b.id === slow && b.loading && b.garage === was, 'a bike still loading: its card at once (' + b.id + '), .loading, the stand keeps ' + b.garage);
+  ok(/LÄDT/.test(b.text), '... the card says LÄDT');
+  await shot('task-5-loading-1280.png');
+  await unstub(); await frames(2); b = await bk();
+  ok(b.garage === slow && !b.loading, 'its file in: the stand shows ' + b.garage + ', the loading mark gone');
+  // seven fast presses, one bike on the way not loaded (its file comes in only after the last press): the stand ends on the last pick
+  const late = nextId(slow, 2);
+  await stub(late);
+  await page.ev(`(() => { for (let i = 0; i < 7; i++) for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code: 'ArrowRight', key: 'ArrowRight', bubbles: true, cancelable: true })); })()`);
+  await frames(2); b = await bk();
+  ok(b.bike === slow && b.garage === b.bike && !b.loading, '7 fast ArrowRight: the card and the stand on ' + b.bike + ' (stand ' + b.garage + ')');
+  await unstub(); await frames(2); b = await bk();
+  ok(b.garage === b.bike && b.bike === slow, '... and the late file of ' + late + ' does not take the stand (' + b.garage + ')');
+  // the rider aids: one panel, a label above one bar each; the camera a chooser ‹ VERFOLGER ›, Left / Right through its five values
+  const ev0 = await page.ev('__even()');
+  ok(ev0.ok, 'the aid bars one width, each bar\'s fields one width (' + JSON.stringify(ev0) + ')');
+  ok(await page.ev('document.querySelectorAll("#mMain .as-panel").length === 1 && ["assist","tc","abs","wc","eb","cam"].every((k) => !!document.querySelector("#mMain .as-panel [data-row=" + k + "]"))'), 'one .as-panel holds the rows assist, tc, abs, wc, eb, cam');
+  const camTxt = () => page.ev('(() => { const r = document.querySelector("#mMain [data-row=cam]"); return { segs: r.querySelectorAll(".seg, [data-ov]").length, chev: r.querySelectorAll("[data-od]").length, v: (r.querySelector(".as-pick b") || {}).textContent }; })()');
+  await page.ev('APEX._settings.cam = "chase"; APEX._ms.row = "cam"; APEX._ui.renderMain()');
+  let ct = await camTxt();
+  ok(ct.segs === 0 && ct.chev === 2 && ct.v === 'VERFOLGER', 'the camera: a chooser ‹ VERFOLGER › (' + JSON.stringify(ct) + ')');
+  const cams = [];
+  for (let i = 0; i < 5; i++) { await page.key('ArrowRight'); cams.push(await page.ev('APEX._settings.cam')); }
+  ok(new Set(cams).size === 5 && cams[4] === 'chase' && await row() === 'cam', 'ArrowRight on the camera: five values, back to chase (' + cams.join(' > ') + ')');
+  ct = await camTxt(); ok(ct.v === 'VERFOLGER', '... the chooser reads VERFOLGER again');
+  await page.ev('document.querySelector("#mMain [data-row=cam] [data-od=\\"-1\\"]").click()');
+  ok(await page.ev('APEX._settings.cam') === cams[3], 'a click on the chooser\'s left arrow: one back (' + await page.ev('APEX._settings.cam') + ')');
+  await page.ev('document.querySelector("#mMain [data-row=cam] [data-od=\\"1\\"]").click()');
+  ok(await page.ev('APEX._settings.cam') === 'chase', 'its right arrow: chase again');
+  const errs5 = page.errors().filter((e) => !/\/api\//.test(e));
+  ok(errs5.length === 0, 'GARAGE: no console error, /api aside (' + errs5.join(' | ') + ')');
+  await page.ev('APEX._ms.row = "bike"; APEX._ui.renderMain()'); await shot('task-5-garage-1280.png');
+  await page.cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false }); await sleep(200);
+  await page.ev('APEX._ui.renderMain()'); await shot('task-5-garage-1920.png');
+  await page.cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }); await sleep(200);
+  await page.ev('APEX._settings.bike = ' + JSON.stringify(bk0) + '; AX.Garage.setBike(APEX._settings.bike); APEX._ms.row = "start"; APEX._ui.renderMain()');
   // a lobby opened from GARAGE (its START with MULTIPLAYER chosen) shows FAHREN: the code and the players
   await page.ev('APEX._ui.goScr("lobby")');
   ok(await page.ev('APEX._ms.scr') === 'lobby' && await tab() === 'fahren' && await row() === 'start' && !!(await page.ev('document.querySelector("#mMain .lobby-panel")')), 'a lobby entered from GARAGE: on FAHREN, START, the lobby panel');

@@ -155,6 +155,7 @@
   AX.Garage = {
     WHEEL_RAD, DRAG_RAD, STICK_RAD, START, orbitStep, camPose, standLift, build, show, setBike,
     get bike() { return cur ? cur.vis : null; },
+    get id() { return cur ? cur.id : null; },      // the bike on the stand (the menu's pick once its file is in)
     get shown() { return !!group && group.visible; },
     get env() { return env; },
     // the camera's centre (the `cam` anchor) and the floor under the bike (the `stand` anchor), in world space
