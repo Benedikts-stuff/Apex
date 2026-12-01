@@ -36,7 +36,9 @@ Scripted in `tools/ui/lobby_rules.check.mjs` (three headless pages on lobbyserve
 (Enter asks RAUSWERFEN?, Enter again kicks: the message, the code gone from the address), the kicked one kicked again within 3 s when
 he opens the link again, a guest's kick ignored; focus to START when the laps row (open road) or the players row (last guest gone)
 goes; a 1-lap Waldring race with A put on the line and B standing: ENDE IN in B's HUD, B out (nicht im Ziel) after the 45 s (run 40 s
-ahead with `AX.Online.now = () => Date.now() + 40000`), ZURÜCK ZUR LOBBY chosen, one Enter to the lobby on START. By hand:
+ahead with `AX.Online.now = () => Date.now() + 40000`) even with the host's `end` message dropped on B (the host's presence
+`ended`), ZURÜCK ZUR LOBBY chosen, one Enter to the lobby on START; B staying on his results holds nothing up: A's START reads START
+(B's row: beim Ergebnis) and starts race 2 for A, not a view of the ended race. By hand:
 
 - **the cap**: B before the host's START: `const o = L.onmsg; L.onmsg = (m) => { if (m.k === 'start') window.__cap = m.cap; o(m); }` → after GO
   `__cap` is the slowest bike's bronze × laps × 2 (`AX.Medals.times(bike, track).b`). Nobody finishes; run the clock past

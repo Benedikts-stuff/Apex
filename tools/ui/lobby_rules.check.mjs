@@ -5,8 +5,9 @@
      on the presence sync). A guest cannot kick.
    - Focus: the host's laps row goes when the track becomes an open road, the players row when the last guest leaves: focus to START.
    - Race end: A and B race on Waldring, 1 lap. A finishes (put on the line), B stands. B's HUD shows ENDE IN from A's finish; the clock
-     run 40 s ahead on every page: B is out (nicht im Ziel) within 46 s of A's finish, his results have ZURÜCK ZUR LOBBY chosen, and one
-     Enter takes him to the lobby on START.
+     run 40 s ahead on every page; B drops the host's end message and is out (nicht im Ziel) all the same within 46 s of A's finish, his
+     results have ZURÜCK ZUR LOBBY chosen. One Enter takes A to the lobby on START. B stays on his results: the ended race holds nothing
+     up - A's START reads START and starts race 2 for A, not a view of the ended race.
    Writes shots/task-10-endin.png (B's HUD countdown, 1280x720) when run with SHOTS=dir.   node tools/ui/lobby_rules.check.mjs */
 import fs from 'fs';
 import path from 'path';
@@ -25,6 +26,7 @@ async function inLobby(p, who) {
   try { await p.waitFor(IN, 300000); }
   catch (e) { throw new Error(who + ' not in the lobby: ' + await p.ev('JSON.stringify({ lobby: window.AX && AX.Online.Lobby.status, state: window.APEX && APEX.state, world: !!(window.APEX && APEX.world), msg: window.APEX && APEX._ms.lobbyMsg })').catch(() => '?')); }
 }
+const rowOf = (p, name) => p.ev(`(() => { const r = [...document.querySelectorAll('#mMain .lobby-panel .lb-pl')].find((x) => x.textContent.includes(${JSON.stringify(name)})); return r ? r.textContent : ''; })()`);
 const selRow = (p) => p.ev('(document.querySelector("#mMain .lobby-panel .lb-pl.on") || {}).textContent || ""');
 const toastOf = (p) => p.ev('(() => { const t = document.getElementById("toast"); return { text: t.textContent, shown: t.classList.contains("show") && t.getClientRects().length > 0 }; })()');
 
@@ -97,6 +99,8 @@ try {
   await A.waitFor('AX.Online.Lobby.peers["test-Bert"] && AX.Online.Lobby.peers["test-Bert"].ready', 20000);
   await A.ev('APEX._ms.row = ' + ROWS.indexOf('start')); await A.key('Enter');
   await A.waitFor('APEX.state === "race"', 300000); await B.waitFor('APEX.state === "race"', 300000);
+  // B loses the host's 'end' (a broadcast can go missing): he must be out all the same
+  await B.ev(`(() => { const L = AX.Online.Lobby, o = L.onmsg; window.__endLost = 0; L.onmsg = (m) => { if (m.k === 'end') { window.__endLost++; return; } o(m); }; })()`);
   await sleep(1500);
   ok(!(await B.ev('document.getElementById("hRem").textContent')).includes(END_IN), 'B: no ENDE IN before anyone finished (' + await B.ev('document.getElementById("hRem").textContent') + ')');
 
@@ -115,7 +119,8 @@ try {
   const ne0 = { A: await A.ev('APEX._netEnd()'), B: await B.ev('APEX._netEnd()') };
   try { await B.waitFor('APEX.state === "results"', 46000 - (Date.now() - tfin)); } catch (e) { /* below */ }
   const tres = Date.now() - tfin;
-  ok(await B.ev('APEX.state') === 'results' && tres <= 46000, 'B: the results ' + (tres / 1000).toFixed(1) + ' s after A\'s finish' + (tres > 46000 ? ' ' + JSON.stringify(ne0) : ''));
+  ok(await B.ev('APEX.state') === 'results' && tres <= 46000, 'B, his end message lost: the results ' + (tres / 1000).toFixed(1) + ' s after A\'s finish' + (tres > 46000 ? ' ' + JSON.stringify(ne0) : ''));
+  ok(await B.ev('window.__endLost') >= 1, 'B: the host\'s end did come, and was dropped (' + await B.ev('window.__endLost') + ')');
   const btab = await B.ev('document.getElementById("resTable").textContent');
   ok(btab.includes(DNF) && await B.ev('APEX.net.fins[AX.Online.Lobby.meta.id] === null'), 'B: his row says ' + DNF + ' (' + btab + ')');
   const bsel = await B.ev('(document.querySelector("#rList .m-item.sel") || {}).textContent || ""');
@@ -125,13 +130,22 @@ try {
   ok(!(await A.ev('APEX._ui.menuItems && [...document.querySelectorAll("#rList .m-item")].map((e) => e.textContent).join("|")')).includes('DEN ANDEREN ZUSEHEN'), 'A: nobody left to watch');
 
   // one press back to the lobby, on START
-  await B.key('Enter');
-  await B.waitFor('APEX.state === "menu" && APEX._ms.scr === "lobby"', 10000);
-  ok(await row(B) === 'start', 'B: one Enter: the lobby, on START (' + await row(B) + ')');
   await A.key('Enter'); await A.waitFor('APEX.state === "menu" && APEX._ms.scr === "lobby"', 10000);
   ok(await row(A) === 'start', 'A: one Enter: the lobby, on START');
 
-  // focus: the players row goes with the last guest
+  // B stays on his results: the ended race holds nothing up - A's START is a START, and starts a race of his own, not a view of the old one
+  await sleep(1000);
+  ok(await B.ev('APEX.state') === 'results', 'B stays on his results');
+  const lab = await A.ev('document.querySelector("#mMain .act-start").textContent'), brow = await rowOf(A, 'Bert');
+  ok(lab === 'START' && brow.includes('beim Ergebnis'), 'A: START reads START, B\'s row "beim Ergebnis" (' + lab + ' | ' + brow + ')');
+  await A.key('Enter');
+  try { await A.waitFor('(APEX.state === "countdown" || APEX.state === "race") && APEX.net && APEX.net.race === 2', 300000); }
+  catch (e) { throw new Error('A did not start race 2: ' + await A.ev('JSON.stringify({ state: APEX.state, spectate: APEX.spectate, race: APEX.net && APEX.net.race, note: APEX._ms.lobbyNote })')); }
+  ok(await A.ev('APEX.spectate') === false && await A.ev('APEX.net.race') === 2, 'A: a race of his own (race 2), not watching the old one');
+  ok(!(await A.ev('APEX._netOrder().map((r) => r.id).join()')).includes('test-Bert'), 'A: B is not in it');
+
+  // focus: the players row goes with the last guest (A back in the lobby from his race)
+  await A.ev('APEX._ui.backToLobby()'); await A.waitFor('APEX.state === "menu" && APEX._ms.scr === "lobby"', 30000);
   await A.key('ArrowUp'); ok(await row(A) === 'players', 'A: on the players row');
   await B.ev('APEX._ui.menuItem("leave")');
   try { await A.waitFor('AX.Online.Lobby.list().length === 1', 10000); } catch (e) { /* below */ }
