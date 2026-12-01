@@ -17,6 +17,7 @@ try {
     const hrefs = Array.from(t.matchAll(/href="([^"]+)"/g)).map((m) => m[1]);
     for (const h of ['https://sketchfab.com/3d-models/ducati-lenovo-team-motogp26-497ac78767344110a0046a3ab4a5d058', 'https://sketchfab.com/3d-models/mick-doohan-nsr-500-4-haryaabima-visualgarage-ad35fccc59d64949b5b99aa72984b36f']) ok(hrefs.includes(h), 'link to the model source ' + h.slice(0, 50));
     ok(hrefs.filter((h) => h === 'https://creativecommons.org/licenses/by/4.0/').length >= 2, 'each model links the licence (CC BY 4.0)');
+    ok(!/Eigenbau|own build/i.test(t), 'credits.html makes no origin claim about other bikes'); ok(t.includes('three.js') && t.includes('MIT'), 'credits.html credits three.js (MIT)');
     ok(!/ducati(?! lenovo team motogp26)|lenovo(?! team)/i.test(t.replace(/Ducati Lenovo Team MotoGP26|ducati-lenovo-team-motogp26/g, '')), 'credits.html uses no brand name beyond the source title'); }
   for (const f of ['impressum.html', 'datenschutz.html']) { const r = await fetch('http://127.0.0.1:' + srv.port + '/' + f); const t = await r.text(); ok(r.ok && t.includes('Text folgt') && t.includes('index.html') && t.includes('style.css'), f + ' is served, with the placeholder, the look and a link back'); }
   page = await openGame(srv.port, { settings: { track: 'waldring', bike: 'corsa', pick: 'tt', lang: 'de' }, size: [1280, 720] });
