@@ -45,14 +45,17 @@ for o in [o for o in scene.objects if o.name.startswith(OBJPRE) and o.name[len(O
 # cowl's rear corners; the shells hide everything they would connect
 GONE2 = ('hose_pump', 'hose_overflow', 'overflow', 'cable_pos', 'cable_neg', 'clipon1_resv', 'clipon-1_resv', 'clipon1_cap', 'clipon-1_cap', 'radcap', 'throttle0', 'throttle1')     # (the radiator cap sits under the cockpit's dark side floor; the throttle is by wire: no cables loop into the cowl)
 for o in [o for o in scene.objects if o.name.startswith(OBJPRE) and o.name[len(OBJPRE):].startswith(GONE2)]: drop(o)
-# where the reservoirs came off, the clip-on bodies (and the levers' master cylinders) keep loose pieces that belonged to them: their mounts and a fan
-# of long thin triangles that spanned the cut. Every loose piece lying wholly above 3.2 cm up the fork tube from the clip-on's base goes (the clamp
-# itself ends lower), and every face reaching above 4.6 cm
+# where the reservoirs came off, the clip-on bodies (and the levers' master cylinders) keep the reservoirs' mounts: a bracket ahead of the fork tube that
+# climbs up into the cowl's rear corner, and a fan of long thin triangles that spanned the cut. In the clip-on's own frame (as blender_sport.py places
+# the part: x ahead, z up the fork tube) everything ahead of x 0.055 that reaches above z 0.012 goes, and every loose piece above z 0.03; the
+# reservoirs themselves are set again behind the top clamp, beside the dash (below)
+CLIPF = {}
 for s_ in (-1, 1):
     o = scene.objects.get(OBJPRE + 'clipon%d' % s_)
     if not o: continue
-    base = Vector(V(*fp(CLIP_CS, s_ * FZ))); up = Vector(V(U[0], U[1], 0)).normalized(); ZT = 0.032; fwd = Vector(V(N[0], N[1], 0)).normalized()
-    def cut_loose(ob):
+    Mf = frame3(Vector(V(*fp(CLIP_CS, s_ * FZ))), Vector((N[0], 0, N[1])), Vector((0, 1, 0)), Vector((U[0], 0, U[1]))) @ Matrix.Rotation(-s_ * math.radians(CLIP_CA), 4, 'Z')
+    CLIPF[s_] = Mf; Mi = Mf.inverted()
+    def cut_mount(ob):
         b_ = bmesh.new(); b_.from_mesh(ob.data); b_.faces.ensure_lookup_table(); seen = set(); dead = []
         for f0 in b_.faces:
             if f0.index in seen: continue
@@ -62,16 +65,13 @@ for s_ in (-1, 1):
                 for e in f.edges:
                     for h in e.link_faces:
                         if h.index not in seen: seen.add(h.index); st.append(h); comp.append(h)
-            if min((v.co - base).dot(up) for f in comp for v in f.verts) > ZT: dead += comp
-            else:                                                             # and what reached up into the reservoir, and the thin slivers left round it
-                thin = lambda f: max(e.calc_length() for e in f.edges) > 0.012 and f.calc_area() < 0.003 * max(e.calc_length() for e in f.edges)
-                ahead = lambda f: (f.calc_center_median() - base).dot(up) > 0.028 and (f.calc_center_median() - base).dot(fwd) > 0.045    # the reservoir hose's top
-                dead += [f for f in comp if max((v.co - base).dot(up) for v in f.verts) > 0.046 or (min((v.co - base).dot(up) for v in f.verts) > 0.026 and thin(f)) or ahead(f)]
-        mid = [f.calc_center_median() for f in dead]
-        bmesh.ops.delete(b_, geom=dead, context='FACES'); b_.to_mesh(ob.data); b_.free(); return mid
-    mid = cut_loose(o)
+            P = [Mi @ v.co for f in comp for v in f.verts]
+            if min(q.z for q in P) > 0.03 or (min(q.x for q in P) > 0.055 and max(q.z for q in P) > 0.012): dead += comp
+            else: dead += [f for f in comp if max((Mi @ v.co).z for v in f.verts) > 0.046]
+        bmesh.ops.delete(b_, geom=dead, context='FACES'); b_.to_mesh(ob.data); b_.free()
+    cut_mount(o)
     lv = scene.objects.get(OBJPRE + 'clipon%d_lever' % s_)
-    if lv: mid += cut_loose(lv)
+    if lv: cut_mount(lv)
 # the fairing's hangers on the frame stand 7 mm out of these flanks: drawn in by 9 mm at their outer ends
 for o in [o for o in scene.objects if o.name.startswith(OBJPRE + 'hanger') and o.type == 'MESH']:
     for v in o.data.vertices:
@@ -155,6 +155,19 @@ for s in (-1, 1):                                                             # 
     rod('forkcapwin%d' % s, fp(0.7385, z), fp(0.739, z), 0.0176, M_soot, 'front', seg=24)       # the dark floor seen through the windows
     rod('forkadj%d' % s, fp(0.739, z), fp(0.748, z), [0.0095, 0.0095, 0.0085], X_steel, 'front', seg=12)    # the adjuster in the middle, turned steel
     rod('forkadjscrew%d' % s, fp(0.748, z), fp(0.7505, z), 0.0042, X_gold, 'front', seg=8)
+# ---- the brake (right) and clutch (left) fluid reservoirs, as on the GP bikes: small upright pots on short brackets off the top clamp's front edge,
+# between the fork caps and the dash, a braided line down to each master cylinder. They turn with the bars ('front') and stay inside the cockpit
+M_resv2 = mat('M_gpresv', 'c9c4b0'); X_resvcap = mat('X_gpresvcap', '2b2d32')
+RESV = globals().get('RESV', (0.034, 0.068, 0.014))                          # up the steering axis from the clamp's top, out from the middle, ahead of the axis
+for s in (-1, 1):
+    b0 = Vector(V(*sp(TOP + RESV[0], s * RESV[1], OFFSET + RESV[2])))      # the pot's foot
+    upv = Vector(V(U[0], U[1], 0)).normalized(); g3_ = lambda w: (w.x, w.z, -w.y)
+    rod('resv%d' % s, g3_(b0), g3_(b0 + upv * 0.030), [0.0115, 0.012, 0.012, 0.012], M_resv2, 'front', seg=12)
+    rod('resvcap%d' % s, g3_(b0 + upv * 0.030), g3_(b0 + upv * 0.036), [0.0128, 0.0128, 0.011], X_resvcap, 'front', seg=12)
+    rod('resvbr%d' % s, sp(TOP - 0.001, s * (RESV[1] - 0.004), OFFSET + 0.010), g3_(b0 + upv * 0.006 - Vector(V(N[0], N[1], 0)).normalized() * 0.006), 0.0035, X_mach, 'front', seg=8)
+    if s in CLIPF:
+        mc = CLIPF[s] @ Vector((0.072, -s * 0.032, 0.006))                    # the master cylinder's top, in the clip-on's frame
+        tube('resvline%d' % s, [g3_(b0 - upv * 0.002), g3_(b0 - upv * 0.02 + (mc - b0) * 0.3), g3_(mc + upv * 0.012), g3_(mc)], 0.0028, X_braid if 'X_braid' in globals() else X_steel, 'front', seg=6, smooth=4)
 
 # ------------------------------------------------------------------ colours
 M_seat = mat('M_gpseat', '17181b'); M_carbon = mat('M_gpcarbon', '1b1c1f'); S_screen = mat('S_gpscreen', 'dfe7ee'); S_screen.diffuse_color = (*lin('dfe7ee'), 0.16)
@@ -381,6 +394,11 @@ if 'body' in STAGES:
                    also=[('side', [(0.55, 0.665), (1.2, 0.665), (1.2, 1.2), (0.55, 1.2)])])          # (the box wings only: the side fins below stay white)
         # ---- for the pack size (assets/bike_gp.js <= 3.3 MB): the black underside of the tail and the nose's dark face under its lens are mostly hidden, and
         # the room cuts (round the swingarm, the exhaust and the fork) left them finely subdivided; the dark liner and the loom under the tank - thinned out
+        for nm in ('f_lowgrey', 'f_lowblack', 'b_keel', 'f_diag', 'b_diag', 't_mid', 'f_inner1', 'f_inner-1', 'b_inner1', 'b_inner-1', 'wingL_edge', 'wingR_edge'):      # the flat painted blocks: near-flat runs merged (0.5 degrees)
+            o = scene.objects.get(OBJPRE + nm)
+            if o:
+                b_ = bmesh.new(); b_.from_mesh(o.data); bmesh.ops.dissolve_limit(b_, angle_limit=math.radians(0.5), verts=b_.verts[:], edges=b_.edges[:])
+                bmesh.ops.triangulate(b_, faces=b_.faces[:]); b_.to_mesh(o.data); b_.free()
         for nm, ratio in (('t_under', 0.3), ('n_face', 0.4), ('liner', 0.5), ('loom', 0.5)):
             o = scene.objects.get(OBJPRE + nm)
             if o:
