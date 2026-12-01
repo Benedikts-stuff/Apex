@@ -53,7 +53,7 @@
   Object.assign(STR.de, { eTC: 'TRAKTIONSKONTROLLE', eABS: 'ABS', eWC: 'WHEELIE-KONTROLLE', eEB: 'MOTORBREMSE', eOff: 'AUS', eFront: 'NUR VORNE', eCorner: 'KURVEN-ABS', eStrong: 'STARK', eMid: 'MITTEL', eWeak: 'SCHWACH'});
   Object.assign(STR.en, { eTC: 'TRACTION CONTROL', eABS: 'ABS', eWC: 'WHEELIE CONTROL', eEB: 'ENGINE BRAKE', eOff: 'OFF', eFront: 'FRONT ONLY', eCorner: 'CORNERING', eStrong: 'STRONG', eMid: 'MEDIUM', eWeak: 'WEAK'});
   Object.assign(STR.de, { assistNext: 'gilt ab Neustart' }); Object.assign(STR.en, { assistNext: 'from the next start' });      // the level chosen in the pause (pauseAids)
-  Object.assign(STR.de, { fetching: 'Lädt', building: 'Welt wird gebaut …' }); Object.assign(STR.en, { fetching: 'Loading', building: 'Building the world …' });      // the loading screen: the files START needs, then the build
+  Object.assign(STR.de, { fetching: 'Lädt', building: 'Welt wird gebaut …', warming: 'WIRD VORBEREITET …' }); Object.assign(STR.en, { fetching: 'Loading', building: 'Building the world …', warming: 'GETTING READY …' });      // the loading screen: the files START needs, then the build, then the warm-up (warmUp)
   Object.assign(STR.de, { lbPrep: 'Die Strecke lädt …', lbPrepWait: 'Warte auf die anderen …' }); Object.assign(STR.en, { lbPrep: 'Loading the track …', lbPrepWait: 'Waiting for the others …' });
   Object.assign(STR.de, { impressum: 'IMPRESSUM', datenschutz: 'DATENSCHUTZ', phone: 'APEX braucht Tastatur oder Gamepad – am besten am Computer.', phoneGo: 'trotzdem ansehen' });      // the legal pages (new tab) and the notice on phones
   Object.assign(STR.en, { impressum: 'LEGAL NOTICE', datenschutz: 'PRIVACY', phone: 'APEX needs a keyboard or a gamepad – best on a computer.', phoneGo: 'look anyway' });
@@ -165,6 +165,7 @@
   };
   window.APEX = G; G._builds = 0;   // handy for debugging in the console
   G._ready = false; G._drawn = null;      // (for tools/ui: the boot is done and the menu up; what the last frame drew, 'garage' or 'world')
+  G._warm = null; G._jank = 0;      // (for tools/ui: the last warm-up behind the loading screen, warmUp; a test's hitch of so many ms every other frame)
   G._orbit = Object.assign({}, AX.Garage.START);      // the menu camera round the bike (js/garage.js), moved only by input:
   const ORBIT = { dYaw: 0, dPitch: 0, stickX: 0, stickY: 0, drag: null };      // the wheel and drags since the last frame, the right stick now
 
@@ -230,7 +231,7 @@
     if (G.state === 'replay' && (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'Enter')) { endReplay(); return; }
     if (G.watchRest && G.state === 'finished' && (e.code === 'Escape' || e.code === 'KeyP')) { G.watch = null; showResults(); return; }      // (watching the others after your finish: back to the results)
     if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
-    if (e.code === 'KeyC' && G.state !== 'menu') cycleCam();
+    if (e.code === 'KeyC' && G.state !== 'menu' && G.state !== 'warm') cycleCam();
     if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && canSwitch()) watchStep(e.code === 'ArrowLeft' ? -1 : 1);
     if (e.code === 'KeyF') { $('fps').classList.toggle('hidden'); }
     if (e.code === 'KeyM') { sound.setMuted(!sound.muted); toast(sound.muted ? '🔇' : '🔊'); }
@@ -1184,6 +1185,77 @@
     if (!LOAD.need || !LOAD.need.length) { then(); return; }
     LOAD.need = []; $('loadText').textContent = T.building; $('loadFill').style.width = '100%'; $('loadBar').classList.add('building'); requestAnimationFrame(() => setTimeout(then, 30));
   }
+  /* ---- the warm-up behind the loading screen (Task 11, js/warm.js). A world just built (or the garage at boot) is compiled and drawn
+     at once from a few places - the start in each riding camera, then six points along the course - so its programs, textures and
+     buffers are in before anyone sees it; then normal frames run behind the screen until their times are steady (AX.Warm.steady), at
+     least minMs, at most 15 s from the build, and done() takes it down. The real camera is never moved: the extra pictures have a
+     camera of their own. what: 'world' (G.world) or 'garage'; o.prep: a lobby race's number - its world warms while the menu stands
+     behind the screen (lobbyPrep), its normal frames drawn from the start; o.until: performance.now() by which it goes anyway.
+     A tool's own frames (G._manual, G._noRender) skip it. APEX._warm: { ms, frames, reason: 'stable' | 'cap', median, step } of the
+     last (step: its longest frame, ms - the cap is looked at between frames, and one frame that compiles cannot be cut short) */
+  let WARM = null;
+  const warmCam = new THREE.PerspectiveCamera(60, 1, 0.1, 9000), _wl = new THREE.Vector3(); let warmRT = null;
+  function warmUp(what, o, done) {
+    if (WARM) warmEnd('cap');
+    if (G._manual || G._noRender) { G._warm = { ms: 0, frames: 0, reason: 'manual', median: 0, step: 0 }; done(); return; }
+    const t0 = performance.now(), poses = warmPoses(what);
+    warmText(); renderer.compile(what === 'garage' ? garage : G.world.scene, camera);
+    WARM = { what, prep: o.prep || 0, pose: poses[0], shots: poses, n: 0, frames: 0, step: 0, top: t0, done, t0, until: o.until == null ? Infinity : o.until, meter: AX.Warm.meter(t0, o.minMs, AX.Warm.CAP_MS) };
+    warmTimer();
+  }
+  // a lobby race's start while its prep's warm-up still settles: it goes on, now for the race (lobbyPrep -> startNet -> beginSession)
+  function warmTake(done, until) { WARM.prep = 0; WARM.handover = false; WARM.done = done; WARM.until = until; warmText(); warmTimer(); }
+  function warmText() { $('loadText').textContent = T.warming; $('loadFill').style.width = '100%'; $('loadBar').classList.add('building'); show('loadBar', true); }
+  // the cap as a timer too: a hidden tab draws no frames
+  function warmTimer() { clearTimeout(WARM.timer); WARM.timer = setTimeout(() => warmEnd('cap'), Math.max(0, Math.min(WARM.t0 + AX.Warm.CAP_MS, WARM.until) - performance.now())); }
+  // at the top of every frame while it runs: the next extra picture (one a frame: a slow machine compiles for seconds on one, and the
+  // page - the lobby's messages, the cap - must not wait for them all), then the frame times
+  function warmTick(now) {
+    if (WARM.prep && !WARM.handover && (MS.prepRace !== WARM.prep || G.state !== 'menu')) { clearTimeout(WARM.timer); WARM = null; return; }      // (the prep is off: the host left, or you did)
+    WARM.frames++; WARM.step = Math.max(WARM.step, now - WARM.top); WARM.top = now;
+    if (now >= WARM.until || now - WARM.t0 >= AX.Warm.CAP_MS) { warmEnd('cap'); return; }
+    if (WARM.shots.length) { if (!G._noRender) warmShot(WARM.what, WARM.shots.shift(), WARM.n++ > 0); else WARM.shots.length = 0; return; }
+    const r = WARM.meter.frame(now); if (r) warmEnd(r);
+  }
+  function warmEnd(r) {
+    const w = WARM; if (!w) return;
+    clearTimeout(w.timer); WARM = null; G.fpsT = 0; G.fpsN = 0;      // (the frame-rate meter starts afresh)
+    G._warm = Object.assign(typeof r === 'string' ? w.meter.end(performance.now(), r) : r, { frames: w.frames, step: Math.round(w.step) });
+    w.done();
+  }
+  // where the extra pictures are taken from: { pos, look, fov }
+  function warmPoses(what) {
+    if (what === 'garage') {      // the orbit round the bike, a quarter turn apart
+      const c = AX.Garage.center(), S0 = AX.Garage.START;
+      return [0, 1, 2, 3].map((k) => { const q = AX.Garage.camPose({ yaw: S0.yaw + k * Math.PI / 2, pitch: S0.pitch }, c); return { pos: [q.pos.x, q.pos.y, q.pos.z], look: [c.x, c.y, c.z], fov: 30 }; });
+    }
+    const t = G.track, i0 = G.player ? G.player.idx : t.startIdx;
+    const at = (i, back, up, ahead, lift, fov) => {
+      const j = t.wr(Math.round(i)), x = t.px[j], y = t.py[j] || 0, z = t.pz[j], fx = Math.cos(t.yaw[j]), fz = Math.sin(t.yaw[j]);
+      return { pos: [x - fx * back, y + up, z - fz * back], look: [x + fx * ahead, y + lift, z + fz * ahead], fov };
+    };
+    const j0 = t.wr(Math.round(i0)), x0 = t.px[j0], y0 = t.py[j0] || 0, z0 = t.pz[j0];
+    // the start: chase, helmet, the look back, the TV camera high above; then six points along the course in a wide chase view
+    const out = [at(i0, 6.2, 2.15, 9, 1.05, 60), at(i0, -0.2, 1.35, 40, 1.2, 75), at(i0, -3.4, 2.5, -16, 0.6, 62), { pos: [x0, y0 + 54, z0 + 33], look: [x0, y0, z0 - 1.6], fov: 27 }];
+    const s0 = t.open ? t.startIdx : 0, span = t.open ? t.finishIdx - t.startIdx : t.n;
+    for (let k = 0; k < 6; k++) out.push(at(s0 + span * (k + 0.5) / 6, 7, 3, 12, 1, 70));
+    return out;
+  }
+  /* one extra picture from q; small: into a small target of its own, not through the passes - what is drawn, its programs (the same
+     ones: an sRGB target as the passes' own, js/fx.js) and uploads are the point, not its pixels (a full-size one per pose took
+     SwiftShader seconds each), and leaving the shadow map as it is. The first one is drawn in full, mirror, shadows, passes and all,
+     so their programs are in too */
+  function warmShot(what, q, small) {
+    const c = warmCam; c.fov = q.fov; c.aspect = camera.aspect; c.near = camera.near; c.far = camera.far; c.updateProjectionMatrix();
+    c.position.set(q.pos[0], q.pos[1], q.pos[2]); c.up.set(0, 1, 0); c.lookAt(q.look[0], q.look[1], q.look[2]); c.updateMatrixWorld();
+    const scene = what === 'garage' ? garage : G.world.scene;
+    if (what === 'world') { const W = G.world; W.update(_wl.set(q.look[0], q.look[1], q.look[2]), G.time); if (W.styled) AX.PassStyle.update(W, c.position); W.scene.updateMatrixWorld(); AX.RiderBatch.flush(W.scene); }
+    if (small) {
+      warmRT = warmRT || new THREE.WebGLRenderTarget(320, 180, { format: THREE.RGBAFormat, encoding: THREE.sRGBEncoding, depthBuffer: true, stencilBuffer: true });
+      const sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(warmRT); renderer.render(scene, c); renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = sh;
+    }
+    else if (what === 'garage') garageDraw(c); else worldDraw(c);
+  }
   /* START: the files it needs (your bike, a ghost's, a real track's ground) behind the loading screen, the bikes behind the menu
      waiting meanwhile; then the world, built once (setupSession). more: other bikes the race needs (a lobby race: the others') */
   function startFromMenu(more) {
@@ -1194,18 +1266,35 @@
       const waits = ids.map((id, i) => AX.Assets.ensureBike(id, loadBytes(bf[i]))), world = AX.Assets.ensureTrackWorld(S.track, loadBytes(wf));      // (a real track's ground data comes as its own file)
       AX.Assets.hold(Promise.all(waits.concat(world))).then((r) => {
         if (r[r.length - 1] === false) { loading(false); toast(T.trackMissing); if (G.net) backToLobby(); return; }      // (an online race already set: back to the lobby, which shows 'lobby' again)      // no data: the menu stays
-        loadBuild(() => { beginSession(); loading(false); });
+        loadBuild(() => beginSession(true));      // (it takes the loading screen down: at once, or after the warm-up)
       });
     }, need);
   }
   /* the level (Easy/Sport/Pro) is the run's: the server checks it per run. One chosen in the pause takes effect at the next start
      (restart, the next lobby race) or on the way back to the menu, and brings its electronics, as choosing it in the menu does */
   function levelNext() { if (G.runLevel && S.assist !== G.runLevel) { Object.assign(S, AX.ELEC_PRESET[S.assist]); save(); } G.runLevel = null; }
-  function beginSession() {
+  /* start: from START, behind its loading screen, which this takes down - a world just built warms up first (warmUp), in the state
+     'warm' where nothing ticks (no step, no clock, no countdown); a lobby race's countdown runs on the lobby's clock and is never held
+     up: the warm-up settles during it (its controls not yet live) and goes 3 s before the green at the latest. Without start (a
+     restart): the same world, at once */
+  function beginSession(start) {
     levelNext();
     if (G.nameOpen) closeName();      // (the welcome box may have opened just as you pressed START)
+    const b0 = G._builds;
     setupSession(); AX.Garage.show(false); G.netMenu = false; show('menu', false); show('results', false); show('pause', false); show('hud', true); document.body.classList.add('playing'); $('banner').classList.add('hidden');
-    setHint('hint'); $('hint').style.opacity = 1; G.hintT = 9; G.camInit = false; G.zoom = 1; G.towerT = 0; sound.setDuck(1);
+    G.camInit = false; G.zoom = 1; G.towerT = 0; sound.setDuck(1);
+    if (!start) { goSession(); return; }
+    const tick = !!G.net && !(G.spectate && !G.net.startAt);
+    if (tick) goSession(); else { G.state = 'warm'; show('lights', false); }
+    const done = () => { if (G.state === 'warm') goSession(); loading(false); };
+    const until = tick ? performance.now() + (G.net.startAt - AX.Online.now()) - 3000 : Infinity;
+    if (WARM && WARM.prep) warmTake(done, until);      // the lobby's prep warmed this world and is still settling: it goes on
+    else if (G._builds !== b0) warmUp('world', { minMs: 1500, until }, done);
+    else { if (!G._noRender) renderer.compile(G.world.scene, camera); done(); }      // the world drawn before (or warmed in the prep): only the bikes are new
+  }
+  // the run begins: the countdown, or straight on the road
+  function goSession() {
+    setHint('hint'); $('hint').style.opacity = 1; G.hintT = 9;
     if (G.net && G.spectate && !G.net.startAt) { G.state = 'race'; show('lights', false); G.world.setStartLights(0); }      // (watching a race already on: straight in)
     else if (S.mode === 'race' || G.track.open || G.net) { G.state = 'countdown'; G.lightsT = 0; G.lightsN = 0; G.goT = G.net ? 7 : 5.6 + 0.5 + Math.random() * 1.3; G.revRpm = G.player.spec.idle; G.world.setStartLights(0); setLights(0); }
     else { G.state = 'race'; show('lights', false); G.world.setStartLights(0); G.player.vx = Math.cos(G.player.yaw) * 8; G.player.vz = Math.sin(G.player.yaw) * 8; }
@@ -1499,8 +1588,9 @@
     loading(true, () => AX.Assets.hold(Promise.all(ids.map((id, i) => AX.Assets.ensureBike(id, loadBytes(bf[i]))).concat(AX.Assets.ensureTrackWorld(S.track, loadBytes(wf))))).then((r) => live() && loadBuild(() => {
       const ok = r[r.length - 1];
       if (!live()) return;      // (the start came meanwhile: its own loading screen has it)
-      if (ok !== false) buildWorld(S.track);      // the race's world, the one build of the host's START, behind the garage (no data: the start says so, as before)
-      $('loadText').textContent = T.lbPrepWait; show('loadBar', false); L.update({ prep: m.race });
+      const b0 = G._builds; if (ok !== false) buildWorld(S.track);      // the race's world, the one build of the host's START, behind the garage (no data: the start says so, as before)
+      const said = () => { $('loadText').textContent = T.lbPrepWait; show('loadBar', false); L.update({ prep: m.race }); };
+      if (G._builds !== b0) warmUp('world', { minMs: 1500, prep: m.race }, () => { if (live()) said(); }); else said();      // (warmed before he says so: it costs the countdown nothing)
       if (MS.prep && MS.prep.race === m.race) { clearTimeout(MS.prepT); MS.prepT = setTimeout(() => prepGo(true), 25000); }      // (the host has it: one who never says so - gone, or a browser on an older version - holds the start up 25 s at most)
       MS.prepHold = setTimeout(() => { if (G.state === 'menu' && MS.prepRace === m.race) { MS.prepRace = 0; loading(false); renderMenu(); } }, 30000);      // (no start came: the host left)
     })), need);
@@ -1575,6 +1665,7 @@
     if (G.nameOpen) closeName();
     if (MS.scr === 'settings') dropGfx();      // (the lobby corner's settings were open: unconfirmed graphics are dropped, as with BACK; lobbyPrep has done it already unless the start came without a prep)
     MS.prepRace = 0; clearTimeout(MS.prepHold);      // (the loading screen of lobbyPrep goes with the start's own)
+    if (WARM && WARM.prep) WARM.handover = true;      // (its warm-up too, if it still settles: beginSession takes it on)
     if (G.state !== 'menu') { tapeSave(false); G.state = 'menu'; G.watchRest = false; show('results', false); show('pause', false); }
     G.spectate = watch;
     G.net = { code: L.code, race: m.race, startAt: m.at, goAt: m.at || null, laps: Math.max(1, Math.min(20, m.laps | 0 || 3)), fins: {}, names: {}, lastSend: 0 };
@@ -2619,22 +2710,27 @@
     if (camera.fov !== 30) { camera.fov = 30; camera.updateProjectionMatrix(); }
     post.tilt = 0.7; post.focusY = 0.45; post.mFinal.uniforms.uHzA.value = 0;
     updateAudio(dt); G._drawn = 'garage';
-    if (G._noRender) return;
-    // the garage's own exposure and grade for this picture; the world's (js/passstyle.js applyRenderer) stay as they are around it
+    if (!G._noRender) garageDraw(camera);
+  }
+  // the garage's own exposure and grade for this picture; the world's (js/passstyle.js applyRenderer) stay as they are around it
+  function garageDraw(cam) {
     const u = post.mFinal.uniforms, keep = [renderer.toneMappingExposure, u.uBloom.value, u.uVig.value, u.uSat.value];
     renderer.toneMappingExposure = GARAGE_LOOK.exp; u.uBloom.value = GARAGE_LOOK.bloom; u.uVig.value = GARAGE_LOOK.vig; u.uSat.value = GARAGE_LOOK.sat;
-    post.render(garage, camera);
+    post.render(garage, cam);
     [renderer.toneMappingExposure, u.uBloom.value, u.uVig.value, u.uSat.value] = keep;
   }
+  // a lobby race's world warming up behind the loading screen while the menu stands (lobbyPrep): drawn from the start
+  function warmPrepFrame(dt) { updateAudio(dt); G._drawn = 'world'; if (!G._noRender) warmShot('world', WARM.pose); }
   // the menu camera back to its start: the three-quarter view from the front
   function orbitHome() { G._orbit = Object.assign({}, AX.Garage.START); ORBIT.dYaw = ORBIT.dPitch = 0; ORBIT.drag = null; }
 
   function frame(now) {
     if (!G._manual) requestAnimationFrame(frame);
+    if (G._jank && (G._jankN = (G._jankN || 0) + 1) % 2) { const t = performance.now() + G._jank; while (performance.now() < t) { /* a test's hitch (warm.check) */ } }
     const rawDt = (now - last) / 1000, dt = Math.min(0.05, rawDt); last = now;
-    measure(rawDt);
+    if (WARM) warmTick(performance.now()); else measure(rawDt);      // (frames behind the loading screen: the warm-up's, not the frame-rate meter's)
     readPad();
-    if (G.state === 'menu') { G.time += dt; garageFrame(dt); return; }      // (no world behind the menu: it is built at START)
+    if (G.state === 'menu') { G.time += dt; if (WARM && WARM.prep) warmPrepFrame(dt); else garageFrame(dt); return; }      // (no world behind the menu: it is built at START)
     if (!G.world) return;
     G._drawn = 'world';
     const running = G.state === 'race' || G.state === 'countdown' || G.state === 'finished' || G.state === 'results' || G.state === 'replay';
@@ -2702,10 +2798,14 @@
     // a photo was taken this frame: it has just drawn the shadow map, with everything where it is now and the map where it is now -
     // the game's own picture uses that one instead of drawing it a second time (the frame that takes the photo hitches less)
     const shAuto = renderer.shadowMap.autoUpdate; if (shot) renderer.shadowMap.autoUpdate = false;
-    const mir = !G._noRender && G.mirror; if (mir) AX.WetMirror.render(mir, G.world.scene, camera, mirrorBikes());
-    if (!G._noRender) post.render(G.world.scene, camera);
-    if (mir) AX.WetMirror.done(mir);
+    if (!G._noRender) worldDraw(camera);
     renderer.shadowMap.autoUpdate = shAuto;
+  }
+  // the world's picture from cam: the wet road's mirror, then the picture with its passes (js/fx.js)
+  function worldDraw(cam) {
+    const mir = G.mirror; if (mir) AX.WetMirror.render(mir, G.world.scene, cam, mirrorBikes());
+    post.render(G.world.scene, cam);
+    if (mir) AX.WetMirror.done(mir);
   }
   // every bike there is, for the wet road's mirror (js/wet.js leaves out the hidden ones)
   const _mb = [];
@@ -2742,6 +2842,7 @@
     if (G.state === 'menu') { const sp = AX.BIKES[S.bike]; if (sound.ready && sp) sound.update(dt, { player: { rpm: sp.idle, thr: 0, spec: sp, vol: 0.35 }, others: [], speed: 0 }); return; }      // (the bike on the stand, idling)
     if (!G.player || !sound.ready) return; const W = G.watch && G.remote && G.remote[G.watch], p = W ? listenerOf(W.b) : G.player;      // (looking at a rider online: his engine and his wind are yours)
     if (G.state === 'paused') { sound.update(dt, { player: { rpm: p.spec.idle, thr: 0, spec: p.spec, vol: 0 }, others: [], speed: 0 }); return; }
+    if (G.state === 'warm') { sound.update(dt, { player: { rpm: p.spec.idle, thr: 0, spec: p.spec, vol: 0.35 }, others: [], speed: 0 }); return; }      // (behind the loading screen: idling, as on the stand)
     others.length = 0; const rx = camera.matrixWorld.elements[0], rz = camera.matrixWorld.elements[2];
     for (let i = W ? 0 : 1; i < G.bikes.length; i++) { const b = G.bikes[i]; if (W && (G.spectate || b === G.player)) continue; const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz); if (d < 90) others.push({ rpm: b.rpm, thr: b.crashed ? 0 : b.throttle, cut: b.limiter || b.shiftT > 0, spec: b.spec, dist: d, pan: clamp((dx * rx + dz * rz) / 30, -0.85, 0.85), doppler: 1 + clamp(((p.vx - b.vx) * dx + (p.vz - b.vz) * dz) / (d + 0.5) / 343, -0.12, 0.12) }); }
     // riders online: the same voices, fed with the state they send (drawRemotes blends it); no velocity on the wire, so it is the heading times the speed
@@ -2789,13 +2890,17 @@
       // the menu needs your bike, the rider and the garage - no world: that is built at START, whatever track is saved
       try { await AX.Assets.ensureBike(S.bike); await AX.Assets.loadAll((f) => { $('loadText').textContent = T.fetching + ' ' + Math.round(f * 100) + ' %'; }); } catch (e) { console.warn('assets', e); }
       try { await AX.Garage.build(garage, { renderer }); } catch (e) { console.warn('garage', e); }      // (the menu comes anyway: the garage falls back to a bare stage, js/garage.js)
-      toMenu(); G._ready = true;
-      // the other bikes behind the menu, one by one: each one in, its card gets its picture
-      AX.Assets.loadOtherBikes(() => { if (!MS.profT) MS.profT = setTimeout(makeProfiles, 60); }); show('loading', false); requestAnimationFrame(frame); setTimeout(welcomeName, 700); AX.Online.check().then(() => { if (G.state === 'menu') renderMenu(); });
-      const lc = AX.Online.Lobby.cleanCode(new URLSearchParams(location.search).get('lobby'));
-      const join = () => { if (lc) AX.Online.check().then((up) => { if (up) needName(() => joinLobby(lc)); }); };
-      if (lc) G.linkLobby = lc;
-      if (tr) askTake(tr, join); else join();      // (the question first, the lobby behind it)
+      toMenu(); requestAnimationFrame(frame);
+      // the garage warms up behind the loading screen (warmUp), then the menu
+      warmUp('garage', { minMs: 500 }, () => {
+        G._ready = true; show('loading', false);
+        // the other bikes behind the menu, one by one: each one in, its card gets its picture
+        AX.Assets.loadOtherBikes(() => { if (!MS.profT) MS.profT = setTimeout(makeProfiles, 60); }); setTimeout(welcomeName, 700); AX.Online.check().then(() => { if (G.state === 'menu') renderMenu(); });
+        const lc = AX.Online.Lobby.cleanCode(new URLSearchParams(location.search).get('lobby'));
+        const join = () => { if (lc) AX.Online.check().then((up) => { if (up) needName(() => joinLobby(lc)); }); };
+        if (lc) G.linkLobby = lc;
+        if (tr) askTake(tr, join); else join();      // (the question first, the lobby behind it)
+      });
     }, 40);
   }
   G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._camera = camera; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu, backToLobby, padStart, goScr, setTab, mainKey, navKey, renderMain, menuItems, orbitHome, pauseItems: () => LISTS.p.items, menuItem: (id) => { const it = menuItems().find((q) => q.id === id); if (it && it.run) it.run(); return !!it; } }; G._netOrder = () => netOrder(); G._lobbyMsg = (m) => lobbyMsg(m); G._netEnd = () => ({ ne: Object.assign({}, NE), at: netEndAt(), endIn: netEndIn(), now: AX.Online.now() }); /* (hooks for tools/net/lobby-checks.md) */ G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };

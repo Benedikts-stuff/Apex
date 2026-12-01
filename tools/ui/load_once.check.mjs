@@ -38,7 +38,8 @@ async function solo() {
     const log = await page.ev('window.__load'), pct = log.map((t) => /(\d+)\s*%/.exec(t)).filter(Boolean).map((m) => +m[1]);
     const rising = pct.length >= 2 && pct.every((v, i) => i === 0 || v >= pct[i - 1]) && pct[pct.length - 1] > pct[0];
     ok(rising, 'the loading screen counts up in percent (' + pct.join(' ') + ')');
-    ok(log.length > 0 && /^(Welt wird gebaut|Building the world) …$/.test(log[log.length - 1]), 'then the build phase without percent (' + log[log.length - 1] + ')');
+    ok(log.length > 1 && /^(Welt wird gebaut|Building the world) …$/.test(log[log.length - 2]), 'then the build phase without percent (' + log[log.length - 2] + ')');
+    ok(/^(WIRD VORBEREITET|GETTING READY) …$/.test(log[log.length - 1]) && !!(await page.ev('APEX._warm')), 'then the warm-up behind it, until APEX._warm is set (Task 11: ' + log[log.length - 1] + ')');
     ok(await builds(page) === b0 + 1, 'START built once (' + b0 + ' -> ' + await builds(page) + ')');
     await page.key('Escape'); await sleep(200);
     await page.ev('APEX._ui.toMenu()'); await page.waitFor('APEX.state === "menu"', 10000); await sleep(500);
