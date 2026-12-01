@@ -357,7 +357,9 @@ try {
       }
       return [...new Set(out)]; },
     // the focused row in view: whole inside the window and inside the panel it scrolls in (the players row: the chosen player)
-    seen() { const k = APEX._ms.row; if (k === 'corner') return true; let e = document.querySelector('#mMain [data-row="' + k + '"]'); if (!e) return false;
+    seen() { const k = APEX._ms.row; let e;
+      if (k === 'corner') { const lit = document.querySelectorAll('#mMain .mm-corner.focus span.on, #mMain .lb-copy.on'); if (lit.length !== 1) return false; e = lit[0]; }      // (the corner: one item lit, and seen)
+      else e = document.querySelector('#mMain [data-row="' + k + '"]'); if (!e) return false;
       if (k === 'players') e = e.querySelector('.lb-pl.on') || e;
       const v = this.vis(e), r = e.getBoundingClientRect(); return !!v && Math.abs(v[1] - r.top) < 1 && Math.abs(v[3] - r.bottom) < 1 && r.bottom <= innerHeight + 0.5 && r.top >= -0.5; },
   }`);
@@ -375,7 +377,8 @@ try {
       await as(who);
       for (const t of ['garage', 'fahren']) {
         await page.ev('APEX._ms.tab = "' + t + '"; APEX._ms.row = "start"; APEX._ui.renderMain()');
-        const st = await page.ev('__t9.start()');
+        const st = await page.ev('__t9.start()'), sw = await page.ev('(() => { const s = document.querySelector("#mMain .act-start"); return s.scrollWidth <= s.clientWidth ? "" : s.textContent + " " + s.clientWidth + "/" + s.scrollWidth; })()');
+        ok(!sw, w + 'x' + h + ' ' + who + ' ' + t + ': START\'s text whole' + (sw ? ' (' + sw + ')' : ''));
         ok(st.length === 0, w + 'x' + h + ' ' + who + ' ' + t + ': START overlaps nothing' + (st.length ? ' (' + st.join(', ') + ')' : ''));
         if (w >= 1100) { const band = await page.ev('(() => { const l = document.getElementById("mLeft").getBoundingClientRect(), r = document.getElementById("mRight").getBoundingClientRect(); return Math.round(r.left - l.right); })()');
           ok(band >= 0.3 * w, w + 'x' + h + ' ' + who + ' ' + t + ': the band between the columns ' + band + ' px >= 30 % of ' + w); }
@@ -430,6 +433,34 @@ try {
   await page.key('KeyQ'); ok(await tab() === 'garage' && await row() === 'corner' && await page.ev('(document.querySelector("#mMain .mm-corner span.on") || {}).textContent') === 'VERLASSEN', 'Q in the corner: GARAGE, VERLASSEN still chosen');
   await page.key('ArrowLeft'); ok(await page.ev('(document.querySelector("#mMain .mm-corner span.on") || {}).textContent') === 'VERLASSEN', 'GARAGE: the corner has VERLASSEN alone (no head to copy from)');
   await page.key('KeyE'); await page.ev('APEX._ms.row = "start"; APEX._ui.renderMain()');
+  // Down from START into the corner (a guest, the host, alone; MS.corner left on 0 as after a fresh start): the corner item lit at the
+  // bottom right - VERLASSEN in a lobby - never the head's LINK KOPIEREN; Enter there does not copy; the footer shows the way to the link
+  for (const who of ['host', 'guest', 'solo']) {
+    await as(who); await page.ev('APEX._ms.tab = "fahren"; APEX._ms.row = "start"; APEX._ms.corner = 0; APEX._ms.lobbyNote = ""; APEX._ui.renderMain()');
+    await page.key('ArrowDown');
+    const dn = await page.ev(`(() => { const on = document.querySelector('#mMain .mm-corner.focus span.on'); return { row: APEX._ms.row, lit: on ? on.textContent : null, seen: __t9.seen(), copy: !!document.querySelector('#mMain .lb-copy.on'), foot: document.getElementById('mFoot').textContent }; })()`);
+    ok(dn.row === 'corner' && dn.lit && dn.seen && !dn.copy && (who === 'solo' || dn.lit === 'VERLASSEN'), who + ': Down from START: the corner, ' + (who === 'solo' ? 'its item' : 'VERLASSEN') + ' lit and seen, LINK KOPIEREN not (' + JSON.stringify(dn) + ')');
+    if (who !== 'solo') {
+      ok(dn.foot.includes('LINK KOPIEREN'), who + ': the footer shows ← LINK KOPIEREN while the corner is focused (' + dn.foot + ')');
+      await page.ev('(() => { const L = AX.Online.Lobby; L.__leave = L.leave; L.leave = () => {}; L.__link = L.link; L.link = () => "copied-link"; })()');
+      await page.key('Enter');
+      const en = await page.ev('({ scr: APEX._ms.scr, note: APEX._ms.lobbyNote || "" })');
+      ok(en.scr === 'main' && !/copied-link|kopiert/.test(en.note), who + ': Enter there leaves, it does not copy (' + JSON.stringify(en) + ')');
+      await page.ev('(() => { const L = AX.Online.Lobby; L.leave = L.__leave; L.link = L.__link; })()');
+    } else {
+      await page.key('Enter'); ok(await page.ev('APEX._ms.scr') === 'settings' && !(await page.ev('APEX._ms.lobbyNote')), 'solo: Enter there opens its item (settings), nothing copied');
+      await page.key('Escape');
+    }
+  }
+  // 640x360: LINK KOPIEREN (in the lobby panel, which scrolls there) in view when chosen, Enter copies
+  await size(640, 360); await page.ev(LOBBY4); await page.ev('APEX._ms.tab = "fahren"; APEX._ms.row = "watch"; APEX._ui.renderMain()');
+  await page.key('Escape'); await page.key('ArrowLeft');
+  const c640 = await page.ev('({ seen: __t9.seen(), on: !!document.querySelector("#mMain .lb-copy.on") })');
+  ok(c640.on && c640.seen, '640x360: Esc, Left: LINK KOPIEREN lit and in view (' + JSON.stringify(c640) + ')');
+  await page.ev('AX.Online.Lobby.__link = AX.Online.Lobby.link; AX.Online.Lobby.link = () => "copied-link"; APEX._ms.lobbyNote = ""'); await page.key('Enter'); await sleep(300);
+  ok(/copied-link|kopiert/.test(await page.ev('APEX._ms.lobbyNote || ""')), '640x360: Enter on it copies');
+  await page.ev('AX.Online.Lobby.link = AX.Online.Lobby.__link; APEX._ms.lobbyNote = ""');
+  await size(1280, 720); await page.ev(LOBBY4); await page.ev('APEX._ms.tab = "fahren"; APEX._ms.row = "start"; APEX._ui.renderMain()');
   // the players: no host diamond, the GASTGEBER chip; the device symbols big enough at 1280 and Xbox / PlayStation told apart by a mark
   const pl = await page.ev(`(() => { const rows = [...document.querySelectorAll('#mMain .lb-pl')]; return { marks: rows.filter((r) => /[◆◇]/.test(r.textContent)).length, chip: rows.filter((r) => r.querySelector('.lb-host')).length,
     dev: Object.fromEntries(rows.map((r) => { const d = r.querySelector('.lb-dev'), s = d.querySelector('svg'); return [d.dataset.dev, { w: Math.round(s.getBoundingClientRect().width), mark: (d.querySelector('[data-fam]') || {}).textContent || '' }]; })) }; })()`);

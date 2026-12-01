@@ -68,6 +68,8 @@
   Object.assign(STR.en, { navMain: [['↑ ↓', 'SELECT'], ['← →', 'CHANGE'], ['Q E', 'TAB'], ['Enter', 'OK']], navMainPad: [['D-Pad', 'SELECT'], ['{prev} {next}', 'TAB'], ['{confirm}', 'OK']], navBoard: [['↑ ↓', 'SELECT'], ['← →', 'CHANGE'], ['PgUp PgDn', 'BIKE FILTER'], ['Enter', 'OK'], ['Esc', 'BACK']], navBoardPad: [['D-Pad', 'SELECT'], ['{prev} {next}', 'BIKE FILTER'], ['{confirm}', 'OK'], ['{back}', 'BACK']],
     ctlPadH: 'KEYS + CONTROLLER', padFam: { ps: 'PLAYSTATION', xbox: 'XBOX', switch: 'SWITCH', generic: '' } });
   // the lobby as the main screen: what the host picks (track, weather, laps) a guest sees locked; its footer (as wide as the main screen's beside START: Esc goes to VERLASSEN, Enter is OK as there)
+  Object.assign(STR.de, { navLobbyCorner: [['↑ ↓', 'WÄHLEN'], ['←', 'LINK KOPIEREN'], ['Enter', 'OK']], navLobbyCornerPad: [['D-Pad', 'WÄHLEN'], ['D-Pad ←', 'LINK KOPIEREN'], ['{confirm}', 'OK']] });      // (the lobby's corner focused: the way to the head's LINK KOPIEREN)
+  Object.assign(STR.en, { navLobbyCorner: [['↑ ↓', 'SELECT'], ['←', 'COPY LINK'], ['Enter', 'OK']], navLobbyCornerPad: [['D-Pad', 'SELECT'], ['D-Pad ←', 'COPY LINK'], ['{confirm}', 'OK']] });
   Object.assign(STR.de, { hostPicks: 'WÄHLT DER GASTGEBER', navLobby: [['↑ ↓', 'WÄHLEN'], ['← →', 'ÄNDERN'], ['Q E', 'TAB'], ['Esc', 'VERLASSEN']], navLobbyPad: [['D-Pad', 'WÄHLEN'], ['{prev} {next}', 'TAB'], ['{confirm}', 'OK'], ['{back}', 'VERLASSEN']] });
   Object.assign(STR.en, { hostPicks: 'THE HOST PICKS', navLobby: [['↑ ↓', 'SELECT'], ['← →', 'CHANGE'], ['Q E', 'TAB'], ['Esc', 'LEAVE']], navLobbyPad: [['D-Pad', 'SELECT'], ['{prev} {next}', 'TAB'], ['{confirm}', 'OK'], ['{back}', 'LEAVE']] });
   // the main menu's two tabs: your bike and aids (GARAGE), the track, weather, mode and lobby (FAHREN)
@@ -1951,7 +1953,7 @@
   function refreshHints() {
     if (G.hintName) $('hint').innerHTML = hintHtml(G.hintName);
     document.querySelectorAll('#menu [data-hint], #nameBox [data-hint]').forEach((el) => { if (el.innerHTML) el.innerHTML = hintHtml(el.dataset.hint); });
-    if (G.state === 'menu' && MS.scr === 'controls') renderSide();      // (the controls page's pad column: the symbols of the pad in the hand)
+    if (G.state === 'menu' && MS.scr === 'controls') renderControls();      // (the controls page's pad column: the symbols of the pad in the hand)
   }
   function activeList() { return G.state === 'menu' ? LISTS.m : G.state === 'paused' || G.netMenu ? LISTS.p : LISTS.r; }
   function curOpt(it) { return it.opts.find((o) => String(o[0]) === String(S[it.k])) || it.opts[0]; }
@@ -2245,6 +2247,7 @@
     el.classList.add('shell');
     el.innerHTML = tabs + (lob && MS.tab === 'garage' ? lobbyStrip() : '') + '<div id="mLeft" class="mm-col">' + left + '</div><div id="mRight" class="mm-col">' + right + '</div>' + start + corner;
     if (lob && MS.row === 'corner' && (cn[MS.corner] || [])[2] === 'copy') { const c = el.querySelector('.lb-copy'); if (c) c.classList.add('on'); }
+    if (lob) { const fh = MS.row === 'corner' && cn.some((c) => c[2] === 'copy') ? 'navLobbyCorner' : 'navLobby'; if ($('mFoot').dataset.hint !== fh) setFoot('mFoot', fh); }      // (the corner on FAHREN: Left reaches LINK KOPIEREN)
     cornerFit();
     for (const [k, y] of keep) { const p = el.querySelector('.mm-col > [data-k="' + k + '"]'); if (p) p.scrollTop = y; }
     keepInView();
@@ -2331,7 +2334,7 @@
       LAP_STEPS.map((n) => '<span data-laps="' + n + '" class="' + (n === lobbyLaps() ? 'on' : '') + '">' + n + '</span>').join('') + '</div>';
     const others = lobbyOthers(); MS.pl = clamp(MS.pl || 0, 0, Math.max(0, others.length - 1));
     const sel = onRow('players') ? others[MS.pl] : null; if (!sel || sel.id !== MS.kickAsk) MS.kickAsk = null;      // (RAUSWERFEN? goes when another player or row is chosen)
-    h += '<div class="lb-list' + (sel ? ' focus' : '') + '" data-row="players" data-scroll>' + list.map((q) => {
+    h += '<div class="lb-list' + (sel ? ' focus' : '') + '" data-row="players">' + list.map((q) => {
       const s = plState(q), d = DEVS.includes(q.dev) ? q.dev : '', acts = q === sel ? playerActs(q) : [];
       return '<div class="lb-pl' + (q.id === me.id ? ' me' : '') + (q === sel ? ' on' : '') + '" data-pl="' + escH(q.id) + '">' +
         '<span class="lb-dev" data-dev="' + d + '"' + (d ? ' title="' + escH(T.devName[d]) + '"' : '') + '>' + (d ? devIcon(d) : '') + '</span><span class="lb-rank"></span>' +
@@ -2383,7 +2386,7 @@
     const lob = MS.scr === 'lobby', corner = () => (lob ? lobbyCorner() : cornerItems());
     if (code === 'KeyQ' || code === 'PageUp' || code === 'KeyE' || code === 'PageDown') { setTab(MNAV.tabStep(MS.tab, code === 'KeyQ' || code === 'PageUp' ? -1 : 1)); return true; }
     const rows = menuRows(), k = MS.row;
-    if (up || down) { const to = MNAV.step(rows, k, up ? -1 : 1); if (to !== k) { MS.row = to; sound.click(); renderMain(); } return true; }
+    if (up || down) { const to = MNAV.step(rows, k, up ? -1 : 1); if (to !== k) { MS.row = to; if (to === 'corner' && lob) MS.corner = lobbyCorner().length - 1; sound.click(); renderMain(); } return true; }      // (into the lobby's corner: VERLASSEN, never the head's LINK KOPIEREN)
     if (code === 'Escape' || code === 'Backspace') {
       if (!lob) return false;
       sound.click(); MS.row = 'corner'; MS.corner = lobbyCorner().length - 1; renderMain(); return true;
@@ -2531,11 +2534,11 @@
     L.items = menuItems(); L.sel = clamp(L.sel, 0, L.items.length - 1);
     $('mHead').textContent = { race: T.modeRace, tt: T.modeTT, friends: T.friends, settings: T.settings, controls: T.controls }[MS.scr] || '';
     $('brandSub').textContent = AX.TRACKS[S.track].name;
-    renderList(L); setFoot('mKeys', 'nav'); renderSide();
+    renderList(L); setFoot('mKeys', 'nav'); renderControls();
   }
-  // the other screens' side: the controls page's two columns (the keys, the pad's symbol of the pad in the hand)
-  function renderSide() {
-    const ctl = $('mControls'); show('mControls', MS.scr === 'controls'); show('mBoard', false);
+  // the controls page's sheet: the keys, the pad's symbol of the pad in the hand, what they do (hidden on the other list screens)
+  function renderControls() {
+    const ctl = $('mControls'); show('mControls', MS.scr === 'controls');
     if (MS.scr !== 'controls') return;
     // each row: the keys, the pad's symbol for the same action (the family of the pad in the hand, generic without one), what it does
     const fam = G.pad ? G.pad.family : 'generic', PADOF = { W: 'throttle', S: 'frontBrake', Leertaste: 'rearBrake', Space: 'rearBrake', 'A D': 'steer', '← →': 'body', '↑': 'body', '↓': 'body', C: 'camera', Q: 'look', R: 'respawn', Esc: 'pause' };
@@ -2549,7 +2552,6 @@
     AX.Online.Lobby.onchange = lobbyChanged; AX.Online.Lobby.onmsg = lobbyMsg; setInterval(lobbyTick, 500);
     $('mMain').addEventListener('click', mainClick); initSwipe(); $('mBack').addEventListener('click', () => { sound.init(); sound.click(); goBack(); });
     MENU_TRACKS.forEach(trackPic);      // (the track pictures load with the menu)
-    $('mBoard').addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-bike]'); if (b) { S.bbike = b.dataset.bike; save(); sound.click(); loadBoard(); } });
   }
 
   /* ------------------------------------------------------------------ main loop */
