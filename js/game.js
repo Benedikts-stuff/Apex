@@ -1608,6 +1608,13 @@
   // built when the host presses START (lobbyPrep), not on every pick, and the start waits until everyone has it (a track takes 10 s
   // and more). The quality stays his own: it is his machine's. The host's own choices are his track row (pickTrack) and the settings.
   const SKIES = ['violet', 'blue', 'rain'];
+  // the weather row's icons, line drawings like the lobby's device marks: the evening sun on the horizon, the clear sun, rain from a cloud
+  const WX_SVG = (d) => '<svg class="wx-i" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + d + '</g></svg>';
+  const WX_ICON = {
+    violet: WX_SVG('<path d="M7 16.5a5 5 0 0 1 10 0"/><path d="M3 16.5h18M8 20h8M12 6.5v2M5.3 9.3l1.4 1.4M18.7 9.3l-1.4 1.4M2.8 13h1.8M19.4 13h1.8"/>'),
+    blue: WX_SVG('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>'),
+    rain: WX_SVG('<path d="M7.5 14.5h9.2a3.3 3.3 0 0 0 .3-6.6 5 5 0 0 0-9.5-.9 3.8 3.8 0 0 0 0 7.5z"/><path d="M9 17.5l-1 2.5M12.5 17.5l-1 2.5M16 17.5l-1 2.5"/>')
+  };
   function lobbyWants() {
     const L = LB(); if (L.status !== 'in' || !L.meta || L.isHost()) return null;
     const h = L.peers[L.host()] || {}, id = L.track();
@@ -2259,7 +2266,7 @@
       right = aidsPanel();
     } else {
       left = '<div class="mm-row mm-tracks' + fo('track') + lk + '" data-row="track">' + trackCardMain(S.track) + '</div>' +
-        '<div class="mm-row mm-modes mm-weather' + fo('weather') + lk + '" data-row="weather">' + SKIES.map((k, i) => '<span data-sky="' + k + '" class="' + (k === S.sky ? 'on' : '') + '">' + T['wx' + i] + '</span>').join('') + '</div>';      // (a guest's: locked, the card above says who picks)
+        '<div class="mm-row mm-modes mm-weather' + fo('weather') + lk + '" data-row="weather">' + SKIES.map((k, i) => '<span data-sky="' + k + '" class="' + (k === S.sky ? 'on' : '') + '">' + WX_ICON[k] + '<em>' + T['wx' + i] + '</em></span>').join('') + '</div>';      // (a guest's: locked, the card above says who picks)
       right = lob ? lobbyPanel() : '<div class="mm-row mm-modes mm-mode' + fo('mode') + '" data-row="mode">' + modesOn().map((m) => '<span data-pick="' + m + '" class="' + (m === S.pick ? 'on' : '') + '">' + modeLabel(m) + '</span>').join('') + '</div>';
     }
     const sl = lob ? lobbyStartLabel() : T.start;      // (one box whatever it says: a long label has its letters closer, style.css .long)

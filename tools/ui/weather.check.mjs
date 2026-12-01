@@ -26,6 +26,15 @@ try {
   const labels = await page.ev('[...document.querySelectorAll(".mm-weather span")].map((s) => s.textContent + (s.classList.contains("on") ? "*" : "")).join("|")');
   ok(labels === 'ABENDSONNE|KLAR|NASS*', 'three labels, NASS on (' + labels + ')');
   ok(await page.ev('APEX._builds') === b0, 'choosing the weather builds nothing');
+  const iconsSmall = await page.ev('[...document.querySelectorAll(".mm-weather svg.wx-i")].filter((i) => i.getBoundingClientRect().width > 0).length');
+  ok(iconsSmall === 0, '640x360: the weather icons fold away, the row stays one line (' + iconsSmall + ' shown)');
+  await page.cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }); await sleep(200);
+  const icons = await page.ev('[...document.querySelectorAll(".mm-weather span")].map((s) => !!s.querySelector("svg.wx-i") && s.querySelector("svg.wx-i").getBoundingClientRect().width >= 12).join("|")');
+  ok(icons === 'true|true|true', 'each weather field has its icon, drawn at least 12 px wide (' + icons + ')');
+  await page.cdp('Emulation.setDeviceMetricsOverride', { width: 640, height: 360, deviceScaleFactor: 1, mobile: false }); await sleep(200);
+  await page.ev('document.querySelector(".mm-weather [data-sky=\\"violet\\"] svg").dispatchEvent(new MouseEvent("click", { bubbles: true }))');
+  ok(await page.ev('APEX._settings.sky') === 'violet', 'a click on the icon itself picks its weather');
+  await page.ev('document.querySelector(".mm-weather [data-sky=\\"rain\\"]").click()');      // (back to NASS for the shot below)
   if (shots) await page.shot(path.join(shots, 'task-5-weather-wet.png'));
   // a click on a label picks it
   await page.ev('document.querySelector(".mm-weather [data-sky=\\"blue\\"]").click()');

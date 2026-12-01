@@ -529,6 +529,13 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .mm-col .mm-modes { flex-wrap: wrap; gap: 6px; margin: 0; }
 /* (the text sized by the column's width, not the window's height: MULTIPLAYER and ABENDSONNE whole in a third of the column at any shape) */
 .mm-col .mm-modes span { flex: 1 1 0; min-width: 0; padding: 9px 3px; text-align: center; font-size: clamp(10px, min(1.6vh, calc(var(--col) / 30)), 18px); letter-spacing: 0.06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-col .mm-weather span { display: flex; flex-direction: column; align-items: center; gap: 0.45em; padding-top: 0.75em; }      /* (the icon above the word; the word keeps its ellipsis) */
+.mm-weather .wx-i { display: block; width: 2.6em; height: 2.6em; flex: 0 0 auto; opacity: 0.8; }
+.mm-weather span.on .wx-i { opacity: 1; color: var(--accent); }
+.mm-weather em { display: block; max-width: 100%; font-style: normal; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 900px), (max-height: 560px) {      /* (small windows: the row stays one line high, the words carry it) */
+  .mm-col .mm-weather span { gap: 0; padding-top: 9px; } .mm-weather .wx-i { display: none; }
+}
 /* the bike's settings: one card a row, as wide as the column */
 .mm-col .lobby-panel { width: 100%; }
 #mFoot { max-width: var(--beside-start); }      /* (wraps upward before it reaches START) */
