@@ -15,3 +15,6 @@ tools/circuit/out/
 
 # reference recordings for sound tuning (FUMO 500): analysis only, too big for the repo
 aufnahmen/fumo/*.wav
+
+# Benedikt's rendered R 1250 GS references (TERRA voice): A/B only, kept out of git like the FUMO recordings
+tools/sound/r1250gs/refs/

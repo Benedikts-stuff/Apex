@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>APEX — TERRA 1250 Boxer (R 1250 GS Synth, live)</title>
+<style>
+  /* A/B page for the TERRA's voice: the live Boxer class from js/audio.js (Benedikt's R 1250 GS synth, tools/sound/r1250gs/gen_r1250gs.cpp,
+     ported) against his own renders. The renders are not in git: copy them to tools/sound/r1250gs/refs/ (git-ignored).
+     Open through the game's server: python3 serve.py 8651 -> http://localhost:8651/tools/terra_sound.html */
+  :root { color-scheme: dark; }
+  body { margin: 0; font-family: "Inter", "Helvetica Neue", Arial, sans-serif; background: #0f1115; color: #f3efe6; display: flex; justify-content: center; padding: 32px 16px; }
+  .wrap { width: 100%; max-width: 760px; background: #171a21; border: 1px solid #292e3a; border-radius: 14px; padding: 24px 28px; }
+  h1 { margin: 0 0 4px; font-size: 22px; letter-spacing: 0.04em; }
+  h2 { font-size: 12px; letter-spacing: 0.14em; color: #e2a124; margin: 22px 0 10px; }
+  .sub { color: #9aa3b2; font-size: 13px; margin-bottom: 18px; }
+  .tach { background: #0b0d11; border: 1px solid #262b36; border-radius: 10px; padding: 14px 18px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: baseline; }
+  .rpm { font-size: 38px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .rpm small { font-size: 13px; color: #8c95a6; margin-left: 4px; }
+  .src { font-size: 15px; font-weight: 800; color: #e2a124; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  button { background: #232834; color: #f3efe6; border: 1px solid #353c4d; border-radius: 8px; padding: 9px 14px; font-size: 13px; font-weight: 700; cursor: pointer; }
+  button:hover { background: #2d3444; } button.primary { background: #c8891a; border-color: #e2a124; } button.on { background: #2d6cdf; border-color: #4f88f2; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; }
+  label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: #a7b0c0; }
+  label span { display: flex; justify-content: space-between; color: #e5e1d8; font-weight: 600; }
+  input[type=range] { width: 100%; accent-color: #e2a124; }
+  .hint { margin-top: 18px; font-size: 12px; color: #8c95a6; line-height: 1.55; }
+  .warn { color: #ff8a65; }
+  kbd { background: #252b38; border: 1px solid #3b4356; border-radius: 4px; padding: 1px 5px; font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>TERRA 1250 · BOXER</h1>
+  <div class="sub">Benedikts R 1250 GS Synth (gen_r1250gs.cpp) als Live-Stimme im Spiel (js/audio.js, Klasse Boxer) · Leerlauf 1100 · Begrenzer 9000</div>
+  <div class="tach"><div class="rpm"><span id="rpmVal">1100</span><small>U/MIN</small></div><div class="src" id="srcVal">AUS</div></div>
+
+  <div class="btns">
+    <button class="primary" id="btnStart">LIVE STARTEN</button>
+    <button id="btnStop">STOPP</button>
+    <button id="btnSweep">SWEEP 1100 → 9000 (LIVE)</button>
+    <button id="btnSweepRef">SWEEP (SEINE AUFNAHME)</button>
+  </div>
+
+  <h2>A/B AN SEINEN SECHS PUNKTEN</h2>
+  <div class="btns" id="points"></div>
+  <div class="btns"><button id="btnAB">A/B UMSCHALTEN <kbd>Leertaste</kbd></button></div>
+
+  <h2>LIVE STEUERN</h2>
+  <div class="grid">
+    <label><span>Drehzahl<i id="vRpm">1100</i></span><input id="sRpm" type="range" min="900" max="9200" step="10" value="1100"></label>
+    <label><span>Gas<i id="vThr">2 %</i></span><input id="sThr" type="range" min="0" max="1" step="0.01" value="0.02"></label>
+    <label><span>Lautstärke im Spiel (tune.gain)<i id="vGain">0.75</i></span><input id="sGain" type="range" min="0.3" max="1.2" step="0.01" value="0.75"></label>
+    <label><span>Überabtastung (tune.os)<i id="vOs">1</i></span><input id="sOs" type="range" min="1" max="4" step="1" value="1"></label>
+  </div>
+  <div class="btns" style="margin-top:12px"><button id="btnLim">BEGRENZER (HALTEN)</button><button id="btnCut">SCHALTBLITZ (ZÜNDUNG AUS)</button><button id="btnPop">FEHLZÜNDUNG</button></div>
+
+  <div class="hint">
+    A/B: ein Punkt spielt seine Schleife (A) oder die Live-Stimme mit derselben Drehzahl und demselben Gas (B); <kbd>Leertaste</kbd> wechselt.
+    Für den Vergleich spielt die Live-Stimme mit gain 1 (seine Pegel) — der Regler „Lautstärke im Spiel“ gilt nur im freien Spiel.
+    Gemessen (tools/sound/terra.check.js): bei 48 kHz und os 1 liegt sie in jedem Oktavband auf 0,3 dB an seinen Schleifen; bei 4 × 48 kHz
+    gibt die Portierung seine Dateien Sample für Sample zurück.
+    <div id="refWarn" class="warn"></div>
+  </div>
+</div>
+<script src="../js/core.js"></script>
+<script src="../js/audio.js"></script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const REF = 'sound/r1250gs/refs/r1250gs_';
+  const POINTS = [['Leerlauf 1100', 1100, 0.02, false, 'loop_idle_1100rpm'], ['Niedrig 2500', 2500, 0.42, false, 'loop_low_2500rpm'], ['Mitte 5000', 5000, 0.72, false, 'loop_mid_5000rpm'],
+                  ['Hoch 7000', 7000, 0.90, false, 'loop_high_7000rpm'], ['Rotbereich 9000', 9000, 1.0, false, 'loop_redline_9000rpm'], ['Begrenzer 9000', 9000, 1.0, true, 'loop_limiter_9000rpm']];
+  let ctx = null, node = null, ref = null, refGain = null, live = { rpm: 1100, thr: 0.02, cut: 0, pop: 0, vol: 0 }, lim = false, limCut = false, sweep = null, point = null, ab = 'B';
+  const cfg = () => ({ t: 'cfg', i: 0, kind: 'boxer', redline: 9000, idle: 1100, tune: Object.assign({}, AX.ENGINES.r1250.tune, { os: +$('sOs').value, gain: point ? 1 : +$('sGain').value }) });
+  async function start() {
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+    ctx = new AudioContext({ sampleRate: 48000 });
+    const code = 'const EngineSynth = (' + AX.makeEngineSynthClass.toString() + ')();\n' +
+      'class P extends AudioWorkletProcessor { constructor(){ super(); this.s = new EngineSynth(sampleRate, 1); this.port.onmessage = (e) => this.s.message(e.data); }\n' +
+      ' process(i, o){ const out = o[0]; this.s.render(out[0], out[1] || out[0], out[0].length); return true; } }\nregisterProcessor("terra-boxer", P);';
+    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'application/javascript' })));
+    node = new AudioWorkletNode(ctx, 'terra-boxer', { numberOfOutputs: 1, outputChannelCount: [2] }); node.connect(ctx.destination);
+    refGain = ctx.createGain(); refGain.connect(ctx.destination);
+    node.port.postMessage(cfg()); live.vol = 1; tick();
+  }
+  function stopRef() { if (ref) { try { ref.stop(); } catch (e) { /* stopped */ } ref = null; } }
+  async function playRef(name, loop) {
+    stopRef(); const r = await fetch(REF + name + '.wav'); if (!r.ok) { $('refWarn').textContent = 'Seine Aufnahmen fehlen: nach tools/sound/r1250gs/refs/ kopieren (' + REF + name + '.wav).'; return null; }
+    const buf = await ctx.decodeAudioData(await r.arrayBuffer()), s = ctx.createBufferSource(); s.buffer = buf; s.loop = loop; s.connect(refGain); s.start(); ref = s; return s;
+  }
+  function setSrc() { live.vol = ab === 'B' ? 1 : 0; refGain.gain.value = ab === 'A' ? 1 : 0; $('srcVal').textContent = point ? (ab === 'A' ? 'A · SEINE AUFNAHME' : 'B · LIVE') : (sweep && sweep.ref ? 'SEINE AUFNAHME' : 'LIVE'); }
+  let last = 0;
+  function tick(t) {
+    requestAnimationFrame(tick); if (!node) return;
+    const dt = last ? Math.min(0.05, (t - last) / 1000) : 0.016; last = t || 0;
+    if (sweep && !sweep.ref) {      // his renderRpmSweep's plan, live: 1.2 s idle with the throttle coming in, the climb to 9000, the limiter
+      sweep.t += dt; const T = 16, s = sweep.t;
+      if (s < 1.2) { live.rpm = 1100; live.thr = s > 0.8 ? (s - 0.8) / 0.4 * 0.78 : 0; live.cut = 0; }
+      else if (s < T - 1.6) { const u = (s - 1.2) / (T - 2.8); live.rpm = 1100 + 7900 * (0.45 * u + 0.55 * u * u); live.thr = 0.78 + 0.22 * u; live.cut = 0; }
+      else if (s < T) { lim = true; live.thr = 1; } else { sweep = null; lim = false; live.rpm = 1100; live.thr = 0.02; }
+    }
+    if (lim) { if (!limCut && live.rpm >= 9000) limCut = true; else if (limCut && live.rpm <= 8720) limCut = false; live.rpm += (limCut ? -8500 : 10500) * dt; live.cut = limCut ? 1 : 0; }
+    else if (live.cut && !live.cutT) live.cut = 0;
+    if (live.cutT) { live.cutT -= dt; if (live.cutT <= 0) { live.cutT = 0; live.cut = 0; } }
+    node.port.postMessage({ t: 'set', v: [[live.rpm, live.thr, live.vol, 0, live.cut, live.pop, 0]] }); live.pop = 0;
+    $('rpmVal').textContent = Math.round(live.rpm);
+  }
+  for (const [lab, rpm, thr, l, file] of POINTS) {
+    const b = document.createElement('button'); b.textContent = lab; $('points').appendChild(b);
+    b.onclick = async () => { await start(); sweep = null; point = file; lim = l; limCut = false; live.rpm = rpm; live.thr = thr; live.cut = 0; node.port.postMessage(cfg());
+      document.querySelectorAll('#points button').forEach((x) => x.classList.toggle('on', x === b)); await playRef(file, true); setSrc(); };
+  }
+  $('btnAB').onclick = () => { if (!point) return; ab = ab === 'A' ? 'B' : 'A'; setSrc(); };
+  window.addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); $('btnAB').click(); } });
+  $('btnStart').onclick = async () => { await start(); point = null; ab = 'B'; stopRef(); sweep = null; lim = false; node.port.postMessage(cfg()); setSrc(); document.querySelectorAll('#points button').forEach((x) => x.classList.remove('on')); };
+  $('btnStop').onclick = () => { stopRef(); live.vol = 0; sweep = null; lim = false; point = null; if (refGain) refGain.gain.value = 0; $('srcVal').textContent = 'AUS'; };
+  $('btnSweep').onclick = async () => { await start(); stopRef(); point = null; ab = 'B'; node.port.postMessage(cfg()); sweep = { t: 0 }; setSrc(); };
+  $('btnSweepRef').onclick = async () => { await start(); point = null; sweep = { ref: true }; ab = 'A'; live.vol = 0; refGain.gain.value = 1; $('srcVal').textContent = 'SEINE AUFNAHME'; const s = await playRef('rpm_sweep_1100_9000', false); if (s) s.onended = () => { sweep = null; }; };
+  $('sRpm').oninput = (e) => { live.rpm = +e.target.value; $('vRpm').textContent = e.target.value; };
+  $('sThr').oninput = (e) => { live.thr = +e.target.value; $('vThr').textContent = Math.round(e.target.value * 100) + ' %'; };
+  $('sGain').oninput = (e) => { $('vGain').textContent = (+e.target.value).toFixed(2); if (node) node.port.postMessage(cfg()); };
+  $('sOs').oninput = (e) => { $('vOs').textContent = e.target.value; if (node) node.port.postMessage(cfg()); };
+  $('btnLim').onmousedown = () => { lim = true; live.thr = 1; }; $('btnLim').onmouseup = $('btnLim').onmouseleave = () => { lim = false; limCut = false; live.cut = 0; };
+  $('btnCut').onclick = () => { live.cut = 1; live.cutT = 0.072; };
+  $('btnPop').onclick = () => { live.pop = 1; };
+})();
+</script>
+</body>
+</html>
