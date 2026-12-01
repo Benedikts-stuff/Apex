@@ -216,7 +216,8 @@ LIV = {'paint': ('G_', 'c8b48e', '8e8a83'),        # tank top, beak, fender, tai
        'disc': ('M_', 'a9adb2', 'a9adb2'), 'screen': ('S_', 'cfdae2', 'cfdae2'), 'glass': ('G_', '1c252b', '1c252b'), 'mirror': ('C_', 'e4e7ea', 'e4e7ea'),
        'lens': ('G_', 'e9f1f8', 'e9f1f8'), 'drl': ('G_', 'f4f8ff', 'f4f8ff'), 'tail': ('L_', 'ff2a1e', 'ff2a1e'), 'ind': ('G_', 'f29a1a', 'f29a1a'), 'plate': ('M_', 'e3dfd3', 'e3dfd3'),
        'spring': ('X_', 'c2501f', 'e2a124'), 'raw': ('M_', '9a9ca0', '9a9ca0'),
-       'ti': ('X_', 'aaa69e', 'aaa69e'), 'carbon': ('G_', '161719', '161719'), 'bore': ('M_', '0c0c0d', '0c0c0d')}      # the slip-on: satin titanium, carbon, the outlets' bores
+       'ti': ('X_', 'aaa69e', 'aaa69e'), 'carbon': ('G_', '161719', '161719'), 'bore': ('M_', '0c0c0d', '0c0c0d'),
+       'tiheat': ('X_', '8f7d72', '8f7d72'), 'boremid': ('X_', '2b2724', '2b2724')}      # the slip-on: satin titanium, carbon, the outlets' bores
 def role_mat(r):
     pre, a, b = LIV[r]; m = mat(pre + 'terra' + r, a if LIVERY == 'A' else b)
     c = lin(a if LIVERY == 'A' else b); m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*c, 1); m['apex_col'] = c; m.diffuse_color = (*c, 1)
@@ -1015,24 +1016,43 @@ if 'base' in STAGES and BODY and SLIPON:
     CAPT = SL - 0.07                                                 # the carbon end cap: 7 cm, tapering to a flat back that carries the outlets
     st_ = [(-0.045, 0.52, (0, 0)), (-0.016, 0.90, (0, 0)), (0.0, 1.0, (0, 0)), (CAPT, 1.0, (0, 0)), (CAPT + 0.004, 1.015, (0, 0)), (CAPT + 0.02, 1.0, (0, 0)),
            (SL - 0.02, 0.955, (0, 0)), (SL - 0.005, 0.915, (0, 0)), (SL, 0.90, (0, 0))]
-    bm = rings_obj('slipcan', st_, lambda i: 1 if i >= 3 else 0, close0=False, close1=True)
+    bm = rings_obj('slipcan', st_, lambda i: 1 if i >= 3 else 0, close0=False, close1=False)
     can = obj_from_bm(bm, 'slipcan', mTi, 'body', 40); can.data.materials.append(mCb)
     # the clamp band near the front
     bm = rings_obj('slipclamp', [(0.050, 1.0, (0, 0)), (0.052, 1.045, (0, 0)), (0.066, 1.045, (0, 0)), (0.068, 1.0, (0, 0))], lambda i: 0)
     obj_from_bm(bm, 'slipclamp', mCb, 'body', 40)
-    # two big round outlets one above the other in the back (Benedikt: "übereinander ... viel größer"), filling most of the cap's face:
-    # titanium tubes standing 1.6 cm proud with a 4 mm wall, rolled lips, dark bores
+    # two big round outlets one above the other in the back (Benedikt: "übereinander ... viel größer"), filling most of the cap's face, and
+    # real holes (his next round: "keine dunklen Scheiben"; as the TEMPESTA's open bores): the cap's back is a carbon plate with two round
+    # cut-outs; through each a titanium tube, standing 1.6 cm proud, a 4 mm wall rolled over at the mouth; inside it a dark recess 2.4 cm deep
+    # with a step in to the inner pipe, set 6.5 mm back from the mouth with a lip of its own, whose bore runs 8 cm into the can and closes there.
+    # The insides face inwards and darken towards the back: heat-tinted titanium at the mouths, dark metal, then soot (and the baked AO)
     OR_, OW_, OY_ = 0.0225, 0.004, 0.0255                            # outer radius, wall, centre above / below the can's axis
+    RI_ = 0.014                                                        # the inner pipe's radius
+    sec9 = [(o * 0.90, u * 0.90) for (o, u) in SEC]                   # the cap's last ring, as its back plate's outline
+    holes_ = [[(OR_ * math.cos(2 * math.pi * k / 24), so * OY_ + OR_ * math.sin(2 * math.pi * k / 24)) for k in range(24)] for so in (-1, 1)]
+    cutplate('slipback', sec9, holes_, 0.003, mCb, 'body', origin=tuple(C0 + CD * SL), ex=(0.0, 0.0, 1.0), ey=tuple(CY), off=-0.0015)
+    mHeat, mDark = role_mat('tiheat'), role_mat('boremid')
     for so in (-1, 1):
-        oc = C0 + CD * SL + CY * (so * OY_); n_ = 20; bm = bmesh.new()
+        oc = C0 + CD * SL + CY * (so * OY_); n_ = 24; bm = bmesh.new()
         def oring(t, r): return [bm.verts.new(V(*(oc + CD * t + (CZ * math.cos(2 * math.pi * k / n_) + CY * math.sin(2 * math.pi * k / n_)) * r))) for k in range(n_)]
-        rr_ = [oring(-0.012, OR_), oring(0.013, OR_), oring(0.016, OR_ - 0.0015), oring(0.016, OR_ - OW_), oring(0.002, OR_ - OW_)]
-        for i in range(4):
+        IW = OR_ - OW_
+        # (t from the cap's face, radius, the material of the band from this ring to the next: 0 titanium, 1 heat-tinted, 2 dark metal, 3 soot)
+        prof = [(-0.006, OR_, 0), (0.013, OR_, 0), (0.0158, OR_ - 0.0012, 0), (0.0165, OR_ - OW_ / 2, 0), (0.0158, IW + 0.0012, 1), (0.013, IW, 1),
+                (0.002, IW, 2), (-0.008, IW, 2), (-0.008, RI_ + 0.0015, 1), (0.0085, RI_ + 0.0015, 1), (0.0095, RI_ + 0.0006, 1), (0.0095, RI_ - 0.0006, 1),
+                (0.0085, RI_ - 0.0012, 2), (-0.015, RI_ - 0.0012, 3), (-0.040, RI_ - 0.0015, 3), (-0.071, RI_ - 0.0018, 3)]
+        R_ = [oring(t, r) for (t, r, m_) in prof]
+        for i in range(len(R_) - 1):
             for k in range(n_):
-                f = bm.faces.new([rr_[i][k], rr_[i][(k + 1) % n_], rr_[i + 1][(k + 1) % n_], rr_[i + 1][k]]); f.material_index = 0 if i < 3 else 1
-        f = bm.faces.new(rr_[4]); f.material_index = 1
+                f = bm.faces.new([R_[i][k], R_[i][(k + 1) % n_], R_[i + 1][(k + 1) % n_], R_[i + 1][k]]); f.material_index = prof[i][2]
+        cb = bm.verts.new(V(*(oc + CD * -0.072)))
+        for k in range(n_): f = bm.faces.new([R_[-1][k], R_[-1][(k + 1) % n_], cb]); f.material_index = 3
+        # one sheet from the outer wall over the lip into the bore: its faces agree in turn, the outer wall faces out (so the bore faces in)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-        ot_ = obj_from_bm(bm, 'slipout%d' % (so + 1), mTi, 'body', 50); ot_.data.materials.append(mBore)
+        bm.faces.ensure_lookup_table(); A0, D0 = V(*oc), V(*CD).normalized(); f0 = bm.faces[0]; rel = f0.calc_center_median() - A0; rad = rel - D0 * rel.dot(D0)
+        if rad.dot(f0.normal) < 0:
+            for f in bm.faces: f.normal_flip()
+        ot_ = obj_from_bm(bm, 'slipout%d' % (so + 1), mTi, 'body', 50)
+        for m_ in (mHeat, mDark, mBore): ot_.data.materials.append(m_)
     # the link pipe: from inside the mid-pipe's end (a sleeve over it) along its line, bending into the inlet cone
     a_, b_ = PIPE_END - PIPE_DIR * 0.012, C0 + CD * (-0.040)
     L_ = float(np.linalg.norm(b_ - a_)); pts = []
@@ -1105,12 +1125,12 @@ if 'rig' in STAGES:
     tyF, tyR = res.get('tyreF') or {}, res.get('tyreR') or {}
     tyre = dict(ar=round((RR - tyR.get('bead', RR - 0.1)) / 2, 4), br=tyR.get('W', 0.085), af=round((RF - tyF.get('bead', RF - 0.08)) / 2, 4), bf=tyF.get('W', 0.06))
     # the slip-on's two outlets (stage 2a): the mouths, the way they point, the bore
-    exits = [[r4(C0 + CD * (SL + 0.016) + CY * (so * 0.0255)), r4(CD), 0.0185] for so in (1, -1)] if SLIPON else []
+    exits = [[r4(C0 + CD * (SL + 0.0095) + CY * (so * 0.0255)), r4(CD), 0.0134] for so in (1, -1)] if SLIPON else []      # (the inner pipes' mouths)
     hip = (-0.27, stop + 0.045)
     SP = dict(wb=round(WB, 4), Rr=round(RR, 4), Rf=round(RF, 4), rake=round(rake, 2), head=r4(head[:2]), PIV=r4(PIV_[:2]), S0=r4(S0_[:2]), S1=r4(S1_[:2]), SPR=r4(PIV_[:2]),
               chain=None, hose=None, tele=[r4(tp[:2]), r4(tb[:2])], travel=1.5, forkMax=0.10, link=0, tyre=tyre, clear=True,
               ex=exits[0] if exits else None, exits=exits,
-              heat=dict(f=[0.112, 0.1474, 0.0629], r=[0.085, 0.1171, -0.0627], glow=[[r4(np.array(e[0]) - CD * 0.02), e[1], 0.017] for e in exits]),
+              heat=dict(f=[0.112, 0.1474, 0.0629], r=[0.085, 0.1171, -0.0627], glow=[[r4(np.array(e[0]) - CD * 0.045), e[1], 0.012] for e in exits]),
               bar=r4(go), grip=r4(list(go) + list(bd_)), lever=[0.05, -0.013], dash=[round(float(dc_[0] + dn_[0] * 0.004), 4), round(float(dc_[1] + dn_[1] * 0.004), 4), round(dlean, 1), round(dW / 0.17 * 0.9, 3)],
               povMove=[0.18, 0.06, 0.08], steerMax=0.4, gripFollow=True,
               fit=dict(hip=r4(hip), sh=r4((hip[0] + 0.19, hip[1] + 0.49, hip[0] + 0.33, hip[1] + 0.41)), foot=r4((peg[0], peg[1] + 0.07)) + [0.215], leanVis=0.84,
@@ -1240,7 +1260,7 @@ if SHOTS:
              'q1': ((3.6, 1.45, 3.4), (0.05, 0.62, 0.0), 55), 'q3': ((-3.7, 1.55, 3.2), (-0.05, 0.62, 0.0), 55), 'q3L': ((-3.7, 1.55, -3.2), (-0.05, 0.62, 0.0), 55),
              'front': ((6.0, 0.9, 0.0), (0.0, 0.7, 0.0), 85), 'rear': ((-6.0, 1.0, 0.0), (0.0, 0.7, 0.0), 85),
              'tank': ((0.32, 1.02, 1.05), (0.06, 0.9, 0.18), 50), 'tankL': ((0.32, 1.02, -1.05), (0.06, 0.9, -0.18), 50),
-             'tail': ((-1.9, 0.55, 0.9), (-0.85, 0.85, 0.0), 45), 'exhaust': ((-1.45, 0.95, 0.62), (-0.89, 0.74, 0.16), 55), 'face': ((4.0, 1.0, 0.0), (0.70, 0.93, 0.0), 150),
+             'tail': ((-1.9, 0.55, 0.9), (-0.85, 0.85, 0.0), 45), 'exhaust': ((-1.34, 1.07, 0.30), (-0.905, 0.75, 0.16), 75), 'exhaustS': ((-1.45, 0.95, 0.62), (-0.89, 0.74, 0.16), 55), 'face': ((4.0, 1.0, 0.0), (0.70, 0.93, 0.0), 150),
              'cq': ((1.9, 1.15, 1.0), (0.66, 0.92, 0.0), 50), 'cs': ((0.62, 0.95, 2.6), (0.62, 0.95, 0.0), 50)}
     VIEWS.update(globals().get('MOREVIEWS', {}))
     def render(v, fn):
