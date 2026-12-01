@@ -7,7 +7,7 @@
    row as wide as the card in three equal fields, both inside the left column at every usual window; a guest's card locked with the note.
    GARAGE (Task 5): one bike card, its count "i / n", TEMPO / SCHUB / HANDLING as bars of one length; a picked bike that is loaded on
    the stand at once, one still loading: its card at once with the loading mark and the old bike on the stand until the file is in;
-   eight fast presses end with the stand on the last pick (not the first); the bike's picture big (2x, >= 0.9 of the card, >= 130 px); the aids in one panel, a label above one bar each, all bars one width and
+   one fast press more than there are bikes ends with the stand on the last pick (not the first); the bike's picture big (2x, >= 0.9 of the card, >= 130 px); the aids in one panel, a label above one bar each, all bars one width and
    each bar's fields one width, at every usual window; the camera a chooser ‹ VERFOLGER › through its five values.
    The lobby (Task 7, a lobby of four put into the page, no server): at every usual window each player's row whole inside the right
    column - state, best, GASTGEBER, device and rank slot whole, a long name or bike cut with an ellipsis (never under 3 em), all four rows
@@ -246,12 +246,12 @@ try {
   await shot('task-5-loading-1280.png');
   await unstub(); await frames(2); b = await bk();
   ok(b.garage === slow && !b.loading, 'its file in: the stand shows ' + b.garage + ', the loading mark gone');
-  // seven fast presses, one bike on the way not loaded (its file comes in only after the last press): the stand ends on the last pick
-  const late = nextId(slow, 2), end = nextId(slow, 8);      // (eight presses over seven bikes: the burst ends one past where it began)
+  // NB + 1 fast presses, one bike on the way not loaded (its file comes in only after the last press): the stand ends on the last pick
+  const late = nextId(slow, 2), end = nextId(slow, NB + 1);      // (one press more than there are bikes: the burst ends one past where it began)
   await stub(late);
-  await page.ev(`(() => { for (let i = 0; i < 8; i++) for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code: 'ArrowRight', key: 'ArrowRight', bubbles: true, cancelable: true })); })()`);
+  await page.ev(`(() => { for (let i = 0; i < ${NB + 1}; i++) for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code: 'ArrowRight', key: 'ArrowRight', bubbles: true, cancelable: true })); })()`);
   await frames(2); b = await bk();
-  ok(b.bike === end && b.bike !== slow && b.garage === b.bike && !b.loading, '8 fast ArrowRight: the card and the stand on ' + b.bike + ', not the start ' + slow + ' (stand ' + b.garage + ')');
+  ok(b.bike === end && b.bike !== slow && b.garage === b.bike && !b.loading, (NB + 1) + ' fast ArrowRight: the card and the stand on ' + b.bike + ', not the start ' + slow + ' (stand ' + b.garage + ')');
   await unstub(); await frames(2); b = await bk();
   ok(b.garage === b.bike && b.bike === end, '... and the late file of ' + late + ' does not take the stand (' + b.garage + ')');
   // the rider aids: one panel, a label above one bar each; the camera a chooser ‹ VERFOLGER ›, Left / Right through its five values

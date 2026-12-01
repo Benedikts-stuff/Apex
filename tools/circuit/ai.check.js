@@ -1,7 +1,7 @@
 /* APEX circuit check: the AI rides a clean lap of a circuit on every bike (M.aiLap, tools/phys/manoeuvres.js: pace 0.97, from the grid).
      node tools/circuit/ai.check.js <id> [--bikes a,b] [--wet] [--max-both <s>] [--front-off <min>,<max> [--front-bikes a,b] [--at <s0>,<s1>]]
                                      [--air <min>,<max> [--air-bikes a,b]] [--air-max <s>] [--air-at <s0>,<s1>]
-   --bikes        the bikes to ride (default AX.BIKE_ORDER; a bike not yet in the menu, like the tempesta, by name)
+   --bikes        the bikes to ride (default AX.BIKE_ORDER; a bike not in the menu by name)
    --wet          a wet road (AX.gripOf('wet'), set as the game sets it, before the AI plans)
    --max-both     a bike fails when both its wheels are off the road for longer than this at a stretch [s], anywhere on the lap
    --front-off    the bikes in --front-bikes (default strada,saetta) fail when their front wheel is off the road (b.airF) for less than min

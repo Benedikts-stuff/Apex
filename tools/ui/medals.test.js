@@ -12,7 +12,7 @@ const T = {
   'tier: 96.4 is bronze, 96.5 nothing': () => { assert.strictEqual(Medals.tier('corsa', 'capovento', 96.4), 'b'); assert.strictEqual(Medals.tier('corsa', 'capovento', 96.5), null); },
   'tier: 81.0 is gold (just over alien)': () => assert.strictEqual(Medals.tier('corsa', 'capovento', 81.0), 'g'),
   'every bike has a finite par on every track': () => {
-    assert.strictEqual(AX.BIKE_ORDER.length, 7);
+    assert.strictEqual(AX.BIKE_ORDER.length, 8);
     for (const bike of AX.BIKE_ORDER) for (const tr of TRACKS) {
       const p = tr === 'pass' ? Medals.PAR[bike] : Medals.PAR_TRACK[tr][bike];
       assert(Number.isFinite(p), bike + ' on ' + tr); assert.strictEqual(Medals.par(bike, tr), p);
@@ -22,7 +22,6 @@ const T = {
     }
   },
   // the TEMPESTA GP is the fastest bike: on every track its own par, below the FUMO's and below every other bike's
-  // (named here: it is not in AX.BIKE_ORDER until its model is in the game)
   'tempesta has its own par below every other bike on every track': () => {
     for (const tr of TRACKS) {
       const p = tr === 'pass' ? Medals.PAR.tempesta : Medals.PAR_TRACK[tr].tempesta;

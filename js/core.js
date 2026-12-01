@@ -233,6 +233,7 @@
     engine: AX.BIKES.strada.engine,
     style: { fairing: 'full', model: 'gp', tail: 'tall', exhaust: 'side', bars: 'clipon', winglets: true, scale: 1.0 }
   };
+  AX.BIKE_ORDER.splice(AX.BIKE_ORDER.indexOf('fumo') + 1, 0, 'tempesta');
 
   /* Two-stroke smoke (bikes with spec.smoke, js/game.js): puffs a second from one pipe end, by revs (n: share of the redline), throttle
      (0..1) and seconds since the throttle shut. Most at idle and low revs, a cloud for a second or two after shutting the throttle,
