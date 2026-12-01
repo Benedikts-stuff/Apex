@@ -443,16 +443,18 @@
     /* the two-stroke GP racer (tools/blender_fumo.py): the Corsa's chassis under the bodywork, rims and exhaust of a CC BY 4.0 NSR 500 model (CREDITS.md).
        exits: its four pipe ends (two silencers stacked on the right, two out of the tail's end) - smoke, heat glow and afterfire at each;
        plateFixed: the number board is part of the fairing, which does not steer (plate[3]: how far it leans back from upright, in degrees);
-       damper: the steering damper's frame eye, its top-yoke eye (straight ahead), the housing's length and radius - drawn between the eyes, it strokes
-       as the bars turn. Clip-ons swept further back (grip, leverPiv worked out for them), steerMax 0.3: no further before grip and lever meet the fairing */
+       damper: the steering damper's frame eye (a bracket on the head stock's front), its top-yoke eye (under the yoke's front, straight ahead), the
+       housing's length and radius - drawn between the eyes across the front of the steering head, it strokes as the bars turn. Clip-ons right under the
+       top yoke, swept back (bar, grip, leverPiv from the export), so a small lock: steerMax 0.25 and steerStop - no further in a crash or a
+       tank-slapper either, before the levers meet the cowl's inside */
     fumo: { wb: 1.38, Rr: 0.317, Rf: 0.3, rake: 24, head: [0.4145, 0.8451], PIV: [-0.1, 0.43], S0: [-0.145, 0.665], S1: [-0.208, 0.325], SPR: [-0.0287, 0.435], chain: [0.0407, 0.1037, -0.122, 110],
       hose: [[0.5461, 0.746, 0.02], [0.5466, 0.6959, 0.07], [0.5269, 0.5558, 0.093], [0.5538, 0.4583, 0.099], [0.5084, 0.3127, 0.085]], hoseSides: [-1, 1],
       forkMax: 0.12, link: 0.4, linkage: {F0: [-0.13, 0.3], R0: [-0.325, 0.338], R2: [-0.185, 0.255]}, tyre: {ar: 0.0505, br: 0.096, af: 0.042, bf: 0.06}, clear: true,
       ex: [[-0.9448, 0.6071, 0.206], [-0.996, 0.088, 0.0167], 0.009], ex2: [[-0.9613, 0.9142, -0.0419], [-1.0, 0.0, -0.0], 0.031], exits: [[[-0.9448, 0.6071, 0.206], [-0.996, 0.088, 0.0167], 0.009], [[-0.922, 0.6822, 0.2196], [-0.8698, 0.4904, 0.0543], 0.009], [[-0.9613, 0.9142, -0.0419], [-1.0, 0.0, -0.0], 0.031], [[-0.9613, 0.9142, 0.0409], [-1.0, 0.0, -0.0], 0.031]],
       heat: {f: [0.119, 0.154, 0.069], r: [0.0844, 0.1093, 0.114], glow: [[[-0.9448, 0.6071, 0.206], [-0.996, 0.088, 0.0167], 0.009], [[-0.922, 0.6822, 0.2196], [-0.8698, 0.4904, 0.0543], 0.009], [[-0.9613, 0.9142, -0.0419], [-1.0, 0.0, -0.0], 0.031], [[-0.9613, 0.9142, 0.0409], [-1.0, 0.0, -0.0], 0.031]]},
-      bar: [0.3806, 0.7783, 0.266], grip: [0.3806, 0.7783, 0.266, -0.5413, -0.3558, 0.7618], lever: [0.066, 0.009], leverPiv: [0.4784, 0.8407, 0.2229, -0.4067, 0.9135, 0], dash: [0.5135, 0.9211, 52], povMove: [0.2, 0.13, 0.2], steerMax: 0.3, gripFollow: true,
+      bar: [0.3526, 0.814, 0.2595], grip: [0.3526, 0.814, 0.2595, -0.5884, -0.3768, 0.7154], lever: [0.066, 0.009], leverPiv: [0.453, 0.8776, 0.2245, -0.4067, 0.9135, 0], dash: [0.5135, 0.9211, 52], povMove: [0.2, 0.13, 0.2], steerMax: 0.25, steerStop: true, gripFollow: true,
       plate: [0.749, 0.79, 0.12, 25], plateFixed: true, side: [-0.76, 0.90, 0.144, 0.12, -0.465],      // (plate and side measured on the finished shells by ray casts - the board's face at y 0.79 leans back 25 degrees, the tail's flank at x -0.76 faces 26.6 degrees up - not the export's first guesses)
-      damper: [[0.3698, 0.8471, -0.11], [0.4621, 0.898, -0.03], 0.085, 0.012],
+      damper: [[0.4747, 0.8697, 0.035], [0.4622, 0.8904, -0.055], 0.085, 0.012],
       fit: { hip: [-0.215, 0.87], sh: [0.156, 1.16, 0.246, 1.07], foot: [-0.19, 0.475, 0.215], pov: [-0.075, 1.37, 0.36], chest: [-0.03, 0.47, 0.36], chestLegs: false } },
     /* the winged prototype (tools/blender_gp.py): the Strada V4's chassis, fork, swingarm and engine (its rig, as SPRUNG.stradav4) under the shells of a
        MotoGP model in our own white and green. exits: two pipes - one up through the tail's channel (ex), one low on the right beside the swingarm (ex2),
@@ -1468,7 +1470,7 @@ float axContact( vec3 vp ) {
     const pvw = vis.rider.pov ? 0.6 : 1.1, pvm = Math.min(vis.rider.pov ? 0.32 : 0.55, vis.steerMax || 9);   // seen from the saddle, the bars need far less opposite lock to read as a slide
     const st = p.crashed && !p.riderOn ? 0.5 * (p.crashSide || 1) : clamp(-p.slipAngle * pvw - psi + p.steer * lerp(0.42, 0.03, smoothstep(2, 14, p.speed)), -pvm, pvm);
     vis.steerVis = damp(vis.steerVis, st, 16, dt); vis.steerG.rotation.y = -vis.steerVis + (p.headShake ? Math.sin(time * 38) * 0.14 * p.headShake : 0);   // tank-slapper after a fast landing
-    if (vis.steerStop) vis.steerG.rotation.y = clamp(vis.steerG.rotation.y, -vis.steerMax, vis.steerMax);      // (a hard lock, the TEMPESTA: not past it in a crash or a slapper either)
+    if (vis.steerStop) vis.steerG.rotation.y = clamp(vis.steerG.rotation.y, -vis.steerMax, vis.steerMax);      // (a hard lock, the TEMPESTA and the FUMO: not past it in a crash or a slapper either)
     // front wheel
     vis.root.updateMatrixWorld(true);
     if (vis.damper) vis.damper.update();
