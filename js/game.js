@@ -205,6 +205,9 @@
   /* the pad in the menus: the D-pad or the left stick are the arrow keys (held: repeated), A is Enter, B is Esc, so every menu works
      as it does with the keys (pause, results, settings, lobby, name box). B also leaves a replay or watching the others. True when
      the pad is the menu's now and not the bike's */
+  // the menu stands but is not to be used yet: the boot not done (its warm-up, Task 11), or a loading screen over it (START's files,
+  // a lobby race's prep) - keys, pad and mouse leave it alone until the screen is gone
+  const menuLocked = () => !G._ready || !$('loading').classList.contains('hidden');
   function padKeys(p, pr, edge) {
     const menu = G.state === 'menu' || G.state === 'paused' || G.state === 'results' || !!G.netMenu || !!G.nameOpen;
     const back = menu || G.state === 'replay' || (G.watchRest && G.state === 'finished');
@@ -224,6 +227,7 @@
   window.addEventListener('keydown', (e) => {
     if (!e.apexPad) setDevice('keys');
     if (G.nameOpen) return;      // typing a name (askName): the keys belong to the input
+    if (G.state === 'menu' && menuLocked()) return;      // (the menu under a loading screen takes no keys - the pad's come here as keys too)
     if (e.repeat) { if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault(); return; }
     keys[e.code] = true; kqPush(e.code, true, e.timeStamp); sound.init();
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
@@ -259,12 +263,12 @@
   }
   window.addEventListener('wheel', (e) => {
     if (G.state !== 'menu') { if (!scrollsItself(e.target)) G.zoom = clamp(G.zoom * (e.deltaY > 0 ? 1.08 : 0.925), 0.6, 1.7); return; }      // (the pause's aids scrolling in a small window: not the camera)
-    if (e.defaultPrevented || scrollsItself(e.target)) return;
+    if (e.defaultPrevented || scrollsItself(e.target) || menuLocked()) return;
     const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1;      // (lines, pages: as pixels)
     ORBIT.dYaw += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * k * AX.Garage.WHEEL_RAD;
   }, { passive: true });
   const orbitGround = (t) => t === canvas || t.id === 'menu' || t.id === 'mMain' || (t.classList && t.classList.contains('mm-col'));      // (the screen between the cards)
-  window.addEventListener('mousedown', (e) => { if (G.state === 'menu' && e.button === 0 && orbitGround(e.target)) ORBIT.drag = { x: e.clientX, y: e.clientY }; });
+  window.addEventListener('mousedown', (e) => { if (G.state === 'menu' && e.button === 0 && orbitGround(e.target) && !menuLocked()) ORBIT.drag = { x: e.clientX, y: e.clientY }; });
   window.addEventListener('mousemove', (e) => {
     const d = ORBIT.drag; if (!d) return; if (!(e.buttons & 1) || G.state !== 'menu') { ORBIT.drag = null; return; }
     ORBIT.dYaw += (e.clientX - d.x) * AX.Garage.DRAG_RAD; ORBIT.dPitch += (e.clientY - d.y) * AX.Garage.DRAG_RAD; d.x = e.clientX; d.y = e.clientY;
@@ -318,7 +322,7 @@
       const dzMenu = (v) => (Math.abs(v) < 0.2 ? 0 : (v - Math.sign(v) * 0.2) / 0.8);      // (the garage camera: a worn stick resting off centre must not turn it)
       { const edge = (i) => pr(i) && !padPrev[i];      // in a menu the pad drives the menu, not the bike (Start: padStart, as in a run)
         if (padKeys(p, pr, edge)) {
-          if (G.state === 'menu') { ORBIT.stickX = dzMenu(p.axes[2] || 0); ORBIT.stickY = dzMenu(p.axes[3] || 0); }      // (the right stick turns the camera round the bike)
+          if (G.state === 'menu') { const on = !menuLocked(); ORBIT.stickX = on ? dzMenu(p.axes[2] || 0) : 0; ORBIT.stickY = on ? dzMenu(p.axes[3] || 0) : 0; }      // (the right stick turns the camera round the bike)
           if (edge(9)) padStart(); padPrev = {}; for (let i = 0; i < p.buttons.length; i++) padPrev[i] = pr(i); break;
         } }
       const ax = dz(p.axes[0] || 0);
@@ -1196,7 +1200,7 @@
   let WARM = null;
   const warmCam = new THREE.PerspectiveCamera(60, 1, 0.1, 9000), _wl = new THREE.Vector3(); let warmRT = null;
   function warmUp(what, o, done) {
-    if (WARM) warmEnd('cap');
+    if (WARM) warmStop();      // (one that is replaced goes without its done: never the boot's - no START before G._ready)
     if (G._manual || G._noRender) { G._warm = { ms: 0, frames: 0, reason: 'manual', median: 0, step: 0 }; done(); return; }
     const t0 = performance.now(), poses = warmPoses(what);
     warmText(); renderer.compile(what === 'garage' ? garage : G.world.scene, camera);
@@ -1211,12 +1215,13 @@
   // at the top of every frame while it runs: the next extra picture (one a frame: a slow machine compiles for seconds on one, and the
   // page - the lobby's messages, the cap - must not wait for them all), then the frame times
   function warmTick(now) {
-    if (WARM.prep && !WARM.handover && (MS.prepRace !== WARM.prep || G.state !== 'menu')) { clearTimeout(WARM.timer); WARM = null; return; }      // (the prep is off: the host left, or you did)
+    if (WARM.prep && !WARM.handover && (MS.prepRace !== WARM.prep || G.state !== 'menu')) { warmStop(); return; }      // (the prep is off: the host left, or you did)
     WARM.frames++; WARM.step = Math.max(WARM.step, now - WARM.top); WARM.top = now;
     if (now >= WARM.until || now - WARM.t0 >= AX.Warm.CAP_MS) { warmEnd('cap'); return; }
     if (WARM.shots.length) { if (!G._noRender) warmShot(WARM.what, WARM.shots.shift(), WARM.n++ > 0); else WARM.shots.length = 0; return; }
     const r = WARM.meter.frame(now); if (r) warmEnd(r);
   }
+  function warmStop() { clearTimeout(WARM.timer); WARM = null; }
   function warmEnd(r) {
     const w = WARM; if (!w) return;
     clearTimeout(w.timer); WARM = null; G.fpsT = 0; G.fpsN = 0;      // (the frame-rate meter starts afresh)
@@ -1259,6 +1264,7 @@
   /* START: the files it needs (your bike, a ghost's, a real track's ground) behind the loading screen, the bikes behind the menu
      waiting meanwhile; then the world, built once (setupSession). more: other bikes the race needs (a lobby race: the others') */
   function startFromMenu(more) {
+    if (!G._ready) return;      // (the boot still warming up the garage behind its loading screen: its own end shows the menu, then START)
     sound.init(); sound.click();
     const ids = [S.bike].concat(G.boardGhost && G.boardGhost.run ? [G.boardGhost.run.bike] : [], more || []).filter((id, i, a) => AX.BIKES[id] && a.indexOf(id) === i);
     const bf = ids.map((id) => AX.Assets.bikeFile(id)), wf = AX.Assets.worldFile(S.track), need = bf.concat(wf).filter((p, i, a) => p && a.indexOf(p) === i);

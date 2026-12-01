@@ -1,8 +1,9 @@
 /* APEX: the warm-up behind the loading screen (menu redesign, Task 11, js/warm.js). The boot's garage warms up before the menu shows;
    after START the loading screen stays up - WIRD VORBEREITET / GETTING READY, the stripe moving - until APEX._warm is set (at least
    1.5 s, at most 15 s), nothing ticks meanwhile (no race clock, no physics step), and the world is still built once. With frames that
-   never settle (a 150 ms hitch every other frame, APEX._jank) it goes at the cap, 15 s.
-   node tools/ui/warm.check.mjs [solo|cap]      SHOTS=<dir>: the settle screen as task-11-settle-1280.png */
+   never settle (a 150 ms hitch every other frame, APEX._jank) it goes at the cap, 15 s. Keys and pad on the boot's loading screen
+   do nothing until the menu is ready.
+   node tools/ui/warm.check.mjs [solo|cap|boot]      SHOTS=<dir>: the settle screen as task-11-settle-1280.png */
 import fs from 'fs';
 import path from 'path';
 import { startServer, openGame, sleep } from './lib.mjs';
@@ -73,7 +74,34 @@ async function cap() {
   finally { if (page) await page.close(); srv.stop(); }
 }
 
+// Enter and pad A on START while the boot's garage warms up (review, Important 1): ignored - the loading screen stays, nothing starts,
+// nothing of the menu runs before APEX._ready; once ready the menu works as ever (Enter on START starts)
+async function bootKeys() {
+  const srv = await startServer();
+  let page;
+  try {
+    page = await openGame(srv.port, { settings: { track: 'capovento', mode: 'tt', lang: 'de' } });
+    await page.waitFor('window.APEX && APEX.state === "menu" && !APEX._ready && document.getElementById("loadText").textContent === "WIRD VORBEREITET …"', 120000);
+    await page.ev(`(() => { window.__bk = []; const el = document.getElementById('loading');
+      new MutationObserver(() => window.__bk.push({ hid: el.classList.contains('hidden'), ready: APEX._ready, st: APEX.state, b: APEX._builds })).observe(el, { attributes: true }); })()`);
+    const row0 = await page.ev('APEX._ms.row');
+    await page.key('Enter'); await page.key('ArrowUp');
+    await page.pad({ buttons: [1] }); await sleep(600); await page.pad({ buttons: [0] }); await sleep(600); await page.pad(null);
+    const mid = await page.ev('({ ready: APEX._ready, hid: document.getElementById("loading").classList.contains("hidden"), st: APEX.state, b: APEX._builds, row: APEX._ms.row })');
+    ok(!mid.ready && !mid.hid && mid.st === 'menu' && mid.b === 0 && mid.row === row0, 'Enter, ArrowUp and pad A during the boot\'s warm-up: ignored, the loading screen stays (' + JSON.stringify(mid) + ')');
+    await page.waitFor(MENU, 120000); await sleep(300);
+    const bk = await page.ev('window.__bk'), after = await page.ev('({ st: APEX.state, b: APEX._builds, row: APEX._ms.row })');
+    ok(bk.every((q) => !q.hid || (q.ready && q.st === 'menu' && q.b === 0)) && after.st === 'menu' && after.b === 0, 'the loading screen went only with the menu ready, nothing started (' + JSON.stringify(bk) + ', ' + JSON.stringify(after) + ')');
+    ok(after.row === 'start', 'on START');
+    await page.key('Enter');
+    await page.waitFor('APEX._builds === 1 && (APEX.state === "warm" || APEX.state === "race" || APEX.state === "countdown")', 180000).catch(() => {});
+    ok(await page.ev('APEX._builds') === 1, 'once ready, Enter on START starts (' + await page.ev('APEX.state') + ')');
+  } catch (e) { bad++; console.log('FAIL ' + e.message); }
+  finally { if (page) await page.close(); srv.stop(); }
+}
+
 const only = process.argv[2];
 if (!only || only === 'solo') await solo();
 if (!only || only === 'cap') await cap();
+if (!only || only === 'boot') await bootKeys();
 process.exit(bad ? 1 : 0);
