@@ -11,8 +11,8 @@
 const assert = require('assert');
 const L = require('./lib.js'), DEG = L.DEG;
 const { M } = require('./manoeuvres.js');
-const BIKES = ['corsa', 'strada', 'saetta', 'fumo', 'duetto', 'supermoto', 'rally'];
-const STRAIGHT = { corsa: 14.2, strada: 14.6, saetta: 14.6, fumo: 13.7, duetto: 14.5, supermoto: 15.8, rally: 14.5 };      // before (1b57923)
+const BIKES = ['corsa', 'strada', 'saetta', 'fumo', 'duetto', 'supermoto', 'rally', 'terra'];
+const STRAIGHT = { corsa: 14.2, strada: 14.6, saetta: 14.6, fumo: 13.7, duetto: 14.5, supermoto: 15.8, rally: 14.5, terra: 14.0 };      // before (1b57923); the TERRA came later: its straight braking / 1.1
 const KEYS = { analog: false, steerAnalog: false, leanAssist: true, autoHang: true };
 const loss = (deg) => { const s = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }; return 0.05 * s(0.5, 5, deg) + 0.10 * s(5, 20, deg); };
 

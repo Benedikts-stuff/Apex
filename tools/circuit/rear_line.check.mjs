@@ -30,7 +30,7 @@ const argv = process.argv.slice(2), opt = (k) => { const i = argv.indexOf(k); if
 const ROOT = path.resolve(opt('--root') || path.join(path.dirname(fileURLToPath(import.meta.url)), '../..')), SAVE = opt('--save');
 const OLD = argv.includes('--old'), ARGS = argv.filter((a) => !a.startsWith('--'));
 const SELF = ['capovento:strada:easy:medium', 'waldring:strada:pro:medium', 'capovento:rally:pro:medium'];      // (runs the old formula shows the line in, on an M1 Pro: 2-8 lines each)
-const BIKES = ['strada', 'corsa', 'duetto', 'saetta', 'supermoto', 'rally'];
+const BIKES = ['strada', 'corsa', 'duetto', 'saetta', 'supermoto', 'rally', 'fumo', 'terra'];
 const RUNS = ARGS.length ? ARGS : [...BIKES.map((b) => 'capovento:' + b + ':pro:medium'), 'capovento:strada:easy:medium', 'capovento:strada:easy:medium:pad', 'capovento:strada:pro:high', 'capovento:strada:pro:low', 'waldring:strada:pro:medium', 'pass:strada:pro:medium'];
 const CHROME = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome'].find((p) => fs.existsSync(p));
 const GL = process.env.SWIFTSHADER ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : process.platform === 'darwin' ? ['--use-angle=metal'] : ['--use-gl=angle'];

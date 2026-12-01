@@ -223,8 +223,10 @@
 
   /* The adventure bike (tools/blender_terra.py): a big boxer twin on a restyled CC BY 4.0 model of an adventure tourer (CREDITS.md) - our own
      beak and headlight, a slip-on with two outlets, Basalt grey. Heavy (322 kg with the rider), tall (seat 0.91 m), a high centre of mass, a long
-     wheelbase: slower than the sportbikes on a circuit and calm and forgiving on the passes. A broad boxer torque curve (peak at 69 % of the
-     revs, power at 86 %), wide bars for leverage but a lazy roll rate, a stiff front that hardly dives (the Telelever), little engine braking
+     wheelbase: slower than the sportbikes on a circuit and calm and forgiving on the passes. The most torque in the game (Benedikt, 2026-12-01):
+     a front-loaded boxer curve, 0.88 just above idle, all of it from 4500 to 5500 rpm, then running out of breath towards the limiter
+     (power peaks at about 7800 rpm, 0.66 at 9000) - in 2nd at 2000 - 5000 rpm it pulls harder than any other bike (tools/phys/pull.check.js),
+     and it tops out at 196 km/h sitting up, 199 tucked in. Wide bars for leverage but a lazy roll rate, a stiff front that hardly dives (the Telelever), little engine braking
      (shaft drive and a slipper clutch: engBrake), a steering damper's worth of stability (steerDamp), long road-going travel (susp). The voice
      is Benedikt's own R 1250 GS synth (AX.ENGINES.r1250, the Boxer class in js/audio.js) */
   AX.BIKES.terra = {
@@ -232,13 +234,14 @@
     credit: { de: '3D-Modell: arunachaljob.in (Sketchfab) · CC BY 4.0 · umgestaltet', en: '3D model: arunachaljob.in (Sketchfab) · CC BY 4.0 · restyled' },      // (CREDITS.md; shown on the GARAGE card)
     blurb: { de: 'Ein großer Boxer für jede Straße. Schwer und hoch, aber ruhig, gutmütig und mit Schub aus jeder Drehzahl.', en: 'A big boxer for every road. Heavy and tall, but calm, forgiving and pulling from any revs.' },
     mass: 322, power: 100, redline: 9000, idle: 1100,      // (the idle and redline Benedikt's voice is made for, tools/sound/r1250gs)
-    gears: [18.89, 26.87, 35.53, 43.49, 50.83, 58],      // (worked out from the gearbox below, as for every bike with one)
-    gearbox: { ratios: [2.438, 1.714, 1.296, 1.059, 0.906, 0.794], top: 58, primary: 1.659, chain: 2.75, from: 'geschätzt nach BMW R 1250 GS (Kardan statt Kette: chain = Hinterachsübersetzung)' },
-    torqueShape: [[0, 0.7], [0.2, 0.84], [0.4, 0.94], [0.55, 0.98], [0.69, 1.0], [0.8, 0.96], [0.88, 0.9], [0.95, 0.8], [1.0, 0.7]],
-    wheelbase: 1.5165, cgB: 0.70, cgH: 0.66, mu: 1.5, maxLean: 49, leanRate: 9.0, brake: 12.4, dragTop: 58,      // (road tyres with a block tread; the AI: between the Duetto and the Rally on the circuits, on the real passes too)
+    gears: [18.01, 28.7, 36.29, 42.63, 48.79, 55.3],      // (worked out from the gearbox below, as for every bike with one)
+    // 1st and 6th as the R 1250 GS; 2nd - 5th longer than its, so 2nd pulls out of a hairpin to 100 km/h without a shift (pull.check.js)
+    gearbox: { ratios: [2.438, 1.53, 1.21, 1.03, 0.9, 0.794], top: 55.3, primary: 1.659, chain: 2.75, from: 'geschätzt nach BMW R 1250 GS, 2.-5. Gang länger (Kardan statt Kette: chain = Hinterachsübersetzung)' },
+    torqueShape: [[0, 0.85], [0.122, 0.88], [0.3, 0.95], [0.5, 1.0], [0.61, 1.0], [0.75, 0.92], [0.88, 0.8], [1.0, 0.66]],
+    wheelbase: 1.5165, cgB: 0.70, cgH: 0.66, mu: 1.5, maxLean: 49, leanRate: 9.0, brake: 12.4, dragTop: 55.3,      // (road tyres with a block tread; the AI: between the Duetto and the Rally on the circuits, on the real passes too)
     susp: { sag: [0.045, 0.06], travel: [0.12, 0.19], hz: [1.75, 1.5], zeta: [0.5, 0.5] },      // a stiff front that hardly dives (forkMax 0.10 in models.js: the wheel clears the liners), a long soft rear
     engBrake: 0.7, steerDamp: 0.6,
-    stats: { speed: 0.58, accel: 0.64, torque: 0.92, agility: 0.66, lean: 0.62, brake: 0.8 },
+    stats: { speed: 0.56, accel: 0.64, torque: 1.0, agility: 0.66, lean: 0.62, brake: 0.8 },
     // Benedikt's own voice for it: his R 1250 GS synth (tools/sound/r1250gs/gen_r1250gs.cpp), ported to the Boxer class in js/audio.js
     // (AX.ENGINES.r1250) - played at the idle and redline he made it for (1100 / 9000 rpm)
     engine: AX.ENGINES.r1250,
