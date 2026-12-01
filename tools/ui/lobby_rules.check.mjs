@@ -8,6 +8,8 @@
      run 40 s ahead on every page; B drops the host's end message and is out (nicht im Ziel) all the same within 46 s of A's finish, his
      results have ZURÜCK ZUR LOBBY chosen. One Enter takes A to the lobby on START. B stays on his results: the ended race holds nothing
      up - A's START reads START and starts race 2 for A, not a view of the ended race.
+   - The last rider in (final review I1): race 3, A and B both put on the line. The host ends the race at once, not 45 s on: A back in
+     the lobby while B reads his results, START reads START within seconds; the host's presence says ended; B back: BEREIT.
    Writes shots/task-10-endin.png (B's HUD countdown, 1280x720) when run with SHOTS=dir.   node tools/ui/lobby_rules.check.mjs */
 import fs from 'fs';
 import path from 'path';
@@ -144,8 +146,30 @@ try {
   ok(await A.ev('APEX.spectate') === false && await A.ev('APEX.net.race') === 2, 'A: a race of his own (race 2), not watching the old one');
   ok(!(await A.ev('APEX._netOrder().map((r) => r.id).join()')).includes('test-Bert'), 'A: B is not in it');
 
-  // focus: the players row goes with the last guest (A back in the lobby from his race)
+  // the last rider in ends the race at once (final review I1): race 3, A and B both on the line. A back in the lobby while B reads
+  // his results: within a few seconds A's START reads START, not RENNEN ANSEHEN into a race nobody rides; B back: BEREIT
   await A.ev('APEX._ui.backToLobby()'); await A.waitFor('APEX.state === "menu" && APEX._ms.scr === "lobby"', 30000);
+  await B.ev('APEX._ui.backToLobby()'); await inLobby(B, 'B');
+  await A.waitFor('AX.Online.Lobby.peers["test-Bert"] && AX.Online.Lobby.peers["test-Bert"].st === "lobby"', 20000);
+  await B.ev('APEX._ms.row = "start"'); await B.key('Enter');
+  await A.waitFor('AX.Online.Lobby.peers["test-Bert"] && AX.Online.Lobby.peers["test-Bert"].ready', 20000);
+  await A.ev('APEX._ms.row = "start"'); await A.key('Enter');
+  try { for (const p of [A, B]) await p.waitFor('APEX.state === "race" && APEX.net && APEX.net.race === 3', 300000); }
+  catch (e) { throw new Error('race 3 did not start: ' + await A.ev('JSON.stringify({ state: APEX.state, race: APEX.net && APEX.net.race, note: APEX._ms.lobbyNote })')); }
+  for (const p of [A, B]) await p.ev('(() => { const P = APEX.player; if (P.lap < 0) P.lap = 0; P.prog = APEX.track.length + 0.5; APEX._step(1); })()');
+  for (const p of [A, B]) await p.waitFor('APEX.player.finished', 5000);
+  const tBoth = Date.now();
+  await A.ev('APEX._ui.backToLobby()'); await A.waitFor('APEX.state === "menu" && APEX._ms.scr === "lobby"', 30000);
+  try { await A.waitFor('document.querySelector("#mMain .act-start").textContent === "START"', 8000); } catch (e) { /* below */ }
+  const lab3 = await A.ev('document.querySelector("#mMain .act-start").textContent'), dt3 = (Date.now() - tBoth) / 1000;
+  ok(lab3 === 'START' && dt3 < 10 && await B.ev('AX.Online.Lobby.meta.st') === 'race', 'A: both in, B on his results: START reads START ' + dt3.toFixed(1) + ' s after the second finish (' + lab3 + ')');
+  ok((await B.ev('(AX.Online.Lobby.peers["test-Anna"] || {}).ended')) === 3, 'B: the host\'s presence says race 3 ended (' + await B.ev('(AX.Online.Lobby.peers["test-Anna"] || {}).ended') + ')');
+  await B.ev('APEX._ui.backToLobby()'); await inLobby(B, 'B');
+  const labB = await B.ev('document.querySelector("#mMain .act-start").textContent');
+  ok(labB === 'BEREIT', 'B back in the lobby: his big button reads BEREIT (' + labB + ')');
+
+  // focus: the players row goes with the last guest (A back in the lobby from his race)
+  await A.ev('APEX.state === "menu" || APEX._ui.backToLobby()'); await A.waitFor('APEX.state === "menu" && APEX._ms.scr === "lobby"', 30000);
   await A.key('ArrowUp'); await A.key('ArrowUp'); ok(await row(A) === 'players', 'A: on the players row (ArrowUp past his watching row)');
   await B.ev('APEX._ui.menuItem("leave")');
   try { await A.waitFor('AX.Online.Lobby.list().length === 1', 10000); } catch (e) { /* below */ }

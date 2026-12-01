@@ -10,7 +10,14 @@ const T = {
   'endAt: first finisher at 70 s, cap 600: 45 s later, 115 s': () => assert.strictEqual(R.endAt({ startAt: 0, firstFinAt: 70000, capS: 600 }), 115000),
   'endAt: first finisher at 590 s, cap 600: the cap, 600 s': () => assert.strictEqual(R.endAt({ startAt: 0, firstFinAt: 590000, capS: 600 }), 600000),
   'endAt: nobody finished: the cap, 600 s': () => assert.strictEqual(R.endAt({ startAt: 0, firstFinAt: null, capS: 600 }), 600000),
-  'endAt: on the server clock from the start': () => assert.strictEqual(R.endAt({ startAt: 1e12, firstFinAt: 1e12 + 70000, capS: 600 }), 1e12 + 115000)
+  'endAt: on the server clock from the start': () => assert.strictEqual(R.endAt({ startAt: 1e12, firstFinAt: 1e12 + 70000, capS: 600 }), 1e12 + 115000),
+  // every rider in: the race ends at once, not 45 s on (final review I1)
+  'allIn: both riders have a result of this race': () => assert.strictEqual(R.allIn(['a', 'b'], { a: { res: { race: 2, time: 70 } }, b: { res: { race: 2, time: 74 } } }, 2), true),
+  'allIn: one still riding': () => assert.strictEqual(R.allIn(['a', 'b'], { a: { res: { race: 2, time: 70 } }, b: { st: 'race', race: 2 } }, 2), false),
+  'allIn: a result of the last race does not count': () => assert.strictEqual(R.allIn(['a', 'b'], { a: { res: { race: 2, time: 70 } }, b: { res: { race: 1, time: 74 } } }, 2), false),
+  'allIn: one gone from the lobby counts as in': () => assert.strictEqual(R.allIn(['a', 'b'], { a: { res: { race: 2, time: 70 } } }, 2), true),
+  'allIn: no rider list (a start from an older browser): never': () => assert.strictEqual(R.allIn(null, {}, 2), false),
+  'allIn: an empty rider list: never': () => assert.strictEqual(R.allIn([], {}, 2), false)
 };
 let bad = 0; for (const [n, f] of Object.entries(T)) { try { f(); console.log('ok   ' + n); } catch (e) { bad++; console.log('FAIL ' + n + ': ' + e.message); } }
 process.exit(bad ? 1 : 0);

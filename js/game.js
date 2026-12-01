@@ -1507,9 +1507,10 @@
   }
   // every racer of this lobby race finished or gone
   function raceOver() { if (!G.net || G.net.ended) return true; const rows = netOrder(); return rows.length > 0 && rows.every((r) => r.fin != null || r.gone); }
-  /* the end of a lobby race (js/lobbyrules.js): 45 s after the first finisher, or at the race's cap. The host says so ({ k: 'end' }); whoever
-     is still on the road is out, nicht im Ziel. NE outlives G.net: the host may be back in the lobby while the others still ride */
-  const NE = { race: 0, startAt: 0, capS: 0, firstAt: null, sent: false };      // (firstAt: the first finish on the lobby clock, ms)
+  /* the end of a lobby race (js/lobbyrules.js): at once when every rider is in, else 45 s after the first finisher, or at the race's cap.
+     The host says so ({ k: 'end' }); whoever is still on the road is out, nicht im Ziel. NE outlives G.net: the host may be back in the
+     lobby while the others still ride */
+  const NE = { race: 0, startAt: 0, capS: 0, firstAt: null, sent: false, riders: null };      // (firstAt: the first finish on the lobby clock, ms; riders: the start's ids)
   // the cap: the slowest bike's bronze among the riders × laps × 2 (an open road is one run); the host's at START, in the start message
   function raceCap(m) {
     const L = LB(), ids = Array.isArray(m.riders) ? m.riders : L.list().map((q) => q.id), tr = AX.TRACKS[m.track] ? m.track : S.track;
@@ -1526,11 +1527,12 @@
     if (!G.net || G.net.ended || NE.race !== G.net.race) return null; netFins(); if (NE.firstAt == null) return null;
     const at = netEndAt(); return at == null ? null : Math.max(0, Math.ceil((at - AX.Online.now()) / 1000));
   }
-  // the host's watch on the end, twice a second (a timer: he may be back in the lobby, or his tab hidden)
+  // the host's watch on the end, twice a second (a timer: he may be back in the lobby, or his tab hidden): the last rider in, or the clock
   function netEndTick() {
     const L = LB(); if (!NE.race || NE.sent || L.status !== 'in' || !L.isHost()) return;
-    netFins(); const at = netEndAt(); if (at == null || AX.Online.now() < at) return;
-    NE.sent = true; MS.endedRace = Math.max(MS.endedRace || 0, NE.race); L.update({ ended: NE.race });      // (in his presence too: for one who missed the message, or comes later)
+    netFins(); let at = netEndAt(); const now = AX.Online.now();
+    if (at == null || (now < at && !AX.LobbyRules.allIn(NE.riders, L.peers, NE.race))) return;
+    at = Math.min(at, now); NE.sent = true; MS.endedRace = Math.max(MS.endedRace || 0, NE.race); L.update({ ended: NE.race });      // (in his presence too: for one who missed the message, or comes later)
     if (!L.list().some((q) => q.race === NE.race && (q.st === 'race' || q.st === 'watch'))) return;      // (everyone back in the lobby already)
     const m = { k: 'end', race: NE.race, at }; L.send(m); lobbyMsg(m);
   }
@@ -1566,7 +1568,7 @@
     G.spectate = watch;
     G.net = { code: L.code, race: m.race, startAt: m.at, goAt: m.at || null, laps: Math.max(1, Math.min(20, m.laps | 0 || 3)), fins: {}, names: {}, lastSend: 0 };
     for (const q of L.list()) G.net.names[q.id] = q.name;
-    Object.assign(NE, { race: m.race, startAt: m.at || 0, capS: m.cap || raceCap(m), firstAt: null, sent: false });
+    Object.assign(NE, { race: m.race, startAt: m.at || 0, capS: m.cap || raceCap(m), firstAt: null, sent: false, riders: Array.isArray(m.riders) ? m.riders.slice() : null });
     // everyone on his own grid slot: the riders' order (the same in every browser), turned by one place each race so pole goes round;
     // a spectator's parked bike behind them all
     { const ids = Array.isArray(m.riders) ? m.riders : L.list().map((q) => q.id), me = ids.indexOf(L.meta.id); G.net.slot = watch ? ids.length : me < 0 ? 0 : (me + m.race) % Math.max(1, ids.length); }
