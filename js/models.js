@@ -454,7 +454,7 @@
       heat: {f: [0.119, 0.154, 0.069], r: [0.0844, 0.1093, 0.114], glow: [[[-0.9448, 0.6071, 0.206], [-0.996, 0.088, 0.0167], 0.009], [[-0.922, 0.6822, 0.2196], [-0.8698, 0.4904, 0.0543], 0.009], [[-0.9613, 0.9142, -0.0419], [-1.0, 0.0, -0.0], 0.031], [[-0.9613, 0.9142, 0.0409], [-1.0, 0.0, -0.0], 0.031]]},
       bar: [0.3526, 0.814, 0.2595], grip: [0.3526, 0.814, 0.2595, -0.5884, -0.3768, 0.7154], lever: [0.066, 0.009], leverPiv: [0.453, 0.8776, 0.2245, -0.4067, 0.9135, 0], dash: [0.5135, 0.9211, 52], povMove: [0.2, 0.13, 0.2], steerMax: 0.25, steerStop: true, gripFollow: true,
       plate: [0.749, 0.79, 0.12, 25], plateFixed: true, side: [-0.76, 0.90, 0.144, 0.12, -0.465],      // (plate and side measured on the finished shells by ray casts - the board's face at y 0.79 leans back 25 degrees, the tail's flank at x -0.76 faces 26.6 degrees up - not the export's first guesses)
-      damper: [[0.4747, 0.8697, 0.035], [0.4622, 0.8904, -0.055], 0.085, 0.012],
+      damper: [[0.4747, 0.8697, 0.035], [0.4622, 0.8904, -0.055], 0.058, 0.012],      // (a 58 mm housing: the eyes are 74-111 mm apart over the lock, so it stays rigid and the rod strokes)
       fit: { hip: [-0.215, 0.87], sh: [0.156, 1.16, 0.246, 1.07], foot: [-0.19, 0.475, 0.215], pov: [-0.075, 1.37, 0.36], chest: [-0.03, 0.47, 0.36], chestLegs: false } },
     /* the winged prototype (tools/blender_gp.py): the Strada V4's chassis, fork, swingarm and engine (its rig, as SPRUNG.stradav4) under the shells of a
        MotoGP model in our own white and green. exits: two pipes - one up through the tail's channel (ex), one low on the right beside the swingarm (ex2),

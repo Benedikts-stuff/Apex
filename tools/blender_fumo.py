@@ -391,7 +391,9 @@ if 'body' in STAGES:
     rod('damperlugF', up_(DF, -0.008), up_(DF, 0.008), 0.009, X_steel2, 'body', seg=10)                       # the eye, its pin up the steering axis
     rod('damperbrkF', sp(0.590, 0.03, 0.034), up_(DF, -0.004), 0.0055, X_steel2, 'body', seg=8)             # its bracket, bolted to the head stock's front
     rod('damperlugC', up_(DC, -0.007), sp(YB + 0.001, -0.055, 0.062), 0.008, X_steel2, 'front', seg=10)     # the yoke's lug, down from its underside
-    res['damper'] = [[round(c, 4) for c in DF], [round(c, 4) for c in DC], 0.085, 0.012]
+    # [frame eye, yoke eye, the housing's length, its radius]: the game draws the housing min(length, 0.8 x the eyes' distance) long - the eyes are
+    # 74-111 mm apart over the lock (+-0.3), so a 58 mm housing stays one length and only the rod slides in and out of it
+    res['damper'] = [[round(c, 4) for c in DF], [round(c, 4) for c in DC], 0.058, 0.012]
 
 # ================================================================== what the game's rig has to know (js/models.js SPRUNG.fumo), and the export
 if EXPORT:
