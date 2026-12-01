@@ -29,6 +29,19 @@ waiting for READY, the best time with NASS, and a guest still downloading his bi
 
 - **Esc never leaves by itself**: Escape on the lobby screen → `APEX._ms.row` → 7 (the corner) with VERLASSEN chosen, `L.status` still `'in'`; Enter → left.
 - **host's players row**: A with B in the lobby: from START, ArrowUp → `APEX._ms.row` → 5, B's row in the panel lit (`.lb-pl.on`). (Task 10 hangs its action there.)
+
+## Task 10 - kick, the race's end, back in one press
+
+Scripted in `tools/ui/lobby_rules.check.mjs` (three headless pages on lobbyserve: localhost, 127.0.0.1, [::1]): the host's RAUSWERFEN
+(Enter asks RAUSWERFEN?, Enter again kicks: the message, the code gone from the address), the kicked one kicked again within 3 s when
+he opens the link again, a guest's kick ignored; focus to START when the laps row (open road) or the players row (last guest gone)
+goes; a 1-lap Waldring race with A put on the line and B standing: ENDE IN in B's HUD, B out (nicht im Ziel) after the 45 s (run 40 s
+ahead with `AX.Online.now = () => Date.now() + 40000`), ZURÜCK ZUR LOBBY chosen, one Enter to the lobby on START. By hand:
+
+- **the cap**: B before the host's START: `const o = L.onmsg; L.onmsg = (m) => { if (m.k === 'start') window.__cap = m.cap; o(m); }` → after GO
+  `__cap` is the slowest bike's bronze × laps × 2 (`AX.Medals.times(bike, track).b`). Nobody finishes; run the clock past
+  `APEX.net.startAt + __cap * 1000` on both (`AX.Online.now = () => Date.now() + <ms>`) → both results, both `nicht im Ziel`.
+- **the host back in the lobby**: A finishes and goes to the lobby at once; B rides on → B is still out 45 s after A's finish (the host's timer, not his race, sends `end`).
 - **level after the pause**: in a race, pause → FAHRHILFEN → another level; *To lobby* → the other tab: `L.peers[<id>].level` is the new level.
 
 ## Task 2 - WATCH, and who races

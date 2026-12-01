@@ -86,6 +86,9 @@
   // the lobby as the main screen: what the host picks (track, weather, laps) a guest sees locked; its footer (as wide as the main screen's beside START: Esc goes to VERLASSEN, Enter is OK as there)
   Object.assign(STR.de, { hostPicks: 'WÄHLT DER GASTGEBER', navLobby: [['↑ ↓', 'WÄHLEN'], ['← →', 'ÄNDERN'], ['Esc', 'VERLASSEN']], navLobbyPad: [['D-Pad', 'WÄHLEN'], ['{confirm}', 'OK'], ['{back}', 'VERLASSEN']] });
   Object.assign(STR.en, { hostPicks: 'THE HOST PICKS', navLobby: [['↑ ↓', 'SELECT'], ['← →', 'CHANGE'], ['Esc', 'LEAVE']], navLobbyPad: [['D-Pad', 'SELECT'], ['{confirm}', 'OK'], ['{back}', 'LEAVE']] });
+  // the lobby's rules: the host kicks one out (asked once more), the race ends 45 s after the first finisher, the one still out is not counted
+  Object.assign(STR.de, { lbKick: 'RAUSWERFEN', lbKickAsk: 'RAUSWERFEN?', lbKicked: 'Vom Gastgeber aus der Lobby entfernt.', endIn: 'ENDE IN', netDnf: 'nicht im Ziel', backLobby: 'ZURÜCK ZUR LOBBY' });
+  Object.assign(STR.en, { lbKick: 'REMOVE', lbKickAsk: 'REMOVE?', lbKicked: 'The host removed you from the lobby.', endIn: 'ENDS IN', netDnf: 'DNF', backLobby: 'BACK TO THE LOBBY' });
   Object.assign(STR.de, { replay: 'WIEDERHOLUNG', replayHint: [['C', 'Kamera'], ['Esc', 'beenden']], replayHintNet: [['← →', 'Fahrer'], ['C', 'Kamera'], ['Esc', 'beenden']] }); Object.assign(STR.en, { replay: 'REPLAY', replayHint: [['C', 'Camera'], ['Esc', 'Stop']], replayHintNet: [['← →', 'Rider'], ['C', 'Camera'], ['Esc', 'Stop']] });
   Object.assign(STR.de, { board: 'BESTENLISTE', boardNote: 'Die schnellsten Zeiten aller Spieler auf dieser Strecke. Jede Zeit hat der Server aus ihrer Aufzeichnung nachgefahren.', allBikes: 'ALLE BIKES', bikeL: 'BIKE',
     nameL: 'NAME', nameSet: 'NAME FESTLEGEN', nameAsk: 'Dein Name für die Bestenliste', nameHint: '2 bis 16 Zeichen · Enter: OK · Esc: abbrechen', nameErr: 'Das ging nicht. Anderer Name, oder keine Verbindung?',
@@ -453,7 +456,7 @@
   }
   function onSummit(tf) {
     G.lastFinish = tf; tapeSave(true, tf);
-    if (G.net) { G.net.fins[AX.Online.Lobby.meta ? AX.Online.Lobby.meta.id : 'me'] = tf; AX.Online.Lobby.send({ k: 'fin', race: G.net.race, time: tf }); AX.Online.Lobby.update({ res: { race: G.net.race, time: tf } }); }
+    if (G.net) { const at = AX.Online.now(); G.net.fins[AX.Online.Lobby.meta ? AX.Online.Lobby.meta.id : 'me'] = tf; netFin(G.net.race, at); AX.Online.Lobby.send({ k: 'fin', race: G.net.race, time: tf, at }); AX.Online.Lobby.update({ res: { race: G.net.race, time: tf, at } }); }
     if (S.mode !== 'race' && !G.net && G.track.open && G.lastTape && G.lastTape.snap) { G.subArgs = { track: S.track, bike: S.bike, time: tf, tape: G.lastTape }; submitRun(); }
     if (!G.fastest || tf < G.fastest) { G.fastest = tf; G.fastestBike = G.player; }
     const old = G.best && G.best.t;
@@ -1066,6 +1069,7 @@
     let dl = '';
     if (!race && !G.net && started && G.best && G.best.sp && !p.finished) { const k = Math.floor(p.trackPos / 10), ref = G.best.sp[k]; if (ref != null && p.lapTime > 1) { const d = p.lapTime - ref; dl = (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(2); hud.delta.className = 'delta ' + (d >= 0 ? 'up' : 'down'); } }
     hud.delta.textContent = dl;
+    if (G.net && netEndIn() !== G.endInShown) G.towerT = 0;      // (ENDE IN: each new second at once)
     G.towerT -= dt;
     if (G.towerT <= 0) {
       G.towerT = 0.25; const ord = standings();
@@ -1073,6 +1077,7 @@
       const wq = G.watch ? vw : p;      // (the distance or the lap: of the rider looked at)
       if (t.open) { const rem = Math.max(0, t.finishS - (wq.sPrev || 0)); hud.rem.innerHTML = T.toSummit + '<b>' + (rem >= 1000 ? (rem / 1000).toFixed(2) + ' km' : Math.round(rem) + ' m') + '</b>'; }
       else { const lp = G.watch ? Math.floor((vw.prog || 0) / t.length) : p.lap, nl = G.net ? G.net.laps : S.laps; hud.rem.innerHTML = T.lap + '<b>' + clamp(lp + 1, 1, nl) + ' / ' + nl + '</b>'; }
+      const ei = G.endInShown = netEndIn(); if (ei != null) hud.rem.innerHTML += T.endIn + '<b>' + ei + ' s</b>';      // (a lobby race: from the first finisher on, the seconds until it ends)
       hud.posBox.classList.toggle('hidden', !race);
       if (race) {
         const me = ord.indexOf(0); hud.pos.textContent = me + 1; hud.posOf.textContent = '/' + G.bikes.length;
@@ -1366,14 +1371,15 @@
   function needName(then) { if (AX.Online.hasName()) then(); else askName(then); }
   function createLobby() { needName(() => joinLobby(LB().newCode(), true)); }
   function joinLobby(code) {
-    MS.lobbyMsg = T.lbJoining; MS.lobbyNote = ''; if (G.state !== 'menu') toMenu('lobby'); else goScr('lobby');
+    MS.lobbyMsg = T.lbJoining; MS.lobbyNote = ''; MS.kicked = new Set(); MS.kickAsk = null; if (G.state !== 'menu') toMenu('lobby'); else goScr('lobby');
     LB().join(code, { name: AX.Online.me.name, bike: S.bike, level: S.assist, track: S.track, laps: S.laps || 3, sky: S.sky }).then(() => {
       MS.lobbyMsg = ''; try { history.replaceState(null, '', location.pathname + '?lobby=' + code); } catch (e) { /* file:// */ }
       if (G.state === 'menu' && MS.scr === 'lobby') renderMenu();      // (the row you are on stays)
     }, () => { MS.lobbyMsg = LB().full ? T.lbFull : T.lbFail; if (G.state === 'menu') renderMenu(); });
   }
   function leaveLobby() {
-    LB().leave(); G.net = null; G.linkLobby = null; MS.prep = null; clearTimeout(MS.prepT);      // (a START still loading goes with the lobby) try { history.replaceState(null, '', location.pathname); } catch (e) { /* file:// */ }
+    LB().leave(); G.net = null; G.linkLobby = null; MS.prep = null; clearTimeout(MS.prepT); NE.race = 0;      // (a START still loading goes with the lobby)
+    try { history.replaceState(null, '', location.pathname); } catch (e) { /* file:// */ }      // (the code goes from the address: a reload does not join again)
     if (G.state === 'menu') goScr('main'); else toMenu('main');
   }
   function copyLink() {
@@ -1421,7 +1427,7 @@
     const has = (id) => { const q = L.peers[id]; return !q || (q.prep | 0) >= m.race; };      // (one who left holds nothing up)
     if (!force && !m.riders.every(has)) return;
     clearTimeout(MS.prepT); MS.prep = null; MS.lobbyNote = '';
-    const st = Object.assign({}, m, { k: 'start', at: AX.Online.now() + 8000 }); L.send(st); lobbyMsg(st);
+    const st = Object.assign({}, m, { k: 'start', at: AX.Online.now() + 8000, cap: raceCap(m) }); L.send(st); lobbyMsg(st);
   }
   /* START in the lobby: everyone builds the race's world now (picking a track builds nothing), says so in the lobby, and waits on the
      loading screen for the host's start */
@@ -1453,7 +1459,43 @@
     startNetWatch({ race: q.race, at: null, track: L.track() || S.track, laps: lobbyLaps(), sky: h.sky || S.sky });
   }
   // every racer of this lobby race finished or gone
-  function raceOver() { if (!G.net) return true; const rows = netOrder(); return rows.length > 0 && rows.every((r) => r.fin != null || r.gone); }
+  function raceOver() { if (!G.net || G.net.ended) return true; const rows = netOrder(); return rows.length > 0 && rows.every((r) => r.fin != null || r.gone); }
+  /* the end of a lobby race (js/lobbyrules.js): 45 s after the first finisher, or at the race's cap. The host says so ({ k: 'end' }); whoever
+     is still on the road is out, nicht im Ziel. NE outlives G.net: the host may be back in the lobby while the others still ride */
+  const NE = { race: 0, startAt: 0, capS: 0, firstAt: null, sent: false };      // (firstAt: the first finish on the lobby clock, ms)
+  // the cap: the slowest bike's bronze among the riders × laps × 2 (an open road is one run); the host's at START, in the start message
+  function raceCap(m) {
+    const L = LB(), ids = Array.isArray(m.riders) ? m.riders : L.list().map((q) => q.id), tr = AX.TRACKS[m.track] ? m.track : S.track;
+    const bikes = ids.map((id) => (L.peers[id] || {}).bike).filter((b) => AX.BIKES[b]); if (!bikes.length) bikes.push(S.bike);
+    return AX.LobbyRules.cap(Math.max(...bikes.map((b) => AX.Medals.times(b, tr).b)), thumbTrack(tr).open ? 1 : Math.max(1, Math.min(20, m.laps | 0 || 3)));
+  }
+  // a finish at that moment of the lobby clock (the finisher's own, sent with it: a slow or hidden tab's race time is not the clock's)
+  function netFin(race, at) { if (race === NE.race && at > 0 && (NE.firstAt == null || at < NE.firstAt)) NE.firstAt = at; }
+  // a result in the lobby that no 'fin' brought (a lost message): from its own moment, or from now
+  function netFins() { for (const q of LB().list()) if (q.res && q.res.race === NE.race && q.res.time != null) netFin(NE.race, q.res.at || AX.Online.now()); }
+  function netEndAt() { return NE.race && NE.startAt ? AX.LobbyRules.endAt({ startAt: NE.startAt, firstFinAt: NE.firstAt, capS: NE.capS }) : null; }
+  // the HUD's ENDE IN: whole seconds, once the first finisher is in
+  function netEndIn() {
+    if (!G.net || G.net.ended || NE.race !== G.net.race) return null; netFins(); if (NE.firstAt == null) return null;
+    const at = netEndAt(); return at == null ? null : Math.max(0, Math.ceil((at - AX.Online.now()) / 1000));
+  }
+  // the host's watch on the end, twice a second (a timer: he may be back in the lobby, or his tab hidden)
+  function netEndTick() {
+    const L = LB(); if (!NE.race || NE.sent || L.status !== 'in' || !L.isHost()) return;
+    netFins(); const at = netEndAt(); if (at == null || AX.Online.now() < at) return;
+    NE.sent = true;
+    if (!L.list().some((q) => q.race === NE.race && (q.st === 'race' || q.st === 'watch'))) return;      // (everyone back in the lobby already)
+    const m = { k: 'end', race: NE.race, at }; L.send(m); lobbyMsg(m);
+  }
+  // the end: still on the road - out (the bike rides on behind the results, as after a finish); the results say so for everyone
+  function netEnd() {
+    const n = G.net, p = G.player; if (n.ended) return; n.ended = true; if (NE.race === n.race) NE.sent = true;
+    if (!G.spectate && p && !p.finished && (G.state === 'race' || G.state === 'countdown')) {
+      n.fins[LB().meta ? LB().meta.id : 'me'] = null; p.finished = true;
+      G.ai[0] = new AX.AIRider(p, G.track, 0.82, 5); G.ai[0].react = 0; p.assist = AX.ASSISTS.easy;
+      showResults();
+    } else if (G.state === 'results') { LISTS.r.sel = 0; showResults(); }      // (nothing left to watch: back to the lobby is next)
+  }
   /* watching a race (js/netrec.js, the viewer): the same world and race as the riders, but no run of your own - your bike is parked
      and hidden, you send nothing, and you are in no standings. A spectator still on the last race is taken into the next one */
   function startNetWatch(m) { startNet(m, true); }
@@ -1466,6 +1508,7 @@
     G.spectate = watch;
     G.net = { code: L.code, race: m.race, startAt: m.at, goAt: m.at || null, laps: Math.max(1, Math.min(20, m.laps | 0 || 3)), fins: {}, names: {}, lastSend: 0 };
     for (const q of L.list()) G.net.names[q.id] = q.name;
+    Object.assign(NE, { race: m.race, startAt: m.at || 0, capS: m.cap || raceCap(m), firstAt: null, sent: false });
     // everyone on his own grid slot: the riders' order (the same in every browser), turned by one place each race so pole goes round;
     // a spectator's parked bike behind them all
     { const ids = Array.isArray(m.riders) ? m.riders : L.list().map((q) => q.id), me = ids.indexOf(L.meta.id); G.net.slot = watch ? ids.length : me < 0 ? 0 : (me + m.race) % Math.max(1, ids.length); }
@@ -1481,6 +1524,7 @@
   }
   function lobbyChanged() {
     const L = LB(), h = L.peers[L.host()];
+    kickAgain();
     // the lobby's track, laps and sky are the host's; a new host (the old one left) carries them on
     if (h && L.meta && h.id !== L.meta.id && h.track && (h.track !== L.meta.track || (h.laps || 3) !== (L.meta.laps || 3) || (h.sky || 'violet') !== (L.meta.sky || 'violet'))) { L.update({ track: h.track, laps: h.laps || 3, sky: h.sky || 'violet' }); return; }
     followLobby(); if (MS.prep) prepGo(false);
@@ -1510,10 +1554,18 @@
   function lobbyMsg(m) {
     if (m.k === 'prep') lobbyPrep(m);
     else if (m.k === 'start') { if (racesIn(m)) startNetRace(m); else startNetWatch(m); }
-    else if (m.k === 's' && G.net && m.r === G.net.race && m.f && Array.isArray(m.d)) { const r = remoteFor(m.f), st = AX.unpackState(m.d); if (!G.net.goAt && st.rt > 0) G.net.goAt = AX.NetRec.goAt(st);
+    else if (m.k === 's' && G.net && m.r === G.net.race && m.f && Array.isArray(m.d)) { const r = remoteFor(m.f), st = AX.unpackState(m.d); if (!G.net.goAt && st.rt > 0) { G.net.goAt = AX.NetRec.goAt(st); if (NE.race === m.r && !NE.startAt) NE.startAt = G.net.goAt; }
       if (G.netRec && !G.netRec.closed && raceOver()) AX.NetRec.close(G.netRec);      // (everyone is in: the recording is done)
       if (G.netRec && G.netRec.race === m.r) AX.NetRec.add(G.netRec, m.f, { name: r.name, bike: AX.BIKES[m.b] ? m.b : r.b.spec.id, mapCol: r.b.mapCol }, st); if (!r.buf.length || st.ts > r.buf[r.buf.length - 1].ts) { r.buf.push(st); if (r.buf.length > 40) r.buf.shift(); } remoteBike(r, AX.BIKES[m.b] ? m.b : (LB().peers[m.f] || {}).bike); }
-    else if (m.k === 'fin' && G.net && m.race === G.net.race && m.f) { G.net.fins[m.f] = m.time; if (G.state === 'results') showResults(); }
+    else if (m.k === 'fin' && m.f) { if (m.time != null) netFin(m.race, m.at || AX.Online.now()); if (G.net && m.race === G.net.race) { G.net.fins[m.f] = m.time; if (G.state === 'results') showResults(); } }
+    else if (m.k === 'end' && G.net && m.race === G.net.race && m.f === LB().host()) netEnd();
+    else if (m.k === 'kick') { const L = LB(); if (L.meta && m.id === L.meta.id && m.f && m.f === L.host() && m.f !== L.meta.id) kickedOut(); }      // (only the host kicks)
+  }
+  // kicked by the host: out of the lobby, with the message (mid-join: once in)
+  function kickedOut() {
+    const L = LB(); if (L.status === 'joining') { setTimeout(kickedOut, 250); return; }
+    if (L.status !== 'in') return;
+    leaveLobby(); toast(T.lbKicked, 'warn', 5000);
   }
   // the others on the road: each one a whole bike, fed with the states he sends, drawn 140 ms behind so there is always a pair to blend
   const NET_DELAY = 140, NET_LERP = AX.NET_LERP;      // (the fields blended between two states: js/netrec.js)
@@ -1708,7 +1760,7 @@
     $('resSub').textContent = T.netHead + ' · ' + AX.TRACKS[S.track].name;
     $('resTitle').textContent = rows[mine] && rows[mine].fin != null ? (mine + 1) + '. ' + T.place : '–';
     $('resTable').innerHTML = rows.map((r, i) => '<tr class="' + (r.me ? 'me' : '') + '"><td>' + (r.fin != null ? i + 1 : '') + '</td><td>' + escH(r.name) + (r.ok === false ? ' <small>(' + T.netNotCounted + ')</small>' : '') +
-      '</td><td class="bk">' + escH((AX.BIKES[r.bike] || { name: '' }).name) + '</td><td class="t">' + (r.fin != null ? (r === lead ? AX.formatTime(r.fin) : '+' + (r.fin - lead.fin).toFixed(3)) : r.gone ? T.netGone : T.netRiding) + '</td></tr>').join('');
+      '</td><td class="bk">' + escH((AX.BIKES[r.bike] || { name: '' }).name) + '</td><td class="t">' + (r.fin != null ? (r === lead ? AX.formatTime(r.fin) : '+' + (r.fin - lead.fin).toFixed(3)) : r.gone ? T.netGone : G.net.ended ? T.netDnf : T.netRiding) + '</td></tr>').join('');
     const tf = G.lastFinish, dl = $('resDelta'); if (tf) { dl.textContent = AX.formatTime(tf); dl.classList.add('up'); }
   }
   /* replay: the run just ridden, from its tape, on the player's own bike - the HUD, the cameras and the sound all work as in the run */
@@ -1837,7 +1889,7 @@
     }
     if (AX.Photo) AX.Photo.show($('results'), S.lang);
     G.watchRest = false;
-    LISTS.r.items = (G.net ? [{ label: T.toLobby, run: backToLobby }].concat(!G.spectate && !raceOver() ? [{ label: T.watchRest, run: watchRest }] : []) : [{ label: T.again, cls: 'big', run: restart }]).concat(!race && G.lastTape && G.lastTape.snap && (!G.net || (!G.spectate && raceOver())) ? [{ label: T.replay, run: startReplay }] : [],
+    LISTS.r.items = (G.net ? [{ label: T.backLobby, run: backToLobby }].concat(!G.spectate && !raceOver() ? [{ label: T.watchRest, run: watchRest }] : []) : [{ label: T.again, cls: 'big', run: restart }]).concat(!race && G.lastTape && G.lastTape.snap && (!G.net || (!G.spectate && raceOver())) ? [{ label: T.replay, run: startReplay }] : [],
       !race && G.sub && G.sub.state === 'noname' ? [{ label: T.subBtn, run: () => askName(() => submitRun()) }] : [], G.net ? [] : [{ label: T.toMenu, run: () => toMenu() }]);
     LISTS.r.sel = G.state === 'results' ? Math.min(LISTS.r.sel || 0, LISTS.r.items.length - 1) : 0; renderList(LISTS.r);
     renderSub();
@@ -1845,7 +1897,9 @@
   }
 
   /* ------------------------------------------------------------------ menu UI: screens are short lists, driven by keys or mouse */
-  const MS = { scr: 'main', row: 4, corner: 0, chip: 0 };      // the main screen: rows 0 track, 1 bike, 2 setup chips, 3 mode, 4 START, 5 the corner (settings, controls, name)
+  // the main screen: rows 0 track, 1 bike, 2 setup chips, 3 mode, 4 START, 5 the corner (settings, controls, name); in a lobby kicked holds
+  // the ids the host put out of it, kickAsk the one he is asked about (RAUSWERFEN?)
+  const MS = { scr: 'main', row: 4, corner: 0, chip: 0, kicked: new Set(), kickAsk: null };
   const LISTS = { m: { el: 'mList', note: 'mNote', items: [], sel: 0 }, p: { el: 'pList', note: 'pNote', items: [], sel: 0 }, r: { el: 'rList', items: [], sel: 0 } };
   const keyList = (arr) => arr.map(([k, l]) => '<span>' + k.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('') + ' ' + l + '</span>').join('');
   /* a hint row (T.hint, T.nav, T.replayHint ...) for what is in the hands: the keys, or T.<name>Pad with each {action} as the symbol of the
@@ -2053,7 +2107,8 @@
      them in place of the modes: what the host picks a guest sees locked; START is the host's START, a guest's READY */
   function renderMain() {
     if (PAGES[MS.scr]) { renderPage(); return; }
-    const el = $('mMain'), lob = MS.scr === 'lobby', cn = lob ? lobbyCorner() : cornerItems(), fo = (k) => (onRow(k) ? ' focus' : ''), lk = hostPicks() ? ' locked' : '';
+    const el = $('mMain'), lob = MS.scr === 'lobby'; if (lob) lobbyFocus();
+    const cn = lob ? lobbyCorner() : cornerItems(), fo = (k) => (onRow(k) ? ' focus' : ''), lk = hostPicks() ? ' locked' : '';
     if (!modesOn().includes(S.pick)) S.pick = 'tt';
     MS.corner = clamp(MS.corner, 0, cn.length - 1);
     const prev = flipFrom(el);
@@ -2080,8 +2135,20 @@
     const host = !hostPicks(), laps = !thumbTrack(LB().track() || S.track).open;
     return LROWS.filter((k) => (k === 'track' || k === 'weather' ? host : k === 'laps' ? host && laps : k === 'players' ? host && lobbyOthers().length > 0 : k === 'start' ? inLobby() : true));
   }
-  // what the host can do with the player he has chosen in the list (Task 10 puts 'rauswerfen' here): [{ label, run }]
-  function playerActs(q) { return []; }
+  // what the host can do with the player he has chosen in the list: [{ label, run }]. RAUSWERFEN asks once more (RAUSWERFEN?), then kicks
+  function playerActs(q) {
+    if (!LB().isHost()) return [];
+    const ask = MS.kickAsk === q.id;
+    return [{ label: ask ? T.lbKickAsk : T.lbKick, run: () => { if (ask) kick(q.id); else { MS.kickAsk = q.id; renderMain(); } } }];
+  }
+  // the host puts one out: he leaves on the message, and goes again whenever he comes back (kickAgain)
+  function kick(id) { MS.kickAsk = null; MS.kicked.add(id); LB().send({ k: 'kick', id }); renderMain(); }
+  // one kicked who is still (or again) in the lobby gets the kick again: on every presence sync, and every 2 s (lobbyTick: a message can get lost)
+  function kickAgain() { const L = LB(); if (!MS.kicked.size || L.status !== 'in' || !L.isHost()) return; for (const q of L.list()) if (MS.kicked.has(q.id)) L.send({ k: 'kick', id: q.id }); }
+  // the lobby's timer, twice a second: the race's end (the host's) and the kicks again
+  function lobbyTick() { netEndTick(); if ((MS.tick = (MS.tick || 0) + 1) % 4 === 0) kickAgain(); }
+  // a row that is no longer drawn (the players row after the last guest went, the laps on an open road): focus to START
+  function lobbyFocus() { const k = LROWS[MS.row]; if ((k === 'players' && !lobbyOthers().length) || (k === 'laps' && thumbTrack(LB().track() || S.track).open)) MS.row = rowOf('start'); }
   // the corner: watch instead of riding, the link, leave (the lobby's own items, menuItems)
   const lobbyCorner = () => menuItems().filter((it) => it.id === 'watch' || it.id === 'copy' || it.id === 'leave').map((it) => [it.label, it.run]);
   // START in the lobby: a race already on - watch it; the host's START; a guest's READY (again: not ready)
@@ -2097,7 +2164,7 @@
     if (!thumbTrack(L.track() || S.track).open) h += '<div class="mm-row mm-modes lb-laps' + (onRow('laps') ? ' focus' : '') + (hostPicks() ? ' locked' : '') + '"><i>' + T.laps + '</i>' +
       LAP_STEPS.map((n) => '<span data-laps="' + n + '" class="' + (n === lobbyLaps() ? 'on' : '') + '">' + n + '</span>').join('') + '</div>';
     const others = lobbyOthers(); MS.pl = clamp(MS.pl || 0, 0, Math.max(0, others.length - 1));
-    const sel = onRow('players') ? others[MS.pl] : null;
+    const sel = onRow('players') ? others[MS.pl] : null; if (!sel || sel.id !== MS.kickAsk) MS.kickAsk = null;      // (RAUSWERFEN? goes when another player or row is chosen)
     h += '<div class="lb-list' + (sel ? ' focus' : '') + '">' + list.map((q) => {
       const watch = q.st === 'watch' || q.watch, st = q.st === 'race' ? T.lbInRace : watch ? T.lbWatches : q.id === host ? T.lbHost : q.ready ? '✓' : '…';
       const cls = q.st === 'race' ? 'busy' : watch ? 'watch' : q.ready || q.id === host ? 'ok' : '', acts = q === sel ? playerActs(q) : [];
@@ -2369,7 +2436,7 @@
   const thumbs = {}; function thumbTrack(id) { return thumbs[id] || (thumbs[id] = (G.track && G.track.id === id) ? G.track : new AX.Track(id)); }
   function initUI() {
     S.vol = Math.round(S.vol * 10) / 10;
-    AX.Online.Lobby.onchange = lobbyChanged; AX.Online.Lobby.onmsg = lobbyMsg;
+    AX.Online.Lobby.onchange = lobbyChanged; AX.Online.Lobby.onmsg = lobbyMsg; setInterval(lobbyTick, 500);
     $('mMain').addEventListener('click', mainClick); initSwipe(); $('mBack').addEventListener('click', () => { sound.init(); sound.click(); goBack(); });
     window.addEventListener('mousemove', (e) => { G.mx = (e.clientX / innerWidth) * 2 - 1; G.my = (e.clientY / innerHeight) * 2 - 1; });
     $('mBoard').addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-bike]'); if (b) { S.bbike = b.dataset.bike; save(); sound.click(); loadBoard(); } });
@@ -2548,6 +2615,6 @@
       if (lc) { G.linkLobby = lc; AX.Online.check().then((up) => { if (up) needName(() => joinLobby(lc)); }); }
     }, 40);
   }
-  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._camera = camera; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu, backToLobby, padStart, goScr, mainKey, navKey, renderMain, menuItems, pauseItems: () => LISTS.p.items, menuItem: (id) => { const it = menuItems().find((q) => q.id === id); if (it && it.run) it.run(); return !!it; } }; G._netOrder = () => netOrder(); G._lobbyMsg = (m) => lobbyMsg(m); /* (hooks for tools/net/lobby-checks.md) */ G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
+  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._camera = camera; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu, backToLobby, padStart, goScr, mainKey, navKey, renderMain, menuItems, pauseItems: () => LISTS.p.items, menuItem: (id) => { const it = menuItems().find((q) => q.id === id); if (it && it.run) it.run(); return !!it; } }; G._netOrder = () => netOrder(); G._lobbyMsg = (m) => lobbyMsg(m); G._netEnd = () => ({ ne: Object.assign({}, NE), at: netEndAt(), endIn: netEndIn(), now: AX.Online.now() }); /* (hooks for tools/net/lobby-checks.md) */ G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
   boot();
 })();

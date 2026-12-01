@@ -1,0 +1,142 @@
+/* APEX: the lobby's rules (Phase 1 design E, Task 10). Three browsers in one lobby (tools/lobbyserve.py, no Supabase), each its own origin:
+   A (localhost) first, the host; B (127.0.0.1) and C ([::1]) guests.
+   - Kick: the host picks C in the player list, Enter asks RAUSWERFEN?, Enter again kicks: C is out of the lobby with the message, the
+     code gone from his address. C opens the lobby link again: kicked again within 3 s, the host doing nothing (he sends the kick again
+     on the presence sync). A guest cannot kick.
+   - Focus: the host's laps row goes when the track becomes an open road, the players row when the last guest leaves: focus to START.
+   - Race end: A and B race on Waldring, 1 lap. A finishes (put on the line), B stands. B's HUD shows ENDE IN from A's finish; the clock
+     run 40 s ahead on every page: B is out (nicht im Ziel) within 46 s of A's finish, his results have ZURÜCK ZUR LOBBY chosen, and one
+     Enter takes him to the lobby on START.
+   Writes shots/task-10-endin.png (B's HUD countdown, 1280x720) when run with SHOTS=dir.   node tools/ui/lobby_rules.check.mjs */
+import fs from 'fs';
+import path from 'path';
+import { startServer, openGame, sleep } from './lib.mjs';
+
+let bad = 0;
+const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) bad++; };
+const shots = process.env.SHOTS;
+const ROWS = ['track', 'weather', 'bike', 'setup', 'laps', 'players', 'start', 'corner'];      // the lobby's rows (APEX._ms.row is an index into these)
+const row = (p) => p.ev('APEX._ms.row').then((i) => ROWS[i]);
+const me = (n) => ({ apex_online_v1: { id: 'test-' + n, secret: 'secret-' + n, name: n } });
+const KICKED = 'Vom Gastgeber aus der Lobby entfernt.', ASK = 'RAUSWERFEN?', END_IN = 'ENDE IN', DNF = 'nicht im Ziel', BACK = 'ZURÜCK ZUR LOBBY';
+const IN = 'window.AX && AX.Online.Lobby.status === "in" && APEX.state === "menu" && APEX.world && document.getElementById("loading").classList.contains("hidden")';
+
+async function inLobby(p, who) {
+  try { await p.waitFor(IN, 300000); }
+  catch (e) { throw new Error(who + ' not in the lobby: ' + await p.ev('JSON.stringify({ lobby: window.AX && AX.Online.Lobby.status, state: window.APEX && APEX.state, world: !!(window.APEX && APEX.world), msg: window.APEX && APEX._ms.lobbyMsg })').catch(() => '?')); }
+}
+const selRow = (p) => p.ev('(document.querySelector("#mMain .lobby-panel .lb-pl.on") || {}).textContent || ""');
+const toastOf = (p) => p.ev('(() => { const t = document.getElementById("toast"); return { text: t.textContent, shown: t.classList.contains("show") && t.getClientRects().length > 0 }; })()');
+
+const srv = await startServer({ lobby: true });
+let A, B, C;
+try {
+  const set = (bike, quality = 'trash') => ({ track: 'waldring', laps: 1, bike, sky: 'violet', lang: 'de', quality });      // (light graphics: three swiftshader pages at once)
+  A = await openGame(srv.port, { host: 'localhost', query: '?lobby=TESTA', storage: me('Anna'), settings: set('corsa') });
+  await inLobby(A, 'A');
+  B = await openGame(srv.port, { host: '127.0.0.1', query: '?lobby=TESTA', storage: me('Bert'), settings: set('supermoto', 'low'), size: [1280, 720] });
+  await inLobby(B, 'B');
+  C = await openGame(srv.port, { host: '[::1]', query: '?lobby=TESTA', storage: me('Cleo'), settings: set('strada') });
+  await inLobby(C, 'C');
+  await A.waitFor('AX.Online.Lobby.list().length === 3', 20000);
+  ok(await A.ev('AX.Online.Lobby.isHost()'), 'A hosts a lobby of three');
+
+  // a guest cannot kick: the others take a kick only from the host
+  await B.ev('AX.Online.Lobby.send({ k: "kick", id: "test-Anna" })'); await sleep(1500);
+  ok(await A.ev('AX.Online.Lobby.status') === 'in', 'a kick sent by a guest: the host stays');
+
+  // the host picks C in the list: Enter asks, Enter again kicks
+  await A.ev(`(() => { const L = AX.Online.Lobby, s0 = L.send; window.__kicks = []; L.send = (m) => { if (m.k === 'kick') window.__kicks.push({ id: m.id, t: Date.now() }); return s0(m); }; })()`);
+  ok(await row(A) === 'start', 'A starts on START');
+  await A.key('ArrowUp'); ok(await row(A) === 'players', 'A: ArrowUp: the players row');
+  for (let k = 0; k < 3 && !(await selRow(A)).includes('Cleo'); k++) await A.key('ArrowRight');
+  ok((await selRow(A)).includes('Cleo'), 'A: Cleo chosen in the list');
+  await A.key('Enter');
+  const ask = await A.ev('(document.querySelector("#mMain .lobby-panel .lb-pl.on .pbtn") || {}).textContent || ""');
+  ok(ask === ASK, 'A: Enter on her row asks ' + ASK + ' (' + ask + ')');
+  await sleep(500); ok(await C.ev('AX.Online.Lobby.status') === 'in', 'C: still in after the question');
+  await A.key('Enter');
+  try { await C.waitFor('AX.Online.Lobby.status === "off"', 5000); } catch (e) { /* below */ }
+  ok(await C.ev('AX.Online.Lobby.status') === 'off', 'C: out of the lobby after the second Enter');
+  const t1 = await toastOf(C);
+  ok(t1.text === KICKED && t1.shown, 'C: the message "' + KICKED + '" on screen (' + JSON.stringify(t1) + ')');
+  ok(!(await C.ev('location.search')).includes('lobby'), 'C: the code is gone from his address (' + await C.ev('location.href') + ')');
+  try { await A.waitFor('AX.Online.Lobby.list().length === 2', 10000); } catch (e) { /* below */ }
+  ok(await A.ev('AX.Online.Lobby.list().length') === 2, 'A: two left in the lobby');
+
+  // C opens the lobby link again: kicked again within 3 s, the host doing nothing
+  const k0 = (await A.ev('window.__kicks')).length;
+  await C.reload();
+  // (the host sends the kick the moment he sees her back in the lobby: from then on, 3 s)
+  try { await A.waitFor('window.__kicks.length > ' + k0, 300000); }
+  catch (e) { throw new Error('the host never sent the kick again: ' + await C.ev('JSON.stringify({ href: location.href, st: window.AX && AX.Online.Lobby.status, scr: window.APEX && APEX._ms.scr, toast: document.getElementById("toast").textContent })').catch(() => '?') + ' A sees ' + await A.ev('AX.Online.Lobby.list().map((q) => q.id).join()')); }
+  // (from when the host sees her, or - if later - from when her page is free to act: building the boot world blocks a page for
+  // 10 s and more, under swiftshader on a busy machine far longer, and no message is handled meanwhile)
+  const tSeen = (await A.ev('window.__kicks'))[k0].t;
+  await C.waitFor('window.APEX && APEX.world && document.getElementById("loading").classList.contains("hidden")', 300000); const tFree = Date.now();
+  const tin = Math.max(tSeen, tFree - 250);      // (the page answered within a poll of being free)
+  try { await C.waitFor('AX.Online.Lobby.status === "off" && document.getElementById("toast").textContent === ' + JSON.stringify(KICKED), Math.max(500, 3000 - (Date.now() - tin))); } catch (e) { /* below */ }
+  const dt = Date.now() - tin, gone = await C.ev('AX.Online.Lobby.status') === 'off';
+  ok(gone && dt <= 3000, 'C opens the link again: kicked again within 3 s (' + dt + ' ms; the host saw her ' + ((tFree - tSeen) / 1000).toFixed(1) + ' s before her page was free; ' + await C.ev('AX.Online.Lobby.status') + ')');
+  const kicks = (await A.ev('window.__kicks')).slice(k0);
+  ok(kicks.some((k) => k.id === 'test-Cleo'), 'A sent the kick again by itself on the presence sync (' + kicks.length + ')');
+  ok((await toastOf(C)).text === KICKED && !(await C.ev('location.search')).includes('lobby'), 'C: the message again, the code gone again');
+  await C.close(); C = null;
+  try { await A.waitFor('AX.Online.Lobby.list().length === 2', 10000); } catch (e) { /* below */ }
+
+  // focus: the laps row goes with an open road
+  await A.ev('APEX._ms.row = ' + ROWS.indexOf('laps') + '; APEX._ui.renderMain()');
+  ok(await row(A) === 'laps', 'A: on the laps row');
+  await A.ev('APEX._settings.track = "pass"; AX.Online.Lobby.update({ track: "pass" })'); await sleep(200);
+  ok(await row(A) === 'start' && !!(await A.ev('document.querySelector("#mMain .act-start.focus")')), 'A: the track an open road (no laps row): focus on START (' + await row(A) + ')');
+  await A.ev('APEX._settings.track = "waldring"; AX.Online.Lobby.update({ track: "waldring", laps: 1 })');
+  await B.waitFor('APEX._settings.track === "waldring"', 10000);
+
+  // the race: B ready, A START
+  ok(await row(B) === 'start', 'B on START'); await B.key('Enter');
+  await A.waitFor('AX.Online.Lobby.peers["test-Bert"] && AX.Online.Lobby.peers["test-Bert"].ready', 20000);
+  await A.ev('APEX._ms.row = ' + ROWS.indexOf('start')); await A.key('Enter');
+  await A.waitFor('APEX.state === "race"', 300000); await B.waitFor('APEX.state === "race"', 300000);
+  await sleep(1500);
+  ok(!(await B.ev('document.getElementById("hRem").textContent')).includes(END_IN), 'B: no ENDE IN before anyone finished (' + await B.ev('document.getElementById("hRem").textContent') + ')');
+
+  // A on the line: one step and he is through
+  await A.ev('(() => { const p = APEX.player; if (p.lap < 0) p.lap = 0; p.prog = APEX.track.length + 0.5; APEX._step(1); })()');
+  await A.waitFor('APEX.player.finished', 5000); const tfin = Date.now();
+  ok(await A.ev('APEX.player.finished && APEX.net && APEX.net.fins[AX.Online.Lobby.meta.id] > 0'), 'A finished (' + await A.ev('APEX.net && APEX.net.fins[AX.Online.Lobby.meta.id]') + ' s)');
+  // (30 s: under swiftshader on a busy machine a page may draw a frame only every few seconds)
+  try { await B.waitFor('document.getElementById("hRem").textContent.includes(' + JSON.stringify(END_IN) + ')', 30000); } catch (e) { /* below */ }
+  const rem = await B.ev('document.getElementById("hRem").textContent'), secs = +((/ENDE IN\s*(\d+)/.exec(rem) || [])[1]), since = (Date.now() - tfin) / 1000;
+  ok(secs <= 45 && secs >= 45 - since - 2, 'B: the HUD shows ENDE IN ' + secs + ' s, ' + since.toFixed(1) + ' s after A\'s finish (' + rem + ')');
+  if (shots) { fs.mkdirSync(shots, { recursive: true }); await B.shot(path.join(shots, 'task-10-endin.png')); }
+
+  // 40 s on: B is out
+  for (const p of [A, B]) await p.ev('void (AX.Online.now = () => Date.now() + 40000)');
+  const ne0 = { A: await A.ev('APEX._netEnd()'), B: await B.ev('APEX._netEnd()') };
+  try { await B.waitFor('APEX.state === "results"', 46000 - (Date.now() - tfin)); } catch (e) { /* below */ }
+  const tres = Date.now() - tfin;
+  ok(await B.ev('APEX.state') === 'results' && tres <= 46000, 'B: the results ' + (tres / 1000).toFixed(1) + ' s after A\'s finish' + (tres > 46000 ? ' ' + JSON.stringify(ne0) : ''));
+  const btab = await B.ev('document.getElementById("resTable").textContent');
+  ok(btab.includes(DNF) && await B.ev('APEX.net.fins[AX.Online.Lobby.meta.id] === null'), 'B: his row says ' + DNF + ' (' + btab + ')');
+  const bsel = await B.ev('(document.querySelector("#rList .m-item.sel") || {}).textContent || ""');
+  ok(bsel === BACK, 'B: ' + BACK + ' is chosen (' + bsel + ')');
+  try { await A.waitFor('APEX.state === "results" && document.getElementById("resTable").textContent.includes(' + JSON.stringify(DNF) + ')', 10000); } catch (e) { /* below */ }
+  ok((await A.ev('document.getElementById("resTable").textContent')).includes(DNF), 'A: B is ' + DNF + ' in his results too');
+  ok(!(await A.ev('APEX._ui.menuItems && [...document.querySelectorAll("#rList .m-item")].map((e) => e.textContent).join("|")')).includes('DEN ANDEREN ZUSEHEN'), 'A: nobody left to watch');
+
+  // one press back to the lobby, on START
+  await B.key('Enter');
+  await B.waitFor('APEX.state === "menu" && APEX._ms.scr === "lobby"', 10000);
+  ok(await row(B) === 'start', 'B: one Enter: the lobby, on START (' + await row(B) + ')');
+  await A.key('Enter'); await A.waitFor('APEX.state === "menu" && APEX._ms.scr === "lobby"', 10000);
+  ok(await row(A) === 'start', 'A: one Enter: the lobby, on START');
+
+  // focus: the players row goes with the last guest
+  await A.key('ArrowUp'); ok(await row(A) === 'players', 'A: on the players row');
+  await B.ev('APEX._ui.menuItem("leave")');
+  try { await A.waitFor('AX.Online.Lobby.list().length === 1', 10000); } catch (e) { /* below */ }
+  await sleep(200);
+  ok(await row(A) === 'start' && !!(await A.ev('document.querySelector("#mMain .act-start.focus")')), 'A: the last guest gone: focus on START (' + await row(A) + ')');
+} catch (e) { bad++; console.log('FAIL ' + e.message); }
+finally { if (A) await A.close(); if (B) await B.close(); if (C) await C.close(); srv.stop(); }
+process.exit(bad ? 1 : 0);

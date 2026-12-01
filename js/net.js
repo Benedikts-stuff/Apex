@@ -4,7 +4,9 @@
      best on the lobby track with that bike, any weather; wet: it was in the wet; null: none). The host is whoever came first;
      if he leaves, the next one is host. The host's presence also carries the lobby's track, laps and sky.
    - broadcast 'm': { k: 'start', race, at, track, laps, sky } from the host · { k: 's', r, d } a rider's state, several times a second ·
-     { k: 'fin', race, time } a rider in the finish.
+     { k: 'fin', race, time } a rider in the finish · { k: 'kick', id } from the host: that one leaves the lobby (again whenever he comes
+     back) · { k: 'end', race, at } from the host, once: the race is over (45 s after the first finisher, or its cap - js/lobbyrules.js),
+     whoever is still riding is out. The start also carries cap (s), the race's hard limit.
    Everyone rides his own bike in his own browser; the others are drawn from their states. Nothing collides.
    The realtime library (supabase-js) comes from a CDN the first time a lobby is opened. */
 (function (root) {

@@ -6,7 +6,7 @@
   function makeChannel(name, cfg) {
     const key = (cfg && cfg.config && cfg.config.presence && cfg.config.presence.key) || Math.random().toString(36).slice(2);
     const url = '/rt/' + encodeURIComponent(name), hs = { presence: [], broadcast: [] };
-    let state = {}, seq = 0, pv = -1, alive = false, statusCb = null;
+    let state = {}, seq = -1, pv = -1, alive = false, statusCb = null;      // (seq -1: the first poll starts from now - like Supabase, no broadcasts from before you came)
     const ch = {
       on(type, filter, cb) { if (hs[type]) hs[type].push(cb); return ch; },
       presenceState() { const o = {}; for (const k in state) o[k] = [Object.assign({ presence_ref: k }, state[k])]; return o; },

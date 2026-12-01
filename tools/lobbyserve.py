@@ -1,12 +1,12 @@
 """APEX lobby test server: the game folder plus a stand-in for the online parts, so two browser tabs can meet in a lobby
-without Supabase or Vercel.  python3 tools/lobbyserve.py 8651  ->  http://localhost:8651 (host) and http://127.0.0.1:8651 (guest):
-two origins, two localStorages, two players.
+without Supabase or Vercel.  python3 tools/lobbyserve.py 8651  ->  http://localhost:8651 (host) and http://127.0.0.1:8651 (guest), and http://[::1]:8651
+(a third): one origin, one localStorage, one player each.
 - /api/config, /api/time, /api/player answer like the real functions (no database: the leaderboard says "offline").
 - /rt/<channel>: a tiny realtime relay (presence and broadcast) for tools/lobbymock.js, which index.html loads instead of
   supabase-js (window.APEX_SB_LIB, see js/net.js). Presence goes when a tab untracks or stops polling for 60 s
   (building a track blocks a tab for 10 s and more).
 No caching, like serve.py."""
-import http.server, socketserver, os, sys, json, time, uuid, secrets, threading
+import http.server, socketserver, socket, errno, os, sys, json, time, uuid, secrets, threading
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8651
@@ -41,7 +41,7 @@ class H(http.server.SimpleHTTPRequestHandler):
                     gone = [k for k, v in c['pres'].items() if now - v['seen'] > 60]
                     for k in gone: del c['pres'][k]
                     if gone: c['pv'] += 1
-                    msgs = [m for m in c['msgs'] if m[0] > since and m[1] != key]
+                    msgs = [m for m in c['msgs'] if m[0] > since and m[1] != key] if since >= 0 else []      # (since -1: a new subscriber, nothing from before)
                     out = {'seq': c['seq'], 'pv': c['pv'], 'presence': {k: v['meta'] for k, v in c['pres'].items()}, 'msgs': [m[2] for m in msgs]}
                 if msgs or out['pv'] != pv or time.time() - t0 > 3: return self.j(200, out)
                 time.sleep(0.05)
@@ -68,4 +68,9 @@ class H(http.server.SimpleHTTPRequestHandler):
         return self.j(404, {'error': 'not found'})
 
 socketserver.ThreadingTCPServer.allow_reuse_address = True
+class H6(socketserver.ThreadingTCPServer): address_family = socket.AF_INET6
+try:      # http://[::1]:PORT too: a third origin for a third rider (tools/ui/lobby_rules.check.mjs); loopback only, like 127.0.0.1
+    s6 = H6(('::1', PORT), H); threading.Thread(target=s6.serve_forever, daemon=True).start()
+except OSError as e:
+    if e.errno == errno.EADDRINUSE: sys.exit(1)      # (another server has the port on ::1: 'localhost' could reach it - the checks take another port)
 with socketserver.ThreadingTCPServer(('127.0.0.1', PORT), H) as httpd: httpd.serve_forever()
