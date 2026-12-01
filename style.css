@@ -238,6 +238,10 @@ td.fl { color: var(--purple); }
   color: var(--paper); background: rgba(20, 21, 24, 0.6); border: 1px solid var(--rule); border-radius: 4px; outline: none; }
 #nameBox input:focus { border-color: var(--accent); }
 #nameBox .name-hint { font-size: 12px; letter-spacing: 0.12em; color: var(--paper-dim); }
+#nameBox.take input { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; opacity: 0; border: 0; }
+#nameBox .take-btns { display: none; }
+#nameBox.take .take-btns { display: flex; gap: 14px; margin: 22px 0 18px; }
+#nameBox .take-btns .pbtn.on { border-color: var(--accent); color: var(--accent); }
 #nameBox h2 { font-size: 32px; letter-spacing: 0.06em; margin: 16px 0 10px; }
 #nameBox .name-why { font-size: 14px; line-height: 1.5; color: var(--paper-dim); letter-spacing: 0.03em; max-width: 460px; }
 table.board tr.gap td { padding-top: 0; padding-bottom: 0; line-height: 1; color: var(--paper-dim); }
@@ -360,7 +364,7 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
   font-size: clamp(24px, 3.6vh, 40px); font-weight: 700; letter-spacing: 0.4em; text-indent: 0.4em; color: #141518; background: var(--accent); cursor: pointer; text-shadow: none;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); transition: filter 0.15s, box-shadow 0.15s; }
 .act-start:hover, .act-start.focus { filter: brightness(1.12); box-shadow: 0 0 0 3px rgba(243, 239, 230, 0.6), 0 10px 30px rgba(0, 0, 0, 0.35); }
-.mm-corner { position: absolute; right: 2.4vw; bottom: 2.6vh; display: flex; gap: 18px; font-size: 12px; font-weight: 600; letter-spacing: 0.18em; color: var(--paper-faint, var(--paper-dim)); }
+.mm-corner { position: absolute; right: 2.4vw; bottom: 2.6vh; display: flex; flex-wrap: wrap; justify-content: flex-end; max-width: 34vw; gap: 0 18px; font-size: 12px; font-weight: 600; letter-spacing: 0.18em; color: var(--paper-faint, var(--paper-dim)); }
 .mm-corner span { cursor: pointer; padding: 4px 0; border-bottom: 1px solid transparent; }
 .mm-corner span:hover { color: var(--paper); }
 .mm-corner.focus span.on { color: var(--paper); border-bottom-color: var(--accent); }

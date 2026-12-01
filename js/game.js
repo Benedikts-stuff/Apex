@@ -89,6 +89,9 @@
   // the lobby's rules: the host kicks one out (asked once more), the race ends 45 s after the first finisher, the one still out is not counted
   Object.assign(STR.de, { lbKick: 'RAUSWERFEN', lbKickAsk: 'RAUSWERFEN?', lbKicked: 'Vom Gastgeber aus der Lobby entfernt.', endIn: 'ENDE IN', netDnf: 'nicht im Ziel', backLobby: 'ZURÜCK ZUR LOBBY', lbAtResults: 'beim Ergebnis' });
   Object.assign(STR.en, { lbKick: 'REMOVE', lbKickAsk: 'REMOVE?', lbKicked: 'The host removed you from the lobby.', endIn: 'ENDS IN', netDnf: 'DNF', backLobby: 'BACK TO THE LOBBY', lbAtResults: 'at the results' });
+  // continue on another device (a link with your player in its fragment)
+  Object.assign(STR.de, { trItem: 'AUF ANDEREM GERÄT WEITERFAHREN', trTake: 'Als %n weiterfahren? Die Zeiten dieses Browsers gehen verloren.', trWarn: 'Wer diesen Link hat, fährt unter deinem Namen.', trYes: 'JA', trNo: 'NEIN', trNav: [['← →', 'WÄHLEN'], ['Enter', 'OK'], ['Esc', 'NEIN']], trNavPad: [['D-Pad', 'WÄHLEN'], ['{confirm}', 'OK'], ['{back}', 'NEIN']] });
+  Object.assign(STR.en, { trItem: 'CONTINUE ON ANOTHER DEVICE', trTake: 'Continue as %n? The times of this browser will be lost.', trWarn: 'Whoever has this link rides under your name.', trYes: 'YES', trNo: 'NO', trNav: [['← →', 'SELECT'], ['Enter', 'OK'], ['Esc', 'NO']], trNavPad: [['D-Pad', 'SELECT'], ['{confirm}', 'OK'], ['{back}', 'NO']] });
   Object.assign(STR.de, { replay: 'WIEDERHOLUNG', replayHint: [['C', 'Kamera'], ['Esc', 'beenden']], replayHintNet: [['← →', 'Fahrer'], ['C', 'Kamera'], ['Esc', 'beenden']] }); Object.assign(STR.en, { replay: 'REPLAY', replayHint: [['C', 'Camera'], ['Esc', 'Stop']], replayHintNet: [['← →', 'Rider'], ['C', 'Camera'], ['Esc', 'Stop']] });
   Object.assign(STR.de, { board: 'BESTENLISTE', boardNote: 'Die schnellsten Zeiten aller Spieler auf dieser Strecke. Jede Zeit hat der Server aus ihrer Aufzeichnung nachgefahren.', allBikes: 'ALLE BIKES', bikeL: 'BIKE',
     nameL: 'NAME', nameSet: 'NAME FESTLEGEN', nameAsk: 'Dein Name für die Bestenliste', nameHint: '2 bis 16 Zeichen · Enter: OK · Esc: abbrechen', nameErr: 'Das ging nicht. Anderer Name, oder keine Verbindung?',
@@ -1279,9 +1282,14 @@
     let box = $('nameBox');
     if (!box) {
       box = document.createElement('div'); box.id = 'nameBox'; box.className = 'screen overlay';
-      box.innerHTML = '<div class="ov"><div class="ov-kicker" id="nameKick"></div><h2 id="nameAsk"></h2><p class="name-why" id="nameWhy"></p><input id="nameIn" maxlength="16" autocomplete="off" spellcheck="false"><div class="name-hint" id="nameHint"></div></div>'; document.body.appendChild(box);
+      box.innerHTML = '<div class="ov"><div class="ov-kicker" id="nameKick"></div><h2 id="nameAsk"></h2><p class="name-why" id="nameWhy"></p><input id="nameIn" maxlength="16" autocomplete="off" spellcheck="false"><div class="name-hint" id="nameHint"></div><div class="take-btns" id="takeBtns"></div></div>'; document.body.appendChild(box);
       $('nameIn').addEventListener('keydown', (e) => {
         e.stopPropagation();
+        if (box.mode === 'take') {      // (the transfer question: Left/Right choose, Enter answers, Esc is no)
+          if (e.key === 'Escape') takeAnswer(false); else if (e.key === 'Enter') takeAnswer(box.sel === 0);
+          else if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) { e.preventDefault(); box.sel = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? 0 : 1; takeDraw(); }
+          return;
+        }
         if (e.key === 'Escape') { closeName(); return; }
         if (e.key !== 'Enter') return;
         if (box.mode === 'code') { const c = AX.Online.Lobby.cleanCode($('nameIn').value); if (!c) { $('nameHint').textContent = T.codeErr; return; } const f = box.then; closeName(); if (f) f(c); return; }
@@ -1290,7 +1298,7 @@
         AX.Online.setName(v).then(() => { const f = box.then; for (const k in BOARD) BOARD[k].t = 0; closeName(); if (f) f(); }, () => { $('nameHint').textContent = T.nameErr; });
       });
     }
-    box.mode = 'name'; $('nameIn').maxLength = 16;
+    box.mode = 'name'; $('nameIn').maxLength = 16; box.classList.remove('take'); $('nameHint').removeAttribute('data-hint');
     box.then = then; $('nameKick').textContent = welcome ? T.welcome : T.board; $('nameAsk').textContent = T.nameAsk; $('nameWhy').textContent = T.nameWhy;
     $('nameHint').textContent = welcome ? T.nameHint.split(' · ')[0] + ' · ' + T.nameLater : T.nameHint; $('nameIn').value = (AX.Online.me && AX.Online.me.name) || '';
     box.classList.remove('hidden'); G.nameOpen = true; $('nameIn').focus(); setTimeout(() => $('nameIn').focus(), 30);
@@ -1298,6 +1306,21 @@
   function askCode(then) {
     askName(null); const box = $('nameBox'); box.mode = 'code'; box.then = then; $('nameIn').maxLength = 6; $('nameIn').value = '';
     $('nameKick').textContent = T.lobby; $('nameAsk').textContent = T.codeAsk; $('nameWhy').textContent = T.codeWhy; $('nameHint').textContent = T.codeHint;
+  }
+  /* a transfer link opened here (#me=, see boot): asked before it replaces this browser's player. The box is the name box with two
+     buttons; the (hidden) input keeps the keys and the pad's presses, Esc / B is NEIN, the answer is NEIN until chosen otherwise */
+  function askTake(me, then) {
+    askName(null); const box = $('nameBox'); box.mode = 'take'; box.then = then; box.me = me; box.sel = 1; box.classList.add('take'); $('nameIn').value = '';
+    $('nameKick').textContent = T.board; $('nameAsk').textContent = T.trTake.replace('%n', me.name); $('nameWhy').textContent = '';
+    $('nameHint').dataset.hint = 'trNav'; $('nameHint').innerHTML = hintHtml('trNav'); takeDraw();
+  }
+  function takeDraw() {
+    const box = $('nameBox'), el = $('takeBtns'); el.innerHTML = '';
+    [T.trYes, T.trNo].forEach((t, i) => { const b = document.createElement('div'); b.className = 'pbtn' + (box.sel === i ? ' on' : ''); b.textContent = t; b.onclick = () => takeAnswer(i === 0); el.appendChild(b); });
+  }
+  function takeAnswer(yes) {
+    const box = $('nameBox'), f = box.then; if (yes) { AX.Online.adopt(box.me); for (const k in BOARD) BOARD[k].t = 0; MS.lobbyNote = ''; }
+    closeName(); if (f) f(yes);
   }
   function closeName() { const box = $('nameBox'); if (box) box.classList.add('hidden'); G.nameOpen = false; if (G.state === 'menu') renderMenu(); }
   /* a circuit's time trial: every lap goes to the server in turn, as a piece of the tape. The server rides it from where its own bike
@@ -1924,7 +1947,7 @@
   function setFoot(id, name) { const el = $(id); el.dataset.hint = name; el.innerHTML = hintHtml(name); }
   function refreshHints() {
     if (G.hintName) $('hint').innerHTML = hintHtml(G.hintName);
-    document.querySelectorAll('#menu [data-hint]').forEach((el) => { if (el.innerHTML) el.innerHTML = hintHtml(el.dataset.hint); });
+    document.querySelectorAll('#menu [data-hint], #nameBox [data-hint]').forEach((el) => { if (el.innerHTML) el.innerHTML = hintHtml(el.dataset.hint); });
     if (G.state === 'menu' && MS.scr === 'controls') renderSide();      // (the controls page's pad column: the symbols of the pad in the hand)
   }
   function activeList() { return G.state === 'menu' ? LISTS.m : G.state === 'paused' || G.netMenu ? LISTS.p : LISTS.r; }
@@ -1991,7 +2014,13 @@
   function cornerItems() {
     const O = AX.Online, it = [[T.settings, () => goScr('settings')], [T.controls, () => goScr('controls')]];
     if (O.up) it.push([O.hasName() ? T.nameShort + ' · ' + O.me.name : T.nameSet, () => askName(() => { for (const k in BOARD) BOARD[k].t = 0; renderMenu(); })]);
+    if (O.up && O.hasName()) it.push([T.trItem, copyTransfer]);
     return it;
+  }
+  // the profile's link to carry the player to another device: copied, with the warning that it is a key
+  function copyTransfer() {
+    const l = AX.Online.transferLink(), warn = () => toast(T.trWarn, 'warn', 5000);
+    try { navigator.clipboard.writeText(l).then(warn, () => { toast(l, '', 12000); }); } catch (e) { toast(l, '', 12000); }
   }
   // the list turned so that the chosen one sits in the middle
   function trackCardMain(id) {
@@ -2616,6 +2645,7 @@
 
   /* ------------------------------------------------------------------ boot */
   function boot() {
+    const tr = AX.Online.parseTransfer(location.hash); if (location.hash.slice(0, 4) === '#me=') { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* file:// */ } }      // (a transfer link: the secret leaves the address bar at once)
     initUI(); applyLang(); resize(); $('loadText').textContent = T.loading; $('loadCredits').textContent = AX.TRACKS[S.track] && AX.TRACKS[S.track].real ? T.credits : ''; show('loading', true);
     setTimeout(async () => {
       try { await AX.Assets.ensureBike(S.bike); await AX.Assets.loadAll((f) => { $('loadText').textContent = T.loading + ' ' + Math.round(f * 100) + '%'; }); } catch (e) { console.warn('assets', e); }
@@ -2623,7 +2653,9 @@
       // the other bikes behind the menu, one by one: each one in, its card gets its picture
       AX.Assets.loadOtherBikes(() => { if (!MS.profT) MS.profT = setTimeout(makeProfiles, 60); }); if (G.world) show('loading', false); requestAnimationFrame(frame); setTimeout(welcomeName, 700); AX.Online.check().then(() => { if (G.state === 'menu') renderMenu(); });      // (no world yet: a real track's ground still on its way, its loading screen goes once it is built)
       const lc = AX.Online.Lobby.cleanCode(new URLSearchParams(location.search).get('lobby'));
-      if (lc) { G.linkLobby = lc; AX.Online.check().then((up) => { if (up) needName(() => joinLobby(lc)); }); }
+      const join = () => { if (lc) AX.Online.check().then((up) => { if (up) needName(() => joinLobby(lc)); }); };
+      if (lc) G.linkLobby = lc;
+      if (tr) askTake(tr, join); else join();      // (the question first, the lobby behind it)
     }, 40);
   }
   G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._camera = camera; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu, backToLobby, padStart, goScr, mainKey, navKey, renderMain, menuItems, pauseItems: () => LISTS.p.items, menuItem: (id) => { const it = menuItems().find((q) => q.id === id); if (it && it.run) it.run(); return !!it; } }; G._netOrder = () => netOrder(); G._lobbyMsg = (m) => lobbyMsg(m); G._netEnd = () => ({ ne: Object.assign({}, NE), at: netEndAt(), endIn: netEndIn(), now: AX.Online.now() }); /* (hooks for tools/net/lobby-checks.md) */ G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };

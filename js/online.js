@@ -36,6 +36,18 @@
       try { localStorage.setItem(KEY, JSON.stringify(O.me)); } catch (e) { /* private mode */ }
       return O.me;
     },
+    /* continue on another device: your id, secret and name in the fragment of a link (a fragment never goes to a server). Whoever has the
+       link rides as you. parseTransfer is strict: a UUID id, a 48-hex secret, a name of 1-16 characters, or null. */
+    transferLink() { const b = btoa(unescape(encodeURIComponent(JSON.stringify({ id: O.me.id, secret: O.me.secret, name: O.me.name })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); return location.origin + location.pathname + '#me=' + b; },
+    parseTransfer(hash) {
+      if (typeof hash !== 'string' || hash.slice(0, 4) !== '#me=') return null;
+      let j; try { j = JSON.parse(decodeURIComponent(escape(atob(hash.slice(4).replace(/-/g, '+').replace(/_/g, '/'))))); } catch (e) { return null; }
+      if (!j || typeof j.id !== 'string' || typeof j.secret !== 'string' || typeof j.name !== 'string') return null;
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(j.id) || !/^[0-9a-f]{48}$/i.test(j.secret)) return null;
+      const name = j.name.normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f<>]/g, '').replace(/\s+/g, ' ').trim();
+      return name.length >= 1 && name.length <= 16 ? { id: j.id, secret: j.secret, name } : null;
+    },
+    adopt(me) { O.me = { id: me.id, secret: me.secret, name: me.name }; try { localStorage.setItem(KEY, JSON.stringify(O.me)); } catch (e) { /* private mode */ } return O.me; },
     // a finished time trial: the server rides its tape again and keeps your best per track and bike; it is told the physics ridden
     // (AX.PHYSICS): from other physics than its own it answers 'version' instead of riding it
     // a tape goes compressed where the browser can (gzip, base64): about a tenth of the size
