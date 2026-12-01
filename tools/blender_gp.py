@@ -72,6 +72,13 @@ for s_ in (-1, 1):
     cut_mount(o)
     lv = scene.objects.get(OBJPRE + 'clipon%d_lever' % s_)
     if lv: cut_mount(lv)
+    # ... and on the master cylinder, the reservoir's mounting tab: a 2 mm plate ahead of x 0.057 that rises 28 mm, below the cut above, and
+    # stood as a dark spike at the lever's pivot in the rider's view. Its 19 faces go; it was the cut's open remnant, so no hole is left (the
+    # lever's open edges drop from 117 to 110)
+    if lv:
+        b_ = bmesh.new(); b_.from_mesh(lv.data)
+        tab = [f for f in b_.faces if min((Mi @ v.co).x for v in f.verts) > 0.057 and max((Mi @ v.co).z for v in f.verts) > 0.005]
+        bmesh.ops.delete(b_, geom=tab, context='FACES'); b_.to_mesh(lv.data); b_.free()
 # the fairing's hangers on the frame stand 7 mm out of these flanks: drawn in by 9 mm at their outer ends
 for o in [o for o in scene.objects if o.name.startswith(OBJPRE + 'hanger') and o.type == 'MESH']:
     for v in o.data.vertices:
