@@ -45,11 +45,16 @@ for o in [o for o in scene.objects if o.name.startswith(OBJPRE) and o.name[len(O
 GONE2 = ('hose_pump', 'hose_overflow', 'overflow', 'cable_pos', 'cable_neg', 'clipon1_resv', 'clipon-1_resv', 'clipon1_cap', 'clipon-1_cap')
 for o in [o for o in scene.objects if o.name.startswith(OBJPRE) and o.name[len(OBJPRE):].startswith(GONE2)]: drop(o)
 # the radiator is the Strada's, as wide as its fairing; between these shells' flanks its side tanks would stand out at the front edges: drawn in to 80 %
-for o in [o for o in scene.objects if o.name.startswith(OBJPRE) and o.name[len(OBJPRE):].startswith(('radiator', 'radstay'))]:
+for o in [o for o in scene.objects if o.name.startswith(OBJPRE) and o.name[len(OBJPRE):].startswith(('radiator', 'radstay', 'radcap'))]:
     o.data.transform(Matrix.Diagonal((1.0, 0.8, 1.0, 1.0)))                  # (Blender Y is the game's -z: about the bike's middle)
-# ---- the chassis in the livery's dark: frame and swingarm black metal, the rims dark, the cooling hoses that show between the panels black
+HH = [o for o in scene.objects if o.name.startswith(OBJPRE + 'hose_head')]     # the head's hose (and its clamps) follows: drawn in by the same 80 % at its radiator end, not at all at the head
+if HH:
+    x0 = min(v.co.x for v in HH[0].data.vertices); x1 = max(v.co.x for v in HH[0].data.vertices)
+    for o in HH:
+        for v in o.data.vertices: v.co.y *= 1.0 - 0.2 * min(1.0, max(0.0, (v.co.x - x0) / (x1 - x0)))
+# ---- the chassis in the livery's dark: frame and swingarm black metal, the rims dark, the cooling hoses that show between the panels black rubber
 # (the fork stays gold, brakes and engine stay the Strada's); this bike's own materials, so the Strada keeps its colours
-DARK = {'X_sbframe': mat('X_gpframe', '232428'), 'X_sbswing': mat('X_gpswing', '26282c'), 'G_sbrim_strada': mat('G_gprim', '141517'), 'G_sbhose': mat('G_gphose', '17181b'), 'X_sbrad': mat('X_gprad', '2c2e33')}
+DARK = {'X_sbframe': mat('X_gpframe', '232428'), 'X_sbswing': mat('X_gpswing', '26282c'), 'G_sbrim_strada': mat('G_gprim', '141517'), 'G_sbhose': mat('M_gphose', '17181b'), 'X_sbrad': mat('X_gprad', '2c2e33')}
 for o in [o for o in scene.objects if o.name.startswith(OBJPRE) and o.type == 'MESH']:
     for i, m in enumerate(o.data.materials):
         if m and m.name in DARK: o.data.materials[i] = DARK[m.name]
@@ -59,9 +64,13 @@ M_seat = mat('M_gpseat', '17181b'); M_carbon = mat('M_gpcarbon', '1b1c1f'); S_sc
 if LIVERY == 'mono':          # the silhouette: every painted shell in one colour
     G_mono = mat('G_gpmono', '9ea4ad'); C = lambda role: G_mono
 else:                         # 'gp': white and green after blender/ref/gp/livery.png, the same on every rider's bike (fixed G_ paints)
-    G_white = mat('G_gpwhite', 'f2f3f5'); G_green = mat('G_gpgreen', '06a46f'); G_grey = mat('G_gpgrey', '76797f'); G_black = mat('G_gpblack', '141518'); G_carbon = mat('G_gpcarbon', '1b1c1f')
-    C = lambda role: dict(fairing=G_white, belly=G_grey, nose=G_green, wing=G_white, tank=G_green, tail=G_green, fender=G_carbon)[role]
-    M_carbon = G_carbon
+    G_white = mat('G_gpwhite', 'f2f3f5'); G_green = mat('G_gpgreen', '06a46f'); G_grey = mat('G_gpgrey', '76797f'); G_black = mat('G_gpblack', '141518')
+    # clear-coated: in Blender a glossier paint (the preview and the glb's own PBR values); in the game the gloss comes from SPRUNG.gp.coat (gp_export.json
+    # 'coat'), which gives this bike's G_ parts js/models.js's clear-coat paint instead of the shared gloss. Carbon, frame and rubber stay matte (M_ / X_)
+    for m in (G_white, G_green, G_grey, G_black):
+        m.roughness = 0.05; b = m.node_tree.nodes.get('Principled BSDF'); b.inputs['Roughness'].default_value = 0.08
+        if 'Coat Weight' in b.inputs: b.inputs['Coat Weight'].default_value = 1.0; b.inputs['Coat Roughness'].default_value = 0.03
+    C = lambda role: dict(fairing=G_white, belly=G_grey, nose=G_white, wing=G_white, tank=G_green, tail=G_green, fender=M_carbon)[role]
 
 # ================================================================== body
 if 'body' in STAGES:
@@ -100,7 +109,7 @@ if 'body' in STAGES:
     # dive into them, and its swingarm rises into the tail. Every face of a shell that comes within CLEAR of a moving part, in any pose from lock to
     # lock and from full extension to full fork travel (and the swingarm from rest to REAR up at the axle), is cut away before the shell gets its
     # thickness, so each cut has a moulded edge (the Strada's own fairing has such cut-outs where the grips swing forward)
-    STEER, FORK, REAR, CLEAR, EXCLEAR = 0.3, 0.12, 0.13, 0.004, 0.012                         # the bars' lock drawn in the game (SPRUNG steerMax), forkMax, the rear axle's rise
+    STEER, FORK, REAR, CLEAR = 0.3, 0.12, 0.13, 0.004                         # the bars' lock drawn in the game (SPRUNG steerMax), forkMax, the rear axle's rise
     def moved(objs, M):
         vs, fs = [], []
         for o in objs:
@@ -116,7 +125,10 @@ if 'body' in STAGES:
         top, sl, rr = ASM['front'], ASM['fork'] + ASM['wheelF'], ASM['swing'] + ASM['wheelR']       # the bars and top yoke only turn; the sliders, fender and wheel turn and dive
         MOVERS[:] = [moved(top, front_pose(STEER * k / 4, 0.0)) for k in range(-4, 5)] + [moved(sl, front_pose(STEER * k / 4, FORK * j / 2)) for k in range(-4, 5) for j in range(3)] + \
                     [moved(rr, rear_pose(REAR * j / 2)) for j in range(3)]
-        MOVERS[:] = [(T, CLEAR) for T in MOVERS] + ([(moved(EXH, Matrix.Identity(4)), EXCLEAR)] if EXH else [])     # (and the exhaust where it passes through: more room, it is hot)
+        # (and what stands still but pokes through: the exhaust where it passes a panel, the front bank's headers and collector under the belly
+        # pan, the fairing's hangers on the frame)
+        STILL = EXH + [o for o in scene.objects if o.name[len(OBJPRE):].startswith(('headerB', 'collector', 'hanger')) and o.type == 'MESH']
+        MOVERS[:] = [(T, CLEAR) for T in MOVERS] + ([(moved(STILL, Matrix.Identity(4)), CLEAR + 0.003)] if not globals().get('NOEXCUT') else [])     # (+ the panels' thickness, which grows inwards)
     ROOM = {}
     def room(part, bm, fine=3):
         """cut the faces the moving parts reach (see above): the faces they reach are halved `fine` times first, so the cut follows the parts' sweep
@@ -174,33 +186,51 @@ if 'body' in STAGES:
     for o in [o for o in scene.objects if o.name.startswith(OBJPRE) and o.name[len(OBJPRE):].startswith(('linkpipe', 'megaphone', 'megaband', 'megastay', 'umegaphone', 'umegaband', 'umegastay'))]: drop(o)
     X_tig = mat('X_gpti', '8f8a80'); X_cap = mat('X_gpticap', '3b3a38')
     def silencer(name, a, b, r0, r1, inlet):
-        """a short can from a to b, its radius r0 -> r1; a cone from the pipe (radius inlet) into it; at b a dark end cap round a sooty bore. Returns
-        the outlet for the game [place, direction, radius] (game space)"""
-        A, B = Vector(a), Vector(b); d = (B - A).normalized(); g = lambda v: tuple(v)
-        rod(name, a, b, [r0, (r0 * 2 + r1) / 3, (r0 + r1 * 2) / 3, r1], X_tig, 'body', seg=24)
-        spin(name + '_cone', g(A - d * 0.05), a, [(0.0, inlet), (0.45, inlet + (r0 - inlet) * 0.55), (1.0, r0 - 0.0005)], X_tig, 'body', seg=24)
-        E2 = B + d * 0.026
-        spin(name + '_cap', b, g(E2), [(0.0, r1 + 0.0012), (0.55, r1 + 0.0004), (1.0, r1 - 0.006), (1.0, r1 * 0.62)], X_cap, 'body', seg=24)
-        rod(name + '_soot', g(E2 - d * 0.004), g(E2 - d * 0.001), r1 * 0.62, M_soot, 'body', seg=16)
-        return [[round(k, 4) for k in E2], [round(k, 4) for k in d], round(r1 * 0.62, 4)]
+        """a short can from a to b, its radius r0 -> r1, with a cone from the pipe (radius inlet) into it, and a real open end at b: a dark end ring
+        rolled over the can's rim, inside it a sooty bore 5 cm deep, and in that bore the titanium tailpipe, smaller and set 8 mm back, sooty inside.
+        Returns the outlet for the game - the tailpipe's mouth, the way it points, its radius - [place, direction, radius] in game space"""
+        pa, pb = Vector(a), Vector(b); d = (pb - pa).normalized(); g = lambda v: tuple(v)
+        tube(name, [g(pa + (pb - pa) * (i / 3)) for i in range(4)], [r0, (r0 * 2 + r1) / 3, (r0 + r1 * 2) / 3, r1], X_tig, 'body', seg=24, closed_ends=False)
+        spin(name + '_cone', g(pa - d * 0.05), a, [(0.0, inlet), (0.45, inlet + (r0 - inlet) * 0.55), (1.0, r0 - 0.0005)], X_tig, 'body', seg=24)
+        E2 = pb + d * 0.016; ri = r1 - 0.0045; rt = r1 * 0.58             # the end ring's front, the bore's radius, the tailpipe's radius
+        spin(name + '_ring', b, g(E2), [(0.0, r1 + 0.0012), (0.6, r1 + 0.0008), (1.0, r1 - 0.0015), (1.0, ri)], X_cap, 'body', seg=24)
+        spin(name + '_bore', g(E2), g(E2 - d * 0.05), [(0.0, ri), (0.5, ri - 0.0008), (1.0, ri - 0.0015), (1.0, 0.0)], M_soot, 'body', seg=24, flip=True)
+        T0, T1 = E2 - d * 0.008, E2 - d * 0.048                             # the tailpipe: its mouth set back in the bore, its wall a rolled lip
+        spin(name + '_tail', g(T1), g(T0), [(0.0, rt + 0.0016), (1.0, rt + 0.0016), (1.0, rt), (0.0, rt)], X_tig, 'body', seg=20)
+        spin(name + '_tailbore', g(T0 - d * 0.001), g(T1 + d * 0.004), [(0.0, rt - 0.0003), (1.0, rt - 0.0006), (1.0, 0.0)], M_soot, 'body', seg=20, flip=True)
+        return [[round(k, 4) for k in T0], [round(k, 4) for k in d], round(rt, 4)]
     EXH0 = set(scene.objects)
-    # upper: on from the collector (U0, the end of the Strada's rear-bank pipes) under the seat, through the tail's rear opening, the silencer offset to the
-    # right so the tyre has room under it at full travel
-    S0, S1 = (-0.635, 0.802, 0.088), (-0.885, 0.826, 0.098)
+    # upper: the rear bank's headers join on the right and run, as one thin pipe, through the duct moulded into the tail's right flank - the
+    # model's own exhaust channel, from its mouth behind the shock (x -0.2 .. -0.3, y 0.54-0.63, z 0.07-0.11) climbing to (-0.70, 0.77, 0.148)
+    # where it opens at the back, 20-42 mm clear round its middle (measured in the shell) - and out of it into a short cone of a silencer that
+    # climbs 20 degrees under the tail's rear box
+    for o in [o for o in scene.objects if o.name.startswith(OBJPRE) and o.name[len(OBJPRE):].startswith(('uheader', 'ucollector'))]: drop(o)
+    # the rear bank's two headers start as the Strada's (from the ports back beside the shock); the left one crosses behind the shock, they join at J
+    # in the duct's mouth and run as one pipe up the duct, high in it where the swingarm's right brace rises under it at full travel
+    J = (-0.258, 0.592, 0.088)                                                # where they join, in the duct's mouth behind the shock
+    for k, (nm, q, B) in enumerate([q for q in PORTS if q[0] == 'R']):
+        sg = 1 if q[2] > 0 else -1; q1 = tuple(Vector(q) - Vector(B.p) * 0.03 + Vector((0, 0, sg * 0.012)))
+        way = [q, q1, P(-0.165, 0.566, sg * 0.074), P(-0.205, 0.578, sg * 0.08)] + ([J] if sg > 0 else [(-0.245, 0.586, -0.05), (-0.246, 0.588, 0.03), J])
+        tube('uheader%d' % k, way, 0.017, X_heat, 'body', seg=14, smooth=6)
+    DUCT = [J, (-0.29, 0.600, 0.093), (-0.33, 0.609, 0.096), (-0.37, 0.609, 0.101), (-0.42, 0.618, 0.122), (-0.48, 0.636, 0.144), (-0.54, 0.656, 0.147),
+            (-0.60, 0.692, 0.146), (-0.64, 0.725, 0.145), (-0.68, 0.757, 0.146), (-0.70, 0.77, 0.148)]
+    tube('upipe', DUCT, [0.02, 0.016, 0.016, 0.016, 0.017, 0.019, 0.02, 0.02, 0.02, 0.02, 0.02], X_tig, 'body', seg=16, smooth=6)
+    d20 = Vector((-math.cos(math.radians(20)), math.sin(math.radians(20)), 0.0))
+    S0 = tuple(Vector(DUCT[-1]) + d20 * 0.05); S1 = tuple(Vector(S0) + d20 * 0.17 + Vector((0, 0, 0.002)))     # the cone fills the 5 cm from the duct's end to S0
     dS = (Vector(S1) - Vector(S0)).normalized()
-    tube('upipe', [U0, (-0.5, 0.764, 0.016), (-0.565, 0.778, 0.052), tuple(Vector(S0) - dS * 0.075), tuple(Vector(S0) - dS * 0.05)], [0.03, 0.026, 0.024, 0.023, 0.023], X_tig, 'body', seg=16, smooth=6)
-    up_ex = silencer('usil', S0, S1, 0.031, 0.036, 0.023)
+    up_ex = silencer('usil', S0, S1, 0.023, 0.037, 0.02)
     # the butterfly valve: a clamp band round the can's front, its spindle, and a little servo box on top with its two cables running forward
-    rod('usil_valve', tuple(Vector(S0) + dS * 0.035), tuple(Vector(S0) + dS * 0.05), 0.0335, X_steel, 'body', seg=24)
-    rod('usil_spindle', tuple(Vector(S0) + dS * 0.042 + Vector((0, 0.028, 0))), tuple(Vector(S0) + dS * 0.042 + Vector((0, 0.045, 0))), 0.004, X_steel, 'body', seg=8)
-    SV = Vector(S0) + dS * 0.10 + Vector((0, 0.045, 0))
-    box('usil_servo', (0.06, 0.022, 0.03), tuple(SV), M_plastic, 'body', rot=(0, 0, math.atan2(dS.y, -dS.x)), bevel=0.003)
-    for k in (-1, 1): tube('usil_cable%d' % (k + 1), [tuple(SV + Vector((0.03, 0.0, k * 0.008))), tuple(SV + Vector((0.07, 0.004, k * 0.012))), tuple(SV + Vector((0.13, 0.0, k * 0.02)))], 0.0025, M_wire, 'body', seg=6, smooth=4)
+    VB = Vector(S0) + dS * 0.035; rB = 0.023 + 0.014 * 0.035 / 0.17 + 0.0015
+    rod('usil_valve', tuple(VB - dS * 0.008), tuple(VB + dS * 0.008), rB, X_steel, 'body', seg=24)
+    rod('usil_spindle', tuple(VB + Vector((0, rB - 0.002, 0))), tuple(VB + Vector((0, rB + 0.012, 0))), 0.004, X_steel, 'body', seg=8)
+    SV = VB + dS * 0.045 + Vector((0, rB + 0.018, 0))
+    box('usil_servo', (0.045, 0.018, 0.024), tuple(SV), M_plastic, 'body', rot=(0, 0, math.atan2(dS.y, -dS.x)), bevel=0.003)
+    for k in (-1, 1): tube('usil_cable%d' % (k + 1), [tuple(SV + Vector((0.022, 0.0, k * 0.006))), tuple(SV + Vector((0.05, 0.01, k * 0.009))), tuple(SV + Vector((0.09, 0.012, k * 0.012)))], 0.0025, M_wire, 'body', seg=6, smooth=4)
     # lower: from the front bank's collector under the engine out to the right, into the silencer beside the swingarm
     L0, L1 = (-0.19, 0.245, 0.19), (-0.415, 0.357, 0.222)
     dL = (Vector(L1) - Vector(L0)).normalized()
     tube('lpipe', [E(-0.1, -0.2, 0.04), E(-0.15, -0.198, 0.078), E(-0.2, -0.192, 0.13), tuple(Vector(L0) - dL * 0.075), tuple(Vector(L0) - dL * 0.05)], [0.032, 0.03, 0.027, 0.025, 0.025], X_tig, 'body', seg=16, smooth=6)
-    low_ex = silencer('lsil', L0, L1, 0.032, 0.037, 0.025)
+    low_ex = silencer('lsil', L0, L1, 0.027, 0.038, 0.025)
     rod('lsil_stay', tuple(Vector(L0) + dL * 0.06 + Vector((0, 0.028, -0.012))), P(-0.2, 0.33, 0.178), 0.005, X_alu, 'body', seg=8)       # to the rearset plate
     EXH[:] = [o for o in scene.objects if o not in EXH0]
     res['exits'] = [up_ex, low_ex]
@@ -218,15 +248,16 @@ if 'body' in STAGES:
     res['room'] = dict(ROOM)
 
     if LIVERY == 'gp':
-        # ---- the livery, painted on in regions drawn in the side view (game metres; the same both sides): a green sweep over the nose round the screen
-        # that runs back along the upper flank, a thin green stripe under it, white flanks with black and grey diagonal blocks across the lower flank
-        # and the belly pan, a green tank with a white middle panel on each side, a green tail, white wings with green end plates, a black seat
-        def band(a, b, w):            # a parallelogram along a -> b in the side view, w high
-            return [a, b, (b[0], b[1] + w), (a[0], a[1] + w)]
-        sweep = region(fair, 'f_sweep', 'side', [(0.80, 0.95), (0.80, 0.645), (0.60, 0.645), (0.40, 0.652), (0.20, 0.664), (0.03, 0.676), (0.03, 0.712), (0.20, 0.730),
-                                                 (0.40, 0.758), (0.52, 0.785), (0.58, 0.95)], G_green, 'body')
-        region(fair, 'f_stripe', 'side', band((0.05, 0.645), (0.62, 0.618), 0.014), G_green, 'body')
-        region(nose, 'n_pin', 'side', band((0.84, 0.772), (0.46, 0.862), 0.011), G_white, 'body')                 # a white pinstripe along the nose under the screen
+        # ---- the livery, painted on in regions drawn in the side view (game metres; the same both sides), on white: a green edge round the screen,
+        # the green name band along the upper flank with a thin green stripe under it, black and grey diagonal blocks across the lower flank and the
+        # belly pan, a green tank with a white middle panel on each side, a green tail, white wings with green end plates, a black seat
+        # the nose white, a green edge round the screen along the cowl's top (about 4-6 cm wide), its face under the lens dark; on the fairing the name
+        # band: green, from the nose back to the tank, dipping toward the front as on the photo, under it a white pinstripe and a thin green stripe
+        region(nose, 'n_edge', 'side', [(0.56, 1.2), (0.56, 0.90), (0.64, 0.915), (0.70, 0.88), (0.74, 0.83), (0.78, 0.778), (0.90, 0.745), (0.90, 1.2)], G_green, 'body')
+        region(nose, 'n_face', 'side', [(0.44, 0.55), (0.95, 0.55), (0.95, 0.735), (0.80, 0.752), (0.70, 0.772), (0.44, 0.79)], G_black, 'body')
+        yb = lambda x: 0.716 - (x - 0.2) * 0.15                                   # the band's lower edge
+        sweep = region(fair, 'f_sweep', 'side', [(0.10, 0.792), (0.80, 0.722), (0.80, yb(0.80)), (0.20, yb(0.20)), (0.10, 0.765)], G_green, 'body')
+        region(fair, 'f_stripe', 'side', [(0.25, yb(0.25) - 0.012), (0.80, yb(0.80) - 0.012), (0.80, yb(0.80) - 0.026), (0.25, yb(0.25) - 0.026)], G_green, 'body')
         region(fair, 'f_diag', 'side', [(0.01, 0.625), (0.115, 0.625), (0.30, 0.375), (0.195, 0.375)], G_black, 'body')
         region(fair, 'f_lowgrey', 'side', [(0.195, 0.375), (0.30, 0.375), (0.44, 0.165), (0.44, 0.0), (0.06, 0.0), (0.06, 0.20)], G_grey, 'body')
         region(fair, 'f_lowblack', 'side', [(0.30, 0.375), (0.62, 0.375), (0.62, 0.0), (0.44, 0.0), (0.44, 0.165)], G_black, 'body')
@@ -234,12 +265,13 @@ if 'body' in STAGES:
         region(belly, 'b_keel', 'side', [(-0.6, 0.0), (-0.6, 0.20), (0.6, 0.20), (0.6, 0.0)], G_black, 'body')
         region(tail, 't_under', 'side', [(-0.05, 0.0), (-0.05, 0.785), (-0.35, 0.80), (-0.64, 0.805), (-0.64, 0.0)], G_black, 'body')      # black under the seat, as on the photo
         region(tank, 't_mid', 'side', [(-0.15, 0.755), (0.13, 0.775), (0.17, 0.875), (-0.12, 0.895)], G_white, 'body', pred=lambda c, n: abs(n[2]) > 0.45)
-        for w in wings:               # the box wings' end plates: everything further out than 3 cm inside the wing's outermost point, cut along a straight line
-            z0 = max(abs(v.co.y) for v in w.data.vertices) - 0.03; sg = 1 if w.name.endswith('R') else -1
-            region(w, w.name[len(OBJPRE):] + '_edge', 'front', [(sg * z0, -1), (sg * 2, -1), (sg * 2, 2), (sg * z0, 2)][::sg], G_green, 'body')
+        for w in wings:               # the box wings' end plates: everything further out than 3 cm inside the box wing's outermost point, cut along a straight line
+            z0 = max(abs(v.co.y) for v in w.data.vertices if v.co.x > 0.55 and v.co.z > 0.665) - 0.03; sg = 1 if w.name.endswith('R') else -1
+            region(w, w.name[len(OBJPRE):] + '_edge', 'front', [(sg * z0, -1), (sg * 2, -1), (sg * 2, 2), (sg * z0, 2)][::sg], G_green, 'body',
+                   also=[('side', [(0.55, 0.665), (1.2, 0.665), (1.2, 1.2), (0.55, 1.2)])])          # (the box wings only: the side fins below stay white)
         # ---- lettering (our own): the name where the photo has the make's, APEX where it has the engine's
         for sd in (-1, 1):
-            label('ad_name%d' % sd, 'TEMPESTA', sweep, (0.33, 0.694), 0.03, sd, G_white, 'body', tilt=0.08 * sd)
+            label('ad_name%d' % sd, 'TEMPESTA', sweep, (0.37, 0.716) if sd > 0 else (0.378, 0.711), 0.022, sd, G_white, 'body', tilt=-0.08 * sd)      # (under the flank's shoulder, just behind its vent: the photo's name sits a little further forward, where our vent is)
             label('ad_apex%d' % sd, 'APEX', belly, (0.02, 0.30), 0.05, sd, G_black, 'body', tilt=0.0)
 
 # ================================================================== previews: the sport script's camera, and a board against the livery photo
