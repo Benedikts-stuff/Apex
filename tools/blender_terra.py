@@ -8,7 +8,7 @@ name, roundel or model badge, an own livery, and far lighter than the source. Bu
   EXPORT   TODO stage 2: bake AO into vertex colours and export the assemblies to blender/bike_terra_<assembly>.glb, then
            python3 tools/pack_bikes.py terra
   SHOTS    views to render into blender/renders/<PREFIX>_<view>.png (Eevee, neutral studio): side, sideL, front, rear, q1 (front 3/4),
-           q3 (rear 3/4), tank (the tank side close up), face (the head, head-on), variants (the two liveries side by side), clayhead (this
+           q3 (rear 3/4, right: the slip-on), q3L (rear 3/4, left: the Paralever), tank (the tank side close up), face (the head, head-on), variants (the two liveries side by side), clayhead (this
            build's head in clay, kept as terra_cmp_<CMP_TAG>_*), compare (the GS's head from the raw import | the kept CMP_PREV heads (default
            'prev' = 1b, 'snout' = 1c) | this build's, in clay, side by side)
   LIVERY   'B' (Basalt: warm grey, black, ochre; the default) or 'A' (Dune: sand, charcoal, terracotta) - the materials keep their names, only
@@ -139,6 +139,15 @@ FACEOFF = [(0, ((0.60, 0.84, -0.145), (0.80, 1.12, 0.145))), (8, ((0.60, 0.84, -
 BEAK = globals().get('BEAK', 'deform')     # 'deform' (stage 1d, default): the GS's own beak, cowl and scoops reshaped; 'snout' (1c) / 'cap' (1b)
 if BEAK != 'deform': FACEOFF.append((0, [1503]))                  # 1b/1c: the beak's long lip goes (their new shells take its place)
 
+# stage 2a (Benedikt 2026-12-01): the stock silencer goes for an own slip-on (SLIPON, built below), the luggage rack and grab rails come off
+# (NORACK). EXHOFF: the can, its end caps and outlets (object 3), its heat shield, hanger and the black link pipe from the collector box
+# (object 0); the collector under the swingarm pivot stays and the slip-on's link pipe starts at its outlet. RACKOFF: the rack, its plate and grab
+# rails (object 12 above and behind the seat; the number plate's bolts are put back)
+SLIPON = globals().get('SLIPON', True); NORACK = globals().get('NORACK', True)
+EXHOFF = [(3, ((-0.95, 0.38, 0.075), (-0.43, 0.82, 0.215))), (0, ((-0.95, 0.38, 0.075), (-0.37, 0.775, 0.209))),
+          (0, ((-0.52, 0.30, 0.09), (-0.27, 0.48, 0.19))), (0, ((-0.95, 0.38, 0.075), (-0.70, 0.83, 0.209))),
+          (0, [928, 2386, 2387, 2599])]                                   # (and a thin rod left floating over the can)
+RACKOFF = [(12, ((-1.17, 0.775, -0.25), (-0.42, 1.10, 0.25)))]
 BODY = 'body' in STAGES                    # without it the parts come out light and split, but unpainted (one grey) and with their badges on
 if 'base' in STAGES:
     ROLE = {n: np.array([SRCROLE[n] if BODY or n in (4, 5, 9) else 'raw'] * FD[n]['k'], dtype=object) for n in FD}
@@ -153,10 +162,11 @@ if 'base' in STAGES:
     for n, ids, role in (((0, [2720, 2718, 1503], 'paint'), (13, 'all', 'paint'), (8, [2, 3], 'dark')) if BODY and BEAK == 'deform' else ()):
         ROLE[n][slice(None) if ids == 'all' else list(ids)] = role
     RESHAPE = BODY and globals().get('RESHAPE', True)
-    for n, sel in (BADGES if BODY else []) + (FACEOFF if RESHAPE else []):
+    for n, sel in (BADGES if BODY else []) + (FACEOFF if RESHAPE else []) + (EXHOFF + globals().get('EXTRA_OFF', []) if BODY and SLIPON else []) + (RACKOFF if BODY and NORACK else []):
         if sel == 'all': ROLE[n][:] = None
         elif isinstance(sel, tuple): ROLE[n][inside(n, *sel)] = None
         else: ROLE[n][list(sel)] = None
+    for i in ((584, 585, 586) if BODY and NORACK else ()): ROLE[12][i] = 'alu'      # (the number plate's bolts stay)
     res['badges_off'] = {n: int(sum(1 for r in ROLE[n] if r is None)) for n in FD}
     # the wheels' metal (object 16): the rims run right round the wheel, the hubs sit inside 12 cm, the rest are spokes
     d = FD[16]; ext = (d['bmax'] - d['bmin'])[:, 1]
@@ -201,7 +211,8 @@ LIV = {'paint': ('G_', 'c8b48e', '8e8a83'),        # tank top, beak, fender, tai
        'rubber': ('M_', '1b1b1d', '1b1b1d'), 'rim': ('G_', '17181b', '17181b'), 'spoke': ('X_', 'c9ccd0', 'c9ccd0'), 'hub': ('X_', '8d9197', '8d9197'),
        'disc': ('M_', 'a9adb2', 'a9adb2'), 'screen': ('S_', 'cfdae2', 'cfdae2'), 'glass': ('G_', '1c252b', '1c252b'), 'mirror': ('C_', 'e4e7ea', 'e4e7ea'),
        'lens': ('G_', 'e9f1f8', 'e9f1f8'), 'drl': ('G_', 'f4f8ff', 'f4f8ff'), 'tail': ('L_', 'ff2a1e', 'ff2a1e'), 'ind': ('G_', 'f29a1a', 'f29a1a'), 'plate': ('M_', 'e3dfd3', 'e3dfd3'),
-       'spring': ('X_', 'c2501f', 'e2a124'), 'raw': ('M_', '9a9ca0', '9a9ca0')}
+       'spring': ('X_', 'c2501f', 'e2a124'), 'raw': ('M_', '9a9ca0', '9a9ca0'),
+       'ti': ('X_', 'aaa69e', 'aaa69e'), 'carbon': ('G_', '1d1e21', '1d1e21'), 'bore': ('M_', '0c0c0d', '0c0c0d')}      # the slip-on: satin titanium, carbon, the outlets' bores
 def role_mat(r):
     pre, a, b = LIV[r]; m = mat(pre + 'terra' + r, a if LIVERY == 'A' else b)
     c = lin(a if LIVERY == 'A' else b); m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*c, 1); m['apex_col'] = c; m.diffuse_color = (*c, 1)
@@ -719,6 +730,18 @@ if 'base' in STAGES and RESHAPE:
             if n_:
                 co2 = np.stack([G2[:, 0], -G2[:, 2], G2[:, 1]], 1); me.vertices.foreach_set('co', co2.ravel()); me.update(); dmoved[o.name] = n_
         res['deform'] = dmoved
+        # stage 2a: the layered step at the tip gone - the shell's two prongs that ran on a centimetre above the lip are laid down onto the lip's
+        # surface towards their ends (eased in from x D_TIP0), so the shell flows into the lip
+        from mathutils.bvhtree import BVHTree as BVH_
+        LT = BVH_.FromObject(O['beaklip'], bpy.context.evaluated_depsgraph_get()); T0, T1 = globals().get('D_TIP', (0.90, 0.975)); tipn = 0
+        for vx in O['tanktop'].data.vertices:
+            x = vx.co.x
+            if x <= T0 or vx.co.z < 0.80: continue
+            k = float(sstep(T0, T1, x)); hit = LT.find_nearest(vx.co)
+            if hit[0] is None or hit[3] > 0.03: continue
+            nn_ = hit[1].normalized(); nn_ = -nn_ if nn_.z < 0 else nn_
+            vx.co = vx.co.lerp(hit[0] + nn_ * 0.0012, k); tipn += 1
+        O['tanktop'].data.update(); res['tip_laid'] = tipn
 
         # ---- the headlight: our own symmetric unit in the cowl's opening (the GS's asymmetric twin is gone, FACEOFF): a dark surround that fills the
         # opening, its rim rolled back under the beak's edges; one wide slim lamp let into it (a pocket with a chrome reflector, two projector lenses and a
@@ -835,6 +858,86 @@ if 'base' in STAGES and RESHAPE:
             for j in range(3): bm.faces.new([R4[i][j], R4[i][j + 1], R4[i + 1][j + 1], R4[i + 1][j]])
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
         obj_from_bm(bm, 'hltrim', role_mat('accent'), 'body', 50)
+        # stage 2a: the bodywork's ragged inner edges round the opening's lower corners pressed back behind the surround: every point of the
+        # bodywork that lies inside the opening (grown to the frame's outer edge) and in front of the surround's back is set just behind its face, so
+        # the frame's rolled lip makes the one clean edge
+        def hl_uvw(x, y, z): dx, dy = x - HL_C[0], y - HL_C[1]; return z, dx * EV[0] + dy * EV[1], dx * EN[0] + dy * EN[1]
+        OUTG = [grow(p, FR_G + FR_W + 0.002) for p in Or]
+        def in_out(u, v): return inpoly((u, v), OUTG)
+        pressed = 0
+        for o in [o for o in scene.objects if o.type == 'MESH' and o.get('asm') == 'body' and o.name.startswith(OBJPRE) and not o.name.startswith(OBJPRE + 'hl')]:
+            me = o.data; ch = False
+            for vx in me.vertices:
+                g_ = (vx.co.x, vx.co.z, -vx.co.y)
+                if not (0.55 < g_[0] < 0.90 and 0.82 < g_[1] < 1.12 and abs(g_[2]) < 0.17): continue
+                u, v, w = hl_uvw(*g_); wl = hl_w(u, v)
+                if wl - 0.03 < w < wl + 0.03 and in_out(u, v):
+                    w2 = wl - 0.012
+                    if w2 < w: vx.co = hlg(u, v, w2); pressed += 1; ch = True
+            if ch: me.update()
+        res['hl_pressed'] = pressed
+        # and their free edges just outside the opening's lower half laid onto one clean curve tucked under the frame's lip (the GS's cowl edges
+        # wander there): each boundary point within 2.5 cm of the frame goes to the outline grown by FR_G + FR_W * 0.6, straight out from the lamp
+        UNDER = [grow(p, FR_G + FR_W * 0.6) for p in Or]; tucked = 0
+        for o in [o for o in scene.objects if o.type == 'MESH' and o.get('asm') == 'body' and o.name.startswith(OBJPRE) and not o.name.startswith(OBJPRE + 'hl')]:
+            bm = bmesh.new(); bm.from_mesh(o.data); ch = False
+            for vx in bm.verts:
+                if not vx.is_boundary: continue
+                g_ = (vx.co.x, vx.co.z, -vx.co.y)
+                if not (0.55 < g_[0] < 0.90 and 0.82 < g_[1] < 1.12 and abs(g_[2]) < 0.20): continue
+                u, v, w = hl_uvw(*g_); wl = hl_w(u, v)
+                if v > 0.03 or not (wl - 0.03 < w < wl + 0.035) or in_out(u, v) or odist((u, v), OUTG) > 0.025: continue
+                un, vn = ray_poly(UNDER, LC, math.atan2(v - LC[1], u - LC[0]))
+                vx.co = hlg(un, vn, min(w, hl_w(un, vn) + 0.002)); tucked += 1; ch = True
+            if ch: bm.to_mesh(o.data); o.data.update()
+            bm.free()
+        res['hl_tucked'] = tucked
+        # the beak's flank edges that stand in front of the opening's lower corners (up to 6 cm proud of the surround): laid onto the frame's curve
+        # head-on, then their depth smoothed along the edge, so each flank ends in one clean line beside the headlight
+        flank = 0
+        for o in (O['tanktop'], O['beaklip'], O['cowl'], O['body']):
+            bm = bmesh.new(); bm.from_mesh(o.data); cand = {}
+            for vx in bm.verts:
+                if not vx.is_boundary: continue
+                g_ = (vx.co.x, vx.co.z, -vx.co.y); u, v, w = hl_uvw(*g_)
+                if not (0.55 < g_[0] < 0.95) or v > 0.035 or not (0.06 < abs(u) < 0.15): continue
+                dw = w - hl_w(u, v)
+                if -0.005 < dw < 0.08 and abs(odist((u, v), OUTG)) < 0.02: cand[vx.index] = [u, v, dw]
+            if cand:
+                bm.verts.ensure_lookup_table()
+                for i, q in cand.items(): q[0], q[1] = ray_poly(UNDER, LC, math.atan2(q[1] - LC[1], q[0] - LC[0]))
+                nbr = {i: [e.other_vert(bm.verts[i]).index for e in bm.verts[i].link_edges if e.is_boundary and e.other_vert(bm.verts[i]).index in cand] for i in cand}
+                for it in range(12):
+                    new_ = {i: (sum(cand[j][2] for j in nbr[i]) / len(nbr[i]) if len(nbr[i]) == 2 else cand[i][2]) for i in cand}
+                    for i in cand: cand[i][2] = 0.5 * cand[i][2] + 0.5 * new_[i]
+                for i, (u, v, dw) in cand.items(): bm.verts[i].co = hlg(u, v, hl_w(u, v) + dw); flank += 1
+                bm.to_mesh(o.data); o.data.update()
+            bm.free()
+        res['hl_flank'] = flank
+        # stage 2a: the lower surround given structure - an air intake under the lamp: a raised gunmetal bezel round a wide trapezoid that echoes
+        # the lamp's sweep, a matt black field inside it and three slats across
+        def intake_poly(d=0.0, n=10):
+            top = [(u, -0.024 + 0.008 * (abs(u) / 0.082) ** 2 + d) for u in np.linspace(-0.082 - d, 0.082 + d, 2 * n + 1)]
+            return [(-0.050 - d, -0.074 - d), (-0.082 - d, -0.016 + d)] + top[1:-1] + [(0.082 + d, -0.016 + d), (0.050 + d, -0.074 - d)]
+        IKO, IKI = intake_poly(0.005), intake_poly(0.0)
+        bm = bmesh.new()
+        ro = [bm.verts.new(hlg(u, v, hl_w(u, v) + 0.0005)) for (u, v) in IKO]
+        rt = [bm.verts.new(hlg(u, v, hl_w(u, v) + 0.0032)) for (u, v) in [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in zip(IKO, IKI)]]
+        ri = [bm.verts.new(hlg(u, v, hl_w(u, v) + 0.0012)) for (u, v) in IKI]
+        nI = len(IKO)
+        for A_, B_ in ((ro, rt), (rt, ri)):
+            for k in range(nI): bm.faces.new([A_[k], A_[(k + 1) % nI], B_[(k + 1) % nI], B_[k]])
+        f = bm.faces.new(ri); f.material_index = 1
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        ik = obj_from_bm(bm, 'hlintake', role_mat('engine'), 'body', 35); ik.data.materials.append(role_mat('bore'))
+        bm = bmesh.new()
+        for vs in (-0.036, -0.049, -0.062):
+            uw = 0.082 - (0.082 - 0.050) * (-0.016 - vs) / 0.058 - 0.004
+            P8 = [bm.verts.new(hlg(su * uw, vs + sv * 0.0028, hl_w(su * uw, vs) + 0.0013 + sw)) for (su, sv, sw) in
+                  ((-1, -1, 0), (1, -1, 0), (1, 1, 0.0035), (-1, 1, 0.0035), (-1, -1, 0.004), (1, -1, 0.004), (1, 1, 0.0045), (-1, 1, 0.0045))]
+            for q in ((0, 1, 2, 3), (4, 7, 6, 5), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)): bm.faces.new([P8[i] for i in q])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        obj_from_bm(bm, 'hlslats', role_mat('dark'), 'body', 35)
         for o in scene.objects:
             if o.name.startswith(OBJPRE + 'hl'): o['asm'] = 'body'
         res['hl'] = dict(tris=sum(tris_of(o) for o in scene.objects if o.name.startswith(OBJPRE + 'hl')))
@@ -851,6 +954,78 @@ if 'base' in STAGES and RESHAPE:
     res['reshape'] = dict(beak=BEAK, tip=XT if BEAK == 'cap' else 1.002)
     res['tris'] = {o.name: tris_of(o) for o in sorted(scene.objects, key=lambda o: o.name) if o.type == 'MESH'}
     res['tris_total'] = sum(res['tris'].values())
+
+# ================================================================== stage 2a: an own slip-on silencer (Benedikt 2026-12-01: an SC Project
+# CR-T style can, as on his photos of a GS - no maker's lettering): a satin titanium can of a rounded hexagonal section, 47 cm long, a short
+# carbon end cap with two round outlets side by side, a thin carbon clamp band near the front, a short link pipe from the stock mid-pipe's end
+# (which stays) into the can's inlet cone, and a flat hanger strap up to the frame where the stock hanger was. Where the stock can sat: right
+# side, rising to the rear (SLIP_ANG degrees), its inner face 2 cm outside the rear tyre at any travel
+if 'base' in STAGES and BODY and SLIPON:
+    def nrm(v): v = np.asarray(v, float); return v / np.linalg.norm(v)
+    PIPE_END, PIPE_DIR, PIPE_R = np.array((-0.446, 0.425, 0.134)), nrm((-0.881, 0.416, 0.223)), 0.029     # the mid-pipe's end (measured on the source)
+    SA = math.radians(globals().get('SLIP_ANG', 34.5)); SL = globals().get('SLIP_LEN', 0.47)
+    CD = np.array((-math.cos(SA), math.sin(SA), 0.0)); CY = np.array((math.sin(SA), math.cos(SA), 0.0)); CZ = np.array((0.0, 0.0, 1.0))   # along, up, out
+    C0 = np.array(globals().get('SLIP_AT', (-0.505, 0.475, 0.160)))  # the can body's front centre
+    HW, HH, HR = 0.050, 0.060, 0.018                                 # half width (out), half height, corner rounding of the section
+    def section(sc=1.0):
+        """the rounded hexagon (flat top and bottom) as (out, up) offsets: 6 corners, each rounded through 3 points"""
+        Q = [(HW, 0.0), (0.62 * HW, HH), (-0.62 * HW, HH), (-HW, 0.0), (-0.62 * HW, -HH), (0.62 * HW, -HH)]
+        out = []
+        for i, q in enumerate(Q):
+            a, b = np.array(Q[i - 1]), np.array(Q[(i + 1) % 6]); q = np.array(q)
+            pa = q + (a - q) / np.linalg.norm(a - q) * HR; pb = q + (b - q) / np.linalg.norm(b - q) * HR
+            for t in (0.0, 0.5, 1.0): out.append(tuple(sc * ((1 - t) ** 2 * pa + 2 * (1 - t) * t * q + t * t * pb)))
+        return out
+    SEC = section()
+    def gpt(t, o, u, sc=1.0): return C0 + CD * t + CZ * o * sc + CY * u * sc
+    def rings_obj(name, stations, m_of, close0=False, close1=False):
+        """a closed shell through rings of the section: stations = (t along the can, scale, centre offset (out, up)); m_of(i): material slot of band i"""
+        bm = bmesh.new(); R_ = []
+        for (t, sc, (oo, uu)) in stations:
+            R_.append([bm.verts.new(V(*(C0 + CD * t + CZ * (o * sc + oo) + CY * (u * sc + uu)))) for (o, u) in SEC])
+        n_ = len(SEC)
+        for i in range(len(R_) - 1):
+            for k in range(n_):
+                f = bm.faces.new([R_[i][k], R_[i][(k + 1) % n_], R_[i + 1][(k + 1) % n_], R_[i + 1][k]]); f.material_index = m_of(i)
+        if close0: f = bm.faces.new(list(reversed(R_[0]))); f.material_index = m_of(0)
+        if close1: f = bm.faces.new(R_[-1]); f.material_index = m_of(len(R_) - 2)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); return bm
+    mTi, mCb, mBore = role_mat('ti'), role_mat('carbon'), role_mat('bore')
+    # the can: an inlet cone from the link pipe's size, the body, the end cap (carbon) rolling in to a flat back
+    CAPT = SL - 0.055
+    st_ = [(-0.045, 0.52, (0, 0)), (-0.016, 0.90, (0, 0)), (0.0, 1.0, (0, 0)), (CAPT, 1.0, (0, 0)), (CAPT + 0.004, 1.012, (0, 0)), (CAPT + 0.03, 1.0, (0, 0)),
+           (SL - 0.008, 0.95, (0, 0)), (SL, 0.86, (0, 0))]
+    bm = rings_obj('slipcan', st_, lambda i: 1 if i >= 3 else 0, close0=False, close1=True)
+    can = obj_from_bm(bm, 'slipcan', mTi, 'body', 40); can.data.materials.append(mCb)
+    # the clamp band near the front
+    bm = rings_obj('slipclamp', [(0.050, 1.0, (0, 0)), (0.052, 1.045, (0, 0)), (0.066, 1.045, (0, 0)), (0.068, 1.0, (0, 0))], lambda i: 0)
+    obj_from_bm(bm, 'slipclamp', mCb, 'body', 40)
+    # two round outlets side by side in the back: titanium tubes standing 2 cm proud, rolled lips, dark bores
+    for so in (-1, 1):
+        oc = C0 + CD * SL + CZ * (so * 0.023) + CY * 0.002; n_ = 14; bm = bmesh.new()
+        def oring(t, r): return [bm.verts.new(V(*(oc + CD * t + (CZ * math.cos(2 * math.pi * k / n_) + CY * math.sin(2 * math.pi * k / n_)) * r))) for k in range(n_)]
+        rr_ = [oring(-0.012, 0.0165), oring(0.018, 0.0165), oring(0.021, 0.0145), oring(0.008, 0.0132)]
+        for i in range(3):
+            for k in range(n_):
+                f = bm.faces.new([rr_[i][k], rr_[i][(k + 1) % n_], rr_[i + 1][(k + 1) % n_], rr_[i + 1][k]]); f.material_index = 0
+        f = bm.faces.new(rr_[3]); f.material_index = 1
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        ot_ = obj_from_bm(bm, 'slipout%d' % (so + 1), mTi, 'body', 50); ot_.data.materials.append(mBore)
+    # the link pipe: from inside the mid-pipe's end (a sleeve over it) along its line, bending into the inlet cone
+    a_, b_ = PIPE_END - PIPE_DIR * 0.012, C0 + CD * (-0.040)
+    L_ = float(np.linalg.norm(b_ - a_)); pts = []
+    for t in np.linspace(0, 1, 7):
+        c1, c2 = a_ + PIPE_DIR * L_ * 0.45, b_ - CD * L_ * 0.45
+        pts.append(tuple((1 - t) ** 3 * a_ + 3 * (1 - t) ** 2 * t * c1 + 3 * (1 - t) * t * t * c2 + t ** 3 * b_))
+    tube('sliplink', pts, PIPE_R + 0.002, mTi, 'body', seg=14, closed_ends=False)
+    # the hanger: a flat dark strap from the can's top (a quarter along) up to the frame lug where the stock hanger was, a rubber block under it
+    top_ = gpt(0.10, 0.0, HH) + CY * 0.002; lug_ = np.array((-0.402, 0.622, 0.136)); ax_ = nrm(lug_ - top_); wv_ = CZ * 0.012; th_ = nrm(np.cross(ax_, CZ)) * 0.0025
+    bm = bmesh.new(); P8 = [bm.verts.new(V(*(p + s1 * wv_ + s2 * th_))) for p in (top_ - ax_ * 0.01, lug_ + ax_ * 0.012) for (s1, s2) in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    for q in ((0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)): bm.faces.new([P8[i] for i in q])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); obj_from_bm(bm, 'sliphanger', role_mat('dark'), 'body', 30)
+    for o in scene.objects:
+        if o.name.startswith(OBJPRE + 'slip'): o['asm'] = 'body'
+    res['slipon'] = dict(tris=sum(tris_of(o) for o in scene.objects if o.name.startswith(OBJPRE + 'slip')), end=[round(float(c), 3) for c in C0 + CD * SL])
 
 # ================================================================== body: the restyle (done inside 'base', which splits the model by it)
 # With 'body' in STAGES the base build above takes the badges off (BADGES), splits the named panels out (PANELS: terra_p_<name>) and paints
@@ -925,7 +1100,7 @@ if SHOTS:
     cam.data.clip_end = 100
     # views: game coordinates (eye, target, lens)
     VIEWS = {'side': ((0.0, 0.72, 9.0), (0.0, 0.66, 0.0), 95), 'sideL': ((0.0, 0.72, -9.0), (0.0, 0.66, 0.0), 95),
-             'q1': ((3.6, 1.45, 3.4), (0.05, 0.62, 0.0), 55), 'q3': ((-3.7, 1.55, -3.2), (-0.05, 0.62, 0.0), 55),
+             'q1': ((3.6, 1.45, 3.4), (0.05, 0.62, 0.0), 55), 'q3': ((-3.7, 1.55, 3.2), (-0.05, 0.62, 0.0), 55), 'q3L': ((-3.7, 1.55, -3.2), (-0.05, 0.62, 0.0), 55),
              'front': ((6.0, 0.9, 0.0), (0.0, 0.7, 0.0), 85), 'rear': ((-6.0, 1.0, 0.0), (0.0, 0.7, 0.0), 85),
              'tank': ((0.32, 1.02, 1.05), (0.06, 0.9, 0.18), 50), 'tankL': ((0.32, 1.02, -1.05), (0.06, 0.9, -0.18), 50),
              'tail': ((-1.9, 1.15, 0.9), (-0.85, 0.85, 0.0), 50), 'face': ((4.0, 1.0, 0.0), (0.70, 0.93, 0.0), 150),
