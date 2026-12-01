@@ -10,8 +10,9 @@
    (e) a rider online on a TEMPESTA, seen by a page that has no such bike (AX.BIKES.tempesta deleted before he turns up): he is drawn
        on a bike the page has, no error (Review Focus 1).
    SHOTS=dir: also the pictures for Benedikt (task-4-*.png, 1280x720 and 1920x1080): the GARAGE card with the bike on the stand,
-   the chase camera on Capo Vento, the tail camera, the starting grid, the helmet camera's view of the cockpit, the exhaust glow at dusk.
-     node tools/ui/tempesta.check.mjs      (SHOTS_ONLY=1 with SHOTS: the pictures alone) */
+   the chase camera on Capo Vento, the tail camera, the starting grid, the helmet camera's view of the cockpit, and (1280x720) the
+   exhaust glow at dusk down each outlet (task-4-glow-upper / -lower-1280.png).
+     node tools/ui/tempesta.check.mjs      (with SHOTS: SHOTS_ONLY=1 the pictures alone, without the checks; SHOTS_GLOW=1 of the pictures only the two glow ones) */
 import fs from 'fs';
 import path from 'path';
 import { startServer, openGame, sleep } from './lib.mjs';
@@ -135,56 +136,64 @@ try {
 finally { if (page) await page.close(); }
 }
 
-// the pictures for Benedikt (SHOTS=dir): each window size one page - the GARAGE card, then a race on Capo Vento (the grid, the chase
-// camera, the tail camera, the helmet camera; SPORT aids with wheelie control 3, so full throttle does not lift the front); at 1280x720 also a page at dusk (ABENDSONNE) for the exhaust glow after a run up the revs
+// the pictures for Benedikt (SHOTS=dir), SPORT aids at the preset's own values: each window size a solo time trial on Capo Vento (the GARAGE
+// card, then on the road the chase camera, the tail camera, the helmet camera) and a race there (the starting grid); at 1280x720 also a
+// race at dusk (ABENDSONNE) for the exhaust glow, looking straight down each outlet (SHOTS_GLOW=1: the glow pictures alone)
 async function pictures(dir) {
   fs.mkdirSync(dir, { recursive: true });
   // (headless Chrome draws a frame of the race in seconds: the steps run undrawn, only the last three before a picture are drawn)
   const step = (pg, n, keys = [], drawn = 3) => pg.ev(`(() => { const G = APEX, key = (t, c) => window.dispatchEvent(new KeyboardEvent(t, { code: c, key: c, bubbles: true }));
     let t = window.__ft || performance.now(); ${keys.map((k) => `key('keydown', '${k}');`).join('')}
-    for (let i = 0; i < ${n}; i++) { G._noRender = i < ${n} - ${drawn}; t += 1000 / 60; G._r.frame(t); } G._noRender = false; ${keys.map((k) => `key('keyup', '${k}');`).join('')} window.__ft = t; return { state: G.state, speed: G.player && G.player.speed, crashed: G.player && G.player.crashed }; })()`);
+    for (let i = 0; i < ${n}; i++) { G._noRender = i < ${n} - ${drawn}; t += 1000 / 60; G._r.frame(t); } G._noRender = false; ${keys.map((k) => `key('keyup', '${k}');`).join('')} window.__ft = t; return { state: G.state, speed: G.player && G.player.speed, pitch: G.player && G.player.pitch, crashed: G.player && G.player.crashed }; })()`);
   const cam = async (pg, c) => { await pg.ev('APEX._settings.cam = ' + JSON.stringify(c)); await step(pg, 45); };
   const open = async (w, h, sky, mode) => {
-    const pg = await openGame(srv.port, { settings: { track: 'capovento', bike: 'tempesta', mode, pick: mode, opp: 5, lang: 'de', cam: 'chase', sky, quality: 'high', assist: 'sport', tc: 2, wc: 3 }, size: [w, h] });
+    const pg = await openGame(srv.port, { settings: { track: 'capovento', bike: 'tempesta', mode, pick: mode, opp: 5, lang: 'de', cam: 'chase', sky, quality: 'high', assist: 'sport', tc: 1, abs: 1, wc: 2, eb: 2 }, size: [w, h] });
     await pg.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
     await pg.waitFor(MENU, 240000); await pg.waitFor('AX.Garage.id === "tempesta"', 300000);
     return pg;
   };
   const go = async (pg) => { await pg.ev('APEX._ms.tab = "fahren"; APEX._ui.renderMain(); APEX._ui.startFromMenu()'); await pg.waitFor(RIDE, 300000);
     await pg.ev('APEX._manual = true'); await sleep(300); await pg.ev('APEX._r.resetClock(); window.__ft = performance.now()'); };
+  const noCount = '(() => { let t = window.__ft; APEX._noRender = true; while (APEX.state === "countdown") { t += 1000 / 60; APEX._r.frame(t); } APEX._noRender = false; window.__ft = t; })()';
   for (const [w, h] of process.env.SHOTS_GLOW ? [] : [[1280, 720], [1920, 1080]]) {
     let pg;
     try {
-      pg = await open(w, h, 'blue', 'race');
+      pg = await open(w, h, 'blue', 'tt');
       await pg.ev('APEX._ms.tab = "garage"; APEX._ms.row = "bike"; APEX._ui.renderMain(); APEX._ui.orbitHome()');
       await sleep(3000); await pg.shot(path.join(dir, 'task-4-garage-' + w + '.png'));
-      await go(pg);
-      await step(pg, 60); await pg.shot(path.join(dir, 'task-4-grid-' + w + '.png'));
-      await pg.ev('(() => { let t = window.__ft; APEX._noRender = true; while (APEX.state === "countdown") { t += 1000 / 60; APEX._r.frame(t); } APEX._noRender = false; window.__ft = t; })()');
-      console.log('  ' + w + ': ridden', JSON.stringify(await step(pg, 150, ['KeyW'])));
+      await go(pg); await pg.ev(noCount);
+      console.log('  ' + w + ': ridden', JSON.stringify(await step(pg, 90, ['KeyW'])));
       await step(pg, 20, ['KeyW']); await pg.shot(path.join(dir, 'task-4-chase-' + w + '.png'));
       await cam(pg, 'pole'); await pg.shot(path.join(dir, 'task-4-tail-' + w + '.png'));
       await cam(pg, 'pov'); await pg.shot(path.join(dir, 'task-4-helmet-' + w + '.png'));
       await pg.ev('APEX._settings.cam = "chase"');
     } finally { if (pg) await pg.close(); }
+    try {
+      pg = await open(w, h, 'blue', 'race');
+      await go(pg); await step(pg, 60); await pg.shot(path.join(dir, 'task-4-grid-' + w + '.png'));
+    } finally { if (pg) await pg.close(); }
   }
   // the exhaust glow at dusk: on the grid, the engine held near the limiter through the countdown and on (the pipes warm with revs and
-  // load), then a camera of our own close behind the bike, low on its right - drawn by the game's own renderer
+  // load), then cameras of our own, each looking straight down an outlet's bore from half a metre out along its axis (SPRUNG.gp.exits:
+  // the upper one points back and about 20 degrees up, the lower one back and 26 degrees up) - drawn by the game's own renderer
   let pg;
   try {
     pg = await open(1280, 720, 'violet', 'race');
     await go(pg);
     const te = await pg.ev(`(() => { const G = APEX, key = (t, c) => window.dispatchEvent(new KeyboardEvent(t, { code: c, key: c, bubbles: true })); let t = window.__ft;
       key('keydown', 'KeyW'); key('keydown', 'Space'); G._noRender = true; for (let i = 0; i < 900 && G.vis[0].heat.te < 0.8; i++) { t += 1000 / 60; G._r.frame(t); } G._noRender = false; window.__ft = t;
-      return { te: G.vis[0].heat.te, state: G.state, rpm: G.player.rpm, speed: G.player.speed }; })()`);
+      return { te: G.vis[0].heat.te, state: G.state, rpm: G.player.rpm, speed: G.player.speed, near: G._r.camera.near }; })()`);
     console.log('  glow: ' + JSON.stringify(te));
-    const url = await pg.ev(`(() => { const G = APEX, T = THREE, v = G.vis[0], post = G._r.post, R = G._r.renderer;
-      v.root.updateMatrixWorld(true); const at = (x, y, z) => new T.Vector3(x, y, z).applyMatrix4(v.susG.matrixWorld);
-      const cam = new T.PerspectiveCamera(38, 16 / 9, G._r.camera.near, G._r.camera.far);      // (the game camera's depth range: the sky lies far out)
-      cam.position.copy(at(-2.0, 0.75, 0.95)); cam.lookAt(at(-0.75, 0.55, 0.12)); cam.updateMatrixWorld();
-      for (const o of G.vis.slice(1)) { o.root.visible = false; o.rider.group.visible = false; }
-      const focus = at(-0.5, 0.5, 0); for (let k = 0; k < 3; k++) { G.world.update(focus, G.time); if (G.world.styled) AX.PassStyle.update(G.world, cam.position); G.world.scene.updateMatrixWorld(); if (AX.RiderBatch) AX.RiderBatch.flush(G.world.scene); post.render(G.world.scene, cam); }
-      const c = document.createElement('canvas'); c.width = 1280; c.height = 720; c.getContext('2d').drawImage(R.domElement, 0, 0, 1280, 720); return c.toDataURL('image/png'); })()`);
-    fs.writeFileSync(path.join(dir, 'task-4-glow-1280.png'), Buffer.from(url.split(',')[1], 'base64'));
+    const EXITS = { upper: [[-0.9142, 0.848, 0.1501], [-0.9396, 0.342, 0.0118]], lower: [[-0.4221, 0.3605, 0.223], [-0.8881, 0.4421, 0.1263]] };      // (gp_export.json exits: place, direction)
+    for (const [k, [P, D]] of Object.entries(EXITS)) {
+      const url = await pg.ev(`(() => { const G = APEX, T = THREE, v = G.vis[0], post = G._r.post, R = G._r.renderer, P = ${JSON.stringify(P)}, D = ${JSON.stringify(D)};
+        v.root.updateMatrixWorld(true); const at = (x, y, z) => new T.Vector3(x, y, z).applyMatrix4(v.susG.matrixWorld), dl = Math.hypot(...D);
+        const cam = new T.PerspectiveCamera(30, 16 / 9, Math.min(0.1, G._r.camera.near), G._r.camera.far);      // (the game camera's depth range: the sky lies far out)
+        cam.position.copy(at(P[0] + D[0] / dl * 0.5, P[1] + D[1] / dl * 0.5, P[2] + D[2] / dl * 0.5)); cam.up.copy(new T.Vector3(0, 1, 0)); cam.lookAt(at(P[0] - D[0] / dl * 0.05, P[1] - D[1] / dl * 0.05, P[2] - D[2] / dl * 0.05)); cam.updateMatrixWorld();
+        for (const o of G.vis.slice(1)) { o.root.visible = false; o.rider.group.visible = false; }
+        const focus = at(-0.5, 0.5, 0); for (let k = 0; k < 3; k++) { G.world.update(focus, G.time); if (G.world.styled) AX.PassStyle.update(G.world, cam.position); G.world.scene.updateMatrixWorld(); if (AX.RiderBatch) AX.RiderBatch.flush(G.world.scene); post.render(G.world.scene, cam); }
+        const c = document.createElement('canvas'); c.width = 1280; c.height = 720; c.getContext('2d').drawImage(R.domElement, 0, 0, 1280, 720); return c.toDataURL('image/png'); })()`);
+      fs.writeFileSync(path.join(dir, 'task-4-glow-' + k + '-1280.png'), Buffer.from(url.split(',')[1], 'base64'));
+    }
   } finally { if (pg) await pg.close(); }
 }
