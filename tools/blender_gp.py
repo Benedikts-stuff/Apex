@@ -59,6 +59,38 @@ for o in [o for o in scene.objects if o.name.startswith(OBJPRE) and o.type == 'M
     for i, m in enumerate(o.data.materials):
         if m and m.name in DARK: o.data.materials[i] = DARK[m.name]
 
+# ---- the top clamp after Benedikt's photo (blender/ref/gp/topclamp.png): one closed, thin, dark plate - no slots, no stem lug - with slim rings round
+# the fork tubes, a narrow waist each side and a gently bowed front edge, softly rounded all round; small pinch bolts behind the rings; a low polished
+# round stem nut; turned fork caps with radial windows round the adjuster. Replaces the Strada's slotted clamp on this bike only (same 'front' assembly)
+for o in [o for o in scene.objects if o.name[len(OBJPRE):].startswith(('clampU', 'stemwasher', 'stemnut', 'pinchU', 'pinchS', 'forkcap', 'forkadj'))]: drop(o)
+RRG, RSB, TU2, SY = FRU + 0.0065, 0.024, 0.012, 0.714 - 0.0015               # ring and stem-boss radius, the plate's thickness, its middle up the steering axis
+def _arc(c, r, a0, a1, n): return [(c[0] + r * math.cos(math.radians(a0 + (a1 - a0) * k / n)), c[1] + r * math.sin(math.radians(a0 + (a1 - a0) * k / n))) for k in range(n + 1)]
+def _bez(p0, c, p1, n=8): return [tuple(((1 - t) ** 2) * p0[i] + 2 * (1 - t) * t * c[i] + t * t * p1[i] for i in range(2)) for t in [k / n for k in range(n + 1)]]
+CR, CL = (OFFSET, FZ), (OFFSET, -FZ)
+ring_r = _arc(CR, RRG, -40, 220, 22)                                          # round the right ring's outside: front-inner, right, back, back-inner
+ring_l = _arc(CL, RRG, 140, 400, 22)                                          # the left one, the same way round
+waist_r = _bez(ring_r[-1], (0.016, 0.052), _arc((0, 0), RSB, 100, 100, 1)[0])[1:-1]      # the hollow back edge of the right arm into the stem boss
+boss = _arc((0, 0), RSB, 100, 260, 12)                                        # round the stem boss's back
+waist_l = _bez(boss[-1], (0.016, -0.052), ring_l[0])[1:-1]
+front = _bez(ring_l[-1], (OFFSET + RRG + 0.016, 0.0), ring_r[0], 10)[1:-1]   # the front edge, bowed forward a little
+plate('clampU', ring_r + waist_r + boss + waist_l + ring_l + front, TU2, X_dark, 'front', origin=sp(SY), ex=(N[0], N[1], 0), ey=(0, 0, 1), bevel=0.0035, seg=2)
+TOP = SY + TU2 / 2
+for s in (-1, 1):                                                             # small pinch bolts across the back of each ring
+    bolts('pinchU%d' % s, [sp(SY, s * FZ, OFFSET - RRG + 0.004)], 0.0032, 0.022, X_steel, 'front', axis=(0, 0, 1), seg=6)
+spin('stemnut', sp(TOP - 0.0005), sp(TOP + 0.008), [(0.0, 0.0205), (0.55, 0.0205), (0.85, 0.019), (1.0, 0.0165), (1.0, 0.0)], C_chrome, 'front', seg=24)
+rod('stemnut_cap', sp(TOP + 0.0081), sp(TOP + 0.0087), 0.0105, M_soot, 'front', seg=16)          # its dark centre
+for s in (-1, 1):                                                             # turned fork caps: a dark ring with four windows round the adjuster
+    z = s * FZ; h0 = TOP - 0.001; c0, c1 = fp(h0, z), fp(0.744, z); L = 0.744 - h0; rc = max(0.0258, FRU + 0.0015)     # sits on the clamp, over the tube's top
+    spin('forkcap%d' % s, c0, c1, [(0.0, rc), (0.85, rc), (1.0, rc - 0.0013), (1.0, 0.0175), ((0.7385 - h0) / L, 0.0175), ((0.7385 - h0) / L, 0.0)], X_dark, 'front', seg=24)
+    for k in range(4):                                                        # the spokes between the windows, from the hub to the ring
+        a = math.radians(45 + 90 * k); e1 = Vector(V(N[0], N[1], 0)).normalized(); e2 = Vector((0, -1, 0)); dv = e1 * math.cos(a) + e2 * math.sin(a)
+        A_ = Vector(V(*fp(0.7415, z))) + dv * 0.0085; B_ = Vector(V(*fp(0.7415, z))) + dv * 0.0185
+        g_ = lambda w: (w.x, w.z, -w.y)
+        rod('forkcapspoke%d_%d' % (s, k), g_(A_), g_(B_), 0.0026, X_dark, 'front', seg=6)
+    rod('forkcapwin%d' % s, fp(0.7385, z), fp(0.739, z), 0.0176, M_soot, 'front', seg=24)       # the dark floor seen through the windows
+    rod('forkadj%d' % s, fp(0.739, z), fp(0.748, z), [0.0095, 0.0095, 0.0085], X_steel, 'front', seg=12)    # the adjuster in the middle, turned steel
+    rod('forkadjscrew%d' % s, fp(0.748, z), fp(0.7505, z), 0.0042, X_gold, 'front', seg=8)
+
 # ------------------------------------------------------------------ colours
 M_seat = mat('M_gpseat', '17181b'); M_carbon = mat('M_gpcarbon', '1b1c1f'); S_screen = mat('S_gpscreen', 'dfe7ee'); S_screen.diffuse_color = (*lin('dfe7ee'), 0.16)
 if LIVERY == 'mono':          # the silhouette: every painted shell in one colour
