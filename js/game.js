@@ -227,7 +227,11 @@
   window.addEventListener('keydown', (e) => {
     if (!e.apexPad) setDevice('keys');
     if (G.nameOpen) return;      // typing a name (askName): the keys belong to the input
-    if (G.state === 'menu' && menuLocked()) return;      // (the menu under a loading screen takes no keys - the pad's come here as keys too)
+    if (G.state === 'menu' && menuLocked()) {      // (the menu under a loading screen takes no keys - the pad's come here as keys too)
+      sound.init();      // (a first key still unlocks the sound)
+      if ((e.code === 'Escape' || e.code === 'Backspace') && !e.repeat && G._ready && MS.prepRace) prepLeave();      // (but a lobby race's prep screen can be left)
+      return;
+    }
     if (e.repeat) { if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault(); return; }
     keys[e.code] = true; kqPush(e.code, true, e.timeStamp); sound.init();
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
@@ -1528,6 +1532,8 @@
       if (G.state === 'menu' && MS.scr === 'lobby') renderMenu();      // (the row you are on stays)
     }, () => { MS.lobbyMsg = LB().full ? T.lbFull : T.lbFail; if (G.state === 'menu') renderMenu(); });
   }
+  // Esc (pad B) on a lobby race's prep screen: out of the lobby as VERLASSEN does, and the prep's screen (its warm-up too) goes with it
+  function prepLeave() { sound.click(); MS.prepRace = 0; clearTimeout(MS.prepHold); leaveLobby(); loading(false); }
   function leaveLobby() {
     LB().leave(); G.net = null; G.linkLobby = null; MS.prep = null; clearTimeout(MS.prepT); NE.race = 0;      // (a START still loading goes with the lobby)
     try { history.replaceState(null, '', location.pathname); } catch (e) { /* file:// */ }      // (the code goes from the address: a reload does not join again)
@@ -2521,7 +2527,7 @@
   function pickMode(d) { const L = modesOn(), i = L.indexOf(S.pick); S.pick = L[(i + d + L.length) % L.length]; save(); renderMain(); }
   // the pad's Start button: START on the main screen and the mode pages, nothing in other menus or while the name box is open
   function padStart() {
-    if (G.nameOpen) return;
+    if (G.nameOpen || (G.state === 'menu' && menuLocked())) return;      // (not under a loading screen: the boot's warm-up, START's files, a lobby prep)
     if (G.state === 'menu') { if (MS.scr === 'lobby') lobbyGo(); else if (MS.scr === 'main' || MS.scr === 'tt' || MS.scr === 'race' || MS.scr === 'friends') mainStart(); }
     else if (G.state === 'results') { if (G.net) backToLobby(); else restart(); }
     else togglePause();

@@ -3,7 +3,7 @@
    1.5 s, at most 15 s), nothing ticks meanwhile (no race clock, no physics step), and the world is still built once. With frames that
    never settle (a 150 ms hitch every other frame, APEX._jank) it goes at the cap, 15 s. Keys and pad on the boot's loading screen
    do nothing until the menu is ready.
-   node tools/ui/warm.check.mjs [solo|cap|boot]      SHOTS=<dir>: the settle screen as task-11-settle-1280.png */
+   node tools/ui/warm.check.mjs [solo|cap|boot|bootstart]      SHOTS=<dir>: the settle screen as task-11-settle-1280.png */
 import fs from 'fs';
 import path from 'path';
 import { startServer, openGame, sleep } from './lib.mjs';
@@ -11,6 +11,8 @@ import { startServer, openGame, sleep } from './lib.mjs';
 let bad = 0;
 const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) bad++; };
 const shots = process.env.SHOTS;
+// a few of the page's own frames (a pad is read once a frame: a press must last over some)
+const frames = (p, n = 3) => p.ev(`new Promise((r) => { let k = 0; const f = () => (++k >= ${n} ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); })`);
 const MENU = 'window.APEX && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")';
 // from now on, every frame while the loading screen is up: the state, the race clock, the sim's time, the bike's place, the loading
 // text and its stripe; and the moment the screen goes: the state then, and whether APEX._warm was new by then
@@ -86,7 +88,7 @@ async function bootKeys() {
       new MutationObserver(() => window.__bk.push({ hid: el.classList.contains('hidden'), ready: APEX._ready, st: APEX.state, b: APEX._builds })).observe(el, { attributes: true }); })()`);
     const row0 = await page.ev('APEX._ms.row');
     await page.key('Enter'); await page.key('ArrowUp');
-    await page.pad({ buttons: [1] }); await sleep(600); await page.pad({ buttons: [0] }); await sleep(600); await page.pad(null);
+    await page.pad({ buttons: [1] }); await frames(page); await page.pad({ buttons: [0] }); await frames(page); await page.pad(null);
     const mid = await page.ev('({ ready: APEX._ready, hid: document.getElementById("loading").classList.contains("hidden"), st: APEX.state, b: APEX._builds, row: APEX._ms.row })');
     ok(!mid.ready && !mid.hid && mid.st === 'menu' && mid.b === 0 && mid.row === row0, 'Enter, ArrowUp and pad A during the boot\'s warm-up: ignored, the loading screen stays (' + JSON.stringify(mid) + ')');
     await page.waitFor(MENU, 120000); await sleep(300);
@@ -100,8 +102,31 @@ async function bootKeys() {
   finally { if (page) await page.close(); srv.stop(); }
 }
 
+// the pad's Start (button 9) during the boot's warm-up, FRIENDS picked (Start would open a lobby): nothing (re-review 1); and the first
+// key there still unlocks the sound (an AudioContext made: counted by a wrapper put in before the page)
+async function bootStart() {
+  const srv = await startServer({ lobby: true });      // (online up: FREUNDE can open a lobby)
+  let page;
+  try {
+    page = await openGame(srv.port, { settings: { track: 'capovento', pick: 'friends', lang: 'de' }, storage: { apex_online_v1: { id: 'test-Pia', secret: 'secret-Pia', name: 'Pia' } } });
+    await page.cdp('Page.addScriptToEvaluateOnNewDocument', { source: `window.__ac = 0; for (const k of ['AudioContext', 'webkitAudioContext']) { const A = window[k]; if (A) window[k] = class extends A { constructor(o) { super(o); window.__ac++; } }; }` });
+    await page.reload();
+    await page.waitFor('window.APEX && APEX.state === "menu" && !APEX._ready && document.getElementById("loadText").textContent === "WIRD VORBEREITET …"', 120000);
+    await page.key('KeyX');
+    const ac = await page.ev('window.__ac');
+    await page.pad({ buttons: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1] }); await frames(page); await page.pad({ buttons: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }); await frames(page); await page.pad(null); await sleep(500);
+    const mid = await page.ev('({ ready: APEX._ready, hid: document.getElementById("loading").classList.contains("hidden"), scr: APEX._ms.scr, name: !!APEX.nameOpen, lobby: AX.Online.Lobby.status, b: APEX._builds })');
+    ok(ac >= 1, 'a key during the boot\'s warm-up unlocks the sound (' + ac + ' AudioContext)');
+    ok(!mid.ready && !mid.hid && mid.scr !== 'lobby' && !mid.name && mid.lobby === 'off' && mid.b === 0, 'pad Start during the boot\'s warm-up, FREUNDE picked: no lobby, no name box, nothing started (' + JSON.stringify(mid) + ')');
+    await page.waitFor(MENU, 120000); await sleep(300);
+    ok(await page.ev('APEX._ms.scr !== "lobby" && AX.Online.Lobby.status === "off" && APEX._builds === 0'), 'the menu came up without a lobby');
+  } catch (e) { bad++; console.log('FAIL ' + e.message); }
+  finally { if (page) await page.close(); srv.stop(); }
+}
+
 const only = process.argv[2];
 if (!only || only === 'solo') await solo();
 if (!only || only === 'cap') await cap();
 if (!only || only === 'boot') await bootKeys();
+if (!only || only === 'boot' || only === 'bootstart') await bootStart();
 process.exit(bad ? 1 : 0);
