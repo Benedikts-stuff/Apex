@@ -3,6 +3,7 @@
    as the keys 1-4 do; the camera at once; the level (Easy/Sport/Pro) only from the next start - the server checks it per run.
    The run is then ridden on, packed as the browser sends it and ridden again in Node the way the server does (api/_verify.js: its
    grid bike, readTape, the strict Replayer): no correction, and it ends where the browser's bike stands.
+   The keys 1-4 with the aids list open: the list shows the new value.
    Writes shots/task-6-pause-aids.png when run with SHOTS=dir.   node tools/ui/pause_aids.check.mjs */
 import fs from 'fs';
 import path from 'path';
@@ -116,6 +117,14 @@ try {
   const el = await page.ev('JSON.stringify({ tc: APEX._settings.tc, abs: APEX._settings.abs, wc: APEX._settings.wc, eb: APEX._settings.eb })');
   ok(el === JSON.stringify(await page.ev('AX.ELEC_PRESET.pro')), 'and the level\'s electronics (' + el + ')');
   ok(await page.ev('JSON.stringify(APEX.player.assist) === JSON.stringify(AX.makeAssist("pro", AX.ELEC_PRESET.pro))'), 'the bike rides pro');
+
+  // the key 1 (TC) with the pause's aids open: the list shows the new value at once (final review M7)
+  await page.key('Escape'); await page.ev('APEX._ui.pauseItems().find((i) => i.id === "aids").run()');
+  const tcRow = 'document.querySelectorAll("#pList .m-item")[1].querySelector(".val span").textContent';
+  const tc0 = await page.ev('APEX._settings.tc'), shown0 = await page.ev(tcRow);
+  await page.key('Digit1');
+  const tc1 = await page.ev('APEX._settings.tc'), want = await page.ev('(() => { const r = APEX._ui.pauseItems()[1]; return r.opts.find((o) => o[0] === APEX._settings.tc)[1]; })()');
+  ok(tc1 !== tc0 && await page.ev(tcRow) === want, 'key 1 in the open aids list: TC ' + shown0 + ' > ' + await page.ev(tcRow) + ' shown (' + tc0 + ' > ' + tc1 + ')');
 } catch (e) { bad++; console.log('FAIL ' + e.message); }
 finally { if (page) await page.close(); srv.stop(); }
 process.exit(bad ? 1 : 0);

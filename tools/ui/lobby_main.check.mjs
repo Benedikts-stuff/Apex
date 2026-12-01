@@ -56,9 +56,8 @@ try {
 
   // the main screen in lobby mode: the carousels and the lobby panel with both players
   const look = await A.ev(`({ scr: APEX._ms.scr, main: !document.getElementById('mMain').classList.contains('hidden'), tracks: !!document.querySelector('#mMain .mm-tracks'),
-    panel: !!document.querySelector('#mMain .lobby-panel'), rows: document.querySelectorAll('#mMain .lobby-panel .lb-pl').length, code: (document.querySelector('#mMain .lobby-panel') || {}).textContent || '',
-    board: !document.getElementById('mBoard').classList.contains('hidden') })`);
-  ok(look.scr === 'lobby' && look.main && look.tracks && look.panel && !look.board, 'A: the main screen with the track card and the lobby panel, no separate lobby board');
+    panel: !!document.querySelector('#mMain .lobby-panel'), rows: document.querySelectorAll('#mMain .lobby-panel .lb-pl').length, code: (document.querySelector('#mMain .lobby-panel') || {}).textContent || '' })`);
+  ok(look.scr === 'lobby' && look.main && look.tracks && look.panel, 'A: the main screen with the track card and the lobby panel');
   ok(look.rows === 2 && look.code.includes('TESTA'), 'A: the panel shows the code and 2 player rows (' + look.rows + ')');
   ok((await A.ev('document.getElementById("mFoot").textContent')).includes('Esc'), 'A: the lobby footer comes from the hint rows (Esc in it)');
 

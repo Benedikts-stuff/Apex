@@ -1,6 +1,6 @@
 /* APEX lobby rules: when a lobby race ends, so nobody waits forever on one who never finishes. At once when every rider is in (allIn),
-   else 45 s after the first rider is in (GRACE_S), and never later than the race's cap: the bronze time × laps × 2 (the slowest bike's bronze: js/game.js takes the max
-   over the riders). Times in ms on the lobby's clock (AX.Online.now), the cap in s. No DOM: the browser loads it after core.js,
+   else 45 s after the first rider is in (GRACE_S), and never later than the race's cap: the bronze time × laps × 2 (the slowest
+   bike's bronze: js/game.js takes the max over the riders). Times in ms on the lobby's clock (AX.Online.now), the cap in s. No DOM: the browser loads it after core.js,
    Node loads it for tools/ui/lobbyrules.test.js. */
 (function (root) {
   'use strict';

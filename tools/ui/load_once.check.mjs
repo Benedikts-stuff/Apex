@@ -1,7 +1,8 @@
 /* APEX: the world is built once, after START (Leitregel, Phase 1 design A). Choosing a track, a bike or a SETUP chip builds
    nothing and fetches no world file; START on Oberjoch shows its download in percent and builds once; the menu after the race
    keeps that world. In a lobby: the host's track picks build nothing, his START builds once in every browser, and back in the
-   lobby after the race (the host has picked another track meanwhile) nothing is built. The boot builds nothing, whatever track is saved.   node tools/ui/load_once.check.mjs [solo|boot|lobby|fallback] */
+   lobby after the race (the host has picked another track meanwhile) nothing is built. The boot builds nothing, whatever track is saved,
+   and its loading screen says so: loading, never "building", and no real road's credits line (those come with START's build).   node tools/ui/load_once.check.mjs [solo|boot|lobby|fallback] */
 import { startServer, openGame, sleep } from './lib.mjs';
 
 let bad = 0;
@@ -102,7 +103,16 @@ async function boot() {
   let page;
   try {
     page = await openGame(srv.port, { net: { mbit: 20, latencyMs: 20 }, settings: { track: 'oberjoch' } });
+    // every text of the boot's loading screen, from the first moment (once more from the top: the watch has to be in before the page)
+    await page.cdp('Page.addScriptToEvaluateOnNewDocument', { source: `window.__bootLoad = []; window.__bootCred = [];
+      new MutationObserver(() => { const t = document.getElementById('loadText'), c = document.getElementById('loadCredits');
+        if (t && window.__bootLoad[window.__bootLoad.length - 1] !== t.textContent) window.__bootLoad.push(t.textContent);
+        if (c && c.textContent && !window.__bootCred.includes(c.textContent)) window.__bootCred.push(c.textContent); }).observe(document, { childList: true, subtree: true, characterData: true });` });
+    await page.reload();
     await page.waitFor('window.APEX && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")', 120000);
+    const bootTxt = await page.ev('window.__bootLoad.slice()'), bootCred = await page.ev('window.__bootCred.slice()');
+    ok(bootTxt.length > 0 && !bootTxt.some((t) => /STRECKE WIRD GEBAUT|BUILDING CIRCUIT|Welt wird gebaut|Building the world/.test(t)), 'the boot\'s loading screen says loading, not building (final review M5: ' + bootTxt.slice(0, 3).join(' | ') + ' ...)');
+    ok(bootCred.length === 0, 'no real road\'s credits line at boot, Oberjoch saved (' + bootCred.join(' | ') + ')');
     await sleep(500);
     const st = await page.ev('({ builds: APEX._builds, world: !!APEX.world, chosen: APEX._settings.track, card: (document.querySelector("#mMain .tk-card") || {}).dataset.track, oj: !!(AX.TRACK_WORLD && AX.TRACK_WORLD.oberjoch) })');
     const fetched = page.requests().filter((u) => /tracks\/[^/]+\.world\.js/.test(u));
@@ -114,6 +124,7 @@ async function boot() {
     await page.waitFor('APEX.state === "countdown"', 180000);
     const log = await page.ev('window.__load'), pct = log.map((t) => /(\d+)\s*%/.exec(t)).filter(Boolean).map((m) => +m[1]);
     ok(pct.length >= 2 && pct.every((v, i) => i === 0 || v >= pct[i - 1]) && pct[pct.length - 1] > pct[0], 'START: Oberjoch\'s download in percent (' + pct[0] + ' .. ' + pct[pct.length - 1] + ', ' + pct.length + ' steps)');
+    ok(/OpenStreetMap/.test(await page.ev('document.getElementById("loadCredits").textContent')), 'START\'s loading screen has the real road\'s credits line');
     ok(await page.ev('APEX._builds') === 1 && await page.ev('APEX.track.id') === 'oberjoch', 'START built Oberjoch once (' + await page.ev('APEX._builds') + ' build in all)');
   } catch (e) { bad++; console.log('FAIL ' + e.message); }
   finally { if (page) await page.close(); srv.stop(); }

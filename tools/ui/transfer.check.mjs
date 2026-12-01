@@ -3,7 +3,8 @@
    - Page 1 (localhost) has player P1: the profile item copies the link (clipboard stubbed), the warning shows as a toast. The link has the
      player in its fragment, nothing in its query.
    - Page 2 (127.0.0.1) has its own player P2 and opens the link: the fragment is gone from the address at once (a ?lobby= query stays),
-     the box asks. NEIN by the pad's B: P2 kept. Opened again, JA by keys (Left, Enter): AX.Online.me is P1, stored too.
+     the box asks. NEIN by the pad's B: P2 kept (the box keeps no secret). Opened again, JA by keys (Left, Enter): AX.Online.me is P1,
+     stored too. A link pasted while that tab is in the lobby is asked about only once the lobby is left.
    - A bad fragment asks nothing and is gone from the address too.
    Writes shots/task-11-confirm.png, task-11-profile.png and task-11-copyfail.png (1280x720) when run with SHOTS=dir.   node tools/ui/transfer.check.mjs */
 import path from 'path';
@@ -58,6 +59,7 @@ try {
   await A.waitFor('document.getElementById("nameBox").mode === "show" && !document.getElementById("nameBox").classList.contains("hidden")', 5000);
   await key(A, 'Escape'); await A.waitFor('document.getElementById("nameBox").classList.contains("hidden")', 5000);
   ok(true, 'Esc closes it too');
+  ok(await A.ev('document.getElementById("nameIn").value') === '', 'closed: the link is gone from the hidden field (final review M1)');
 
   // page 2: its own player, the link opened. NEIN by the pad
   B = await openGame(srv.port, { host: '127.0.0.1', storage: { apex_online_v1: P2 }, settings: SET, query: '?lobby=TESTA' + u.hash, size: [1280, 720] });
@@ -74,6 +76,7 @@ try {
   await B.pad({ id: 'Standard Gamepad', buttons: [0, 1] }); await sleep(250); await B.pad(null);
   await B.waitFor('document.getElementById("nameBox").classList.contains("hidden")', 5000);
   ok(await B.ev('AX.Online.me.id') === P2.id && await stored(B) === P2.id, 'NEIN (pad B): his own player is kept');
+  ok(await B.ev('document.getElementById("nameBox").me == null && document.getElementById("nameIn").value === ""'), 'NEIN: the other player\'s secret is not kept in the box (final review M1)');
   await B.waitFor('AX.Online.Lobby.status === "in"', 30000);
   ok(true, 'the lobby is joined once the question is answered');
 
@@ -85,6 +88,19 @@ try {
   await B.waitFor('document.getElementById("nameBox").classList.contains("hidden")', 5000);
   ok(await B.ev('AX.Online.me.id') === P1.id && await B.ev('AX.Online.me.secret') === P1.secret && await B.ev('AX.Online.me.name') === 'Anna', 'JA: AX.Online.me is the first browser\'s player');
   ok(await stored(B) === P1.id, 'and it is stored');
+
+  // a link pasted while the tab is in a lobby (final review M4): stripped at once, asked only once the lobby is left - the presence
+  // never carries one player while AX.Online.me is another
+  await B.waitFor('AX.Online.Lobby.status === "in"', 30000);
+  const p2link = '#me=' + Buffer.from(JSON.stringify(P2)).toString('base64url');
+  await B.ev('location.hash = ' + JSON.stringify(p2link)); await sleep(1500);
+  ok(await B.ev('location.hash') === '' && !(await B.ev(BOX)), 'in a lobby: the link is stripped, nothing asked yet');
+  ok(await B.ev('AX.Online.me.id') === P1.id && await B.ev('AX.Online.Lobby.meta.id') === P1.id, 'in a lobby: still the same player, in the presence too');
+  await B.ev('APEX._ui.menuItem("leave")');
+  await B.waitFor(BOX, 10000);
+  ok(await B.ev('AX.Online.Lobby.status') !== 'in' && (await B.ev('document.getElementById("nameAsk").textContent')).includes('Bert'), 'the lobby left: now asked about Bert');
+  await key(B, 'Escape'); await B.waitFor('document.getElementById("nameBox").classList.contains("hidden")', 5000);
+  ok(await B.ev('AX.Online.me.id') === P1.id, 'Esc: he stays Anna');
 
   // Esc is NEIN (page C, [::1], his own player P2)
   C = await openGame(srv.port, { host: '[::1]', storage: { apex_online_v1: P2 }, settings: SET, query: u.hash });

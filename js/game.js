@@ -68,7 +68,7 @@
   Object.assign(STR.en, { navMain: [['↑ ↓', 'SELECT'], ['← →', 'CHANGE'], ['Q E', 'TAB'], ['Enter', 'OK']], navMainPad: [['D-Pad', 'SELECT'], ['{prev} {next}', 'TAB'], ['{confirm}', 'OK']], navBoard: [['↑ ↓', 'SELECT'], ['← →', 'CHANGE'], ['PgUp PgDn', 'BIKE FILTER'], ['Enter', 'OK'], ['Esc', 'BACK']], navBoardPad: [['D-Pad', 'SELECT'], ['{prev} {next}', 'BIKE FILTER'], ['{confirm}', 'OK'], ['{back}', 'BACK']],
     ctlPadH: 'KEYS + CONTROLLER', padFam: { ps: 'PLAYSTATION', xbox: 'XBOX', switch: 'SWITCH', generic: '' } });
   // the lobby as the main screen: what the host picks (track, weather, laps) a guest sees locked; its footer (as wide as the main screen's beside START: Esc goes to VERLASSEN, Enter is OK as there)
-  Object.assign(STR.de, { navLobbyCorner: [['↑ ↓', 'WÄHLEN'], ['←', 'LINK KOPIEREN'], ['Enter', 'OK']], navLobbyCornerPad: [['D-Pad', 'WÄHLEN'], ['D-Pad ←', 'LINK KOPIEREN'], ['{confirm}', 'OK']] });      // (the lobby's corner focused: the way to the head's LINK KOPIEREN)
+  Object.assign(STR.de, { navLobbyCorner: [['↑ ↓', 'WÄHLEN'], ['←', 'LINK KOPIEREN'], ['Enter', 'OK']], navLobbyCornerPad: [['D-Pad', 'WÄHLEN'], ['D-Pad ←', 'LINK KOPIEREN'], ['{confirm}', 'OK']] });      // (the lobby's corner focused on its first item, EINSTELLUNGEN: the way to the head's LINK KOPIEREN)
   Object.assign(STR.en, { navLobbyCorner: [['↑ ↓', 'SELECT'], ['←', 'COPY LINK'], ['Enter', 'OK']], navLobbyCornerPad: [['D-Pad', 'SELECT'], ['D-Pad ←', 'COPY LINK'], ['{confirm}', 'OK']] });
   Object.assign(STR.de, { hostPicks: 'WÄHLT DER GASTGEBER', navLobby: [['↑ ↓', 'WÄHLEN'], ['← →', 'ÄNDERN'], ['Q E', 'TAB'], ['Esc', 'VERLASSEN']], navLobbyPad: [['D-Pad', 'WÄHLEN'], ['{prev} {next}', 'TAB'], ['{confirm}', 'OK'], ['{back}', 'VERLASSEN']] });
   Object.assign(STR.en, { hostPicks: 'THE HOST PICKS', navLobby: [['↑ ↓', 'SELECT'], ['← →', 'CHANGE'], ['Q E', 'TAB'], ['Esc', 'LEAVE']], navLobbyPad: [['D-Pad', 'SELECT'], ['{prev} {next}', 'TAB'], ['{confirm}', 'OK'], ['{back}', 'LEAVE']] });
@@ -82,9 +82,10 @@
   // the lobby in the one menu (menu redesign, Task 7): a player's state and device in the list, a spectator's big button before the start
   Object.assign(STR.de, { lbReadyMark: 'bereit ✓', lbWatchWait: 'ZUSEHEN', devName: { keys: 'Tastatur', xbox: 'Xbox-Controller', ps: 'PlayStation-Controller', switch: 'Switch-Controller', generic: 'Controller' } });
   Object.assign(STR.en, { lbReadyMark: 'ready ✓', lbWatchWait: 'WATCHING', devName: { keys: 'Keyboard', xbox: 'Xbox controller', ps: 'PlayStation controller', switch: 'Switch controller', generic: 'Controller' } });
-  // continue on another device (a link with your player in its fragment)
-  Object.assign(STR.de, { trItem: 'AUF ANDEREM GERÄT WEITERFAHREN', trTake: 'Als %n weiterfahren? Die Zeiten dieses Browsers gehen verloren.', trWarn: 'Wer diesen Link hat, fährt unter deinem Namen.', trYes: 'JA', trNo: 'NEIN', trKick: 'WEITERFAHREN', trHint: 'Deine Zeiten hängen an diesem Browser.', trShowNav: [['Strg C', 'KOPIEREN'], ['Enter', 'OK'], ['Esc', 'ZU']], trShowNavPad: [['{confirm}', 'OK'], ['{back}', 'ZU']], trNav: [['← →', 'WÄHLEN'], ['Enter', 'OK'], ['Esc', 'NEIN']], trNavPad: [['D-Pad', 'WÄHLEN'], ['{confirm}', 'OK'], ['{back}', 'NEIN']] });
-  Object.assign(STR.en, { trItem: 'CONTINUE ON ANOTHER DEVICE', trTake: 'Continue as %n? The times of this browser will be lost.', trWarn: 'Whoever has this link rides under your name.', trYes: 'YES', trNo: 'NO', trKick: 'CONTINUE', trHint: 'Your times are tied to this browser.', trShowNav: [['Ctrl C', 'COPY'], ['Enter', 'OK'], ['Esc', 'CLOSE']], trShowNavPad: [['{confirm}', 'OK'], ['{back}', 'CLOSE']], trNav: [['← →', 'SELECT'], ['Enter', 'OK'], ['Esc', 'NO']], trNavPad: [['D-Pad', 'SELECT'], ['{confirm}', 'OK'], ['{back}', 'NO']] });
+  // continue on another device (a link with your player in its fragment). Copy by hand: Cmd C on a Mac, Ctrl C elsewhere
+  const COPY_KEY = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || '') ? '⌘C' : null;
+  Object.assign(STR.de, { trItem: 'AUF ANDEREM GERÄT WEITERFAHREN', trTake: 'Als %n weiterfahren? Die Zeiten dieses Browsers gehen verloren.', trWarn: 'Wer diesen Link hat, fährt unter deinem Namen.', trYes: 'JA', trNo: 'NEIN', trKick: 'WEITERFAHREN', trHint: 'Deine Zeiten hängen an diesem Browser.', trShowNav: [[COPY_KEY || 'Strg C', 'KOPIEREN'], ['Enter', 'OK'], ['Esc', 'ZU']], trShowNavPad: [['{confirm}', 'OK'], ['{back}', 'ZU']], trNav: [['← →', 'WÄHLEN'], ['Enter', 'OK'], ['Esc', 'NEIN']], trNavPad: [['D-Pad', 'WÄHLEN'], ['{confirm}', 'OK'], ['{back}', 'NEIN']] });
+  Object.assign(STR.en, { trItem: 'CONTINUE ON ANOTHER DEVICE', trTake: 'Continue as %n? The times of this browser will be lost.', trWarn: 'Whoever has this link rides under your name.', trYes: 'YES', trNo: 'NO', trKick: 'CONTINUE', trHint: 'Your times are tied to this browser.', trShowNav: [[COPY_KEY || 'Ctrl C', 'COPY'], ['Enter', 'OK'], ['Esc', 'CLOSE']], trShowNavPad: [['{confirm}', 'OK'], ['{back}', 'CLOSE']], trNav: [['← →', 'SELECT'], ['Enter', 'OK'], ['Esc', 'NO']], trNavPad: [['D-Pad', 'SELECT'], ['{confirm}', 'OK'], ['{back}', 'NO']] });
   Object.assign(STR.de, { replay: 'WIEDERHOLUNG', replayHint: [['C', 'Kamera'], ['Esc', 'beenden']], replayHintNet: [['← →', 'Fahrer'], ['C', 'Kamera'], ['Esc', 'beenden']] }); Object.assign(STR.en, { replay: 'REPLAY', replayHint: [['C', 'Camera'], ['Esc', 'Stop']], replayHintNet: [['← →', 'Rider'], ['C', 'Camera'], ['Esc', 'Stop']] });
   Object.assign(STR.de, { board: 'BESTENLISTE', allBikes: 'ALLE BIKES',
     nameSet: 'NAME FESTLEGEN', nameAsk: 'Dein Name für die Bestenliste', nameHint: '2 bis 16 Zeichen · Enter: OK · Esc: abbrechen', nameErr: 'Das ging nicht. Anderer Name, oder keine Verbindung?',
@@ -100,7 +101,7 @@
     friends: 'MULTIPLAYER',
     joinL: 'LOBBY BEITRETEN', codeAsk: 'Code der Lobby', codeWhy: 'Fünf Zeichen, zum Beispiel KXQ7R. Mit dem Link deines Freundes geht es auch direkt.',
     codeHint: 'Enter: OK · Esc: abbrechen', codeErr: 'Das ist kein gültiger Code.', lobby: 'LOBBY', lbReady: 'BEREIT', lbUnready: 'DOCH NICHT BEREIT', lbStart: 'START', lbCopy: 'LINK KOPIEREN', lbCopied: 'Link kopiert.',
-    lbLeave: 'VERLASSEN', lbTrack: 'STRECKE', lbHost: 'GASTGEBER', lbWait: 'wartet', lbInRace: 'im Rennen', watching: 'ZUSCHAUEN', viewers1: '1 SCHAUT ZU', viewersN: '%n SCHAUEN ZU', lbWatchRace: 'RENNEN ANSEHEN', watchRest: 'DEN ANDEREN ZUSEHEN', lbWatch: 'ZUSCHAUEN', lbUnwatch: 'DOCH MITFAHREN', lbWatches: 'schaut zu', lbNoRiders: 'Niemand fährt mit: mindestens einer muss bereit sein.', lbJoining: 'Verbinde …', lbFail: 'Keine Verbindung zur Lobby. Später noch mal versuchen.',
+    lbLeave: 'VERLASSEN', lbHost: 'GASTGEBER', lbWait: 'wartet', lbInRace: 'im Rennen', watching: 'ZUSCHAUEN', viewers1: '1 SCHAUT ZU', viewersN: '%n SCHAUEN ZU', lbWatchRace: 'RENNEN ANSEHEN', watchRest: 'DEN ANDEREN ZUSEHEN', lbWatch: 'ZUSCHAUEN', lbUnwatch: 'DOCH MITFAHREN', lbWatches: 'schaut zu', lbNoRiders: 'Niemand fährt mit: mindestens einer muss bereit sein.', lbJoining: 'Verbinde …', lbFail: 'Keine Verbindung zur Lobby. Später noch mal versuchen.',
     lbFull: 'Die Lobby ist voll (4 Fahrer).', lbAlone: 'Schick den Link an deine Freunde. Du kannst auch allein starten.', lbNotReady: 'Noch nicht alle bereit.', lbAllReady: 'Alle bereit. Der Gastgeber startet.',
     lbHostStart: 'Alle bereit. Du startest mit START.', lbHostWait: 'Du bist Gastgeber. Sobald alle bereit sind, startest du.', lbRacing: 'Gerade läuft ein Rennen. Danach geht es zusammen weiter.',
     netRiding: 'fährt noch', netGone: 'raus', toLobby: 'ZUR LOBBY', netMenuNote: 'Das Rennen läuft weiter, auch mit offenem Menü.', netHead: 'MULTIPLAYER-RENNEN', netNotCounted: 'nicht gewertet',
@@ -122,7 +123,7 @@
     friends: 'MULTIPLAYER',
     joinL: 'JOIN A LOBBY', codeAsk: 'Lobby code', codeWhy: 'Five characters, like KXQ7R. Your friend’s link takes you straight in as well.',
     codeHint: 'Enter: OK · Esc: cancel', codeErr: 'That is not a valid code.', lobby: 'LOBBY', lbReady: 'READY', lbUnready: 'NOT READY', lbStart: 'START', lbCopy: 'COPY LINK', lbCopied: 'Link copied.',
-    lbLeave: 'LEAVE', lbTrack: 'TRACK', lbHost: 'HOST', lbWait: 'waiting', lbInRace: 'racing', watching: 'WATCHING', viewers1: '1 WATCHING', viewersN: '%n WATCHING', lbWatchRace: 'WATCH RACE', watchRest: 'WATCH THE OTHERS', lbWatch: 'WATCH', lbUnwatch: 'RACE INSTEAD', lbWatches: 'watching', lbNoRiders: 'Nobody is racing: at least one rider must be ready.', lbJoining: 'Connecting …', lbFail: 'No connection to the lobby. Try again later.',
+    lbLeave: 'LEAVE', lbHost: 'HOST', lbWait: 'waiting', lbInRace: 'racing', watching: 'WATCHING', viewers1: '1 WATCHING', viewersN: '%n WATCHING', lbWatchRace: 'WATCH RACE', watchRest: 'WATCH THE OTHERS', lbWatch: 'WATCH', lbUnwatch: 'RACE INSTEAD', lbWatches: 'watching', lbNoRiders: 'Nobody is racing: at least one rider must be ready.', lbJoining: 'Connecting …', lbFail: 'No connection to the lobby. Try again later.',
     lbFull: 'The lobby is full (4 riders).', lbAlone: 'Send the link to your friends. You can also start alone.', lbNotReady: 'Not everyone is ready yet.', lbAllReady: 'Everyone is ready. The host starts.',
     lbHostStart: 'Everyone is ready. Press START.', lbHostWait: 'You are the host. Once everyone is ready, you start.', lbRacing: 'A race is on. You go on together after it.',
     netRiding: 'riding', netGone: 'left', toLobby: 'TO THE LOBBY', netMenuNote: 'The race goes on, menu or not.', netHead: 'MULTIPLAYER RACE', netNotCounted: 'not counted',
@@ -272,12 +273,16 @@
   const padIn = { on: false, act: false, st: 0, gt: 0, gb: 0, rb: 0, rx: 0, ry: 0 };
   /* which pad is in the hand: the one that last had input (a button newly pressed, a stick newly past half), else the one that was, else
      the first connected. Its family decides the symbols of the hints; G.device is what the rider touched last (keys or pad) */
-  const padSig = {};      // per pad index: what was active at the last look (button bits, stick directions)
+  const padSigB = {}, padSigA = {};      // per pad index: what was active at the last look - button bits, stick directions (2 bits an axis); numbers, nothing made per frame
   let padOddShown = false;
   const padInfo = (p) => { const std = p.mapping === 'standard'; return { index: p.index, family: std ? AX.Pad.family(p.id) : 'generic', std }; };
   function padOdd(p) { if (p.mapping !== 'standard' && !padOddShown) { padOddShown = true; toast(T.padOdd, 'warn', 4500); } }
+  let padSeen = { index: -1, id: null, mapping: null };      // (the pad setPad looked at last: its family is worked out again only when it changes)
   function setPad(p) {
-    const n = padInfo(p), o = G.pad; padOdd(p);
+    padOdd(p); const o = G.pad;
+    if (o && padSeen.index === p.index && padSeen.id === p.id && padSeen.mapping === p.mapping) return;
+    padSeen = { index: p.index, id: p.id, mapping: p.mapping };
+    const n = padInfo(p);
     if (o && o.index === n.index && o.family === n.family && o.std === n.std) return;
     G.pad = n; refreshHints(); pubDev();
   }
@@ -289,10 +294,11 @@
     let cur = null, fresh = null, first = null;
     for (const p of pads) {
       if (!p || !p.connected) continue;
-      const sig = new Set(); for (let i = 0; i < p.buttons.length; i++) if (p.buttons[i] && p.buttons[i].pressed) sig.add('b' + i);
-      for (let i = 0; i < p.axes.length; i++) if (Math.abs(p.axes[i]) > 0.5) sig.add('a' + i + (p.axes[i] < 0 ? '-' : '+'));
-      const was = padSig[p.index] || new Set(); padSig[p.index] = sig;
-      if (!fresh && [...sig].some((k) => !was.has(k))) fresh = p;
+      let b = 0, a = 0;      // (a button past the 31st, an axis past the 15th: on the last bit)
+      for (let i = 0; i < p.buttons.length; i++) if (p.buttons[i] && p.buttons[i].pressed) b |= 1 << Math.min(i, 30);
+      for (let i = 0; i < p.axes.length; i++) if (Math.abs(p.axes[i]) > 0.5) a |= 1 << Math.min(2 * i + (p.axes[i] < 0 ? 1 : 0), 30);
+      const wb = padSigB[p.index] | 0, wa = padSigA[p.index] | 0; padSigB[p.index] = b; padSigA[p.index] = a;
+      if (!fresh && ((b & ~wb) || (a & ~wa))) fresh = p;
       if (!first) first = p; if (G.pad && p.index === G.pad.index) cur = p;
     }
     const p = fresh || cur || first;
@@ -300,7 +306,7 @@
     return p ? [p] : [];
   }
   window.addEventListener('gamepadconnected', (e) => { if (e.gamepad) { padOdd(e.gamepad); if (!G.pad) setPad(e.gamepad); } });
-  window.addEventListener('gamepaddisconnected', (e) => { if (e.gamepad) delete padSig[e.gamepad.index]; if (e.gamepad && G.pad && G.pad.index === e.gamepad.index) { G.pad = null; setDevice('keys'); refreshHints(); } });
+  window.addEventListener('gamepaddisconnected', (e) => { if (e.gamepad) { delete padSigB[e.gamepad.index]; delete padSigA[e.gamepad.index]; } if (e.gamepad && G.pad && G.pad.index === e.gamepad.index) { G.pad = null; setDevice('keys'); refreshHints(); } });
   function readPad() {
     if (G.netMenu) { for (const k in keys) keys[k] = false; kbSync(); }      // the menu over a lobby race takes the keys; the bike rolls on by itself
     padIn.on = false; ORBIT.stickX = ORBIT.stickY = 0;
@@ -439,7 +445,7 @@
     const d = new Date(), z = (n) => String(n).padStart(2, '0'), stamp = d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds());
     // which version of the game files was running (the ?v= of the script tags): a page that was not reloaded still runs the old files
     const sc = document.querySelector('script[src*="js/physics.js"]'), build = sc && /[?&]v=([\w.-]+)/.exec(sc.src);
-    const data = { v: 1, build: build ? build[1] : null, when: d.toISOString(), track: S.track, bike: S.bike, mode: S.mode, assist: S.assist, elec: t.elec0, device: t.pad ? 'pad' : 'keys', steerAssist: S.kbAssist, dt: H,
+    const data = { v: 1, build: build ? build[1] : null, when: d.toISOString(), track: S.track, bike: S.bike, mode: S.mode, assist: t.level, elec: t.elec0, device: t.pad ? 'pad' : 'keys', steerAssist: S.kbAssist, dt: H,
       done: !!done, time: result || null, seconds: r3(t.n * H), events: t.ev,
       inpFields: ['steer', 'throttle', 'brake', 'rearBrake', 'bodyX', 'bodyY'], inp: t.inp, inpFlags: t.fl, level: t.level, snap: t.snap,
       ...(t.weather === 'wet' ? { weather: 'wet' } : {}),      // only in the wet (like the packed tape): a dry file stays as it was, and old files without it are dry
@@ -1034,6 +1040,7 @@
     const p = G.player; if (!p) return; p.assist = AX.makeAssist(G.runLevel || S.assist, elecOf());
     if (G.tape) G.tape.ev.push({ n: G.tape.n, t: Math.round(G.tape.n * H * 1000) / 1000, type: 'elec', elec: elecOf() });
     if (v != null) return;
+    if (G.pauseScr === 'aids') pauseAids(LISTS.p.sel);      // (a key 1-4 with the pause's list open: it shows the new value)
     const nm = { tc: 'TC', abs: 'ABS', wc: 'WHEELIE', eb: S.lang === 'de' ? 'MOTORBREMSE' : 'ENGINE BRAKE' }[k];
     toast(nm + ' ' + elecTxt(k, S[k])); G.elecFlash = { k, t: 1.2 }; sound.click();
   }
@@ -1293,7 +1300,7 @@
       box.innerHTML = '<div class="ov"><div class="ov-kicker" id="nameKick"></div><h2 id="nameAsk"></h2><p class="name-why" id="nameWhy"></p><input id="nameIn" maxlength="16" autocomplete="off" spellcheck="false"><div class="take-btns" id="takeBtns"></div><div class="name-hint" id="nameHint"></div></div>'; document.body.appendChild(box);
       $('nameIn').addEventListener('keydown', (e) => {
         e.stopPropagation();
-        if (box.mode === 'show') { if (e.key === 'Escape' || e.key === 'Enter') closeName(); return; }      // (the link to copy by hand: Ctrl C works in the field)
+        if (box.mode === 'show') { if (e.key === 'Escape' || e.key === 'Enter') closeName(); return; }      // (the link to copy by hand: Ctrl C / Cmd C works in the field)
         if (box.mode === 'take') {      // (the transfer question: Left/Right choose, Enter answers, Esc is no)
           if (e.key === 'Escape') takeAnswer(false); else if (e.key === 'Enter') takeAnswer(box.sel === 0);
           else if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) { e.preventDefault(); box.sel = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? 0 : 1; takeDraw(); }
@@ -1330,14 +1337,15 @@
     $('nameHint').dataset.hint = 'trShowNav'; $('nameHint').innerHTML = hintHtml('trShowNav'); $('nameIn').focus(); $('nameIn').select();
   }
   // a #me= fragment: out of the address at once (a secret does not stay in the bar or the history), then asked - at once in the menu, else
-  // as soon as the menu is back. Not asked when it is the player this browser has already
+  // as soon as the menu is back; in a lobby only once it is left (the presence carries this browser's player: no swap under it). Not
+  // asked when it is the player this browser has already
   function takeHash(then) {
     if (location.hash.slice(0, 4) !== '#me=') return null;
     const tr = AX.Online.parseTransfer(location.hash); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* file:// */ }
     return tr && !(AX.Online.me && AX.Online.me.id === tr.id) ? tr : null;
   }
   window.addEventListener('hashchange', () => { const tr = takeHash(); if (tr) G.pendingTake = tr; });
-  setInterval(() => { if (G.pendingTake && G.state === 'menu' && !G.nameOpen) { const t = G.pendingTake; G.pendingTake = null; askTake(t, null); } }, 400);
+  setInterval(() => { if (G.pendingTake && G.state === 'menu' && !G.nameOpen && LB().status === 'off') { const t = G.pendingTake; G.pendingTake = null; askTake(t, null); } }, 400);
   function takeDraw() {
     const box = $('nameBox'), el = $('takeBtns'); el.innerHTML = '';
     [T.trYes, T.trNo].forEach((t, i) => { const b = document.createElement('div'); b.className = 'pbtn' + (box.sel === i ? ' on' : ''); b.textContent = t; b.onclick = () => takeAnswer(i === 0); el.appendChild(b); });
@@ -1346,7 +1354,8 @@
     const box = $('nameBox'), f = box.then; if (yes) { AX.Online.adopt(box.me); for (const k in BOARD) BOARD[k].t = 0; MS.lobbyNote = ''; }
     closeName(); if (f) f(yes);
   }
-  function closeName() { const box = $('nameBox'); if (box) box.classList.add('hidden'); G.nameOpen = false; if (G.state === 'menu') renderMenu(); }
+  // (the field and the box keep no secret once closed: the link shown, or the other player's that was asked about)
+  function closeName() { const box = $('nameBox'); if (box) { box.classList.add('hidden'); box.me = null; $('nameIn').value = ''; } G.nameOpen = false; if (G.state === 'menu') renderMenu(); }
   /* a circuit's time trial: every lap goes to the server in turn, as a piece of the tape. The server rides it from where its own bike
      stood (the chain, api/_chain.js) and answers with the next link; the laps you beat your best with are written down. */
   function chainStart() {
@@ -1419,7 +1428,7 @@
   function createLobby() { needName(() => joinLobby(LB().newCode(), true)); }
   function joinLobby(code) {
     MS.lobbyMsg = T.lbJoining; MS.lobbyNote = ''; MS.kicked = new Set(); MS.kickAsk = null; MS.endedRace = 0; if (G.state !== 'menu') toMenu('lobby'); else goScr('lobby');
-    LB().join(code, { name: AX.Online.me.name, bike: S.bike, level: S.assist, track: S.track, laps: S.laps || 3, sky: S.sky, dev: curDev() }).then(() => {
+    LB().join(code, { name: AX.Online.me.name, bike: S.bike, track: S.track, laps: S.laps || 3, sky: S.sky, dev: curDev() }).then(() => {
       MS.lobbyMsg = ''; pubDev(); try { history.replaceState(null, '', location.pathname + '?lobby=' + code); } catch (e) { /* file:// */ }      // (pubDev: a device changed while joining)
       if (G.state === 'menu' && MS.scr === 'lobby') renderMenu();      // (the row you are on stays)
     }, () => { MS.lobbyMsg = LB().full ? T.lbFull : T.lbFail; if (G.state === 'menu') renderMenu(); });
@@ -1440,7 +1449,6 @@
   const hostPicks = () => MS.scr === 'lobby' && !(inLobby() && LB().isHost());
   function setLaps(n) { if (hostPicks()) return; S.laps = n; save(); LB().update({ laps: n }); }
   function hostLaps(d = 1) { const i = LAP_STEPS.indexOf(lobbyLaps()); setLaps(LAP_STEPS[(i + d + LAP_STEPS.length) % LAP_STEPS.length]); }
-  const hostTrack = () => pickTrack(1);      // (only the choice: everyone builds the world at START, lobbyPrep)
   // a note under the lobby's list for a moment (START could not start: why)
   function lobbyNote(msg) {
     MS.lobbyNote = msg; renderMenu(); clearTimeout(MS.noteT);
@@ -1519,12 +1527,13 @@
   }
   // a finish at that moment of the lobby clock (the finisher's own, sent with it: a slow or hidden tab's race time is not the clock's)
   function netFin(race, at) { if (race === NE.race && at > 0 && (NE.firstAt == null || at < NE.firstAt)) NE.firstAt = at; }
-  // a result in the lobby that no 'fin' brought (a lost message): from its own moment, or from now
+  // a result in the lobby that no 'fin' brought (a lost message): from its own moment, or from now. On every presence change
+  // (lobbyChanged) and the host's tick - not per frame: the HUD's ENDE IN only reads NE
   function netFins() { for (const q of LB().list()) if (q.res && q.res.race === NE.race && q.res.time != null) netFin(NE.race, q.res.at || AX.Online.now()); }
   function netEndAt() { return NE.race && NE.startAt ? AX.LobbyRules.endAt({ startAt: NE.startAt, firstFinAt: NE.firstAt, capS: NE.capS }) : null; }
   // the HUD's ENDE IN: whole seconds, once the first finisher is in
   function netEndIn() {
-    if (!G.net || G.net.ended || NE.race !== G.net.race) return null; netFins(); if (NE.firstAt == null) return null;
+    if (!G.net || G.net.ended || NE.race !== G.net.race || NE.firstAt == null) return null;
     const at = netEndAt(); return at == null ? null : Math.max(0, Math.ceil((at - AX.Online.now()) / 1000));
   }
   // the host's watch on the end, twice a second (a timer: he may be back in the lobby, or his tab hidden): the last rider in, or the clock
@@ -1563,6 +1572,7 @@
     const L = LB(); if (!L.meta) return;
     if (!(L.meta.st === 'lobby' && G.state === 'menu') && !(watch && (G.spectate || G.state === 'results' || L.meta.st === 'watch'))) return;
     if (G.nameOpen) closeName();
+    if (MS.scr === 'settings') dropGfx();      // (the lobby corner's settings were open: unconfirmed graphics are dropped, as with BACK)
     MS.prepRace = 0; clearTimeout(MS.prepHold);      // (the loading screen of lobbyPrep goes with the start's own)
     if (G.state !== 'menu') { tapeSave(false); G.state = 'menu'; G.watchRest = false; show('results', false); show('pause', false); }
     G.spectate = watch;
@@ -1572,19 +1582,19 @@
     // everyone on his own grid slot: the riders' order (the same in every browser), turned by one place each race so pole goes round;
     // a spectator's parked bike behind them all
     { const ids = Array.isArray(m.riders) ? m.riders : L.list().map((q) => q.id), me = ids.indexOf(L.meta.id); G.net.slot = watch ? ids.length : me < 0 ? 0 : (me + m.race) % Math.max(1, ids.length); }
-    L.update(watch ? { st: 'watch', race: m.race, ready: false, res: null } : { st: 'race', race: m.race, ready: false, res: null, bike: S.bike, level: S.assist });
+    L.update(watch ? { st: 'watch', race: m.race, ready: false, res: null } : { st: 'race', race: m.race, ready: false, res: null, bike: S.bike });
     S.track = AX.TRACKS[m.track] ? m.track : L.track() || S.track;      // the host's track and sky (lobbyPrep has them built already)
     if (SKIES.includes(m.sky)) S.sky = m.sky;
     S.mode = 'tt'; G.boardGhost = null; save(); startFromMenu(raceBikes(m));      // (the others' bikes too, on the bar, in case one is still loading)
   }
   function backToLobby() {
-    tapeSave(false); LB().update(Object.assign({ st: 'lobby', ready: false, level: S.assist }, LB().isHost() ? { sky: S.sky } : {}));      // (a level chosen in the pause is yours from now on; the host may have changed the sky in the race's menu)
+    tapeSave(false); LB().update(Object.assign({ st: 'lobby', ready: false }, LB().isHost() ? { sky: S.sky } : {}));      // (the host may have changed the sky in the race's menu)
     takeLobby();      // the host may have changed the track meanwhile: it becomes your choice, its world is built at his START (lobbyPrep)
     toMenu('lobby');      // (the menu keeps the world of the race)
   }
   function lobbyChanged() {
     const L = LB(), h = L.peers[L.host()];
-    kickAgain(); netEndMissed();
+    kickAgain(); if (NE.race) netFins(); netEndMissed();
     // the lobby's track, laps and sky are the host's; a new host (the old one left) carries them on
     if (h && L.meta && h.id !== L.meta.id && h.track && (h.track !== L.meta.track || (h.laps || 3) !== (L.meta.laps || 3) || (h.sky || 'violet') !== (L.meta.sky || 'violet'))) { L.update({ track: h.track, laps: h.laps || 3, sky: h.sky || 'violet' }); return; }
     followLobby(); if (MS.prep) prepGo(false);
@@ -1595,7 +1605,7 @@
   }
   // a guest rides the host's track under the host's sky: both become his own settings as soon as the lobby says so. The world is
   // built when the host presses START (lobbyPrep), not on every pick, and the start waits until everyone has it (a track takes 10 s
-  // and more). The quality stays his own: it is his machine's. The host's own choices are hostTrack and the settings.
+  // and more). The quality stays his own: it is his machine's. The host's own choices are his track row (pickTrack) and the settings.
   const SKIES = ['violet', 'blue', 'rain'];
   function lobbyWants() {
     const L = LB(); if (L.status !== 'in' || !L.meta || L.isHost()) return null;
@@ -2005,12 +2015,14 @@
   /* the menu: one main screen (track, bike, mode, START); a mode's page holds its settings; settings and controls hang off the corner.
      Esc goes back to the main screen. */
   const UP = { tt: 'main', race: 'main', friends: 'main', settings: 'main', controls: 'main' };
+  const menuHome = () => (inLobby() ? 'lobby' : 'main');      // (the settings and controls are opened from the lobby's corner too: back there)
   function goScr(s) {
     const from = MS.scr; MS.scr = s;
     if (from === 'settings' && s !== 'settings') dropGfx();
     if (s === 'main') { if (from === 'settings' || from === 'controls') MS.row = 'corner'; else if (UP[from] === 'main') { MS.tab = 'fahren'; MS.row = 'mode'; } else MS.row = 'start'; }      // (back where you were: the corner, or the mode row on FAHREN)
     if (s === 'tt' || s === 'race' || s === 'friends') { S.pick = s; save(); MS.prow = 0; MS.pcol = {}; }
-    if (s === 'lobby') { MS.tab = AX.MenuNav.START_TAB; MS.row = 'start'; }      // (the lobby: on FAHREN, START for the host, READY for a guest - from whichever tab it was opened)
+    if (s === 'lobby' && (from === 'settings' || from === 'controls')) MS.row = 'corner';      // (back from the corner's settings or controls: the corner, its item, the tab as it was)
+    else if (s === 'lobby') { MS.tab = AX.MenuNav.START_TAB; MS.row = 'start'; }      // (the lobby: on FAHREN, START for the host, READY for a guest - from whichever tab it was opened)
     LISTS.m.sel = 0;
     renderMenu();
   }
@@ -2018,10 +2030,12 @@
   const modesOn = () => ['tt', 'race'].concat(AX.Online.up !== false ? ['friends'] : []);      // (not known yet counts as online: a stored choice stays)
   const modeLabel = (m) => ({ tt: T.modeTT, race: T.modeRace, friends: T.friendsShort })[m];
   const openLegal = (page) => window.open(page, '_blank', 'noopener');      // (a new tab: the game keeps running as it is)
+  // the corner alone: [label, run, id]. Settings and controls are the lobby's corner too (lobbyCorner); the name and the transfer link
+  // are not (a new name or player under a live presence would put the lobby out of step)
   function cornerItems() {
-    const O = AX.Online, it = [[T.settings, () => goScr('settings')], [T.controls, () => goScr('controls')]];
-    if (O.up) it.push([O.hasName() ? T.nameShort + ' · ' + O.me.name : T.nameSet, () => askName(() => { for (const k in BOARD) BOARD[k].t = 0; renderMenu(); })]);
-    if (O.up && O.hasName()) it.push([T.trItem, copyTransfer]);
+    const O = AX.Online, it = [[T.settings, () => goScr('settings'), 'settings'], [T.controls, () => goScr('controls'), 'controls']];
+    if (O.up) it.push([O.hasName() ? T.nameShort + ' · ' + O.me.name : T.nameSet, () => askName(() => { for (const k in BOARD) BOARD[k].t = 0; renderMenu(); }), 'name']);
+    if (O.up && O.hasName()) it.push([T.trItem, copyTransfer, 'transfer']);
     return it;
   }
   // the profile's link to carry the player to another device: copied, with the warning that it is a key
@@ -2131,15 +2145,21 @@
   const cardTitle = (name) => '<h3 style="--ch:' + Array.from(name).length + '">' + escH(name) + '</h3>';      // (its letters: a long name a little smaller, style.css)
   const CHEV = [-1, 1].map((d) => '<div class="mm-chev" data-step="' + d + '"><svg viewBox="0 0 24 48" width="26" height="52"><polyline points="' + (d < 0 ? '18,4 6,24 18,44' : '6,4 18,24 6,44') + '" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>');
   // the bike's settings (GARAGE's right column): one row each, ← → or Enter or a click changes the value; the keys are the rows' keys
-  const SETUP = () => [
-    { k: 'assist', label: T.asPreset, opts: [['easy', T.a0], ['sport', T.a1], ['pro', T.a2]], after: () => { Object.assign(S, AX.ELEC_PRESET[S.assist]); save(); } },
-    { k: 'tc', label: T.eTC, opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']] },
-    { k: 'abs', label: T.eABS, opts: [[0, T.eOff], [1, T.eFront], [2, T.eCorner]] },
-    { k: 'wc', label: T.eWC, opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']] },
-    { k: 'eb', label: T.eEB, opts: [[1, T.eStrong], [2, T.eMid], [3, T.eWeak]] },
-    { k: 'cam', label: T.camera, opts: [['chase', T.c0], ['pole', T.c4], ['pov', T.c1], ['chest', T.c3], ['tv', T.c2]] }];
+  /* the rider aids and the camera as rows, one definition for both places: GARAGE's panel (SETUP) and the pause's list (bikeSet: the
+     level named FAHRHILFEN, the four electronics indented under it) */
+  function aidRows(pause) {
+    const sub = (it) => (pause ? Object.assign(it, { cls: 'sub' }) : it);
+    return [
+      { k: 'assist', label: pause ? T.assists : T.asPreset, opts: [['easy', T.a0], ['sport', T.a1], ['pro', T.a2]], after: () => { Object.assign(S, AX.ELEC_PRESET[S.assist]); save(); } },
+      sub({ k: 'tc', label: T.eTC, opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']] }),
+      sub({ k: 'abs', label: T.eABS, opts: [[0, T.eOff], [1, T.eFront], [2, T.eCorner]] }),
+      sub({ k: 'wc', label: T.eWC, opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']] }),
+      sub({ k: 'eb', label: T.eEB, opts: [[1, T.eStrong], [2, T.eMid], [3, T.eWeak]] }),
+      { k: 'cam', label: T.camera, opts: [['chase', T.c0], ['pole', T.c4], ['pov', T.c1], ['chest', T.c3], ['tv', T.c2]] }];
+  }
+  const SETUP = () => aidRows(false);
   function cycleSetup(i, d, list) { const it = (list || SETUP())[i]; if (!it) return; const j = it.opts.indexOf(curOpt(it)); setOpt(it, it.opts[(j + d + it.opts.length) % it.opts.length][0]); }
-  function setOpt(it, v) { S[it.k] = v; save(); sound.click(); if (it.after) it.after(); renderMain(); if (it.k === 'assist' && MS.scr === 'lobby' && inLobby()) LB().update({ level: S.assist }); }      // (the lobby's list shows your level)
+  function setOpt(it, v) { S[it.k] = v; save(); sound.click(); if (it.after) it.after(); renderMain(); }
   /* GARAGE's rider aids: one panel FAHRHILFEN, a row each - its label above one bar, every bar as wide as the panel and split into fields of
      one width (a click on a field sets it); below them, set apart, the camera as a chooser ‹ VERFOLGER › (five values do not fit one bar).
      data-oc: the row's index in SETUP; data-od: a chooser arrow's step */
@@ -2202,7 +2222,7 @@
   // the back arrow (top left on every screen but the main one) and Esc: one step back
   function goBack() {
     if (G.state !== 'menu') return;
-    if (MS.scr === 'lobby') leaveLobby(); else goScr(UP[MS.scr] || 'main');
+    if (MS.scr === 'lobby') leaveLobby(); else goScr(UP[MS.scr] === 'main' ? menuHome() : UP[MS.scr] || 'main');
   }
   /* the main screen: two tabs around the free middle (the bike), each a column left and right, START bottom centre and the corner on both.
      GARAGE: the bike (left), its settings and the camera (right). FAHREN: the track and weather (left), the modes (right); in a lobby
@@ -2249,7 +2269,7 @@
     el.classList.add('shell');
     el.innerHTML = tabs + (lob && MS.tab === 'garage' ? lobbyStrip() : '') + '<div id="mLeft" class="mm-col">' + left + '</div><div id="mRight" class="mm-col">' + right + '</div>' + start + corner;
     if (lob && MS.row === 'corner' && (cn[MS.corner] || [])[2] === 'copy') { const c = el.querySelector('.lb-copy'); if (c) c.classList.add('on'); }
-    if (lob) { const fh = MS.row === 'corner' && cn.some((c) => c[2] === 'copy') ? 'navLobbyCorner' : 'navLobby'; if ($('mFoot').dataset.hint !== fh) setFoot('mFoot', fh); }      // (the corner on FAHREN: Left reaches LINK KOPIEREN)
+    if (lob) { const fh = MS.row === 'corner' && (cn[MS.corner - 1] || [])[2] === 'copy' ? 'navLobbyCorner' : 'navLobby'; if ($('mFoot').dataset.hint !== fh) setFoot('mFoot', fh); }      // (the corner's first item on FAHREN: Left reaches LINK KOPIEREN)
     cornerFit();
     for (const [k, y] of keep) { const p = el.querySelector('.mm-col > [data-k="' + k + '"]'); if (p) p.scrollTop = y; }
     keepInView();
@@ -2285,9 +2305,12 @@
   function lobbyTick() { netEndTick(); netEndMissed(); if ((MS.tick = (MS.tick || 0) + 1) % 4 === 0) kickAgain(); }
   // watching instead of riding (or riding again): the lobby's own item (menuItems), its row in the lobby panel
   function lobbyWatch() { const it = menuItems().find((q) => q.id === 'watch'); if (it) it.run(); }
-  /* the corner: the link (on FAHREN, drawn in the lobby panel's head: Left from VERLASSEN), leave (the lobby's own items, menuItems; watching
-     has its row in the panel). [label, run, id] */
-  const lobbyCorner = () => menuItems().filter((it) => (it.id === 'copy' && MS.tab === 'fahren') || it.id === 'leave').map((it) => [it.label, it.run, it.id]);
+  /* the corner: the link (on FAHREN, drawn in the lobby panel's head: Left from EINSTELLUNGEN), the settings and the controls (as alone),
+     leave last (the lobby's own items, menuItems; watching has its row in the panel). [label, run, id] */
+  function lobbyCorner() {
+    const own = menuItems().map((it) => [it.label, it.run, it.id]), by = (id) => own.filter((c) => c[2] === id);
+    return (MS.tab === 'fahren' ? by('copy') : []).concat(cornerItems().filter((c) => c[2] === 'settings' || c[2] === 'controls'), by('leave'));
+  }
   // START in the lobby: a race already on - watch it; the host's START; a guest's READY (again: not ready)
   function lobbyGo() {
     const L = LB(), me = L.meta; if (!inLobby() || !me) return;
@@ -2450,16 +2473,8 @@
     else if (ds.start) { MS.row = 'start'; if (lob) lobbyGo(); else mainStart(); }
     else if (ds.corner) { MS.row = 'corner'; MS.corner = +ds.corner; (lob ? lobbyCorner() : cornerItems())[MS.corner][1](); }
   }
-  // the bike's settings as rows: the pause's aids (pauseAids)
-  function bikeSet() {
-    return [
-      { k: 'assist', label: T.assists, opts: [['easy', T.a0], ['sport', T.a1], ['pro', T.a2]], after: () => { Object.assign(S, AX.ELEC_PRESET[S.assist]); save(); } },
-      { k: 'tc', label: T.eTC, cls: 'sub', opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']] },
-      { k: 'abs', label: T.eABS, cls: 'sub', opts: [[0, T.eOff], [1, T.eFront], [2, T.eCorner]] },
-      { k: 'wc', label: T.eWC, cls: 'sub', opts: [[0, T.eOff], [1, '1'], [2, '2'], [3, '3']] },
-      { k: 'eb', label: T.eEB, cls: 'sub', opts: [[1, T.eStrong], [2, T.eMid], [3, T.eWeak]] },
-      { k: 'cam', label: T.camera, opts: [['chase', T.c0], ['pole', T.c4], ['pov', T.c1], ['chest', T.c3], ['tv', T.c2]] }];
-  }
+  // the bike's settings as rows: the pause's aids (pauseAids), from GARAGE's definition (aidRows)
+  const bikeSet = () => aidRows(true);
   function menuItems() {
     const O = AX.Online, scr = MS.scr;
     if (scr === 'lobby') {      // the lobby's actions by id: the corner (lobbyCorner) and APEX._ui.menuItem (tools/net/lobby-checks.md); the screen is renderMain's
@@ -2468,25 +2483,14 @@
       const it = [host ? { id: 'start', label: T.lbStart, run: hostStart } : { id: 'ready', label: me.ready ? T.lbUnready : T.lbReady, run: () => { if (!me.watch) L.update({ ready: !me.ready }); } },      // (one who watches: nothing, as his big button - his watching row takes it back)
         { id: 'watch', label: me.watch ? T.lbUnwatch : T.lbWatch, run: () => L.update({ watch: !me.watch, ready: false }) }];
       if (raceOn()) it.unshift({ id: 'watchrace', label: T.lbWatchRace, run: joinWatch });      // a race is on: watch it now instead of waiting
-      if (host && MENU_TRACKS.length > 1) it.push({ id: 'track', label: T.lbTrack + ' · ' + AX.TRACKS[L.track() || S.track].name, run: hostTrack });
-      if (host && !thumbTrack(L.track() || S.track).open) it.push({ id: 'laps', label: T.laps + ' · ' + lobbyLaps(), run: () => hostLaps(1) });
       it.push({ id: 'copy', label: T.lbCopy, run: copyLink }, { id: 'leave', label: T.lbLeave, run: leaveLobby });
       return it;
     }
-    const startIt = { id: 'start', label: T.start, run: mainStart };
-    if (scr === 'tt') {
-      const B = boardOf(S.track, 'all').j || {}, top = B.rows && B.rows[0], ahead = B.me && B.me.place > 1 && B.rows ? B.rows.find((r) => r.place === B.me.place - 1) : null, it = [];
-      if (top && !(B.me && B.me.place === 1)) it.push({ id: 'rec', label: T.raceRec + ' · ' + escH(top.name) + wetMark(top), run: () => raceGhost(top) });
-      if (ahead && ahead !== top) it.push({ id: 'next', label: T.raceNext.replace('%n', ahead.place) + ' · ' + escH(ahead.name) + wetMark(ahead), run: () => raceGhost(ahead) });
-      return it.concat([startIt]);
-    }
-    if (scr === 'race') return [].concat(!thumbTrack(S.track).open ? [{ k: 'laps', label: T.laps, opts: [[1, '1'], [2, '2'], [3, '3'], [5, '5'], [10, '10']] }] : [],
-      [{ k: 'opp', label: T.opponents, opts: [[3, '3'], [5, '5'], [7, '7'], [9, '9']] }, { k: 'diff', label: T.difficulty, opts: [[0, T.d0], [1, T.d1], [2, T.d2], [3, T.d3]] }, startIt]);
-    if (scr === 'friends') return [{ id: 'join', label: T.joinL, run: () => askCode((c) => needName(() => joinLobby(c))) }, startIt];
+    // (the time trial, race and friends pages draw through pageRows / renderPage, never this list)
     if (scr === 'settings') return settingsRows(false).concat([{ id: 'confirm', label: T.confirm, cls: 'act-go' + (pendingGfx() ? ' pend' : ''), note: () => (pendingGfx() ? T.confirmNote : T.confirmNone), run: confirmSettings },
       { id: 'impressum', label: T.impressum, cls: 'small', run: () => openLegal('impressum.html') }, { id: 'datenschutz', label: T.datenschutz, cls: 'small', run: () => openLegal('datenschutz.html') },
-      { label: T.back, cls: 'small', run: () => goScr('main') }]);
-    return [{ label: T.back, cls: 'small', run: () => goScr('main') }];
+      { label: T.back, cls: 'small', run: () => goScr(menuHome()) }]);
+    return [{ label: T.back, cls: 'small', run: () => goScr(menuHome()) }];
   }
   /* the settings, in the menu and in the pause (inGame), both ending in CONFIRM and BACK: graphics wait for CONFIRM and BACK
      (or Esc, or leaving the pause) drops them; the rest (volume, language, steering assist, recording) takes effect at once. In the pause
@@ -2500,8 +2504,8 @@
   function dropGfx() { if (MS.gfx0) { for (const k of GFX) S[k] = MS.gfx0[k]; MS.gfx0 = null; save(); } }
   function confirmSettings() {
     const go = pendingGfx(); MS.gfx0 = null;
-    if (!go) { goScr('main'); return; }
-    resize(); goScr('main');      // (no world on show: the next START builds it in the new quality)
+    if (!go) { goScr(menuHome()); return; }
+    resize(); goScr(menuHome());      // (no world on show: the next START builds it in the new quality)
   }
   function settingsRows(inGame) {
     const rows = [
@@ -2532,7 +2536,7 @@
     show('mBack', MS.scr !== 'main' && MS.scr !== 'lobby'); $('mBack').querySelector('span').textContent = { tt: T.modeTT, race: T.modeRace, friends: T.friends, settings: T.settings, controls: T.controls }[MS.scr] || '';
     const dr = AX.TRACKS[S.track]; $('mCredits').textContent = dr && dr.real ? T.credits : ''; show('mCredits', !!(dr && dr.real) && MS.scr !== 'settings' && MS.scr !== 'controls');
     show('mLegal', main); show('mFoot', main); if (main) setFoot('mFoot', MS.scr === 'tt' ? 'navBoard' : MS.scr === 'main' ? 'navMain' : MS.scr === 'lobby' ? 'navLobby' : 'nav');
-    if (main) { for (const id of ['mControls', 'mBoard']) show(id, false); renderMain(); return; }
+    if (main) { show('mControls', false); renderMain(); return; }
     L.items = menuItems(); L.sel = clamp(L.sel, 0, L.items.length - 1);
     $('mHead').textContent = { race: T.modeRace, tt: T.modeTT, friends: T.friends, settings: T.settings, controls: T.controls }[MS.scr] || '';
     $('brandSub').textContent = AX.TRACKS[S.track].name;
@@ -2553,7 +2557,7 @@
     S.vol = Math.round(S.vol * 10) / 10;
     AX.Online.Lobby.onchange = lobbyChanged; AX.Online.Lobby.onmsg = lobbyMsg; setInterval(lobbyTick, 500);
     $('mMain').addEventListener('click', mainClick); initSwipe(); $('mBack').addEventListener('click', () => { sound.init(); sound.click(); goBack(); });
-    MENU_TRACKS.forEach(trackPic);      // (the track pictures load with the menu)
+    TRACK_PICS.forEach(trackPic);      // (every track's picture loads once, beside the boot's files: browsing the cards finds each one there)
   }
 
   /* ------------------------------------------------------------------ main loop */
@@ -2752,12 +2756,12 @@
   /* ------------------------------------------------------------------ boot */
   function boot() {
     const tr = takeHash();      // (a transfer link: the secret leaves the address bar at once)
-    initUI(); applyLang(); resize(); phoneNotice(); $('loadText').textContent = T.loading; $('loadCredits').textContent = AX.TRACKS[S.track] && AX.TRACKS[S.track].real ? T.credits : ''; show('loading', true);
+    initUI(); applyLang(); resize(); phoneNotice(); $('loadText').textContent = T.fetching; $('loadCredits').textContent = ''; show('loading', true);      // (no world at boot: no 'building', no real road's credits)
     setTimeout(async () => {
       // the menu needs your bike, the rider and the garage - no world: that is built at START, whatever track is saved
-      try { await AX.Assets.ensureBike(S.bike); await AX.Assets.loadAll((f) => { $('loadText').textContent = T.loading + ' ' + Math.round(f * 100) + '%'; }); } catch (e) { console.warn('assets', e); }
+      try { await AX.Assets.ensureBike(S.bike); await AX.Assets.loadAll((f) => { $('loadText').textContent = T.fetching + ' ' + Math.round(f * 100) + ' %'; }); } catch (e) { console.warn('assets', e); }
       try { await AX.Garage.build(garage, { renderer }); } catch (e) { console.warn('garage', e); }      // (the menu comes anyway: the garage falls back to a bare stage, js/garage.js)
-      toMenu(); G._ready = true; TRACK_PICS.forEach(trackPic);      // (every track's picture with the menu: browsing the cards finds each one there)
+      toMenu(); G._ready = true;
       // the other bikes behind the menu, one by one: each one in, its card gets its picture
       AX.Assets.loadOtherBikes(() => { if (!MS.profT) MS.profT = setTimeout(makeProfiles, 60); }); show('loading', false); requestAnimationFrame(frame); setTimeout(welcomeName, 700); AX.Online.check().then(() => { if (G.state === 'menu') renderMenu(); });
       const lc = AX.Online.Lobby.cleanCode(new URLSearchParams(location.search).get('lobby'));

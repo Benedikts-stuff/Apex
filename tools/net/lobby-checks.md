@@ -45,7 +45,8 @@ ahead with `AX.Online.now = () => Date.now() + 40000`) even with the host's `end
   `__cap` is the slowest bike's bronze × laps × 2 (`AX.Medals.times(bike, track).b`). Nobody finishes; run the clock past
   `APEX.net.startAt + __cap * 1000` on both (`AX.Online.now = () => Date.now() + <ms>`) → both results, both `nicht im Ziel`.
 - **the host back in the lobby**: A finishes and goes to the lobby at once; B rides on → B is still out 45 s after A's finish (the host's timer, not his race, sends `end`).
-- **level after the pause**: in a race, pause → FAHRHILFEN → another level; *To lobby* → the other tab: `L.peers[<id>].level` is the new level.
+- **everyone in**: A and B both finish → the race ends at once (A's presence `ended` is the race within a second; no 45 s wait), A's START reads START with B still on his results.
+- (the presence carries no `level` any more: nothing in the lobby shows it since the redesign)
 
 ## Task 2 - WATCH, and who races
 

@@ -2,7 +2,8 @@
    the pad's B) goes back exactly one step: tt, race, friends, settings, controls, the name box; on the main screen Escape does nothing.
    The leaderboard's bike tab turns with Right and with RB (pad button 5), the pause opens and closes with Escape and with pad 9, and
    Escape in the pause's aids goes back to the pause list. The controls page has a pad column: RT with a generic pad, R2 with a DualSense,
-   and it follows a pad plugged in while it is open. The footers (main screen and pages too) follow the device.
+   and it follows a pad plugged in while it is open. The footers (main screen and pages too) follow the device. In a lobby the corner
+   has EINSTELLUNGEN and STEUERUNG (no NAME): opened by the pad, B comes back to the lobby's corner.
    Writes shots/task-8-controls.png when run with SHOTS=dir.   node tools/ui/nav.check.mjs */
 import fs from 'fs';
 import path from 'path';
@@ -112,6 +113,27 @@ try {
   await page.key('KeyW');
   ok((await text('mFoot')).includes('Enter'), 'a key turns the main footer back to the keys');
   await press(null);
+
+  // the lobby's corner (a lobby of one put into the page, no channel): EINSTELLUNGEN and STEUERUNG by the pad's D-Pad and A, B goes
+  // back to the lobby's corner on that item, still in the lobby (final review M8)
+  await page.ev(`(() => { const L = AX.Online.Lobby, me = { id: 'test-nav', name: 'Nav', bike: APEX._settings.bike, joined: 1, st: 'lobby', ready: false, race: 0, dev: 'keys', track: APEX._settings.track, laps: 3, sky: 'violet' };
+    L.status = 'in'; L.code = 'NAVTS'; L.meta = Object.assign({}, me); L.peers = { [me.id]: me }; APEX._ms.endedRace = 0; APEX._ui.goScr('lobby'); })()`);
+  const litC = () => page.ev('(document.querySelector("#mMain .mm-corner span.on") || {}).textContent');
+  await press(held(GEN, 13)); await idle(GEN);      // (D-Pad down from START: the corner, VERLASSEN)
+  ok(await page.ev('APEX._ms.row') === 'corner' && await litC() === 'VERLASSEN', 'lobby, pad: D-Pad down from START: VERLASSEN (' + await litC() + ')');
+  await press(held(GEN, 14)); await idle(GEN); await press(held(GEN, 14)); await idle(GEN);
+  ok(await litC() === 'EINSTELLUNGEN', 'lobby, pad: D-Pad left twice: EINSTELLUNGEN');
+  await press(held(GEN, 0)); await idle(GEN);
+  ok(await scr() === 'settings', 'lobby, pad A: the settings');
+  await press(held(GEN, 1)); await idle(GEN);
+  ok(await scr() === 'lobby' && await litC() === 'EINSTELLUNGEN' && await page.ev('AX.Online.Lobby.status') === 'in', 'lobby, pad B: back in the lobby\'s corner on EINSTELLUNGEN');
+  await press(held(GEN, 15)); await idle(GEN); await press(held(GEN, 0)); await idle(GEN);
+  ok(await scr() === 'controls', 'lobby, pad: D-Pad right, A: the controls');
+  await page.key('Escape');
+  ok(await scr() === 'lobby' && await litC() === 'STEUERUNG', 'lobby, Escape: back in the lobby\'s corner on STEUERUNG');
+  ok(!(await page.ev('[...document.querySelectorAll("#mMain .mm-corner [data-corner]")].some((e) => /NAME/.test(e.textContent))')), 'the lobby\'s corner has no NAME item (a rename would put the presence out of step)');
+  await press(null);
+  await page.ev('(() => { const L = AX.Online.Lobby; L.status = "off"; L.code = null; L.meta = null; L.peers = {}; APEX._ui.goScr("main"); })()');
 
   // in a ride: Escape and pad 9 open and close the pause; Escape in the aids goes back one step
   await manual(false);

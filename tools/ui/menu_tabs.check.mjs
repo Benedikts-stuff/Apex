@@ -14,7 +14,8 @@
    in view without scrolling; GARAGE's strip between the columns, below the tabs, its four dots (down to 640 px).
    Every window size (Task 9): 640x360 up to 2560x1440, both tabs, alone, as host and as guest - START overlaps nothing, from 1100 px the
    middle band >= 30 % of the width, no text cut without an ellipsis or out of its column, every row Up / Down reaches in view; START one
-   width for every label (de, en); LINK KOPIEREN once, in the lobby's head (Left from VERLASSEN); no host diamond; device symbols >= 28 px
+   width for every label (de, en); LINK KOPIEREN once, in the lobby's head (Left from EINSTELLUNGEN); the lobby's corner EINSTELLUNGEN,
+   STEUERUNG, VERLASSEN (no NAME), whole in the window at 640x360 and 1280x720, settings and controls open from it and Esc comes back to it; no host diamond; device symbols >= 28 px
    with a mark for Xbox / PlayStation; a watching guest's READY does nothing; the card titles big at 1280; one --col; a resize keeps tab and row.
    Writes shots/task-2-garage.png, task-2-fahren.png, task-4-fahren-1280.png, task-4-fahren-1920.png, task-5-garage-1280.png,
    task-5-garage-1920.png, task-5-loading-1280.png and task-9-{solo,host}-{garage,fahren}-{640,1280,1920,2560}.png when run with SHOTS=dir (SHOTS_ONLY=regex: only the names it matches).
@@ -416,23 +417,54 @@ try {
     await page.ev('APEX._settings.lang = "de"; AX.Online.Lobby.peers.p4.st = "lobby"; AX.Online.Lobby.meta = Object.assign({}, AX.Online.Lobby.peers.p1); APEX._ui.renderMain()');
   }
   await size(1280, 720);
-  // the lobby's head: LINK KOPIEREN only there (not in the corner), reached by keys - Left from VERLASSEN - and Enter copies; VERLASSEN alone in the corner
+  // the lobby's head: LINK KOPIEREN only there (not in the corner), reached by keys - Left from EINSTELLUNGEN, the corner's first item - and
+  // Enter copies; the corner: EINSTELLUNGEN, STEUERUNG, VERLASSEN (no NAME: a new name under a live presence), VERLASSEN last
   await page.ev(LOBBY4); await page.ev('APEX._ms.tab = "fahren"; APEX._ms.row = "start"; APEX._ui.renderMain()');
   const cornerTxt = () => page.ev('[...document.querySelectorAll("#mMain .mm-corner [data-corner]")].map((e) => e.textContent).join("|")');
-  ok(await cornerTxt() === 'VERLASSEN', 'the lobby\'s corner: VERLASSEN alone (' + await cornerTxt() + ')');
+  const litC = () => page.ev('(document.querySelector("#mMain .mm-corner span.on") || {}).textContent');
+  const footT = () => page.ev('document.getElementById("mFoot").textContent');
+  ok(await cornerTxt() === 'EINSTELLUNGEN|STEUERUNG|VERLASSEN', 'the lobby\'s corner: EINSTELLUNGEN, STEUERUNG, VERLASSEN (' + await cornerTxt() + ')');
   ok(await page.ev('document.querySelectorAll("#mMain .lb-copy").length') === 1 && await page.ev('[...document.querySelectorAll("#mMain *")].filter((e) => e.children.length === 0 && e.textContent === "LINK KOPIEREN").length') === 1, 'LINK KOPIEREN once, in the panel\'s head');
   await page.key('Escape');
-  ok(await row() === 'corner' && await page.ev('(document.querySelector("#mMain .mm-corner span.on") || {}).textContent') === 'VERLASSEN', 'Escape: VERLASSEN chosen');
+  ok(await row() === 'corner' && await litC() === 'VERLASSEN', 'Escape: VERLASSEN chosen');
+  ok(!(await footT()).includes('LINK KOPIEREN'), 'on VERLASSEN the footer does not point Left to the link (' + await footT() + ')');
+  await page.key('ArrowLeft'); ok(await litC() === 'STEUERUNG', 'Left from VERLASSEN: STEUERUNG');
+  await page.key('ArrowLeft'); ok(await litC() === 'EINSTELLUNGEN' && (await footT()).includes('LINK KOPIEREN'), 'Left: EINSTELLUNGEN, the footer shows ← LINK KOPIEREN (' + await footT() + ')');
   await page.key('ArrowLeft');
-  ok(await row() === 'corner' && await page.ev('!!document.querySelector("#mMain .lb-copy.on") && !document.querySelector("#mMain .mm-corner span.on")'), 'Left from VERLASSEN: LINK KOPIEREN in the head chosen');
+  ok(await row() === 'corner' && await page.ev('!!document.querySelector("#mMain .lb-copy.on") && !document.querySelector("#mMain .mm-corner span.on")'), 'Left from EINSTELLUNGEN: LINK KOPIEREN in the head chosen');
   await page.ev('AX.Online.Lobby.__link = AX.Online.Lobby.link; AX.Online.Lobby.link = () => "copied-link"; APEX._ms.lobbyNote = ""');
   await page.key('Enter'); await sleep(300);
   ok(/copied-link|Link kopiert/.test(await page.ev('document.querySelector("#mMain .lb-msg").textContent')), 'Enter on it: the link copied (or shown to copy by hand)');
   await page.ev('AX.Online.Lobby.link = AX.Online.Lobby.__link; APEX._ms.lobbyNote = ""');
-  await page.key('ArrowRight'); ok(await page.ev('(document.querySelector("#mMain .mm-corner span.on") || {}).textContent') === 'VERLASSEN', 'Right: VERLASSEN again');
-  await page.key('KeyQ'); ok(await tab() === 'garage' && await row() === 'corner' && await page.ev('(document.querySelector("#mMain .mm-corner span.on") || {}).textContent') === 'VERLASSEN', 'Q in the corner: GARAGE, VERLASSEN still chosen');
-  await page.key('ArrowLeft'); ok(await page.ev('(document.querySelector("#mMain .mm-corner span.on") || {}).textContent') === 'VERLASSEN', 'GARAGE: the corner has VERLASSEN alone (no head to copy from)');
-  await page.key('KeyE'); await page.ev('APEX._ms.row = "start"; APEX._ui.renderMain()');
+  await page.key('ArrowRight'); ok(await litC() === 'EINSTELLUNGEN', 'Right: EINSTELLUNGEN again');
+  // the corner's settings and controls in a lobby: Enter opens them, Esc comes back to the lobby's corner on that item, still in the lobby
+  await page.key('Enter'); ok(await page.ev('APEX._ms.scr') === 'settings', 'Enter on EINSTELLUNGEN in the lobby: the settings');
+  await page.key('Escape'); ok(await page.ev('APEX._ms.scr') === 'lobby' && await row() === 'corner' && await litC() === 'EINSTELLUNGEN' && await tab() === 'fahren', 'Esc: back in the lobby\'s corner on EINSTELLUNGEN (' + await page.ev('APEX._ms.scr') + ', ' + await litC() + ')');
+  await page.key('ArrowRight'); await page.key('Enter'); ok(await page.ev('APEX._ms.scr') === 'controls', 'Right, Enter: the controls');
+  await page.ev('document.getElementById("mBack").click()'); ok(await page.ev('APEX._ms.scr') === 'lobby' && await litC() === 'STEUERUNG', 'the back arrow: the lobby\'s corner on STEUERUNG (' + await litC() + ')');
+  await page.ev('[...document.querySelectorAll("#mMain .mm-corner [data-corner]")].find((e) => e.textContent === "EINSTELLUNGEN").click()');
+  ok(await page.ev('APEX._ms.scr') === 'settings', 'a click on EINSTELLUNGEN: the settings');
+  await page.ev('document.querySelector("#mList .m-item:last-child").click()'); ok(await page.ev('APEX._ms.scr') === 'lobby', 'its ZURÜCK: the lobby (' + await page.ev('APEX._ms.scr') + ')');
+  await page.ev('APEX._ms.row = "corner"; APEX._ms.corner = 2; APEX._ui.renderMain()');
+  await page.key('ArrowRight'); ok(await litC() === 'VERLASSEN', 'Right: VERLASSEN');
+  await page.key('KeyQ'); ok(await tab() === 'garage' && await row() === 'corner' && await litC() === 'VERLASSEN', 'Q in the corner: GARAGE, VERLASSEN still chosen');
+  ok(await cornerTxt() === 'EINSTELLUNGEN|STEUERUNG|VERLASSEN', 'GARAGE: the same corner (' + await cornerTxt() + ')');
+  for (let i = 0; i < 3; i++) await page.key('ArrowLeft');
+  ok(await litC() === 'VERLASSEN' && !(await page.ev('document.querySelector("#mMain .lb-copy")')), 'GARAGE: Left round the corner comes back to VERLASSEN (no head to copy from)');
+  // the corner whole in the window, clear of START, the right column ending above it (--corner-h), host and guest, 640x360 and 1280x720
+  for (const [w, h] of [[640, 360], [1280, 720]]) {
+    await size(w, h);
+    for (const who of ['host', 'guest']) for (const t of ['fahren', 'garage']) {
+      await as(who); await page.ev('APEX._ms.tab = "' + t + '"; APEX._ms.row = "corner"; APEX._ms.corner = 0; APEX._ui.renderMain()');
+      const fit = await page.ev(`(() => { const c = document.querySelector('#mMain .mm-corner'), cr = c.getBoundingClientRect(), s = document.querySelector('#mMain .act-start').getBoundingClientRect(), r = document.getElementById('mRight').getBoundingClientRect();
+        const items = [...c.querySelectorAll('[data-corner]')].map((e) => e.getBoundingClientRect()), inWin = items.every((q) => q.left >= -0.5 && q.top >= -0.5 && q.right <= innerWidth + 0.5 && q.bottom <= innerHeight + 0.5);
+        const clear = items.every((q) => q.right <= s.left + 0.5 || q.left >= s.right - 0.5 || q.bottom <= s.top + 0.5 || q.top >= s.bottom - 0.5);
+        return { n: items.length, inWin, clear, above: r.bottom <= cr.top + 0.5, cut: [...c.querySelectorAll('[data-corner]')].filter((e) => e.scrollWidth > e.clientWidth + 0.5).length }; })()`);
+      ok(fit.n === 3 && fit.inWin && fit.clear && fit.above && fit.cut === 0, w + 'x' + h + ' ' + who + ' ' + t + ': the lobby corner\'s three items whole in the window, clear of START, the right column above it (' + JSON.stringify(fit) + ')');
+    }
+  }
+  await size(1280, 720); await page.ev(LOBBY4);
+  await page.ev('APEX._ms.tab = "fahren"; APEX._ms.row = "start"; APEX._ui.renderMain()');
   // Down from START into the corner (a guest, the host, alone; MS.corner left on 0 as after a fresh start): the corner item lit at the
   // bottom right - VERLASSEN in a lobby - never the head's LINK KOPIEREN; Enter there does not copy; the footer shows the way to the link
   for (const who of ['host', 'guest', 'solo']) {
@@ -441,7 +473,11 @@ try {
     const dn = await page.ev(`(() => { const on = document.querySelector('#mMain .mm-corner.focus span.on'); return { row: APEX._ms.row, lit: on ? on.textContent : null, seen: __t9.seen(), copy: !!document.querySelector('#mMain .lb-copy.on'), foot: document.getElementById('mFoot').textContent }; })()`);
     ok(dn.row === 'corner' && dn.lit && dn.seen && !dn.copy && (who === 'solo' || dn.lit === 'VERLASSEN'), who + ': Down from START: the corner, ' + (who === 'solo' ? 'its item' : 'VERLASSEN') + ' lit and seen, LINK KOPIEREN not (' + JSON.stringify(dn) + ')');
     if (who !== 'solo') {
-      ok(dn.foot.includes('LINK KOPIEREN'), who + ': the footer shows ← LINK KOPIEREN while the corner is focused (' + dn.foot + ')');
+      ok(!dn.foot.includes('LINK KOPIEREN') && dn.foot.includes('VERLASSEN'), who + ': on VERLASSEN the footer shows the lobby\'s keys, not ← LINK KOPIEREN (' + dn.foot + ')');
+      await page.key('ArrowLeft'); await page.key('ArrowLeft');
+      const f2 = await page.ev('({ lit: (document.querySelector("#mMain .mm-corner span.on") || {}).textContent, foot: document.getElementById("mFoot").textContent })');
+      ok(f2.lit === 'EINSTELLUNGEN' && f2.foot.includes('LINK KOPIEREN'), who + ': Left twice: EINSTELLUNGEN, the footer shows ← LINK KOPIEREN (' + JSON.stringify(f2) + ')');
+      await page.key('ArrowRight'); await page.key('ArrowRight');
       await page.ev('(() => { const L = AX.Online.Lobby; L.__leave = L.leave; L.leave = () => {}; L.__link = L.link; L.link = () => "copied-link"; })()');
       await page.key('Enter');
       const en = await page.ev('({ scr: APEX._ms.scr, note: APEX._ms.lobbyNote || "" })');
@@ -454,9 +490,9 @@ try {
   }
   // 640x360: LINK KOPIEREN (in the lobby panel, which scrolls there) in view when chosen, Enter copies
   await size(640, 360); await page.ev(LOBBY4); await page.ev('APEX._ms.tab = "fahren"; APEX._ms.row = "watch"; APEX._ui.renderMain()');
-  await page.key('Escape'); await page.key('ArrowLeft');
+  await page.key('Escape'); for (let i = 0; i < 3; i++) await page.key('ArrowLeft');
   const c640 = await page.ev('({ seen: __t9.seen(), on: !!document.querySelector("#mMain .lb-copy.on") })');
-  ok(c640.on && c640.seen, '640x360: Esc, Left: LINK KOPIEREN lit and in view (' + JSON.stringify(c640) + ')');
+  ok(c640.on && c640.seen, '640x360: Esc, Left x3: LINK KOPIEREN lit and in view (' + JSON.stringify(c640) + ')');
   await page.ev('AX.Online.Lobby.__link = AX.Online.Lobby.link; AX.Online.Lobby.link = () => "copied-link"; APEX._ms.lobbyNote = ""'); await page.key('Enter'); await sleep(300);
   ok(/copied-link|kopiert/.test(await page.ev('APEX._ms.lobbyNote || ""')), '640x360: Enter on it copies');
   await page.ev('AX.Online.Lobby.link = AX.Online.Lobby.__link; APEX._ms.lobbyNote = ""');

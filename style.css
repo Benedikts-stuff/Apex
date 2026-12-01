@@ -229,20 +229,7 @@ table.board tr.gap td { padding-top: 0; padding-bottom: 0; line-height: 1; color
 .res-online table.board td.t { text-align: right; color: var(--paper); }
 .res-online table.board tr.me td { color: var(--accent); }
 
-/* the leaderboard screen: the table large in the middle of the screen, the actions in a row below it */
-.m-board { position: absolute; left: 6vw; right: 6vw; top: 4vh; bottom: calc(4vh + 96px); display: flex; align-items: center; justify-content: center; text-shadow: var(--shadow); }
-.m-board .card { width: min(1240px, 100%); max-height: 100%; overflow: auto; padding: clamp(18px, 3.2vh, 40px) clamp(22px, 3.4vw, 56px); border-radius: 6px; background: rgba(20, 21, 24, 0.55);
-  backdrop-filter: blur(18px) saturate(1.1); -webkit-backdrop-filter: blur(18px) saturate(1.1); border-top: 1px solid var(--rule); }
-.m-board .bb-head { display: flex; justify-content: space-between; align-items: flex-end; }
-.m-board .k { font-size: clamp(11px, 1.3vh, 14px); font-weight: 600; letter-spacing: 0.34em; color: var(--accent); }
-.m-board h2 { margin-top: 0.4vh; font-size: clamp(28px, 4.8vh, 58px); font-weight: 400; letter-spacing: 0.14em; line-height: 1.05; }
-.m-board .bb-cnt { white-space: nowrap; margin-left: 16px; font-size: clamp(12px, 1.4vh, 15px); letter-spacing: 0.2em; color: var(--paper-dim); text-transform: uppercase; }
-.m-board .bb-tabs { display: flex; flex-wrap: wrap; gap: 6px 26px; margin: clamp(10px, 1.8vh, 22px) 0 clamp(10px, 2vh, 24px); font-size: clamp(11px, 1.35vh, 15px); font-weight: 600; letter-spacing: 0.22em; }
-.m-board .bb-tabs span { color: var(--paper-faint); cursor: pointer; padding-bottom: 5px; border-bottom: 2px solid transparent; transition: color 0.15s; }
-.m-board .bb-tabs span:hover { color: var(--paper); }
-.m-board .bb-tabs span.on { color: var(--paper); border-bottom-color: var(--accent); }
-.m-board .bb-msg { margin-top: 10px; font-size: clamp(15px, 2vh, 22px); color: var(--paper-dim); letter-spacing: 0.04em; }
-.m-board .bb-msg.hint { font-size: clamp(12px, 1.5vh, 16px); color: var(--accent); }
+/* the leaderboard's table (the mode pages' board, .pg-board) */
 table.bigboard { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 table.bigboard th { padding: 0 14px clamp(6px, 1vh, 12px) 0; font-size: clamp(10px, 1.15vh, 13px); font-weight: 600; letter-spacing: 0.28em; color: var(--paper-dim); text-align: left; border-bottom: 1px solid var(--rule); }
 table.bigboard td { padding: clamp(3px, 0.85vh, 11px) 14px clamp(3px, 0.85vh, 11px) 0; font-size: clamp(16px, 2.3vh, 28px); letter-spacing: 0.04em; color: var(--paper); border-bottom: 1px solid rgba(243, 239, 230, 0.08); white-space: nowrap; }
@@ -254,7 +241,6 @@ table.bigboard td.c5 { font-size: clamp(13px, 1.7vh, 20px); color: var(--paper-d
 table.bigboard tr.p1 td.c0 { color: #e8c35a; } table.bigboard tr.p2 td.c0 { color: #cfd3d8; } table.bigboard tr.p3 td.c0 { color: #d39a68; }
 table.bigboard tr.me td { color: var(--accent); } table.bigboard tr.me { background: rgba(233, 162, 59, 0.08); }
 table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-dim); text-align: center; border-bottom: none; }
-.m-board .bb-me { margin-top: 16px; display: flex; justify-content: space-between; font-size: clamp(13px, 1.7vh, 18px); letter-spacing: 0.14em; color: var(--accent); }
 @media (max-width: 1000px) { table.bigboard .c3, table.bigboard .c6 { display: none; } }
 
 /* lobbies and races with friends */
