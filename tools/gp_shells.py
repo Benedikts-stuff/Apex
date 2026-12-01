@@ -52,6 +52,7 @@ MIN_AREA = 0.0004                                        # islands smaller than 
 
 # ------------------------------------------------------------------ islands picked by eye (Part1 unless named), see the docstring
 BELLY = {189, 228}
+FAIRING = {871, 1118, 1181, 1183, 231, 1122}                         # the side panels and the lower scoops: they reach outside the flanks' box
 DROP = {72, 64, 171, 170, 172, 862, 1034, 705, 890, 880, 892, 81, 873, 895, 1044, 689, 690, 82, 872}
 
 def classify(obj, k, lo, hi, area, nv):
@@ -64,6 +65,7 @@ def classify(obj, k, lo, hi, area, nv):
     if nv <= 4: return None                                                      # single flat plates: the louvres of the flank vents, inserts
     zmax = max(abs(lo.z), abs(hi.z)); zmin = 0.0 if lo.z < 0 < hi.z else min(abs(lo.z), abs(hi.z)); cz = (lo.z + hi.z) / 2; cx = (lo.x + hi.x) / 2
     if k in BELLY: return 'belly'
+    if k in FAIRING: return 'fairing'
     if hi.x < -0.55 and lo.y > 0.95 and area < 0.02: return None                # camera plates, antenna, fins on top of the tail
     if hi.x < -0.05 and hi.y < 0.53: return None                                 # swingarm covers, chain guard
     if lo.x > 0.38 and hi.x < 0.42 and hi.y < 0.42: return None                  # radiator louvres
@@ -75,10 +77,11 @@ def classify(obj, k, lo, hi, area, nv):
     if lo.x > -0.25 and hi.x < 0.37 and lo.y > 0.68 and zmax < 0.18: return 'tank'
     if cx < -0.05 and hi.y > 0.53: return 'tail'
     if hi.y < 0.30 and lo.x > -0.1: return 'belly'
-    return 'fairing'
+    if lo.x > -0.25 and hi.x < 0.62 and lo.y > 0.18 and hi.y < 0.98: return 'fairing'       # the flanks between the front wheel and the tank
+    return 'fairing?'                                                            # caught by no rule: still the fairing, but reported (UNCAUGHT)
 
 def main():
-    bpy.ops.wm.open_mainfile(filepath=SRC, load_ui=False)
+    bpy.ops.wm.open_mainfile(filepath=SRC, load_ui=False, use_scripts=False)       # never its scripts, whatever the flags
     print('objects:', sorted((o.name, o.type) for o in bpy.data.objects))
     R = Matrix(((0, -1, 0, 0), (1, 0, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1)))        # model (front -Y, right -X) -> game axes in Blender (front +X, right -Y)
     def centre(name):
@@ -91,7 +94,7 @@ def main():
     M = T @ R
     fit = dict(scale=round(s, 5), pitch_deg=round(math.degrees(th), 3), model_wb=round((f - a).length, 4))
     print('fit', fit)
-    groups, cut = {}, {}
+    groups, cut, uncaught = {}, {}, []
     for o in [o for o in bpy.data.objects if o.type == 'MESH']:
         bm = bmesh.new(); bm.from_mesh(o.data); bm.transform(M @ o.matrix_world); bm.verts.ensure_lookup_table(); lab = {}; n = 0
         for v in bm.verts:
@@ -102,11 +105,12 @@ def main():
                 for e in x.link_edges:
                     y = e.other_vert(x)
                     if y.index not in lab: lab[y.index] = n; st.append(y); mem.append(y)
-            fs = {fc for m in mem for fc in m.link_faces}
+            fs = sorted({fc for m in mem for fc in m.link_faces}, key=lambda fc: fc.index)      # in the file's order: a set's order changes run to run
             # game space: x = X, y = Z, z = -Y
             G = [Vector((m.co.x, m.co.z, -m.co.y)) for m in mem]
             lo = Vector([min(g[i] for g in G) for i in range(3)]); hi = Vector([max(g[i] for g in G) for i in range(3)])
             grp = classify(o.name, n, lo, hi, sum(fc.calc_area() for fc in fs), len(mem))
+            if grp == 'fairing?': uncaught.append('%s:%d' % (o.name, n)); grp = 'fairing'
             if grp:
                 groups.setdefault(grp, []).append([[v.co.copy() for v in fc.verts] for fc in fs]); cut.setdefault(grp, []).append('%s:%d' % (o.name, n))
             n += 1
@@ -114,13 +118,13 @@ def main():
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
     for m in list(bpy.data.materials): bpy.data.materials.remove(m)
     for im in list(bpy.data.images): bpy.data.images.remove(im)
-    sc = bpy.context.scene; made = []
+    sc = bpy.context.scene; made = []; dup = {}
     for grp, isl in sorted(groups.items()):
         bm = bmesh.new()
         for faces in isl:
             for fc in faces:
                 try: bm.faces.new([bm.verts.new(c) for c in fc])
-                except ValueError: pass
+                except ValueError: dup[grp] = dup.get(grp, 0) + 1                    # a face that already exists over the same vertices: skipped, counted
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
         me = bpy.data.meshes.new('gp_' + grp); bm.to_mesh(me); bm.free()
         ob = bpy.data.objects.new('gp_' + grp, me); sc.collection.objects.link(ob); made.append(ob)
@@ -129,5 +133,7 @@ def main():
     bpy.ops.export_scene.gltf(filepath=OUTP, use_selection=True, export_format='GLB', export_materials='NONE', export_texcoords=False, export_normals=False, export_apply=False)
     tris = {ob.name: sum(len(p.vertices) - 2 for p in ob.data.polygons) for ob in made}
     print('CUT ' + json.dumps(dict(fit=fit, tris=tris, islands=cut)))
+    print('UNCAUGHT %d %s' % (len(uncaught), ' '.join(uncaught)))               # Part1 islands that only the fall-through put in the fairing
+    print('DUPLICATES %s' % json.dumps(dup))
 
 if SRC: main()
