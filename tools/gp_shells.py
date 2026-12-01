@@ -18,6 +18,7 @@ Cut list (game space after the fit below: x forward from mid-wheelbase, y up, z 
   nose     Part1: the top cowl round the screen (217), the nose's floor and intake rim (135, 781, 1202, 1240), its side edges (1162, 1163), the
            small lens on top (1161)
   screen   Part2
+  liner    Part3: the inside of the top cowl (909), closing the cockpit round the screen's base: a dark liner
   wingL/R  Part1: the box wings either side of the nose (222/1164 left, 224/1165 right: both skins) with the planes inside them, and the
            curved side fins on the flanks behind the front wheel (1185/193 right, 1187/1186 left) with their inner plates (901-904)
   fairing  Part1: the side panels from the nose back to the tank (871, 1118), the upper flanks under the tank with their vents (75, 181,
@@ -30,7 +31,7 @@ Cut list (game space after the fit below: x forward from mid-wheelbase, y up, z 
   seat     Part4: the seat pad (229) and the pad against the tail's hump (658, 659, 1435)
   fender   Part1: the front fender's two skins (1170, 1171) and its small pieces
 Left out:  the paddock stand (Part10), tyres and rims (Part8, Part8_1, Part9: the game keeps the Strada's wheels), the cockpit and the
-           mechanics (Part3, Part4 but the seat, Part5-7), the swingarm's covers and the chain guard (Part1 islands low behind the pivot),
+           mechanics (Part3 but the cowl's inside, Part4 but the seat, Part5-7), the swingarm's covers and the chain guard (Part1 islands low behind the pivot),
            the front brake ducts and the scoops under the front wheel, the radiator's louvres (they are the radiator, the Strada has its own),
            the inner liner of the belly pan (72: the Strada's engine fills it), the duct walls round the fork and the steering head (64,
            171, 170, 172, 862, 1034, 705, 890, 880, 892: where the Strada's fork and top yoke turn), small boxes on the flanks (81, 873, 895,
@@ -52,12 +53,14 @@ MIN_AREA = 0.0004                                        # islands smaller than 
 
 # ------------------------------------------------------------------ islands picked by eye (Part1 unless named), see the docstring
 BELLY = {189, 228}
+LINER = {909}                                                          # Part3: the inside of the top cowl (one island, 0.18 m^2)
 FAIRING = {871, 1118, 1181, 1183, 231, 1122}                         # the side panels and the lower scoops: they reach outside the flanks' box
 DROP = {72, 64, 171, 170, 172, 862, 1034, 705, 890, 880, 892, 81, 873, 895, 1044, 689, 690, 82, 872}
 
 def classify(obj, k, lo, hi, area, nv):
     """which shell an island goes to (None: left out). lo, hi: its box in game space after the fit; nv: its number of vertices"""
     if obj == 'Part2': return 'screen'
+    if obj == 'Part3': return 'liner' if k in LINER else None                    # the top cowl's inside: a dark liner round the cockpit
     if obj == 'Part4':
         c = (lo.x + hi.x) / 2
         return 'seat' if -0.6 < c < -0.1 and lo.y > 0.70 and area > MIN_AREA else None

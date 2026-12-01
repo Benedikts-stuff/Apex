@@ -22,7 +22,8 @@ from mathutils.bvhtree import BVHTree
 ROOT = globals().get('ROOT', '/Users/benedikt/Desktop/Apex/')
 STAGES2 = globals().get('STAGES', ['body']); SHOTS2 = globals().get('SHOTS', []); EXPORT2 = globals().get('EXPORT', False)
 G = dict(OUT=ROOT + 'blender/', SRC='/Users/benedikt/Desktop/Apex/assets/', KIT=ROOT + 'tools/blender_kit.py', VARIANT='strada', SCENE='Sport_gp', OBJPRE='gp_',
-         STAGES=['chassis', 'engine', 'controls'], SHOTS=[], EXPORT=False, PREFIX='gp', __name__='__main__')
+         STAGES=['chassis', 'engine', 'controls'], SHOTS=[], EXPORT=False, PREFIX='gp', __name__='__main__',
+         CLIP_CS=globals().get('CLIP_CS', 0.61), CLIP_CA=globals().get('CLIP_CA', 38))      # clip-ons lower and swept back: clear of the cowl round the screen at full lock
 SPORT = open(ROOT + 'tools/blender_sport.py').read()
 exec(compile(SPORT, 'blender_sport.py', 'exec'), G)
 globals().update({k: v for k, v in G.items() if k not in ('STAGES', 'SHOTS', 'EXPORT', 'result')})
@@ -44,6 +45,20 @@ for o in [o for o in scene.objects if o.name.startswith(OBJPRE) and o.name[len(O
 # cowl's rear corners; the shells hide everything they would connect
 GONE2 = ('hose_pump', 'hose_overflow', 'overflow', 'cable_pos', 'cable_neg', 'clipon1_resv', 'clipon-1_resv', 'clipon1_cap', 'clipon-1_cap')
 for o in [o for o in scene.objects if o.name.startswith(OBJPRE) and o.name[len(OBJPRE):].startswith(GONE2)]: drop(o)
+# where the reservoirs came off, the clip-on bodies keep a fan of long thin triangles (the faces that spanned the cut): those go, and a small round
+# boss closes the mount
+for s_ in (-1, 1):
+    o = scene.objects.get(OBJPRE + 'clipon%d' % s_)
+    if not o: continue
+    base = Vector(V(*fp(CLIP_CS, s_ * FZ))); up = Vector(V(U[0], U[1], 0)).normalized(); bm_ = bmesh.new(); bm_.from_mesh(o.data)
+    spikes = [f for f in bm_.faces if (f.calc_center_median() - base).dot(up) > 0.04 and max(e.calc_length() for e in f.edges) > 0.010]
+    if spikes:
+        top = max((v.co - base).dot(up) for f in spikes for v in f.verts if (v.co - base).dot(up) < 0.047 + 1e-3)
+        ctr = sum((f.calc_center_median() for f in spikes), Vector()) / len(spikes); ctr = ctr - up * ((ctr - base).dot(up))
+        bmesh.ops.delete(bm_, geom=spikes, context='FACES'); bm_.to_mesh(o.data)
+        g_ = lambda w: (w.x, w.z, -w.y)
+        rod('clipon%d_boss' % s_, g_(ctr + up * 0.040), g_(ctr + up * 0.049), [0.0105, 0.0105, 0.0095], X_clip, 'front', seg=16)
+    bm_.free()
 # the radiator is the Strada's, as wide as its fairing; between these shells' flanks its side tanks would stand out at the front edges: drawn in to 80 %
 for o in [o for o in scene.objects if o.name.startswith(OBJPRE) and o.name[len(OBJPRE):].startswith(('radiator', 'radstay', 'radcap'))]:
     o.data.transform(Matrix.Diagonal((1.0, 0.8, 1.0, 1.0)))                  # (Blender Y is the game's -z: about the bike's middle)
@@ -62,7 +77,7 @@ for o in [o for o in scene.objects if o.name.startswith(OBJPRE) and o.type == 'M
 # ---- the top clamp after Benedikt's photo (blender/ref/gp/topclamp.png): one closed, thin, dark plate - no slots, no stem lug - with slim rings round
 # the fork tubes, a narrow waist each side and a gently bowed front edge, softly rounded all round; small pinch bolts behind the rings; a low polished
 # round stem nut; turned fork caps with radial windows round the adjuster. Replaces the Strada's slotted clamp on this bike only (same 'front' assembly)
-for o in [o for o in scene.objects if o.name[len(OBJPRE):].startswith(('clampU', 'stemwasher', 'stemnut', 'pinchU', 'pinchS', 'forkcap', 'forkadj'))]: drop(o)
+for o in [o for o in scene.objects if o.name.startswith(OBJPRE) and o.name[len(OBJPRE):].startswith(('clampU', 'stemwasher', 'stemnut', 'pinchU', 'pinchS', 'forkcap', 'forkadj'))]: drop(o)
 RRG, RSB, TU2, SY = FRU + 0.0065, 0.024, 0.012, 0.714 - 0.0015               # ring and stem-boss radius, the plate's thickness, its middle up the steering axis
 def _arc(c, r, a0, a1, n): return [(c[0] + r * math.cos(math.radians(a0 + (a1 - a0) * k / n)), c[1] + r * math.sin(math.radians(a0 + (a1 - a0) * k / n))) for k in range(n + 1)]
 def _bez(p0, c, p1, n=8): return [tuple(((1 - t) ** 2) * p0[i] + 2 * (1 - t) * t * c[i] + t * t * p1[i] for i in range(2)) for t in [k / n for k in range(n + 1)]]
@@ -73,8 +88,41 @@ waist_r = _bez(ring_r[-1], (0.016, 0.052), _arc((0, 0), RSB, 100, 100, 1)[0])[1:
 boss = _arc((0, 0), RSB, 100, 260, 12)                                        # round the stem boss's back
 waist_l = _bez(boss[-1], (0.016, -0.052), ring_l[0])[1:-1]
 front = _bez(ring_l[-1], (OFFSET + RRG + 0.016, 0.0), ring_r[0], 10)[1:-1]   # the front edge, bowed forward a little
-plate('clampU', ring_r + waist_r + boss + waist_l + ring_l + front, TU2, X_dark, 'front', origin=sp(SY), ex=(N[0], N[1], 0), ey=(0, 0, 1), bevel=0.0035, seg=2)
+OUT_ = ring_r + waist_r + boss + waist_l + ring_l + front
+# its finish: glossy dark anodising (a G_ paint: in the game it takes the clear coat like the bodywork, SPRUNG.gp.coat), every edge a bright machined
+# chamfer, a raised rim round a shallow milled centre panel on top, turned rings round the fork-tube bores and the stem nut, two countersunk screws
+G_clamp = mat('G_gpclamp', '1c1e22'); X_mach = mat('X_gpmachined', 'b9bdc3')
+G_clamp.roughness = 0.05; _b = G_clamp.node_tree.nodes.get('Principled BSDF'); _b.inputs['Roughness'].default_value = 0.1; _b.inputs['Metallic'].default_value = 0.6
+if 'Coat Weight' in _b.inputs: _b.inputs['Coat Weight'].default_value = 1.0; _b.inputs['Coat Roughness'].default_value = 0.03
+cp = plate('clampU', OUT_, TU2, G_clamp, 'front', origin=sp(SY), ex=(N[0], N[1], 0), ey=(0, 0, 1), bevel=0.0018, seg=2)
+_bm = bmesh.new(); _bm.from_mesh(cp.data); _bm.normal_update(); UPN = Vector(V(*U, 0)).normalized()
+_edge = [f for f in _bm.faces if 0.15 < abs(f.normal.dot(UPN)) < 0.97]    # the chamfers between the top and bottom faces and the sides
+_b2 = bmesh.new(); _vm = {}
+for f in _edge: _b2.faces.new([_vm.get(v) or _vm.setdefault(v, _b2.verts.new(v.co)) for v in f.verts])
+bmesh.ops.delete(_bm, geom=_edge, context='FACES'); _bm.to_mesh(cp.data); _bm.free()
+obj_from_bm(_b2, 'clampU_edge', X_mach, 'front', 35)
 TOP = SY + TU2 / 2
+def _inset(poly, d):
+    """the outline moved d inwards (a polygon offset by the corners' bisectors)"""
+    n = len(poly); A2 = sum(poly[i][0] * poly[(i + 1) % n][1] - poly[(i + 1) % n][0] * poly[i][1] for i in range(n)); sgn = 1 if A2 > 0 else -1; out = []
+    for i in range(n):
+        p0, p1, p2 = poly[i - 1], poly[i], poly[(i + 1) % n]
+        def nrm(a, b):
+            dx, dy = b[0] - a[0], b[1] - a[1]; L = math.hypot(dx, dy) or 1.0; return (-dy / L * sgn, dx / L * sgn)        # pointing inwards
+        n1, n2 = nrm(p0, p1), nrm(p1, p2); m = (n1[0] + n2[0], n1[1] + n2[1]); L = math.hypot(*m) or 1.0; c = max(0.5, (m[0] * n1[0] + m[1] * n1[1]) / L)
+        out.append((p1[0] + m[0] / L * d / c, p1[1] + m[1] / L * d / c))
+    return out
+cutplate('clampU_rim', OUT_, [_inset(OUT_, 0.0045)], 0.0011, G_clamp, 'front', origin=sp(SY), ex=(N[0], N[1], 0), ey=(0, 0, 1), off=-(TU2 / 2 + 0.00055))   # (-: up)
+cutplate('clampU_rimedge', _inset(OUT_, 0.0045), [_inset(OUT_, 0.0052)], 0.0012, X_mach, 'front', origin=sp(SY), ex=(N[0], N[1], 0), ey=(0, 0, 1), off=-(TU2 / 2 + 0.0004))   # the milled step's bright wall
+for s in (-1, 1):                                                             # turned rings in the rim round each fork-tube bore
+    for r in (FRU + 0.0032, FRU + 0.0052):
+        spin('clampU_turn%d_%d' % (s, int(r * 1e4)), fp(TOP + 0.0006, s * FZ), fp(TOP + 0.0016, s * FZ), [(0.0, r - 0.0005), (0.5, r - 0.0002), (0.5, r + 0.0002), (1.0, r + 0.0005), (1.0, r - 0.0005)], X_mach, 'front', seg=24)
+for r in (0.0222, 0.0244):                                                    # and round the stem nut
+    spin('clampU_turnS%d' % int(r * 1e4), sp(TOP - 0.0003), sp(TOP + 0.0007), [(0.0, r - 0.0005), (0.5, r - 0.0002), (0.5, r + 0.0002), (1.0, r + 0.0005), (1.0, r - 0.0005)], X_mach, 'front', seg=24)
+for s in (-1, 1):                                                             # two countersunk screws in the front of the plate, either side of the middle
+    c = sp(TOP, s * 0.048, OFFSET + 0.012)
+    spin('clampU_screw%d' % s, c, sp(TOP + 0.0009, s * 0.048, OFFSET + 0.012), [(0.0, 0.0042), (1.0, 0.0036), (1.0, 0.0)], X_mach, 'front', seg=12)
+    rod('clampU_screwhex%d' % s, sp(TOP + 0.0009, s * 0.048, OFFSET + 0.012), sp(TOP + 0.0012, s * 0.048, OFFSET + 0.012), 0.0017, M_soot, 'front', seg=6)
 for s in (-1, 1):                                                             # small pinch bolts across the back of each ring
     bolts('pinchU%d' % s, [sp(SY, s * FZ, OFFSET - RRG + 0.004)], 0.0032, 0.022, X_steel, 'front', axis=(0, 0, 1), seg=6)
 spin('stemnut', sp(TOP - 0.0005), sp(TOP + 0.008), [(0.0, 0.0205), (0.55, 0.0205), (0.85, 0.019), (1.0, 0.0165), (1.0, 0.0)], C_chrome, 'front', seg=24)
@@ -184,16 +232,9 @@ if 'body' in STAGES:
             for f in dead: b2.faces.new([vm.get(v) or vm.setdefault(v, b2.verts.new(v.co)) for v in f.verts])
             obj_from_bm(b2, part + '_room', mat('M_gproom', 'ff00ff'), 'body', 50)
         bmesh.ops.delete(bm, geom=dead, context='FACES'); ROOM[part] = len(dead); return len(dead)
-    # where the clip-ons, switches and levers sweep through the cowl's rear corners (from lock to lock) a clean cut-out takes the corner away, as on
-    # the Strada's own fairing; room() then only trims what is left
-    HANDS = [(0.43, 1.07), (0.545, 1.045), (0.635, 0.985), (0.64, 0.925), (0.43, 0.925)]
-    def notch(bm, poly, zmin):
-        carve(bm, 'side', poly); bm.faces.ensure_lookup_table()
-        bmesh.ops.delete(bm, geom=[f for f in bm.faces if inpoly(proj('side', f.calc_center_median()), poly) and abs(f.calc_center_median().y) > zmin], context='FACES')
-    def shellpart(part, m, solid=0.0, smooth=50, asm='body', core=LINE, roomy=True, hands=False):
+    def shellpart(part, m, solid=0.0, smooth=50, asm='body', core=LINE, roomy=True):
         o = IMP[part]; o.data.transform(o.matrix_world); o.matrix_world.identity()
         bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bm.faces.ensure_lookup_table(); bm.faces.index_update()
-        if hands and not globals().get('NOHANDS'): notch(bm, HANDS, 0.07)
         bm.faces.ensure_lookup_table(); bm.faces.index_update()
         outward(bm, core)
         if roomy: room(part, bm)
@@ -216,20 +257,23 @@ if 'body' in STAGES:
     # the front bank's collector under the engine out to the right, into a short silencer beside the swingarm that points back and up, ahead of the
     # rear axle. Both silencers have a dark end cap round a sooty bore.
     for o in [o for o in scene.objects if o.name.startswith(OBJPRE) and o.name[len(OBJPRE):].startswith(('linkpipe', 'megaphone', 'megaband', 'megastay', 'umegaphone', 'umegaband', 'umegastay'))]: drop(o)
-    X_tig = mat('X_gpti', '8f8a80'); X_cap = mat('X_gpticap', '3b3a38')
+    X_tig = mat('X_gpti', '8f8a80'); X_cap = mat('X_gpticap', '3b3a38'); X_bore = mat('X_gpbore', '3a3430'); GLOW = []
     def silencer(name, a, b, r0, r1, inlet):
         """a short can from a to b, its radius r0 -> r1, with a cone from the pipe (radius inlet) into it, and a real open end at b: a dark end ring
-        rolled over the can's rim, inside it a sooty bore 5 cm deep, and in that bore the titanium tailpipe, smaller and set 8 mm back, sooty inside.
+        rolled over the can's rim, inside it a dark recess 5 cm deep, and in that recess the titanium tailpipe, smaller and set 8 mm back, its bore open
+        12 cm deep (room for the game's heat glow, 5 cm in: GLOW). The insides are a dark metal the scene lights (X_gpbore), facing inward.
         Returns the outlet for the game - the tailpipe's mouth, the way it points, its radius - [place, direction, radius] in game space"""
         pa, pb = Vector(a), Vector(b); d = (pb - pa).normalized(); g = lambda v: tuple(v)
         tube(name, [g(pa + (pb - pa) * (i / 3)) for i in range(4)], [r0, (r0 * 2 + r1) / 3, (r0 + r1 * 2) / 3, r1], X_tig, 'body', seg=24, closed_ends=False)
         spin(name + '_cone', g(pa - d * 0.05), a, [(0.0, inlet), (0.45, inlet + (r0 - inlet) * 0.55), (1.0, r0 - 0.0005)], X_tig, 'body', seg=24)
-        E2 = pb + d * 0.016; ri = r1 - 0.0045; rt = r1 * 0.58             # the end ring's front, the bore's radius, the tailpipe's radius
+        E2 = pb + d * 0.016; ri = r1 - 0.0045; rt = r1 * 0.58             # the end ring's front, the recess's radius, the tailpipe's bore
         spin(name + '_ring', b, g(E2), [(0.0, r1 + 0.0012), (0.6, r1 + 0.0008), (1.0, r1 - 0.0015), (1.0, ri)], X_cap, 'body', seg=24)
-        spin(name + '_bore', g(E2), g(E2 - d * 0.05), [(0.0, ri), (0.5, ri - 0.0008), (1.0, ri - 0.0015), (1.0, 0.0)], M_soot, 'body', seg=24, flip=True)
-        T0, T1 = E2 - d * 0.008, E2 - d * 0.048                             # the tailpipe: its mouth set back in the bore, its wall a rolled lip
-        spin(name + '_tail', g(T1), g(T0), [(0.0, rt + 0.0016), (1.0, rt + 0.0016), (1.0, rt), (0.0, rt)], X_tig, 'body', seg=20)
-        spin(name + '_tailbore', g(T0 - d * 0.001), g(T1 + d * 0.004), [(0.0, rt - 0.0003), (1.0, rt - 0.0006), (1.0, 0.0)], M_soot, 'body', seg=20, flip=True)
+        spin(name + '_recess', g(E2), g(E2 - d * 0.05), [(0.0, ri), (0.5, ri - 0.0008), (1.0, ri - 0.0015), (1.0, rt + 0.0016)], X_bore, 'body', seg=24, flip=True)   # round the tailpipe, 5 cm deep
+        T0, T1 = E2 - d * 0.008, E2 - d * 0.128                             # the tailpipe: its mouth 8 mm back in the recess, its bore open 12 cm deep
+        spin(name + '_tail', g(T1), g(T0), [(0.0, rt + 0.0016), (1.0, rt + 0.0016), (1.0, rt)], X_tig, 'body', seg=20)               # outside and lip
+        spin(name + '_tailbore', g(T0), g(T1), [(0.0, rt), (1.0, rt)], X_bore, 'body', seg=20, flip=True)                       # its inside, facing in
+        rod(name + '_tailend', g(T1 - d * 0.002), g(T1), rt, X_bore, 'body', seg=20)                                              # closed only 12 cm in
+        GLOW.append([[round(k, 4) for k in T0 - d * 0.05], [round(k, 4) for k in d], round(rt, 4)])                              # the heat glow: 5 cm inside the mouth
         return [[round(k, 4) for k in T0], [round(k, 4) for k in d], round(rt, 4)]
     EXH0 = set(scene.objects)
     # upper: the rear bank's headers join on the right and run, as one thin pipe, through the duct moulded into the tail's right flank - the
@@ -265,15 +309,16 @@ if 'body' in STAGES:
     low_ex = silencer('lsil', L0, L1, 0.027, 0.038, 0.025)
     rod('lsil_stay', tuple(Vector(L0) + dL * 0.06 + Vector((0, 0.028, -0.012))), P(-0.2, 0.33, 0.178), 0.005, X_alu, 'body', seg=8)       # to the rearset plate
     EXH[:] = [o for o in scene.objects if o not in EXH0]
-    res['exits'] = [up_ex, low_ex]
+    res['exits'] = [up_ex, low_ex]; res['glow'] = GLOW                          # for gp_export.json: exits, and heat.glow (upper, lower)
     movers()
     # the panels are single skins: a thickness inwards makes their edges read as moulded parts and keeps them visible from inside (backfaces are
     # culled); the wings and the fender already have two skins
     fair = shellpart('fairing', C('fairing'), solid=0.003)
     belly = shellpart('belly', C('belly'), solid=0.003)
-    nose = shellpart('nose', C('nose'), solid=0.003, hands=True)
+    nose = shellpart('nose', C('nose'), solid=0.003)
     wings = [shellpart(k, C('wing'), solid=0.002) for k in ('wingL', 'wingR')]
-    screen = shellpart('screen', S_screen, solid=0.003, hands=True)
+    screen = shellpart('screen', S_screen, solid=0.003)
+    M_inner = mat('M_gpinner', '0d0e10'); liner = shellpart('liner', M_inner, solid=0.002)        # the top cowl's inside, dark: through the screen one sees a tidy cockpit
     tank = shellpart('tank', C('tank'), solid=0.003)
     tail = shellpart('tail', C('tail'), solid=0.003)
     seat = shellpart('seat', M_seat, solid=0.003)
