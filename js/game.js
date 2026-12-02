@@ -138,6 +138,7 @@
   if (!MENU_TRACKS.includes(S.track)) S.track = MENU_TRACKS[0];
   if (!AX.BIKES[S.bike]) S.bike = 'strada';      // a bike that is no longer in the game (a saved choice from an old build)
   delete S.look;      // (the classic art style is gone: one look for everyone)
+  if (S.rumble !== 'off') S.rumble = 'on';      // the pad's rumble (js/rumble.js): on unless switched off
   for (const k of ['tc', 'abs', 'wc', 'eb']) if (S[k] == null) S[k] = (AX.ELEC_PRESET[S.assist] || AX.ELEC_PRESET.pro)[k];      // electronics: the level's values until set
   const elecOf = () => ({ tc: S.tc, abs: S.abs, wc: S.wc, eb: S.eb });
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
@@ -316,6 +317,15 @@
   }
   window.addEventListener('gamepadconnected', (e) => { if (e.gamepad) { padOdd(e.gamepad); if (!G.pad) setPad(e.gamepad); } });
   window.addEventListener('gamepaddisconnected', (e) => { if (e.gamepad) { delete padSigB[e.gamepad.index]; delete padSigA[e.gamepad.index]; } if (e.gamepad && G.pad && G.pad.index === e.gamepad.index) { G.pad = null; setDevice('keys'); refreshHints(); } });
+  /* the pad's rumble (js/rumble.js): only while you ride with the pad in your hands - not paused, in a menu, a replay, watching or
+     with the window behind another; out of that (or with VIBRATION off, or the pad pulled) the motors stop at once */
+  const rumble = new AX.Rumble.Rumble(); let rumbleAway = false;
+  window.addEventListener('blur', () => { rumbleAway = true; rumble.stop(); }); window.addEventListener('focus', () => { rumbleAway = false; });
+  function rumbleFrame(now) {
+    const riding = S.rumble === 'on' && G.state === 'race' && G.device === 'pad' && !!G.pad && !!G.player && !G.player.finished && !G.replay && !G.spectate && !G.watch && !G.netMenu && !rumbleAway;
+    let pad = null; if (riding) try { pad = navigator.getGamepads()[G.pad.index] || null; } catch (e) { /* no Gamepad API */ }
+    rumble.tick(now, riding, pad);
+  }
   function readPad() {
     if (G.netMenu) { for (const k in keys) keys[k] = false; kbSync(); }      // the menu over a lobby race takes the keys; the bike rolls on by itself
     padIn.on = false; ORBIT.stickX = ORBIT.stickY = 0;
@@ -593,6 +603,7 @@
         // (a landing makes no sound of its own: the owner did not want one, Task 11a)
         if (f.slip > 0) sound.slip(f.slip);      // a tyre let go: you hear it (the picture stays still - a random jolt of the camera read as a stutter, not as the tyre)
         if (f.wallHit && !f.crashStart) sound.wall(f.wallHit);
+        if (!G.replay) rumble.feed(b, H);      // the pad feels the step (js/rumble.js: read only)
         if (b.crashed) G.wheelieDist = 0; else if (b.pitch > 0.06) G.wheelieDist += b.speed * H; else { if (G.wheelieDist > 25) toast(T.wheelie + ' ' + Math.round(G.wheelieDist) + ' m'); G.wheelieDist = 0; }
         // record the lap for the ghost and the live delta
         if ((b.lap >= 0 || G.track.open) && !b.finished) {
@@ -2648,6 +2659,7 @@
     const rows = [
       { k: 'quality', label: T.quality, opts: [['trash', T.qT], ['ultra', T.qU], ['low', T.q0], ['medium', T.q1], ['high', T.q2]], note: gfxNote(() => T.qNote[S.quality]), before: markGfx },
       { k: 'kbAssist', label: T.kbAssist, opts: [['on', T.on], ['off', T.off]], note: () => (S.kbAssist === 'on' ? T.noteKbA : T.noteKbOff) },
+      { k: 'rumble', label: S.lang === 'de' ? 'VIBRATION' : 'RUMBLE', opts: [['on', T.on], ['off', T.off]], note: () => (S.lang === 'de' ? 'Der Controller vibriert beim Rutschen, auf Kerbs, neben der Strecke und beim Sturz. Nur mit einem Pad, das vibrieren kann (Chrome, Edge).' : 'The controller rumbles when you slide, on kerbs, off the track and in a crash. Only with a pad that can (Chrome, Edge).') },
       { k: 'tyrePos', label: T.tyrePos, opts: [['bottom', T.tyreDown], ['top', T.tyreUp]], note: () => T.tyreNote },
       { k: 'rec', label: S.lang === 'de' ? 'AUFZEICHNUNG' : 'RECORD RUNS', opts: [['off', T.off], ['on', T.on]], note: () => (S.lang === 'de' ? 'Speichert jeden Lauf als Datei (Eingaben und Fahrwerte). Die Dateien gehören in den Ordner aufnahmen/.' : 'Saves every run as a file (inputs and ride data). Put the files into the aufnahmen/ folder.') },
       { k: 'vol', label: T.volume, opts: Array.from({ length: 11 }, (_, i) => [i / 10, i * 10 + ' %']), note: T.volNote, after: () => { sound.init(); sound.setVolume(S.vol); } },
@@ -2748,7 +2760,7 @@
     if (G._jank && (G._jankN = (G._jankN || 0) + 1) % 2) { const t = performance.now() + G._jank; while (performance.now() < t) { /* a test's hitch (warm.check) */ } }
     const rawDt = (now - last) / 1000, dt = Math.min(0.05, rawDt); last = now;
     if (WARM) warmTick(performance.now()); else measure(rawDt);      // (frames behind the loading screen: the warm-up's, not the frame-rate meter's)
-    readPad();
+    readPad(); rumbleFrame(now);
     if (G.state === 'menu') { G.time += dt; if (WARM && WARM.prep) warmPrepFrame(dt); else garageFrame(dt); return; }      // (no world behind the menu: it is built at START)
     if (!G.world) return;
     G._drawn = 'world';
