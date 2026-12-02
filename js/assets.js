@@ -4,7 +4,8 @@
    The bikes come one file each (assets/bike_<variant>.js, tools/pack_bikes.py): only the one you ride is loaded before the menu,
    the others behind it (loadBike, ensureBike), pausing while START waits for a file (hold). Each file comes by fetch, its bytes
    counted for the loading screen's progress (script; sizes in js/sizes.js). Bikes and rider are meshopt-compressed (EXT_meshopt_compression, decoded by
-   js/vendor/meshopt_decoder.js); their positions, normals and colours come as small integers (KHR_mesh_quantization). */
+   js/vendor/meshopt_decoder.js); their positions, normals and colours come as small integers (KHR_mesh_quantization). The bikes'
+   models come sealed (unseal; tools/pack_seal.py). */
 (function (root) {
   'use strict';
   const AX = root.AX, THREE = root.THREE;
@@ -16,6 +17,30 @@
     for (let i = 0; i < n; i++) u[i] = bin.charCodeAt(i);
     return u.buffer;
   }
+  /* seal: begin - a bike's models come sealed (tools/pack_seal.py): XORed with a keystream (sfc32 seeded by cyrb128 of SEAL and
+     the model's name), so its file holds no plain glTF (the CGTrader Royalty Free licence, 21A.3). unseal opens the bytes in place */
+  const SEAL = 'e245c7408d6f484e0e4fb4c45011a0a8';
+  function unseal(u, name) {
+    const s = SEAL + '|' + name; let h1 = 1779033703, h2 = 3144134277, h3 = 1013904242, h4 = 2773480762;
+    for (let i = 0, k; i < s.length; i++) {
+      k = s.charCodeAt(i);
+      h1 = h2 ^ Math.imul(h1 ^ k, 597399067); h2 = h3 ^ Math.imul(h2 ^ k, 2869860233);
+      h3 = h4 ^ Math.imul(h3 ^ k, 951274213); h4 = h1 ^ Math.imul(h4 ^ k, 2716044179);
+    }
+    h1 = Math.imul(h3 ^ (h1 >>> 18), 597399067); h2 = Math.imul(h4 ^ (h2 >>> 22), 2869860233);
+    h3 = Math.imul(h1 ^ (h3 >>> 17), 951274213); h4 = Math.imul(h2 ^ (h4 >>> 19), 2716044179);
+    h1 ^= h2 ^ h3 ^ h4; h2 ^= h1; h3 ^= h1; h4 ^= h1;
+    let a = h1 | 0, b = h2 | 0, c = h3 | 0, d = h4 | 0, t;
+    const n = u.length, w = n >> 2, words = new Uint32Array(u.buffer, u.byteOffset, w);      // (u starts on a 4-byte boundary: b64ToBuf's own buffer)
+    for (let i = -12; i <= w; i++) {
+      t = (a + b) | 0; a = b ^ (b >>> 9); b = (c + (c << 3)) | 0; c = (c << 21) | (c >>> 11); d = (d + 1) | 0; t = (t + d) | 0; c = (c + t) | 0;
+      if (i < 0) continue;
+      if (i < w) words[i] ^= t;
+      else for (let k = 0; k < (n & 3); k++) u[w * 4 + k] ^= (t >>> (8 * k)) & 255;      // (the last few bytes: the low bytes of one more word)
+    }
+    return u;
+  }
+  /* seal: end */
   function parseGLB(buf) {
     const dv = new DataView(buf); if (dv.getUint32(0, true) !== 0x46546C67) throw new Error('not a GLB');
     let off = 12, json = null, bin = null;
@@ -94,7 +119,11 @@
   /* one merged BufferGeometry per material */
   async function build(name, entry) {
     let j, bin;
-    if (entry.glb) ({ json: j, bin } = parseGLB(b64ToBuf(entry.glb)));
+    if (entry.glb) {
+      const buf = b64ToBuf(entry.glb);
+      if (entry.enc === 1) unseal(new Uint8Array(buf), name); else if (entry.enc) throw new Error('unknown seal ' + entry.enc);
+      ({ json: j, bin } = parseGLB(buf));
+    }
     else { j = entry.json; bin = b64ToBuf(entry.bin); }
     bin = unpackMeshopt(j, bin);
     const groups = new Map(); const mtx = new THREE.Matrix4(), nm = new THREE.Matrix3();
