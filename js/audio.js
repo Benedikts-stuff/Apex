@@ -825,7 +825,7 @@
      than the Strada's twin pulse - not the first try's 0-70-290-360°, whose close pairs sounded like the Duetto's twin, Benedikt 2026-12-02), two banks that differ more;
      a higher ceiling than the rev counter (revTop: at the redline the voice sounds some 15 % higher, about 20 700 rpm); short open headers and no silencer (little packing, a
      tailpipe that rings, more rasp and flow noise, more drive into the clip: rawer and louder); straight-cut primary gears that whine; a hard
-     limiter that cuts every cylinder (limHz); bangs and crackles on the overrun and a volley of them on every downshift (blip); and it follows the
+     limiter that cuts every cylinder (limHz); bangs and crackles on the overrun and a volley of them on every downshift (blip) - fewer of them than at first (pops 2.2 -> 0.79, bangSmall 0.3 -> 0.176, blip 5 -> 2.2: Benedikt 2026-12-02, too many on the overrun - about half as many), each as loud; and it follows the
      throttle, the revs and the load faster (thrMs / rpmMs / loadMs). The top-level values are the Strada's: its original voice (Sound.classic).
      It lives here and not in js/core.js with the other engines: core.js is part of the physics fingerprint (api/_lib.js PHYSICS, js/physv.js),
      and a new voice must not make every time on the boards one of another physics. So the TEMPESTA in core.js still names the Strada's
@@ -833,10 +833,10 @@
   AX.ENGINES = AX.ENGINES || {};
   AX.ENGINES.gpV4 = { cyl: 4, fire: [0, 0.125, 0.5, 0.625], rough: 0.09, pipe: 0.0034, bright: 1.0, body: 1.15,
     multi: { fire: [0, 0.125, 0.375, 0.625], rough: 0.11,
-      tune: { cg: [1, 0.86, 1, 0.86], hd: [0, 0.0003, 0, 0.0003], pulse: 0.00055, header: 0.0008, silencer: 0.0005, boom: 1.8, bark: 1.6, barkHz: 950, crack: 1.5, rasp: 1.1, low: 0.55, intake: 1.1, boxHz: 280, runnerHz: 760, mech: 0.9, whine: 0.02, gearN: 31, pops: 2.2, lump: 1.0, jitter: 0.00007, fill: 1, tiltHz: 300, tail: 0.7, valve: 0.6, step: 0.12, pack: 0.05, gain: 1.05, drive: 1.8,
+      tune: { cg: [1, 0.86, 1, 0.86], hd: [0, 0.0003, 0, 0.0003], pulse: 0.00055, header: 0.0008, silencer: 0.0005, boom: 1.8, bark: 1.6, barkHz: 950, crack: 1.5, rasp: 1.1, low: 0.55, intake: 1.1, boxHz: 280, runnerHz: 760, mech: 0.9, whine: 0.02, gearN: 31, pops: 0.79, lump: 1.0, jitter: 0.00007, fill: 1, tiltHz: 300, tail: 0.7, valve: 0.6, step: 0.12, pack: 0.05, gain: 1.05, drive: 1.8,
         vnoise: 1.0, hiss: 0.14, top: 14000, edge: 1.0, edgeHz: 2600, aa: 1, peak: 1.2,
-        bang: 1.3, bangBig: 3.0, bangSmall: 0.3, bangTone: 0.6, bangHz: 1100, popBig: 2.0, popMs: 3, cutPop: 1.2, limPop: 0.6, popNoise: 1.1, dullHz: 1800,
-        revTop: 0.15, thrMs: 2, rpmMs: 4, loadMs: 9, limHz: 13, limDuty: 0.55, limDrop: 0.03, blip: 5, blipMs: 380 } } };
+        bang: 1.3, bangBig: 3.0, bangSmall: 0.176, bangTone: 0.6, bangHz: 1100, popBig: 2.0, popMs: 3, cutPop: 1.2, limPop: 0.6, popNoise: 1.1, dullHz: 1800,
+        revTop: 0.15, thrMs: 2, rpmMs: 4, loadMs: 9, limHz: 13, limDuty: 0.55, limDrop: 0.03, blip: 2.2, blipMs: 380 } } };
   if (AX.BIKES && AX.BIKES.tempesta) AX.BIKES.tempesta.engine = AX.ENGINES.gpV4;
 
   const WORKLET = 'const EngineSynth = (' + makeEngineSynthClass.toString() + ')();\n' +
