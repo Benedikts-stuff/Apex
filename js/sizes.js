@@ -6,7 +6,7 @@
   'assets/bike_fumo.js': 2911811,
   'assets/bike_gp.js': 3298243,
   'assets/bike_rally.js': 2625101,
-  'assets/bike_rr.js': 2962038,
+  'assets/bike_rr.js': 3074854,
   'assets/bike_stradav4.js': 3222167,
   'assets/bike_supermoto.js': 2212949,
   'assets/bike_terra.js': 2067254,
