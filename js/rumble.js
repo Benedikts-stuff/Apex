@@ -1,37 +1,67 @@
-/* APEX controller rumble: what the tyres and the kerbs do, felt in the hands. levels() reads a bike after its physics step (read only),
-   mix() turns the smoothed levels into the two motors' strengths - both pure, for tools/ui/rumble.test.js. Rumble keeps the levels and
-   talks to the pad's vibrationActuator; where there is none (no pad, a pad that cannot vibrate, Safari, Firefox) it does nothing and
-   never throws. No DOM: the browser loads it after core.js and before game.js, Node loads it for the test. */
+/* APEX controller rumble: the rider's line to the road - what the tyres, the kerbs and the ground do, felt in the hands, and how close
+   the bike is to going down. levels() reads a bike after its physics step (read only), mix() turns the smoothed levels into the two
+   motors' strengths - both pure, for tools/ui/rumble.test.js. Rumble keeps the levels and talks to the pad's vibrationActuator; where
+   there is none (no pad, a pad that cannot vibrate, Safari, Firefox) it does nothing and never throws. No DOM: the browser loads it
+   after core.js and before game.js, Node loads it for the test. */
 (function (root) {
   'use strict';
   const AX = root.AX = root.AX || {};
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const over = (v, d) => clamp((v - d) / (1 - d), 0, 1);      // (a small dead zone: a trace of slip on every exit must not buzz)
   const TICK = 100, DUR = 160;      // a new effect every 100 ms, each a little longer: no gap between them, and no spamming the pad
+  const GRIP_FROM = 0.35;      // the tyre gauge (tyreG) from where the hands feel the tyre working: a bit over half the grip in use (all of it reads 0.6, physics GAUGE_UTIL)
   const SURF = AX.SURF;      // (core.js, loaded first)
 
-  /* what the bike's last step did, 0 .. 1 each: the rear sliding (by its angle, spin or lock), the front washing or locked, a kerb under
-     the wheels (by speed), grass or gravel (by speed); a crash or a wall as a one-off hit */
+  /* how many of the two tyres stand on a kerb right now (0, 0.5, 1). The physics only asks at the bike's middle (fx.kerb, the sound's
+     kerb): a wheel over the kerb's edge or the apex cut with the middle still on the asphalt never counted. Here each contact patch
+     (the wheelbase apart, a tyre's width either side) asks the track itself - read only */
+  function kerbWheels(bk) {
+    const t = bk.track; if (!t || typeof t.surfaceAt !== 'function' || typeof t.lateral !== 'function' || !t.wr) return 0;
+    const hx = ((bk.spec && bk.spec.wheelbase) || 1.4) / 2, cx = Math.cos(bk.yaw || 0), sz = Math.sin(bk.yaw || 0), ds = t.ds || 1; let n = 0;
+    for (const e of [1, -1]) {
+      const x = bk.x + cx * hx * e, z = bk.z + sz * hx * e, j = t.wr(Math.round((bk.idx || 0) + e * hx / ds)), d = t.lateral(j, x, z);
+      if (t.surfaceAt(j, d - 0.08) === SURF.KERB || t.surfaceAt(j, d + 0.08) === SURF.KERB) n++;
+    }
+    return n / 2;
+  }
+
+  /* what the bike's last step did, 0 .. 1 each:
+     line   the black line the tyres are leaving right now, as strong as it is drawn (markR / markF, set by game.js after the step)
+     slide  the rear sliding (its angle, spin or lock), lock the front washing wide or locked
+     grip   the tyre gauge (physics tyreG) up to its line: how much of the grip is in use - leaned over, braking, on the throttle
+     edge   the gauge past its line: the slide or the front that is about to put the bike down (1 = on the ground)
+     abs    the ABS at work, kerb a kerb under one wheel or both (by speed: slow it is felt too), off grass or gravel (by speed)
+     hit    a crash or a wall, land a wheel coming down: the front after a wheelie, the rear after a stoppie, both after a jump */
   function levels(bk) {
-    const f = bk.fx || {}, sp = bk.speed || 0, rolling = !bk.crashed;
+    const f = bk.fx || {}, sp = bk.speed || 0, rolling = !bk.crashed, g = bk.tyreG || 0;
     const offRoad = bk.surf === SURF.GRASS || bk.surf === SURF.GRAVEL;
+    // a kerb: one wheel 0.75, both 1, times the speed (from 0.4 slow to 1 at 90 km/h); the physics' own kerb (the middle on it) counts as both
+    const kw = rolling && sp > 2 ? Math.max(kerbWheels(bk), bk.surf === SURF.KERB ? 1 : 0) : 0, kerb = kw > 0 ? (kw >= 1 ? 1 : 0.75) * (0.4 + 0.6 * clamp(sp / 25, 0, 1)) : 0;
     return {
+      line: rolling ? clamp(Math.max(bk.markR || 0, 0.8 * (bk.markF || 0)), 0, 1) : 0,
       slide: rolling ? over(f.rearSkid || 0, 0.12) : 0,
       lock: rolling ? over(f.frontSkid || 0, 0.15) : 0,
-      kerb: rolling && bk.surf === SURF.KERB ? clamp(f.kerb || 0, 0, 1) : 0,
+      grip: rolling ? clamp((g - GRIP_FROM) / (1 - GRIP_FROM), 0, 1) : 0,
+      edge: rolling ? clamp(g - 1, 0, 1) : 0,
+      abs: rolling && sp > 4 ? clamp(bk.absAct || 0, 0, 1) : 0,
+      kerb,
       off: rolling && offRoad ? clamp((sp - 3) / 22, 0, 1) : 0,
-      hit: f.crashStart ? 0.85 : !bk.crashed && f.wallHit > 0.15 ? clamp(0.45 * f.wallHit, 0, 0.45) : 0,
+      hit: f.crashStart ? 0.85 : rolling && f.wallHit > 0.15 ? clamp(0.45 * f.wallHit, 0, 0.45) : 0,
+      land: rolling && f.landing > 0.04 ? clamp(0.15 + 0.6 * f.landing, 0, 0.7) : 0,
     };
   }
 
-  /* the two motors from the smoothed levels s. The weak one (the fine, fast buzz) is the tyres: the slide, the front, the grass; the strong
-     one (the deep thump) is the kerb's teeth - strong and soft in turn, tick by tick (phase), a steady beat - and a hit. Kept low: it is a
-     whole race in the hands. */
+  /* the two motors from the smoothed levels s. The weak one (the fine, fast buzz) is the tyre: the line it leaves, the slide, the grip
+     in use and, louder, the edge; the strong one (the deep thump) is the ground and the danger: the kerb's teeth and the ABS (strong and
+     soft in turn, tick by tick - phase - a steady beat, never random), the grass, the edge growing towards the crash, a wheel landing,
+     a hit. Kept low below the edge: it is a whole race in the hands - but the kerb's beat stays clear of the motors' dead zone (under
+     about 0.2 many pads do not turn at all: a slow kerb at 0.1 - 0.25 was not felt). */
   function mix(s, phase) {
-    const k = s.kerb || 0, on = phase ? 1 : 0.3;
-    const weak = 0.45 * (s.slide || 0) + 0.3 * (s.lock || 0) + 0.2 * (s.off || 0) + 0.2 * k * on;
-    const strong = 0.4 * k * on + 0.12 * (s.off || 0) + (s.hit || 0);
-    const r = (v) => Math.round(clamp(v, 0, 1) * 100) / 100;
+    const v = (k) => clamp(s[k] || 0, 0, 1), on = phase ? 1 : 0.3;
+    const tyre = Math.min(0.6, 0.25 * v('line') + 0.15 * v('slide') + 0.2 * v('lock') + 0.3 * v('grip') + 0.3 * v('edge'));
+    const weak = tyre + 0.2 * v('off') + 0.25 * v('kerb') * on + 0.12 * v('abs') * on;
+    const strong = 0.55 * v('kerb') * (phase ? 1 : 0.45) + 0.12 * v('off') + 0.5 * v('edge') + 0.2 * v('abs') * (phase ? 1 : 0) + Math.max(v('hit'), v('land'));
+    const r = (x) => Math.round(clamp(x, 0, 1) * 100) / 100;
     return { strong: r(strong), weak: r(weak) };
   }
 
@@ -46,22 +76,29 @@
     } catch (e) { return null; }
   }
   const quiet = (p) => { if (p && typeof p.catch === 'function') p.catch(() => { /* preempted, or the pad is gone */ }); };
+  const SMOOTH = ['line', 'slide', 'lock', 'grip', 'edge', 'abs', 'kerb', 'off'];
+  const PULSE = { hit: 0.25, land: 0.15 };      // how long a one-off holds, s
 
   class Rumble {
-    constructor() { this.s = { slide: 0, lock: 0, kerb: 0, off: 0, hit: 0 }; this.hitT = 0; this.lastT = -1e9; this.phase = false; this.live = null; }
-    /* after each of the player's physics steps: in quickly, out a little slower - calm, never a random kick. A hit holds for 0.25 s */
+    constructor() { this.s = { line: 0, slide: 0, lock: 0, grip: 0, edge: 0, abs: 0, kerb: 0, off: 0, hit: 0, land: 0 }; this.pT = { hit: 0, land: 0 }; this.lastT = -1e9; this.phase = false; this.live = null; this.now = false; }
+    /* after each of the player's physics steps: in quickly, out a little slower - calm, never a random kick. A one-off (a hit, a
+       landing) holds for its moment and goes out at once, not at the next tick */
     feed(bk, dt) {
       const L = levels(bk), s = this.s;
-      for (const k of ['slide', 'lock', 'kerb', 'off']) { const r = L[k] > s[k] ? 14 : 7; s[k] += (L[k] - s[k]) * (1 - Math.exp(-r * dt)); if (s[k] < 0.005) s[k] = 0; }
-      if (L.hit > 0 && L.hit >= s.hit) { s.hit = L.hit; this.hitT = 0.25; }
-      else if ((this.hitT -= dt) <= 0) { this.hitT = 0; s.hit = 0; }
+      if (L.kerb > 0 && !this.onKerb) { this.now = true; this.phase = false; }      // onto a kerb: the beat starts now, on its strong half (a quick clip at the apex is felt too)
+      this.onKerb = L.kerb > 0;
+      for (const k of SMOOTH) { const r = L[k] > s[k] ? 14 : 7; s[k] += (L[k] - s[k]) * (1 - Math.exp(-r * dt)); if (s[k] < 0.005) s[k] = 0; }
+      for (const k in PULSE) {
+        if (L[k] > 0 && L[k] >= s[k]) { if (L[k] > s[k] + 0.05) this.now = true; s[k] = L[k]; this.pT[k] = PULSE[k]; }
+        else if ((this.pT[k] -= dt) <= 0) { this.pT[k] = 0; s[k] = 0; }
+      }
     }
     /* once a frame: on = the setting on and riding (not paused, no menu, replay or spectating); pad = the Gamepad in the hand, or null */
     tick(now, on, pad) {
       const a = on ? actuatorOf(pad) : null;
       if (!a) { this.stop(); return; }
-      if (now - this.lastT < TICK) return;
-      this.lastT = now; this.phase = !this.phase;
+      if (now - this.lastT < TICK && !this.now) return;
+      this.lastT = now; this.now = false; this.phase = !this.phase;
       const m = mix(this.s, this.phase);
       if (m.strong <= 0.01 && m.weak <= 0.01) { this.silence(); return; }
       try { quiet(a.playEffect('dual-rumble', { startDelay: 0, duration: DUR, strongMagnitude: m.strong, weakMagnitude: m.weak })); this.live = a; this.last = m; }
@@ -73,9 +110,9 @@
       try { if (typeof a.reset === 'function') quiet(a.reset()); else quiet(a.playEffect('dual-rumble', { duration: 0, strongMagnitude: 0, weakMagnitude: 0 })); } catch (e) { /* the pad is gone */ }
     }
     /* out of the ride (pause, results, menu, focus lost, pad pulled): the motors off and nothing left over for the next ride */
-    stop() { this.silence(); for (const k in this.s) this.s[k] = 0; this.hitT = 0; }
+    stop() { this.silence(); for (const k in this.s) this.s[k] = 0; this.pT.hit = this.pT.land = 0; this.now = false; this.onKerb = false; }
   }
 
-  AX.Rumble = { levels, mix, actuatorOf, Rumble, TICK, DUR };
+  AX.Rumble = { levels, mix, kerbWheels, actuatorOf, Rumble, TICK, DUR };
   if (typeof module !== 'undefined' && module.exports) module.exports = AX;
 })(typeof window !== 'undefined' ? window : globalThis);
