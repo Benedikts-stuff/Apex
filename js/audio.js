@@ -225,7 +225,7 @@
         this.kG1 = (t.gearN == null ? 29 : t.gearN) / (60 * sr);
         this.vn = t.vnoise == null ? 0.8 * this.rasp : t.vnoise; this.inz = t.inoise == null ? 0.8 : t.inoise; this.mh = t.hiss == null ? 0.1 : t.hiss;   // noise on the valve flow, in the intake, from the mechanics
         if (t.tickQ != null) this.tkF.set(3300, t.tickQ, sr);
-        this.popN = t.popNoise == null ? 0.9 : t.popNoise; this.lim = !!t.ceil;
+        this.popN = t.popNoise == null ? 0.9 : t.popNoise; this.lim = !!t.ceil; this.pkC = t.peak || 0;
         // tune.lf: per-cylinder amount of an extra slow, round pulse. Real cylinders differ in their low orders (header lengths, wave tuning),
         // not in the sharp edge of the bang, so the uneven beat lives below ~600 Hz and the top stays clean.
         this.lf = fire.map((_, k) => (t.lf && t.lf[k] != null ? t.lf[k] : 0)); this.hasLf = this.lf.some((v) => v !== 0); this.lfLoad = !!t.lfLoad;   // lfLoad: like cgLoad, the difference only shows under load
@@ -259,6 +259,17 @@
         this.lope = t.lope == null ? 0 : t.lope; this.kLope = (t.lopeHz == null ? 1.5 : t.lopeHz) / sr; if (this.lph == null) { this.lph = 0; this.wl = 0; }   // idle that rises and falls in a steady rhythm (hot cam)
         this.aa = !!t.aa; this.c4 = t.crackRise == null ? 47500 : 7500 + t.crackRise; this.m4 = Math.exp(-this.c4 / sr); if (this.x1 == null) { this.x1 = 0; this.F1 = 0; this.o1 = 0; this.G1 = 0; }
         this.edge = t.edge == null ? 0 : t.edge; this.kE = 1 - Math.exp(-6.2832 * (t.edgeHz == null ? 1800 : t.edgeHz) / sr); if (this.eLP == null) this.eLP = 0;   // lifts the upper harmonics of the pulses themselves: bite without hiss
+        // tune.thrMs / rpmMs / loadMs: how fast the voice follows the throttle, the revs and the load (the single's 5.2 / 7.4 / 20 ms): shorter = sharper on the throttle
+        if (t.thrMs != null) this.kT = 1 - Math.exp(-1 / (t.thrMs * 0.001 * sr)); if (t.rpmMs != null) this.kR = 1 - Math.exp(-1 / (t.rpmMs * 0.001 * sr)); if (t.loadMs != null) this.kL = 1 - Math.exp(-1 / (t.loadMs * 0.001 * sr));
+        // tune.limHz / limDuty / limDrop: a hard race limiter - on the limiter every cylinder is cut for limDuty of each 1 / limHz s (not every other one),
+        // and the revs sag by limDrop while it cuts: a staccato bounce. Unset: the soft limiter (every other cylinder)
+        this.limHz = t.limHz || 0; this.limDuty = t.limDuty == null ? 0.45 : t.limDuty; this.limDrop = t.limDrop || 0; if (this.lfo == null) { this.lfo = 0; this.lcut = 0; }
+        // tune.blip: a downshift with the throttle shut (the revs jump while it is closed: the auto-blipper) sets off a bang and a volley of crackles for blipMs;
+        // blip scales how much more often the pipe pops in that time
+        // tune.revTop: the crank of the voice turns this much faster than the revs it is given at the redline, eased in from 35 % of the revs: a higher
+        // ceiling for the sound alone (the physics, the rev counter and the limiter keep the bike's own redline); idle and mid revs as they are
+        this.revTop = t.revTop || 0;
+        this.blip = t.blip || 0; this.blipS = (t.blipMs == null ? 350 : t.blipMs) * 0.001; if (this.blipT == null) { this.blipT = 0; this.rPrev = this.rpm; } this.kUp = Math.exp(-1 / (0.04 * sr));
       }
       ignite(k, fill, rn) {
         if (k === 0) { const ramp = (r) => { const x = (rn - r[0]) / (r[1] - r[0]); return r[2] + (1 - r[2]) * (x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x)); }; if (this.cgRev) this.rw = ramp(this.cgRev); if (this.edgeRev) this.ew = ramp(this.edgeRev); if (this.eqRev) { const wt = ramp(this.eqRev); for (let b = 0; b < this.eq.length; b++) this.eqSet(this.eq[b], wt); }
@@ -266,8 +277,8 @@
           if (this.cliff) { const c = this.cliff, fc = c[0] * Math.pow(c[1] / c[0], this.ew), w = 6.2832 * Math.min(fc, this.sr * 0.45) / this.sr, cs = Math.cos(w), al = Math.sin(w) / (2 * c[2]), a0 = 1 + al; this.k0 = (1 - cs) / 2 / a0; this.k1 = (1 - cs) / a0; this.k2 = this.k0; this.ka1 = -2 * cs / a0; this.ka2 = (1 - al) / a0; } }
         if (k === 0) { let im = 1 - (this.rpm - this.idle) / (this.idle * 0.7); im = this.thr > 0.1 || im < 0 ? 0 : im > 1 ? 1 : im; this.im = im; this.wv = this.wv * 0.75 + (this.rnd() - 0.5) * 0.06 * this.lump * im; }
         if (this.lope > 0) { this.wl = this.lope * this.im * Math.sin(6.2832 * this.lph); }
-        let A = 0; const lim = this.rpmT >= this.redline * 0.985;
-        if ((this.cut > 0.5 && (!lim || ((this.cycle + k) & 1) === 0)) || (this.tc > 0 && this.rnd() < this.tc * TC_SKIP)) this.unburnt = Math.min(2, this.unburnt + (0.4 + fill) * this.sq);
+        let A = 0; const lim = this.rpmT >= this.redline * (this.limHz > 0 ? 0.96 : 0.985);   // (the hard limiter takes over a little lower: the game's own limiter wobble then no longer cuts in between)
+        if ((this.cut > 0.5 && (!lim || (this.limHz > 0 ? this.lfo < this.limDuty : ((this.cycle + k) & 1) === 0))) || (this.tc > 0 && this.rnd() < this.tc * TC_SKIP)) this.unburnt = Math.min(2, this.unburnt + (0.4 + fill) * this.sq);
         else if (fill >= 0.12 || this.rnd() * 0.035 < fill - 0.085) {
           A = (0.3 + 0.7 * Math.pow(fill, 0.8)) * (1 + (this.rnd() - 0.5) * 2 * this.rough * (1.5 - fill)) * (this.cgLoad ? 1 - (1 - this.cg[k]) * Math.min(1, fill * 1.3) * this.rw : this.cg[k]);
           if (this.lope > 0) A *= 1 + 4 * this.wl;
@@ -289,7 +300,7 @@
         this.m1[k] = Math.exp(-idec / sr); this.m2[k] = Math.exp(-(idec + irise) / sr);
         this.te[k] = te; if (te >= 0) this.fireUp(k, te, idec, irise);   // a later start (scatter, longer header) is picked up in sample()
         if (A0 === 0 && this.unburnt > 0.3 && this.popT < 0 && this.popE < 0.05) {
-          const hot = Math.exp(-this.sinceOff / 0.7), b = (rn - 0.2) / 0.22, band = (b < 0 ? 0 : b > 1 ? 1 : b) * this.pops * this.sq * (this.cut > 0.5 || this.tc > 0.2 ? (this.rpmT >= this.redline * 0.985 ? this.limPop : this.cutPop) : 1), r = this.rnd();
+          const hot = Math.exp(-this.sinceOff / 0.7), b = (rn - 0.2) / 0.22, band = (b < 0 ? 0 : b > 1 ? 1 : b) * this.pops * this.sq * (this.cut > 0.5 || this.tc > 0.2 ? (this.rpmT >= this.redline * 0.985 ? this.limPop : this.cutPop) : 1) * (this.blipT > 0 ? 1 + this.blip : 1), r = this.rnd();
           if (r < (0.012 + 0.07 * hot) * band * this.bigP) { this.popA = (0.7 + this.rnd() * 0.7) * this.popBig; this.popT = this.rnd() * 0.004; this.unburnt = 0; }
           else if (r < ((0.012 + 0.07 * hot) * this.bigP + (0.088 + 0.15 * hot) * this.smallP) * band) { this.popA = 0.1 + this.rnd() * 0.28; this.popT = this.rnd() * 0.004; this.unburnt *= 0.3; }
         }
@@ -305,10 +316,18 @@
         const t15 = thr * Math.sqrt(thr), fT = t15 / (t15 + 0.28 * rn * (1 - t15) + 1e-4), fI = Math.min(0.2, 0.13 * this.idle / rpm), fill = fT > fI ? fT : fI;
         this.ld += (fill - this.ld) * this.kL; this.heat += (fill - this.heat) * this.kH;
         const ld = this.ld, nz = this.rnd() * 2 - 1, nz2 = this.rnd() * 2 - 1;
+        if (this.limHz > 0) { this.lfo += this.limHz * dt; if (this.lfo >= 1) this.lfo -= 1; this.lcut += ((this.cut > 0.5 && this.rpmT >= this.redline * 0.96 && this.lfo < this.limDuty ? 1 : 0) - this.lcut) * 0.004; }   // (tune.limHz: the hard limiter's clock)
+        if (this.blip > 0) {   // (tune.blip) the revs climbing fast with the throttle shut: a downshift
+          // (a downshift lifts the revs by 1.5 - 4 redlines a second; a jump - a new voice, another rider in this slot - is far faster for a moment (upMax: the fastest in the last 40 ms or so), not a gear)
+          const up = (rpm - this.rPrev) * sr / this.redline; this.rPrev = rpm; this.upMax = Math.max(up, (this.upMax || 0) * this.kUp);
+          if (this.blipT > 0) this.blipT -= dt; else if (up > 1.5 && this.upMax < 15 && thr < 0.1) { this.blipT = this.blipS; if (this.popT < 0) { this.popA = (0.8 + this.rnd() * 0.5) * this.popBig; this.popT = this.rnd() * 0.003; } }
+        }
 
         // ---- crank: every cylinder runs the same cycle, shifted by its place in the firing order
         this.lph += this.kLope; if (this.lph >= 1) this.lph -= 1;
-        const aa = this.aa, lfOn = this.hasLf && aa, dph = rpm * (1 + this.wv + this.wl) / (120 * sr), fire = this.fire, pp = this.pp, stg = this.st, tes = this.te, e1 = this.e1, e2 = this.e2, e3 = this.e3, e4 = this.e4;
+        let dph = rpm * (1 + this.wv + this.wl) / (120 * sr); if (this.limDrop > 0) dph *= 1 - this.limDrop * this.lcut;
+        if (this.revTop > 0) { const x = (rn - 0.35) / 0.65, w = x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x); dph *= 1 + this.revTop * w; }   // (tune.revTop: the voice revs higher than the rev counter at the top)
+        const aa = this.aa, lfOn = this.hasLf && aa, fire = this.fire, pp = this.pp, stg = this.st, tes = this.te, e1 = this.e1, e2 = this.e2, e3 = this.e3, e4 = this.e4;
         let ph = this.ph + dph; if (ph >= 1) { ph -= 1; this.cycle++; } this.ph = ph;
         let u = 0, iq = 0;
         for (let k = 0; k < n; k++) {
@@ -376,7 +395,7 @@
         for (let b = 0; b < eq.length; b++) { const q = eq[b], v = q.b0 * y0 + q.b1 * q.x1 + q.b2 * q.x2 - q.b1 * q.y1 - q.a2 * q.y2; q.x2 = q.x1; q.x1 = y0; q.y2 = q.y1; q.y1 = v; y0 = v; }
         if (this.dip) { const q = this.dp, v = q.b0 * y0 + q.b1 * q.x1 + q.b2 * q.x2 - q.b1 * q.y1 - q.a2 * q.y2; q.x2 = q.x1; q.x1 = y0; q.y2 = q.y1; q.y1 = v; y0 = v; }
         const o = y0 * this.gain, a = o < 0 ? -o : o;   // tune.ceil: soft ceiling for pops and the sharpest edges
-        if (!this.lim) return o;
+        if (!this.lim) { if (!(this.pkC > 0) || a <= 0.75 * this.pkC) return o; const P = this.pkC, y = 0.75 * P + 0.25 * P * Math.tanh((a - 0.75 * P) * 4 / P); return o < 0 ? -y : y; }   // (tune.peak: a soft ceiling for the loudest bangs alone, at that level - the rest passes as it is)
         if (!this.aa) { if (a <= 0.7) return o; const y = 0.7 + 0.25 * Math.tanh((a - 0.7) * 4); return o < 0 ? -y : y; }
         let G; if (a <= 0.7) G = 0.5 * a * a; else { const v = 4 * (a - 0.7); G = 0.245 + 0.7 * (a - 0.7) + 0.0625 * (v + Math.log(1 + Math.exp(-2 * v)) - 0.6931472); }
         const d = o - this.o1, mid = 0.5 * (o + this.o1), am = mid < 0 ? -mid : mid;
@@ -800,6 +819,25 @@
     return EngineSynth;
   }
   AX.makeEngineSynthClass = makeEngineSynthClass;
+
+  /* The TEMPESTA's own voice (Benedikt, 2026-12-02: "ein V4-Sound, der einfach richtig noch mal mehr knallt als der von der Strada"): the Strada's
+     V4 on the per-cylinder voice, made a MotoGP engine. An uneven firing order (0-90-270-450°: gaps of 90, 180, 180 and 270°, a harder beat
+     than the Strada's twin pulse - not the first try's 0-70-290-360°, whose close pairs sounded like the Duetto's twin, Benedikt 2026-12-02), two banks that differ more;
+     a higher ceiling than the rev counter (revTop: at the redline the voice sounds some 15 % higher, about 20 700 rpm); short open headers and no silencer (little packing, a
+     tailpipe that rings, more rasp and flow noise, more drive into the clip: rawer and louder); straight-cut primary gears that whine; a hard
+     limiter that cuts every cylinder (limHz); bangs and crackles on the overrun and a volley of them on every downshift (blip) - fewer of them than at first (pops 2.2 -> 0.79, bangSmall 0.3 -> 0.176, blip 5 -> 2.2: Benedikt 2026-12-02, too many on the overrun - about half as many), each as loud; and it follows the
+     throttle, the revs and the load faster (thrMs / rpmMs / loadMs). The top-level values are the Strada's: its original voice (Sound.classic).
+     It lives here and not in js/core.js with the other engines: core.js is part of the physics fingerprint (api/_lib.js PHYSICS, js/physv.js),
+     and a new voice must not make every time on the boards one of another physics. So the TEMPESTA in core.js still names the Strada's
+     engine, and it is swapped for this one as soon as the sound is loaded (only js/audio.js reads `engine`). */
+  AX.ENGINES = AX.ENGINES || {};
+  AX.ENGINES.gpV4 = { cyl: 4, fire: [0, 0.125, 0.5, 0.625], rough: 0.09, pipe: 0.0034, bright: 1.0, body: 1.15,
+    multi: { fire: [0, 0.125, 0.375, 0.625], rough: 0.11,
+      tune: { cg: [1, 0.86, 1, 0.86], hd: [0, 0.0003, 0, 0.0003], pulse: 0.00055, header: 0.0008, silencer: 0.0005, boom: 1.8, bark: 1.6, barkHz: 950, crack: 1.5, rasp: 1.1, low: 0.55, intake: 1.1, boxHz: 280, runnerHz: 760, mech: 0.9, whine: 0.02, gearN: 31, pops: 0.79, lump: 1.0, jitter: 0.00007, fill: 1, tiltHz: 300, tail: 0.7, valve: 0.6, step: 0.12, pack: 0.05, gain: 1.05, drive: 1.8,
+        vnoise: 1.0, hiss: 0.14, top: 14000, edge: 1.0, edgeHz: 2600, aa: 1, peak: 1.2,
+        bang: 1.3, bangBig: 3.0, bangSmall: 0.176, bangTone: 0.6, bangHz: 1100, popBig: 2.0, popMs: 3, cutPop: 1.2, limPop: 0.6, popNoise: 1.1, dullHz: 1800,
+        revTop: 0.15, thrMs: 2, rpmMs: 4, loadMs: 9, limHz: 13, limDuty: 0.55, limDrop: 0.03, blip: 2.2, blipMs: 380 } } };
+  if (AX.BIKES && AX.BIKES.tempesta) AX.BIKES.tempesta.engine = AX.ENGINES.gpV4;
 
   const WORKLET = 'const EngineSynth = (' + makeEngineSynthClass.toString() + ')();\n' +
     'class ApexEngine extends AudioWorkletProcessor { constructor(){ super(); this.s = new EngineSynth(sampleRate, 4); this.port.onmessage = (e) => this.s.message(e.data); }\n' +
