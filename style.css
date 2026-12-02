@@ -290,18 +290,8 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .mm-row.focus .mm-chev { opacity: 0.95; color: var(--accent); }
 .m-main { gap: 1.6vh; }
 
-/* option cards: a setting with every option shown, the chosen one lit (main screen and race page) */
+/* a mode page's buttons */
 .pg-row { gap: 8px; flex-wrap: wrap; max-width: min(1200px, 94vw); }
-.scard { flex: 1 1 0; min-width: 130px; max-width: 220px; padding: 9px 12px 10px; border-radius: 6px; cursor: pointer; background: rgba(20, 21, 24, 0.55);
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(243, 239, 230, 0.12); transition: border-color 0.15s, background 0.15s; }
-.scard:hover { border-color: rgba(243, 239, 230, 0.3); }
-.scard .lab { font-size: 9px; font-weight: 600; letter-spacing: 0.22em; color: var(--paper-dim); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.scard .segs { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 3px; }
-.scard .seg { padding: 3px 7px; border-radius: 3px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; color: var(--paper-dim); background: rgba(243, 239, 230, 0.06); white-space: nowrap; transition: background 0.12s, color 0.12s; }
-.scard .seg:hover { color: var(--paper); background: rgba(243, 239, 230, 0.14); }
-.scard .seg.on { color: #141518; background: var(--paper); }
-.mm-row.focus .scard.on { border-color: var(--accent); }
-.mm-row.focus .scard.on .seg.on { background: var(--accent); }
 /* a mode's page: centred like the main screen */
 .pg-wrap { display: flex; flex-direction: column; align-items: center; gap: 2.2vh; width: 100%; margin-top: 9vh; }
 /* the time trial's leaderboard: it takes the room between the back arrow and the buttons above START, never more; once its places
@@ -352,8 +342,6 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
   .pg-board .card { padding: 10px 18px 8px; } .pg-board .bb-tabs { margin: 10px 0 8px; } .pg-board table.bigboard th { padding-bottom: 6px; } .pg-board table.bigboard td { padding-top: 6px; padding-bottom: 6px; }
   #menu.page-mode .m-main { padding-bottom: calc(6vh + 4.2vh + 24px * 1.3 + 10px); } }
 @media (max-width: 760px) { .pg-board table.bigboard .c3, .pg-board table.bigboard .c5 { display: none; } .pg-board table.bigboard .c4 { padding-right: clamp(6px, 0.8vw, 14px); } .pg-board table.bigboard .c2 { width: 30%; } }
-.pg-row .scard { max-width: 280px; min-width: 200px; padding: 12px 16px 14px; }
-.pg-row .scard .lab { font-size: 10px; } .pg-row .scard .seg { font-size: 12px; padding: 5px 10px; }
 .pbtn { padding: 12px 22px; border-radius: 6px; cursor: pointer; font-size: clamp(13px, 1.7vh, 16px); font-weight: 600; letter-spacing: 0.16em; color: var(--paper);
   background: rgba(20, 21, 24, 0.55); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(243, 239, 230, 0.15); }
 .pbtn:hover { border-color: rgba(243, 239, 230, 0.4); }
@@ -380,8 +368,6 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .m-main { gap: clamp(14px, 2.4vh, 34px); padding-top: clamp(16px, 3.4vh, 48px); }
 .mm-modes { gap: clamp(14px, 1.6vw, 30px); }
 .pg-row { gap: clamp(14px, 1.4vw, 24px); }
-.pg-row .scard { padding: clamp(14px, 1.9vh, 22px) clamp(16px, 1.5vw, 24px); }
-.pg-row .scard .segs { margin-top: 12px; gap: 6px; }
 .pg-wrap { gap: clamp(18px, 3vh, 40px); }
 /* settings and controls: a calm panel in the middle; the back arrow carries the title, so no brand and no heading */
 #menu.sub-mode .brand, #menu.sub-mode .m-head { display: none; }
@@ -420,11 +406,8 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 #results table { margin-bottom: 3vh; }
 #rList.horiz { gap: 22px; }
 .m-back { zoom: var(--ui); }
-.pg-row .scard .lab { font-size: clamp(10px, 1.2vh, 14px); }
-.pg-row .scard .seg { font-size: clamp(11px, 1.5vh, 17px); padding: 0.3em 0.75em; }
 .pg-row .pbtn { font-size: clamp(12px, 1.5vh, 17px); padding: 1.1em 2em; }
 #menu.sub-mode .m-keys { position: static; justify-content: center; margin-top: clamp(18px, 3vh, 30px); padding-top: clamp(14px, 2.2vh, 22px); border-top: 1px solid rgba(243, 239, 230, 0.08); }
-.pg-row .scard { min-width: clamp(200px, 24vh, 320px); }
 
 /* the data credits of a real track: a muted footer line over the menu's foot (absolute, so nothing else moves) and under the loading text */
 .m-credits { position: absolute; left: 4vw; right: 4vw; bottom: 4px; z-index: 2; text-align: center; font-size: 10px; line-height: 1.35; letter-spacing: 0.03em; color: var(--paper-dim); opacity: 0.7; pointer-events: none; text-shadow: var(--shadow); }
@@ -520,7 +503,7 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
   box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; gap: clamp(10px, 1.8vh, 24px); }
 #mLeft { left: 2.4vw; } #mRight { right: 2.4vw; bottom: max(calc(6vh + var(--start-h) + clamp(10px, 2vh, 24px)), calc(2.6vh + var(--corner-h) + clamp(8px, 1.4vh, 16px))); }      /* (and above the corner) */
 /* a panel taller than its column (a small window) scrolls, the focused row kept in view (game.js keepInView) */
-.mm-col > .as-panel, .mm-col > .lobby-panel { flex: 0 1 auto; min-height: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+.mm-col > .as-panel, .mm-col > .lobby-panel, .mm-col > .fb-prev { flex: 0 1 auto; min-height: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
 .mm-col > .mm-row { justify-content: flex-start; }
 /* the weather, the modes, the laps: equal fields across the column */
 .mm-col .mm-modes { flex-wrap: wrap; gap: 6px; margin: 0; }
@@ -584,7 +567,7 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 /* ---- GARAGE's rider aids (game.js aidsPanel): one panel FAHRHILFEN as wide as the right column; a row each, its label above one bar
    as wide as the panel, the bar split into fields of one width (a grid of --n equal columns, the text sized by the column); below them,
    set apart, the camera as a chooser ‹ VERFOLGER › of the same width */
-.as-panel { box-sizing: border-box; width: 100%; padding: clamp(10px, 1.6vh, 20px) clamp(12px, 1.1vw, 20px) clamp(12px, 1.8vh, 22px); border-radius: 6px; background: rgba(20, 21, 24, 0.5);
+.as-panel, .fb-prev { box-sizing: border-box; width: 100%; padding: clamp(10px, 1.6vh, 20px) clamp(12px, 1.1vw, 20px) clamp(12px, 1.8vh, 22px); border-radius: 6px; background: rgba(20, 21, 24, 0.5);
   backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(243, 239, 230, 0.1); color: var(--paper); }
 .as-title { font-size: clamp(10px, 1.25vh, 14px); font-weight: 600; letter-spacing: 0.24em; color: var(--paper); white-space: nowrap; }
 #pause .as-title { display: none; }      /* (the pause's big heading already says FAHRHILFEN) */
@@ -605,6 +588,16 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .as-chev { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; width: clamp(26px, 2.2vw, 40px); align-self: stretch; border-radius: 3px; color: var(--paper-dim); transition: color 0.15s, background 0.15s; }
 .as-chev:hover { color: var(--paper); background: rgba(243, 239, 230, 0.1); }
 .as-row.focus .as-chev { color: var(--accent); }
+.fb-prev { overflow: hidden; cursor: pointer; transition: border-color 0.15s; } .fb-prev:hover { border-color: rgba(243, 239, 230, 0.3); }
+.fb-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.fb-cnt { font-size: clamp(9px, min(1.15vh, 0.78vw), 13px); letter-spacing: 0.14em; color: var(--paper-faint); white-space: nowrap; text-transform: uppercase; }
+.fb-msg { margin-top: clamp(6px, 1vh, 12px); font-size: clamp(10px, min(1.45vh, 0.9vw), 16px); letter-spacing: 0.04em; color: var(--paper-dim); }
+.fb-tab { width: 100%; margin-top: clamp(4px, 0.8vh, 10px); border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.fb-tab td { padding: clamp(2px, 0.5vh, 6px) 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(10px, min(1.45vh, 0.9vw), 16px); letter-spacing: 0.04em; border-bottom: 1px solid rgba(243, 239, 230, 0.055); }
+.fb-tab tr:last-child td { border-bottom: none; }
+.fb-tab .c0 { width: 2em; color: var(--paper-faint); } .fb-tab .c2 { width: 28%; padding-right: 6px; font-size: clamp(8px, min(1.05vh, 0.7vw), 12px); letter-spacing: 0.14em; color: var(--paper-faint); }
+.fb-tab .c4 { width: 5.4em; text-align: right; }
+.fb-tab tr.me td { color: var(--accent); } .fb-tab tr.gap td { padding: 0; line-height: 1; text-align: center; color: var(--paper-faint); border-bottom: none; }
 /* the pause's rider aids: GARAGE's panel as it is there - its width (--col, the menu's formula) and size (the overlay's zoom undone), ZURÜCK
    under it, the footer's keys below; in a small window the panel and ZURÜCK scroll between the heading and the footer */
 .as-note { margin-top: clamp(4px, 0.6vh, 8px); font-size: clamp(9px, min(1.15vh, 0.78vw), 13px); font-weight: 500; letter-spacing: 0.06em; color: var(--paper-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
