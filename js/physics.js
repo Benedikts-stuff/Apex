@@ -247,6 +247,7 @@
       if (this.ghostT > 0) this.ghostT -= dt;
       if (this.crashed) { this._stepCrash(dt); this._progress(); return; }
       const spec = this.spec, as = this.assist, t = this.track, f = this.fx;
+      const kbA = inp.leanAssist && !inp.analog;      // the keyboard's steer assist (the pad's only shapes the stick, js/input.js: its brakes and slides stay the rider's)
 
       // ---- inputs
       AX.Input.shape(this, inp, dt);          // keys / pad / mouse -> steer, throttle, brakes (js/input.js)
@@ -502,7 +503,7 @@
           const ratio = capY / Math.abs(ayDem);
           omega *= lerp(1, ratio, 0.72); ayDem = vf * omega;
           f.frontSkid = clamp((1 / ratio - 1) * 2.2, 0, 1);
-          if (!as.cornerAbs && (frontLock || ratio < (kbPro ? 0.62 : 0.72)) && Math.abs(this.lean) > (inp.leanAssist ? 0.55 : 0.42) * cX && vf > 9) { this.tuckT += dt; this.tuckLim = (inp.leanAssist ? 0.75 : kbPro ? 0.4 : 0.22) * cX; if (this.tuckT > this.tuckLim) return this.crash('lowside'); }
+          if (!as.cornerAbs && (frontLock || ratio < (kbPro ? 0.62 : 0.72)) && Math.abs(this.lean) > (kbA ? 0.55 : 0.42) * cX && vf > 9) { this.tuckT += dt; this.tuckLim = (kbA ? 0.75 : kbPro ? 0.4 : 0.22) * cX; if (this.tuckT > this.tuckLim) return this.crash('lowside'); }
         } else this.tuckT = 0;
       } else {
         this.tuckT = 0;
@@ -551,7 +552,7 @@
         capY *= 1 - clamp(soB * 0.2, 0, 0.25);   // the sliding rear still drags sideways and the front still bites
         // keyboard steer assist: the rider lets the rear step out only as far as the slide he holds (backIn.hold) - the push
         // fades as the slide gets there, so a slide on the brakes builds up to that angle and does not overshoot it
-        if (inp.leanAssist && this.throttle < 0.4) {      // (faded out as the throttle comes in, not switched off at a point)
+        if (kbA && this.throttle < 0.4) {      // (faded out as the throttle comes in, not switched off at a point)
           const brakeSo = stepOut - soT, sa1 = Math.abs(this.slipAngle) * Math.sign(this.slipAngle * turnSign || 1);
           stepOut = soT + brakeSo * (1 - (1 - smoothstep(0.2, 0.4, this.throttle)) * smoothstep(0.7 * bi.hold, 1.1 * bi.hold, sa1));
         }
@@ -595,7 +596,7 @@
       if (this.rutYaw > 0.001) omega += (this.rutSign || 1) * this.rutYaw;      // ... and the rear comes further round with it      // the rear letting go (see the limit, below)
       // keyboard steer assist on the brakes: the rider holds a backing-in slide at around 15-20 degrees -
       // it neither dies straight away nor keeps swinging round until it throws him off
-      const holdS = inp.leanAssist && vf > 8 && (this.brake > 0.3 || this.rearBrake > 0.3) && this.throttle < 0.3;
+      const holdS = kbA && vf > 8 && (this.brake > 0.3 || this.rearBrake > 0.3) && this.throttle < 0.3;
       this.slideHold = holdS;
       // (it takes hold and lets go over a moment - when the brake comes off or the speed runs out - instead of switching)
       this.holdW = approach(this.holdW || 0, holdS ? smoothstep(8, 10.5, vf) : 0, 6, 4, dt);
