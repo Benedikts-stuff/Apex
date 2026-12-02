@@ -17,13 +17,21 @@
     const dx = tx - bk.x, dz = tz - bk.z, dist = Math.max(4, Math.hypot(dx, dz));
     const al = AX.wrapAngle(Math.atan2(dz, dx) - bk.yaw);
     let k = 2 * Math.sin(al) / dist;
-    // and the tightest bit of road coming up, so the lean is there in time for the bend
+    // and the tightest bit of road coming up, so the lean is there in time for the bend: 60 % of the way toward it, once,
+    // whichever way the bike points. (It was applied at every step of the scan - ~100 % - and only while the line's correction
+    // turned the same way: leaned a little past the bend the bike points inside, the correction crosses zero and the need fell
+    // from the whole bend to nothing in one step, the bike stood up, ran wide and was laid down again - a lean swing of 20 - 30 deg
+    // every second in a fast bend with the stick held, Benedikt 2026-12-03: "richtet sich die ganze Zeit auf und legt sich dann
+    // wieder hin". Now the need moves smoothly and the correction can ease the bike back onto its line.)
     const a = Math.round(Math.max(2, v * 0.15) / ds), b = Math.round(clamp(v * 0.5, 6, 30) / ds);
+    let kT = 0;
     for (let j = a; j < b; j += 2) {
       const i0 = t.wr(bk.idx + j), i1 = t.wr(bk.idx + j + 4);
       const kr = AX.wrapAngle(t.yaw[i1] - t.yaw[i0]) / (4 * ds);
-      if (Math.sign(kr) === Math.sign(k) && Math.abs(kr) > Math.abs(k)) k = lerp(k, kr, 0.6);
+      if (Math.abs(kr) > Math.abs(kT)) kT = kr;
     }
+    const sT = Math.sign(kT);
+    if (sT * kT > sT * k) k = lerp(k, kT, 0.6);
     const lm = (bk.spec.maxLean + (bk.assist.leanX || 0)) * DEG;
     return Math.atan(v * v * k / G) / lm;                    // steer fraction that makes that turn
   }
