@@ -1186,9 +1186,14 @@
   }
   /* START: the files it needs (your bike, a ghost's, a real track's ground) behind the loading screen, the bikes behind the menu
      waiting meanwhile; then the world, built once (setupSession). more: other bikes the race needs (a lobby race: the others') */
-  // the START under way (its number; 0: none): toMenu meanwhile drops it - a start left before it began does not begin on top of the menu
-  // (a spectator's ZURÜCK ZUR LOBBY while the host's start pulls him into watching, his page busy with the bikes behind the menu)
+  // the START under way (its number; 0: none): leaving meanwhile drops it (dropStart) - a start left before it began does not begin on top
+  // of the menu (a spectator's ZURÜCK ZUR LOBBY while the host's start pulls him into watching, VERLASSEN or a kick during a lobby START)
   let starting = 0, startN = 0;
+  // a START (startFromMenu) or a lobby's prep (lobbyPrep) still on its way goes, and its loading screen: toMenu, and into or out of a lobby
+  function dropStart() {
+    const on = !!starting || !!MS.prepRace; starting = 0; MS.prepRace = 0; clearTimeout(MS.prepHold);      // (their callbacks see they are no longer live)
+    if (on) loading(false);
+  }
   function startFromMenu(more) {
     sound.init(); sound.click();
     const ids = [S.bike].concat(G.boardGhost && G.boardGhost.run ? [G.boardGhost.run.bike] : [], more || []).filter((id, i, a) => AX.BIKES[id] && a.indexOf(id) === i);
@@ -1433,14 +1438,14 @@
   function needName(then) { if (AX.Online.hasName()) then(); else askName(then); }
   function createLobby() { needName(() => joinLobby(LB().newCode(), true)); }
   function joinLobby(code) {
-    MS.lobbyMsg = T.lbJoining; MS.lobbyNote = ''; MS.kicked = new Set(); MS.kickAsk = null; MS.endedRace = 0; if (G.state !== 'menu') toMenu('lobby'); else goScr('lobby');
+    MS.lobbyMsg = T.lbJoining; MS.lobbyNote = ''; MS.kicked = new Set(); MS.kickAsk = null; MS.endedRace = 0; if (G.state !== 'menu') toMenu('lobby'); else { dropStart(); goScr('lobby'); }      // (a START of your own still loading does not begin over the lobby)
     LB().join(code, { name: AX.Online.me.name, bike: S.bike, track: S.track, laps: S.laps || 3, sky: S.sky, dev: curDev() }).then(() => {
       MS.lobbyMsg = ''; pubDev(); try { history.replaceState(null, '', location.pathname + '?lobby=' + code); } catch (e) { /* file:// */ }      // (pubDev: a device changed while joining)
       if (G.state === 'menu' && MS.scr === 'lobby') renderMenu();      // (the row you are on stays)
     }, () => { MS.lobbyMsg = LB().full ? T.lbFull : T.lbFail; if (G.state === 'menu') renderMenu(); });
   }
   function leaveLobby() {
-    LB().leave(); G.net = null; G.linkLobby = null; MS.prep = null; clearTimeout(MS.prepT); NE.race = 0;      // (a START still loading goes with the lobby)
+    LB().leave(); G.net = null; G.linkLobby = null; MS.prep = null; clearTimeout(MS.prepT); NE.race = 0; dropStart();      // (a START or the prep still loading goes with the lobby, and its loading screen)
     try { history.replaceState(null, '', location.pathname); } catch (e) { /* file:// */ }      // (the code goes from the address: a reload does not join again)
     if (G.state === 'menu') goScr('main'); else toMenu('main');
   }
@@ -1933,7 +1938,7 @@
   /* the menu: the garage behind it (js/garage.js), your bike on the stand, the camera at its start. The world of the race (if any) stays
      in memory, not drawn: START on the same track builds nothing (buildWorld), any other track is built at START (the Leitregel) */
   function toMenu(scr) {
-    if (starting) { starting = 0; loading(false); }      // a START still on its way goes, and its loading screen (startFromMenu)
+    dropStart();      // a START still on its way goes, and its loading screen
     tapeSave(false); levelNext(); G.boardGhost = null; G.net = null; G.spectate = false; clearRemotes(); clearBikes();      // (no physics bike behind the menu)
     G.state = 'menu'; G.netMenu = false; show('pause', false); show('results', false); show('hud', false); show('menu', true); document.body.classList.remove('playing');
     sound.setDuck(0.5); MS.scr = typeof scr === 'string' ? scr : 'main'; MS.tab = AX.MenuNav.START_TAB; MS.row = 'start'; LISTS.m.sel = 0;      // (back on FAHREN, START)

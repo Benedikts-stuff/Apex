@@ -35,8 +35,8 @@ waiting for READY, the best time with NASS, and a guest still downloading his bi
 
 Scripted in `tools/ui/lobby_rules.check.mjs` (three headless pages on lobbyserve: localhost, 127.0.0.1, [::1]): the host's RAUSWERFEN
 (Enter asks RAUSWERFEN?, Enter again kicks: the message, the code gone from the address), the kicked one kicked again within 3 s when
-he opens the link again (by his page's own clock at the kick: the bikes loading behind the menu can hold the script's next look up for
-seconds), a guest's kick ignored; focus to START when the laps row (open road) or the players row (last guest gone)
+he opens the link again (by his page's own clock, from when the host saw him or his page answered free, at the kick; his page's stalls
+of 1 s and more in between - the bikes loading behind the menu - do not count: no message is handled in them), a guest's kick ignored; focus to START when the laps row (open road) or the players row (last guest gone)
 goes; a 1-lap Waldring race with A put on the line and B standing: ENDE IN in B's HUD, B out (nicht im Ziel) after the 45 s (run 40 s
 ahead with `AX.Online.now = () => Date.now() + 40000`) even with the host's `end` message dropped on B (the host's presence
 `ended`), ZURÜCK ZUR LOBBY chosen, one Enter to the lobby on START; B staying on his results holds nothing up: A's START reads START
