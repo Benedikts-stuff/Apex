@@ -342,7 +342,8 @@
     const padBody = padIn.on;
     if (padIn.on) {
       if (padIn.act) { analog = true; st = padIn.st; th = Math.max(th, padIn.gt); br = Math.max(br, padIn.gb); }
-      rb = Math.max(rb, padIn.rb); if (Math.abs(padIn.rx) > 0.02) bx = padIn.rx; if (Math.abs(padIn.ry) > 0.02) by = -padIn.ry; else if (S.kbAssist === 'on' && padIn.ly) by = -padIn.ly;
+      rb = Math.max(rb, padIn.rb); if (Math.abs(padIn.rx) > 0.02) bx = padIn.rx;
+      const ly = S.kbAssist === 'on' ? padIn.ly : 0; if (Math.abs(padIn.ry) > 0.02 || ly) by = clamp(-padIn.ry - ly, -1, 1);      // forward/back: both sticks add up (Benedikt: the right stick forward does not switch the left one off)
     }
     inp.steer = st; inp.throttle = th; inp.brake = br; inp.rearBrake = rb; inp.wheelie = wh; inp.analog = analog; inp.steerAnalog = analog; inp.leanAssist = S.kbAssist === 'on';      /* (keys: js/input.js leanAssist, the pad's stick: padAssist) */ inp.autoHang = !padBody || S.kbAssist === 'on';      /* (a pad with the steer assist: the rider hangs off by himself too, the right stick takes over when moved) */ inp.bodyX = bx; inp.bodyY = by; return inp;
   }

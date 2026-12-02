@@ -1,6 +1,6 @@
 /* APEX: the rider's body with a pad (Benedikt, 2026-12-02, "Variante 2"). With LENKHILFE on, a pad rider hangs off into the corner by
    himself as the bike leans (as with the keys), the steering stick's forward/back shifts the weight (a wide dead zone, so steering
-   hard does not), and the right stick still takes the body over by hand. With LENKHILFE off the pad is as before: no automatic
+   hard does not; with the right stick's forward/back the two add up), and the right stick's sideways still takes the body over by hand. With LENKHILFE off the pad is as before: no automatic
    hang-off, the left stick's forward/back does nothing, the right stick sets the body.
      node tools/ui/pad_body.check.mjs */
 import { startServer, openGame } from './lib.mjs';
@@ -22,6 +22,8 @@ try {
   await page.ev('APEX._r.resetClock(); window.__t = performance.now()');
   const ride = (sec) => page.ev('(() => { for (let i = 0; i < ' + Math.round(sec * 60) + '; i++) { window.__t += 1000 / 60; APEX._r.frame(window.__t); } })()');
   const st = () => page.ev('JSON.stringify({ lean: APEX.player.lean, hang: APEX.player.hang, fb: APEX.player.fb, crashed: APEX.player.crashed, state: APEX.state, v: APEX.player.speed })').then(JSON.parse);
+  // back on the road, upright (B: the rider's own respawn, once the bike is up again if it fell)
+  const fresh = async () => { await PAD([0, 0, 0, 0]); for (let k = 0; k < 20 && await page.ev('APEX.player.crashed'); k++) await ride(0.5); await PAD([0, 0, 0, 0], 0.45, 1); await ride(1 / 60); await PAD([0, 0, 0, 0]); await ride(0.5); };
 
   // the steering stick forward: weight forward; a little forward while steering (inside the dead zone): none
   await PAD([0, -0.25, 0, 0]); await ride(0.8); let s = await st();
@@ -34,14 +36,22 @@ try {
   await PAD([0.5, 0, 0, 0]); await ride(1.5);
   s = await st();
   ok(!s.crashed && Math.abs(s.lean) > 0.15 && Math.sign(s.hang) === Math.sign(s.lean) && Math.abs(s.hang) > 0.05, 'assist on: leaned, the rider hangs off to the inside by himself (lean ' + s.lean.toFixed(2) + ', hang ' + s.hang.toFixed(2) + (s.crashed ? ', CRASHED' : '') + ')');
-  // the right stick takes over: body to the outside of the lean, weight back over the left stick's forward
-  await PAD([0.3, -0.95, 0, 0.95]); await ride(0.8); s = await st();
-  ok(s.fb < -0.8, 'assist on: the right stick wins over the left stick\'s forward/back (fb ' + s.fb.toFixed(2) + ')');
+  // both sticks together: forward/back adds up (the right stick forward does not switch the left one off), and the right stick's
+  // forward/back leaves the automatic hang-off alone (only its sideways takes the body over)
+  await fresh();
+  await PAD([0, 0, 0, -0.55]); await ride(0.8); s = await st(); const half = s.fb;
+  ok(half > 0.3 && half < 0.6, 'assist on: the right stick half forward - half the weight forward (fb ' + half.toFixed(2) + ')');
+  await PAD([0, -0.6, 0, -0.55]); await ride(0.8); s = await st();
+  ok(s.fb > half + 0.3, 'assist on: the left stick forward as well - further forward, the two add up (fb ' + s.fb.toFixed(2) + ')');
+  await PAD([0, -0.95, 0, 0.95]); await ride(0.8); s = await st();
+  ok(Math.abs(s.fb) < 0.15, 'assist on: left forward, right back - they cancel (fb ' + s.fb.toFixed(2) + (s.crashed ? ', CRASHED' : '') + ')');
+  await fresh();
+  await PAD([0.5, 0, 0, -0.9]); await ride(1.5); s = await st();
+  ok(!s.crashed && Math.abs(s.lean) > 0.15 && Math.sign(s.hang) === Math.sign(s.lean) && Math.abs(s.hang) > 0.05 && s.fb > 0.7, 'assist on: leaned with the right stick forward - still hangs off by himself, weight forward (lean ' + s.lean.toFixed(2) + ', hang ' + s.hang.toFixed(2) + ', fb ' + s.fb.toFixed(2) + (s.crashed ? ', CRASHED' : '') + ')');
+  await fresh();
   await PAD([0.3, 0, -0.95, 0]); await ride(0.8); s = await st();
   ok(Math.sign(s.lean) > 0 && s.hang < -0.8, 'assist on: the right stick sets the body by hand, against the lean too (lean ' + s.lean.toFixed(2) + ', hang ' + s.hang.toFixed(2) + (s.crashed ? ', CRASHED' : '') + ')');
 
-  // back on the road, upright (B: the rider's own respawn, once the bike is up again if it fell)
-  const fresh = async () => { await PAD([0, 0, 0, 0]); for (let k = 0; k < 20 && await page.ev('APEX.player.crashed'); k++) await ride(0.5); await PAD([0, 0, 0, 0], 0.45, 1); await ride(1 / 60); await PAD([0, 0, 0, 0]); await ride(0.5); };
   // assist off: as before - no hang-off by himself, the left stick's forward/back does nothing
   await page.ev('APEX._settings.kbAssist = "off"'); await fresh();
   await PAD([0.5, -0.95, 0, 0]); await ride(1.5); s = await st();
