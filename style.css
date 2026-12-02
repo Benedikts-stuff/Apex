@@ -317,11 +317,16 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .pg-board .k { font-size: clamp(9px, 1.05vh, 15px); font-weight: 600; letter-spacing: 0.36em; color: var(--accent); }
 .pg-board h2 { margin-top: 0.7vh; font-size: clamp(22px, 3.4vh, 52px); font-weight: 300; letter-spacing: 0.18em; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pg-board .bb-cnt { flex: 0 0 auto; padding-bottom: 0.4em; font-size: clamp(9px, 1.05vh, 15px); letter-spacing: 0.26em; color: var(--paper-faint); text-transform: uppercase; white-space: nowrap; }
-.pg-board .bb-tabs { flex: 0 0 auto; display: flex; gap: clamp(18px, 2vw, 32px); margin: clamp(16px, 2.8vh, 34px) 0 clamp(14px, 2.4vh, 30px); overflow-x: auto; scrollbar-width: none;
+.pg-board .bb-tabs { flex: 0 0 auto; display: flex; gap: clamp(12px, 2vw, 32px); margin: clamp(16px, 2.8vh, 34px) 0 clamp(14px, 2.4vh, 30px); overflow-x: auto; scrollbar-width: none;
   font-size: clamp(9px, 1.05vh, 15px); font-weight: 600; letter-spacing: 0.24em; white-space: nowrap; }
 .pg-board .bb-tabs::-webkit-scrollbar { display: none; }
+.pg-board .bb-tabs.tight { gap: clamp(8px, 1.1vw, 18px); letter-spacing: 0.14em; }      /* (ten tabs: closer before the short names, js/game.js boardTabs) */
 .pg-board .bb-tabs span { color: var(--paper-faint); cursor: pointer; padding-bottom: 7px; border-bottom: 1px solid transparent; transition: color 0.15s, border-color 0.15s; }
 .pg-board .bb-tabs span:hover { color: var(--paper); } .pg-board .bb-tabs span.on { color: var(--paper); border-bottom-color: var(--accent); }
+.pg-board .bb-tabs i { font-style: normal; } .pg-board .bb-tabs .bb-s, .pg-board .bb-tabs.short .bb-l { display: none; } .pg-board .bb-tabs.short .bb-s { display: inline; }
+.pg-board .bb-tabs.fr { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
+.pg-board .bb-tabs.fl { -webkit-mask-image: linear-gradient(90deg, transparent, #000 48px); mask-image: linear-gradient(90deg, transparent, #000 48px); }
+.pg-board .bb-tabs.fl.fr { -webkit-mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent); }
 .pg-board .bb-msg { flex: 0 0 auto; margin-top: 6px; font-size: clamp(13px, 1.7vh, 22px); font-weight: 300; letter-spacing: 0.04em; color: var(--paper-dim); }
 .pg-board .bb-msg.hint { margin-top: clamp(12px, 2vh, 22px); font-size: clamp(11px, 1.3vh, 17px); font-weight: 400; color: var(--accent); }
 .pg-board .bb-me { flex: 0 0 auto; display: flex; justify-content: space-between; align-items: baseline; margin-top: clamp(10px, 1.6vh, 18px); padding: 0 clamp(6px, 0.8vw, 14px);
@@ -496,8 +501,9 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .m-legal { position: absolute; left: 2.4vw; bottom: 6px; z-index: 3; display: flex; justify-content: flex-start; gap: 22px; font-size: 10px; font-weight: 600; letter-spacing: 0.18em; text-shadow: var(--shadow); }
 .m-legal a { color: var(--paper-faint); text-decoration: none; padding: 2px 0; border-bottom: 1px solid transparent; }
 .m-legal a:hover, .m-legal a:focus-visible { color: var(--paper); border-bottom-color: var(--accent); outline: none; }
-#menu .m-credits { left: calc(2.4vw + 400px); }      /* (the credits centre in what the four legal and contact links leave) */
-@media (max-width: 600px) { .m-legal { left: 8px; bottom: 1px; gap: 12px; font-size: 8px; letter-spacing: 0.1em; } #menu .m-credits { left: 230px; } }
+#menu .m-credits { left: calc(2.4vw + 210px); }      /* (the credits centre in what the legal links leave) */
+#menu.contact .m-credits { left: calc(2.4vw + 440px); }      /* (DISCORD and KONTAKT filled in, CONTACT in js/game.js: five links) */
+@media (max-width: 600px) { .m-legal { left: 8px; bottom: 1px; gap: 12px; font-size: 8px; letter-spacing: 0.1em; } #menu .m-credits { left: 150px; } }
 #phone { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #15171a; z-index: 30; text-align: center; padding: 0 24px; }
 #phone b { display: block; font-size: 44px; font-weight: 300; letter-spacing: 0.42em; margin-right: -0.42em; }
 #phone span { display: block; margin: 22px auto 0; max-width: 420px; font-size: 14px; line-height: 1.5; letter-spacing: 0.06em; color: var(--paper); }
@@ -580,6 +586,8 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .bk-card.loading .bk-vis::after { content: ""; position: absolute; left: 0; bottom: 0; width: 30%; height: 2px; background: var(--accent); will-change: transform; animation: loadSweep 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate; }
 .bk-bars { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(6px, 1vh, 12px) 14px; align-items: center; margin-top: clamp(10px, 1.6vh, 20px); }
 .bk-bars span { font-size: clamp(9px, min(1.15vh, 0.78vw), 13px); font-weight: 600; letter-spacing: 0.14em; color: var(--paper-dim); white-space: nowrap; }
+.bk-bars span .bar-i { display: block; width: clamp(11px, min(3vh, calc(var(--col) / 16)), 28px); height: clamp(11px, min(3vh, calc(var(--col) / 16)), 28px); color: var(--paper); opacity: 0.85; }      /* (the bars' icons; the word is their title) */
+.bk-credit { margin-top: clamp(6px, 1vh, 12px); text-align: center; font-size: clamp(9px, min(1.2vh, 0.8vw), 12px); line-height: 1.3; letter-spacing: 0.04em; color: var(--paper-dim); opacity: 0.75; text-wrap: balance; overflow-wrap: anywhere; }      /* (whole, on up to two lines: menu_tabs.check.mjs) */
 .bk-bars b { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--accent) var(--v), rgba(243, 239, 230, 0.15) var(--v)); }
 /* ---- GARAGE's rider aids (game.js aidsPanel): one panel FAHRHILFEN as wide as the right column; a row each, its label above one bar
    as wide as the panel, the bar split into fields of one width (a grid of --n equal columns, the text sized by the column); below them,
@@ -622,10 +630,11 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
   .mm-corner { gap: 0 12px; font-size: 10px; letter-spacing: 0.1em; } .mm-corner span { padding: 2px 0; }
   .mm-corner .corner-note { font-size: 9px; }
   .m-legal { gap: 12px; font-size: 8px; letter-spacing: 0.1em; }
-  #menu .m-credits { left: calc(2.4vw + 260px); }
+  #menu.contact .m-credits { left: calc(2.4vw + 300px); }
   .lb-pl { grid-template-columns: 2.2em 0 minmax(0, 1fr); }      /* (the rank slot, empty until Phase 3, folded; a name too long beside GASTGEBER and its state: they go to the next line) */
   .lb-l1 { flex-wrap: wrap; }
 }
+@media (max-width: 600px) { #menu.contact .m-credits { left: 300px; } }      /* (after the 900 px block, which would win) */
 @media (max-height: 520px) {
   .mm-col { gap: 6px; }
   .tk-vis { grid-template-columns: auto minmax(0, 1fr); }

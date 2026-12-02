@@ -3960,7 +3960,7 @@ ${DIRT_COL}${SAND_COL}` : `
     m.customProgramCacheKey = () => key + '|ps-rim'; m.needsUpdate = true;
   }
   function tameBike(root) {
-    root.traverse((o) => { if (!o.material) return; for (const m of [].concat(o.material)) { if (!m.isMeshStandardMaterial || m.userData.psTame) continue; m.userData.psTame = true; m.envMapIntensity = 0.25; if (!m.transparent && m.roughness > 0.1) m.roughness = Math.max(m.roughness, 0.6); m.metalness *= 0.5; rimLight(m); } });
+    root.traverse((o) => { if (!o.material) return; for (const m of [].concat(o.material)) { if (!m.isMeshStandardMaterial || m.userData.psTame) continue; m.userData.psTame = true; m.envMapIntensity = 0.25; if (!m.transparent && m.roughness > 0.1) m.roughness = Math.max(m.roughness, 0.6); m.metalness *= 0.5; if (m.clearcoat) { m.clearcoat *= 0.5; m.clearcoatRoughness = Math.max(m.clearcoatRoughness, 0.6); } rimLight(m); } });      // (clear coat, the TEMPESTA's paint: its highlight as soft as the rest)
   }
   AX.PassStyle = { applyRenderer, update, tameBike, SUN, P, SKIES };
 })();

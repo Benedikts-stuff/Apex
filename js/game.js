@@ -9,9 +9,9 @@
   /* ------------------------------------------------------------------ text */
   const STR = {
     de: { lap: 'RUNDE', best: 'BEST', modeRace: 'RENNEN', modeTT: 'ZEITFAHREN', laps: 'RUNDEN', opponents: 'GEGNER', difficulty: 'KI-STÄRKE', d0: 'LEICHT', d1: 'MITTEL', d2: 'SCHWER', d3: 'PROFI',
-      assists: 'FAHRHILFEN', a0: 'VOLL', a1: 'SPORT', a2: 'AUS', camera: 'KAMERA', c0: 'VERFOLGER', c1: 'FAHRERSICHT', c2: 'VON OBEN', c3: 'BRUSTKAMERA', c4: 'HECKKAMERA', quality: 'GRAFIK', qT: 'TRASH', qU: 'ULTRA NIEDRIG', q0: 'NIEDRIG', q1: 'MITTEL', q2: 'HOCH', volume: 'LAUTSTÄRKE', kbAssist: 'LENKHILFE', on: 'AN', off: 'AUS', noteKbA: 'Tastatur: A/D halten legt das Motorrad so weit in die Kurve, wie die Straße vor dir verlangt. Länger halten = mehr Schräglage.', noteKbOff: 'Tastatur: A/D halten legt das Motorrad voll um, Antippen hält eine mittlere Schräglage.',
+      assists: 'FAHRHILFEN', a0: 'VOLL', a1: 'SPORT', a2: 'AUS', camera: 'KAMERA', c0: 'VERFOLGER', c1: 'FAHRERSICHT', c2: 'VON OBEN', c3: 'BRUSTKAMERA', c4: 'HECKKAMERA', quality: 'GRAFIK', qT: 'TRASH', qU: 'ULTRA NIEDRIG', q0: 'NIEDRIG', q1: 'MITTEL', q2: 'HOCH', volume: 'LAUTSTÄRKE', kbAssist: 'LENKHILFE', on: 'AN', off: 'AUS', noteKbA: 'Tastatur: A/D halten legt das Motorrad so weit in die Kurve, wie die Straße vor dir verlangt. Länger halten = mehr Schräglage. Controller: Stick in die Kurve legt es mindestens so weit um, mehr Stick = mehr Schräglage; der Fahrer hängt sich selbst rein, Stick vor/zurück verlagert das Gewicht.', noteKbOff: 'Tastatur: A/D halten legt das Motorrad voll um, Antippen hält eine mittlere Schräglage. Controller: der Stick allein bestimmt die Schräglage, der rechte Stick den Körper.',
       start: 'START', paused: 'PAUSE', resume: 'WEITER', restart: 'NEUSTART', toMenu: 'MENÜ', again: 'NOCHMAL',
-      speed: 'TEMPO', accel: 'SCHUB', agility: 'HANDLING', lean: 'SCHRÄGLAGE', brake: 'BREMSE', go: 'LOS!', finish: 'ZIEL', place: 'PLATZ', fastest: 'SCHNELLSTE RUNDE', newBest: 'NEUE BESTZEIT', lastLap: 'LETZTE RUNDE',
+      speed: 'GESCHWINDIGKEIT', accel: 'BESCHLEUNIGUNG', torque: 'DREHMOMENT', agility: 'HANDLING', lean: 'SCHRÄGLAGE', brake: 'BREMSE', go: 'LOS!', finish: 'ZIEL', place: 'PLATZ', fastest: 'SCHNELLSTE RUNDE', newBest: 'NEUE BESTZEIT', lastLap: 'LETZTE RUNDE',
       wheelie: 'WHEELIE', crash_lowside: 'LOWSIDER', crash_highside: 'HIGHSIDER', crash_wall: 'EINSCHLAG', crash_loop: 'ÜBERSCHLAG', crash_stoppie: 'STOPPIE-ABFLUG', crash_offroad: 'ABFLUG', crash_contact: 'KOLLISION', you: 'DU', bestLap: 'Beste Runde', loading: 'STRECKE WIRD GEBAUT', trackMissing: 'Streckendaten fehlen',
       keys: '<kbd>A</kbd><kbd>D</kbd> Lenken · <kbd>W</kbd> Gas · <kbd>S</kbd> Vorderradbremse · <kbd>Leertaste</kbd> Hinterradbremse<br><kbd>←</kbd><kbd>→</kbd> Körper zur Kurveninnenseite (mehr Grip, mehr Schräglage) · <kbd>↑</kbd> Gewicht nach vorn (besser beschleunigen, weniger Wheelie, Windschatten) · <kbd>↓</kbd> Gewicht nach hinten / aufrichten (besser bremsen, kein Stoppie, Wheelie mit Gas)<br>Leicht bremsen in Schräglage (Trail-Braking) lenkt schärfer ein · Hinterradbremse oder Gewicht nach vorn beim Bremsen stellt das Heck quer<br><kbd>Shift</kbd> halten: sanft Gas geben und bremsen · ohne Körper-Taste hängt sich der Fahrer selbst in die Kurve<br><kbd>C</kbd> Kamera · <kbd>R</kbd> Zurücksetzen · <kbd>Esc</kbd> Pause · <kbd>M</kbd> Ton',
       cam_chase: 'VERFOLGER', cam_pole: 'HECKKAMERA', cam_pov: 'FAHRERSICHT', cam_chest: 'BRUSTKAMERA', cam_tv: 'TOP-DOWN', cam_follow: 'MITDREHEND', toSummit: 'BIS ZUM GIPFEL', alt: 'HÖHE',
@@ -25,11 +25,11 @@
       ctl: [['W', 'Gas'], ['S', 'Vorderradbremse'], ['Leertaste', 'Hinterradbremse'], ['A D', 'Lenken'], ['Shift', 'gehalten: sanft Gas und Bremse']],
       ctlB: [['← →', 'Hanging-off zur Seite: mehr Grip, mehr Schräglage'], ['↑', 'Gewicht vorne: Wheelie unterdrücken, Windschatten'], ['↓', 'Gewicht hinten: stabiler bremsen, Wheelie mit Gas']],
       ctlM: [['C', 'Kamera'], ['Q', 'nach hinten schauen (halten)'], ['R', 'zurück auf die Straße'], ['Esc', 'Pause'], ['M', 'Ton aus'], ['F', 'FPS'], ['Mausrad', 'Kamera-Abstand']],
-      ctlTip: 'Leicht weiterbremsen beim Einlenken zieht das Motorrad enger in die Kurve. Hart bremsen und kurz lenken, dazu die Hinterradbremse, stellt das Heck quer. Ohne Körper-Taste hängt sich der Fahrer selbst in die Kurve.' },
+      ctlTip: 'Leicht weiterbremsen beim Einlenken zieht das Motorrad enger in die Kurve. Hart bremsen und kurz lenken, dazu die Hinterradbremse, stellt das Heck quer. Ohne Körper-Taste hängt sich der Fahrer selbst in die Kurve (Controller: mit LENKHILFE, dann lenkt der linke Stick vor/zurück auch das Gewicht).' },
     en: { lap: 'LAP', best: 'BEST', modeRace: 'RACE', modeTT: 'TIME TRIAL', laps: 'LAPS', opponents: 'OPPONENTS', difficulty: 'AI LEVEL', d0: 'EASY', d1: 'MEDIUM', d2: 'HARD', d3: 'EXPERT',
-      assists: 'ASSISTS', a0: 'FULL', a1: 'SPORT', a2: 'OFF', camera: 'CAMERA', c0: 'CHASE', c1: 'HELMET', c2: 'TOP-DOWN', c3: 'CHEST CAM', c4: 'TAIL CAM', quality: 'GRAPHICS', qT: 'TRASH', qU: 'ULTRA LOW', q0: 'LOW', q1: 'MEDIUM', q2: 'HIGH', volume: 'VOLUME', kbAssist: 'STEER ASSIST', on: 'ON', off: 'OFF', noteKbA: 'Keyboard: holding A/D leans the bike as far as the road ahead needs. Hold longer for more lean.', noteKbOff: 'Keyboard: holding A/D leans the bike all the way, tapping holds a medium lean.',
+      assists: 'ASSISTS', a0: 'FULL', a1: 'SPORT', a2: 'OFF', camera: 'CAMERA', c0: 'CHASE', c1: 'HELMET', c2: 'TOP-DOWN', c3: 'CHEST CAM', c4: 'TAIL CAM', quality: 'GRAPHICS', qT: 'TRASH', qU: 'ULTRA LOW', q0: 'LOW', q1: 'MEDIUM', q2: 'HIGH', volume: 'VOLUME', kbAssist: 'STEER ASSIST', on: 'ON', off: 'OFF', noteKbA: 'Keyboard: holding A/D leans the bike as far as the road ahead needs. Hold longer for more lean. Pad: the stick into a bend leans it at least that far, more stick for more lean; the rider hangs off by himself, stick forward/back shifts the weight.', noteKbOff: 'Keyboard: holding A/D leans the bike all the way, tapping holds a medium lean. Pad: the stick alone sets the lean, the right stick the body.',
       start: 'START', paused: 'PAUSED', resume: 'RESUME', restart: 'RESTART', toMenu: 'MENU', again: 'AGAIN',
-      speed: 'SPEED', accel: 'DRIVE', agility: 'HANDLING', lean: 'LEAN', brake: 'BRAKES', go: 'GO!', finish: 'FINISH', place: 'PLACE', fastest: 'FASTEST LAP', newBest: 'NEW BEST LAP', lastLap: 'FINAL LAP',
+      speed: 'SPEED', accel: 'ACCELERATION', torque: 'TORQUE', agility: 'HANDLING', lean: 'LEAN', brake: 'BRAKES', go: 'GO!', finish: 'FINISH', place: 'PLACE', fastest: 'FASTEST LAP', newBest: 'NEW BEST LAP', lastLap: 'FINAL LAP',
       wheelie: 'WHEELIE', crash_lowside: 'LOWSIDE', crash_highside: 'HIGHSIDE', crash_wall: 'IMPACT', crash_loop: 'LOOPED IT', crash_stoppie: 'OVER THE BARS', crash_offroad: 'OFF THE ROAD', crash_contact: 'CONTACT', you: 'YOU', bestLap: 'Best lap', loading: 'BUILDING CIRCUIT', trackMissing: 'Track data missing',
       keys: '<kbd>A</kbd><kbd>D</kbd> steer · <kbd>W</kbd> throttle · <kbd>S</kbd> front brake · <kbd>Space</kbd> rear brake<br><kbd>←</kbd><kbd>→</kbd> hang off to the inside (more grip, more lean) · <kbd>↑</kbd> weight forward (better drive, fewer wheelies, tucks in) · <kbd>↓</kbd> weight back / sit up (better braking, no stoppie, wheelie with throttle)<br>Light braking while leaned (trail braking) turns in sharper · rear brake or weight forward under braking backs the rear in<br>Hold <kbd>Shift</kbd> for gentle throttle and brakes · with no body key held the rider hangs off into the corner by himself<br><kbd>C</kbd> camera · <kbd>R</kbd> reset · <kbd>Esc</kbd> pause · <kbd>M</kbd> mute',
       cam_chase: 'CHASE', cam_pole: 'TAIL CAM', cam_pov: 'HELMET CAM', cam_chest: 'CHEST CAM', cam_tv: 'TOP-DOWN', cam_follow: 'ROTATING', toSummit: 'TO SUMMIT', alt: 'ALTITUDE',
@@ -43,7 +43,7 @@
       ctl: [['W', 'Throttle'], ['S', 'Front brake'], ['Space', 'Rear brake'], ['A D', 'Steer'], ['Shift', 'held: gentle throttle and brakes']],
       ctlB: [['← →', 'Hang off to the side: more grip, more lean'], ['↑', 'Weight forward: keep the front down, tuck in'], ['↓', 'Weight back: steadier braking, wheelie on the gas']],
       ctlM: [['C', 'Camera'], ['Q', 'Look back (hold)'], ['R', 'Back onto the road'], ['Esc', 'Pause'], ['M', 'Mute'], ['F', 'FPS'], ['Wheel', 'Camera distance']],
-      ctlTip: 'A little brake while turning in pulls the bike tighter. Brake hard, flick the bars and add rear brake to back it in. With no body key held the rider hangs off by himself.' }
+      ctlTip: 'A little brake while turning in pulls the bike tighter. Brake hard, flick the bars and add rear brake to back it in. With no body key held the rider hangs off by himself (pad: with STEER ASSIST on, and the left stick forward/back shifts the weight too).' }
   };
   let T = STR.de;
 
@@ -55,8 +55,8 @@
   Object.assign(STR.de, { assistNext: 'gilt ab Neustart' }); Object.assign(STR.en, { assistNext: 'from the next start' });      // the level chosen in the pause (pauseAids)
   Object.assign(STR.de, { fetching: 'Lädt', building: 'Welt wird gebaut …', warming: 'WIRD VORBEREITET …' }); Object.assign(STR.en, { fetching: 'Loading', building: 'Building the world …', warming: 'GETTING READY …' });      // the loading screen: the files START needs, then the build, then the warm-up (warmUp)
   Object.assign(STR.de, { lbPrep: 'Die Strecke lädt …', lbPrepWait: 'Warte auf die anderen …' }); Object.assign(STR.en, { lbPrep: 'Loading the track …', lbPrepWait: 'Waiting for the others …' });
-  Object.assign(STR.de, { impressum: 'IMPRESSUM', datenschutz: 'DATENSCHUTZ', discord: 'DISCORD', kontakt: 'KONTAKT', phone: 'APEX braucht Tastatur oder Gamepad – am besten am Computer.', phoneGo: 'trotzdem ansehen' });      // the legal pages (new tab) and the notice on phones
-  Object.assign(STR.en, { impressum: 'LEGAL NOTICE', datenschutz: 'PRIVACY', discord: 'DISCORD', kontakt: 'CONTACT', phone: 'APEX needs a keyboard or a gamepad – best on a computer.', phoneGo: 'look anyway' });
+  Object.assign(STR.de, { impressum: 'IMPRESSUM', datenschutz: 'DATENSCHUTZ', creditsPage: 'CREDITS', discord: 'DISCORD', kontakt: 'KONTAKT', phone: 'APEX braucht Tastatur oder Gamepad – am besten am Computer.', phoneGo: 'trotzdem ansehen' });      // the legal pages (new tab), the contact links and the notice on phones
+  Object.assign(STR.en, { impressum: 'LEGAL NOTICE', datenschutz: 'PRIVACY', creditsPage: 'CREDITS', discord: 'DISCORD', kontakt: 'CONTACT', phone: 'APEX needs a keyboard or a gamepad – best on a computer.', phoneGo: 'look anyway' });
   Object.assign(STR.de, { tyrePos: 'REIFENANZEIGE', tyreDown: 'UNTEN', tyreUp: 'OBEN MITTIG', tyreNote: 'Die Leiste, die rot wird, kurz bevor der Reifen wegrutscht: unten in der Mitte oder oben in der Mitte, näher an der Straße vor dir.' });
   Object.assign(STR.en, { tyrePos: 'TYRE GAUGE', tyreDown: 'BOTTOM', tyreUp: 'TOP CENTRE', tyreNote: 'The bar that turns red just before the tyre lets go: bottom centre or top centre, closer to the road ahead.' });
   // the same hints for a pad: {action} becomes the symbol of the pad in the hand (AX.Pad.glyph), see hintHtml
@@ -280,7 +280,7 @@
   });
   window.addEventListener('mouseup', () => { ORBIT.drag = null; });
   /* the pad, once a frame (its menu keys and buttons act here, once); what it asks of the bike is kept in padIn for readInput */
-  const padIn = { on: false, act: false, st: 0, gt: 0, gb: 0, rb: 0, rx: 0, ry: 0 };
+  const padIn = { on: false, act: false, st: 0, gt: 0, gb: 0, rb: 0, rx: 0, ry: 0, ly: 0 };
   /* which pad is in the hand: the one that last had input (a button newly pressed, a stick newly past half), else the one that was, else
      the first connected. Its family decides the symbols of the hints; G.device is what the rider touched last (keys or pad) */
   const padSigB = {}, padSigA = {};      // per pad index: what was active at the last look - button bits, stick directions (2 bits an axis); numbers, nothing made per frame
@@ -343,6 +343,7 @@
       const gs = ax + (pr(15) ? 1 : 0) - (pr(14) ? 1 : 0), gt = Math.max(b(7), pr(0) && !p.buttons[7] ? 1 : 0), gb = b(6);
       padIn.on = true; padIn.act = Math.abs(gs) > 0.02 || gt > 0.02 || gb > 0.02; if (padIn.act) sound.init();
       padIn.st = clamp(Math.sign(gs) * Math.pow(Math.abs(gs), 1.5), -1, 1); padIn.gt = gt; padIn.gb = gb; padIn.rb = b(4); padIn.rx = dz(p.axes[2] || 0); padIn.ry = dz(p.axes[3] || 0);
+      padIn.ly = Math.abs(p.axes[1] || 0) < 0.35 ? 0 : (p.axes[1] - Math.sign(p.axes[1]) * 0.35) / 0.65;      // the steering stick's forward/back: weight (steer assist on; a wide dead zone, so steering hard does not shift it)
       G.padBack = pr(2);      // X held: look over the shoulder
       const edge = (i) => pr(i) && !padPrev[i]; if (edge(9)) padStart(); if (edge(3)) cycleCam(); if (edge(1)) playerRespawn(); if (canSwitch() && (edge(4) || edge(5))) watchStep(edge(4) ? -1 : 1);
       padPrev = {}; for (let i = 0; i < p.buttons.length; i++) padPrev[i] = pr(i); break;
@@ -360,9 +361,10 @@
     const padBody = padIn.on;
     if (padIn.on) {
       if (padIn.act) { analog = true; st = padIn.st; th = Math.max(th, padIn.gt); br = Math.max(br, padIn.gb); }
-      rb = Math.max(rb, padIn.rb); if (Math.abs(padIn.rx) > 0.02) bx = padIn.rx; if (Math.abs(padIn.ry) > 0.02) by = -padIn.ry;
+      rb = Math.max(rb, padIn.rb); if (Math.abs(padIn.rx) > 0.02) bx = padIn.rx;
+      const ly = S.kbAssist === 'on' ? padIn.ly : 0; if (Math.abs(padIn.ry) > 0.02 || ly) by = clamp(-padIn.ry - ly, -1, 1);      // forward/back: both sticks add up (Benedikt: the right stick forward does not switch the left one off)
     }
-    inp.steer = st; inp.throttle = th; inp.brake = br; inp.rearBrake = rb; inp.wheelie = wh; inp.analog = analog; inp.steerAnalog = analog; inp.leanAssist = !analog && S.kbAssist === 'on'; inp.autoHang = !padBody; inp.bodyX = bx; inp.bodyY = by; return inp;
+    inp.steer = st; inp.throttle = th; inp.brake = br; inp.rearBrake = rb; inp.wheelie = wh; inp.analog = analog; inp.steerAnalog = analog; inp.leanAssist = S.kbAssist === 'on';      /* (keys: js/input.js leanAssist, the pad's stick: padAssist) */ inp.autoHang = !padBody || S.kbAssist === 'on';      /* (a pad with the steer assist: the rider hangs off by himself too, the right stick takes over when moved) */ inp.bodyX = bx; inp.bodyY = by; return inp;
   }
 
   /* ------------------------------------------------------------------ building a session */
@@ -945,7 +947,7 @@
     const nk = rig.naked, pf = rig.fit && rig.fit.pov;      // pf: the model asks for its own eye point (further back, so the bars are in shot)
     if (!G.povB || G.povReset) {
       const hp = rig.helmet.position; G.povB = pf ? { x: pf[0], y: pf[1] } : { x: Math.min(hp.x - 0.1, nk ? 0.0 : 0.1), y: hp.y + (nk ? -0.05 : 0.03) };
-      G.povYaw = p.yaw; G.povRoll = 0; G.povPitch = 0; G.povSlope = Math.atan(p.slope || 0); G.povLook = 0; G.povReset = false;
+      G.povYaw = p.yaw; G.povRoll = 0; G.povPitch = 0; G.povTip = 0; G.povSlope = Math.atan(p.slope || 0); G.povLook = 0; G.povReset = false;
     }
     const py = p.y || 0;
     // heading: between where the bike points and where it is going, eased - a slide swings the bike, not the view
@@ -954,6 +956,9 @@
     G.povYaw += AX.wrapAngle(yT - G.povYaw) * (1 - Math.exp(-8 * dt));
     G.povRoll = damp(G.povRoll, p.lean * 0.3, 4, dt);            // the rider holds his head nearly level: the horizon tilts less than a third as far as the bike
     G.povPitch = damp(G.povPitch, Math.max(-0.2, p.pitch) * 0.3, 3, dt);
+    // a steep wheelie: the eye rides up over the tank (it would stare at the tank cap from 50 deg on, as the bike stands up in front of it) -
+    // eased in from 40 to 86 deg, 0.6 m at most, so the bars, the dash and the road stay in shot right up to the loop (102 deg)
+    G.povTip = damp(G.povTip || 0, Math.max(0, p.pitch), 3, dt); const povLift = 0.6 * smoothstep(0.7, 1.5, G.povTip);
     G.povSlope = damp(G.povSlope, Math.atan(p.slope || 0), 2, dt);
     G.povLook = damp(G.povLook, clamp(p.lean * 0.15, -0.2, 0.2), 1.5, dt);
     _hp.set(G.povB.x, G.povB.y, 0);                                    // the eye rides on the bike's centre line ...
@@ -962,7 +967,7 @@
       const h = rig.hang || 0, tk = rig.tuck || 0, si = rig.sit || 0, o = G.povOff || (G.povOff = new THREE.Vector3());
       o.x = damp(o.x, tk * pm[2] - si * 0.03, 6, dt); o.y = damp(o.y, -tk * pm[1] + si * 0.03 - Math.abs(h) * 0.025, 6, dt); o.z = damp(o.z, h * pm[0], 6, dt); _hp.add(o);
     }
-    v.susG.localToWorld(_hp);
+    v.susG.localToWorld(_hp); _hp.y += povLift * (v.scale || 1);
     _e.set(0, -G.povYaw, G.povSlope + G.povPitch - (pf ? pf[2] : nk ? 0.31 : 0.18), 'YZX'); _q.setFromEuler(_e);
     _q2.setFromAxisAngle(V3Y, -Math.PI / 2 - G.povLook); _q.multiply(_q2);
     _q2.setFromAxisAngle(V3Z, -G.povRoll); _q.multiply(_q2);
@@ -1220,6 +1225,7 @@
     const t0 = performance.now(), poses = warmPoses(what);
     warmText(); renderer.compile(what === 'garage' ? garage : G.world.scene, camera);
     WARM = { what, prep: o.prep || 0, pose: poses[0], shots: poses, n: 0, frames: 0, step: 0, top: t0, done, t0, until: o.until == null ? Infinity : o.until, meter: AX.Warm.meter(t0, o.minMs, AX.Warm.CAP_MS) };
+    AX.Assets.hold(new Promise((r) => { WARM.free = r; }));      // (the bikes behind the menu start no new file meanwhile: one decoded mid-way is a hitch the meter waits out)
     warmTimer();
   }
   // a lobby race's start while its prep's warm-up still settles: it goes on, now for the race (lobbyPrep -> startNet -> beginSession)
@@ -1236,10 +1242,10 @@
     if (WARM.shots.length) { if (!G._noRender) warmShot(WARM.what, WARM.shots.shift(), WARM.n++ > 0); else WARM.shots.length = 0; return; }
     const r = WARM.meter.frame(now); if (r) warmEnd(r);
   }
-  function warmStop() { clearTimeout(WARM.timer); WARM = null; }
+  function warmStop() { clearTimeout(WARM.timer); WARM.free(); WARM = null; }
   function warmEnd(r) {
     const w = WARM; if (!w) return;
-    clearTimeout(w.timer); WARM = null; G.fpsT = 0; G.fpsN = 0;      // (the frame-rate meter starts afresh)
+    clearTimeout(w.timer); w.free(); WARM = null; G.fpsT = 0; G.fpsN = 0;      // (the frame-rate meter starts afresh)
     G._warm = Object.assign(typeof r === 'string' ? w.meter.end(performance.now(), r) : r, { frames: w.frames, step: Math.round(w.step) });
     w.done();
   }
@@ -1278,16 +1284,29 @@
   }
   /* START: the files it needs (your bike, a ghost's, a real track's ground) behind the loading screen, the bikes behind the menu
      waiting meanwhile; then the world, built once (setupSession). more: other bikes the race needs (a lobby race: the others') */
+  // the START under way (its number; 0: none): leaving meanwhile drops it (dropStart) - a start left before it began does not begin on top
+  // of the menu (a spectator's ZURÜCK ZUR LOBBY while the host's start pulls him into watching, VERLASSEN or a kick during a lobby START)
+  let starting = 0, startN = 0;
+  // a START (startFromMenu) or a lobby's prep (lobbyPrep) still on its way goes, and its loading screen: toMenu, and into or out of a lobby
+  function dropStart() {
+    const warm = !!WARM && G._ready;      // (a START's or a prep's warm-up still behind the loading screen; never the boot's)
+    const on = !!starting || !!MS.prepRace || warm; starting = 0; MS.prepRace = 0; clearTimeout(MS.prepHold);      // (their callbacks see they are no longer live)
+    if (warm) warmStop();      // (it goes without its done: the session it was for is left)
+    if (on) loading(false);
+  }
   function startFromMenu(more) {
     if (!G._ready) return;      // (the boot still warming up the garage behind its loading screen: its own end shows the menu, then START)
     sound.init(); sound.click();
     const ids = [S.bike].concat(G.boardGhost && G.boardGhost.run ? [G.boardGhost.run.bike] : [], more || []).filter((id, i, a) => AX.BIKES[id] && a.indexOf(id) === i);
     const bf = ids.map((id) => AX.Assets.bikeFile(id)), wf = AX.Assets.worldFile(S.track), need = bf.concat(wf).filter((p, i, a) => p && a.indexOf(p) === i);
+    const go = starting = ++startN, live = () => starting === go;      // (a later START replaces this one too)
     loading(true, () => {
+      if (!live()) return;
       const waits = ids.map((id, i) => AX.Assets.ensureBike(id, loadBytes(bf[i]))), world = AX.Assets.ensureTrackWorld(S.track, loadBytes(wf));      // (a real track's ground data comes as its own file)
       AX.Assets.hold(Promise.all(waits.concat(world))).then((r) => {
-        if (r[r.length - 1] === false) { loading(false); toast(T.trackMissing); if (G.net) backToLobby(); return; }      // (an online race already set: back to the lobby, which shows 'lobby' again)      // no data: the menu stays
-        loadBuild(() => beginSession(true));      // (it takes the loading screen down: at once, or after the warm-up)
+        if (!live()) return;
+        if (r[r.length - 1] === false) { starting = 0; loading(false); toast(T.trackMissing); if (G.net) backToLobby(); return; }      // (an online race already set: back to the lobby, which shows 'lobby' again)      // no data: the menu stays
+        loadBuild(() => { if (!live()) return; starting = 0; beginSession(true); });      // (it takes the loading screen down: at once, or after the warm-up - which dropStart ends too)
       });
     }, need);
   }
@@ -1338,6 +1357,10 @@
     return e;
   }
   function loadBoard() { boardOf(S.track, S.bbike || 'all', true); renderMenu(); }
+  // every track's leaderboard (its top 3, your best) fetched in the background once the menu is up and the server answers, one
+  // after another so the bikes loading behind the menu keep the line: a track's card then shows them the moment you pick it
+  // (Benedikt, 02.12.); boardOf's 30 s refresh keeps them current and shows the last ones while it fetches
+  function prefetchBoards() { MENU_TRACKS.forEach((id, i) => setTimeout(() => { if (G.state === 'menu') boardOf(id, 'all'); }, 300 + i * 350)); }
   const bikeShort = (id) => escH((AX.BIKES[id] || { name: id }).name.split(' ')[0]);
   // rows as table lines; 'pick' (a list of places) leaves gaps as a line of dots
   const wetMark = (r) => (r.weather === 'wet' ? ' <span class="wet">' + T.wetMark + '</span>' : '');      // (dry is the default and stays unmarked)
@@ -1357,7 +1380,8 @@
   function bigBoardHtml(track, bike, max) {
     const e = boardOf(track, bike), B = e.j, lv = { easy: T.a0, sport: T.a1, pro: T.a2 };
     const n = B ? (B.riders != null ? B.riders : B.rows.length) : 0, cnt = B ? (B.rows.length >= 50 ? n + '+' : n) + ' ' + (n === 1 ? T.rider1 : T.riders) : '';      // (all bikes: a rider can stand there once per bike)
-    const tabs = ['all'].concat(AX.BIKE_ORDER).map((id) => '<span data-bike="' + id + '" class="' + (id === bike ? 'on' : '') + '">' + (id === 'all' ? T.allBikes : escH(AX.BIKES[id].name)) + '</span>').join('');
+    // (each bike's name in full and short - 'TERRA': the short ones when the full ones do not fit the row, boardTabs)
+    const tabs = ['all'].concat(AX.BIKE_ORDER).map((id) => '<span data-bike="' + id + '" class="' + (id === bike ? 'on' : '') + '">' + (id === 'all' ? T.allBikes : '<i class="bb-l">' + escH(AX.BIKES[id].name) + '</i><i class="bb-s">' + bikeShort(id) + '</i>') + '</span>').join('');
     let h = '<div class="card"><div class="bb-head"><div><div class="k">' + T.board + '</div><h2>' + escH(AX.TRACKS[track].name) + '</h2></div><div class="bb-cnt">' + cnt + '</div></div><div class="bb-tabs">' + tabs + '</div>';
     if (!B && e.err === 'offline') return localBoardHtml(track);
     if (!B) return h + '<p class="bb-msg">' + (e.err ? T.subErr : T.loadingB) + '</p></div>';
@@ -1537,7 +1561,7 @@
   function needName(then) { if (AX.Online.hasName()) then(); else askName(then); }
   function createLobby() { needName(() => joinLobby(LB().newCode(), true)); }
   function joinLobby(code) {
-    MS.lobbyMsg = T.lbJoining; MS.lobbyNote = ''; MS.kicked = new Set(); MS.kickAsk = null; MS.endedRace = 0; if (G.state !== 'menu') toMenu('lobby'); else goScr('lobby');
+    MS.lobbyMsg = T.lbJoining; MS.lobbyNote = ''; MS.kicked = new Set(); MS.kickAsk = null; MS.endedRace = 0; if (G.state !== 'menu') toMenu('lobby'); else { dropStart(); goScr('lobby'); }      // (a START of your own still loading does not begin over the lobby)
     LB().join(code, { name: AX.Online.me.name, bike: S.bike, track: S.track, laps: S.laps || 3, sky: S.sky, dev: curDev() }).then(() => {
       MS.lobbyMsg = ''; pubDev(); try { history.replaceState(null, '', location.pathname + '?lobby=' + code); } catch (e) { /* file:// */ }      // (pubDev: a device changed while joining)
       if (G.state === 'menu' && MS.scr === 'lobby') renderMenu();      // (the row you are on stays)
@@ -1546,7 +1570,7 @@
   // Esc (pad B) on a lobby race's prep screen: out of the lobby as VERLASSEN does, and the prep's screen (its warm-up too) goes with it
   function prepLeave() { sound.click(); MS.prepRace = 0; clearTimeout(MS.prepHold); leaveLobby(); loading(false); }
   function leaveLobby() {
-    LB().leave(); G.net = null; G.linkLobby = null; MS.prep = null; clearTimeout(MS.prepT); NE.race = 0;      // (a START still loading goes with the lobby)
+    LB().leave(); G.net = null; G.linkLobby = null; MS.prep = null; clearTimeout(MS.prepT); NE.race = 0; dropStart();      // (a START or the prep still loading goes with the lobby, and its loading screen)
     try { history.replaceState(null, '', location.pathname); } catch (e) { /* file:// */ }      // (the code goes from the address: a reload does not join again)
     if (G.state === 'menu') goScr('main'); else toMenu('main');
   }
@@ -2041,6 +2065,7 @@
   /* the menu: the garage behind it (js/garage.js), your bike on the stand, the camera at its start. The world of the race (if any) stays
      in memory, not drawn: START on the same track builds nothing (buildWorld), any other track is built at START (the Leitregel) */
   function toMenu(scr) {
+    dropStart();      // a START still on its way goes, and its loading screen
     tapeSave(false); levelNext(); G.boardGhost = null; G.net = null; G.spectate = false; clearRemotes(); clearBikes();      // (no physics bike behind the menu)
     G.state = 'menu'; G.netMenu = false; show('pause', false); show('results', false); show('hud', false); show('menu', true); document.body.classList.remove('playing');
     sound.setDuck(0.5); MS.scr = typeof scr === 'string' ? scr : 'main'; MS.tab = AX.MenuNav.START_TAB; MS.row = 'start'; LISTS.m.sel = 0;      // (back on FAHREN, START)
@@ -2178,10 +2203,11 @@
   const modesOn = () => ['tt', 'race'].concat(AX.Online.up !== false ? ['friends'] : []);      // (not known yet counts as online: a stored choice stays)
   const modeLabel = (m) => ({ tt: T.modeTT, race: T.modeRace, friends: T.friendsShort })[m];
   const openLegal = (page) => window.open(page, '_blank', 'noopener');      // (a new tab: the game keeps running as it is)
-  /* where players reach Benedikt, and his Impressum. PLACEHOLDERS until the game is ready (RELEASE_PLAN, Phase 4): fill in the real
-     Discord invite, the contact address and the Impressum page of his own website here - nowhere else. tools/ui/legal.check.mjs warns while
-     a placeholder is left */
-  const CONTACT = { discord: 'https://discord.gg/PLATZHALTER', mail: 'kontakt@PLATZHALTER.invalid', impressum: 'impressum.html' };
+  /* where players reach Benedikt, and his Impressum: fill in the real Discord invite (https://discord.gg/...) and the contact address
+     (name@domain) here - nowhere else - when the game is ready (RELEASE_PLAN, Phase 4). Empty: not filled in yet, and that link is not
+     shown at all (the footer's lgDis / lgMail stay hidden, the settings page leaves the item out) - no dead link goes out.
+     tools/ui/legal.check.mjs checks both ways (APEX._contact) and warns while one is empty */
+  const CONTACT = { discord: '', mail: '', impressum: 'impressum.html' };
   const openMail = () => { location.href = 'mailto:' + CONTACT.mail; };
   // the corner alone: [label, run, id]. Settings and controls are the lobby's corner too (lobbyCorner); the name and the transfer link
   // are not (a new name or player under a live presence would put the lobby out of step)
@@ -2281,18 +2307,29 @@
     if (G.state === 'menu' && MS.scr === 'main') renderMain();
   }
   /* GARAGE's bike card: one big card, the chosen bike alone - its name and count between the chevrons, its class and engine, its
-     side view small (the big picture is the bike on the stand), TEMPO / SCHUB / HANDLING as bars of one length. While its file is still
+     side view small (the big picture is the bike on the stand), SPEED / ACCELERATION / TORQUE / HANDLING as bars of one length (de: GESCHWINDIGKEIT / BESCHLEUNIGUNG / DREHMOMENT / HANDLING). While its file is still
      coming (the stand keeps the old bike: showBike) the card says so (.loading) */
   // a bike's class, engine and power in the chosen language (the bike data writes a single as '1 Zyl.')
-  const bikeKind = (s) => s.cls + ' · ' + s.engineLabel.replace('1 Zyl.', T.oneCyl) + ' · ' + s.power + ' kW';
+  // the card's bars as icons (Benedikt: icons instead of words; the word is the icon's title): a speedometer, a forward rush, a
+  // twisting arrow round an axle (torque), a bend
+  const BAR_SVG = (d) => '<svg class="bar-i" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + d + '</g></svg>';
+  const BAR_ICON = {
+    speed: BAR_SVG('<path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4.5-4.5"/><circle cx="12" cy="16" r="1.2" fill="currentColor"/><path d="M6.3 10.3l1 1M12 7.5v1.4M17.7 10.3l-1 1"/>'),
+    accel: BAR_SVG('<path d="M5 7l5 5-5 5M12 7l5 5-5 5"/><path d="M19.5 7v10"/>'),
+    torque: BAR_SVG('<circle cx="12" cy="12" r="2"/><path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M17.3 3.6l-.35 3.45 3.45.35"/>'),
+    agility: BAR_SVG('<path d="M6 20c0-5 12-4 12-9S9 6 9 4"/><path d="M6.5 6.5L9 4l2.5 2.5"/>')
+  };
+  const RIDER_KG = 75;      // (the bike data's mass is bike and rider: the card shows the bike alone)
+  const bikeKind = (s) => s.cls + ' · ' + s.engineLabel.replace('1 Zyl.', T.oneCyl) + ' · ' + s.power + ' kW · ' + Math.round(s.mass - RIDER_KG) + ' kg';
   function bikeCardMain(id) {
     const s = AX.BIKES[id], st = s.stats || {}, im = bikeProfile(id), L = AX.BIKE_ORDER, wait = !AX.Assets.bikeReady(id);
     return '<div class="bk-card' + (wait ? ' loading' : '') + '" data-bike="' + id + '">' +
       '<div class="tk-head">' + CHEV[0] + '<div class="bk-name">' + cardTitle(s.name) + '<span class="bk-count">' + (L.indexOf(id) + 1) + ' / ' + L.length + '</span></div>' + CHEV[1] + '</div>' +
       '<div class="bk-kind">' + escH(bikeKind(s)) + '</div>' +
       '<div class="bk-vis">' + (im ? '<img class="bk-side" src="' + im + '" alt="">' : '<div class="bk-side ph"></div>') + (wait ? '<i class="bk-load">' + T.bkLoading + '</i>' : '') + '</div>' +
-      '<div class="bk-bars">' + [['speed', st.speed], ['accel', st.accel], ['agility', st.agility]].filter((q) => q[1] != null)
-        .map((q) => '<span>' + T[q[0]] + '</span><b style="--v:' + Math.round(q[1] * 100) + '%"></b>').join('') + '</div></div>';
+      '<div class="bk-bars">' + [['speed', st.speed], ['accel', st.accel], ['torque', st.torque], ['agility', st.agility]].filter((q) => q[1] != null)
+        .map((q) => '<span title="' + T[q[0]] + '" aria-label="' + T[q[0]] + '">' + BAR_ICON[q[0]] + '</span><b style="--v:' + Math.round(q[1] * 100) + '%"></b>').join('') + '</div>' +
+      (s.credit ? '<div class="bk-credit">' + escH(s.credit[S.lang] || s.credit.en) + '</div>' : '') + '</div>';      // (a bike from someone else's model: its credit line, CREDITS.md)
   }
   // big chevrons either side of a card's name: there is more to the left and to the right
   const cardTitle = (name) => '<h3 style="--ch:' + Array.from(name).length + '">' + escH(name) + '</h3>';      // (its letters: a long name a little smaller, style.css)
@@ -2345,7 +2382,7 @@
       h += '<div class="mm-row pg-row' + (f ? ' focus' : '') + '">' + (r.type === 'cards' ? optCards(r.items, r.key, f, c) : r.items.map((b, j) => '<div class="pbtn' + (f && j === c ? ' on' : '') + '" data-pb="' + i + ':' + j + '">' + b.label + '</div>').join('')) + '</div>'; });
     const old = el.querySelector('.bb-scroll'), keep = old && { k: old.dataset.k, y: old.scrollTop };      // (the page is drawn anew on every key: the board keeps its place)
     el.innerHTML = '<div class="pg-wrap' + (MS.scr === 'tt' ? '' : ' mid') + '">' + h + '</div><div class="act-start' + (MS.prow === n ? ' focus' : '') + '" data-start="1">' + T.start + '</div>';
-    if (MS.scr === 'tt') { const pb = el.querySelector('.pg-board'); pb.innerHTML = bigBoardHtml(S.track, S.bbike || 'all', Infinity); boardScroll(pb, keep); }
+    if (MS.scr === 'tt') { const pb = el.querySelector('.pg-board'); pb.innerHTML = bigBoardHtml(S.track, S.bbike || 'all', Infinity); boardScroll(pb, keep); boardTabs(pb); }
   }
   // the board's places scroll inside it: back where they were, or your own place in view the first time; faded edges where more is hidden
   function boardScroll(root, keep) {
@@ -2357,6 +2394,19 @@
     sc.addEventListener('scroll', edges, { passive: true }); edges();
   }
   window.addEventListener('resize', () => document.querySelectorAll('.bb-scroll').forEach((sc) => sc.dispatchEvent(new Event('scroll'))));
+  // the board's bike tabs (all bikes and one per bike): the full names, closer together (tight) when they do not fit the row, then the bikes'
+  // short names, then those closer together; when even those do not fit (a narrow window) the row scrolls, the chosen tab is brought into
+  // view, and a fade at an edge says there is more that way
+  function boardTabs(root) {
+    const t = root.querySelector('.bb-tabs'); if (!t) return;
+    const over = () => t.scrollWidth > t.clientWidth + 0.5;
+    t.classList.remove('short', 'tight');
+    for (const c of [['tight'], ['short'], ['short', 'tight']]) { if (!over()) break; t.classList.remove('short', 'tight'); t.classList.add(...c); }
+    const on = t.querySelector('span.on');
+    if (on && t.scrollWidth > t.clientWidth + 0.5) t.scrollLeft = Math.max(0, on.offsetLeft - t.offsetLeft - (t.clientWidth - on.offsetWidth) / 2);
+    const edges = () => { t.classList.toggle('fl', t.scrollLeft > 1); t.classList.toggle('fr', t.scrollLeft + t.clientWidth < t.scrollWidth - 1); };
+    t.addEventListener('scroll', edges, { passive: true }); edges();
+  }
   function pageKey(code) {
     const rows = pageRows(MS.scr), n = rows.length, r = rows[MS.prow];
     const up = code === 'ArrowUp' || code === 'KeyW', down = code === 'ArrowDown' || code === 'KeyS', left = code === 'ArrowLeft' || code === 'KeyA', right = code === 'ArrowRight' || code === 'KeyD';
@@ -2635,9 +2685,9 @@
     }
     // (the time trial, race and friends pages draw through pageRows / renderPage, never this list)
     if (scr === 'settings') return settingsRows(false).concat([{ id: 'confirm', label: T.confirm, cls: 'act-go' + (pendingGfx() ? ' pend' : ''), note: () => (pendingGfx() ? T.confirmNote : T.confirmNone), run: confirmSettings },
-      { id: 'impressum', label: T.impressum, cls: 'small', run: () => openLegal(CONTACT.impressum) }, { id: 'datenschutz', label: T.datenschutz, cls: 'small', run: () => openLegal('datenschutz.html') },
-      { id: 'discord', label: T.discord, cls: 'small', run: () => openLegal(CONTACT.discord) }, { id: 'kontakt', label: T.kontakt, cls: 'small', run: openMail },
-      { label: T.back, cls: 'small', run: () => goScr(menuHome()) }]);
+      { id: 'impressum', label: T.impressum, cls: 'small', run: () => openLegal(CONTACT.impressum) }, { id: 'datenschutz', label: T.datenschutz, cls: 'small', run: () => openLegal('datenschutz.html') }, { id: 'credits', label: T.creditsPage, cls: 'small', run: () => openLegal('credits.html') }],
+      CONTACT.discord ? [{ id: 'discord', label: T.discord, cls: 'small', run: () => openLegal(CONTACT.discord) }] : [], CONTACT.mail ? [{ id: 'kontakt', label: T.kontakt, cls: 'small', run: openMail }] : [],      // (not filled in yet: not there)
+      [{ label: T.back, cls: 'small', run: () => goScr(menuHome()) }]);
     return [{ label: T.back, cls: 'small', run: () => goScr(menuHome()) }];
   }
   /* the settings, in the menu and in the pause (inGame), both ending in CONFIRM and BACK: graphics wait for CONFIRM and BACK
@@ -2676,8 +2726,9 @@
   function applyLang() {
     T = STR[S.lang] || STR.de; document.documentElement.lang = S.lang;
     document.querySelectorAll('[data-i18n]').forEach((e) => { const k = e.dataset.i18n; if (typeof T[k] === 'string') e.textContent = T[k]; });
-    $('lgImp').textContent = T.impressum; $('lgDat').textContent = T.datenschutz; $('lgDis').textContent = T.discord; $('lgMail').textContent = T.kontakt;
-    $('lgImp').href = CONTACT.impressum; $('lgDis').href = CONTACT.discord; $('lgMail').href = 'mailto:' + CONTACT.mail;
+    $('lgImp').textContent = T.impressum; $('lgDat').textContent = T.datenschutz; $('lgCred').textContent = T.creditsPage; $('lgDis').textContent = T.discord; $('lgMail').textContent = T.kontakt;
+    $('lgImp').href = CONTACT.impressum; $('lgDis').href = CONTACT.discord || '#'; $('lgMail').href = CONTACT.mail ? 'mailto:' + CONTACT.mail : '#';
+    show('lgDis', !!CONTACT.discord); show('lgMail', !!CONTACT.mail); $('menu').classList.toggle('contact', !!(CONTACT.discord || CONTACT.mail));      // (not filled in yet: no link; with them the real road's credits line moves over, style.css)
   }
   function renderMenu() {
     applyLang(); const L = LISTS.m, main = MS.scr === 'main' || MS.scr === 'lobby' || !!PAGES[MS.scr];      // (the lobby is the main screen in lobby mode)
@@ -2926,7 +2977,7 @@
       warmUp('garage', { minMs: 500 }, () => {
         G._ready = true; show('loading', false);
         // the other bikes behind the menu, one by one: each one in, its card gets its picture
-        AX.Assets.loadOtherBikes(() => { if (!MS.profT) MS.profT = setTimeout(makeProfiles, 60); }); setTimeout(welcomeName, 700); AX.Online.check().then(() => { if (G.state === 'menu') renderMenu(); });
+        AX.Assets.loadOtherBikes(() => { if (!MS.profT) MS.profT = setTimeout(makeProfiles, 60); }); setTimeout(welcomeName, 700); AX.Online.check().then((up) => { if (G.state === 'menu') renderMenu(); if (up) prefetchBoards(); });
         const lc = AX.Online.Lobby.cleanCode(new URLSearchParams(location.search).get('lobby'));
         const join = () => { if (lc) AX.Online.check().then((up) => { if (up) needName(() => joinLobby(lc)); }); };
         if (lc) G.linkLobby = lc;
@@ -2934,6 +2985,6 @@
       });
     }, 40);
   }
-  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._camera = camera; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu, backToLobby, padStart, goScr, setTab, mainKey, navKey, renderMain, menuItems, orbitHome, pauseItems: () => LISTS.p.items, menuItem: (id) => { const it = menuItems().find((q) => q.id === id); if (it && it.run) it.run(); return !!it; } }; G._netOrder = () => netOrder(); G._lobbyMsg = (m) => lobbyMsg(m); G._netEnd = () => ({ ne: Object.assign({}, NE), at: netEndAt(), endIn: netEndIn(), now: AX.Online.now() }); /* (hooks for tools/net/lobby-checks.md) */ G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
+  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._camera = camera; G._contact = CONTACT; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu, backToLobby, padStart, goScr, setTab, mainKey, navKey, renderMain, menuItems, orbitHome, pauseItems: () => LISTS.p.items, menuItem: (id) => { const it = menuItems().find((q) => q.id === id); if (it && it.run) it.run(); return !!it; } }; G._netOrder = () => netOrder(); G._lobbyMsg = (m) => lobbyMsg(m); G._netEnd = () => ({ ne: Object.assign({}, NE), at: netEndAt(), endIn: netEndIn(), now: AX.Online.now() }); /* (hooks for tools/net/lobby-checks.md) */ G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
   boot();
 })();

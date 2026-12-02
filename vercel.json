@@ -49,7 +49,7 @@
       ]
     },
     {
-      "source": "/(impressum|datenschutz).html",
+      "source": "/(impressum|datenschutz|credits).html",
       "headers": [
         {
           "key": "Cache-Control",

@@ -52,6 +52,9 @@ export async function openGame(port, { settings = {}, query = '', host = 'localh
     if (net) { await send('Network.emulateNetworkConditions', { offline: false, latency: net.latencyMs || 0, downloadThroughput: net.mbit * 125000, uploadThroughput: net.mbit * 125000 }); }
     // the settings (sound off) before anything of the game runs
     await send('Page.addScriptToEvaluateOnNewDocument', { source: `try { const o = JSON.parse(localStorage.getItem('apex3_settings') || '{}'); Object.assign(o, ${JSON.stringify(settings)}, { vol: 0 }); localStorage.setItem('apex3_settings', JSON.stringify(o)); for (const [k, v] of Object.entries(${JSON.stringify(storage)})) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch (e) {}` });
+    // no real controller: a pad plugged into this Mac shows up in headless Chrome too, and the game then takes the player for a pad rider
+    // (lobby rows, pad-only inputs). The checks' own pads come through page.pad, which replaces getGamepads again; their made-up connect events pass (02.12.)
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `navigator.getGamepads = () => [null, null, null, null]; for (const t of ['gamepadconnected', 'gamepaddisconnected']) window.addEventListener(t, (e) => { if (window.Gamepad && e.gamepad instanceof Gamepad) e.stopImmediatePropagation(); }, true);` });
     const url = (file ? 'file://' + ROOT : 'http://' + host + ':' + port) + '/index.html' + query;
     await send('Page.navigate', { url });
     const page = {

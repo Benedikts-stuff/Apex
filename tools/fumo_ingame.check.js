@@ -1,5 +1,5 @@
 /* FUMO 500 in the game (docs/superpowers/plans/2026-11-29-fumo-500.md, Task 4): it loads, has four exhaust ends where the model has them,
-   its steering damper strokes as the bars turn, and the Corsa keeps its single pipe. Headless Chrome, sound off.
+   its steering damper strokes as the bars turn, its bars' lock is the export's and a hard stop, and the Corsa keeps its single pipe. Headless Chrome, sound off.
      node tools/fumo_ingame.check.js */
 'use strict';
 const { chromium } = require('/Users/benedikt/Documents/armarest/frontend/node_modules/playwright');
@@ -34,9 +34,12 @@ async function ride(b, bike, probe) {
       let puffs = 0, floorOff = 0; const sp = G.smoke.spawn.bind(G.smoke); G.smoke.spawn = function (...a) { if (a[8] === 0.78) { puffs++; floorOff = Math.max(floorOff, Math.abs(G.smoke.floor - (G.player.y || 0))); } return sp(...a); };
       G.smoke.floor = 500; out.state = G.state; G._step(240); out.gridPuffs = puffs; out.floorOff = floorOff;
       G.player.crashed = true; puffs = 0; G._step(120); out.crashPuffs = puffs; G.player.crashed = false;
-      if (v.damper) {
-        v.steerG.rotation.y = 0; v.root.updateMatrixWorld(true); v.damper.update(); out.len0 = v.damper.length();
-        v.steerG.rotation.y = 0.3; v.root.updateMatrixWorld(true); v.damper.update(); out.len1 = v.damper.length();
+      out.steerMax = v.steerMax; out.steerStop = v.steerStop;
+      if (v.damper) {      // over the drawn lock (-steerMax, 0, +steerMax): the eyes' distance, the gold housing's length and the rod's (their centre lines' ends)
+        const span = (m) => { const c = m.userData.hose.c, n = c.length - 3; return Math.hypot(c[n] - c[0], c[n + 1] - c[1], c[n + 2] - c[2]); };
+        out.damp = [-1, 0, 1].map((k) => { v.steerG.rotation.y = k * v.steerMax; v.root.updateMatrixWorld(true); v.damper.update();
+          return { len: v.damper.length(), hous: span(v.damper.hous), rod: span(v.damper.rod) }; });
+        v.steerG.rotation.y = 0; v.root.updateMatrixWorld(true); v.damper.update();
       }
       return out;
     });
@@ -46,7 +49,16 @@ async function ride(b, bike, probe) {
     assert.strictEqual(f.id, 'fumo'); assert(f.inOrder, 'fumo in AX.BIKE_ORDER');
     assert.strictEqual(f.n, 4, 'four exhaust ends');
     f.ends.forEach((e, i) => { const x = EXP.exits[i][0]; assert(Math.hypot(e[0] - x[0] * 1.0, e[1] - x[1], e[2] - x[2]) < 0.1, 'end ' + i + ' at ' + e + ', model ' + x); });
-    assert(f.len0 != null && Math.abs(f.len1 - f.len0) > 0.005, 'damper strokes: ' + f.len0 + ' -> ' + f.len1);
+    // the damper strokes like one: its eyes move apart and together over the lock, the gold housing stays one length, the rod slides in and out of it
+    assert(f.damp && f.damp.length === 3, 'damper drawn');
+    const dl = f.damp.map((q) => q.len), dh = f.damp.map((q) => q.hous), dr = f.damp.map((q) => q.rod);
+    assert(Math.max(...dl) - Math.min(...dl) > 0.015, 'damper strokes over the lock: eyes ' + dl.join(' / '));
+    assert(Math.max(...dh) - Math.min(...dh) < 0.0005, 'the housing keeps its length: ' + dh.join(' / '));
+    assert(Math.max(...dr) - Math.min(...dr) > 0.015, 'the rod slides: ' + dr.join(' / '));
+    // the clip-ons sit right under the top yoke (Task 7 of the TEMPESTA plan): the bars' drawn lock is the export's, and a hard one (steerStop), so a
+    // crash or a tank-slapper does not turn them into the cowl either
+    assert.strictEqual(f.steerMax, EXP.steerMax, 'steerMax as exported: ' + f.steerMax + ' vs ' + EXP.steerMax);
+    assert.strictEqual(f.steerStop, true, 'steerStop set on the FUMO');
     assert(f.gridPuffs > 20 && f.gridPuffs <= 150, 'smoke on the grid, 2 s: ' + f.gridPuffs + ' puffs (4 ends x 18/s at most: a full grid of ten peaks near 800 of the 1600)');
     assert.strictEqual(f.crashPuffs, 0, 'no smoke from a crashed bike');
     assert(f.floorOff < 3, 'grid smoke lands on the ground under the bike, not on a floor left from an earlier run: off by ' + f.floorOff);

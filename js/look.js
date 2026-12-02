@@ -458,7 +458,7 @@
   }
 
   function tameBike(root) {
-    root.traverse((o) => { if (!o.material) return; for (const m of [].concat(o.material)) { if (!m.isMeshStandardMaterial || m.userData.lookBike) continue; m.userData.lookBike = true; m.envMapIntensity = (m.envMapIntensity || 1) * 0.3; if (!m.transparent && m.roughness > 0.1) m.roughness = Math.max(m.roughness, 0.82); m.metalness *= 0.5; if (m.emissive) m.emissiveIntensity *= 0.5; m.needsUpdate = true; } });
+    root.traverse((o) => { if (!o.material) return; for (const m of [].concat(o.material)) { if (!m.isMeshStandardMaterial || m.userData.lookBike) continue; m.userData.lookBike = true; m.envMapIntensity = (m.envMapIntensity || 1) * 0.3; if (!m.transparent && m.roughness > 0.1) m.roughness = Math.max(m.roughness, 0.82); m.metalness *= 0.5; if (m.emissive) m.emissiveIntensity *= 0.5; if (m.clearcoat) { m.clearcoat *= 0.5; m.clearcoatRoughness = Math.max(m.clearcoatRoughness, 0.82); } m.needsUpdate = true; } });      // (clear coat, the TEMPESTA's paint: its highlight as dull as the rest)
   }
   AX.Look = { applyWorld, update, tameBike, PAL, SUN };
 })(window);
