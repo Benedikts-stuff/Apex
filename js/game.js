@@ -936,7 +936,7 @@
     const nk = rig.naked, pf = rig.fit && rig.fit.pov;      // pf: the model asks for its own eye point (further back, so the bars are in shot)
     if (!G.povB || G.povReset) {
       const hp = rig.helmet.position; G.povB = pf ? { x: pf[0], y: pf[1] } : { x: Math.min(hp.x - 0.1, nk ? 0.0 : 0.1), y: hp.y + (nk ? -0.05 : 0.03) };
-      G.povYaw = p.yaw; G.povRoll = 0; G.povPitch = 0; G.povSlope = Math.atan(p.slope || 0); G.povLook = 0; G.povReset = false;
+      G.povYaw = p.yaw; G.povRoll = 0; G.povPitch = 0; G.povTip = 0; G.povSlope = Math.atan(p.slope || 0); G.povLook = 0; G.povReset = false;
     }
     const py = p.y || 0;
     // heading: between where the bike points and where it is going, eased - a slide swings the bike, not the view
@@ -945,6 +945,9 @@
     G.povYaw += AX.wrapAngle(yT - G.povYaw) * (1 - Math.exp(-8 * dt));
     G.povRoll = damp(G.povRoll, p.lean * 0.3, 4, dt);            // the rider holds his head nearly level: the horizon tilts less than a third as far as the bike
     G.povPitch = damp(G.povPitch, Math.max(-0.2, p.pitch) * 0.3, 3, dt);
+    // a steep wheelie: the eye rides up over the tank (it would stare at the tank cap from 50 deg on, as the bike stands up in front of it) -
+    // eased in from 40 to 86 deg, 0.6 m at most, so the bars, the dash and the road stay in shot right up to the loop (102 deg)
+    G.povTip = damp(G.povTip || 0, Math.max(0, p.pitch), 3, dt); const povLift = 0.6 * smoothstep(0.7, 1.5, G.povTip);
     G.povSlope = damp(G.povSlope, Math.atan(p.slope || 0), 2, dt);
     G.povLook = damp(G.povLook, clamp(p.lean * 0.15, -0.2, 0.2), 1.5, dt);
     _hp.set(G.povB.x, G.povB.y, 0);                                    // the eye rides on the bike's centre line ...
@@ -953,7 +956,7 @@
       const h = rig.hang || 0, tk = rig.tuck || 0, si = rig.sit || 0, o = G.povOff || (G.povOff = new THREE.Vector3());
       o.x = damp(o.x, tk * pm[2] - si * 0.03, 6, dt); o.y = damp(o.y, -tk * pm[1] + si * 0.03 - Math.abs(h) * 0.025, 6, dt); o.z = damp(o.z, h * pm[0], 6, dt); _hp.add(o);
     }
-    v.susG.localToWorld(_hp);
+    v.susG.localToWorld(_hp); _hp.y += povLift * (v.scale || 1);
     _e.set(0, -G.povYaw, G.povSlope + G.povPitch - (pf ? pf[2] : nk ? 0.31 : 0.18), 'YZX'); _q.setFromEuler(_e);
     _q2.setFromAxisAngle(V3Y, -Math.PI / 2 - G.povLook); _q.multiply(_q2);
     _q2.setFromAxisAngle(V3Z, -G.povRoll); _q.multiply(_q2);
