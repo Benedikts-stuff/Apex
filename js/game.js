@@ -59,6 +59,8 @@
   Object.assign(STR.en, { impressum: 'LEGAL NOTICE', datenschutz: 'PRIVACY', discord: 'DISCORD', kontakt: 'CONTACT', phone: 'APEX needs a keyboard or a gamepad – best on a computer.', phoneGo: 'look anyway' });
   Object.assign(STR.de, { tyrePos: 'REIFENANZEIGE', tyreDown: 'UNTEN', tyreUp: 'OBEN MITTIG', tyreNote: 'Die Leiste, die rot wird, kurz bevor der Reifen wegrutscht: unten in der Mitte oder oben in der Mitte, näher an der Straße vor dir.' });
   Object.assign(STR.en, { tyrePos: 'TYRE GAUGE', tyreDown: 'BOTTOM', tyreUp: 'TOP CENTRE', tyreNote: 'The bar that turns red just before the tyre lets go: bottom centre or top centre, closer to the road ahead.' });
+  Object.assign(STR.de, { ghostNote: 'Im Zeitfahren fährt deine Bestzeit als blaues Motorrad mit. Einen Geist aus der Bestenliste (GEGEN … FAHREN) siehst du immer.', ghostNext: 'AN gilt ab dem nächsten Start.' });      // the GEIST row (settingsRows)
+  Object.assign(STR.en, { ghostNote: 'In time trial your best run rides along as a blue bike. A ghost you pick from the leaderboard (RACE …) always shows.', ghostNext: 'ON takes effect from the next start.' });
   // the same hints for a pad: {action} becomes the symbol of the pad in the hand (AX.Pad.glyph), see hintHtml
   Object.assign(STR.de, { hintPad: [['{throttle}', 'GAS'], ['{frontBrake}', 'BREMSE'], ['{rearBrake}', 'HINTERRAD'], ['{steer}', 'LENKEN'], ['{body}', 'KÖRPER'], ['{camera}', 'KAMERA']], replayHintPad: [['{camera}', 'Kamera'], ['{back}', 'beenden']], replayHintNetPad: [['{prev} {next}', 'Fahrer'], ['{camera}', 'Kamera'], ['{back}', 'beenden']], navPad: [['D-Pad', 'WÄHLEN'], ['{confirm}', 'OK'], ['{back}', 'ZURÜCK']], padOdd: 'Controller nicht erkannt – die Tasten können abweichen' });
   Object.assign(STR.en, { hintPad: [['{throttle}', 'THROTTLE'], ['{frontBrake}', 'BRAKE'], ['{rearBrake}', 'REAR'], ['{steer}', 'STEER'], ['{body}', 'BODY'], ['{camera}', 'CAMERA']], replayHintPad: [['{camera}', 'Camera'], ['{back}', 'Stop']], replayHintNetPad: [['{prev} {next}', 'Rider'], ['{camera}', 'Camera'], ['{back}', 'Stop']], navPad: [['D-Pad', 'SELECT'], ['{confirm}', 'OK'], ['{back}', 'BACK']], padOdd: 'Controller not recognised – the buttons may differ' });
@@ -132,7 +134,7 @@
     setNameHint: 'No name yet: your times count once you have one.',
     why: { time: 'time does not match', drift: 'run drifts off', 'no finish': 'did not finish', tape: 'recording broken', level: 'assists', weather: 'weather', elec: 'electronics', events: 'recording broken', track: 'track', bike: 'bike', version: 'new version – reload the page (F5)' }, newVer: 'NEW VERSION – RELOAD THE PAGE (F5), OR THE TIME WILL NOT COUNT', devCol: 'INPUT', dev: { keys: 'KEYS', pad: 'PAD' } });
   STR.de.ctlM.splice(2, 0, ['1 2 3 4', 'Traktion · ABS · Wheelie · Motorbremse umschalten']); STR.en.ctlM.splice(2, 0, ['1 2 3 4', 'Traction · ABS · wheelie · engine brake']);
-  const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', sky: 'violet', rec: 'off', pick: 'tt', tyrePos: 'bottom' },
+  const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', sky: 'violet', rec: 'off', ghost: 'on', pick: 'tt', tyrePos: 'bottom' },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
   const MENU_TRACKS = ['pass', 'waldring', 'waldmoto', 'capovento', 'mesaroja', 'kesselberg', 'oberjoch'].filter((id) => AX.TRACKS[id]);      // (a road file that failed to load is not offered)      // the tracks you can choose (the old circuits are out); a new track goes in here
   if (!MENU_TRACKS.includes(S.track)) S.track = MENU_TRACKS[0];
@@ -408,10 +410,10 @@
     }
     G.time = 0; G.raceTime = 0; G.acc = 0; G.finishCount = 0; G.winnerDone = false; G.fastest = 0; G.wheelieDist = 0; G.recT = 0; G.rec = []; G.order = G.bikes.map((_, i) => i);
     // time trial ghost
-    G.best = loadRec(S.track, S.bike); G.ghost = null;
-    if (!race && !G.net && G.best && G.best.g) { G.ghost = G.best; G.ghostVis = AX.Models.ghostify(AX.Models.buildBike(spec, me, { env: null, batch: false }), 0x7fd0ff); G.world.scene.add(G.ghostVis.root); G.ghostVis.root.visible = false; }
+    G.best = loadRec(S.track, S.bike); G.ghost = null; const mine = S.ghost !== 'off';      // GEIST AUS: your own best is not built (the best time still counts)
+    if (!race && !G.net && mine && G.best && G.best.g) { G.ghost = G.best; G.ghostVis = AX.Models.ghostify(AX.Models.buildBike(spec, me, { env: null, batch: false }), 0x7fd0ff); G.world.scene.add(G.ghostVis.root); G.ghostVis.root.visible = false; }
     G.ghostRep = null; G.ghostLap = null; G.replay = null; G.replayEnd = 0; G.sub = null;
-    const BG = !race && !G.net && G.boardGhost && G.boardGhost.run.track === S.track ? G.boardGhost : null;
+    const BG = !race && !G.net && G.boardGhost && G.boardGhost.run.track === S.track ? G.boardGhost : null; G.ghostBoard = !!BG;      // (picked on purpose: shows with GEIST AUS too)
     if (BG) {      // racing a leaderboard time: its tape on its own bike, in place of your own best
       try {
         const gs = AX.BIKES[BG.run.bike] || spec; if (G.ghostVis) { AX.Models.disposeBike(G.ghostVis); G.ghostVis = null; }
@@ -420,7 +422,7 @@
         if (G.track.open) G.ghostRep = new AX.Replayer(AX.unpackTape(BG.tape), gb);
         else G.ghostLap = { tape: AX.unpackTape(BG.tape), lead: BG.tape.lead | 0, gb };      // its lap starts when you cross the line
       } catch (e) { G.ghostRep = null; }
-    } else if (!race && !G.net && G.best && G.best.tape) {      // a best run with its tape rides as a whole bike: suspension, slides, the rider at work
+    } else if (!race && !G.net && mine && G.best && G.best.tape) {      // a best run with its tape rides as a whole bike: suspension, slides, the rider at work
       try { const gb = new AX.Bike(spec, G.track, { assist: AX.makeAssist(G.best.tape.level || S.assist, G.best.tape.elec0), isPlayer: false }); gb.rider = me; G.ghostRep = new AX.Replayer(AX.unpackTape(G.best.tape), gb); } catch (e) { G.ghostRep = null; }
     }
     for (let i = 0; i < G.bikes.length; i++) AX.Models.syncBike(G.vis[i], G.bikes[i], 0.016, 0);
@@ -478,7 +480,7 @@
         if (!old || lapTime < old) {
           G.best = { t: lapTime, v: 6, g: G.rec.map((v) => Math.round(v * 100) / 100), sp: G.splits.slice() };
           try { localStorage.setItem(recKey(S.track, S.bike, G.player.weather), JSON.stringify(G.best)); } catch (e) { /* quota */ }
-          toast(T.newBest + ' ' + AX.formatTime(lapTime), 'purple'); sound.chime(); G.ghost = G.best; if (!G.ghostVis) { G.ghostVis = AX.Models.ghostify(AX.Models.buildBike(b.spec, b.rider, { env: null, batch: false }), 0x7fd0ff); G.world.scene.add(G.ghostVis.root); }
+          toast(T.newBest + ' ' + AX.formatTime(lapTime), 'purple'); sound.chime(); G.ghost = G.best; if (!G.ghostVis && S.ghost !== 'off') { G.ghostVis = AX.Models.ghostify(AX.Models.buildBike(b.spec, b.rider, { env: null, batch: false }), 0x7fd0ff); G.world.scene.add(G.ghostVis.root); }
         }
       }
     }
@@ -2677,6 +2679,7 @@
       { k: 'kbAssist', label: T.kbAssist, opts: [['on', T.on], ['off', T.off]], note: () => (S.kbAssist === 'on' ? T.noteKbA : T.noteKbOff) },
       { k: 'tyrePos', label: T.tyrePos, opts: [['bottom', T.tyreDown], ['top', T.tyreUp]], note: () => T.tyreNote },
       { k: 'rec', label: S.lang === 'de' ? 'AUFZEICHNUNG' : 'RECORD RUNS', opts: [['off', T.off], ['on', T.on]], note: () => (S.lang === 'de' ? 'Speichert jeden Lauf als Datei (Eingaben und Fahrwerte). Die Dateien gehören in den Ordner aufnahmen/.' : 'Saves every run as a file (inputs and ride data). Put the files into the aufnahmen/ folder.') },
+      { k: 'ghost', label: T.ghostOf, opts: [['on', T.on], ['off', T.off]], note: () => T.ghostNote },
       { k: 'vol', label: T.volume, opts: Array.from({ length: 11 }, (_, i) => [i / 10, i * 10 + ' %']), note: T.volNote, after: () => { sound.init(); sound.setVolume(S.vol); } },
       { k: 'lang', label: S.lang === 'de' ? 'SPRACHE' : 'LANGUAGE', opts: [['de', 'DEUTSCH'], ['en', 'ENGLISH']], note: T.langNote }
     ];
@@ -2685,6 +2688,7 @@
       if (it.k === 'quality') return Object.assign({}, it, { note: gfxNote(() => T.setNext, true) });      // (as in the menu: waits for CONFIRM, BACK puts it back)
       if (it.k === 'rec') return Object.assign({}, it, { after: () => { if (G.tape) G.tape.keep = S.rec === 'on'; } });
       if (it.k === 'lang') return Object.assign({}, it, { after: () => applyLang() });
+      if (it.k === 'ghost') return Object.assign({}, it, { note: () => (S.ghost === 'on' && !G.ghostVis && G.best && G.best.g ? T.ghostNote + ' ' + T.ghostNext : T.ghostNote) });      // AUS hides it at once; AN builds nothing mid-run
       return it;
     });
   }
@@ -2822,7 +2826,7 @@
         if (gb._px !== undefined && !gb.crashed && Math.hypot(gb.x - gb._px, gb.z - gb._pz) < 3) { r.x = lerp(gb._px, gb.x, a); r.z = lerp(gb._pz, gb.z, a); r.yaw = gb._pyaw + AX.wrapAngle(gb.yaw - gb._pyaw) * a; r.lean = lerp(gb._plean, gb.lean, a); r.pitch = lerp(gb._ppitch, gb.pitch, a); r.y = lerp(gb._py || 0, gb.y || 0, a); }
         on = !G.ghostRep.done && G.ghostRep.i > 0; GH.x = r.x; GH.z = r.z; if (on) AX.Models.syncBike(vis, r, dt, G.time);
       } else if (g && p.lap >= 0 && G.state !== 'menu' && G.state !== 'replay') { const f = p.lapTime * 30, i0 = Math.floor(f); const S6 = G.ghost.v === 6 ? 6 : 5; if (i0 * S6 + 2 * S6 - 1 < g.length) { const a = i0 * S6, k = f - i0; on = true; GH.x = lerp(g[a], g[a + S6], k); GH.z = lerp(g[a + 1], g[a + S6 + 1], k); GH.yaw = g[a + 2] + AX.wrapAngle(g[a + S6 + 2] - g[a + 2]) * k; GH.lean = lerp(g[a + 3], g[a + S6 + 3], k); GH.pitch = lerp(g[a + 4], g[a + S6 + 4], k); GH.y = S6 === 6 ? lerp(g[a + 5], g[a + 11], k) : 0; GH.slope = 0; AX.Models.syncBike(vis, GH, dt, G.time); } }
-      vis.root.visible = on && Math.hypot(GH.x - p.x, GH.z - p.z) > 2.5; vis.rider.group.visible = vis.root.visible;
+      vis.root.visible = on && (G.ghostBoard || S.ghost !== 'off') && Math.hypot(GH.x - p.x, GH.z - p.z) > 2.5; vis.rider.group.visible = vis.root.visible;      // (GEIST AUS from the pause hides your own at once)
     }
     syncWatching(dt);
     if (G.net) { netSend(); netRecSelf(); if (G.state === 'replay' && G.replayNet) replayRiders(dt); else drawRemotes(dt); }
