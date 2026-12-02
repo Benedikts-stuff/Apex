@@ -328,6 +328,19 @@
     const riding = S.rumble === 'on' && G.state === 'race' && G.device === 'pad' && !!G.pad && !!G.player && !G.player.finished && !G.replay && !G.spectate && !G.watch && !G.netMenu && !rumbleAway;
     let pad = null; if (riding) try { pad = navigator.getGamepads()[G.pad.index] || null; } catch (e) { /* no Gamepad API */ }
     rumble.tick(now, riding, pad);
+    if (RDBG) rumbleDebug(now, riding, pad);
+  }
+  /* ?rumble in the address: a small line in the corner with what the rumble sees and sends - the pad, its motors, why it is quiet */
+  const RDBG = /[?&]rumble\b/.test(location.search); let rdbEl = null, rdbT = 0;
+  function rumbleDebug(now, riding, pad) {
+    if (now - rdbT < 100) return; rdbT = now;
+    if (!rdbEl) { rdbEl = document.createElement('pre'); rdbEl.style.cssText = 'position:fixed;left:8px;top:8px;z-index:99999;margin:0;padding:6px 8px;background:rgba(0,0,0,.72);color:#9f9;font:11px/1.35 monospace;pointer-events:none;white-space:pre'; document.body.appendChild(rdbEl); }
+    let act = 'none'; try { const a = pad && pad.vibrationActuator; act = a ? (a.effects ? a.effects.join('/') : a.type || '?') : pad ? 'no vibrationActuator' : '-'; } catch (e) { act = 'error'; }
+    const r = rumble, f2 = (x) => (x || 0).toFixed(2), s = r.s;
+    rdbEl.textContent = 'RUMBLE ' + (S.rumble) + '  riding ' + riding + '  state ' + G.state + '  device ' + G.device + '  focus ' + !rumbleAway + '\n' +
+      'pad ' + (pad ? pad.id.slice(0, 48) : '-') + '\nmotors ' + act + '  sent ' + (r.sent || 0) + '  answer ' + (r.err ? 'ERROR ' + r.err : r.res || '-') + '\n' +
+      'last strong ' + (r.last ? f2(r.last.strong) : '0') + '  weak ' + (r.last ? f2(r.last.weak) : '0') + '\n' +
+      Object.keys(s).map((k) => k + ' ' + f2(s[k])).join('  ') + (G.player ? '\ntyreG ' + f2(G.player.tyreG) + '  surf ' + G.player.surf + '  kerbWheels ' + AX.Rumble.kerbWheels(G.player) : '');
   }
   function readPad() {
     if (G.netMenu) { for (const k in keys) keys[k] = false; kbSync(); }      // the menu over a lobby race takes the keys; the bike rolls on by itself
@@ -2971,9 +2984,11 @@
     }
     others.sort((a, b) => a.dist - b.dist); others.length = Math.min(others.length, 3);
     const f = p.fx, t = G.track; const nearPit = p.idx > t.pitFrom || p.idx < t.pitTo ? 1 : 0.25;
+    // the kerb under either wheel (js/rumble.js asks each contact patch; the physics' fx.kerb only the bike's middle): one wheel 0.75, both 1, by speed as fx.kerb
+    const kw = p.crashed || !(p.speed > 2) ? 0 : AX.Rumble.kerbWheels(p), kerbS = Math.max(f.kerb || 0, kw > 0 ? (kw >= 1 ? 1 : 0.75) * clamp(p.speed / 25, 0, 1) : 0);
     // traction control in the sound: a light cut only takes the load off the engine (ignition retard), a hard one leaves single sparks out (tc)
     sound.update(dt, { player: { rpm: p.rpm, thr: p.crashed ? 0 : p.throttle * (1 - 0.4 * (p.tcCut || 0)), cut: p.limiter || (p.shiftT > 0 && p.shiftDir > 0), tc: p.crashed ? 0 : clamp((p.tcCut || 0) - 0.25, 0, 0.55), pop: G.pop || 0, spec: p.spec, vol: 0.8 }, others, speed: p.speed, vmax: p.spec.dragTop, wind: { fb: p.crashed ? 0 : p.fb, hang: p.crashed ? 0 : p.hang, lean: p.crashed ? 0 : p.lean, brake: p.crashed ? 0 : p.brake, inside: S.cam === 'pov' || S.cam === 'chest' },
-      squeal: p.crashed ? 0 : f.squeal, skid: p.crashed ? 0 : Math.max(f.rearSkid, f.frontSkid), kerb: p.crashed ? 0 : f.kerb, surf: p.surf, scrape: f.scrape ? clamp(p.speed / 15, 0.2, 1) : clamp((G.kneeOn || 0) * 0.35, 0, 0.35), crowd: t.open ? passCrowd(p) : nearPit, sea: t.def.look === 'coast' ? 1 : 0, ...(t.open ? passEnv(p) : {}) });
+      squeal: p.crashed ? 0 : f.squeal, skid: p.crashed ? 0 : Math.max(f.rearSkid, f.frontSkid), kerb: p.crashed ? 0 : kerbS, surf: p.surf, scrape: f.scrape ? clamp(p.speed / 15, 0.2, 1) : clamp((G.kneeOn || 0) * 0.35, 0, 0.35), crowd: t.open ? passCrowd(p) : nearPit, sea: t.def.look === 'coast' ? 1 : 0, ...(t.open ? passEnv(p) : {}) });
     G.pop = 0;
   }
 

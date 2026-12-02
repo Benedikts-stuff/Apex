@@ -9,7 +9,7 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const over = (v, d) => clamp((v - d) / (1 - d), 0, 1);      // (a small dead zone: a trace of slip on every exit must not buzz)
   const TICK = 100, DUR = 160;      // a new effect every 100 ms, each a little longer: no gap between them, and no spamming the pad
-  const GRIP_FROM = 0.35;      // the tyre gauge (tyreG) from where the hands feel the tyre working: a bit over half the grip in use (all of it reads 0.6, physics GAUGE_UTIL)
+  const GRIP_FROM = 0.45;      // the tyre gauge (tyreG) from where the hands feel the tyre working: three quarters of the grip in use (all of it reads 0.6, physics GAUGE_UTIL) - pushing, not cruising
   const SURF = AX.SURF;      // (core.js, loaded first)
 
   /* how many of the two tyres stand on a kerb right now (0, 0.5, 1). The physics only asks at the bike's middle (fx.kerb, the sound's
@@ -51,18 +51,21 @@
     };
   }
 
-  /* the two motors from the smoothed levels s. The weak one (the fine, fast buzz) is the tyre: the line it leaves, the slide, the grip
-     in use and, louder, the edge; the strong one (the deep thump) is the ground and the danger: the kerb's teeth and the ABS (strong and
-     soft in turn, tick by tick - phase - a steady beat, never random), the grass, the edge growing towards the crash, a wheel landing,
-     a hit. Kept low below the edge: it is a whole race in the hands - but the kerb's beat stays clear of the motors' dead zone (under
-     about 0.2 many pads do not turn at all: a slow kerb at 0.1 - 0.25 was not felt). */
+  /* the two motors from the smoothed levels s. The strong motor (the deep, heavy one) carries the ground and the danger: the kerb's
+     teeth and the ABS (strong and soft in turn, tick by tick - phase - a steady beat, never random), the grass, the slide, the lock
+     and the edge growing towards the crash, a wheel landing, a hit. The weak one (the fine, fast buzz) is the tyre: the black line,
+     the grip in use, the slide. Each motor only turns from about 0.2 (its dead zone - normal riding at 0.02 .. 0.13 was not felt at
+     all), so anything there starts just over it (FLOOR). Above that a curve (CURVE, x^1.8): what goes on all the time - a black line,
+     the grip in use, a small slide - stays light, just over the floor (Benedikt: "permanent nach starkem Rumble ... anstrengend"),
+     and only the big things come through hard - the slide about to put it down, a kerb's strong beat, a landing, a hit (those two
+     straight, not on the curve). */
+  const FLOOR = { strong: 0.2, weak: 0.22 }, CURVE = 1.8;
   function mix(s, phase) {
-    const v = (k) => clamp(s[k] || 0, 0, 1), on = phase ? 1 : 0.3;
-    const tyre = Math.min(0.6, 0.25 * v('line') + 0.15 * v('slide') + 0.2 * v('lock') + 0.3 * v('grip') + 0.3 * v('edge'));
-    const weak = tyre + 0.2 * v('off') + 0.25 * v('kerb') * on + 0.12 * v('abs') * on;
-    const strong = 0.55 * v('kerb') * (phase ? 1 : 0.45) + 0.12 * v('off') + 0.5 * v('edge') + 0.2 * v('abs') * (phase ? 1 : 0) + Math.max(v('hit'), v('land'));
-    const r = (x) => Math.round(clamp(x, 0, 1) * 100) / 100;
-    return { strong: r(strong), weak: r(weak) };
+    const v = (k) => clamp(s[k] || 0, 0, 1), on = phase ? 1 : 0.35;
+    const weak = 0.4 * v('line') + 0.3 * v('grip') + 0.4 * v('slide') + 0.35 * v('lock') + 0.45 * v('edge') + 0.3 * v('off') + 0.35 * v('kerb') * on + 0.25 * v('abs') * on;
+    const strong = 0.35 * v('slide') + 0.5 * v('lock') + 0.8 * v('edge') + 0.3 * v('off') + 0.85 * v('kerb') * on + 0.6 * v('abs') * (phase ? 1 : 0.15);
+    const lift = (x, f, c) => (x < 0.02 ? 0 : Math.round(clamp(f + (1 - f) * Math.pow(clamp(x, 0, 1), c), 0, 1) * 100) / 100);
+    return { strong: Math.max(lift(strong, FLOOR.strong, CURVE), lift(Math.max(v('hit'), v('land')), FLOOR.strong, 1)), weak: lift(weak, FLOOR.weak, CURVE) };
   }
 
   // the pad's motors, or null: the Gamepad API's vibrationActuator with the dual-rumble effect (Chrome, Edge); anything else is none
@@ -101,7 +104,10 @@
       this.lastT = now; this.now = false; this.phase = !this.phase;
       const m = mix(this.s, this.phase);
       if (m.strong <= 0.01 && m.weak <= 0.01) { this.silence(); return; }
-      try { quiet(a.playEffect('dual-rumble', { startDelay: 0, duration: DUR, strongMagnitude: m.strong, weakMagnitude: m.weak })); this.live = a; this.last = m; }
+      try {
+        const p = a.playEffect('dual-rumble', { startDelay: 0, duration: DUR, strongMagnitude: m.strong, weakMagnitude: m.weak }); this.live = a; this.last = m; this.sent = (this.sent || 0) + 1;
+        if (p && typeof p.then === 'function') p.then((r) => { this.res = r; }, (e) => { this.err = String((e && e.message) || e); });      // (for the debug line: what the pad answered)
+      }
       catch (e) { this.live = null; }
     }
     /* the motors off now (if they were sent anything); the levels stay */
@@ -113,6 +119,6 @@
     stop() { this.silence(); for (const k in this.s) this.s[k] = 0; this.pT.hit = this.pT.land = 0; this.now = false; this.onKerb = false; }
   }
 
-  AX.Rumble = { levels, mix, kerbWheels, actuatorOf, Rumble, TICK, DUR };
+  AX.Rumble = { FLOOR, CURVE, levels, mix, kerbWheels, actuatorOf, Rumble, TICK, DUR };
   if (typeof module !== 'undefined' && module.exports) module.exports = AX;
 })(typeof window !== 'undefined' ? window : globalThis);

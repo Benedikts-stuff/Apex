@@ -58,15 +58,15 @@ try {
   let c = await calls();
   ok(inRange(c) && c.length >= 7 && c.length <= 11, 'a kerb: ' + c.length + ' effects in 1 s, magnitudes in 0 .. 1');
   const strongs = c.slice(-6).map((o) => o.strongMagnitude);      // (the first may still carry the front coming down from the launch's wheelie)
-  ok(Math.max(...strongs) > Math.min(...strongs.slice(3)) && Math.max(...strongs) <= 0.6 && Math.min(...strongs) >= 0.15, 'a kerb: strong and soft in turn, 0.15 .. 0.6 (' + strongs.join(' ') + ')');
-  // a small slide well inside the grip: the weak motor only, faint
+  ok(Math.max(...strongs) > Math.min(...strongs.slice(3)) && Math.max(...strongs) >= 0.45 && Math.min(...strongs) >= 0.2, 'a kerb: strong and soft in turn, all clear of the dead zone (' + strongs.join(' ') + ')');
+  // a small slide well inside the grip: felt, light, just over the motors' dead zone
   await clear(); await force('this.fx.rearSkid = 0.5; this.tyreG = 0.5'); await frames(60);
   c = await calls(); const small = c.slice(-3);
-  ok(inRange(c) && small.every((o) => o.weakMagnitude > 0.05 && o.weakMagnitude < 0.2 && o.strongMagnitude === 0), 'a small slide: faint, the weak motor only (' + c.map((o) => o.weakMagnitude + '/' + o.strongMagnitude).join(' ') + ')');
+  ok(inRange(c) && small.every((o) => o.weakMagnitude >= 0.22 && o.weakMagnitude < 0.4 && o.strongMagnitude >= 0.2 && o.strongMagnitude < 0.35), 'a small slide: felt, light (' + c.map((o) => o.weakMagnitude + '/' + o.strongMagnitude).join(' ') + ')');
   // the same slide about to put it down (the tyre gauge past its line): both motors, much stronger
   await clear(); await force('this.fx.rearSkid = 0.9; this.tyreG = 1.6'); await frames(60);
   c = await calls(); const big = c.slice(-3);
-  ok(inRange(c) && big.every((o) => o.weakMagnitude > 0.4 && o.strongMagnitude >= 0.25), 'a slide close to the crash: both motors (' + big.map((o) => o.weakMagnitude + '/' + o.strongMagnitude).join(' ') + ')');
+  ok(inRange(c) && big.every((o) => o.weakMagnitude >= 0.8 && o.strongMagnitude >= 0.6), 'a slide close to the crash: both motors, hard (' + big.map((o) => o.weakMagnitude + '/' + o.strongMagnitude).join(' ') + ')');
   // the front coming down after a wheelie: one thump, sent within a frame
   await force(null); await frames(60); await clear();
   await force('if (!window.LANDED) { window.LANDED = 1; this.fx.landing = 0.6; }'); await frames(2);      // (the step in one frame, the effect as the next begins: 17 ms)
