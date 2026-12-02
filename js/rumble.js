@@ -51,19 +51,21 @@
     };
   }
 
-  /* the two motors from the smoothed levels s. The strong motor (the deep, heavy one - the one the hands really feel) carries the
-     ground and the danger: the kerb's teeth and the ABS (strong and soft in turn, tick by tick - phase - a steady beat, never random),
-     the grass, the slide, the lock and the edge growing towards the crash, a wheel landing, a hit. The weak one (the fine, fast buzz)
-     is the tyre: the black line, the grip in use, the slide. Each motor only turns from about 0.2 (its dead zone - a first version
-     that sent 0.02 .. 0.13 in normal riding was not felt at all): anything there is lifted over it (FLOOR), so a faint black line is
-     faint but felt, and the most is 1. */
-  const FLOOR = { strong: 0.2, weak: 0.25 };
+  /* the two motors from the smoothed levels s. The strong motor (the deep, heavy one) carries the ground and the danger: the kerb's
+     teeth and the ABS (strong and soft in turn, tick by tick - phase - a steady beat, never random), the grass, the slide, the lock
+     and the edge growing towards the crash, a wheel landing, a hit. The weak one (the fine, fast buzz) is the tyre: the black line,
+     the grip in use, the slide. Each motor only turns from about 0.2 (its dead zone - normal riding at 0.02 .. 0.13 was not felt at
+     all), so anything there starts just over it (FLOOR). Above that a curve (CURVE, x^1.8): what goes on all the time - a black line,
+     the grip in use, a small slide - stays light, just over the floor (Benedikt: "permanent nach starkem Rumble ... anstrengend"),
+     and only the big things come through hard - the slide about to put it down, a kerb's strong beat, a landing, a hit (those two
+     straight, not on the curve). */
+  const FLOOR = { strong: 0.2, weak: 0.22 }, CURVE = 1.8;
   function mix(s, phase) {
     const v = (k) => clamp(s[k] || 0, 0, 1), on = phase ? 1 : 0.35;
-    const weak = 0.55 * v('line') + 0.35 * v('grip') + 0.45 * v('slide') + 0.35 * v('lock') + 0.45 * v('edge') + 0.35 * v('off') + 0.35 * v('kerb') * on + 0.25 * v('abs') * on;
-    const strong = 0.2 * v('line') + 0.45 * v('slide') + 0.55 * v('lock') + 0.8 * v('edge') + 0.4 * v('off') + 0.85 * v('kerb') * on + 0.6 * v('abs') * (phase ? 1 : 0.15) + Math.max(v('hit'), v('land'));
-    const lift = (x, f) => (x < 0.02 ? 0 : Math.round(clamp(f + (1 - f) * x, 0, 1) * 100) / 100);
-    return { strong: lift(strong, FLOOR.strong), weak: lift(weak, FLOOR.weak) };
+    const weak = 0.4 * v('line') + 0.3 * v('grip') + 0.4 * v('slide') + 0.35 * v('lock') + 0.45 * v('edge') + 0.3 * v('off') + 0.35 * v('kerb') * on + 0.25 * v('abs') * on;
+    const strong = 0.35 * v('slide') + 0.5 * v('lock') + 0.8 * v('edge') + 0.3 * v('off') + 0.85 * v('kerb') * on + 0.6 * v('abs') * (phase ? 1 : 0.15);
+    const lift = (x, f, c) => (x < 0.02 ? 0 : Math.round(clamp(f + (1 - f) * Math.pow(clamp(x, 0, 1), c), 0, 1) * 100) / 100);
+    return { strong: Math.max(lift(strong, FLOOR.strong, CURVE), lift(Math.max(v('hit'), v('land')), FLOOR.strong, 1)), weak: lift(weak, FLOOR.weak, CURVE) };
   }
 
   // the pad's motors, or null: the Gamepad API's vibrationActuator with the dual-rumble effect (Chrome, Edge); anything else is none
@@ -117,6 +119,6 @@
     stop() { this.silence(); for (const k in this.s) this.s[k] = 0; this.pT.hit = this.pT.land = 0; this.now = false; this.onKerb = false; }
   }
 
-  AX.Rumble = { FLOOR, levels, mix, kerbWheels, actuatorOf, Rumble, TICK, DUR };
+  AX.Rumble = { FLOOR, CURVE, levels, mix, kerbWheels, actuatorOf, Rumble, TICK, DUR };
   if (typeof module !== 'undefined' && module.exports) module.exports = AX;
 })(typeof window !== 'undefined' ? window : globalThis);
