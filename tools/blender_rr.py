@@ -7,6 +7,7 @@ restyled into a bike of our own - own side panels and nose, own livery, no makes
            python3 tools/pack_bikes.py rr
   SHOTS    preview views to render into blender/renders/<PREFIX>_<view>.png
   ROOT     the checkout to read from and write into (default: the main checkout); SRC: the .atlo (default ROOT + assets/...)
+  SPONSORS False: the bike without its SBK livery (the sponsors' lettering and the silencer's APEX badge); ADPOS / LOGO_AT move them
 
 Game coordinates as in tools/blender_kit.py: x forward, y up, z lateral (right = +z), origin on the ground at mid wheelbase. Blender: X = x, Y = -z, Z = y.
 The .atlo holds its geometry as text: <Points> (x y z in cm: x across, the bike's right = +x; y along it, the front = +y; z up) and <Polygons>
@@ -472,6 +473,172 @@ if 'body' in STAGES:
         bm.to_mesh(o.data); bm.free(); return n
     res['stripe'] = stripe(BASE, BLACK, NEON, (-0.10, 0.205), (0.40, 0.262), 0.009, 0.38)
 
+    # ---- the SBK livery (Benedikt 2026-12-02: "Werbeschriftzuege ... und auf den Auspuff ein Logo"): sponsors from the game's own world - the firms
+    # on the coast circuits' trackside boards (js/passstyle.js ADS.coast), in their board colours - and our own parts brand on the silencer.
+    # No real make anywhere. MAREVIA (the ferries) is the main sponsor: large on the side panels and on the nose's flanks, white with the
+    # light-blue foot stripe of its board; SOLFIORA (sun cream) in its orange on the belly pan; IL GRONGO (the osteria) in cream on the tail
+    # with the bike's name; GIRAVENTO (scooter hire) in its teal along the screen's top edge. SPONSORS = False builds the plain bike.
+    if globals().get('SPONSORS', True):
+        W_ = mat('G_rrwhite', 'f6f7f8'); MAR_AC = mat('G_rrmarevia', '7fc3e6'); SOL = mat('G_rrsolfiora', 'f4b23c'); GRO = mat('G_rrgrongo', 'f3efe6')
+        GIR = mat('G_rrgiravento', '1f8a86')
+        def bvh_of(objs, isl=None, slots=None):
+            """one ray-cast tree over objects built in world space (BASE: only the faces of the pieces isl, of the materials slots)"""
+            vs, ps = [], []
+            for o in objs:
+                me = o.data; off = len(vs); vs += [v.co.copy() for v in me.vertices]
+                il = [0] * len(me.polygons)
+                if isl is not None: me.attributes['isl'].data.foreach_get('value', il)
+                for p in me.polygons:
+                    if isl is not None and il[p.index] not in isl: continue
+                    if slots is not None and p.material_index not in slots: continue
+                    ps.append([off + i for i in p.vertices])
+            return BVHTree.FromPolygons(vs, ps)
+        def glyphs(text, h, L=None, shear=0.2, bold=0.022, track=1.04, step=0.012):
+            """the word set in Blender's own typeface as a flat mesh (x: along the reading line, y: up), letter height h, at most L long (the
+            letters shrink to fit), split finely (step) so it follows a curved panel; returns the mesh and its scale (font unit -> metre)"""
+            cu = bpy.data.curves.new(OBJPRE + 'txt', 'FONT'); cu.body = text; cu.size = 1.0; cu.shear = shear; cu.align_x = 'CENTER'; cu.align_y = 'CENTER'
+            cu.resolution_u = 4; cu.offset = bold; cu.space_character = track
+            ob = bpy.data.objects.new(OBJPRE + 'txt', cu); scene.collection.objects.link(ob)
+            me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(ob); bpy.data.curves.remove(cu)
+            bm = bmesh.new(); bm.from_mesh(me); bpy.data.meshes.remove(me)
+            wd = max(v.co.x for v in bm.verts) - min(v.co.x for v in bm.verts); k = h / 0.72
+            if L: k = min(k, L / wd)
+            bmesh.ops.triangulate(bm, faces=bm.faces[:])
+            for rep in range(5):
+                es = [e for e in bm.edges if e.calc_length() * k > step]
+                if not es: break
+                bmesh.ops.subdivide_edges(bm, edges=es, cuts=1); bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+            return bm, k, wd * k
+        def strip2d(a0, a1, b0, b1, slant=0.2, step=0.012):
+            """a flat strip from a0 to a1 along the line and b0 to b1 across it, its ends slanted like the italic letters, in metres"""
+            bm = bmesh.new(); na = max(2, int((a1 - a0) / step)); nb = max(1, int((b1 - b0) / step)); G2 = []
+            for j in range(nb + 1):
+                b = b0 + (b1 - b0) * j / nb; G2.append([bm.verts.new((a0 + (a1 - a0) * i / na + b * slant, b, 0)) for i in range(na + 1)])
+            for j in range(nb):
+                for i in range(na): bm.faces.new([G2[j][i], G2[j][i + 1], G2[j + 1][i + 1], G2[j + 1][i]])
+            return bm
+        def side_place(c, sd, tilt):
+            """reading coordinates (a, b) in metres on the side sd (+1 right, -1 left) -> a ray from outside onto the bike: the line through c
+            (side view) at the angle tilt (rising to the front), read from the front on the right side and from the back on the left"""
+            ct, st = math.cos(tilt), math.sin(tilt)
+            return lambda a, b: (V(c[0] + a * sd * ct - b * st, c[1] + a * sd * st + b * ct, sd * 1.0), Vector((0, sd, 0)))
+        def front_place(c):
+            """(a, b) in metres seen from the front (a to the viewer's right = the bike's left), c = (across, up)"""
+            return lambda a, b: (V(2.0, c[1] + b, c[0] - a), Vector((-1, 0, 0)))
+        def lay(name, bm, k, T, place, out, m, lift=0.0016):
+            """drop every point of a flat mesh (font units, scale k) onto the tree T along the rays place(a, b), lifted a hair off the surface"""
+            bad = []
+            dist = []
+            for vv in bm.verts:
+                o, d = place(vv.co.x * k, vv.co.y * k); hh = T.ray_cast(o, d)
+                if hh[0] is not None: vv.co = hh[0] + hh[1] * lift; dist.append(hh[3])
+                else: bad.append((vv, o, d))
+            res.setdefault('ad_miss', {})[name] = len(bad)
+            for (vv, o, d) in bad:                                   # a ray past a crack in the panel: the nearest point of the surface instead
+                hh = T.find_nearest(o + d * (sum(dist) / len(dist))); vv.co = hh[0] - d * lift
+            bm.normal_update()
+            for f_ in bm.faces:
+                if f_.normal.dot(out) < 0: f_.normal_flip()
+            return obj_from_bm(bm, name, m, 'body', 80)
+        def normal_place(T, c, sd, tilt, wd, hh):
+            """like side_place, but the word is laid along the surface's mean normal under it (sampled over the word's box from the side), so it
+            is not stretched where the panel turns away (the nose's flanks, the tail's facets)"""
+            sp_ = side_place(c, sd, tilt); P, N = [], Vector()
+            for i in range(9):
+                for j in range(5):
+                    o, d = sp_(wd * (i / 8 - 0.5), hh * (j / 4 - 0.5)); h_ = T.ray_cast(o, d)
+                    if h_[0] is not None: P.append(h_[0]); N += h_[1] if h_[1].y * sd < 0 else -h_[1]
+            n = N.normalized(); h0 = T.ray_cast(*sp_(0.0, 0.0)); P0 = h0[0] if h0[0] is not None else sum(P, Vector()) / len(P)
+            dg = V(sd * math.cos(tilt), math.sin(tilt), 0); R = (dg - n * dg.dot(n)).normalized(); B = n.cross(R)
+            if B.z < 0: B = -B
+            return lambda a, b: (P0 + R * a + B * b + n * 0.3, -n)
+        def ad(name, text, T, c, h, m, tilt=0.0, L=None, sides=(-1, 1), bar=None, **kw):
+            """a sponsor on both flanks: the word (centre c in the side view) and, if bar = (material, gap, height), a stripe under it"""
+            for sd in sides:
+                bm, k, wd = glyphs(text, h, L, **kw); pl = normal_place(T, c, sd, tilt, wd, k * 0.72); out = V(0, 0, sd)
+                lay('ad_%s%d' % (name, sd + 1), bm, k, T, pl, out, m)
+                if bar:
+                    hh_ = k * 0.72                                                       # the letters' real height (after the fit to L)
+                    lay('ad_%sbar%d' % (name, sd + 1), strip2d(-wd / 2 - 0.004, wd / 2 + 0.004, -hh_ / 2 - bar[1] - bar[2], -hh_ / 2 - bar[1]), 1.0, T, pl, out, bar[0], lift=0.0014)
+                res.setdefault('ads', {})[name] = [round(wd, 3), round(k * 0.72, 4)]
+        PANELS = bvh_of([scene.objects[OBJPRE + 'sidepanel-1'], scene.objects[OBJPRE + 'sidepanel1']])
+        FAIRT = bvh_of([BASE], isl={200}, slots={BLACK})
+        TAILT = bvh_of([BASE], isl={201}, slots={BLACK})
+        SCRT = bvh_of([BASE], isl={246})
+        AD = globals().get('ADPOS', {})
+        # MAREVIA large under the side panels' vents, rising with them; the stripe under it in the board's light blue
+        ad('marevia', 'MAREVIA', PANELS, AD.get('flank', (0.262, 0.523)), 0.050, W_, tilt=VENT_ANG, L=0.27, bar=(MAR_AC, 0.006, 0.007), bold=0.045, shear=0.32)
+        # and again on the nose's flanks, under the screen
+        ad('mareviaN', 'MAREVIA', FAIRT, AD.get('nose', (0.665, 0.790)), 0.028, W_, tilt=AD.get('nosetilt', -0.05), L=0.14, bold=0.045, shear=0.3)
+        ad('solfiora', 'SOLFIORA', FAIRT, AD.get('belly', (0.05, 0.172)), 0.034, SOL, tilt=0.114, L=0.25)
+        # the tail: IL GRONGO along its flank, the bike's name on the fin at its front (the seat cowl's flank, facing forward and out)
+        ad('grongo', 'IL GRONGO', TAILT, AD.get('tail', (-0.695, 0.878)), 0.017, GRO, tilt=AD.get('tailtilt', -0.38), L=0.135)
+        ad('saetta', 'SAETTA', TAILT, AD.get('name', (-0.627, 0.943)), 0.022, W_, tilt=AD.get('nametilt', 0.05), L=0.10, bold=0.035, shear=0.3)
+        bm, k, wd = glyphs('GIRAVENTO', 0.020, 0.14, shear=0.15)
+        lay('ad_giravento', bm, k, SCRT, front_place(AD.get('screen', (0.0, 1.12))), V(1, 0, 0), GIR, lift=0.0012)
+        res['ads']['giravento'] = [round(wd, 3), round(k * 0.72, 4)]
+
+        # ---- the silencer's badge, the same as the TERRA's slip-on (tools/blender_terra.py): our own parts brand, APEX in a bold sans and
+        # TITANIO small under it, near black on a polished titanium plate with a rivet at each end, 16 x 4.4 cm, on the can's upper outer face
+        # (the side the chase camera and the garage look at), reading towards the front. Every point is dropped onto the can along the face's
+        # normal; the plate 1.2 mm proud with a rim down to the can, the letters on it
+        from mathutils.geometry import delaunay_2d_cdt
+        S_CAN = SLOTNAMES.index('Color_004')
+        CANT = bvh_of([BASE], isl={207}, slots={S_CAN})
+        il = [0] * len(BASE.data.polygons); BASE.data.attributes['isl'].data.foreach_get('value', il)
+        def verts_of(slot): return np.array([tuple(BASE.data.vertices[i].co) for p in BASE.data.polygons if il[p.index] == 207 and p.material_index == slot for i in p.vertices])
+        Pc = verts_of(S_CAN); c0 = Pc.mean(0); ax = np.linalg.svd(Pc - c0)[2][0]; ax = ax if ax[0] < 0 else -ax        # the can's axis, pointing back (and up)
+        tc = (Pc - c0) @ ax
+        AXv = Vector(ax); UP_ = math.radians(globals().get('LOGO_UP', 28))                # the face: out to the right, turned up this far
+        N3 = Vector((0, -math.cos(UP_), math.sin(UP_))); N3 = (N3 - AXv * N3.dot(AXv)).normalized()
+        U3 = -AXv; W3 = N3.cross(U3)
+        if W3.z < 0: W3 = -W3
+        # the plate's centre along the can (from its middle, backwards): the can's round part between its hanger strap (about -0.08 to -0.04)
+        # and the chamfer of its end cap (from about 0.145), measured on the side view
+        LT = globals().get('LOGO_AT', 0.045)
+        C3 = Vector(c0) + AXv * LT
+        res['can'] = dict(t=[round(float(tc.min()), 3), round(float(tc.max()), 3)], at=round(LT, 3))
+        def drop(u, w, lift):
+            o = C3 + U3 * u + W3 * w + N3 * 0.1; h_ = CANT.ray_cast(o, -N3); assert h_[0] is not None, ('logo', u, w)
+            return h_[0] + N3 * lift
+        # the can is faceted: the plate's face is one smooth quadratic over it (its heights along N3), lifted to clear every facet edge, so the
+        # polished plate does not dent along the facets
+        PU, PW, PR = 0.080, 0.022, 0.007
+        SMP = np.array([(u, w, float((drop(u, w, 0.0) - C3).dot(N3))) for u in np.arange(-PU - 0.004, PU + 0.0041, 0.004) for w in np.arange(-PW - 0.004, PW + 0.0041, 0.004)])
+        def quad(u, w): return np.stack([np.ones_like(u), u, w, u * u, u * w, w * w], -1)
+        qc = np.linalg.lstsq(quad(SMP[:, 0], SMP[:, 1]), SMP[:, 2], rcond=None)[0]; qlift = float((SMP[:, 2] - quad(SMP[:, 0], SMP[:, 1]) @ qc).max())
+        res['can']['plate_fit_mm'] = round(qlift * 1000, 2)
+        def face(u, w, lift): return C3 + U3 * u + W3 * w + N3 * (float(quad(np.array(u), np.array(w)) @ qc) + qlift + lift)
+        X_badge = mat('X_rrbadge', 'cfccc4'); M_logo = mat('M_rrlogo', '141416'); C_rivet = mat('C_rrrivet', 'e4e7ea')
+        def rrect(hu, hw, r, n=6):
+            out = []
+            for cu_, cw_, a0 in ((hu - r, hw - r, 0), (-(hu - r), hw - r, 90), (-(hu - r), -(hw - r), 180), (hu - r, -(hw - r), 270)):
+                for k_ in range(n + 1): a = math.radians(a0 + 90 * k_ / n); out.append((cu_ + r * math.cos(a), cw_ + r * math.sin(a)))
+            return out
+        OL = rrect(PU, PW, PR); inner = [(u, w) for u in np.arange(-PU + 0.004, PU - 0.002, 0.005) for w in np.arange(-PW + 0.004, PW - 0.002, 0.005) if inpoly((u, w), rrect(PU - 0.002, PW - 0.002, PR))]
+        vin = [Vector(q) for q in OL + inner]; ein = [(i, (i + 1) % len(OL)) for i in range(len(OL))]
+        vc_, ed_, fc_, ov_, oe_, of_ = delaunay_2d_cdt(vin, ein, [], 0, 1e-7)
+        bm = bmesh.new(); top_ = [bm.verts.new(face(v.x, v.y, 0.0012)) for v in vc_]
+        for f in fc_:
+            c_ = (sum(vc_[i].x for i in f) / len(f), sum(vc_[i].y for i in f) / len(f))
+            if inpoly(c_, OL): bm.faces.new([top_[i] for i in f])
+        base_ = [bm.verts.new(drop(u, w, -0.0004)) for (u, w) in OL]; ix_ = [min(range(len(vc_)), key=lambda i: (vc_[i].x - u) ** 2 + (vc_[i].y - w) ** 2) for (u, w) in OL]
+        for k_ in range(len(OL)): bm.faces.new([top_[ix_[k_]], base_[k_], base_[(k_ + 1) % len(OL)], top_[ix_[(k_ + 1) % len(OL)]]])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); bm.normal_update()
+        if sum((f.normal.dot(N3) for f in bm.faces if len(f.verts) == 3)) < 0:
+            for f in bm.faces: f.normal_flip()
+        PLT = bvh_of([obj_from_bm(bm, 'slipbadge', X_badge, 'body', 30)])            # the letters and rivets sit on the plate's face
+        for nm_, txt, h_, wc, trk, bld in (('sliplogo', 'APEX', 0.020, 0.0045, 1.35, 0.055), ('sliplogo2', 'TITANIO', 0.0062, -0.0125, 2.0, 0.045)):
+            bm, k, wd = glyphs(txt, h_, shear=0.0, bold=bld, track=trk, step=0.004)
+            lay(nm_, bm, k, PLT, lambda a, b, wc=wc: (C3 + U3 * a + W3 * (wc + b) + N3 * 0.1, -N3), N3, M_logo, lift=0.0009)
+            res.setdefault('logo', {})[nm_] = round(wd, 3)
+        for su in (-1, 1):                                                  # the two rivets: low domes, r 2.8 mm
+            bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=6, radius=0.0028)
+            P_ = face(su * (PU - 0.0085), 0.0, 0.0012)
+            for v in bm.verts: d_ = v.co.dot(N3); v.co = P_ + (v.co - N3 * d_) + N3 * (d_ * 0.45)
+            obj_from_bm(bm, 'sliprivet%d' % (su + 1), C_rivet, 'body', 60)
+        res['livery_tris'] = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in scene.objects if o.name.startswith((OBJPRE + 'ad_', OBJPRE + 'slip')))
+
     res['body'] = True
 
 # ------------------------------------------------------------------ what the game's rig has to know (js/models.js SPRUNG.rr), measured on the model
@@ -561,8 +728,8 @@ if EXPORT:
     for o in allobj: o.select_set(True)
     vl.objects.active = allobj[0]
     bpy.ops.object.bake(type='AO', target='VERTEX_COLORS', use_clear=True)
-    for o in allobj:      # the base colour of each face's material, shaded by the AO (lettering lies flat on its panel: no shade of its own; light and screen: white)
-        me = o.data; ca = me.color_attributes['Col']; flat = o.name.startswith(OBJPRE + 'num')
+    for o in allobj:      # the base colour of each face's material, shaded by the AO (lettering - the number, the sponsors, the silencer's logo - lies flat on its panel: no shade of its own; light and screen: white)
+        me = o.data; ca = me.color_attributes['Col']; flat = o.name.startswith((OBJPRE + 'num', OBJPRE + 'ad_', OBJPRE + 'sliplogo'))
         for poly in me.polygons:
             m = me.materials[poly.material_index]; base = (1, 1, 1) if m.name[:2] in ('L_', 'P_') else m['apex_col']
             for li in poly.loop_indices:
@@ -594,7 +761,7 @@ if SHOTS:
     DIRS = {'side': ((0, 0.0, 1), 0), 'sideL': ((0, 0.0, -1), 0), 'front': ((1, 0.03, 0), 0), 'rear': ((-1, 0.05, 0), 0), 'top': ((0.001, 1, 0), 0),
             'q1': ((0.8, 0.32, 1), 1), 'q2': ((0.8, 0.32, -1), 1), 'q3': ((-0.85, 0.36, 1), 1), 'q4': ((-0.85, 0.36, -1), 1)}
     CLOSE = {'nose': ((1.9, 1.0, 0.75), (0.55, 0.85, 0.0), 55), 'noseF': ((2.4, 0.95, 0.0), (0.6, 0.85, 0.0), 60), 'gills': ((0.5, 0.75, 1.9), (0.15, 0.62, 0.0), 50),
-             'tail': ((-1.8, 1.25, 1.1), (-0.65, 0.85, 0.0), 50)}
+             'tail': ((-1.8, 1.25, 1.1), (-0.65, 0.85, 0.0), 50), 'exhaust': ((-0.40, 0.80, 1.15), (-0.66, 0.55, 0.19), 85)}
     CLOSE.update(globals().get('VIEWS', {}))
     for v in SHOTS:
         d, persp = DIRS.get(v, ((1, 0.3, 1), 1)); dv = V(*d).normalized(); ortho = not persp
