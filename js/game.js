@@ -1239,6 +1239,10 @@
     return e;
   }
   function loadBoard() { boardOf(S.track, S.bbike || 'all', true); renderMenu(); }
+  // every track's leaderboard (its top 3, your best) fetched in the background once the menu is up and the server answers, one
+  // after another so the bikes loading behind the menu keep the line: a track's card then shows them the moment you pick it
+  // (Benedikt, 02.12.); boardOf's 30 s refresh keeps them current and shows the last ones while it fetches
+  function prefetchBoards() { MENU_TRACKS.forEach((id, i) => setTimeout(() => { if (G.state === 'menu') boardOf(id, 'all'); }, 300 + i * 350)); }
   const bikeShort = (id) => escH((AX.BIKES[id] || { name: id }).name.split(' ')[0]);
   // rows as table lines; 'pick' (a list of places) leaves gaps as a line of dots
   const wetMark = (r) => (r.weather === 'wet' ? ' <span class="wet">' + T.wetMark + '</span>' : '');      // (dry is the default and stays unmarked)
@@ -2828,7 +2832,7 @@
       try { await AX.Garage.build(garage, { renderer }); } catch (e) { console.warn('garage', e); }      // (the menu comes anyway: the garage falls back to a bare stage, js/garage.js)
       toMenu(); G._ready = true;
       // the other bikes behind the menu, one by one: each one in, its card gets its picture
-      AX.Assets.loadOtherBikes(() => { if (!MS.profT) MS.profT = setTimeout(makeProfiles, 60); }); show('loading', false); requestAnimationFrame(frame); setTimeout(welcomeName, 700); AX.Online.check().then(() => { if (G.state === 'menu') renderMenu(); });
+      AX.Assets.loadOtherBikes(() => { if (!MS.profT) MS.profT = setTimeout(makeProfiles, 60); }); show('loading', false); requestAnimationFrame(frame); setTimeout(welcomeName, 700); AX.Online.check().then((up) => { if (G.state === 'menu') renderMenu(); if (up) prefetchBoards(); });
       const lc = AX.Online.Lobby.cleanCode(new URLSearchParams(location.search).get('lobby'));
       const join = () => { if (lc) AX.Online.check().then((up) => { if (up) needName(() => joinLobby(lc)); }); };
       if (lc) G.linkLobby = lc;
