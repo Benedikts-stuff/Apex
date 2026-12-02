@@ -1,0 +1,99 @@
+/* APEX: the pad's rumble in the real game (js/rumble.js). A fake pad whose vibrationActuator writes down every playEffect / reset:
+   the settings row VIBRATION (AN / AUS, by click), nothing in the menu, a kerb, a slide and a crash send effects with magnitudes in
+   0 .. 1, nothing with VIBRATION AUS or in the pause, then a pad without an actuator and no pad at all ride on with no console errors.
+   The kerb, the slide and the crash are put on the player's step afterwards (its fx, read only by the rumble), not ridden: the check is
+   about what the rumble does with them. The tool drives the frames, 60 a second (G._manual, G._noRender), as pad_hints.check does.
+   Writes rumble-settings.png when run with SHOTS=dir.   node tools/ui/rumble.check.mjs */
+import fs from 'fs';
+import path from 'path';
+import { startServer, openGame, sleep } from './lib.mjs';
+
+let bad = 0;
+const ok = (c, msg) => { process.stderr.write((c ? 'ok   ' : 'FAIL ') + msg + '\n'); if (!c) bad++; };
+const shots = process.env.SHOTS;
+const XB = { id: 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)', mapping: 'standard', buttons: [0, 0, 0, 0, 0, 0, 0, 1] };
+const IDLE = Object.assign({}, XB, { buttons: [] });
+
+const srv = await startServer();
+let page;
+try {
+  page = await openGame(srv.port, { settings: { track: 'waldring', bike: 'corsa', pick: 'tt', lang: 'de' }, size: [1280, 720] });
+  const frames = (n) => page.ev(`(() => { const G = APEX; let t = G._t || performance.now(); for (let i = 0; i < ${n}; i++) { t += 1000 / 60; G._noRender = true; G._r.frame(t); } G._t = t; })()`);
+  // the pad (pad(state) of lib.mjs) with a motor that writes down what it is sent
+  const padWithMotor = async (state) => { await page.pad(state); await page.ev(`(() => { window.RUM = window.RUM || { calls: [], resets: 0 }; const p = navigator.getGamepads()[0]; p.vibrationActuator = { effects: ['dual-rumble', 'trigger-rumble'], playEffect(t, o) { RUM.calls.push(Object.assign({ t }, o)); return Promise.resolve('complete'); }, reset() { RUM.resets++; return Promise.resolve('complete'); } }; })()`); };
+  const calls = () => page.ev('RUM.calls'), clear = () => page.ev('RUM.calls = []; RUM.resets = 0');
+  // what the player's step leaves in fx, from now on (null: the bike's own again)
+  const force = (js) => page.ev(`(() => { const p = APEX.player; if (!p._step0) p._step0 = p.step; ${js ? `p.step = function (dt, i) { const r = p._step0.call(this, dt, i); ${js}; return r; }` : 'p.step = p._step0'}; })()`);
+  const inRange = (c) => c.length > 0 && c.every((o) => o.t === 'dual-rumble' && o.strongMagnitude >= 0 && o.strongMagnitude <= 1 && o.weakMagnitude >= 0 && o.weakMagnitude <= 1 && o.duration > 0);
+
+  await page.waitFor('window.APEX && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")', 120000);
+  ok(await page.ev('typeof AX.Rumble.Rumble') === 'function' && await page.ev('APEX._settings.rumble') === 'on', 'js/rumble.js is loaded, VIBRATION is AN by default');
+
+  // the menu: a pad in the hand, no rumble
+  await page.ev('APEX._manual = true; APEX._noRender = true'); await sleep(300); await page.ev('APEX._r.resetClock()');
+  await padWithMotor(XB); await frames(4); await padWithMotor(IDLE); await frames(60);
+  ok(await page.ev('APEX.device') === 'pad' && (await calls()).length === 0, 'the menu with a pad: nothing sent');
+
+  // the settings row: VIBRATION with AN, a click on › makes it AUS, again AN
+  await page.ev('APEX._ui.goScr("settings")'); await frames(2);
+  const row = () => page.ev('(() => { const r = [...document.querySelectorAll("#mList .m-item")].find((e) => /VIBRATION/.test(e.textContent)); return r ? r.querySelector(".val > span").textContent : null; })()');
+  ok(await row() === 'AN', 'settings: the row VIBRATION shows AN (' + await row() + ')');
+  if (shots) { fs.mkdirSync(shots, { recursive: true }); await page.ev('(() => { APEX._manual = false; APEX._noRender = false; })()'); await sleep(2500); await page.shot(path.join(shots, 'rumble-settings.png')); await page.ev('APEX._manual = true; APEX._noRender = true'); await sleep(300); await page.ev('APEX._t = 0; APEX._r.resetClock()'); }
+  const click = () => page.ev('[...document.querySelectorAll("#mList .m-item")].find((e) => /VIBRATION/.test(e.textContent)).querySelector("[data-d=\\"1\\"]").click()');
+  await click(); await frames(2);
+  ok(await row() === 'AUS' && await page.ev('APEX._settings.rumble') === 'off' && await page.ev('JSON.parse(localStorage.getItem("apex3_settings")).rumble') === 'off', 'a click: AUS, saved');
+  await click(); await frames(2);
+  ok(await row() === 'AN' && await page.ev('APEX._settings.rumble') === 'on', 'a click again: AN');
+  await page.ev('APEX._ui.goScr("main")'); await frames(2);
+
+  // the race
+  await page.ev('APEX._ms.row = "start"'); await page.key('Enter');
+  for (let k = 0; k < 40 && await page.ev('APEX.state') !== 'race'; k++) { await frames(60); await sleep(50); }
+  await padWithMotor(XB); await frames(30); await padWithMotor(IDLE); await frames(5);      // (then off the throttle: the bike rolls to a stop and does not crash at the first bend, the pad stays in the hand)
+  ok(await page.ev('APEX.state') === 'race' && await page.ev('APEX.device') === 'pad' && !await page.ev('APEX.player.crashed'), 'riding with the pad (' + await page.ev('APEX.state') + ')');
+
+  // a kerb under the wheels: the strong motor pulses, about every 100 ms
+  await clear(); await force('this.surf = AX.SURF.KERB; this.fx.kerb = 0.9'); await frames(60);
+  let c = await calls();
+  ok(inRange(c) && c.length >= 7 && c.length <= 11, 'a kerb: ' + c.length + ' effects in 1 s, magnitudes in 0 .. 1');
+  const strongs = c.map((o) => o.strongMagnitude);
+  ok(Math.max(...strongs) > Math.min(...strongs.slice(3)) && Math.max(...strongs) <= 0.5, 'a kerb: strong and soft in turn, at most 0.5 (' + strongs.join(' ') + ')');
+  // a slide: the weak motor, the strong one quiet
+  await clear(); await force('this.fx.rearSkid = 0.8'); await frames(60);
+  c = await calls();
+  ok(inRange(c) && c.slice(3).every((o) => o.weakMagnitude > 0.2) && c.slice(-3).every((o) => o.strongMagnitude === 0), 'a slide: the weak motor, the strong one quiet once the kerb is gone (' + c.map((o) => o.weakMagnitude + '/' + o.strongMagnitude).join(' ') + ')');
+
+  // VIBRATION AUS: nothing sent, the motors reset
+  await page.ev('APEX._settings.rumble = "off"'); await clear(); await frames(60);
+  ok((await calls()).length === 0 && await page.ev('RUM.resets') >= 1, 'AUS while sliding: nothing sent, the motors stopped');
+  await page.ev('APEX._settings.rumble = "on"'); await frames(20);
+  // the pause: nothing
+  await page.ev('APEX._ui.togglePause()'); await clear(); await frames(60);
+  ok(await page.ev('APEX.state') === 'paused' && (await calls()).length === 0 && await page.ev('RUM.resets') >= 1, 'the pause: nothing sent, the motors stopped');
+  await page.ev('APEX._ui.togglePause(); APEX._t = 0'); await frames(10);      // (leaving the pause sets the clock to now: the tool's frames start from now as well)
+
+  // a crash: one strong, short hit
+  await force(null); await frames(30); await clear();
+  await force('if (!window.CRASHED) { window.CRASHED = 1; this.fx.crashStart = true; }'); await frames(30); await force(null);
+  c = await calls();
+  ok(inRange(c) && c.some((o) => o.strongMagnitude >= 0.8) && c.filter((o) => o.strongMagnitude >= 0.8).length <= 3, 'a crash: a strong hit for 0.25 s (' + c.map((o) => o.strongMagnitude).join(' ') + ')');
+
+  // a pad that cannot vibrate, then no pad: the ride goes on, no errors
+  await force('this.surf = AX.SURF.KERB; this.fx.kerb = 0.9');
+  await page.pad(IDLE); await frames(60);
+  ok(await page.ev('APEX.state') === 'race' && await page.ev('APEX.device') === 'pad', 'a pad without vibrationActuator: rides on');
+  await page.pad(null); await page.ev('window.dispatchEvent(Object.assign(new Event("gamepaddisconnected"), { gamepad: { index: 0, mapping: "standard", id: "x" } }))'); await frames(60);
+  ok(await page.ev('APEX.state') === 'race' && await page.ev('APEX.pad') === null, 'no pad: rides on');
+  await page.ev('navigator.getGamepads = undefined'); await frames(30);
+  ok(await page.ev('APEX.state') === 'race', 'no Gamepad API at all: rides on');
+  await force(null);
+
+  // back to the menu with the pad: nothing
+  await padWithMotor(IDLE); await frames(10); await page.ev('APEX._ui.toMenu()'); await clear(); await frames(60);
+  ok((await calls()).length === 0, 'the menu after the ride: nothing sent');
+
+  const errs = page.errors().filter((e) => !/\/api\//.test(e));      // (serve.py has no /api: the game's online parts fail to load, as they should)
+  ok(errs.length === 0, 'no console errors' + (errs.length ? ': ' + errs.join(' | ').slice(0, 600) : ''));
+} catch (e) { bad++; console.log('FAIL ' + e.message); }
+finally { if (page) await page.close(); srv.stop(); }
+process.exit(bad ? 1 : 0);
