@@ -1,7 +1,7 @@
 /* APEX: the TEMPESTA GP in the game (docs/superpowers/plans/2026-12-01-tempesta-gp.md, Task 4). Headless Chrome (tools/ui/lib.mjs, sound off), 1280x720:
    (a) it is in AX.BIKE_ORDER, right after the FUMO;
-   (b) its GARAGE card reads TEMPESTA GP and 1000 cm³ · V4, its weight (153 kg) and the four bars with DURCHZUG measured (0.66), nothing of
-       the card cut off (the label fit of menu_tabs.check.mjs);
+   (b) its GARAGE card reads TEMPESTA GP and 1000 cm³ · V4, its weight (153 kg), the four bars with DURCHZUG measured (0.66) and the
+       credit line of its CC BY model in the FUMO's and the TERRA's words, nothing of the card cut off (the label fit of menu_tabs.check.mjs);
    (c) on the stand: AX.Garage.id 'tempesta', the bike's lowest point -5 mm to 2 cm above the floor;
    (f) its clear-coat paint (SPRUNG.gp.coat) loses its sharp highlight in the styled looks (PassStyle / Look tameBike) as every other bike's
        shine does; no other bike has a clear-coat material (so the looks treat them as before);
@@ -50,12 +50,16 @@ try {
     const cut = [...c.querySelectorAll('.bk-name h3, .bk-count, .bk-kind, .bk-bars span, .bk-load')].filter((s) => { const col = s.closest('.mm-col').getBoundingClientRect(), r = s.getBoundingClientRect();
       return s.scrollWidth > s.clientWidth + 0.5 || r.left < col.left - 0.5 || r.right > col.right + 0.5; }).map((s) => s.textContent + ' ' + s.clientWidth + '/' + s.scrollWidth);
     const bars = [...c.querySelectorAll('.bk-bars span')].map((e) => [e.title, (e.nextElementSibling && e.nextElementSibling.style.getPropertyValue('--v')) || '']);
-    return { id: c.dataset.bike, name: (c.querySelector('.bk-name h3') || {}).textContent, kind: (c.querySelector('.bk-kind') || {}).textContent, count: (c.querySelector('.bk-count') || {}).textContent, cut, bars }; })()`);
+    return { id: c.dataset.bike, name: (c.querySelector('.bk-name h3') || {}).textContent, kind: (c.querySelector('.bk-kind') || {}).textContent, count: (c.querySelector('.bk-count') || {}).textContent, cut, bars, credit: (c.querySelector('.bk-credit') || {}).textContent || null }; })()`);
   ok(!!card && card.id === 'tempesta' && card.name === 'TEMPESTA GP', 'the GARAGE card is the TEMPESTA GP (' + JSON.stringify(card) + ')');
   ok(!!card && card.kind.includes('1000 cm³ · V4'), 'the card\'s engine line reads 1000 cm³ · V4 (' + (card && card.kind) + ')');
   // the card's weight (the bike alone, without the 75 kg rider) and its four bars, DURCHZUG as measured (tools/phys/pull.check.js: 0.66 of the TERRA's)
   ok(!!card && card.kind.includes('188 kW · 153 kg'), 'the card names its power and weight, 188 kW · 153 kg (' + (card && card.kind) + ')');
   ok(!!card && JSON.stringify(card.bars) === JSON.stringify([['GESCHWINDIGKEIT', '100%'], ['BESCHLEUNIGUNG', '100%'], ['DREHMOMENT', '66%'], ['HANDLING', '82%']]), 'its four bars: GESCHWINDIGKEIT 100, BESCHLEUNIGUNG 100, DREHMOMENT 66, HANDLING 82 (' + JSON.stringify(card && card.bars) + ')');
+  // its model is Kenny Vertex's CC BY 4.0 MotoGP model: the card credits it in the same words as the FUMO's and the TERRA's (CREDITS.md, ruling M-1)
+  ok(!!card && card.credit === '3D-Modell: Kenny Vertex (Sketchfab) · CC BY 4.0 · umgestaltet', 'the card\'s credit line: ' + (card && card.credit));
+  const pattern = await page.ev(`['fumo', 'tempesta', 'terra'].map((b) => (AX.BIKES[b].credit || {}).de.replace(/: .* \\(Sketchfab\\)/, ': * (Sketchfab)') + ' | ' + (AX.BIKES[b].credit || {}).en.replace(/: .* \\(Sketchfab\\)/, ': * (Sketchfab)'))`);
+  ok(new Set(pattern).size === 1, 'the FUMO, TEMPESTA and TERRA credit lines worded alike (' + pattern[0] + ')');
   ok(!!card && card.cut.length === 0 && !/^0 \//.test(card.count), '1280x720: nothing of the card cut off, its count ' + (card && card.count) + (card && card.cut.length ? ' (' + card.cut.join(', ') + ')' : ''));
 
   // (c) on the stand, standing on the floor

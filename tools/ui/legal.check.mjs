@@ -1,10 +1,15 @@
-/* APEX: the launch basics (Task 12): the legal pages are served, their links sit in the main screen's foot (new tab, noopener) and on the
+/* APEX: the launch basics (Task 12): the legal pages are served, credits.html and CREDITS.md credit every CC BY bike (FUMO, TEMPESTA, TERRA)
+   alike with its GARAGE card's credit line, their links sit in the main screen's foot (new tab, noopener) and on the
    settings page, and the notice on phones shows for a coarse pointer without a pad (touch answers it) but not on a desktop page.
    Writes shots/task-12-footer.png and shots/task-12-phone.png when run with SHOTS=dir.   node tools/ui/legal.check.mjs */
 import fs from 'fs';
 import path from 'path';
 import { spawnSync } from 'child_process';
 import { startServer, openGame, sleep, ROOT } from './lib.mjs';
+import { createRequire } from 'module';
+
+const req = createRequire(import.meta.url);
+req(path.join(ROOT, 'js/core.js')); const AXN = globalThis.AX;      // (the bike data, as the page has it)
 
 let bad = 0;
 const ok = (c, msg) => { process.stderr.write((c ? 'ok   ' : 'FAIL ') + msg + '\n'); if (!c) bad++; };
@@ -14,12 +19,25 @@ let page, ph;
 try {
   { const r = await fetch('http://127.0.0.1:' + srv.port + '/credits.html'); const t = await r.text();
     ok(r.ok && t.includes('index.html') && t.includes('style.css'), 'credits.html is served, with the look and a link back');
-    for (const k of ['Kenny Vertex', 'CC BY 4.0', 'haryaabima_visualgarage', 'OpenStreetMap', 'Ducati Lenovo Team - MotoGP26', 'MICK DOOHAN NSR 500 #4 -@HARYAABIMA_VISUALGARAGE']) ok(t.includes(k), 'credits.html names ' + k);
+    for (const k of ['Kenny Vertex', 'CC BY 4.0', 'haryaabima_visualgarage', 'arunachaljob.in', 'OpenStreetMap', 'Ducati Lenovo Team - MotoGP26', 'MICK DOOHAN NSR 500 #4 -@HARYAABIMA_VISUALGARAGE', 'BMW Motorcycle 3D']) ok(t.includes(k), 'credits.html names ' + k);
     const hrefs = Array.from(t.matchAll(/href="([^"]+)"/g)).map((m) => m[1]);
-    for (const h of ['https://sketchfab.com/3d-models/ducati-lenovo-team-motogp26-497ac78767344110a0046a3ab4a5d058', 'https://sketchfab.com/3d-models/mick-doohan-nsr-500-4-haryaabima-visualgarage-ad35fccc59d64949b5b99aa72984b36f']) ok(hrefs.includes(h), 'link to the model source ' + h.slice(0, 50));
-    ok(hrefs.filter((h) => h === 'https://creativecommons.org/licenses/by/4.0/').length >= 2, 'each model links the licence (CC BY 4.0)');
+    for (const h of ['https://sketchfab.com/3d-models/ducati-lenovo-team-motogp26-497ac78767344110a0046a3ab4a5d058', 'https://sketchfab.com/3d-models/mick-doohan-nsr-500-4-haryaabima-visualgarage-ad35fccc59d64949b5b99aa72984b36f', 'https://sketchfab.com/3d-models/bmw-motorcycle-3d-13ad7929db284c5b9bc55c6ba95d0bd4']) ok(hrefs.includes(h), 'link to the model source ' + h.slice(0, 50));
+    ok(hrefs.filter((h) => h === 'https://creativecommons.org/licenses/by/4.0/').length >= 6, 'each model links the licence (CC BY 4.0), in both languages');
     ok(!/Eigenbau|own build/i.test(t), 'credits.html makes no origin claim about other bikes'); ok(t.includes('three.js') && t.includes('MIT'), 'credits.html credits three.js (MIT)');
-    ok(!/ducati|lenovo|honda/i.test(t.replace(/Ducati Lenovo Team - MotoGP26|ducati-lenovo-team-motogp26/g, '')), 'credits.html uses no brand name beyond the source title'); }
+    ok(!/ducati|lenovo|honda|bmw|r ?1250|\bgs\b/i.test(t.replace(/Ducati Lenovo Team - MotoGP26|ducati-lenovo-team-motogp26|BMW Motorcycle 3D|bmw-motorcycle-3d/g, '')), 'credits.html uses no brand name beyond the source titles');
+    /* one attribution pattern for every bike made from someone else's CC BY model (ruling M-1): the GARAGE card's credit line, worded alike
+       ('3D-Modell: <author> (Sketchfab) · CC BY 4.0 · umgestaltet', en '3D model: ...restyled'), quoted in its CREDITS.md row, and the bike on credits.html */
+    const md = fs.readFileSync(path.join(ROOT, 'CREDITS.md'), 'utf8');
+    const CCBY = { fumo: ['haryaabima_visualgarage', 'MICK DOOHAN NSR 500 #4 -@HARYAABIMA_VISUALGARAGE'], tempesta: ['Kenny Vertex', 'Ducati Lenovo Team - MotoGP26'], terra: ['arunachaljob.in', 'BMW Motorcycle 3D'] };
+    const credited = AXN.BIKE_ORDER.filter((b) => AXN.BIKES[b].credit);
+    ok(credited.slice().sort().join() === Object.keys(CCBY).sort().join(), 'the bikes with a GARAGE credit line are the CC BY ones: ' + credited.join(', '));
+    for (const [id, [who, title]] of Object.entries(CCBY)) {
+      const c = AXN.BIKES[id].credit || {}, name = AXN.BIKES[id].name;
+      ok(c.de === '3D-Modell: ' + who + ' (Sketchfab) · CC BY 4.0 · umgestaltet' && c.en === '3D model: ' + who + ' (Sketchfab) · CC BY 4.0 · restyled', name + ': the card\'s credit line in the one pattern (' + JSON.stringify(c) + ')');
+      const row = md.split('\n').find((l) => l.startsWith('| "' + title + '"') && l.includes(' by ' + who + ' (Sketchfab, https://sketchfab.com/'));      // (the TERRA's row names the base bike in brackets after the title)
+      ok(!!row && row.includes('CC BY 4.0') && row.includes('"' + c.de + '"') && row.includes('"' + c.en + '"') && row.includes(name.split(' ')[0]), name + ': its CREDITS.md row names the source title, Sketchfab, CC BY 4.0 and quotes the card\'s line in both languages');
+      ok(t.includes(name + ': ') && (t.match(new RegExp(title.replace(/[.*+?^${}()|[\]\\#@-]/g, '\\$&'), 'g')) || []).length >= 2, name + ': on credits.html in both languages with its source title');
+    } }
   { const r = spawnSync(process.execPath, [path.join(ROOT, 'tools/ui/deploy.test.js')], { encoding: 'utf8' });
     ok(r.status === 0, 'the legal pages, the credits page and every other file the page loads survive .vercelignore (tools/ui/deploy.test.js)' + (r.status ? '\n' + r.stdout : '')); }
   for (const f of ['impressum.html', 'datenschutz.html']) { const r = await fetch('http://127.0.0.1:' + srv.port + '/' + f); const t = await r.text(); ok(r.ok && t.includes('Text folgt') && t.includes('index.html') && t.includes('style.css'), f + ' is served, with the placeholder, the look and a link back'); }

@@ -513,7 +513,7 @@ try {
   const ttl = await page.ev(`(() => { const o = {}; for (const tr of ['waldring', 'pass']) { APEX._settings.track = tr; APEX._ms.tab = 'fahren'; APEX._ui.renderMain(); const e = document.querySelector('#mMain .tk-name h3'); o[tr] = [parseFloat(getComputedStyle(e).fontSize), e.scrollWidth <= e.clientWidth]; }
     APEX._ms.tab = 'garage'; APEX._ui.renderMain(); const b = document.querySelector('#mMain .bk-name h3'); o.bike = [parseFloat(getComputedStyle(b).fontSize), b.scrollWidth <= b.clientWidth]; APEX._ms.tab = 'fahren'; APEX._ui.renderMain(); return o; })()`);
   ok(ttl.waldring[0] >= 22 && ttl.bike[0] >= 22 && ttl.pass[0] >= 19 && ttl.waldring[1] && ttl.pass[1] && ttl.bike[1], '1280x720: the card titles big and whole (' + JSON.stringify(ttl) + ')');
-  // the credit line of a bike made from someone else's model (FUMO, TERRA: CREDITS.md) whole on the card - on one or two lines, nothing cut,
+  // the credit line of a bike made from someone else's model (FUMO, TEMPESTA, TERRA: CREDITS.md) whole on the card - on one or two lines, nothing cut,
   // inside the card - at 1280x720 and 640x360, in both languages
   for (const [w, h] of [[1280, 720], [640, 360]]) {
     await page.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(200);
@@ -524,7 +524,7 @@ try {
         const bad = e.scrollWidth > e.clientWidth + 0.5 || e.scrollHeight > e.clientHeight + 0.5 || lines > 2 || r.left < q.left - 0.5 || r.right > q.right + 0.5 || r.bottom > q.bottom + 0.5 || e.textContent !== AX.BIKES[id].credit[lang];
         o[id + ' ' + lang] = (bad ? 'BAD ' : '') + lines + ' line(s), ' + Math.round(r.width) + ' px, ' + getComputedStyle(e).fontSize; }
       S.bike = b0; S.lang = l0; APEX._ms.tab = 'fahren'; APEX._ui.renderMain(); return o; })()`);
-    ok(Object.keys(cr).length >= 4 && Object.values(cr).every((v) => !/BAD|none/.test(v)), w + 'x' + h + ': the credit line on the FUMO\'s and the TERRA\'s card whole, on one or two lines, inside the card (' + JSON.stringify(cr) + ')');
+    ok(Object.keys(cr).length >= 6 && Object.values(cr).every((v) => !/BAD|none/.test(v)), w + 'x' + h + ': the credit line on the FUMO\'s, the TEMPESTA\'s and the TERRA\'s card whole, on one or two lines, inside the card (' + JSON.stringify(cr) + ')');
   }
   await page.cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }); await sleep(200);
   // one --col: the column's width written once in style.css

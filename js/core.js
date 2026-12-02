@@ -230,6 +230,7 @@
      winglets ? 0.0011 : 0.0006), and still it keeps wanting to lift. Its paint is baked into the model (no livery). */
   AX.BIKES.tempesta = {
     id: 'tempesta', name: 'TEMPESTA GP', cls: 'GP', engineLabel: '1000 cm³ · V4',
+    credit: { de: '3D-Modell: Kenny Vertex (Sketchfab) · CC BY 4.0 · umgestaltet', en: '3D model: Kenny Vertex (Sketchfab) · CC BY 4.0 · restyled' },      // (CREDITS.md; shown on the GARAGE card)
     blurb: { de: 'Ein Prototyp mit Flügeln. Das schnellste Bike – und es will ständig steigen.', en: 'A winged prototype. The fastest bike – and it never stops wanting to lift.' },
     mass: 228, power: 188, redline: 18000, idle: 1700,
     gears: [39.42, 50.8, 61.6, 71.42, 80.13, 88],      // (worked out from the gearbox below, as for every bike with one)
