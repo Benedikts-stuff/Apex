@@ -485,6 +485,11 @@
       ex: [[-0.8857, 0.7676, 0.16], [-0.8241, 0.5664, 0.0], 0.0134], exits: [[[-0.8857, 0.7676, 0.16], [-0.8241, 0.5664, 0.0], 0.0134], [[-0.9146, 0.7256, 0.16], [-0.8241, 0.5664, 0.0], 0.0134]],
       heat: { f: [0.112, 0.1474, 0.0629], r: [0.085, 0.1171, -0.0627], glow: [[[-0.8486, 0.7421, 0.16], [-0.8241, 0.5664, 0.0], 0.012], [[-0.8775, 0.7001, 0.16], [-0.8241, 0.5664, 0.0], 0.012]] },
       bar: [0.2399, 1.1528, 0.376], grip: [0.2399, 1.1528, 0.376, -0.4591, -0.0558, 0.8866], lever: [0.065, 0.006], dash: [0.5214, 1.1703, 38.2, 0.813], povMove: [0.18, 0.06, 0.08], steerMax: 0.4, gripFollow: true,
+      /* dashFit: the live display laid into the TFT's glass instead of a flat card in front of it (measured in the game on the glass's
+         triangles, in the units of the 0.17 m display before its scale): the glass leans back 13.3 deg further than dash[2] and lies
+         0.9 cm behind its centre, so the picture sits 1.5 mm in front of it; box/r: a rounded screen inside the glass's outline (a dark
+         band of glass stays round it, as on the real TFT); look 'tft': its own layout (game.js drawTftDash) */
+      dashFit: { tilt: 13.3, z: -0.0075, box: [-0.082, -0.041, 0.075, 0.017], r: 0.011, look: 'tft' },
       fit: { hip: [-0.27, 0.9552], sh: [-0.08, 1.4452, 0.06, 1.3652], foot: [-0.2332, 0.419, 0.215], leanVis: 0.84, pov: [-0.27, 1.6452, 0.36], chest: [0.125, 0.55, 0.42] } },
     corsa600: { wb: 1.38, Rr: 0.317, Rf: 0.30, rake: 24, head: [0.4145, 0.8451], PIV: [-0.1, 0.43], S0: [-0.145, 0.665], S1: [-0.208, 0.325], SPR: [-0.0287, 0.435], chain: [0.0407, 0.1037, -0.122, 110],
       hose: [[0.5461, 0.746, 0.02], [0.5466, 0.6959, 0.07], [0.5269, 0.5558, 0.093], [0.5538, 0.4583, 0.099], [0.5084, 0.3127, 0.085]], hoseSides: [-1, 1],
@@ -799,7 +804,7 @@
 
     const bike = {
       root: rootG, leanG, pitchG, bodyG, susG, steerG, wheelF, wheelR, handLevers, rider: riderRig, paint, brakeMat, spec, scale: sc,
-      Rr, Rf, hx, wfHolder, tw, tyreA: [1, 1], rT: 0.105, heat, wear, susp, flame, damper, tyre: MD && BMOD ? MD.tyre : null, povMove: MD && MD.povMove ? MD.povMove : null, steerMax: MD && MD.steerMax ? MD.steerMax : 0, steerStop: !!(MD && MD.steerMax && MD.steerStop), dashAt: MD && BMOD && MD.dash ? [MD.dash[0] * wb / BWB, MD.dash[1], (90 - MD.dash[2]) * Math.PI / 180, MD.dash[3]] : null, icoAt: MD && BMOD && MD.ico ? [MD.ico[0] * wb / BWB, MD.ico[1], (90 - MD.ico[2]) * Math.PI / 180, MD.ico[3]] : null, dive: 0, diveV: 0, steerVis: 0, shake: 0, crashedVis: false, riderHolder: null,
+      Rr, Rf, hx, wfHolder, tw, tyreA: [1, 1], rT: 0.105, heat, wear, susp, flame, damper, tyre: MD && BMOD ? MD.tyre : null, povMove: MD && MD.povMove ? MD.povMove : null, steerMax: MD && MD.steerMax ? MD.steerMax : 0, steerStop: !!(MD && MD.steerMax && MD.steerStop), dashAt: MD && BMOD && MD.dash ? [MD.dash[0] * wb / BWB, MD.dash[1], (90 - MD.dash[2]) * Math.PI / 180, MD.dash[3]] : null, dashFit: MD && BMOD && MD.dash && MD.dashFit ? MD.dashFit : null, icoAt: MD && BMOD && MD.ico ? [MD.ico[0] * wb / BWB, MD.ico[1], (90 - MD.ico[2]) * Math.PI / 180, MD.ico[3]] : null, dive: 0, diveV: 0, steerVis: 0, shake: 0, crashedVis: false, riderHolder: null,
       /* contact patches in world space (for skid marks / smoke) */
       rearContact(out) { return out.set(-hx, 0.02, 0).applyMatrix4(leanG.matrixWorld); },
       frontContact(out) { return out.set(hx, 0.02, 0).applyMatrix4(leanG.matrixWorld); },

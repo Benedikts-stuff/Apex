@@ -815,6 +815,17 @@
     const da = v.dashAt;      // the model has a dash of its own: the live display lies on its glass, no housing of ours round it
     if (da) { frame.visible = false; m.position.z = 0; g.scale.setScalar(da[3] || 0.7); g.rotation.set(0, -Math.PI / 2, 0); g.rotateX(-da[2]);      // da[3]: a smaller picture for a narrow display
       g.position.set(da[0] - 0.0025 * Math.sin(da[2]) - 0.003 * Math.cos(da[2]), da[1] - 0.0025 * Math.cos(da[2]) + 0.003 * Math.sin(da[2]), 0); }
+    const fit = da && v.dashFit;      // (the TERRA: the picture laid into the glass, a rounded screen of the glass's proportions - models.js dashFit)
+    if (fit) {
+      const [x0, y0, x1, y1] = fit.box, r = fit.r, t = fit.tilt * Math.PI / 180, s = new THREE.Shape();
+      s.moveTo(x0 + r, y0); s.lineTo(x1 - r, y0); s.quadraticCurveTo(x1, y0, x1, y0 + r); s.lineTo(x1, y1 - r); s.quadraticCurveTo(x1, y1, x1 - r, y1);
+      s.lineTo(x0 + r, y1); s.quadraticCurveTo(x0, y1, x0, y1 - r); s.lineTo(x0, y0 + r); s.quadraticCurveTo(x0, y0, x0 + r, y0);
+      const geo = new THREE.ShapeGeometry(s, 6), uv = geo.attributes.uv, ps = geo.attributes.position;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (ps.getX(i) - x0) / (x1 - x0), (ps.getY(i) - y0) / (y1 - y0));
+      m.geometry.dispose(); m.geometry = geo; m.rotation.x = t; m.position.set(0, -Math.sin(t) * fit.z, Math.cos(t) * fit.z);
+      c.height = Math.round(1024 * (y1 - y0) / (x1 - x0) / 4) * 4; v.dashLook = fit.look;
+    }
+    v.dashW = 256; v.dashH = c.height / 4;
     v.susG.add(g); v.dash = g; v.dashCtx = c.getContext('2d'); v.dashCtx.setTransform(4, 0, 0, 4, 0, 0); v.dashTex = tx; v.dashT = 0;
     // a second, small display of the model's own (icoAt: centre of its glass, lean, width): a trip computer whose LCD shows the speed (the rally bike)
     const ia = v.icoAt;
@@ -824,9 +835,10 @@
   }
   function drawDash(v, p, dt) {
     if (!v.dash) return; v.dashT -= dt; if (v.dashT > 0) return; v.dashT = 1 / 30;      // (often enough for the ABS light to flicker with its pulses)
-    const g = v.dashCtx, W = 256, H = 128, n = clamp((p.rpm - p.spec.idle) / (p.spec.redline - p.spec.idle), 0, 1);
+    const g = v.dashCtx, W = v.dashW || 256, H = v.dashH || 128, n = clamp((p.rpm - p.spec.idle) / (p.spec.redline - p.spec.idle), 0, 1);
     g.fillStyle = '#05070a'; g.fillRect(0, 0, W, H);
-    if (v.spec.style.dash === 'map') drawNavDash(g, v, p, n);      // the rally bike: a navigation display (the speed is on its trip computer)
+    if (v.dashLook === 'tft') drawTftDash(g, p, W, H);      // the TERRA: a wide touring TFT of its own
+    else if (v.spec.style.dash === 'map') drawNavDash(g, v, p, n);      // the rally bike: a navigation display (the speed is on its trip computer)
     else {
     for (let k = 0; k < 20; k++) { const on = k / 20 < n; g.fillStyle = on ? (k > 16 ? '#ff3b30' : k > 12 ? '#ffb000' : '#4cd964') : '#1a1d22'; g.fillRect(10 + k * 11.8, 10, 9, 18); }
     if (n > 0.93 && (G.time * 12 | 0) % 2) { g.fillStyle = '#3aa0ff'; g.fillRect(10, 10, 236, 18); }
@@ -853,6 +865,44 @@
       const g2 = v.icoCtx; g2.fillStyle = '#a3ac9c'; g2.fillRect(0, 0, 128, 48);
       g2.fillStyle = '#16190f'; g2.font = '700 40px "Helvetica Neue", Arial, sans-serif'; g2.textAlign = 'right'; g2.textBaseline = 'alphabetic'; g2.fillText(String(Math.round(p.speed * 3.6)), 96, 42);
       g2.font = '700 11px "Helvetica Neue", Arial, sans-serif'; g2.textAlign = 'left'; g2.fillText('km/h', 99, 42); v.icoTex.needsUpdate = true; }
+  }
+  /* the TERRA's TFT (a wide touring display, W x H about 256 x 95, its corners rounded by the screen's shape): the revs as a shallow arc
+     across the top with their thousands under it, the speed big in the middle, the gear in a frame on the right, the electronics down the
+     left (lit amber while working, as on the other dashes), the tyre gauge as a slim bar under the speed (its line where the tyre lets go) */
+  function drawTftDash(g, p, W, H) {
+    const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0e1820'); bg.addColorStop(1, '#06090c'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    const red = p.spec.redline, f = clamp(p.rpm / red, 0, 1), blink = f > 0.95 && (G.time * 12 | 0) % 2;
+    const cx = W / 2, R = 590, cy = 9 + R, a0 = Math.asin((cx - 16) / R), N = 44;      // the arc: part of a big circle, its top 9 px down
+    const pt = (t, rr) => { const a = -a0 + 2 * a0 * t; return [cx + Math.sin(a) * rr, cy - Math.cos(a) * rr]; };
+    for (let k = 0; k < N; k++) {
+      const t0 = k / N + 0.15 / N, t1 = (k + 1) / N - 0.15 / N, zone = (k + 0.5) / N > 0.885, on = (k + 0.5) / N <= f;
+      g.fillStyle = blink ? '#3aa0ff' : on ? (zone ? '#ff3b30' : (k + 0.5) / N > 0.78 ? '#ffb000' : '#e9eef2') : zone ? '#3a1517' : '#1a252e';
+      const A = pt(t0, R), B = pt(t1, R), C = pt(t1, R - 6), D = pt(t0, R - 6);
+      g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.lineTo(C[0], C[1]); g.lineTo(D[0], D[1]); g.closePath(); g.fill();
+    }
+    g.font = '600 6.5px "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    for (let k = 0; k * 1000 <= red; k++) { const [x, y] = pt(k * 1000 / red, R - 13); g.fillStyle = k * 1000 >= red * 0.885 ? '#c2453f' : '#7d8a95'; g.fillText(String(k), x, y); }
+    g.fillStyle = '#f4f7f9'; g.font = '700 44px "Helvetica Neue", Arial, sans-serif'; g.fillText(String(Math.round(p.speed * 3.6)), cx, 72);
+    g.font = '600 7px "Helvetica Neue", Arial, sans-serif'; g.fillStyle = '#7d8a95'; g.fillText('km/h', cx, 81);
+    // the gear, in a frame of its own
+    const gx = W - 52, gy = 34, gw = 36, gh = 46;
+    g.fillStyle = '#0b131a'; g.strokeStyle = '#2c3b47'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(gx + 5, gy); g.arcTo(gx + gw, gy, gx + gw, gy + gh, 5); g.arcTo(gx + gw, gy + gh, gx, gy + gh, 5); g.arcTo(gx, gy + gh, gx, gy, 5); g.arcTo(gx, gy, gx + gw, gy, 5); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#7d8a95'; g.font = '600 6.5px "Helvetica Neue", Arial, sans-serif'; g.fillText('GEAR', gx + gw / 2, gy + 10);
+    g.fillStyle = '#ffffff'; g.font = '700 32px "Helvetica Neue", Arial, sans-serif'; g.fillText(p.speed < 0.5 && p.throttle < 0.05 ? 'N' : String(p.gear + 1), gx + gw / 2, gy + gh - 7);
+    // the electronics, one under the other
+    const e = p.assist && p.assist.elec;
+    if (e) {
+      const row = [['TC', e.tc ? String(e.tc) : '-', p.tcAct], ['ABS', e.abs === 0 ? '-' : absAbbr(e.abs), p.absAct > 0.3 && p.absPulse ? 1 : 0], ['WC', e.wc ? String(e.wc) : '-', p.wcAct], ['EB', String(e.eb), 0]];
+      g.font = '700 7.5px "Helvetica Neue", Arial, sans-serif'; g.textAlign = 'left';
+      for (let k = 0; k < 4; k++) { const [nm, v, a] = row[k], y = 34 + k * 12, on = a > 0.3 && !p.crashed, fl = G.elecFlash && ['tc', 'abs', 'wc', 'eb'][k] === G.elecFlash.k && (G.time * 6 | 0) % 2;
+        g.fillStyle = on ? '#ffb000' : fl ? '#3aa0ff' : '#121b22'; g.fillRect(16, y, 40, 10);
+        g.fillStyle = on ? '#05070a' : v === '-' ? '#56616b' : '#d6dde3'; g.fillText(nm, 20, y + 7.6); g.textAlign = 'right'; g.fillText(v, 52, y + 7.6); g.textAlign = 'left'; }
+    }
+    // the tyre gauge: a slim bar under the speed, the white line where the tyre lets go, full at the ground
+    const gv = clamp(G.tyreShow || 0, 0, 2), bx = cx - 32, bw = 64, by = 86;
+    g.fillStyle = '#16212a'; g.fillRect(bx, by, bw, 3.5);
+    if (gv > 0.02) { g.fillStyle = gv >= 1 ? '#ff3b30' : gv > 0.75 ? '#ffb000' : '#d6dde3'; g.fillRect(bx, by, bw * gv / 2, 3.5); }
+    g.fillStyle = '#f2f4f6'; g.fillRect(cx - 0.75, by - 2, 1.5, 7.5);
   }
   /* the rally bike's navigation display: the track round you as a moving map, turned so that where you are heading is up (as on a rally
      tablet), you as the arrow low in the middle, the others as dots in their map colours; a thin rev bar along the top, the gear and the
