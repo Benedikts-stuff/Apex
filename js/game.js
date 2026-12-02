@@ -2936,9 +2936,11 @@
     }
     others.sort((a, b) => a.dist - b.dist); others.length = Math.min(others.length, 3);
     const f = p.fx, t = G.track; const nearPit = p.idx > t.pitFrom || p.idx < t.pitTo ? 1 : 0.25;
+    // the kerb under either wheel (js/rumble.js asks each contact patch; the physics' fx.kerb only the bike's middle): one wheel 0.75, both 1, by speed as fx.kerb
+    const kw = p.crashed || !(p.speed > 2) ? 0 : AX.Rumble.kerbWheels(p), kerbS = Math.max(f.kerb || 0, kw > 0 ? (kw >= 1 ? 1 : 0.75) * clamp(p.speed / 25, 0, 1) : 0);
     // traction control in the sound: a light cut only takes the load off the engine (ignition retard), a hard one leaves single sparks out (tc)
     sound.update(dt, { player: { rpm: p.rpm, thr: p.crashed ? 0 : p.throttle * (1 - 0.4 * (p.tcCut || 0)), cut: p.limiter || (p.shiftT > 0 && p.shiftDir > 0), tc: p.crashed ? 0 : clamp((p.tcCut || 0) - 0.25, 0, 0.55), pop: G.pop || 0, spec: p.spec, vol: 0.8 }, others, speed: p.speed, vmax: p.spec.dragTop, wind: { fb: p.crashed ? 0 : p.fb, hang: p.crashed ? 0 : p.hang, lean: p.crashed ? 0 : p.lean, brake: p.crashed ? 0 : p.brake, inside: S.cam === 'pov' || S.cam === 'chest' },
-      squeal: p.crashed ? 0 : f.squeal, skid: p.crashed ? 0 : Math.max(f.rearSkid, f.frontSkid), kerb: p.crashed ? 0 : f.kerb, surf: p.surf, scrape: f.scrape ? clamp(p.speed / 15, 0.2, 1) : clamp((G.kneeOn || 0) * 0.35, 0, 0.35), crowd: t.open ? passCrowd(p) : nearPit, sea: t.def.look === 'coast' ? 1 : 0, ...(t.open ? passEnv(p) : {}) });
+      squeal: p.crashed ? 0 : f.squeal, skid: p.crashed ? 0 : Math.max(f.rearSkid, f.frontSkid), kerb: p.crashed ? 0 : kerbS, surf: p.surf, scrape: f.scrape ? clamp(p.speed / 15, 0.2, 1) : clamp((G.kneeOn || 0) * 0.35, 0, 0.35), crowd: t.open ? passCrowd(p) : nearPit, sea: t.def.look === 'coast' ? 1 : 0, ...(t.open ? passEnv(p) : {}) });
     G.pop = 0;
   }
 
