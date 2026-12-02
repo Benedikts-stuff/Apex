@@ -174,7 +174,12 @@ for s in (-1, 1):
     rod('resvbr%d' % s, sp(TOP - 0.001, s * (RESV[1] - 0.004), OFFSET + 0.010), g3_(b0 + upv * 0.006 - Vector(V(N[0], N[1], 0)).normalized() * 0.006), 0.0035, X_mach, 'front', seg=8)
     if s in CLIPF:
         mc = CLIPF[s] @ Vector((0.072, -s * 0.032, 0.006))                    # the master cylinder's top, in the clip-on's frame
-        tube('resvline%d' % s, [g3_(b0 - upv * 0.002), g3_(b0 - upv * 0.02 + (mc - b0) * 0.3), g3_(mc + upv * 0.012), g3_(mc)], 0.0028, X_braid if 'X_braid' in globals() else X_steel, 'front', seg=6, smooth=4)
+        # the line leaves the pot's foot and goes down past the clamp's edge, not through the plate (it did, straight down to the master
+        # cylinder: Benedikt, 02.12.): over the nearest point of the outline, 7 mm outside it, from just above the plate to just below it
+        px, py = OFFSET + RESV[2], s * RESV[1]
+        qx, qy = min(OUT_, key=lambda q: (q[0] - px) ** 2 + (q[1] - py) ** 2); dl = math.hypot(qx - px, qy - py) or 1.0
+        ox, oy = qx + (qx - px) / dl * 0.007, qy + (qy - py) / dl * 0.007
+        tube('resvline%d' % s, [g3_(b0 - upv * 0.002), sp(TOP + 0.014, oy, ox), sp(SY - TU2 / 2 - 0.012, oy, ox), g3_(mc + upv * 0.012), g3_(mc)], 0.0028, X_braid if 'X_braid' in globals() else X_steel, 'front', seg=6, smooth=4)
 
 # ------------------------------------------------------------------ colours
 M_seat = mat('M_gpseat', '17181b'); M_carbon = mat('M_gpcarbon', '1b1c1f'); S_screen = mat('S_gpscreen', 'dfe7ee'); S_screen.diffuse_color = (*lin('dfe7ee'), 0.16)
@@ -406,7 +411,7 @@ if 'body' in STAGES:
             if o:
                 b_ = bmesh.new(); b_.from_mesh(o.data); bmesh.ops.dissolve_limit(b_, angle_limit=math.radians(0.5), verts=b_.verts[:], edges=b_.edges[:])
                 bmesh.ops.triangulate(b_, faces=b_.faces[:]); b_.to_mesh(o.data); b_.free()
-        for nm, ratio in (('t_under', 0.3), ('n_face', 0.4), ('liner', 0.5), ('loom', 0.5)):
+        for nm, ratio in (('t_under', 0.3), ('n_face', 0.4), ('liner', 0.5), ('loom', 0.4)):      # (loom 0.4: room for the reservoir lines' longer way round the clamp, 02.12.)
             o = scene.objects.get(OBJPRE + nm)
             if o:
                 md = o.modifiers.new('d', 'DECIMATE'); md.ratio = ratio

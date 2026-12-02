@@ -4,7 +4,7 @@
   'assets/bike_corsa600.js': 3090791,
   'assets/bike_duetto.js': 1919096,
   'assets/bike_fumo.js': 2911811,
-  'assets/bike_gp.js': 3298243,
+  'assets/bike_gp.js': 3299503,
   'assets/bike_rally.js': 2625101,
   'assets/bike_rr.js': 3074854,
   'assets/bike_stradav4.js': 3222167,
