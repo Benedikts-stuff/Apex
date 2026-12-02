@@ -325,6 +325,19 @@
     const riding = S.rumble === 'on' && G.state === 'race' && G.device === 'pad' && !!G.pad && !!G.player && !G.player.finished && !G.replay && !G.spectate && !G.watch && !G.netMenu && !rumbleAway;
     let pad = null; if (riding) try { pad = navigator.getGamepads()[G.pad.index] || null; } catch (e) { /* no Gamepad API */ }
     rumble.tick(now, riding, pad);
+    if (RDBG) rumbleDebug(now, riding, pad);
+  }
+  /* ?rumble in the address: a small line in the corner with what the rumble sees and sends - the pad, its motors, why it is quiet */
+  const RDBG = /[?&]rumble\b/.test(location.search); let rdbEl = null, rdbT = 0;
+  function rumbleDebug(now, riding, pad) {
+    if (now - rdbT < 100) return; rdbT = now;
+    if (!rdbEl) { rdbEl = document.createElement('pre'); rdbEl.style.cssText = 'position:fixed;left:8px;top:8px;z-index:99999;margin:0;padding:6px 8px;background:rgba(0,0,0,.72);color:#9f9;font:11px/1.35 monospace;pointer-events:none;white-space:pre'; document.body.appendChild(rdbEl); }
+    let act = 'none'; try { const a = pad && pad.vibrationActuator; act = a ? (a.effects ? a.effects.join('/') : a.type || '?') : pad ? 'no vibrationActuator' : '-'; } catch (e) { act = 'error'; }
+    const r = rumble, f2 = (x) => (x || 0).toFixed(2), s = r.s;
+    rdbEl.textContent = 'RUMBLE ' + (S.rumble) + '  riding ' + riding + '  state ' + G.state + '  device ' + G.device + '  focus ' + !rumbleAway + '\n' +
+      'pad ' + (pad ? pad.id.slice(0, 48) : '-') + '\nmotors ' + act + '  sent ' + (r.sent || 0) + '  answer ' + (r.err ? 'ERROR ' + r.err : r.res || '-') + '\n' +
+      'last strong ' + (r.last ? f2(r.last.strong) : '0') + '  weak ' + (r.last ? f2(r.last.weak) : '0') + '\n' +
+      Object.keys(s).map((k) => k + ' ' + f2(s[k])).join('  ') + (G.player ? '\ntyreG ' + f2(G.player.tyreG) + '  surf ' + G.player.surf + '  kerbWheels ' + AX.Rumble.kerbWheels(G.player) : '');
   }
   function readPad() {
     if (G.netMenu) { for (const k in keys) keys[k] = false; kbSync(); }      // the menu over a lobby race takes the keys; the bike rolls on by itself
