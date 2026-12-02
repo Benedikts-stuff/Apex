@@ -2,9 +2,10 @@
    A (localhost) first, the host; B (127.0.0.1) and C ([::1]) guests.
    - Kick: the host picks C in the player list, Enter asks RAUSWERFEN?, Enter again kicks: C is out of the lobby with the message, the
      code gone from his address. C opens the lobby link again: kicked again within 3 s, the host doing nothing (he sends the kick again
-     on the presence sync) - timed by C's own clock at the kick (the moment the message shows), not by when this script next gets a
-     word in, and counting only the time her page was free: the bikes loading behind the menu hold a swiftshader page up for seconds
-     at a time (a stall of 1 s and more, the page's own longtask entries), and no message is handled meanwhile. A guest cannot kick.
+     on the presence sync). Her page is quiet first: she reaches the lobby (the link's join asks the server's /api/config first) only
+     once the bikes behind the menu are all in and drawn - their loading holds a swiftshader page up for seconds at a time and has
+     nothing to do with the kick; 60 s after the loading screen went at most, else a FAIL. Then 3 s, no exclusions, both ends on her
+     page's clock: from the later of the host seeing her and her page quiet, to the kick's message on her screen. A guest cannot kick.
    - Focus: the host's laps row goes when the track becomes an open road, the players row when the last guest leaves: focus to START.
    - Race end: A and B race on Waldring, 1 lap. A finishes (put on the line), B stands. B's HUD shows ENDE IN from A's finish; the clock
      run 40 s ahead on every page; B drops the host's end message and is out (nicht im Ziel) all the same within 46 s of A's finish, his
@@ -72,29 +73,28 @@ try {
 
   // C opens the lobby link again: kicked again within 3 s, the host doing nothing
   const k0 = (await A.ev('window.__kicks')).length;
-  // (C's page notes the moment the kick's message shows: a MutationObserver's callback runs right after the task that kicked her;
-  // and its stalls of 1 s and more, [start, end] on its clock: the bikes loading behind the menu)
-  await C.cdp('Page.addScriptToEvaluateOnNewDocument', { source: `window.__stalls = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) if (e.duration >= 1000) window.__stalls.push([Math.round(performance.timeOrigin + e.startTime), Math.round(performance.timeOrigin + e.startTime + e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) {}
-    addEventListener('DOMContentLoaded', () => { const t = document.getElementById('toast'); if (t) new MutationObserver(() => { if (!window.__kickedAt && t.textContent === ${JSON.stringify(KICKED)}) window.__kickedAt = Date.now(); }).observe(t, { childList: true, characterData: true, subtree: true }); });` });
+  // (C's page: quiet - every bike of BIKE_ORDER in, no card picture pending, the loading screen gone - noted as __quietAt on its clock,
+  // and until then its /api/config waits, so the link's join (AX.Online.check first) starts on a quiet page; the kick's moment as
+  // __kickedAt: a MutationObserver's callback runs right after the task that kicked her)
+  await C.cdp('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+    const quiet = () => !!(window.APEX && APEX._ready && window.AX && AX.Assets && AX.BIKE_ORDER.every((id) => AX.Assets.bikeReady(id)) && !APEX._ms.profT && document.getElementById('loading').classList.contains('hidden'));
+    const gate = new Promise((res) => { const iv = setInterval(() => { if (quiet()) { clearInterval(iv); window.__quietAt = Date.now(); res(); } }, 50); });
+    const f0 = window.fetch; window.fetch = function (u) { const a = arguments, me = this; return String(u && u.url || u).includes('/api/config') ? gate.then(() => f0.apply(me, a)) : f0.apply(me, a); };
+    addEventListener('DOMContentLoaded', () => { const t = document.getElementById('toast'); if (t) new MutationObserver(() => { if (!window.__kickedAt && t.textContent === ${JSON.stringify(KICKED)}) window.__kickedAt = Date.now(); }).observe(t, { childList: true, characterData: true, subtree: true }); });
+  })()` });
   await C.reload();
+  await C.waitFor('window.APEX && APEX._ready && document.getElementById("loading").classList.contains("hidden")', 300000);
+  try { await C.waitFor('window.__quietAt', 60000); }
+  catch (e) { throw new Error('C\'s page never went quiet within 60 s of its loading screen: ' + await C.ev('JSON.stringify({ bikes: AX.BIKE_ORDER.filter((id) => !AX.Assets.bikeReady(id)), profT: !!APEX._ms.profT })').catch(() => '?') + ' still to come'); }
   // (the host sends the kick the moment he sees her back in the lobby: from then on, 3 s)
   try { await A.waitFor('window.__kicks.length > ' + k0, 300000); }
   catch (e) { throw new Error('the host never sent the kick again: ' + await C.ev('JSON.stringify({ href: location.href, st: window.AX && AX.Online.Lobby.status, scr: window.APEX && APEX._ms.scr, toast: document.getElementById("toast").textContent })').catch(() => '?') + ' A sees ' + await A.ev('AX.Online.Lobby.list().map((q) => q.id).join()')); }
-  // (from when the host sees her, or - if later - from when her page is free to act: loading the boot's files blocks a page for
-  // a few seconds, under swiftshader on a busy machine far longer, and no message is handled meanwhile)
-  const tSeen = (await A.ev('window.__kicks'))[k0].t;
-  // (free: the page's own clock at the first moment it answers that it is - both ends of the 3 s are the page's. Not the moment the
-  // loading screen went: the bikes behind the menu hold the page up for seconds after that, and the kick waits behind them with no fault of its own)
-  await C.waitFor('(window.__freeAt = window.APEX && APEX._ready && document.getElementById("loading").classList.contains("hidden") ? Date.now() : 0)', 300000);
-  const tFree = await C.ev('window.__freeAt');
-  const tin = Math.max(tSeen, tFree - 250);      // (the page answered within a poll of being free)
-  // (30 s to look: this script's look can wait behind the next bike's build; the 3 s are C's own, from __kickedAt)
+  // (from the later of the host seeing her and her page quiet - she can only come after that - to the kick's message: 3 s, nothing left out)
+  const tSeen = (await A.ev('window.__kicks'))[k0].t, tQuiet = await C.ev('window.__quietAt'), tin = Math.max(tSeen, tQuiet);
   try { await C.waitFor('window.__kickedAt && AX.Online.Lobby.status === "off"', 30000); } catch (e) { /* below */ }
   const tSaw = Date.now(), tKick = await C.ev('window.__kickedAt || 0'), gone = await C.ev('AX.Online.Lobby.status') === 'off';
-  // (the time her page was held up between then and the kick does not count: no message is handled in a stall)
-  const tEnd = tKick || tSaw, stalls = (await C.ev('window.__stalls || []')).map(([a, b]) => [Math.max(a, tin), Math.min(b, tEnd)]).filter(([a, b]) => b > a);
-  const held = stalls.reduce((n, [a, b]) => n + b - a, 0), dt = Math.max(0, tEnd - tin - held);
-  ok(gone && tKick > 0 && dt <= 3000, 'C opens the link again: kicked again within 3 s (' + dt + ' ms of her page free; ' + (tEnd - tin) + ' ms in all, ' + held + ' ms held up by ' + stalls.length + ' stall(s) behind the menu; the host saw her ' + ((tFree - tSeen) / 1000).toFixed(1) + ' s before her page was free; seen here ' + (tSaw - tin) + ' ms on; ' + await C.ev('AX.Online.Lobby.status') + ')');
+  const dt = (tKick || tSaw) - tin;
+  ok(gone && tKick > 0 && dt <= 3000, 'C opens the link again: kicked again within 3 s (' + dt + ' ms; her page quiet ' + ((tSeen - tQuiet) / 1000).toFixed(1) + ' s before the host saw her; seen here ' + (tSaw - tin) + ' ms on; ' + await C.ev('AX.Online.Lobby.status') + ')');
   const kicks = (await A.ev('window.__kicks')).slice(k0);
   ok(kicks.some((k) => k.id === 'test-Cleo'), 'A sent the kick again by itself on the presence sync (' + kicks.length + ')');
   ok((await toastOf(C)).text === KICKED && !(await C.ev('location.search')).includes('lobby'), 'C: the message again, the code gone again');
@@ -164,6 +164,9 @@ try {
   await A.ev('APEX._ui.backToLobby()'); await A.waitFor('APEX.state === "menu" && APEX._ms.scr === "lobby"', 30000);
   await B.ev('APEX._ui.backToLobby()'); await inLobby(B, 'B');
   await A.waitFor('AX.Online.Lobby.peers["test-Bert"] && AX.Online.Lobby.peers["test-Bert"].st === "lobby"', 20000);
+  // (and B sees the host back in the lobby: until his presence says so, B's big button reads RENNEN ANSEHEN - A's race 2 still on -
+  // and Enter would watch it, not say BEREIT. A presence change takes a poll and a frame to arrive)
+  await B.waitFor('(document.querySelector("#mMain .act-start") || {}).textContent === "BEREIT"', 10000);
   await B.ev('APEX._ms.row = "start"'); await B.key('Enter');
   await A.waitFor('AX.Online.Lobby.peers["test-Bert"] && AX.Online.Lobby.peers["test-Bert"].ready', 20000);
   await A.ev('APEX._ms.row = "start"'); await A.key('Enter');
@@ -176,6 +179,7 @@ try {
   try { await A.waitFor('document.querySelector("#mMain .act-start").textContent === "START"', 8000); } catch (e) { /* below */ }
   const lab3 = await A.ev('document.querySelector("#mMain .act-start").textContent'), dt3 = (Date.now() - tBoth) / 1000;
   ok(lab3 === 'START' && dt3 < 10 && await B.ev('AX.Online.Lobby.meta.st') === 'race', 'A: both in, B on his results: START reads START ' + dt3.toFixed(1) + ' s after the second finish (' + lab3 + ')');
+  try { await B.waitFor('(AX.Online.Lobby.peers["test-Anna"] || {}).ended === 3', 3000); } catch (e) { /* below */ }      // (the host's tick sets it within 0.5 s; then a poll to B)
   ok((await B.ev('(AX.Online.Lobby.peers["test-Anna"] || {}).ended')) === 3, 'B: the host\'s presence says race 3 ended (' + await B.ev('(AX.Online.Lobby.peers["test-Anna"] || {}).ended') + ')');
   await B.ev('APEX._ui.backToLobby()'); await inLobby(B, 'B');
   const labB = await B.ev('document.querySelector("#mMain .act-start").textContent');
