@@ -1,16 +1,16 @@
 /* Balancing a wheelie past the tipping point on the rear brake (Benedikt, 2026-12-02: "zur maximalen Neigung beim Wheelie bevor man
-   stürzt noch 10 % mehr hinzu, so dass man auch hinter dem Kipppunkt mit Bremse balancieren kann"). LOOP_PITCH (js/physics.js) went
-   from 1.37 (78.5 deg) to 1.507 (86.3 deg): a wheelie held far past the balance point (pBal = atan2(cgB, cgH), 41 - 49 deg) at a
+   stürzt noch 10 % mehr hinzu, so dass man auch hinter dem Kipppunkt mit Bremse balancieren kann", then "Überschlagen erst bei 102 Grad").
+   LOOP_PITCH (js/physics.js) went from 1.37 (78.5 deg) to 1.507 (86.3 deg), then to 102 deg (past upright): a wheelie held far past the balance point (pBal = atan2(cgB, cgH), 41 - 49 deg) at a
    height between the two, still creeping up, throttle shut and the rear brake on, comes back down without a crash; the same with
    no brake still goes over, and at LOOP_PITCH at the latest. Every bike, raw (sport) and off.
-   At 1.37 the first part fails by construction: the bike starts above the old limit.
+   At the old limit the first part fails by construction: the bike starts above it.
      node tools/phys/wheeliebrake.check.js */
 'use strict';
 const assert = require('assert');
 const L = require('./lib.js'), DEG = L.DEG, AX = L.AX;
 const BIKES = ['corsa', 'strada', 'saetta', 'duetto', 'supermoto', 'rally', 'fumo', 'terra', 'tempesta'];
-const OLD = 1.37, NEW = 1.507;
-const START = [1.39, 1.43, 1.47];      // rad (79.6, 81.9, 84.2 deg): between the old limit and the new
+const OLD = 1.507, NEW = 102 / DEG;      // (L.DEG is rad -> deg: 57.3)
+const START = [1.55, 1.66, 1.73];      // rad (88.8, 95.1, 99.1 deg): between the old limit and the new (still rising at 8 deg/s the brake needs about 1.3 deg to stop it: from 100.8 it reaches 102)
 const CREEP = 8 / DEG;                  // still going up at 8 deg/s as the brake comes in
 const pBalOf = (b) => Math.atan2(AX.BIKES[b].cgB, AX.BIKES[b].cgH);
 
@@ -34,7 +34,8 @@ for (const b of BIKES) for (const as of ['sport', 'off']) for (const p0 of START
 console.log(JSON.stringify(res));
 for (const [k, r] of Object.entries(res)) {
   assert(!r.brake.crash && r.brake.land != null && r.brake.peak < NEW * DEG, k + ': past the tipping point (' + r.pBal + ' deg), throttle shut and the rear brake on, it comes back down without a crash (' + JSON.stringify(r.brake) + ')');
-  assert(r.none.crash && r.none.crash.startsWith('loop') && r.none.peak <= NEW * DEG + 1e-6, k + ': ... with no brake it still loops, at ' + (NEW * DEG).toFixed(1) + ' deg at the latest (' + JSON.stringify(r.none) + ')');
+  // (r.none.peak is rounded to 0.1 deg, hence + 0.05)
+  assert(r.none.crash && r.none.crash.startsWith('loop') && r.none.peak <= NEW * DEG + 0.05, k + ': ... with no brake it still loops, at ' + (NEW * DEG).toFixed(1) + ' deg at the latest (' + JSON.stringify(r.none) + ')');
 }
-assert(Math.abs(OLD * 1.1 - NEW) < 0.001, 'the new limit is the old one +10 %');
+assert(Math.abs(NEW * DEG - 102) < 1e-9, 'the new limit is 102 deg');
 console.log('wheelie brake checks passed (' + Object.keys(res).length + ' cases)');
