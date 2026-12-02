@@ -59,6 +59,8 @@
   Object.assign(STR.en, { impressum: 'LEGAL NOTICE', datenschutz: 'PRIVACY', creditsPage: 'CREDITS', discord: 'DISCORD', kontakt: 'CONTACT', phone: 'APEX needs a keyboard or a gamepad – best on a computer.', phoneGo: 'look anyway' });
   Object.assign(STR.de, { tyrePos: 'REIFENANZEIGE', tyreDown: 'UNTEN', tyreUp: 'OBEN MITTIG', tyreNote: 'Die Leiste, die rot wird, kurz bevor der Reifen wegrutscht: unten in der Mitte oder oben in der Mitte, näher an der Straße vor dir.' });
   Object.assign(STR.en, { tyrePos: 'TYRE GAUGE', tyreDown: 'BOTTOM', tyreUp: 'TOP CENTRE', tyreNote: 'The bar that turns red just before the tyre lets go: bottom centre or top centre, closer to the road ahead.' });
+  Object.assign(STR.de, { ghostNote: 'Im Zeitfahren fährt deine Bestzeit als blaues Motorrad mit. Einen Geist aus der Bestenliste (GEGEN … FAHREN) siehst du immer.', ghostNext: 'AN gilt ab dem nächsten Start.' });      // the GEIST row (settingsRows)
+  Object.assign(STR.en, { ghostNote: 'In time trial your best run rides along as a blue bike. A ghost you pick from the leaderboard (RACE …) always shows.', ghostNext: 'ON takes effect from the next start.' });
   // the same hints for a pad: {action} becomes the symbol of the pad in the hand (AX.Pad.glyph), see hintHtml
   Object.assign(STR.de, { hintPad: [['{throttle}', 'GAS'], ['{frontBrake}', 'BREMSE'], ['{rearBrake}', 'HINTERRAD'], ['{steer}', 'LENKEN'], ['{body}', 'KÖRPER'], ['{camera}', 'KAMERA']], replayHintPad: [['{camera}', 'Kamera'], ['{back}', 'beenden']], replayHintNetPad: [['{prev} {next}', 'Fahrer'], ['{camera}', 'Kamera'], ['{back}', 'beenden']], navPad: [['D-Pad', 'WÄHLEN'], ['{confirm}', 'OK'], ['{back}', 'ZURÜCK']], padOdd: 'Controller nicht erkannt – die Tasten können abweichen' });
   Object.assign(STR.en, { hintPad: [['{throttle}', 'THROTTLE'], ['{frontBrake}', 'BRAKE'], ['{rearBrake}', 'REAR'], ['{steer}', 'STEER'], ['{body}', 'BODY'], ['{camera}', 'CAMERA']], replayHintPad: [['{camera}', 'Camera'], ['{back}', 'Stop']], replayHintNetPad: [['{prev} {next}', 'Rider'], ['{camera}', 'Camera'], ['{back}', 'Stop']], navPad: [['D-Pad', 'SELECT'], ['{confirm}', 'OK'], ['{back}', 'BACK']], padOdd: 'Controller not recognised – the buttons may differ' });
@@ -132,7 +134,7 @@
     setNameHint: 'No name yet: your times count once you have one.',
     why: { time: 'time does not match', drift: 'run drifts off', 'no finish': 'did not finish', tape: 'recording broken', level: 'assists', weather: 'weather', elec: 'electronics', events: 'recording broken', track: 'track', bike: 'bike', version: 'new version – reload the page (F5)' }, newVer: 'NEW VERSION – RELOAD THE PAGE (F5), OR THE TIME WILL NOT COUNT', devCol: 'INPUT', dev: { keys: 'KEYS', pad: 'PAD' } });
   STR.de.ctlM.splice(2, 0, ['1 2 3 4', 'Traktion · ABS · Wheelie · Motorbremse umschalten']); STR.en.ctlM.splice(2, 0, ['1 2 3 4', 'Traction · ABS · wheelie · engine brake']);
-  const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', sky: 'violet', rec: 'off', pick: 'tt', tyrePos: 'bottom' },
+  const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', sky: 'violet', rec: 'off', ghost: 'on', pick: 'tt', tyrePos: 'bottom' },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
   const MENU_TRACKS = ['pass', 'waldring', 'waldmoto', 'capovento', 'mesaroja', 'kesselberg', 'oberjoch'].filter((id) => AX.TRACKS[id]);      // (a road file that failed to load is not offered)      // the tracks you can choose (the old circuits are out); a new track goes in here
   if (!MENU_TRACKS.includes(S.track)) S.track = MENU_TRACKS[0];
@@ -172,6 +174,7 @@
 
   function resize() {
     if (G.state === 'menu' && MS.scr === 'tt') renderMain();      // the board shows as many places as fit
+    else if (G.state === 'menu' && MS.scr === 'main') fitPreview();      // (FAHREN's small board too)
     // render scale: sharpness comes first. Each level renders the screen's own pixels up to a cap and a pixel budget (so a 4K or
     // 5K screen does not ask for four times the work); the dynamic factor drops further if frames run long
     const w = window.innerWidth, h = window.innerHeight; const cap = S.quality === 'high' ? 2.0 : S.quality === 'medium' ? 1.5 : 1.0;
@@ -432,10 +435,10 @@
     }
     G.time = 0; G.raceTime = 0; G.acc = 0; G.finishCount = 0; G.winnerDone = false; G.fastest = 0; G.wheelieDist = 0; G.recT = 0; G.rec = []; G.order = G.bikes.map((_, i) => i);
     // time trial ghost
-    G.best = loadRec(S.track, S.bike); G.ghost = null;
-    if (!race && !G.net && G.best && G.best.g) { G.ghost = G.best; G.ghostVis = AX.Models.ghostify(AX.Models.buildBike(spec, me, { env: null, batch: false }), 0x7fd0ff); G.world.scene.add(G.ghostVis.root); G.ghostVis.root.visible = false; }
+    G.best = loadRec(S.track, S.bike); G.ghost = null; const mine = S.ghost !== 'off';      // GEIST AUS: your own best is not built (the best time still counts)
+    if (!race && !G.net && mine && G.best && G.best.g) { G.ghost = G.best; G.ghostVis = AX.Models.ghostify(AX.Models.buildBike(spec, me, { env: null, batch: false }), 0x7fd0ff); G.world.scene.add(G.ghostVis.root); G.ghostVis.root.visible = false; }
     G.ghostRep = null; G.ghostLap = null; G.replay = null; G.replayEnd = 0; G.sub = null;
-    const BG = !race && !G.net && G.boardGhost && G.boardGhost.run.track === S.track ? G.boardGhost : null;
+    const BG = !race && !G.net && G.boardGhost && G.boardGhost.run.track === S.track ? G.boardGhost : null; G.ghostBoard = !!BG;      // (picked on purpose: shows with GEIST AUS too)
     if (BG) {      // racing a leaderboard time: its tape on its own bike, in place of your own best
       try {
         const gs = AX.BIKES[BG.run.bike] || spec; if (G.ghostVis) { AX.Models.disposeBike(G.ghostVis); G.ghostVis = null; }
@@ -444,7 +447,7 @@
         if (G.track.open) G.ghostRep = new AX.Replayer(AX.unpackTape(BG.tape), gb);
         else G.ghostLap = { tape: AX.unpackTape(BG.tape), lead: BG.tape.lead | 0, gb };      // its lap starts when you cross the line
       } catch (e) { G.ghostRep = null; }
-    } else if (!race && !G.net && G.best && G.best.tape) {      // a best run with its tape rides as a whole bike: suspension, slides, the rider at work
+    } else if (!race && !G.net && mine && G.best && G.best.tape) {      // a best run with its tape rides as a whole bike: suspension, slides, the rider at work
       try { const gb = new AX.Bike(spec, G.track, { assist: AX.makeAssist(G.best.tape.level || S.assist, G.best.tape.elec0), isPlayer: false }); gb.rider = me; G.ghostRep = new AX.Replayer(AX.unpackTape(G.best.tape), gb); } catch (e) { G.ghostRep = null; }
     }
     for (let i = 0; i < G.bikes.length; i++) AX.Models.syncBike(G.vis[i], G.bikes[i], 0.016, 0);
@@ -502,7 +505,7 @@
         if (!old || lapTime < old) {
           G.best = { t: lapTime, v: 6, g: G.rec.map((v) => Math.round(v * 100) / 100), sp: G.splits.slice() };
           try { localStorage.setItem(recKey(S.track, S.bike, G.player.weather), JSON.stringify(G.best)); } catch (e) { /* quota */ }
-          toast(T.newBest + ' ' + AX.formatTime(lapTime), 'purple'); sound.chime(); G.ghost = G.best; if (!G.ghostVis) { G.ghostVis = AX.Models.ghostify(AX.Models.buildBike(b.spec, b.rider, { env: null, batch: false }), 0x7fd0ff); G.world.scene.add(G.ghostVis.root); }
+          toast(T.newBest + ' ' + AX.formatTime(lapTime), 'purple'); sound.chime(); G.ghost = G.best; if (!G.ghostVis && S.ghost !== 'off') { G.ghostVis = AX.Models.ghostify(AX.Models.buildBike(b.spec, b.rider, { env: null, batch: false }), 0x7fd0ff); G.world.scene.add(G.ghostVis.root); }
         }
       }
     }
@@ -1199,12 +1202,15 @@
   /* the loading screen. need: the files still to come (paths as in AX.FILE_SIZES, js/sizes.js): their bytes in, as a percent of
      their sizes (or in MB when a size is not known), on the text and the bar; once all are in (or none was needed) the build */
   const LOAD = { need: null, got: {} };
+  // a track's short text (js/stories.js) in the chosen language: 'line' for the card, 'story' for the loading screen; '' for a track without
+  const trackStory = (id, k) => { const e = AX.TRACK_STORY && AX.TRACK_STORY[id], t = e && e[k]; return (t && (t[S.lang] || t.de)) || ''; };
   function loading(on, then, need) {
     LOAD.need = on && need ? need.slice() : null; LOAD.got = {};
     if (on) {
       $('loadText').textContent = !LOAD.need ? T.loading : LOAD.need.length ? T.fetching : T.building; $('loadFill').style.width = LOAD.need && !LOAD.need.length ? '100%' : '0';
       $('loadBar').classList.toggle('building', !!LOAD.need && !LOAD.need.length);      // (the build: a stripe that keeps moving, style.css)
       show('loadBar', !!LOAD.need); $('loadCredits').textContent = AX.TRACKS[S.track] && AX.TRACKS[S.track].real ? T.credits : '';
+      $('loadStory').textContent = trackStory(S.track, 'story');      // (a track's world is being built: its few sentences; the boot's screen has none)
     }
     show('loading', on); if (then) requestAnimationFrame(() => setTimeout(then, 30));
   }
@@ -2200,13 +2206,13 @@
   }
   /* the menu: one main screen (track, bike, mode, START); a mode's page holds its settings; settings and controls hang off the corner.
      Esc goes back to the main screen. */
-  const UP = { tt: 'main', race: 'main', friends: 'main', settings: 'main', controls: 'main' };
+  const UP = { tt: 'main', friends: 'main', settings: 'main', controls: 'main' };
   const menuHome = () => (inLobby() ? 'lobby' : 'main');      // (the settings and controls are opened from the lobby's corner too: back there)
   function goScr(s) {
     const from = MS.scr; MS.scr = s;
     if (from === 'settings' && s !== 'settings') dropGfx();
     if (s === 'main') { if (from === 'settings' || from === 'controls') MS.row = 'corner'; else if (UP[from] === 'main') { MS.tab = 'fahren'; MS.row = 'mode'; } else MS.row = 'start'; }      // (back where you were: the corner, or the mode row on FAHREN)
-    if (s === 'tt' || s === 'race' || s === 'friends') { S.pick = s; save(); MS.prow = 0; MS.pcol = {}; }
+    if (s === 'tt' || s === 'friends') { S.pick = s; save(); MS.prow = 0; MS.pcol = {}; }
     if (s === 'lobby' && (from === 'settings' || from === 'controls')) MS.row = 'corner';      // (back from the corner's settings or controls: the corner, its item, the tab as it was)
     else if (s === 'lobby') { MS.tab = AX.MenuNav.START_TAB; MS.row = 'start'; }      // (the lobby: on FAHREN, START for the host, READY for a guest - from whichever tab it was opened)
     LISTS.m.sel = 0;
@@ -2239,11 +2245,12 @@
      side by side, length, height (a circuit: from its lowest to its highest point; an open road: the climb, +N m), your best, the top 3.
      A guest sees the host's track, locked, with the note */
   function trackCardMain(id) {
-    const d = AX.TRACKS[id], tr = thumbTrack(id), len = tr.open ? (tr.finishS - (tr.startS || 0)) : tr.length, lk = hostPicks(), pic = trackPic(id), best = ownBest(id);
+    const d = AX.TRACKS[id], tr = thumbTrack(id), len = tr.open ? (tr.finishS - (tr.startS || 0)) : tr.length, lk = hostPicks(), pic = trackPic(id), best = ownBest(id), line = trackStory(id, 'line');
     const span = tr.open ? '+' + Math.round(tr.py[tr.finishIdx] - tr.py[tr.startIdx]) + ' m' : tr.py ? Math.round(Math.max(...tr.py) - Math.min(...tr.py)) + ' m' : '–';
     const fact = (k, v) => '<div><span>' + k + '</span><b>' + v + '</b></div>';
     return '<div class="tk-card' + (lk ? ' locked' : '') + '" data-track="' + id + '">' +
       '<div class="tk-head">' + CHEV[0] + '<div class="tk-name">' + cardTitle(d.name) + '<span class="tk-count">' + (MENU_TRACKS.indexOf(id) + 1) + ' / ' + MENU_TRACKS.length + '</span></div>' + CHEV[1] + '</div>' +
+      (line ? '<div class="tk-line">' + escH(line) + '</div>' : '') +
       '<div class="tk-vis"><div class="tk-map"><canvas data-map="' + id + '" width="320" height="320"></canvas></div>' + (pic ? '<img class="tk-img" src="' + pic + '" alt="">' : '<div class="tk-img ph"></div>') + '</div>' +
       '<div class="tk-facts">' + fact(T.length, (len / 1000).toFixed(1) + ' km') + fact(T.climb, span) + fact(T.yourBest, best ? AX.formatTime(best) : '–') + '</div>' +
       cardBoard(id) + (lk ? '<i class="lock-note">' + T.hostPicks + '</i>' : '') + '</div>';
@@ -2358,41 +2365,38 @@
     { k: 'cam', label: T.camera, opts: [['chase', T.c0], ['pole', T.c4], ['pov', T.c1], ['chest', T.c3], ['tv', T.c2]] }];
   function cycleSetup(i, d, list) { const it = (list || SETUP())[i]; if (!it) return; const j = it.opts.indexOf(curOpt(it)); setOpt(it, it.opts[(j + d + it.opts.length) % it.opts.length][0]); }
   function setOpt(it, v) { S[it.k] = v; save(); sound.click(); if (it.after) it.after(); renderMain(); }
-  /* GARAGE's rider aids: one panel FAHRHILFEN, a row each - its label above one bar, every bar as wide as the panel and split into fields of
-     one width (a click on a field sets it); below them, set apart, the camera as a chooser ‹ VERFOLGER › (five values do not fit one bar).
-     data-oc: the row's index in SETUP; data-od: a chooser arrow's step. focus(k): the focused row (GARAGE: the menu's row); note: a line
-     under a row's bar, by its key (the pause: the level waits for the next start) */
-  function aidsPanel(focus = onRow, note = {}) {
-    const rows = SETUP().map((it, i) => { const cur = curOpt(it), f = focus(it.k) ? ' focus' : '';
-      if (it.k === 'cam') return '<div class="mm-row as-row as-cam' + f + '" data-row="cam"><div class="lab">' + it.label + '</div><div class="as-pick" data-oc="setup:' + i + '">' +
+  /* a panel of settings, GARAGE's look: a title, a row each - its label above one bar, every bar as wide as the panel and split into fields of
+     one width (a click on a field sets it); the camera as a chooser ‹ VERFOLGER › set apart (five values do not fit one bar).
+     kind: 'aids' (SETUP: GARAGE's and the pause's) or 'race' (RACESET: FAHREN with RENNEN chosen); data-oc: kind and the row's index in
+     its list; data-od: a chooser arrow's step. focus(k): the focused row (the menu's row); note: a line under a row's bar, by its key
+     (the pause: the level waits for the next start) */
+  function setPanel(kind, title, list, focus = onRow, note = {}) {
+    const rows = list.map((it, i) => { const cur = curOpt(it), f = focus(it.k) ? ' focus' : '';
+      if (it.k === 'cam') return '<div class="mm-row as-row as-cam' + f + '" data-row="cam"><div class="lab">' + it.label + '</div><div class="as-pick" data-oc="' + kind + ':' + i + '">' +
         ASCHEV[0] + '<b>' + cur[1] + '</b>' + ASCHEV[1] + '</div></div>';
-      return '<div class="mm-row as-row' + f + '" data-row="' + it.k + '"><div class="lab">' + it.label + '</div><div class="seg" data-oc="setup:' + i + '" style="--n:' + it.opts.length + '">' +
+      return '<div class="mm-row as-row' + f + '" data-row="' + it.k + '"><div class="lab">' + it.label + '</div><div class="seg" data-oc="' + kind + ':' + i + '" style="--n:' + it.opts.length + '">' +
         it.opts.map((o, j) => '<span class="' + (o === cur ? 'on' : '') + '" data-ov="' + j + '">' + o[1] + '</span>').join('') + '</div>' + (note[it.k] ? '<div class="as-note">' + note[it.k] + '</div>' : '') + '</div>'; });
-    return '<div class="as-panel" data-k="aids"><div class="as-title">' + T.assists + '</div>' + rows.join('') + '</div>';
+    return '<div class="as-panel" data-k="' + kind + '"><div class="as-title">' + title + '</div>' + rows.join('') + '</div>';
   }
+  const aidsPanel = (focus, note) => setPanel('aids', T.assists, SETUP(), focus, note);
   const ASCHEV = [-1, 1].map((d) => '<span class="as-chev" data-od="' + d + '"><svg viewBox="0 0 12 24" width="10" height="20"><polyline points="' + (d < 0 ? '9,3 3,12 9,21' : '3,3 9,12 3,21') + '" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>');
-  // a setting as a card: its name, and all its options with the chosen one lit (a click sets it). i0: the first card's index in its list
-  const optCards = (list, key, focusRow, focusIdx, i0 = 0) => list.map((it, i) => { const cur = curOpt(it);
-    return '<div class="scard' + (focusRow && i === focusIdx ? ' on' : '') + '" data-oc="' + key + ':' + (i0 + i) + '"><div class="lab">' + it.label + '</div><div class="segs">' +
-      it.opts.map((o, j) => '<span class="seg' + (o === cur ? ' on' : '') + '" data-ov="' + j + '">' + o[1] + '</span>').join('') + '</div></div>'; }).join('');
-  // the race page's own settings
+  // the race's own settings: FAHREN's panel with RENNEN chosen (no laps on an open road)
   const RACESET = () => (!thumbTrack(S.track).open ? [{ k: 'laps', label: T.laps, opts: [[1, '1'], [2, '2'], [3, '3'], [5, '5'], [10, '10']] }] : []).concat([
     { k: 'opp', label: T.opponents, opts: [[3, '3'], [5, '5'], [7, '7'], [9, '9']] }, { k: 'diff', label: T.difficulty, opts: [[0, T.d0], [1, T.d1], [2, T.d2], [3, T.d3]] }]);
-  /* a mode's page, drawn like the main screen: its rows (option cards or buttons), the same START, a back arrow top left */
-  const PAGES = { tt: 1, race: 1, friends: 1 };
+  /* a mode's page, drawn like the main screen: its rows (buttons), the same START, a back arrow top left */
+  const PAGES = { tt: 1, friends: 1 };
   function pageRows(scr) {
-    if (scr === 'race') return [{ type: 'cards', key: 'race', items: RACESET() }];
-    if (scr === 'friends') return [{ type: 'buttons', items: [{ label: T.joinL, run: () => askCode((c) => needName(() => joinLobby(c))) }] }];
+    if (scr === 'friends') return [{ items: [{ label: T.joinL, run: () => askCode((c) => needName(() => joinLobby(c))) }] }];
     const B = boardOf(S.track, 'all').j || {}, top = B.rows && B.rows[0], ahead = B.me && B.me.place > 1 && B.rows ? B.rows.find((r) => r.place === B.me.place - 1) : null, it = [];
     if (top && !(B.me && B.me.place === 1)) it.push({ label: T.raceRec + ' · ' + escH(top.name) + wetMark(top), run: () => raceGhost(top) });
     if (ahead && ahead !== top) it.push({ label: T.raceNext.replace('%n', ahead.place) + ' · ' + escH(ahead.name) + wetMark(ahead), run: () => raceGhost(ahead) });
-    return it.length ? [{ type: 'buttons', items: it }] : [];
+    return it.length ? [{ items: it }] : [];
   }
   function renderPage() {
     const el = $('mMain'), rows = pageRows(MS.scr), n = rows.length; MS.prow = clamp(MS.prow == null ? 0 : MS.prow, 0, n); MS.pcol = MS.pcol || {};
     let h = MS.scr === 'tt' ? '<div class="pg-board"></div>' : '';
     rows.forEach((r, i) => { const f = MS.prow === i, c = clamp(MS.pcol[i] || 0, 0, r.items.length - 1); MS.pcol[i] = c;
-      h += '<div class="mm-row pg-row' + (f ? ' focus' : '') + '">' + (r.type === 'cards' ? optCards(r.items, r.key, f, c) : r.items.map((b, j) => '<div class="pbtn' + (f && j === c ? ' on' : '') + '" data-pb="' + i + ':' + j + '">' + b.label + '</div>').join('')) + '</div>'; });
+      h += '<div class="mm-row pg-row' + (f ? ' focus' : '') + '">' + r.items.map((b, j) => '<div class="pbtn' + (f && j === c ? ' on' : '') + '" data-pb="' + i + ':' + j + '">' + b.label + '</div>').join('') + '</div>'; });
     const old = el.querySelector('.bb-scroll'), keep = old && { k: old.dataset.k, y: old.scrollTop };      // (the page is drawn anew on every key: the board keeps its place)
     el.innerHTML = '<div class="pg-wrap' + (MS.scr === 'tt' ? '' : ' mid') + '">' + h + '</div><div class="act-start' + (MS.prow === n ? ' focus' : '') + '" data-start="1">' + T.start + '</div>';
     if (MS.scr === 'tt') { const pb = el.querySelector('.pg-board'); pb.innerHTML = bigBoardHtml(S.track, S.bbike || 'all', Infinity); boardScroll(pb, keep); boardTabs(pb); }
@@ -2427,7 +2431,7 @@
     if ((left || right) && r && r.items.length > 1) { MS.pcol[MS.prow] = ((MS.pcol[MS.prow] || 0) + (left ? -1 : 1) + r.items.length) % r.items.length; sound.click(); renderMain(); return true; }
     if (MS.scr === 'tt' && (code === 'PageUp' || code === 'PageDown')) { stepBoardBike(code === 'PageUp' ? -1 : 1); return true; }      // (the pad's LB / RB)
     if ((left || right) && MS.scr === 'tt') { stepBoardBike(left ? -1 : 1); return true; }
-    if (code === 'Enter' || code === 'Space') { if (!r) mainStart(); else if (r.type === 'cards') cycleSetup(MS.pcol[MS.prow] || 0, 1, r.items); else { sound.click(); r.items[MS.pcol[MS.prow] || 0].run(); } return true; }
+    if (code === 'Enter' || code === 'Space') { if (!r) mainStart(); else { sound.click(); r.items[MS.pcol[MS.prow] || 0].run(); } return true; }
     if (code === 'Escape' || code === 'Backspace') { sound.click(); goBack(); return true; }
     return !!(left || right);
   }
@@ -2443,7 +2447,7 @@
   const MNAV = AX.MenuNav;
   // the rows of a tab, top to bottom as Up/Down walks them, for who you are: alone, the lobby's host or a guest (one not in yet: no watching)
   function menuRows(tab = MS.tab) {
-    if (MS.scr !== 'lobby') return MNAV.rows(tab, {});
+    if (MS.scr !== 'lobby') return MNAV.rows(tab, { race: S.pick === 'race', laps: !thumbTrack(S.track).open });      // (RENNEN: its settings are rows)
     const host = !hostPicks(), rows = MNAV.rows(tab, { lobby: true, host, laps: host && !thumbTrack(LB().track() || S.track).open, players: host && lobbyOthers().length > 0 });
     return inLobby() ? rows : rows.filter((k) => k !== 'watch');
   }
@@ -2471,7 +2475,8 @@
     } else {
       left = '<div class="mm-row mm-tracks' + fo('track') + lk + '" data-row="track">' + trackCardMain(S.track) + '</div>' +
         '<div class="mm-row mm-modes mm-weather' + fo('weather') + lk + '" data-row="weather">' + SKIES.map((k, i) => '<span data-sky="' + k + '" class="' + (k === S.sky ? 'on' : '') + '">' + WX_ICON[k] + '<em>' + T['wx' + i] + '</em></span>').join('') + '</div>';      // (a guest's: locked, the card above says who picks)
-      right = lob ? lobbyPanel() : '<div class="mm-row mm-modes mm-mode' + fo('mode') + '" data-row="mode">' + modesOn().map((m) => '<span data-pick="' + m + '" class="' + (m === S.pick ? 'on' : '') + '">' + modeLabel(m) + '</span>').join('') + '</div>';
+      right = lob ? lobbyPanel() : '<div class="mm-row mm-modes mm-mode' + fo('mode') + '" data-row="mode">' + modesOn().map((m) => '<span data-pick="' + m + '" class="' + (m === S.pick ? 'on' : '') + '">' + modeLabel(m) + '</span>').join('') + '</div>' +
+        (S.pick === 'tt' ? '<div class="fb-prev" data-prev="1"></div>' : S.pick === 'race' ? setPanel('race', T.modeRace, RACESET()) : '');      // (what the chosen mode brings, at once: a small board, the race's settings; friends: nothing)
     }
     const sl = lob ? lobbyStartLabel() : T.start;      // (one box whatever it says: a long label has its letters closer, style.css .long)
     const start = '<div class="act-start' + fo('start') + (Array.from(sl).length > 10 ? ' long' : '') + (lob && (!inLobby() || watchWaits()) ? ' locked' : '') + '" data-row="start" data-start="1">' + sl + '</div>';
@@ -2482,12 +2487,38 @@
     el.innerHTML = tabs + (lob && MS.tab === 'garage' ? lobbyStrip() : '') + '<div id="mLeft" class="mm-col">' + left + '</div><div id="mRight" class="mm-col">' + right + '</div>' + start + corner;
     if (lob && MS.row === 'corner' && (cn[MS.corner] || [])[2] === 'copy') { const c = el.querySelector('.lb-copy'); if (c) c.classList.add('on'); }
     if (lob) { const fh = MS.row === 'corner' && (cn[MS.corner - 1] || [])[2] === 'copy' ? 'navLobbyCorner' : 'navLobby'; if ($('mFoot').dataset.hint !== fh) setFoot('mFoot', fh); }      // (the corner's first item on FAHREN: Left reaches LINK KOPIEREN)
-    cornerFit();
+    cornerFit(); fitPreview();
     for (const [k, y] of keep) { const p = el.querySelector('.mm-col > [data-k="' + k + '"]'); if (p) p.scrollTop = y; }
     keepInView();
     el.querySelectorAll('canvas[data-map]').forEach(drawRoute);
     const dir = MS.tkDir, tk = dir && el.querySelector('.tk-card, .bk-card'); MS.tkDir = 0;      // another track or bike: its card's insides slide in a little from the side it came from
-    if (tk) for (const q of tk.querySelectorAll('.tk-name, .tk-vis, .tk-facts, .tb, .bk-name, .bk-kind, .bk-vis, .bk-bars')) q.animate([{ transform: 'translateX(' + 14 * dir + 'px)', opacity: 0.25 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(0.22, 0.9, 0.3, 1)' });
+    if (tk) for (const q of tk.querySelectorAll('.tk-name, .tk-line, .tk-vis, .tk-facts, .tb, .bk-name, .bk-kind, .bk-vis, .bk-bars')) q.animate([{ transform: 'translateX(' + 14 * dir + 'px)', opacity: 0.25 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(0.22, 0.9, 0.3, 1)' });
+  }
+  /* FAHREN's small leaderboard (ZEITFAHREN chosen): the chosen track's board of all bikes, read-only, under the mode bar - as many places as
+     the column holds, your own place at the end when it is not among them. Not a row: a click opens the big page (the board's tabs, the ghosts) */
+  function previewHtml(track, n) {
+    const e = boardOf(track, 'all'), B = e.j, head = (t, c) => '<div class="fb-head"><span class="as-title">' + t + '</span><span class="fb-cnt">' + (c || '') + '</span></div>', msg = (m) => head(T.board) + '<p class="fb-msg">' + m + '</p>';
+    const tr = (cls, p, name, bike, t) => '<tr class="' + cls + '"><td class="c0">' + p + '</td><td class="c1">' + name + '</td><td class="c2">' + bike + '</td><td class="c4">' + AX.formatTime(t) + '</td></tr>';
+    if (!B && e.err === 'offline') {      // (no server: your own best on each bike, from this browser)
+      const rows = AX.BIKE_ORDER.map((id) => ({ id, r: loadRec(track, id) })).filter((x) => x.r && x.r.t).sort((x, y) => x.r.t - y.r.t);
+      return rows.length ? head(T.localHead) + '<table class="fb-tab"><tbody>' + rows.slice(0, n).map((x, i) => tr(i ? '' : 'p1', i + 1, escH(AX.BIKES[x.id].name), '', x.r.t)).join('') + '</tbody></table>' : msg(T.noTime);
+    }
+    if (!B) return msg(e.err ? T.subErr : T.loadingB);
+    const cnt = B.riders != null ? B.riders : B.rows.length;
+    if (!cnt) return msg(T.emptyB);
+    const line = (r) => tr((r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : ''), r.place, escH(r.name), bikeShort(r.bike) + wetMark(r), r.time);
+    const me = B.rows.find((r) => r.me) || (B.me && B.me.place ? { place: B.me.place, name: T.youMark, bike: B.me.bike, time: B.me.time, me: true } : null);
+    const gap = '<tr class="gap"><td colspan="4">⋯</td></tr>';
+    const body = !me || me.place <= n || n < 3 ? B.rows.slice(0, n).map(line).join('') : B.rows.slice(0, n - 2).map(line).join('') + gap + line(me);
+    return head(T.board, (B.rows.length >= 50 ? cnt + '+' : cnt) + ' ' + (cnt === 1 ? T.rider1 : T.riders)) + '<table class="fb-tab"><tbody>' + body + '</tbody></table>';
+  }
+  // the places that fit: all of them drawn once, then again with as many rows as the box has room for (also on a resize)
+  function fitPreview() {
+    const box = document.querySelector('#mRight .fb-prev'); if (!box) return;
+    box.innerHTML = previewHtml(S.track, 50);
+    const tb = box.querySelector('tbody'), r1 = tb && tb.firstElementChild; if (!r1 || box.scrollHeight <= box.clientHeight + 1) return;
+    const rowH = tb.offsetHeight / tb.children.length, chrome = box.scrollHeight - tb.offsetHeight;
+    box.innerHTML = previewHtml(S.track, Math.max(1, Math.floor((box.clientHeight - chrome) / rowH)));
   }
   // the corner's height for the right column, which ends above it (style.css --corner-h: in a narrow window the corner wraps upward)
   function cornerFit() { const el = $('mMain'), c = el.querySelector('.mm-corner'); if (c) el.style.setProperty('--corner-h', c.offsetHeight + 'px'); }
@@ -2607,7 +2638,7 @@
   // the pad's Start button: START on the main screen and the mode pages, nothing in other menus or while the name box is open
   function padStart() {
     if (G.nameOpen || (G.state === 'menu' && menuLocked())) return;      // (not under a loading screen: the boot's warm-up, START's files, a lobby prep)
-    if (G.state === 'menu') { if (MS.scr === 'lobby') lobbyGo(); else if (MS.scr === 'main' || MS.scr === 'tt' || MS.scr === 'race' || MS.scr === 'friends') mainStart(); }
+    if (G.state === 'menu') { if (MS.scr === 'lobby') lobbyGo(); else if (MS.scr === 'main' || MS.scr === 'tt' || MS.scr === 'friends') mainStart(); }
     else if (G.state === 'results') { if (G.net) backToLobby(); else restart(); }
     else togglePause();
   }
@@ -2629,10 +2660,11 @@
       sound.click(); MS.row = 'corner'; MS.corner = lobbyCorner().length - 1; renderMain(); return true;
     }
     if (!rows.includes(k)) return left || right || code === 'Enter' || code === 'Space';      // (a locked row - the host's - takes no key)
-    const aid = SETUP().findIndex((it) => it.k === k);
+    const aid = SETUP().findIndex((it) => it.k === k), rset = lob ? [] : RACESET(), rs = rset.findIndex((it) => it.k === k);      // (the lobby's laps row is the host's, hostLaps)
     if (left || right) {
       const d = left ? -1 : 1;
       if (aid >= 0) { cycleSetup(aid, d); return true; }
+      if (rs >= 0) { cycleSetup(rs, d, rset); return true; }
       sound.click();
       if (k === 'track') pickTrack(d); else if (k === 'weather') pickWeather(d); else if (k === 'bike') pickBike(d); else if (k === 'mode') pickMode(d); else if (k === 'laps') hostLaps(d);
       else if (k === 'players') { const n = lobbyOthers().length; MS.pl = n ? ((MS.pl || 0) + d + n) % n : 0; renderMain(); }
@@ -2641,8 +2673,9 @@
     }
     if (code === 'Enter' || code === 'Space') {
       if (aid >= 0) { cycleSetup(aid, 1); return true; }
+      if (rs >= 0) { cycleSetup(rs, 1, rset); return true; }
       sound.click();
-      if (k === 'weather') pickWeather(1); else if (k === 'mode') goScr(S.pick); else if (k === 'laps') hostLaps(1); else if (k === 'watch') lobbyWatch();
+      if (k === 'weather') pickWeather(1); else if (k === 'mode') { if (S.pick === 'race') { MS.row = RACESET()[0].k; renderMain(); } else goScr(S.pick); }      /* (RENNEN: into its panel, no page) */ else if (k === 'laps') hostLaps(1); else if (k === 'watch') lobbyWatch();
       else if (k === 'players') { const q = lobbyOthers()[MS.pl || 0], a = q && playerActs(q)[0]; if (a) a.run(); }
       else if (k === 'corner') corner()[MS.corner][1]();
       else if (lob) lobbyGo(); else mainStart();
@@ -2653,12 +2686,11 @@
   function mainClick(e) {
     if (G.state !== 'menu' || !e.target.closest) return;
     const pg = PAGES[MS.scr];
-    if (pg) {      // a mode's page: its tabs (time trial board), option cards, buttons, START
+    if (pg) {      // a mode's page: its tabs (time trial board), buttons, START
       const tab = e.target.closest('.pg-board [data-bike]'); if (tab) { sound.init(); sound.click(); S.bbike = tab.dataset.bike; save(); loadBoard(); return; }
-      const sg = e.target.closest('[data-ov]'), oc = e.target.closest('[data-oc]'), pb = e.target.closest('[data-pb]'), st = e.target.closest('[data-start]'); sound.init();
+      const pb = e.target.closest('[data-pb]'), st = e.target.closest('[data-start]'); sound.init();
       const rows = pageRows(MS.scr);
-      if (oc) { const [, i] = oc.dataset.oc.split(':'), r = rows.findIndex((x) => x.type === 'cards'); MS.prow = r; MS.pcol[r] = +i; const it = rows[r].items[+i]; if (sg) setOpt(it, it.opts[+sg.dataset.ov][0]); else cycleSetup(+i, 1, rows[r].items); }
-      else if (pb) { const [i, j] = pb.dataset.pb.split(':').map(Number); MS.prow = i; MS.pcol[i] = j; sound.click(); rows[i].items[j].run(); }
+      if (pb) { const [i, j] = pb.dataset.pb.split(':').map(Number); MS.prow = i; MS.pcol[i] = j; sound.click(); rows[i].items[j].run(); }
       else if (st) { MS.prow = rows.length; sound.click(); mainStart(); }
       return;
     }
@@ -2667,15 +2699,16 @@
     if (lob && e.target.closest('[data-strip]')) { sound.init(); setTab('fahren'); return; }      // (GARAGE's lobby strip: the lobby is on FAHREN)
     if (lob && e.target.closest('[data-copy]')) { sound.init(); sound.click(); copyLink(); return; }
     if (e.target.closest('.locked')) return;      // (in a lobby a guest's track, weather and laps are the host's)
+    if (e.target.closest('[data-prev]')) { sound.init(); sound.click(); MS.row = 'mode'; goScr('tt'); return; }      // (the small board: its big page, as Enter on ZEITFAHREN)
     const oc = e.target.closest('[data-oc]');
-    if (oc) { sound.init(); const i = +oc.dataset.oc.split(':')[1], sg = e.target.closest('[data-ov]'), od = e.target.closest('[data-od]'), it = SETUP()[i]; MS.row = it.k; if (sg) setOpt(it, it.opts[+sg.dataset.ov][0]); else cycleSetup(i, od ? +od.dataset.od : 1); return; }
+    if (oc) { sound.init(); const [kind, n] = oc.dataset.oc.split(':'), list = kind === 'race' ? RACESET() : SETUP(), i = +n, sg = e.target.closest('[data-ov]'), od = e.target.closest('[data-od]'), it = list[i]; MS.row = it.k; if (sg) setOpt(it, it.opts[+sg.dataset.ov][0]); else cycleSetup(i, od ? +od.dataset.od : 1, list); return; }
     const t = e.target.closest('[data-step],[data-track],[data-sky],[data-bike],[data-pick],[data-start],[data-corner],[data-laps],[data-pa],[data-pl],[data-watch]'); if (!t) return;
     sound.init(); sound.click(); const ds = t.dataset;
     if (ds.step) { const bikes = !!t.closest('.bk-card'); MS.row = bikes ? 'bike' : 'track'; if (bikes) pickBike(+ds.step); else pickTrack(+ds.step); return; }
     if (ds.sky) { MS.row = 'weather'; setWeather(ds.sky); }
     else if (ds.track) { MS.row = 'track'; renderMain(); }      // (a click on a card: its row)
     else if (ds.bike) { MS.row = 'bike'; renderMain(); }
-    else if (ds.pick) { MS.row = 'mode'; S.pick = ds.pick; save(); goScr(ds.pick); }
+    else if (ds.pick) { MS.row = 'mode'; S.pick = ds.pick; save(); if (ds.pick === 'friends') goScr('friends'); else renderMain(); }      // (a click chooses ZEITFAHREN / RENNEN and shows what it brings; MULTIPLAYER opens its page)
     else if (ds.laps) { MS.row = 'laps'; setLaps(+ds.laps); }
     else if (ds.watch) { MS.row = 'watch'; lobbyWatch(); }
     else if (ds.pl || ds.pa) {      // the host chooses a player in the list (and what to do with him, playerActs)
@@ -2696,7 +2729,7 @@
       it.push({ id: 'copy', label: T.lbCopy, run: copyLink }, { id: 'leave', label: T.lbLeave, run: leaveLobby });
       return it;
     }
-    // (the time trial, race and friends pages draw through pageRows / renderPage, never this list)
+    // (the time trial and friends pages draw through pageRows / renderPage, never this list)
     if (scr === 'settings') return settingsRows(false).concat([{ id: 'confirm', label: T.confirm, cls: 'act-go' + (pendingGfx() ? ' pend' : ''), note: () => (pendingGfx() ? T.confirmNote : T.confirmNone), run: confirmSettings },
       { id: 'impressum', label: T.impressum, cls: 'small', run: () => openLegal(CONTACT.impressum) }, { id: 'datenschutz', label: T.datenschutz, cls: 'small', run: () => openLegal('datenschutz.html') }, { id: 'credits', label: T.creditsPage, cls: 'small', run: () => openLegal('credits.html') }],
       CONTACT.discord ? [{ id: 'discord', label: T.discord, cls: 'small', run: () => openLegal(CONTACT.discord) }] : [], CONTACT.mail ? [{ id: 'kontakt', label: T.kontakt, cls: 'small', run: openMail }] : [],      // (not filled in yet: not there)
@@ -2725,6 +2758,7 @@
       { k: 'rumble', label: S.lang === 'de' ? 'VIBRATION' : 'RUMBLE', opts: [['on', T.on], ['off', T.off]], note: () => (S.lang === 'de' ? 'Der Controller zeigt dir die Strecke: schwarze Striche, Rutschen und Blockieren (stärker, je näher am Sturz), Kerbs, Gras, ein Rad, das wieder aufsetzt, und der Sturz. Nur mit einem Pad, das vibrieren kann (Chrome, Edge).' : 'The controller lets you feel the road: black lines, slides and lock-ups (stronger the closer to a crash), kerbs, grass, a wheel setting down, a crash. Only with a pad that can (Chrome, Edge).') },
       { k: 'tyrePos', label: T.tyrePos, opts: [['bottom', T.tyreDown], ['top', T.tyreUp]], note: () => T.tyreNote },
       { k: 'rec', label: S.lang === 'de' ? 'AUFZEICHNUNG' : 'RECORD RUNS', opts: [['off', T.off], ['on', T.on]], note: () => (S.lang === 'de' ? 'Speichert jeden Lauf als Datei (Eingaben und Fahrwerte). Die Dateien gehören in den Ordner aufnahmen/.' : 'Saves every run as a file (inputs and ride data). Put the files into the aufnahmen/ folder.') },
+      { k: 'ghost', label: T.ghostOf, opts: [['on', T.on], ['off', T.off]], note: () => T.ghostNote },
       { k: 'vol', label: T.volume, opts: Array.from({ length: 11 }, (_, i) => [i / 10, i * 10 + ' %']), note: T.volNote, after: () => { sound.init(); sound.setVolume(S.vol); } },
       { k: 'lang', label: S.lang === 'de' ? 'SPRACHE' : 'LANGUAGE', opts: [['de', 'DEUTSCH'], ['en', 'ENGLISH']], note: T.langNote }
     ];
@@ -2733,6 +2767,7 @@
       if (it.k === 'quality') return Object.assign({}, it, { note: gfxNote(() => T.setNext, true) });      // (as in the menu: waits for CONFIRM, BACK puts it back)
       if (it.k === 'rec') return Object.assign({}, it, { after: () => { if (G.tape) G.tape.keep = S.rec === 'on'; } });
       if (it.k === 'lang') return Object.assign({}, it, { after: () => applyLang() });
+      if (it.k === 'ghost') return Object.assign({}, it, { note: () => (S.ghost === 'on' && !G.ghostVis && G.best && G.best.g ? T.ghostNote + ' ' + T.ghostNext : T.ghostNote) });      // AUS hides it at once; AN builds nothing mid-run
       return it;
     });
   }
@@ -2747,12 +2782,12 @@
     applyLang(); const L = LISTS.m, main = MS.scr === 'main' || MS.scr === 'lobby' || !!PAGES[MS.scr];      // (the lobby is the main screen in lobby mode)
     $('menu').dataset.scr = MS.scr; $('menu').classList.toggle('sub-mode', MS.scr === 'settings' || MS.scr === 'controls');
     $('menu').classList.toggle('main-mode', main); $('menu').classList.toggle('page-mode', !!PAGES[MS.scr]); show('mMain', main);
-    show('mBack', MS.scr !== 'main' && MS.scr !== 'lobby'); $('mBack').querySelector('span').textContent = { tt: T.modeTT, race: T.modeRace, friends: T.friends, settings: T.settings, controls: T.controls }[MS.scr] || '';
+    show('mBack', MS.scr !== 'main' && MS.scr !== 'lobby'); $('mBack').querySelector('span').textContent = { tt: T.modeTT, friends: T.friends, settings: T.settings, controls: T.controls }[MS.scr] || '';
     const dr = AX.TRACKS[S.track]; $('mCredits').textContent = dr && dr.real ? T.credits : ''; show('mCredits', !!(dr && dr.real) && MS.scr !== 'settings' && MS.scr !== 'controls');
     show('mLegal', main); show('mFoot', main); if (main) setFoot('mFoot', MS.scr === 'tt' ? 'navBoard' : MS.scr === 'main' ? 'navMain' : MS.scr === 'lobby' ? 'navLobby' : 'nav');
     if (main) { show('mControls', false); renderMain(); return; }
     L.items = menuItems(); L.sel = clamp(L.sel, 0, L.items.length - 1);
-    $('mHead').textContent = { race: T.modeRace, tt: T.modeTT, friends: T.friends, settings: T.settings, controls: T.controls }[MS.scr] || '';
+    $('mHead').textContent = { tt: T.modeTT, friends: T.friends, settings: T.settings, controls: T.controls }[MS.scr] || '';
     $('brandSub').textContent = AX.TRACKS[S.track].name;
     renderList(L); setFoot('mKeys', 'nav'); renderControls();
   }
@@ -2871,7 +2906,7 @@
         if (gb._px !== undefined && !gb.crashed && Math.hypot(gb.x - gb._px, gb.z - gb._pz) < 3) { r.x = lerp(gb._px, gb.x, a); r.z = lerp(gb._pz, gb.z, a); r.yaw = gb._pyaw + AX.wrapAngle(gb.yaw - gb._pyaw) * a; r.lean = lerp(gb._plean, gb.lean, a); r.pitch = lerp(gb._ppitch, gb.pitch, a); r.y = lerp(gb._py || 0, gb.y || 0, a); }
         on = !G.ghostRep.done && G.ghostRep.i > 0; GH.x = r.x; GH.z = r.z; if (on) AX.Models.syncBike(vis, r, dt, G.time);
       } else if (g && p.lap >= 0 && G.state !== 'menu' && G.state !== 'replay') { const f = p.lapTime * 30, i0 = Math.floor(f); const S6 = G.ghost.v === 6 ? 6 : 5; if (i0 * S6 + 2 * S6 - 1 < g.length) { const a = i0 * S6, k = f - i0; on = true; GH.x = lerp(g[a], g[a + S6], k); GH.z = lerp(g[a + 1], g[a + S6 + 1], k); GH.yaw = g[a + 2] + AX.wrapAngle(g[a + S6 + 2] - g[a + 2]) * k; GH.lean = lerp(g[a + 3], g[a + S6 + 3], k); GH.pitch = lerp(g[a + 4], g[a + S6 + 4], k); GH.y = S6 === 6 ? lerp(g[a + 5], g[a + 11], k) : 0; GH.slope = 0; AX.Models.syncBike(vis, GH, dt, G.time); } }
-      vis.root.visible = on && Math.hypot(GH.x - p.x, GH.z - p.z) > 2.5; vis.rider.group.visible = vis.root.visible;
+      vis.root.visible = on && (G.ghostBoard || S.ghost !== 'off') && Math.hypot(GH.x - p.x, GH.z - p.z) > 2.5; vis.rider.group.visible = vis.root.visible;      // (GEIST AUS from the pause hides your own at once)
     }
     syncWatching(dt);
     if (G.net) { netSend(); netRecSelf(); if (G.state === 'replay' && G.replayNet) replayRiders(dt); else drawRemotes(dt); }
@@ -2982,7 +3017,7 @@
   /* ------------------------------------------------------------------ boot */
   function boot() {
     const tr = takeHash();      // (a transfer link: the secret leaves the address bar at once)
-    initUI(); applyLang(); resize(); phoneNotice(); $('loadText').textContent = T.fetching; $('loadCredits').textContent = ''; show('loading', true);      // (no world at boot: no 'building', no real road's credits)
+    initUI(); applyLang(); resize(); phoneNotice(); $('loadText').textContent = T.fetching; $('loadCredits').textContent = ''; $('loadStory').textContent = ''; show('loading', true);      // (no world at boot: no 'building', no real road's credits)
     setTimeout(async () => {
       // the menu needs your bike, the rider and the garage - no world: that is built at START, whatever track is saved
       try { await AX.Assets.ensureBike(S.bike); await AX.Assets.loadAll((f) => { $('loadText').textContent = T.fetching + ' ' + Math.round(f * 100) + ' %'; }); } catch (e) { console.warn('assets', e); }
@@ -3000,6 +3035,6 @@
       });
     }, 40);
   }
-  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._camera = camera; G._contact = CONTACT; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu, backToLobby, padStart, goScr, setTab, mainKey, navKey, renderMain, menuItems, orbitHome, pauseItems: () => LISTS.p.items, menuItem: (id) => { const it = menuItems().find((q) => q.id === id); if (it && it.run) it.run(); return !!it; } }; G._netOrder = () => netOrder(); G._lobbyMsg = (m) => lobbyMsg(m); G._netEnd = () => ({ ne: Object.assign({}, NE), at: netEndAt(), endIn: netEndIn(), now: AX.Online.now() }); /* (hooks for tools/net/lobby-checks.md) */ G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
+  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._camera = camera; G._contact = CONTACT; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu, backToLobby, padStart, goScr, setTab, mainKey, navKey, renderMain, menuItems, orbitHome, pauseItems: () => LISTS.p.items, menuItem: (id) => { const it = menuItems().find((q) => q.id === id); if (it && it.run) it.run(); return !!it; } }; G._board = BOARD; /* (tools/ui: the boards as fetched; t = 0 asks again) */ G._netOrder = () => netOrder(); G._lobbyMsg = (m) => lobbyMsg(m); G._netEnd = () => ({ ne: Object.assign({}, NE), at: netEndAt(), endIn: netEndIn(), now: AX.Online.now() }); /* (hooks for tools/net/lobby-checks.md) */ G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
   boot();
 })();

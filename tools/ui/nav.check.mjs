@@ -1,5 +1,5 @@
 /* APEX: every menu screen by keys and pad (Phase 1 design H, D4). From the main screen each screen is opened with keys only and Escape (or
-   the pad's B) goes back exactly one step: tt, race, friends, settings, controls, the name box; on the main screen Escape does nothing.
+   the pad's B) goes back exactly one step: tt, friends, settings, controls, the name box (RENNEN has no page: its settings are FAHREN's panel); on the main screen Escape does nothing.
    The leaderboard's bike tab turns with Right and with RB (pad button 5), the pause opens and closes with Escape and with pad 9, and
    Escape in the pause's aids goes back to the pause list. The controls page has a pad column: RT with a generic pad, R2 with a DualSense,
    and it follows a pad plugged in while it is open. The footers (main screen and pages too) follow the device. In a lobby the corner
@@ -53,10 +53,11 @@ try {
   ok(await scr() === 'tt', 'Enter on the time trial mode opens its page');
   ok((await text('mKeys') + await text('mFoot')).includes('Esc'), 'the page has a footer with Esc');
   await page.key('Escape'); ok(await scr() === 'main', 'Escape: time trial page back to main');
-  await page.key('ArrowRight'); await page.key('Enter');
-  ok(await scr() === 'race', 'ArrowRight, Enter: the race page');
-  await page.key('Escape'); ok(await scr() === 'main', 'Escape: race page back to main');
-  await page.key('ArrowRight'); await page.key('Enter');
+  await page.key('ArrowRight'); ok(await scr() === 'main' && await page.ev('APEX._settings.pick') === 'race', 'ArrowRight: RENNEN chosen, its settings right under the bar (no page of its own)');
+  await page.key('Enter');
+  ok(await scr() === 'main' && await page.ev('APEX._ms.row') === 'laps', 'Enter on RENNEN: the focus on its first setting, no page');
+  await page.key('Escape'); ok(await scr() === 'main', 'Escape on the main screen does nothing');
+  await page.key('ArrowUp'); await page.key('ArrowRight'); await page.key('Enter');
   ok(await scr() === 'friends', 'ArrowRight, Enter: the multiplayer page');
   await page.key('Escape'); ok(await scr() === 'main', 'Escape: multiplayer page back to main');
   await page.key('ArrowLeft'); await page.key('ArrowLeft');      // (back on time trial)
