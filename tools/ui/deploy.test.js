@@ -117,7 +117,7 @@ const T = {
   },
   'the list of files the page loads is read from the code, and each of them is in the repository': () => {
     const need = needed();
-    for (const f of ['index.html', 'style.css', 'three.min.js', 'js/game.js', 'assets/pack_rider.js', 'assets/bike_fumo.js',
+    for (const f of ['index.html', 'style.css', 'three.min.js', 'js/game.js', 'assets/pack_rider.js', 'assets/bike_fumo.js', 'assets/bike_gp.js', 'assets/bike_terra.js', 'credits.html',
       'impressum.html', 'datenschutz.html', 'assets/tracks/waldring.webp', 'tracks/kesselberg.world.js']) assert(need.has(f), 'not found in the code: ' + f);
     const missing = [...need.keys()].filter((f) => !fs.existsSync(path.join(ROOT, f)));
     assert.deepStrictEqual(missing, [], 'asked for but not in the repository');

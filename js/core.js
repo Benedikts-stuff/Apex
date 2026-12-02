@@ -224,6 +224,26 @@
   };
   AX.BIKE_ORDER.splice(AX.BIKE_ORDER.indexOf('saetta') + 1, 0, 'fumo');
 
+  /* The prototype: a modern MotoGP bike with wings (docs/superpowers/specs/2026-12-01-gp-bike-design.md), the fastest bike in the game -
+     quicker to 200 km/h than the FUMO and the highest top speed of all. A V4 like the Strada's (and its voice), leaner low down, revving
+     to 18000; the wings press the front down harder at speed (aero: the wheelie balance's downforce factor, physics.js; without it
+     winglets ? 0.0011 : 0.0006), and still it keeps wanting to lift. Its paint is baked into the model (no livery). */
+  AX.BIKES.tempesta = {
+    id: 'tempesta', name: 'TEMPESTA GP', cls: 'GP', engineLabel: '1000 cm³ · V4',
+    credit: { de: '3D-Modell: Kenny Vertex (Sketchfab) · CC BY 4.0 · umgestaltet', en: '3D model: Kenny Vertex (Sketchfab) · CC BY 4.0 · restyled' },      // (CREDITS.md; shown on the GARAGE card)
+    blurb: { de: 'Ein Prototyp mit Flügeln. Das schnellste Bike – und es will ständig steigen.', en: 'A winged prototype. The fastest bike – and it never stops wanting to lift.' },
+    mass: 228, power: 188, redline: 18000, idle: 1700,
+    gears: [39.42, 50.8, 61.6, 71.42, 80.13, 88],      // (worked out from the gearbox below, as for every bike with one)
+    gearbox: { ratios: [2.50, 1.94, 1.60, 1.38, 1.23, 1.12], top: 88, primary: 1.0, chain: 1.0, from: 'geschätzt: MotoGP-Prototyp' },
+    torqueShape: [[0, 0.4], [0.2, 0.52], [0.4, 0.74], [0.55, 0.92], [0.7, 1.0], [0.82, 1.0], [0.92, 0.95], [1.0, 0.86]],      // the Strada's V4, leaner below 40 % of the revs
+    wheelbase: 1.45, cgB: 0.67, cgH: 0.60, mu: 1.70, maxLean: 59, leanRate: 10.5, brake: 14.0, dragTop: 88,      // (mu, cgH: below the FUMO's medal pars on every track, tools/circuit/ai.check.js)
+    aero: 0.0016,
+    stats: { speed: 1.0, accel: 1.0, torque: 0.66, agility: 0.82, lean: 0.92, brake: 0.95 },      // (torque DURCHZUG: its mean pull in 2nd at 2000-5000 rpm, 9.79 m/s², over the TERRA's 14.88 - tools/phys/pull.check.js)
+    engine: AX.BIKES.strada.engine,
+    style: { fairing: 'full', model: 'gp', tail: 'tall', exhaust: 'side', bars: 'clipon', winglets: true, scale: 1.0 }
+  };
+  AX.BIKE_ORDER.splice(AX.BIKE_ORDER.indexOf('fumo') + 1, 0, 'tempesta');
+
   /* The adventure bike (tools/blender_terra.py): a big boxer twin on a restyled CC BY 4.0 model of an adventure tourer (CREDITS.md) - our own
      beak and headlight, a slip-on with two outlets, Basalt grey. Heavy (322 kg with the rider), tall (seat 0.91 m), a high centre of mass, a long
      wheelbase: slower than the sportbikes on a circuit and calm and forgiving on the passes. The most torque in the game (Benedikt, 2026-12-01):

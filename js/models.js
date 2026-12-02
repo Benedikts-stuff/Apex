@@ -170,6 +170,7 @@
     SHARED.chrome = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.1, metalness: 1.0, envMap: env, envMapIntensity: 2.1 });   // fork stanchions, shock shaft: polished, mirror the sky and the road
     SHARED.chrome.userData.psTame = SHARED.chrome.userData.lookBike = true;      // the look passes flatten the bike's metal - not this
     SHARED.gloss = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, metalness: 0.1, envMap: env, envMapIntensity: 0.9 });
+    SHARED.coat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.05, clearcoat: 1.0, clearcoatRoughness: 0.04, envMap: env, envMapIntensity: 1.15 });   // clear-coated paint: a bike whose model sets coat (SPRUNG, the TEMPESTA GP) gets it for its G_ parts
     SHARED.suit = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.0, envMap: env, envMapIntensity: 0.3 });
     SHARED.screen = new THREE.MeshStandardMaterial({ color: lin(0x10151c), roughness: 0.08, metalness: 0.4, transparent: true, opacity: 0.62, envMap: env, envMapIntensity: 1.4, side: THREE.DoubleSide });
     SHARED.clear = new THREE.MeshStandardMaterial({ color: lin(0xe6eef4), roughness: 0.04, metalness: 0.0, transparent: true, opacity: 0.14, depthWrite: false, envMap: env, envMapIntensity: 1.6, side: THREE.DoubleSide });   // a clear race screen: one looks through it, the sky glints on it
@@ -405,7 +406,7 @@
      pov / chest: where the helmet and chest cameras sit and how far they look down, when the usual place would leave the bars out of shot (chest[3]: how much of the
      body's sideways movement the chest camera follows, default 0.6);
      povMove (on the model): how far the helmet camera's eye point goes with the rider [sideways at full hang-off, down and forward at full tuck] - without it the eye stays on the
-     centre line. Every bike has it; on the upright two (Duetto, Motard) it goes less far forward, the bars being high and close. ico: a second display of the model's own, a trip computer that shows the speed [x, y, lean from upright in degrees, width]. steerMax: the furthest the bars are drawn turned [rad]. gripFollow: the hands stay on the grips as the bars turn.
+     centre line. Every bike has it; on the upright two (Duetto, Motard) it goes less far forward, the bars being high and close. ico: a second display of the model's own, a trip computer that shows the speed [x, y, lean from upright in degrees, width]. steerMax: the furthest the bars are drawn turned [rad] while riding; steerStop: nor further in a crash or a tank-slapper (the clip-ons would pass into the cowl). coat: the G_ paint clear-coated. gripFollow: the hands stay on the grips as the bars turn.
      fit.chestLegs false: thighs, knees and upper arms are left out of the chest camera's picture (on a sport bike they sit right beside it) */
   const SPRUNG = {
     duetto: { grip: [0.3047, 1.0561, 0.3265, -0.2698, 0.0156, 0.9628], lever: [0.052, -0.020], leverPiv: [0.3884, 1.0664, 0.2478, -0.0633, 0.9878, -0.1422], wb: 1.42, Rr: 0.325, Rf: 0.315, rake: 24, head: [0.398, 0.932], PIV: [-0.15, 0.43], S0: [-0.20, 0.716], S1: [-0.325, 0.458], SPR: [-0.075, 0.445], chain: [0.0385, 0.1095, -0.118, 108],
@@ -446,17 +447,33 @@
     /* the two-stroke GP racer (tools/blender_fumo.py): the Corsa's chassis under the bodywork, rims and exhaust of a CC BY 4.0 NSR 500 model (CREDITS.md).
        exits: its four pipe ends (two silencers stacked on the right, two out of the tail's end) - smoke, heat glow and afterfire at each;
        plateFixed: the number board is part of the fairing, which does not steer (plate[3]: how far it leans back from upright, in degrees);
-       damper: the steering damper's frame eye, its top-yoke eye (straight ahead), the housing's length and radius - drawn between the eyes, it strokes
-       as the bars turn. Clip-ons swept further back (grip, leverPiv worked out for them), steerMax 0.3: no further before grip and lever meet the fairing */
+       damper: the steering damper's frame eye (a bracket on the head stock's front), its top-yoke eye (under the yoke's front, straight ahead), the
+       housing's length and radius - drawn between the eyes across the front of the steering head, it strokes as the bars turn. Clip-ons right under the
+       top yoke, swept back (bar, grip, leverPiv from the export), so a small lock: steerMax 0.25 and steerStop - no further in a crash or a
+       tank-slapper either, before the levers meet the cowl's inside */
     fumo: { wb: 1.38, Rr: 0.317, Rf: 0.3, rake: 24, head: [0.4145, 0.8451], PIV: [-0.1, 0.43], S0: [-0.145, 0.665], S1: [-0.208, 0.325], SPR: [-0.0287, 0.435], chain: [0.0407, 0.1037, -0.122, 110],
       hose: [[0.5461, 0.746, 0.02], [0.5466, 0.6959, 0.07], [0.5269, 0.5558, 0.093], [0.5538, 0.4583, 0.099], [0.5084, 0.3127, 0.085]], hoseSides: [-1, 1],
       forkMax: 0.12, link: 0.4, linkage: {F0: [-0.13, 0.3], R0: [-0.325, 0.338], R2: [-0.185, 0.255]}, tyre: {ar: 0.0505, br: 0.096, af: 0.042, bf: 0.06}, clear: true,
       ex: [[-0.9448, 0.6071, 0.206], [-0.996, 0.088, 0.0167], 0.009], ex2: [[-0.9613, 0.9142, -0.0419], [-1.0, 0.0, -0.0], 0.031], exits: [[[-0.9448, 0.6071, 0.206], [-0.996, 0.088, 0.0167], 0.009], [[-0.922, 0.6822, 0.2196], [-0.8698, 0.4904, 0.0543], 0.009], [[-0.9613, 0.9142, -0.0419], [-1.0, 0.0, -0.0], 0.031], [[-0.9613, 0.9142, 0.0409], [-1.0, 0.0, -0.0], 0.031]],
       heat: {f: [0.119, 0.154, 0.069], r: [0.0844, 0.1093, 0.114], glow: [[[-0.9448, 0.6071, 0.206], [-0.996, 0.088, 0.0167], 0.009], [[-0.922, 0.6822, 0.2196], [-0.8698, 0.4904, 0.0543], 0.009], [[-0.9613, 0.9142, -0.0419], [-1.0, 0.0, -0.0], 0.031], [[-0.9613, 0.9142, 0.0409], [-1.0, 0.0, -0.0], 0.031]]},
-      bar: [0.3806, 0.7783, 0.266], grip: [0.3806, 0.7783, 0.266, -0.5413, -0.3558, 0.7618], lever: [0.066, 0.009], leverPiv: [0.4784, 0.8407, 0.2229, -0.4067, 0.9135, 0], dash: [0.5135, 0.9211, 52], povMove: [0.2, 0.13, 0.2], steerMax: 0.3, gripFollow: true,
+      bar: [0.3526, 0.814, 0.2595], grip: [0.3526, 0.814, 0.2595, -0.5884, -0.3768, 0.7154], lever: [0.066, 0.009], leverPiv: [0.453, 0.8776, 0.2245, -0.4067, 0.9135, 0], dash: [0.5135, 0.9211, 52], povMove: [0.2, 0.13, 0.2], steerMax: 0.25, steerStop: true, gripFollow: true,
       plate: [0.749, 0.79, 0.12, 25], plateFixed: true, side: [-0.76, 0.90, 0.144, 0.12, -0.465],      // (plate and side measured on the finished shells by ray casts - the board's face at y 0.79 leans back 25 degrees, the tail's flank at x -0.76 faces 26.6 degrees up - not the export's first guesses)
-      damper: [[0.3698, 0.8471, -0.11], [0.4621, 0.898, -0.03], 0.085, 0.012],
+      damper: [[0.4747, 0.8697, 0.035], [0.4622, 0.8904, -0.055], 0.058, 0.012],      // (a 58 mm housing: the eyes are 74-111 mm apart over the lock, so it stays rigid and the rod strokes)
       fit: { hip: [-0.215, 0.87], sh: [0.156, 1.16, 0.246, 1.07], foot: [-0.19, 0.475, 0.215], pov: [-0.075, 1.37, 0.36], chest: [-0.03, 0.47, 0.36], chestLegs: false } },
+    /* the winged prototype (tools/blender_gp.py): the Strada V4's chassis, fork, swingarm and engine (its rig, as SPRUNG.stradav4) under the shells of a
+       MotoGP model in our own white and green. exits: two pipes - one up through the tail's channel (ex), one low on the right beside the swingarm (ex2),
+       open bores with the glow 5 cm inside (heat.glow). Clip-ons right under the top clamp (bar, grip, leverPiv its own), so a small lock: steerMax 0.22,
+       and steerStop - the bars go no further in a crash or a tank-slapper either (they would pass into the cowl). coat: its G_ paint clear-coated.
+       Every point measured on the finished model (blender/renders/gp_export.json); side measured on the shells by a ray cast */
+    gp: { wb: 1.45, Rr: 0.325, Rf: 0.3, rake: 24, head: [0.4495, 0.8451], PIV: [-0.135, 0.43], S0: [-0.18, 0.665], S1: [-0.243, 0.325], SPR: [-0.05, 0.435], chain: [0.0407, 0.1037, -0.126, 112],
+      hose: [[0.5811, 0.746, 0.02], [0.5816, 0.6959, 0.07], [0.5619, 0.5558, 0.093], [0.5888, 0.4583, 0.099], [0.5434, 0.3127, 0.085]], hoseSides: [-1, 1],
+      forkMax: 0.12, link: 0.4, linkage: { F0: [-0.165, 0.3], R0: [-0.36, 0.338], R2: [-0.22, 0.255] }, tyre: { ar: 0.0546, br: 0.1, af: 0.042, bf: 0.06 }, clear: true, coat: true,
+      ex: [[-0.9142, 0.848, 0.1501], [-0.9396, 0.342, 0.0118], 0.0215], ex2: [[-0.4221, 0.3605, 0.223], [-0.8881, 0.4421, 0.1263], 0.022],
+      exits: [[[-0.9142, 0.848, 0.1501], [-0.9396, 0.342, 0.0118], 0.0215], [[-0.4221, 0.3605, 0.223], [-0.8881, 0.4421, 0.1263], 0.022]],
+      heat: { f: [0.119, 0.154, 0.069], r: [0.0844, 0.1093, 0.118], glow: [[[-0.8673, 0.8309, 0.1495], [-0.9396, 0.342, 0.0118], 0.0215], [[-0.3777, 0.3384, 0.2167], [-0.8881, 0.4421, 0.1263], 0.022]] },
+      bar: [0.3789, 0.8747, 0.269], grip: [0.3789, 0.8747, 0.269, -0.5167, -0.3449, 0.7837], lever: [0.066, 0.009], leverPiv: [0.4753, 0.9365, 0.2219, -0.4067, 0.9135, 0], dash: [0.52, 0.985, 52],
+      povMove: [0.2, 0.13, 0.2], steerMax: 0.22, steerStop: true, gripFollow: true, side: [-0.86, 0.93, 0.112, 0.07, 0],      // (side by ray casts: the export's x -0.66 lay on the vent's crease; the rear flank at x -0.86 is flat and upright, z 0.107 both sides)
+      fit: { hip: [-0.25, 0.87], sh: [0.17, 1.16, 0.26, 1.07], foot: [-0.215, 0.455, 0.233], pov: [-0.04, 1.37, 0.36], chest: [-0.03, 0.47, 0.36], chestLegs: false } },      // (foot: the export's footpeg; the rest the Strada's)
     /* the adventure bike (tools/blender_terra.py): a restyled bought-in model (CC BY 4.0, CREDITS.md), every point measured on it (blender/renders/terra_export.json).
        Its Telelever front is drawn as a plain telescopic fork (the sliders run on the upper tubes, whose line is the steering axis; forkMax 0.10: the
        tyre clears the radiator liners); tele: the A-arm, an assembly of its own, turns about its pivot on the engine [x, y] so that its front end
@@ -620,7 +637,7 @@
     if (BMOD) {
       const sx = wb / BWB, Sx = new THREE.Matrix4().makeScale(sx, 1, 1);
       paint.vertexColors = true;
-      const catMat = (n) => /^P_/.test(n) ? paint : /^X_/.test(n) ? mats.metal : /^C_/.test(n) ? mats.chrome : /^G_/.test(n) ? mats.gloss : /^S_/.test(n) ? (MD && MD.clear === 'smoke' ? mats.smoke : MD && MD.clear ? mats.clear : mats.screen) : /^T_/.test(n) ? mats.smokeRim : /^L_/.test(n) ? brakeMat : mats.matte;
+      const catMat = (n) => /^P_/.test(n) ? paint : /^X_/.test(n) ? mats.metal : /^C_/.test(n) ? mats.chrome : /^G_/.test(n) ? (MD && MD.coat ? mats.coat : mats.gloss) : /^S_/.test(n) ? (MD && MD.clear === 'smoke' ? mats.smoke : MD && MD.clear ? mats.clear : mats.screen) : /^T_/.test(n) ? mats.smokeRim : /^L_/.test(n) ? brakeMat : mats.matte;
       const merged = (name, pre) => {
         const groups = new Map();
         for (const p of AX.Assets.get(name).parts) { const k = (p.material.name || 'M_').slice(0, 2); (groups.get(k) || groups.set(k, []).get(k)).push(p.geometry); }
@@ -781,7 +798,7 @@
 
     const bike = {
       root: rootG, leanG, pitchG, bodyG, susG, steerG, wheelF, wheelR, handLevers, rider: riderRig, paint, brakeMat, spec, scale: sc,
-      Rr, Rf, hx, wfHolder, tw, tyreA: [1, 1], rT: 0.105, heat, wear, susp, flame, damper, tyre: MD && BMOD ? MD.tyre : null, povMove: MD && MD.povMove ? MD.povMove : null, steerMax: MD && MD.steerMax ? MD.steerMax : 0, dashAt: MD && BMOD && MD.dash ? [MD.dash[0] * wb / BWB, MD.dash[1], (90 - MD.dash[2]) * Math.PI / 180, MD.dash[3]] : null, icoAt: MD && BMOD && MD.ico ? [MD.ico[0] * wb / BWB, MD.ico[1], (90 - MD.ico[2]) * Math.PI / 180, MD.ico[3]] : null, dive: 0, diveV: 0, steerVis: 0, shake: 0, crashedVis: false, riderHolder: null,
+      Rr, Rf, hx, wfHolder, tw, tyreA: [1, 1], rT: 0.105, heat, wear, susp, flame, damper, tyre: MD && BMOD ? MD.tyre : null, povMove: MD && MD.povMove ? MD.povMove : null, steerMax: MD && MD.steerMax ? MD.steerMax : 0, steerStop: !!(MD && MD.steerMax && MD.steerStop), dashAt: MD && BMOD && MD.dash ? [MD.dash[0] * wb / BWB, MD.dash[1], (90 - MD.dash[2]) * Math.PI / 180, MD.dash[3]] : null, icoAt: MD && BMOD && MD.ico ? [MD.ico[0] * wb / BWB, MD.ico[1], (90 - MD.ico[2]) * Math.PI / 180, MD.ico[3]] : null, dive: 0, diveV: 0, steerVis: 0, shake: 0, crashedVis: false, riderHolder: null,
       /* contact patches in world space (for skid marks / smoke) */
       rearContact(out) { return out.set(-hx, 0.02, 0).applyMatrix4(leanG.matrixWorld); },
       frontContact(out) { return out.set(hx, 0.02, 0).applyMatrix4(leanG.matrixWorld); },
@@ -1478,6 +1495,7 @@ float axContact( vec3 vp ) {
     const pvw = vis.rider.pov ? 0.6 : 1.1, pvm = Math.min(vis.rider.pov ? 0.32 : 0.55, vis.steerMax || 9);   // seen from the saddle, the bars need far less opposite lock to read as a slide
     const st = p.crashed && !p.riderOn ? 0.5 * (p.crashSide || 1) : clamp(-p.slipAngle * pvw - psi + p.steer * lerp(0.42, 0.03, smoothstep(2, 14, p.speed)), -pvm, pvm);
     vis.steerVis = damp(vis.steerVis, st, 16, dt); vis.steerG.rotation.y = -vis.steerVis + (p.headShake ? Math.sin(time * 38) * 0.14 * p.headShake : 0);   // tank-slapper after a fast landing
+    if (vis.steerStop) vis.steerG.rotation.y = clamp(vis.steerG.rotation.y, -vis.steerMax, vis.steerMax);      // (a hard lock, the TEMPESTA and the FUMO: not past it in a crash or a slapper either)
     // front wheel
     vis.root.updateMatrixWorld(true);
     if (vis.damper) vis.damper.update();

@@ -1,4 +1,4 @@
-/* APEX: the leaderboard's bike tabs (ALLE BIKES and one per bike, nine with the TERRA) on the time trial's page. A board of three put
+/* APEX: the leaderboard's bike tabs (ALLE BIKES and one per bike: ten with the TERRA and the TEMPESTA) on the time trial's page. A board of three put
    in by the lobby stand-in (tools/lobbyserve.py); the TERRA's tab chosen.
      1280x720: every tab whole in the row with the bikes' full names, nothing to scroll
      640x360: every tab whole in the row (the short names: 'TERRA'), nothing to scroll
@@ -16,6 +16,7 @@ try {
   for (const lang of ['de', 'en']) {
     page = await openGame(srv.port, { settings: { track: 'waldring', bike: 'terra', lang, bbike: 'terra' }, size: [1280, 720], storage: { apex_online_v1: { id: 'test-tabs', secret: 'secret-tabs', name: 'Tester' } } });
     await page.waitFor('window.APEX && APEX._ready && APEX.state === "menu"', 120000);
+    const NT = await page.ev('AX.BIKE_ORDER.length + 1');      // (ALLE BIKES and one per bike)
     await page.ev('APEX._settings.bbike = "terra"; APEX._ui.goScr("tt")');
     await page.waitFor('!!document.querySelector(".pg-board .bb-tabs")', 30000);
     for (const [w, h] of [[1280, 720], [640, 360], [375, 667]]) {
@@ -27,8 +28,8 @@ try {
         return { n: s.length, whole, scroll: t.scrollWidth > t.clientWidth + 0.5, short: t.classList.contains('short'), fade: t.classList.contains('fl') || t.classList.contains('fr'),
           on: on.dataset.bike, onIn: q.left >= b.left - 0.5 && q.right <= b.right + 0.5, labels: s.map((e) => e.innerText.trim()).join(' | ') }; })()`);
       const tag = lang + ' ' + w + 'x' + h + ': ';
-      ok(r.n === 9 && r.on === 'terra' && r.onIn, tag + 'nine tabs, the TERRA\'s chosen and in view (' + JSON.stringify(r) + ')');
-      if (w >= 640) ok(!r.scroll && r.whole === 9, tag + 'every tab whole in the row, nothing to scroll' + (w >= 1280 ? ', full names' : '') + ' (' + r.labels + ')');
+      ok(r.n === NT && r.on === 'terra' && r.onIn, tag + NT + ' tabs, the TERRA\'s chosen and in view (' + JSON.stringify(r) + ')');
+      if (w >= 640) ok(!r.scroll && r.whole === NT, tag + 'every tab whole in the row, nothing to scroll' + (w >= 1280 ? ', full names' : '') + ' (' + r.labels + ')');
       if (w >= 1280) ok(!r.short, tag + 'the full names at 1280');
       if (w < 640) ok(r.scroll && r.fade, tag + 'the row scrolls with a fade at its edge');
       if (shots) await page.shot(shots + '/board-tabs-' + lang + '-' + w + '.png');

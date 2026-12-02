@@ -14,13 +14,16 @@ Set before exec'ing:  ROOT (the checkout, ending in '/'), STAGES (any of 'engine
 EXPORT (bake and export the game's assemblies to blender/bike_fumo_<asm>.glb), BOARDS (True: side-by-side boards of renders and photos).
 Measurements were read off photo 1 (side, right) with the wheelbase as the scale: the replica's 1.40 m are this chassis's 1.38 m (K)."""
 import bpy, math, json
-from mathutils import Vector
+from mathutils import Vector, Matrix
 
 ROOT = globals().get('ROOT', '/Users/benedikt/Desktop/Apex/')
 STAGES2 = globals().get('STAGES', ['engine2t', 'body']); SHOTS2 = globals().get('SHOTS', []); EXPORT2 = globals().get('EXPORT', False)
+STEERMAX = 0.25                                      # the bars' drawn lock (SPRUNG.fumo.steerMax, below)
+LOWER = globals().get('LOWER', 0.07)                 # how far the top yoke sits below the Corsa's (below)
+YT = 0.012; YB = 0.735 - LOWER - 0.022               # the top yoke's thickness and its underside up the fork (where the old 22 mm yoke's was)
 G = dict(OUT=ROOT + 'blender/', SRC='/Users/benedikt/Desktop/Apex/assets/', KIT=ROOT + 'tools/blender_kit.py', VARIANT='corsa', SCENE='Sport_fumo', OBJPRE='fm_',
          STAGES=['chassis', 'engine', 'controls'], SHOTS=[], EXPORT=False, PREFIX='fm', __name__='__main__',
-         CLIP_CS=globals().get('CLIP_CS', 0.58), CLIP_CA=globals().get('CLIP_CA', 40))      # low and swept: clear of this narrow fairing (no overlap, checked)
+         CLIP_CS=globals().get('CLIP_CS', YB - 0.019), CLIP_CA=globals().get('CLIP_CA', 44))      # the clip-ons' clamps right under the top yoke (their clamp ring is 35 mm tall: its top 1.5 mm below the yoke), swept back inside this narrow fairing
 SPORT = open(ROOT + 'tools/blender_sport.py').read()
 exec(compile(SPORT, 'blender_sport.py', 'exec'), G)
 globals().update({k: v for k, v in G.items() if k not in ('STAGES', 'SHOTS', 'EXPORT', 'result')})
@@ -38,7 +41,6 @@ for o in [o for o in scene.objects if o.name.startswith(OBJPRE) and o.name[len(O
 # ------------------------------------------------------------------ a lower front: the NSR's top yoke sits well below the Corsa's (Benedikt, 29.11.)
 # Everything on and above the top yoke goes LOWER metres down the steering axis (the axis stays the same line: the game's rig does not change);
 # the fork's outer tubes, the stem, the head and the frame spars where they meet the head are drawn down with it over a ramp.
-LOWER = globals().get('LOWER', 0.07)
 def lower_front(d):
     Ub = V(U[0], U[1], 0.0); Fb = V(F[0], F[1], 0.0)
     full = ('clampU', 'pinchU', 'forkcap', 'forkadj', 'stemnut', 'stemwasher', 'headcup0.70', 'stay', 'staydash', 'staybolt', 'staycross', 'dash', 'dashglass', 'dashbtn', 'dashplug', 'shiftled')
@@ -145,7 +147,7 @@ if 'engine2t' in STAGES:
 
 # ================================================================== body
 if 'body' in STAGES:
-    # The bodywork is HARYAABIMA_VISUALGARAGE's "Honda NSR 500 - Mick Doohan #4" (CC BY 4.0, CREDITS.md): its fairing, nose, screen, tank, tail and
+    # The bodywork is haryaabima_visualgarage's "MICK DOOHAN NSR 500 #4 -@HARYAABIMA_VISUALGARAGE" (CC BY 4.0, CREDITS.md): its fairing, nose, screen, tank, tail and
     # seat shells only, scaled to this chassis's wheelbase and set on its axles (blender/fumo_shells.glb, cut out of the model once). Its textures,
     # decals and mechanical parts are not used: the shells get this bike's own gloss colours, painted on in regions, and lettering of our own.
     import bmesh
@@ -227,24 +229,121 @@ if 'body' in STAGES:
         takepart(PW, k, G_rimf, asm, smooth=50, shift=V(ax[0], ax[1], 0.0) - c, recalc=False)      # (its own normals: recomputed, the open rim's flanges turned inside out)
     # ---- fork: gold outer tubes, darker gold stanchions
     X_gold2 = mat('X_fmgolddark', '8f6a1f')
-    # ---- the top yoke as on the photo: one closed dark-grey bridge round both fork tubes and the stem, a silver stem nut, and on each fork
-    # top a silver nut, a red knurled adjuster and a gold hex in its middle (the Corsa's slotted billet yoke and its caps go)
+    # ---- the top yoke (Benedikt, 1.12.: more filigree, clean fork tops and stem nut, to match the rest of the cockpit): one closed, slim plate round
+    # both fork tubes and the stem - slim rings round the tubes, a narrow waist each side, a gently bowed front edge - in glossy dark gunmetal with
+    # bright machined chamfers, a raised rim round a shallow milled centre, turned rings round the bores and the stem nut, two countersunk screws;
+    # small pinch bolts behind the rings; a low, round, polished stem nut; turned fork caps with four windows round a red adjuster with a gold screw
+    # (the nineties' red and gold, now small). The outline is the TEMPESTA's (tools/blender_gp.py: same chassis, same fork spacing and offset). Its
+    # underside stays where the old yoke's was (YB), and the clip-ons clamp right under it (CLIP_CS, above); the steering damper's yoke eye hangs
+    # under its front (damperlugC, below). The Corsa's slotted billet yoke and its caps go.
     for o in [o for o in scene.objects if o.name[len(OBJPRE):].startswith(('clampU', 'pinchU', 'forkadj', 'stemnut', 'stemwasher', 'forkcap'))]:
         for L in ASM.values():
             if o in L: L.remove(o)
         bpy.data.objects.remove(o)
-    M_yoke = mat('M_fmyoke', '3b3d42'); G_knob = mat('G_fmknob', 'c8161c'); X_hexg = mat('X_fmhexgold', 'd4a52a')
-    sy = TOP - 0.011                                 # the yoke's middle: its top face flush with the fork tubes' tops
-    yo = sp(sy); ex = (N[0], N[1], 0.0); ey = (0.0, 0.0, 1.0)
-    outline = hull(circ(OFFSET, FZ, 0.037, 20) + circ(OFFSET, -FZ, 0.037, 20) + circ(-0.004, 0.0, 0.034, 20) + circ(0.012, 0.0, 0.03, 12))
-    plate('yokeU', outline, 0.022, M_yoke, 'front', origin=yo, ex=ex, ey=ey, bevel=0.003)
-    rod('yokenut', sp(sy + 0.011), sp(sy + 0.024), 0.022, X_steel2, 'front', seg=6); rod('yokenut_bore', sp(sy + 0.024), sp(sy + 0.0245), 0.011, M_soot, 'front', seg=12)
+    G_yoke = mat('G_fmyoke', '2c2e33'); X_mach = mat('X_fmmachined', 'b9bdc3'); G_knob = mat('G_fmknob', 'c8161c'); X_hexg = mat('X_fmhexgold', 'd4a52a')
+    G_yoke.roughness = 0.08; _b = G_yoke.node_tree.nodes.get('Principled BSDF'); _b.inputs['Roughness'].default_value = 0.14; _b.inputs['Metallic'].default_value = 0.5
+    RRG, RSB, TU2 = FRU + 0.0065, 0.024, YT                                     # ring and stem-boss radius, the plate's thickness
+    SY = YB + TU2 / 2; YTOP = YB + TU2                                           # its middle and its top, up the steering axis
+    def _arc(c, r, a0, a1, n): return [(c[0] + r * math.cos(math.radians(a0 + (a1 - a0) * k / n)), c[1] + r * math.sin(math.radians(a0 + (a1 - a0) * k / n))) for k in range(n + 1)]
+    def _bez(p0, c, p1, n=8): return [tuple(((1 - t) ** 2) * p0[i] + 2 * (1 - t) * t * c[i] + t * t * p1[i] for i in range(2)) for t in [k / n for k in range(n + 1)]]
+    CR, CL = (OFFSET, FZ), (OFFSET, -FZ)
+    ring_r = _arc(CR, RRG, -40, 220, 22); ring_l = _arc(CL, RRG, 140, 400, 22)
+    waist_r = _bez(ring_r[-1], (0.016, 0.052), _arc((0, 0), RSB, 100, 100, 1)[0])[1:-1]
+    boss = _arc((0, 0), RSB, 100, 260, 12)
+    waist_l = _bez(boss[-1], (0.016, -0.052), ring_l[0])[1:-1]
+    front_ = _bez(ring_l[-1], (OFFSET + RRG + 0.016, 0.0), ring_r[0], 10)[1:-1]
+    YO = ring_r + waist_r + boss + waist_l + ring_l + front_
+    yex, yey = (N[0], N[1], 0), (0, 0, 1)
+    cp = plate('yokeU', YO, TU2, G_yoke, 'front', origin=sp(SY), ex=yex, ey=yey, bevel=0.0018, seg=2)
+    _bm = bmesh.new(); _bm.from_mesh(cp.data); _bm.normal_update(); UPN = Vector(V(*U, 0)).normalized()
+    _edge = [f for f in _bm.faces if 0.15 < abs(f.normal.dot(UPN)) < 0.97]    # the chamfers between the top and bottom faces and the sides: bright
+    _b2 = bmesh.new(); _vm = {}
+    for f in _edge: _b2.faces.new([_vm.get(v) or _vm.setdefault(v, _b2.verts.new(v.co)) for v in f.verts])
+    bmesh.ops.delete(_bm, geom=_edge, context='FACES'); _bm.to_mesh(cp.data); _bm.free()
+    obj_from_bm(_b2, 'yokeU_edge', X_mach, 'front', 35)
+    def _inset(poly, d):
+        n = len(poly); A2 = sum(poly[i][0] * poly[(i + 1) % n][1] - poly[(i + 1) % n][0] * poly[i][1] for i in range(n)); sgn = 1 if A2 > 0 else -1; out = []
+        for i in range(n):
+            p0, p1, p2 = poly[i - 1], poly[i], poly[(i + 1) % n]
+            def nrm(a, b):
+                dx, dy = b[0] - a[0], b[1] - a[1]; L = math.hypot(dx, dy) or 1.0; return (-dy / L * sgn, dx / L * sgn)
+            n1, n2 = nrm(p0, p1), nrm(p1, p2); m = (n1[0] + n2[0], n1[1] + n2[1]); L = math.hypot(*m) or 1.0; c = max(0.5, (m[0] * n1[0] + m[1] * n1[1]) / L)
+            out.append((p1[0] + m[0] / L * d / c, p1[1] + m[1] / L * d / c))
+        return out
+    cutplate('yokeU_rim', _inset(YO, 0.0018), [_inset(YO, 0.0045)], 0.0011, G_yoke, 'front', origin=sp(SY), ex=yex, ey=yey, off=-(TU2 / 2 + 0.00055))      # (-: up)
+    cutplate('yokeU_rimedge', _inset(YO, 0.0045), [_inset(YO, 0.0052)], 0.0012, X_mach, 'front', origin=sp(SY), ex=yex, ey=yey, off=-(TU2 / 2 + 0.0004))
+    for s in (-1, 1):                                                           # turned rings round each fork-tube bore
+        for r in (FRU + 0.0032, FRU + 0.0052):
+            spin('yokeU_turn%d_%d' % (s, int(r * 1e4)), fp(YTOP + 0.0006, s * FZ), fp(YTOP + 0.0016, s * FZ), [(0.0, r - 0.0005), (0.5, r - 0.0002), (0.5, r + 0.0002), (1.0, r + 0.0005), (1.0, r - 0.0005)], X_mach, 'front', seg=24)
+    for r in (0.0222, 0.0244):                                                  # and round the stem nut
+        spin('yokeU_turnS%d' % int(r * 1e4), sp(YTOP - 0.0003), sp(YTOP + 0.0007), [(0.0, r - 0.0005), (0.5, r - 0.0002), (0.5, r + 0.0002), (1.0, r + 0.0005), (1.0, r - 0.0005)], X_mach, 'front', seg=24)
+    for s in (-1, 1):                                                           # two countersunk screws in the front of the plate
+        spin('yokeU_screw%d' % s, sp(YTOP, s * 0.048, OFFSET + 0.012), sp(YTOP + 0.0009, s * 0.048, OFFSET + 0.012), [(0.0, 0.0042), (1.0, 0.0036), (1.0, 0.0)], X_mach, 'front', seg=12)
+        rod('yokeU_screwhex%d' % s, sp(YTOP + 0.0009, s * 0.048, OFFSET + 0.012), sp(YTOP + 0.0012, s * 0.048, OFFSET + 0.012), 0.0017, M_soot, 'front', seg=6)
+        bolts('pinchU%d' % s, [sp(SY, s * FZ, OFFSET - RRG + 0.004)], 0.0032, 0.022, X_steel2, 'front', axis=(0, 0, 1), seg=6)       # small pinch bolts behind the rings
+    spin('stemnut', sp(YTOP - 0.0005), sp(YTOP + 0.008), [(0.0, 0.0205), (0.55, 0.0205), (0.85, 0.019), (1.0, 0.0165), (1.0, 0.0)], C_chrome, 'front', seg=24)
+    rod('stemnut_cap', sp(YTOP + 0.0081), sp(YTOP + 0.0087), 0.0105, M_soot, 'front', seg=16)
+    CT = TOP + 0.009                                                            # the caps' top: they sit on the plate, over the fork tubes' ends
     for s in (-1, 1):
-        rod('forktopnut%d' % s, fp(sy + 0.011, s * FZ), fp(sy + 0.024, s * FZ), 0.029, X_steel2, 'front', seg=6)
-        rod('forkknob%d' % s, fp(sy + 0.024, s * FZ), fp(sy + 0.036, s * FZ), [0.022, 0.023, 0.022], G_knob, 'front', seg=12)
-        rod('forkhex%d' % s, fp(sy + 0.036, s * FZ), fp(sy + 0.04, s * FZ), 0.01, X_hexg, 'front', seg=6)
+        z = s * FZ; h0 = YTOP - 0.001; c0, c1 = fp(h0, z), fp(CT, z); L = CT - h0; rc = FRU + 0.0015; fl = CT - 0.0055
+        spin('forkcap%d' % s, c0, c1, [(0.0, rc), (0.85, rc), (1.0, rc - 0.0013), (1.0, 0.0175), ((fl - h0) / L, 0.0175), ((fl - h0) / L, 0.0)], X_mach, 'front', seg=24)
+        for k in range(4):                                                      # the spokes between the windows, from the hub to the ring
+            a = math.radians(45 + 90 * k); e1 = Vector(V(N[0], N[1], 0)).normalized(); e2 = Vector((0, -1, 0)); dv = e1 * math.cos(a) + e2 * math.sin(a)
+            A_ = Vector(V(*fp(CT - 0.0025, z))) + dv * 0.0085; B_ = Vector(V(*fp(CT - 0.0025, z))) + dv * 0.0185
+            g_ = lambda w: (w.x, w.z, -w.y)
+            rod('forkcapspoke%d_%d' % (s, k), g_(A_), g_(B_), 0.0026, X_mach, 'front', seg=6)
+        rod('forkcapwin%d' % s, fp(fl, z), fp(fl + 0.0005, z), 0.0176, M_soot, 'front', seg=24)         # the dark floor seen through the windows
+        rod('forkadj%d' % s, fp(fl + 0.0005, z), fp(CT + 0.004, z), [0.0095, 0.0095, 0.0085], G_knob, 'front', seg=12)     # the adjuster in the middle: red
+        rod('forkadjscrew%d' % s, fp(CT + 0.004, z), fp(CT + 0.0065, z), 0.0042, X_hexg, 'front', seg=8)                    # its screw: gold
     for o in scene.objects:
         if o.name.startswith(OBJPRE + 'forkS'): o.data.materials[0] = X_gold2
+    # ---- the brake (right) and clutch (left) fluid reservoirs. Under the yoke the clip-ons' own pots would stand up into the cowl and the screen: they
+    # go, with the brackets that carried them (as on the TEMPESTA, tools/blender_gp.py) - in the clip-on's own frame (x ahead, z up the fork tube) every
+    # piece ahead of x 0.055 that reaches above z 0.012 and every loose piece above z 0.03, and of the rest every face above z 0.046 - and small upright
+    # pots stand on short brackets off the yoke's front edge between the fork caps and the dash, a braided line down to each master cylinder
+    for o in [o for o in scene.objects if o.name[len(OBJPRE):].startswith(('clipon1_resv', 'clipon-1_resv', 'clipon1_cap', 'clipon-1_cap'))]:
+        for L in ASM.values():
+            if o in L: L.remove(o)
+        bpy.data.objects.remove(o)
+    M_resv2 = mat('M_fmresv', 'c9c4b0'); X_resvcap = mat('X_fmresvcap', '2b2d32')
+    RESV = globals().get('RESV', (0.034, 0.068, 0.014))                         # up the steering axis from the yoke's top, out from the middle, ahead of the axis
+    upv = Vector(V(U[0], U[1], 0)).normalized(); g3_ = lambda w: (w.x, w.z, -w.y)
+    for s_ in (-1, 1):
+        Mf = frame3(Vector(V(*fp(CLIP_CS, s_ * FZ))), Vector((N[0], 0, N[1])), Vector((0, 1, 0)), Vector((U[0], 0, U[1]))) @ Matrix.Rotation(-s_ * math.radians(CLIP_CA), 4, 'Z'); Mi = Mf.inverted()
+        for ob in [scene.objects.get(OBJPRE + 'clipon%d' % s_), scene.objects.get(OBJPRE + 'clipon%d_lever' % s_)]:
+            if not ob: continue
+            b_ = bmesh.new(); b_.from_mesh(ob.data); b_.faces.ensure_lookup_table(); seen = set(); dead = []
+            for f0 in b_.faces:
+                if f0.index in seen: continue
+                st = [f0]; seen.add(f0.index); comp = [f0]
+                while st:
+                    f = st.pop()
+                    for e in f.edges:
+                        for h in e.link_faces:
+                            if h.index not in seen: seen.add(h.index); st.append(h); comp.append(h)
+                P_ = [Mi @ v.co for f in comp for v in f.verts]
+                if min(q.z for q in P_) > 0.03 or (min(q.x for q in P_) > 0.055 and max(q.z for q in P_) > 0.012): dead += comp
+                else: dead += [f for f in comp if max((Mi @ v.co).z for v in f.verts) > 0.046]
+            bmesh.ops.delete(b_, geom=dead, context='FACES'); b_.to_mesh(ob.data); b_.free()
+        b0 = Vector(V(*sp(YTOP + RESV[0], s_ * RESV[1], OFFSET + RESV[2])))       # the pot's foot
+        rod('resv%d' % s_, g3_(b0), g3_(b0 + upv * 0.030), [0.0115, 0.012, 0.012, 0.012], M_resv2, 'front', seg=12)
+        rod('resvcap%d' % s_, g3_(b0 + upv * 0.030), g3_(b0 + upv * 0.036), [0.0128, 0.0128, 0.011], X_resvcap, 'front', seg=12)
+        rod('resvbr%d' % s_, sp(YTOP - 0.001, s_ * (RESV[1] - 0.004), OFFSET + 0.010), g3_(b0 + upv * 0.006 - Vector(V(N[0], N[1], 0)).normalized() * 0.006), 0.0035, X_mach, 'front', seg=8)
+        mc = Mf @ Vector((0.072, -s_ * 0.032, 0.006))                             # the master cylinder's top, in the clip-on's frame
+        tube('resvline%d' % s_, [g3_(b0 - upv * 0.002), g3_(b0 - upv * 0.02 + (mc - b0) * 0.3), g3_(mc + upv * 0.012), g3_(mc)], 0.0028, X_braid, 'front', seg=6, smooth=4)
+        # the wires from the switch housings and (right) the throttle cables, laid again for the clip-ons' new height: the switch wires down inside the
+        # fork tube to the head stock, the throttle cables' loop ahead of the fork tube 4 cm lower (where it ran when the clip-ons sat low), both clear
+        # of the cowl and of the steering damper across the front of the head (below) at full lock
+        Lg_ = lambda x, yo, z: g3_(Mf @ Vector((x, -s_ * yo, z))); BX_, BZ_ = 0.036, (lambda yo: 0.0047 - 0.1055 * (yo + 0.0275))
+        for o in [o for o in scene.objects if o.name[len(OBJPRE):].startswith(('switchwire%d' % s_, ) + (('throttle0', 'throttle1') if s_ > 0 else ()))]:
+            for L in ASM.values():
+                if o in L: L.remove(o)
+            bpy.data.objects.remove(o)
+        tube('switchwire%d' % s_, [Lg_(BX_ - 0.01, 0.09, BZ_(0.09) - 0.02), Lg_(BX_ - 0.03, 0.04, BZ_(0.04) - 0.05), fp(CLIP_CS - 0.07, s_ * (FZ - 0.04), -0.012), sp(0.565, s_ * 0.045, 0.05)], 0.003, M_wire, 'front', seg=6, smooth=5)
+        if s_ > 0:
+            for k in (0, 1):
+                tube('throttle%d' % k, [Lg_(BX_ + 0.012, 0.09, BZ_(0.09) + (k * 2 - 1) * 0.008), Lg_(BX_ + 0.06, 0.05, BZ_(0.05) - 0.04 + k * 0.012), Lg_(BX_ + 0.08, -0.04, BZ_(-0.04) - 0.08 + k * 0.012),
+                                        sp(0.58, 0.07, 0.07), sp(0.56, 0.05, 0.045)], 0.003, M_wire, 'front', seg=6, smooth=6)
 
     # ---- front fender (carbon, on the fork) and hugger (on the swingarm), as on the Corsa
     FRf = lambda a, t: RF + 0.02 - 0.05 * t * t - 0.012 * max(0.0, (a - 2.3) / 0.4) ** 2
@@ -282,13 +381,19 @@ if 'engine2t' in STAGES:
         region(p_, p_.name[3:] + '_can', 'side', [(-0.555, 0.43), (-0.88, 0.60), (-0.905, 0.76), (-0.57, 0.62)], M_carbon, 'body')
     res['exits'] = [outlet(p_, p_.name[3:]) for p_ in pipes] + [outlet(t, t.name[3:]) for t in TIPS]
 
-# ================================================================== steering damper: a lug on the frame (left of the head) and one on the top yoke ahead of the
-# steering axis; the game draws the damper between them (js/models.js), so it strokes as the bars turn
+# ================================================================== steering damper: across the front of the steering head, under the top yoke - its frame eye
+# on a bracket off the head stock (right of the middle), its rod's eye on a lug under the yoke's front (left). The game draws the damper between them
+# (js/models.js, SPRUNG.fumo.damper), so it strokes as the bars turn. (It ran from the frame left of the head to the yoke before; the clip-ons now
+# clamp right under the yoke, at that height, and it would pass through the left one.)
 if 'body' in STAGES:
-    DF, DC = sp(TOP - 0.035, -0.11, -0.04), sp(TOP - 0.026, -0.03, 0.065)      # (just under the lowered top yoke)
-    rod('damperlugF', DF, (DF[0], DF[1], DF[2] + 0.02), 0.009, X_steel2, 'body', seg=10)
-    rod('damperlugC', DC, (DC[0], DC[1], DC[2] - 0.02), 0.009, X_steel2, 'front', seg=10)
-    res['damper'] = [[round(c, 4) for c in DF], [round(c, 4) for c in DC], 0.085, 0.012]
+    DF, DC = sp(0.608, 0.035, 0.065), sp(0.632, -0.055, 0.062)
+    up_ = lambda q, d: (q[0] + U[0] * d, q[1] + U[1] * d, q[2])
+    rod('damperlugF', up_(DF, -0.008), up_(DF, 0.008), 0.009, X_steel2, 'body', seg=10)                       # the eye, its pin up the steering axis
+    rod('damperbrkF', sp(0.590, 0.03, 0.034), up_(DF, -0.004), 0.0055, X_steel2, 'body', seg=8)             # its bracket, bolted to the head stock's front
+    rod('damperlugC', up_(DC, -0.007), sp(YB + 0.001, -0.055, 0.062), 0.008, X_steel2, 'front', seg=10)     # the yoke's lug, down from its underside
+    # [frame eye, yoke eye, the housing's length, its radius]: the game draws the housing min(length, 0.8 x the eyes' distance) long - the eyes are
+    # 74-111 mm apart over the lock (+-0.3), so a 58 mm housing stays one length and only the rod slides in and out of it
+    res['damper'] = [[round(c, 4) for c in DF], [round(c, 4) for c in DC], 0.058, 0.012]
 
 # ================================================================== what the game's rig has to know (js/models.js SPRUNG.fumo), and the export
 if EXPORT:
@@ -300,7 +405,18 @@ if EXPORT:
     exec(compile(SPORT[i0:i1], 'blender_sport.py:sprung', 'exec'), globals())
     import shutil; shutil.rmtree(OUT + 'renders', ignore_errors=True); STAGES = STAGES_; OUT = OUT_
     sp_ = res['sprung']; ex = res['exits']
-    sp_.update(ex=ex[0], ex2=ex[2], exits=ex, tail=res['tail'], screen=res['screen'], side=res['side'], plate=res['plate'], damper=res['damper'], steerMax=0.3)
+    # the clip-ons (CLIP_CS, CLIP_CA): the right grip on the bar's axis and the way the bar runs; the right lever's pivot bolt, taken from the Corsa's
+    # (js/models.js SPRUNG.corsa600.leverPiv, clip-ons at 0.683 / 31 degrees) through the clip-on's frame
+    def clipframe(cs, ca):
+        return frame3(Vector(V(*fp(cs, FZ))), Vector((N[0], 0, N[1])), Vector((0, 1, 0)), Vector((U[0], 0, U[1]))) @ Matrix.Rotation(-math.radians(ca), 4, 'Z')
+    g3 = lambda w: (w.x, w.z, -w.y); r4 = lambda v: [round(float(c), 4) for c in v]
+    Mg = clipframe(CLIP_CS, CLIP_CA); Lg_ = lambda x, yo, z: Vector(g3(Mg @ Vector((x, -yo, z)))); BZ_ = lambda yo: 0.0047 - 0.1055 * (yo + 0.0275)
+    ga = (Lg_(0.036, 0.243, BZ_(0.243)) - Lg_(0.036, 0.116, BZ_(0.116))).normalized(); gp_ = Lg_(0.036, 0.18, BZ_(0.18))
+    pivg = g3(Mg @ (clipframe(0.683, 31).inverted() @ Vector(V(0.4531, 0.9422, 0.2173))))
+    # the bars' drawn lock (SPRUNG steerMax) and steerStop: no further in a crash or a tank-slapper either - at 0.25 the levers stay
+    # 4 mm or more off the cowl's inside (bars, clip-ons, levers), at 0.3 the levers would touch it (the clip-ons sit right under the top yoke now, higher in the narrow cowl)
+    sp_.update(ex=ex[0], ex2=ex[2], exits=ex, tail=res['tail'], screen=res['screen'], side=res['side'], plate=res['plate'], damper=res['damper'],
+               bar=r4(gp_), grip=r4(list(gp_) + list(ga)), lever=[0.066, 0.009], leverPiv=r4(list(pivg) + [U[0], U[1], 0.0]), steerMax=STEERMAX, steerStop=True)
     sp_['heat']['glow'] = [[e[0], e[1], e[2]] for e in ex]
     open(OUT + 'renders/fumo_export.json', 'w').write(json.dumps(sp_, indent=1))
     j0 = SPORT.index("if EXPORT:\n"); j1 = SPORT.index("res['objects'] = len(scene.objects)")

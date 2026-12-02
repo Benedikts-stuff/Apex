@@ -55,8 +55,8 @@
   Object.assign(STR.de, { assistNext: 'gilt ab Neustart' }); Object.assign(STR.en, { assistNext: 'from the next start' });      // the level chosen in the pause (pauseAids)
   Object.assign(STR.de, { fetching: 'Lädt', building: 'Welt wird gebaut …' }); Object.assign(STR.en, { fetching: 'Loading', building: 'Building the world …' });      // the loading screen: the files START needs, then the build
   Object.assign(STR.de, { lbPrep: 'Die Strecke lädt …', lbPrepWait: 'Warte auf die anderen …' }); Object.assign(STR.en, { lbPrep: 'Loading the track …', lbPrepWait: 'Waiting for the others …' });
-  Object.assign(STR.de, { impressum: 'IMPRESSUM', datenschutz: 'DATENSCHUTZ', phone: 'APEX braucht Tastatur oder Gamepad – am besten am Computer.', phoneGo: 'trotzdem ansehen' });      // the legal pages (new tab) and the notice on phones
-  Object.assign(STR.en, { impressum: 'LEGAL NOTICE', datenschutz: 'PRIVACY', phone: 'APEX needs a keyboard or a gamepad – best on a computer.', phoneGo: 'look anyway' });
+  Object.assign(STR.de, { impressum: 'IMPRESSUM', datenschutz: 'DATENSCHUTZ', creditsPage: 'CREDITS', phone: 'APEX braucht Tastatur oder Gamepad – am besten am Computer.', phoneGo: 'trotzdem ansehen' });      // the legal pages (new tab) and the notice on phones
+  Object.assign(STR.en, { impressum: 'LEGAL NOTICE', datenschutz: 'PRIVACY', creditsPage: 'CREDITS', phone: 'APEX needs a keyboard or a gamepad – best on a computer.', phoneGo: 'look anyway' });
   Object.assign(STR.de, { tyrePos: 'REIFENANZEIGE', tyreDown: 'UNTEN', tyreUp: 'OBEN MITTIG', tyreNote: 'Die Leiste, die rot wird, kurz bevor der Reifen wegrutscht: unten in der Mitte oder oben in der Mitte, näher an der Straße vor dir.' });
   Object.assign(STR.en, { tyrePos: 'TYRE GAUGE', tyreDown: 'BOTTOM', tyreUp: 'TOP CENTRE', tyreNote: 'The bar that turns red just before the tyre lets go: bottom centre or top centre, closer to the road ahead.' });
   // the same hints for a pad: {action} becomes the symbol of the pad in the hand (AX.Pad.glyph), see hintHtml
@@ -1187,15 +1187,26 @@
   }
   /* START: the files it needs (your bike, a ghost's, a real track's ground) behind the loading screen, the bikes behind the menu
      waiting meanwhile; then the world, built once (setupSession). more: other bikes the race needs (a lobby race: the others') */
+  // the START under way (its number; 0: none): leaving meanwhile drops it (dropStart) - a start left before it began does not begin on top
+  // of the menu (a spectator's ZURÜCK ZUR LOBBY while the host's start pulls him into watching, VERLASSEN or a kick during a lobby START)
+  let starting = 0, startN = 0;
+  // a START (startFromMenu) or a lobby's prep (lobbyPrep) still on its way goes, and its loading screen: toMenu, and into or out of a lobby
+  function dropStart() {
+    const on = !!starting || !!MS.prepRace; starting = 0; MS.prepRace = 0; clearTimeout(MS.prepHold);      // (their callbacks see they are no longer live)
+    if (on) loading(false);
+  }
   function startFromMenu(more) {
     sound.init(); sound.click();
     const ids = [S.bike].concat(G.boardGhost && G.boardGhost.run ? [G.boardGhost.run.bike] : [], more || []).filter((id, i, a) => AX.BIKES[id] && a.indexOf(id) === i);
     const bf = ids.map((id) => AX.Assets.bikeFile(id)), wf = AX.Assets.worldFile(S.track), need = bf.concat(wf).filter((p, i, a) => p && a.indexOf(p) === i);
+    const go = starting = ++startN, live = () => starting === go;      // (a later START replaces this one too)
     loading(true, () => {
+      if (!live()) return;
       const waits = ids.map((id, i) => AX.Assets.ensureBike(id, loadBytes(bf[i]))), world = AX.Assets.ensureTrackWorld(S.track, loadBytes(wf));      // (a real track's ground data comes as its own file)
       AX.Assets.hold(Promise.all(waits.concat(world))).then((r) => {
-        if (r[r.length - 1] === false) { loading(false); toast(T.trackMissing); if (G.net) backToLobby(); return; }      // (an online race already set: back to the lobby, which shows 'lobby' again)      // no data: the menu stays
-        loadBuild(() => { beginSession(); loading(false); });
+        if (!live()) return;
+        if (r[r.length - 1] === false) { starting = 0; loading(false); toast(T.trackMissing); if (G.net) backToLobby(); return; }      // (an online race already set: back to the lobby, which shows 'lobby' again)      // no data: the menu stays
+        loadBuild(() => { if (!live()) return; starting = 0; beginSession(); loading(false); });
       });
     }, need);
   }
@@ -1229,6 +1240,10 @@
     return e;
   }
   function loadBoard() { boardOf(S.track, S.bbike || 'all', true); renderMenu(); }
+  // every track's leaderboard (its top 3, your best) fetched in the background once the menu is up and the server answers, one
+  // after another so the bikes loading behind the menu keep the line: a track's card then shows them the moment you pick it
+  // (Benedikt, 02.12.); boardOf's 30 s refresh keeps them current and shows the last ones while it fetches
+  function prefetchBoards() { MENU_TRACKS.forEach((id, i) => setTimeout(() => { if (G.state === 'menu') boardOf(id, 'all'); }, 300 + i * 350)); }
   const bikeShort = (id) => escH((AX.BIKES[id] || { name: id }).name.split(' ')[0]);
   // rows as table lines; 'pick' (a list of places) leaves gaps as a line of dots
   const wetMark = (r) => (r.weather === 'wet' ? ' <span class="wet">' + T.wetMark + '</span>' : '');      // (dry is the default and stays unmarked)
@@ -1429,14 +1444,14 @@
   function needName(then) { if (AX.Online.hasName()) then(); else askName(then); }
   function createLobby() { needName(() => joinLobby(LB().newCode(), true)); }
   function joinLobby(code) {
-    MS.lobbyMsg = T.lbJoining; MS.lobbyNote = ''; MS.kicked = new Set(); MS.kickAsk = null; MS.endedRace = 0; if (G.state !== 'menu') toMenu('lobby'); else goScr('lobby');
+    MS.lobbyMsg = T.lbJoining; MS.lobbyNote = ''; MS.kicked = new Set(); MS.kickAsk = null; MS.endedRace = 0; if (G.state !== 'menu') toMenu('lobby'); else { dropStart(); goScr('lobby'); }      // (a START of your own still loading does not begin over the lobby)
     LB().join(code, { name: AX.Online.me.name, bike: S.bike, track: S.track, laps: S.laps || 3, sky: S.sky, dev: curDev() }).then(() => {
       MS.lobbyMsg = ''; pubDev(); try { history.replaceState(null, '', location.pathname + '?lobby=' + code); } catch (e) { /* file:// */ }      // (pubDev: a device changed while joining)
       if (G.state === 'menu' && MS.scr === 'lobby') renderMenu();      // (the row you are on stays)
     }, () => { MS.lobbyMsg = LB().full ? T.lbFull : T.lbFail; if (G.state === 'menu') renderMenu(); });
   }
   function leaveLobby() {
-    LB().leave(); G.net = null; G.linkLobby = null; MS.prep = null; clearTimeout(MS.prepT); NE.race = 0;      // (a START still loading goes with the lobby)
+    LB().leave(); G.net = null; G.linkLobby = null; MS.prep = null; clearTimeout(MS.prepT); NE.race = 0; dropStart();      // (a START or the prep still loading goes with the lobby, and its loading screen)
     try { history.replaceState(null, '', location.pathname); } catch (e) { /* file:// */ }      // (the code goes from the address: a reload does not join again)
     if (G.state === 'menu') goScr('main'); else toMenu('main');
   }
@@ -1929,6 +1944,7 @@
   /* the menu: the garage behind it (js/garage.js), your bike on the stand, the camera at its start. The world of the race (if any) stays
      in memory, not drawn: START on the same track builds nothing (buildWorld), any other track is built at START (the Leitregel) */
   function toMenu(scr) {
+    dropStart();      // a START still on its way goes, and its loading screen
     tapeSave(false); levelNext(); G.boardGhost = null; G.net = null; G.spectate = false; clearRemotes(); clearBikes();      // (no physics bike behind the menu)
     G.state = 'menu'; G.netMenu = false; show('pause', false); show('results', false); show('hud', false); show('menu', true); document.body.classList.remove('playing');
     sound.setDuck(0.5); MS.scr = typeof scr === 'string' ? scr : 'main'; MS.tab = AX.MenuNav.START_TAB; MS.row = 'start'; LISTS.m.sel = 0;      // (back on FAHREN, START)
@@ -2251,11 +2267,14 @@
     sc.addEventListener('scroll', edges, { passive: true }); edges();
   }
   window.addEventListener('resize', () => document.querySelectorAll('.bb-scroll').forEach((sc) => sc.dispatchEvent(new Event('scroll'))));
-  // the board's bike tabs (all bikes and eight more): the bikes' short names when the full ones do not fit the row; when even those do not
-  // (a narrow window) the row scrolls, the chosen tab is brought into view, and a fade at an edge says there is more that way
+  // the board's bike tabs (all bikes and one per bike): the full names, closer together (tight) when they do not fit the row, then the bikes'
+  // short names, then those closer together; when even those do not fit (a narrow window) the row scrolls, the chosen tab is brought into
+  // view, and a fade at an edge says there is more that way
   function boardTabs(root) {
     const t = root.querySelector('.bb-tabs'); if (!t) return;
-    t.classList.remove('short'); if (t.scrollWidth > t.clientWidth + 0.5) t.classList.add('short');
+    const over = () => t.scrollWidth > t.clientWidth + 0.5;
+    t.classList.remove('short', 'tight');
+    for (const c of [['tight'], ['short'], ['short', 'tight']]) { if (!over()) break; t.classList.remove('short', 'tight'); t.classList.add(...c); }
     const on = t.querySelector('span.on');
     if (on && t.scrollWidth > t.clientWidth + 0.5) t.scrollLeft = Math.max(0, on.offsetLeft - t.offsetLeft - (t.clientWidth - on.offsetWidth) / 2);
     const edges = () => { t.classList.toggle('fl', t.scrollLeft > 1); t.classList.toggle('fr', t.scrollLeft + t.clientWidth < t.scrollWidth - 1); };
@@ -2539,7 +2558,7 @@
     }
     // (the time trial, race and friends pages draw through pageRows / renderPage, never this list)
     if (scr === 'settings') return settingsRows(false).concat([{ id: 'confirm', label: T.confirm, cls: 'act-go' + (pendingGfx() ? ' pend' : ''), note: () => (pendingGfx() ? T.confirmNote : T.confirmNone), run: confirmSettings },
-      { id: 'impressum', label: T.impressum, cls: 'small', run: () => openLegal('impressum.html') }, { id: 'datenschutz', label: T.datenschutz, cls: 'small', run: () => openLegal('datenschutz.html') },
+      { id: 'impressum', label: T.impressum, cls: 'small', run: () => openLegal('impressum.html') }, { id: 'datenschutz', label: T.datenschutz, cls: 'small', run: () => openLegal('datenschutz.html') }, { id: 'credits', label: T.creditsPage, cls: 'small', run: () => openLegal('credits.html') },
       { label: T.back, cls: 'small', run: () => goScr(menuHome()) }]);
     return [{ label: T.back, cls: 'small', run: () => goScr(menuHome()) }];
   }
@@ -2578,7 +2597,7 @@
   function applyLang() {
     T = STR[S.lang] || STR.de; document.documentElement.lang = S.lang;
     document.querySelectorAll('[data-i18n]').forEach((e) => { const k = e.dataset.i18n; if (typeof T[k] === 'string') e.textContent = T[k]; });
-    $('lgImp').textContent = T.impressum; $('lgDat').textContent = T.datenschutz;
+    $('lgImp').textContent = T.impressum; $('lgDat').textContent = T.datenschutz; $('lgCred').textContent = T.creditsPage;
   }
   function renderMenu() {
     applyLang(); const L = LISTS.m, main = MS.scr === 'main' || MS.scr === 'lobby' || !!PAGES[MS.scr];      // (the lobby is the main screen in lobby mode)
@@ -2814,7 +2833,7 @@
       try { await AX.Garage.build(garage, { renderer }); } catch (e) { console.warn('garage', e); }      // (the menu comes anyway: the garage falls back to a bare stage, js/garage.js)
       toMenu(); G._ready = true;
       // the other bikes behind the menu, one by one: each one in, its card gets its picture
-      AX.Assets.loadOtherBikes(() => { if (!MS.profT) MS.profT = setTimeout(makeProfiles, 60); }); show('loading', false); requestAnimationFrame(frame); setTimeout(welcomeName, 700); AX.Online.check().then(() => { if (G.state === 'menu') renderMenu(); });
+      AX.Assets.loadOtherBikes(() => { if (!MS.profT) MS.profT = setTimeout(makeProfiles, 60); }); show('loading', false); requestAnimationFrame(frame); setTimeout(welcomeName, 700); AX.Online.check().then((up) => { if (G.state === 'menu') renderMenu(); if (up) prefetchBoards(); });
       const lc = AX.Online.Lobby.cleanCode(new URLSearchParams(location.search).get('lobby'));
       const join = () => { if (lc) AX.Online.check().then((up) => { if (up) needName(() => joinLobby(lc)); }); };
       if (lc) G.linkLobby = lc;

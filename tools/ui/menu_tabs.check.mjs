@@ -7,7 +7,7 @@
    row as wide as the card in three equal fields, both inside the left column at every usual window; a guest's card locked with the note.
    GARAGE (Task 5): one bike card, its count "i / n", TEMPO / SCHUB / HANDLING as bars of one length; a picked bike that is loaded on
    the stand at once, one still loading: its card at once with the loading mark and the old bike on the stand until the file is in;
-   eight fast presses end with the stand on the last pick (not the first); the bike's picture big (2x, >= 0.9 of the card, >= 130 px); the aids in one panel, a label above one bar each, all bars one width and
+   one fast press more than there are bikes ends with the stand on the last pick (not the first); the bike's picture big (2x, >= 0.9 of the card, >= 130 px); the aids in one panel, a label above one bar each, all bars one width and
    each bar's fields one width, at every usual window; the camera a chooser ‹ VERFOLGER › through its five values.
    The lobby (Task 7, a lobby of four put into the page, no server): at every usual window each player's row whole inside the right
    column - state, best, GASTGEBER, device and rank slot whole, a long name or bike cut with an ellipsis (never under 3 em), all four rows
@@ -513,7 +513,7 @@ try {
   const ttl = await page.ev(`(() => { const o = {}; for (const tr of ['waldring', 'pass']) { APEX._settings.track = tr; APEX._ms.tab = 'fahren'; APEX._ui.renderMain(); const e = document.querySelector('#mMain .tk-name h3'); o[tr] = [parseFloat(getComputedStyle(e).fontSize), e.scrollWidth <= e.clientWidth]; }
     APEX._ms.tab = 'garage'; APEX._ui.renderMain(); const b = document.querySelector('#mMain .bk-name h3'); o.bike = [parseFloat(getComputedStyle(b).fontSize), b.scrollWidth <= b.clientWidth]; APEX._ms.tab = 'fahren'; APEX._ui.renderMain(); return o; })()`);
   ok(ttl.waldring[0] >= 22 && ttl.bike[0] >= 22 && ttl.pass[0] >= 19 && ttl.waldring[1] && ttl.pass[1] && ttl.bike[1], '1280x720: the card titles big and whole (' + JSON.stringify(ttl) + ')');
-  // the credit line of a bike made from someone else's model (FUMO, TERRA: CREDITS.md) whole on the card - on one or two lines, nothing cut,
+  // the credit line of a bike made from someone else's model (FUMO, TEMPESTA, TERRA: CREDITS.md) whole on the card - on one or two lines, nothing cut,
   // inside the card - at 1280x720 and 640x360, in both languages
   for (const [w, h] of [[1280, 720], [640, 360]]) {
     await page.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(200);
@@ -524,7 +524,7 @@ try {
         const bad = e.scrollWidth > e.clientWidth + 0.5 || e.scrollHeight > e.clientHeight + 0.5 || lines > 2 || r.left < q.left - 0.5 || r.right > q.right + 0.5 || r.bottom > q.bottom + 0.5 || e.textContent !== AX.BIKES[id].credit[lang];
         o[id + ' ' + lang] = (bad ? 'BAD ' : '') + lines + ' line(s), ' + Math.round(r.width) + ' px, ' + getComputedStyle(e).fontSize; }
       S.bike = b0; S.lang = l0; APEX._ms.tab = 'fahren'; APEX._ui.renderMain(); return o; })()`);
-    ok(Object.keys(cr).length >= 4 && Object.values(cr).every((v) => !/BAD|none/.test(v)), w + 'x' + h + ': the credit line on the FUMO\'s and the TERRA\'s card whole, on one or two lines, inside the card (' + JSON.stringify(cr) + ')');
+    ok(Object.keys(cr).length >= 6 && Object.values(cr).every((v) => !/BAD|none/.test(v)), w + 'x' + h + ': the credit line on the FUMO\'s, the TEMPESTA\'s and the TERRA\'s card whole, on one or two lines, inside the card (' + JSON.stringify(cr) + ')');
   }
   await page.cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }); await sleep(200);
   // one --col: the column's width written once in style.css
