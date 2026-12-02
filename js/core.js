@@ -237,7 +237,7 @@
     torqueShape: [[0, 0.4], [0.2, 0.52], [0.4, 0.74], [0.55, 0.92], [0.7, 1.0], [0.82, 1.0], [0.92, 0.95], [1.0, 0.86]],      // the Strada's V4, leaner below 40 % of the revs
     wheelbase: 1.45, cgB: 0.67, cgH: 0.60, mu: 1.70, maxLean: 59, leanRate: 10.5, brake: 14.0, dragTop: 88,      // (mu, cgH: below the FUMO's medal pars on every track, tools/circuit/ai.check.js)
     aero: 0.0016,
-    stats: { speed: 1.0, accel: 1.0, torque: 0.85, agility: 0.82, lean: 0.92, brake: 0.95 },
+    stats: { speed: 1.0, accel: 1.0, torque: 0.66, agility: 0.82, lean: 0.92, brake: 0.95 },      // (torque DURCHZUG: its mean pull in 2nd at 2000-5000 rpm, 9.79 m/s², over the TERRA's 14.88 - tools/phys/pull.check.js)
     engine: AX.BIKES.strada.engine,
     style: { fairing: 'full', model: 'gp', tail: 'tall', exhaust: 'side', bars: 'clipon', winglets: true, scale: 1.0 }
   };
