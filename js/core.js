@@ -41,7 +41,7 @@
 
   /* ------------------------------------------------------------------ bikes
      mass incl. rider [kg], power [kW], redline [rpm]
-     stats (the GARAGE card's bars, 0-1): speed TEMPO = top speed; accel SCHUB = power to weight, the push once rolling; torque DURCHZUG =
+     stats (the GARAGE card's bars, 0-1): speed SPEED = top speed; accel ACCELERATION = power to weight, the push once rolling; torque TORQUE =
      the pull in 2nd at 2000-5000 rpm, measured (tools/phys/pull.check.js, best = 1); agility HANDLING
      gears: speed [m/s] reached at redline in each gear. Where a bike brings its gearbox (the real gear ratios of the bike it is
        modelled on, PHYSIK_PLAN.md), the list is worked out from it below: top = the top gear's speed at the redline, kept where it was,
