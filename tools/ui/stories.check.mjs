@@ -15,9 +15,13 @@ const srv = await startServer();
 let page;
 try {
   page = await openGame(srv.port, { settings: { track: 'capovento', pick: 'tt', lang: 'de', sky: 'violet', mode: 'tt' }, size: [1280, 720] });
-  // the boot's loading screen: no story (if the page is still on it)
-  const boot = await page.ev('(() => { const l = document.getElementById("loading"); return l.classList.contains("hidden") ? null : document.getElementById("loadStory").textContent; })()');
-  ok(boot === null || boot === '', 'the boot loading screen has no story (' + (boot === null ? 'already gone' : 'empty') + ')');
+  // the boot's loading screen: no story. A script from the first moment of the next load watches every change of the page while the
+  // loading screen is up (the story's text then); the page is reloaded, and it must have seen the boot screen up for this to count
+  await page.cdp('Page.addScriptToEvaluateOnNewDocument', { source: `window.__boot = { up: 0, texts: [] }; new MutationObserver(() => { const l = document.getElementById('loading'), q = document.getElementById('loadStory'); if (l && q && !l.classList.contains('hidden')) { window.__boot.up++; if (q.textContent) window.__boot.texts.push(q.textContent.slice(0, 30)); } }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });` });
+  await page.reload();
+  await page.waitFor('window.APEX && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")', 120000);
+  const boot = await page.ev('JSON.stringify(window.__boot)').then(JSON.parse);
+  ok(boot.up > 0 && boot.texts.length === 0, 'the boot loading screen was up (' + boot.up + ' changes seen) and never had a story (' + JSON.stringify(boot.texts) + ')');
   await page.cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
   await page.waitFor('window.APEX && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden") && APEX._ms.scr === "main" && !APEX.nameOpen', 120000);
   await sleep(1500);
@@ -92,7 +96,8 @@ try {
   await page.cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
   await page.ev('window.__go = true');
   await page.waitFor('document.getElementById("loading").classList.contains("hidden")', 60000);
-  ok(await page.ev('document.getElementById("loadStory").getClientRects().length') === 0 || await page.ev('document.getElementById("loading").classList.contains("hidden")'), 'the ride started: the loading screen, and with it the story, is gone');
+  await page.waitFor('(APEX.state === "countdown" || APEX.state === "race") && document.getElementById("loading").classList.contains("hidden")', 120000);
+  ok(await page.ev('(() => { const q = document.getElementById("loadStory"); return q.getClientRects().length === 0 || !q.textContent; })()'), 'the ride started (' + await page.ev('APEX.state') + '): the loading screen is gone and the story with it')
   const errs = page.errors().filter((e) => !/Failed to load resource|favicon|404|offline|\/api\//i.test(e));
   ok(!errs.length, 'no console errors (' + errs.join(' | ').slice(0, 200) + ')');
 } catch (e) { console.log('FAIL ' + e.message); bad++; }
