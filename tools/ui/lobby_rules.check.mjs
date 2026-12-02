@@ -2,7 +2,9 @@
    A (localhost) first, the host; B (127.0.0.1) and C ([::1]) guests.
    - Kick: the host picks C in the player list, Enter asks RAUSWERFEN?, Enter again kicks: C is out of the lobby with the message, the
      code gone from his address. C opens the lobby link again: kicked again within 3 s, the host doing nothing (he sends the kick again
-     on the presence sync). A guest cannot kick.
+     on the presence sync) - timed by C's own clock at the kick (the moment the message shows), not by when this script next gets a
+     word in: the bikes loading behind the menu hold a swiftshader page up for seconds at a time, the next one maybe just after the
+     kick. A guest cannot kick.
    - Focus: the host's laps row goes when the track becomes an open road, the players row when the last guest leaves: focus to START.
    - Race end: A and B race on Waldring, 1 lap. A finishes (put on the line), B stands. B's HUD shows ENDE IN from A's finish; the clock
      run 40 s ahead on every page; B drops the host's end message and is out (nicht im Ziel) all the same within 46 s of A's finish, his
@@ -70,6 +72,8 @@ try {
 
   // C opens the lobby link again: kicked again within 3 s, the host doing nothing
   const k0 = (await A.ev('window.__kicks')).length;
+  // (C's page notes the moment the kick's message shows: a MutationObserver's callback runs right after the task that kicked her)
+  await C.cdp('Page.addScriptToEvaluateOnNewDocument', { source: `addEventListener('DOMContentLoaded', () => { const t = document.getElementById('toast'); if (t) new MutationObserver(() => { if (!window.__kickedAt && t.textContent === ${JSON.stringify(KICKED)}) window.__kickedAt = Date.now(); }).observe(t, { childList: true, characterData: true, subtree: true }); });` });
   await C.reload();
   // (the host sends the kick the moment he sees her back in the lobby: from then on, 3 s)
   try { await A.waitFor('window.__kicks.length > ' + k0, 300000); }
@@ -79,9 +83,11 @@ try {
   const tSeen = (await A.ev('window.__kicks'))[k0].t;
   await C.waitFor('window.APEX && APEX._ready && document.getElementById("loading").classList.contains("hidden")', 300000); const tFree = Date.now();
   const tin = Math.max(tSeen, tFree - 250);      // (the page answered within a poll of being free)
-  try { await C.waitFor('AX.Online.Lobby.status === "off" && document.getElementById("toast").textContent === ' + JSON.stringify(KICKED), Math.max(500, 3000 - (Date.now() - tin))); } catch (e) { /* below */ }
-  const dt = Date.now() - tin, gone = await C.ev('AX.Online.Lobby.status') === 'off';
-  ok(gone && dt <= 3000, 'C opens the link again: kicked again within 3 s (' + dt + ' ms; the host saw her ' + ((tFree - tSeen) / 1000).toFixed(1) + ' s before her page was free; ' + await C.ev('AX.Online.Lobby.status') + ')');
+  // (30 s to look: this script's look can wait behind the next bike's build; the 3 s are C's own, from __kickedAt)
+  try { await C.waitFor('window.__kickedAt && AX.Online.Lobby.status === "off"', 30000); } catch (e) { /* below */ }
+  const tSaw = Date.now(), tKick = await C.ev('window.__kickedAt || 0'), gone = await C.ev('AX.Online.Lobby.status') === 'off';
+  const dt = tKick ? Math.max(0, tKick - tin) : tSaw - tin;
+  ok(gone && tKick > 0 && dt <= 3000, 'C opens the link again: kicked again within 3 s (' + dt + ' ms; the host saw her ' + ((tFree - tSeen) / 1000).toFixed(1) + ' s before her page was free; seen here ' + (tSaw - tin) + ' ms on; ' + await C.ev('AX.Online.Lobby.status') + ')');
   const kicks = (await A.ev('window.__kicks')).slice(k0);
   ok(kicks.some((k) => k.id === 'test-Cleo'), 'A sent the kick again by itself on the presence sync (' + kicks.length + ')');
   ok((await toastOf(C)).text === KICKED && !(await C.ev('location.search')).includes('lobby'), 'C: the message again, the code gone again');

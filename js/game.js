@@ -1186,15 +1186,21 @@
   }
   /* START: the files it needs (your bike, a ghost's, a real track's ground) behind the loading screen, the bikes behind the menu
      waiting meanwhile; then the world, built once (setupSession). more: other bikes the race needs (a lobby race: the others') */
+  // the START under way (its number; 0: none): toMenu meanwhile drops it - a start left before it began does not begin on top of the menu
+  // (a spectator's ZURÜCK ZUR LOBBY while the host's start pulls him into watching, his page busy with the bikes behind the menu)
+  let starting = 0, startN = 0;
   function startFromMenu(more) {
     sound.init(); sound.click();
     const ids = [S.bike].concat(G.boardGhost && G.boardGhost.run ? [G.boardGhost.run.bike] : [], more || []).filter((id, i, a) => AX.BIKES[id] && a.indexOf(id) === i);
     const bf = ids.map((id) => AX.Assets.bikeFile(id)), wf = AX.Assets.worldFile(S.track), need = bf.concat(wf).filter((p, i, a) => p && a.indexOf(p) === i);
+    const go = starting = ++startN, live = () => starting === go;      // (a later START replaces this one too)
     loading(true, () => {
+      if (!live()) return;
       const waits = ids.map((id, i) => AX.Assets.ensureBike(id, loadBytes(bf[i]))), world = AX.Assets.ensureTrackWorld(S.track, loadBytes(wf));      // (a real track's ground data comes as its own file)
       AX.Assets.hold(Promise.all(waits.concat(world))).then((r) => {
-        if (r[r.length - 1] === false) { loading(false); toast(T.trackMissing); if (G.net) backToLobby(); return; }      // (an online race already set: back to the lobby, which shows 'lobby' again)      // no data: the menu stays
-        loadBuild(() => { beginSession(); loading(false); });
+        if (!live()) return;
+        if (r[r.length - 1] === false) { starting = 0; loading(false); toast(T.trackMissing); if (G.net) backToLobby(); return; }      // (an online race already set: back to the lobby, which shows 'lobby' again)      // no data: the menu stays
+        loadBuild(() => { if (!live()) return; starting = 0; beginSession(); loading(false); });
       });
     }, need);
   }
@@ -1927,6 +1933,7 @@
   /* the menu: the garage behind it (js/garage.js), your bike on the stand, the camera at its start. The world of the race (if any) stays
      in memory, not drawn: START on the same track builds nothing (buildWorld), any other track is built at START (the Leitregel) */
   function toMenu(scr) {
+    if (starting) { starting = 0; loading(false); }      // a START still on its way goes, and its loading screen (startFromMenu)
     tapeSave(false); levelNext(); G.boardGhost = null; G.net = null; G.spectate = false; clearRemotes(); clearBikes();      // (no physics bike behind the menu)
     G.state = 'menu'; G.netMenu = false; show('pause', false); show('results', false); show('hud', false); show('menu', true); document.body.classList.remove('playing');
     sound.setDuck(0.5); MS.scr = typeof scr === 'string' ? scr : 'main'; MS.tab = AX.MenuNav.START_TAB; MS.row = 'start'; LISTS.m.sel = 0;      // (back on FAHREN, START)
