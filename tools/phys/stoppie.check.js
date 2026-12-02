@@ -6,7 +6,7 @@
 'use strict';
 const assert = require('assert');
 const L = require('./lib.js'), DEG = L.DEG, AX = L.AX;
-const BIKES = ['corsa', 'strada', 'saetta', 'duetto', 'supermoto', 'rally', 'fumo'];
+const BIKES = ['corsa', 'strada', 'saetta', 'duetto', 'supermoto', 'rally', 'fumo', 'terra'];
 const REACT = 0.25;
 const tipOf = (b) => { const s = AX.BIKES[b]; return Math.atan2(s.wheelbase - s.cgB, s.cgH) * DEG; };
 const up = (e) => -e.pitch * DEG;      // how far the rear is up [deg]

@@ -41,6 +41,8 @@
 
   /* ------------------------------------------------------------------ bikes
      mass incl. rider [kg], power [kW], redline [rpm]
+     stats (the GARAGE card's bars, 0-1): speed SPEED = top speed; accel ACCELERATION = power to weight, the push once rolling; torque TORQUE =
+     the pull in 2nd at 2000-5000 rpm, measured (tools/phys/pull.check.js, best = 1); agility HANDLING
      gears: speed [m/s] reached at redline in each gear. Where a bike brings its gearbox (the real gear ratios of the bike it is
        modelled on, PHYSIK_PLAN.md), the list is worked out from it below: top = the top gear's speed at the redline, kept where it was,
        so the chain is the one that gives this top speed; the gears below follow the real ratios. Real primary and chain are noted.
@@ -66,7 +68,7 @@
       gearTq: [1.09],   // engine map per gear: the pull at each speed stays what it was before the real gearbox (worked out, PHYSIK_PLAN.md)
       torqueShape: [[0, 0.42], [0.2, 0.5], [0.4, 0.66], [0.55, 0.8], [0.7, 0.93], [0.82, 1.0], [0.92, 0.97], [1.0, 0.86]],
       wheelbase: 1.38, cgB: 0.66, cgH: 0.58, mu: 1.64, maxLean: 60, leanRate: 10.6, brake: 13.4, dragTop: 68,
-      stats: { speed: 0.78, accel: 0.7, torque: 0.45, agility: 0.86, lean: 0.9, brake: 0.92 },
+      stats: { speed: 0.78, accel: 0.7, torque: 0.4, agility: 0.86, lean: 0.9, brake: 0.92 },
       engine: { cyl: 4, fire: [0, 0.25, 0.5, 0.75], rough: 0.05, pipe: 0.0026, bright: 1.25, body: 0.8,
         // inline four, tuned against a recording of a 600 supersport: an even hum at idle, muffled off the throttle, brighter and rougher
         // the harder it revs, an engine-braking howl, and a few deep bangs on the overrun and at the shift
@@ -83,7 +85,7 @@
       gearbox: { ratios: [36 / 15, 34 / 17, 33 / 19, 32 / 21, 30 / 22, 27 / 22], top: 75, primary: 1.80, chain: 42 / 15, from: 'Ducati Panigale V4 R 2023, Datenblatt' },
       torqueShape: [[0, 0.5], [0.2, 0.62], [0.4, 0.8], [0.55, 0.93], [0.7, 1.0], [0.82, 0.99], [0.92, 0.94], [1.0, 0.84]],
       wheelbase: 1.45, cgB: 0.68, cgH: 0.60, mu: 1.62, maxLean: 56, leanRate: 8.0, brake: 13.0, dragTop: 77,
-      stats: { speed: 0.98, accel: 0.98, torque: 0.8, agility: 0.6, lean: 0.78, brake: 0.86 },
+      stats: { speed: 0.98, accel: 0.98, torque: 0.56, agility: 0.6, lean: 0.78, brake: 0.86 },
       gearTq: [0.92, 0.91, 0.97],   // engine map per gear: the 200-section rear can put it down - the pull at each speed stays what it was
       engine: { cyl: 4, fire: [0, 0.125, 0.5, 0.625], rough: 0.09, pipe: 0.0034, bright: 1.0, body: 1.15,
         // 90° V4 with the twin-pulse firing order (0-90-290-380°), two banks with slightly different headers
@@ -101,7 +103,7 @@
       torqueShape: [[0, 0.66], [0.2, 0.82], [0.38, 0.97], [0.5, 1.0], [0.65, 0.98], [0.8, 0.92], [0.92, 0.84], [1.0, 0.72]],
       wheelbase: 1.42, cgB: 0.62, cgH: 0.62, mu: 1.52, maxLean: 52, leanRate: 9.0, brake: 12.4, dragTop: 63,
       susp: { sag: [0.035, 0.035], travel: [0.12, 0.13], hz: [1.8, 1.8], zeta: [0.5, 0.5] },      // softer road suspension: dives deeper, bobs a little more (physics.js SUSP)
-      stats: { speed: 0.68, accel: 0.72, torque: 0.95, agility: 0.7, lean: 0.66, brake: 0.8 },
+      stats: { speed: 0.68, accel: 0.72, torque: 0.91, agility: 0.7, lean: 0.66, brake: 0.8 },
       engine: { cyl: 2, fire: [0, 0.375], rough: 0.12, pipe: 0.0046, bright: 0.72, body: 1.5,
         // 90° V-twin: uneven beat, dark and rough, lumpy idle
         multi: { fire: [0, 0.375], rough: 0.12,
@@ -122,6 +124,11 @@
     /* Honda NSR500 Screamer (1989-1991, 499 cm³ 112° V4 2-stroke GP): even 90°/360° firing order (each cylinder fires once per rev),
        4 individual expansion chambers (2 upper under-seat, 2 lower belly pipes), sharp RC-valve powerband above 8,200 rpm,
        and nervous "ring-ding-ding" misfires at idle / overrun. */
+    /* BMW R 1250 GS boxer (1254 cm³ flat twin, ShiftCam, idle 1100 / redline 9000): Benedikt's own procedural synth (tools/sound/r1250gs/
+       gen_r1250gs.cpp), the Boxer class in js/audio.js - a straight port that gives his renders back sample for sample at his rate.
+       tune.os: how many times the voice's rate it runs at (his renders: 4; 1 at 48 kHz is within 0.3 dB of them in every octave band,
+       tools/sound/terra.check.js); tune.gain: its level in the game, next to the other bikes */
+    r1250: { cyl: 2, kind: 'boxer', fire: [0, 0.5], rough: 0, pipe: 0, bright: 1, body: 1, tune: { os: 1, gain: 0.75 } },      // (gain 0.75: under load about as loud as the FUMO, at idle as the Duetto)
     nsr500: { cyl: 4, kind: 'twostroke', fire: [0, 0.25, 0.5, 0.75], rough: 0.14, pipe: 0.0014, bright: 1.45, body: 0.75,
       tune: { cg: [1.0, 0.94, 0.98, 0.92], hd: [0, 0.00014, 0.00005, 0.00018], header: 0.00066, chamber: 0.00078, step: 0.44, tail: 0.87, portRef: 0.78, pack: 0.22,
         pulse: 0.00042, crack: 1.2, jitter: 0.000045, pbStart: 0.56, pbEnd: 0.80,
@@ -143,7 +150,7 @@
     wheelbase: 1.47, cgB: 0.64, cgH: 0.60, mu: 1.62, maxLean: 61, leanRate: 11.2, brake: 13.2, dragTop: 45,
     susp: { sag: [0.05, 0.06], travel: [0.17, 0.19], hz: [1.6, 1.6], zeta: [0.45, 0.45] },      // long-travel off-road suspension: sits in deep, dives far, soaks up bumps
     backIn: { k: 1.1, v: [5, 10], hold: 0.36, rear: 1.0, eng: 1.2, stoppie: 0.15, lock: 0.3, rb: 2.6 },   // made for backing in: the rear stays down on the brakes and comes round early, at low speed too
-    stats: { speed: 0.4, accel: 0.55, torque: 0.88, agility: 1.0, lean: 1.0, brake: 0.9 },
+    stats: { speed: 0.4, accel: 0.55, torque: 0.76, agility: 1.0, lean: 1.0, brake: 0.9 },
     engine: (AX.ENGINES && AX.ENGINES.single450) || { cyl: 1, fire: [0], rough: 0.14, pipe: 0.004, bright: 1, body: 1 },
     style: { fairing: 'naked', model: 'supermoto', tail: 'slim', exhaust: 'side', bars: 'wide', winglets: false, scale: 1.0, dash: false }
   };
@@ -162,7 +169,7 @@
     torqueShape: [[0, 0.72], [0.2, 0.9], [0.4, 1.0], [0.55, 1.0], [0.7, 0.95], [0.82, 0.88], [0.92, 0.8], [1.0, 0.7]],
     wheelbase: 1.535, cgB: 0.62, cgH: 0.70, mu: 1.36, maxLean: 50, leanRate: 10.0, brake: 12.0, dragTop: 46,
     susp: { sag: [0.07, 0.08], travel: [0.28, 0.29], hz: [1.45, 1.5], zeta: [0.5, 0.5] },      // 280 / 290 mm of travel (what the model clears: tools/dakar_suspension_check.py): soft and long, it sits deep and dives far
-    stats: { speed: 0.42, accel: 0.6, torque: 0.85, agility: 0.8, lean: 0.6, brake: 0.78 },
+    stats: { speed: 0.42, accel: 0.6, torque: 0.77, agility: 0.8, lean: 0.6, brake: 0.78 },
     engine: (AX.ENGINES && AX.ENGINES.single450) || { cyl: 1, fire: [0], rough: 0.14, pipe: 0.004, bright: 1, body: 1 },
     style: { fairing: 'naked', model: 'rally', tail: 'slim', exhaust: 'side', bars: 'wide', winglets: false, scale: 1.0, dash: 'map' }      // dash 'map': a navigation display (game.js drawNavDash)
   };
@@ -180,7 +187,7 @@
     torqueShape: [[0, 0.38], [0.2, 0.46], [0.4, 0.6], [0.55, 0.77], [0.7, 0.92], [0.8, 0.99], [0.9, 1.0], [1.0, 0.95]],      // an inline four: little pull low down and in the middle, a broad plateau from 70 % of the revs to the limiter
     // (tools/phys against the Strada V4: 0-200 km/h 5.6 s to 5.2 s, 200-250 km/h 4.4 s to 4.0 s, 3 s full throttle from 60 km/h +112 to +117 km/h)
     wheelbase: 1.44, cgB: 0.67, cgH: 0.60, mu: 1.62, maxLean: 57, leanRate: 8.8, brake: 13.2, dragTop: 76,      // a little quicker to tip in and lean than the V4
-    stats: { speed: 0.95, accel: 0.86, torque: 0.58, agility: 0.68, lean: 0.82, brake: 0.88 },
+    stats: { speed: 0.95, accel: 0.86, torque: 0.42, agility: 0.68, lean: 0.82, brake: 0.88 },
     engine: { cyl: 4, fire: [0, 0.25, 0.5, 0.75], rough: 0.1, pipe: 0.003, bright: 1.25, body: 1.0,
       // inline four, tuned against a road test of the S 1000 R (stock engine, aftermarket pipe): measured, not by ear - its rev track found in the
       // recording, the level of every half order of the firing frequency and the spectrum's shape at 1700..11000 rpm on and off the throttle,
@@ -201,6 +208,7 @@
      it twice as fast (steerDamp, physics.js), and blue smoke from its pipes (smoke, game.js) - most of it at low revs and off the throttle. */
   AX.BIKES.fumo = {
     id: 'fumo', name: 'FUMO 500', cls: 'GP 500', engineLabel: '499 cm³ · V4 2T',
+    credit: { de: '3D-Modell: haryaabima_visualgarage (Sketchfab) · CC BY 4.0 · umgestaltet', en: '3D model: haryaabima_visualgarage (Sketchfab) · CC BY 4.0 · restyled' },      // (CREDITS.md; shown on the GARAGE card)
     blurb: { de: 'Ein Zweitakt-GP-Renner. Unten nichts, im Leistungsband die Hölle.', en: 'A two-stroke GP racer. Nothing low down, hell in the power band.' },
     mass: 215, power: 140, redline: 13000, idle: 2600,      // (the idle and redline Benedikt tuned its voice at, tools/nsr500_sound.html)
     gears: [36.51, 48.68, 59.33, 68.78, 76.55, 84],      // (worked out from the gearbox below, as for every bike with one)
@@ -208,13 +216,62 @@
     torqueShape: [[0, 0.16], [0.4, 0.24], [0.55, 0.36], [0.68, 0.62], [0.74, 0.92], [0.8, 1.0], [0.92, 0.97], [1.0, 0.82]],
     wheelbase: 1.40, cgB: 0.66, cgH: 0.60, mu: 1.64, maxLean: 58, leanRate: 11.0, brake: 13.6, dragTop: 84,
     engBrake: 0.35, steerDamp: 1, smoke: { exits: 4 },
-    stats: { speed: 1.0, accel: 1.0, torque: 0.3, agility: 0.9, lean: 0.9, brake: 0.92 },
+    stats: { speed: 1.0, accel: 1.0, torque: 0.21, agility: 0.9, lean: 0.9, brake: 0.92 },
     // Benedikt's own voice for it: the NSR500 screamer, a physical model of a 360° two-stroke V4 (AX.ENGINES.nsr500, TwoStroke in audio.js) -
     // four expansion chambers, ring-ding misfires at idle and on the overrun, the RC valve's power band
     engine: AX.ENGINES.nsr500,
     style: { fairing: 'full', model: 'fumo', tail: 'tall', exhaust: 'side', bars: 'clipon', winglets: false, scale: 1.0 }
   };
   AX.BIKE_ORDER.splice(AX.BIKE_ORDER.indexOf('saetta') + 1, 0, 'fumo');
+
+  /* The prototype: a modern MotoGP bike with wings (docs/superpowers/specs/2026-12-01-gp-bike-design.md), the fastest bike in the game -
+     quicker to 200 km/h than the FUMO and the highest top speed of all. A V4 like the Strada's (and its voice), leaner low down, revving
+     to 18000; the wings press the front down harder at speed (aero: the wheelie balance's downforce factor, physics.js; without it
+     winglets ? 0.0011 : 0.0006), and still it keeps wanting to lift. Its paint is baked into the model (no livery). */
+  AX.BIKES.tempesta = {
+    id: 'tempesta', name: 'TEMPESTA GP', cls: 'GP', engineLabel: '1000 cm³ · V4',
+    credit: { de: '3D-Modell: Kenny Vertex (Sketchfab) · CC BY 4.0 · umgestaltet', en: '3D model: Kenny Vertex (Sketchfab) · CC BY 4.0 · restyled' },      // (CREDITS.md; shown on the GARAGE card)
+    blurb: { de: 'Ein Prototyp mit Flügeln. Das schnellste Bike – und es will ständig steigen.', en: 'A winged prototype. The fastest bike – and it never stops wanting to lift.' },
+    mass: 228, power: 188, redline: 18000, idle: 1700,
+    gears: [39.42, 50.8, 61.6, 71.42, 80.13, 88],      // (worked out from the gearbox below, as for every bike with one)
+    gearbox: { ratios: [2.50, 1.94, 1.60, 1.38, 1.23, 1.12], top: 88, primary: 1.0, chain: 1.0, from: 'geschätzt: MotoGP-Prototyp' },
+    torqueShape: [[0, 0.4], [0.2, 0.52], [0.4, 0.74], [0.55, 0.92], [0.7, 1.0], [0.82, 1.0], [0.92, 0.95], [1.0, 0.86]],      // the Strada's V4, leaner below 40 % of the revs
+    wheelbase: 1.45, cgB: 0.67, cgH: 0.60, mu: 1.70, maxLean: 59, leanRate: 10.5, brake: 14.0, dragTop: 88,      // (mu, cgH: below the FUMO's medal pars on every track, tools/circuit/ai.check.js)
+    aero: 0.0016,
+    stats: { speed: 1.0, accel: 1.0, torque: 0.66, agility: 0.82, lean: 0.92, brake: 0.95 },      // (torque DURCHZUG: its mean pull in 2nd at 2000-5000 rpm, 9.79 m/s², over the TERRA's 14.88 - tools/phys/pull.check.js)
+    engine: AX.BIKES.strada.engine,
+    style: { fairing: 'full', model: 'gp', tail: 'tall', exhaust: 'side', bars: 'clipon', winglets: true, scale: 1.0 }
+  };
+  AX.BIKE_ORDER.splice(AX.BIKE_ORDER.indexOf('fumo') + 1, 0, 'tempesta');
+
+  /* The adventure bike (tools/blender_terra.py): a big boxer twin on a restyled CC BY 4.0 model of an adventure tourer (CREDITS.md) - our own
+     beak and headlight, a slip-on with two outlets, Basalt grey. Heavy (322 kg with the rider), tall (seat 0.91 m), a high centre of mass, a long
+     wheelbase: slower than the sportbikes on a circuit and calm and forgiving on the passes. The most torque in the game (Benedikt, 2026-12-01):
+     a front-loaded boxer curve, 0.88 just above idle, all of it from 4500 to 5500 rpm, then running out of breath towards the limiter
+     (power peaks at about 7800 rpm, 0.66 at 9000) - in 2nd at 2000 - 5000 rpm it pulls harder than any other bike (tools/phys/pull.check.js),
+     and it tops out at 196 km/h sitting up, 199 tucked in. Wide bars for leverage but a lazy roll rate, a stiff front that hardly dives (the Telelever), little engine braking
+     (shaft drive and a slipper clutch: engBrake), a steering damper's worth of stability (steerDamp), long road-going travel (susp). The voice
+     is Benedikt's own R 1250 GS synth (AX.ENGINES.r1250, the Boxer class in js/audio.js) */
+  AX.BIKES.terra = {
+    id: 'terra', name: 'TERRA 1250', cls: 'Adventure', engineLabel: '1254 cm³ · Boxer 2',
+    credit: { de: '3D-Modell: arunachaljob.in (Sketchfab) · CC BY 4.0 · umgestaltet', en: '3D model: arunachaljob.in (Sketchfab) · CC BY 4.0 · restyled' },      // (CREDITS.md; shown on the GARAGE card)
+    blurb: { de: 'Ein großer Boxer für jede Straße. Schwer und hoch, aber ruhig, gutmütig und mit Schub aus jeder Drehzahl.', en: 'A big boxer for every road. Heavy and tall, but calm, forgiving and pulling from any revs.' },
+    mass: 322, power: 100, redline: 9000, idle: 1100,      // (the idle and redline Benedikt's voice is made for, tools/sound/r1250gs)
+    gears: [18.01, 28.7, 36.29, 42.63, 48.79, 55.3],      // (worked out from the gearbox below, as for every bike with one)
+    // 1st and 6th as the R 1250 GS; 2nd - 5th longer than its, so 2nd pulls out of a hairpin to 100 km/h without a shift (pull.check.js)
+    gearbox: { ratios: [2.438, 1.53, 1.21, 1.03, 0.9, 0.794], top: 55.3, primary: 1.659, chain: 2.75, from: 'geschätzt nach BMW R 1250 GS, 2.-5. Gang länger (Kardan statt Kette: chain = Hinterachsübersetzung)' },
+    torqueShape: [[0, 0.85], [0.122, 0.88], [0.3, 0.95], [0.5, 1.0], [0.61, 1.0], [0.75, 0.92], [0.88, 0.8], [1.0, 0.66]],
+    wheelbase: 1.5165, cgB: 0.70, cgH: 0.66, mu: 1.5, maxLean: 49, leanRate: 9.0, brake: 12.4, dragTop: 55.3,      // (road tyres with a block tread; the AI: between the Duetto and the Rally on the circuits, on the real passes too)
+    susp: { sag: [0.045, 0.06], travel: [0.12, 0.19], hz: [1.75, 1.5], zeta: [0.5, 0.5] },      // a stiff front that hardly dives (forkMax 0.10 in models.js: the wheel clears the liners), a long soft rear
+    engBrake: 0.7, steerDamp: 0.6,
+    stats: { speed: 0.56, accel: 0.64, torque: 1.0, agility: 0.66, lean: 0.62, brake: 0.8 },
+    // Benedikt's own voice for it: his R 1250 GS synth (tools/sound/r1250gs/gen_r1250gs.cpp), ported to the Boxer class in js/audio.js
+    // (AX.ENGINES.r1250) - played at the idle and redline he made it for (1100 / 9000 rpm)
+    engine: AX.ENGINES.r1250,
+    // (fairing 'naked': the rider sits upright with his elbows out, as on the other tall bikes - the beak is the model's own)
+    style: { fairing: 'naked', model: 'terra', tail: 'tall', exhaust: 'side', bars: 'wide', winglets: false, scale: 1.0 }
+  };
+  AX.BIKE_ORDER.push('terra');      // last, after the Rally: the two tall bikes side by side
 
   /* Two-stroke smoke (bikes with spec.smoke, js/game.js): puffs a second from one pipe end, by revs (n: share of the redline), throttle
      (0..1) and seconds since the throttle shut. Most at idle and low revs, a cloud for a second or two after shutting the throttle,

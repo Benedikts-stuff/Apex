@@ -170,9 +170,14 @@
     SHARED.chrome = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.1, metalness: 1.0, envMap: env, envMapIntensity: 2.1 });   // fork stanchions, shock shaft: polished, mirror the sky and the road
     SHARED.chrome.userData.psTame = SHARED.chrome.userData.lookBike = true;      // the look passes flatten the bike's metal - not this
     SHARED.gloss = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, metalness: 0.1, envMap: env, envMapIntensity: 0.9 });
+    SHARED.coat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.05, clearcoat: 1.0, clearcoatRoughness: 0.04, envMap: env, envMapIntensity: 1.15 });   // clear-coated paint: a bike whose model sets coat (SPRUNG, the TEMPESTA GP) gets it for its G_ parts
     SHARED.suit = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.0, envMap: env, envMapIntensity: 0.3 });
     SHARED.screen = new THREE.MeshStandardMaterial({ color: lin(0x10151c), roughness: 0.08, metalness: 0.4, transparent: true, opacity: 0.62, envMap: env, envMapIntensity: 1.4, side: THREE.DoubleSide });
     SHARED.clear = new THREE.MeshStandardMaterial({ color: lin(0xe6eef4), roughness: 0.04, metalness: 0.0, transparent: true, opacity: 0.14, depthWrite: false, envMap: env, envMapIntensity: 1.6, side: THREE.DoubleSide });   // a clear race screen: one looks through it, the sky glints on it
+    // the TERRA's screen (MD.clear 'smoke'): a lightly smoked clear, cool grey - one sees the dash, the bars and the road through it; its rim
+    // (T_ in the model) a darker, more opaque band so it still reads as a screen. Neither writes depth: the rider and the dash behind stay whole
+    SHARED.smoke = new THREE.MeshStandardMaterial({ color: lin(0x9aa4ad), roughness: 0.05, metalness: 0.0, transparent: true, opacity: 0.2, depthWrite: false, envMap: env, envMapIntensity: 0.8, side: THREE.DoubleSide });
+    SHARED.smokeRim = new THREE.MeshStandardMaterial({ color: lin(0x2b3036), roughness: 0.2, metalness: 0.0, transparent: true, opacity: 0.6, depthWrite: false, envMap: env, envMapIntensity: 0.6, side: THREE.DoubleSide });
     SHARED.visor = new THREE.MeshStandardMaterial({ color: lin(0x0b0d12), roughness: 0.06, metalness: 0.7, envMap: env, envMapIntensity: 1.6 });
     return SHARED;
   }
@@ -401,7 +406,7 @@
      pov / chest: where the helmet and chest cameras sit and how far they look down, when the usual place would leave the bars out of shot (chest[3]: how much of the
      body's sideways movement the chest camera follows, default 0.6);
      povMove (on the model): how far the helmet camera's eye point goes with the rider [sideways at full hang-off, down and forward at full tuck] - without it the eye stays on the
-     centre line. Every bike has it; on the upright two (Duetto, Motard) it goes less far forward, the bars being high and close. ico: a second display of the model's own, a trip computer that shows the speed [x, y, lean from upright in degrees, width]. steerMax: the furthest the bars are drawn turned [rad]. gripFollow: the hands stay on the grips as the bars turn.
+     centre line. Every bike has it; on the upright two (Duetto, Motard) it goes less far forward, the bars being high and close. ico: a second display of the model's own, a trip computer that shows the speed [x, y, lean from upright in degrees, width]. steerMax: the furthest the bars are drawn turned [rad] while riding; steerStop: nor further in a crash or a tank-slapper (the clip-ons would pass into the cowl). coat: the G_ paint clear-coated. gripFollow: the hands stay on the grips as the bars turn.
      fit.chestLegs false: thighs, knees and upper arms are left out of the chest camera's picture (on a sport bike they sit right beside it) */
   const SPRUNG = {
     duetto: { grip: [0.3047, 1.0561, 0.3265, -0.2698, 0.0156, 0.9628], lever: [0.052, -0.020], leverPiv: [0.3884, 1.0664, 0.2478, -0.0633, 0.9878, -0.1422], wb: 1.42, Rr: 0.325, Rf: 0.315, rake: 24, head: [0.398, 0.932], PIV: [-0.15, 0.43], S0: [-0.20, 0.716], S1: [-0.325, 0.458], SPR: [-0.075, 0.445], chain: [0.0385, 0.1095, -0.118, 108],
@@ -442,17 +447,45 @@
     /* the two-stroke GP racer (tools/blender_fumo.py): the Corsa's chassis under the bodywork, rims and exhaust of a CC BY 4.0 NSR 500 model (CREDITS.md).
        exits: its four pipe ends (two silencers stacked on the right, two out of the tail's end) - smoke, heat glow and afterfire at each;
        plateFixed: the number board is part of the fairing, which does not steer (plate[3]: how far it leans back from upright, in degrees);
-       damper: the steering damper's frame eye, its top-yoke eye (straight ahead), the housing's length and radius - drawn between the eyes, it strokes
-       as the bars turn. Clip-ons swept further back (grip, leverPiv worked out for them), steerMax 0.3: no further before grip and lever meet the fairing */
+       damper: the steering damper's frame eye (a bracket on the head stock's front), its top-yoke eye (under the yoke's front, straight ahead), the
+       housing's length and radius - drawn between the eyes across the front of the steering head, it strokes as the bars turn. Clip-ons right under the
+       top yoke, swept back (bar, grip, leverPiv from the export), so a small lock: steerMax 0.25 and steerStop - no further in a crash or a
+       tank-slapper either, before the levers meet the cowl's inside */
     fumo: { wb: 1.38, Rr: 0.317, Rf: 0.3, rake: 24, head: [0.4145, 0.8451], PIV: [-0.1, 0.43], S0: [-0.145, 0.665], S1: [-0.208, 0.325], SPR: [-0.0287, 0.435], chain: [0.0407, 0.1037, -0.122, 110],
       hose: [[0.5461, 0.746, 0.02], [0.5466, 0.6959, 0.07], [0.5269, 0.5558, 0.093], [0.5538, 0.4583, 0.099], [0.5084, 0.3127, 0.085]], hoseSides: [-1, 1],
       forkMax: 0.12, link: 0.4, linkage: {F0: [-0.13, 0.3], R0: [-0.325, 0.338], R2: [-0.185, 0.255]}, tyre: {ar: 0.0505, br: 0.096, af: 0.042, bf: 0.06}, clear: true,
       ex: [[-0.9448, 0.6071, 0.206], [-0.996, 0.088, 0.0167], 0.009], ex2: [[-0.9613, 0.9142, -0.0419], [-1.0, 0.0, -0.0], 0.031], exits: [[[-0.9448, 0.6071, 0.206], [-0.996, 0.088, 0.0167], 0.009], [[-0.922, 0.6822, 0.2196], [-0.8698, 0.4904, 0.0543], 0.009], [[-0.9613, 0.9142, -0.0419], [-1.0, 0.0, -0.0], 0.031], [[-0.9613, 0.9142, 0.0409], [-1.0, 0.0, -0.0], 0.031]],
       heat: {f: [0.119, 0.154, 0.069], r: [0.0844, 0.1093, 0.114], glow: [[[-0.9448, 0.6071, 0.206], [-0.996, 0.088, 0.0167], 0.009], [[-0.922, 0.6822, 0.2196], [-0.8698, 0.4904, 0.0543], 0.009], [[-0.9613, 0.9142, -0.0419], [-1.0, 0.0, -0.0], 0.031], [[-0.9613, 0.9142, 0.0409], [-1.0, 0.0, -0.0], 0.031]]},
-      bar: [0.3806, 0.7783, 0.266], grip: [0.3806, 0.7783, 0.266, -0.5413, -0.3558, 0.7618], lever: [0.066, 0.009], leverPiv: [0.4784, 0.8407, 0.2229, -0.4067, 0.9135, 0], dash: [0.5135, 0.9211, 52], povMove: [0.2, 0.13, 0.2], steerMax: 0.3, gripFollow: true,
+      bar: [0.3526, 0.814, 0.2595], grip: [0.3526, 0.814, 0.2595, -0.5884, -0.3768, 0.7154], lever: [0.066, 0.009], leverPiv: [0.453, 0.8776, 0.2245, -0.4067, 0.9135, 0], dash: [0.5135, 0.9211, 52], povMove: [0.2, 0.13, 0.2], steerMax: 0.25, steerStop: true, gripFollow: true,
       plate: [0.749, 0.79, 0.12, 25], plateFixed: true, side: [-0.76, 0.90, 0.144, 0.12, -0.465],      // (plate and side measured on the finished shells by ray casts - the board's face at y 0.79 leans back 25 degrees, the tail's flank at x -0.76 faces 26.6 degrees up - not the export's first guesses)
-      damper: [[0.3698, 0.8471, -0.11], [0.4621, 0.898, -0.03], 0.085, 0.012],
+      damper: [[0.4747, 0.8697, 0.035], [0.4622, 0.8904, -0.055], 0.058, 0.012],      // (a 58 mm housing: the eyes are 74-111 mm apart over the lock, so it stays rigid and the rod strokes)
       fit: { hip: [-0.215, 0.87], sh: [0.156, 1.16, 0.246, 1.07], foot: [-0.19, 0.475, 0.215], pov: [-0.075, 1.37, 0.36], chest: [-0.03, 0.47, 0.36], chestLegs: false } },
+    /* the winged prototype (tools/blender_gp.py): the Strada V4's chassis, fork, swingarm and engine (its rig, as SPRUNG.stradav4) under the shells of a
+       MotoGP model in our own white and green. exits: two pipes - one up through the tail's channel (ex), one low on the right beside the swingarm (ex2),
+       open bores with the glow 5 cm inside (heat.glow). Clip-ons right under the top clamp (bar, grip, leverPiv its own), so a small lock: steerMax 0.22,
+       and steerStop - the bars go no further in a crash or a tank-slapper either (they would pass into the cowl). coat: its G_ paint clear-coated.
+       Every point measured on the finished model (blender/renders/gp_export.json); side measured on the shells by a ray cast */
+    gp: { wb: 1.45, Rr: 0.325, Rf: 0.3, rake: 24, head: [0.4495, 0.8451], PIV: [-0.135, 0.43], S0: [-0.18, 0.665], S1: [-0.243, 0.325], SPR: [-0.05, 0.435], chain: [0.0407, 0.1037, -0.126, 112],
+      hose: [[0.5811, 0.746, 0.02], [0.5816, 0.6959, 0.07], [0.5619, 0.5558, 0.093], [0.5888, 0.4583, 0.099], [0.5434, 0.3127, 0.085]], hoseSides: [-1, 1],
+      forkMax: 0.12, link: 0.4, linkage: { F0: [-0.165, 0.3], R0: [-0.36, 0.338], R2: [-0.22, 0.255] }, tyre: { ar: 0.0546, br: 0.1, af: 0.042, bf: 0.06 }, clear: true, coat: true,
+      ex: [[-0.9142, 0.848, 0.1501], [-0.9396, 0.342, 0.0118], 0.0215], ex2: [[-0.4221, 0.3605, 0.223], [-0.8881, 0.4421, 0.1263], 0.022],
+      exits: [[[-0.9142, 0.848, 0.1501], [-0.9396, 0.342, 0.0118], 0.0215], [[-0.4221, 0.3605, 0.223], [-0.8881, 0.4421, 0.1263], 0.022]],
+      heat: { f: [0.119, 0.154, 0.069], r: [0.0844, 0.1093, 0.118], glow: [[[-0.8673, 0.8309, 0.1495], [-0.9396, 0.342, 0.0118], 0.0215], [[-0.3777, 0.3384, 0.2167], [-0.8881, 0.4421, 0.1263], 0.022]] },
+      bar: [0.3789, 0.8747, 0.269], grip: [0.3789, 0.8747, 0.269, -0.5167, -0.3449, 0.7837], lever: [0.066, 0.009], leverPiv: [0.4753, 0.9365, 0.2219, -0.4067, 0.9135, 0], dash: [0.52, 0.985, 52],
+      povMove: [0.2, 0.13, 0.2], steerMax: 0.22, steerStop: true, gripFollow: true, side: [-0.86, 0.93, 0.112, 0.07, 0],      // (side by ray casts: the export's x -0.66 lay on the vent's crease; the rear flank at x -0.86 is flat and upright, z 0.107 both sides)
+      fit: { hip: [-0.25, 0.87], sh: [0.17, 1.16, 0.26, 1.07], foot: [-0.215, 0.455, 0.233], pov: [-0.04, 1.37, 0.36], chest: [-0.03, 0.47, 0.36], chestLegs: false } },      // (foot: the export's footpeg; the rest the Strada's)
+    /* the adventure bike (tools/blender_terra.py): a restyled bought-in model (CC BY 4.0, CREDITS.md), every point measured on it (blender/renders/terra_export.json).
+       Its Telelever front is drawn as a plain telescopic fork (the sliders run on the upper tubes, whose line is the steering axis; forkMax 0.10: the
+       tyre clears the radiator liners); tele: the A-arm, an assembly of its own, turns about its pivot on the engine [x, y] so that its front end
+       follows the ball joint on the sliders' bridge [x, y]. Shaft drive: no chain (chain null); the shock acts on the Paralever directly (link 0);
+       hose null: the model's own lines stay as they are. exits: the slip-on's two big outlets, one above the other - open bores, the mouths of the inner pipes; the heat glows 4.5 cm inside. No number on it (its rear plate stays blank, no side). clear 'smoke': its screen a lightly smoked clear (shared smoke / smokeRim). bar / grip: the rubber grip's middle and axis, lever 6.5 cm ahead of it
+       (first measured on the brake lever instead: the hands held the lever and reached through the bar and the hand guards - 02.12.) */
+    terra: { wb: 1.5165, Rr: 0.3286, Rf: 0.322, rake: 22.96, head: [0.4313, 1.1], PIV: [-0.1566, 0.4578], S0: [-0.2967, 0.6244], S1: [-0.3666, 0.4009], SPR: [-0.1566, 0.4578], chain: null, hose: null,
+      tele: [[0.3704, 0.6565], [0.5849, 0.6739]], travel: 1.5, forkMax: 0.1, link: 0, tyre: { ar: 0.0516, br: 0.0829, af: 0.0361, bf: 0.0734 }, clear: 'smoke',
+      ex: [[-0.8857, 0.7676, 0.16], [-0.8241, 0.5664, 0.0], 0.0134], exits: [[[-0.8857, 0.7676, 0.16], [-0.8241, 0.5664, 0.0], 0.0134], [[-0.9146, 0.7256, 0.16], [-0.8241, 0.5664, 0.0], 0.0134]],
+      heat: { f: [0.112, 0.1474, 0.0629], r: [0.085, 0.1171, -0.0627], glow: [[[-0.8486, 0.7421, 0.16], [-0.8241, 0.5664, 0.0], 0.012], [[-0.8775, 0.7001, 0.16], [-0.8241, 0.5664, 0.0], 0.012]] },
+      bar: [0.2399, 1.1528, 0.376], grip: [0.2399, 1.1528, 0.376, -0.4591, -0.0558, 0.8866], lever: [0.065, 0.006], dash: [0.5214, 1.1703, 38.2, 0.813], povMove: [0.18, 0.06, 0.08], steerMax: 0.4, gripFollow: true,
+      fit: { hip: [-0.27, 0.9552], sh: [-0.08, 1.4452, 0.06, 1.3652], foot: [-0.2332, 0.419, 0.215], leanVis: 0.84, pov: [-0.27, 1.6452, 0.36], chest: [0.125, 0.55, 0.42] } },
     corsa600: { wb: 1.38, Rr: 0.317, Rf: 0.30, rake: 24, head: [0.4145, 0.8451], PIV: [-0.1, 0.43], S0: [-0.145, 0.665], S1: [-0.208, 0.325], SPR: [-0.0287, 0.435], chain: [0.0407, 0.1037, -0.122, 110],
       hose: [[0.5461, 0.746, 0.02], [0.5466, 0.6959, 0.07], [0.5269, 0.5558, 0.093], [0.5538, 0.4583, 0.099], [0.5084, 0.3127, 0.085]], hoseSides: [-1, 1],
       forkMax: 0.12, link: 0.4, linkage: { F0: [-0.13, 0.3], R0: [-0.325, 0.338], R2: [-0.185, 0.255] }, tyre: { ar: 0.0505, br: 0.096, af: 0.042, bf: 0.06 }, clear: true,
@@ -595,7 +628,7 @@
     const wheelF = new THREE.Mesh(wheelGeometry(Rf, wF, RIMS[spec.id] || 0x222, false), mats.gloss);
     const wfHolder = new THREE.Group(); wfHolder.applyMatrix4(M(hx, Rf, 0).premultiply(inv)); wfHolder.add(wheelF); steerG.add(wfHolder);
     // where each tyre touches the road the ground shader darkens it (contactGround, contactUpdate): half the tread's width [m], front and rear
-    const tw = spec.id === 'supermoto' ? [0.055, 0.075] : spec.id === 'rally' ? [0.045, 0.07] : [0.06, 0.095];
+    const tw = spec.id === 'supermoto' ? [0.055, 0.075] : spec.id === 'rally' ? [0.045, 0.07] : spec.id === 'terra' ? [0.05, 0.08] : [0.06, 0.095];
     const wheelR = new THREE.Mesh(wheelGeometry(Rr, wR, RIMS[spec.id] || 0x222, true), mats.gloss); wheelR.position.set(-hx, Rr, 0); bodyG.add(wheelR);
 
     // ---- Blender superbike (faired bikes): swap the procedural parts for the modelled ones, keep the rig
@@ -605,7 +638,7 @@
     if (BMOD) {
       const sx = wb / BWB, Sx = new THREE.Matrix4().makeScale(sx, 1, 1);
       paint.vertexColors = true;
-      const catMat = (n) => /^P_/.test(n) ? paint : /^X_/.test(n) ? mats.metal : /^C_/.test(n) ? mats.chrome : /^G_/.test(n) ? mats.gloss : /^S_/.test(n) ? (MD && MD.clear ? mats.clear : mats.screen) : /^L_/.test(n) ? brakeMat : mats.matte;
+      const catMat = (n) => /^P_/.test(n) ? paint : /^X_/.test(n) ? mats.metal : /^C_/.test(n) ? mats.chrome : /^G_/.test(n) ? (MD && MD.coat ? mats.coat : mats.gloss) : /^S_/.test(n) ? (MD && MD.clear === 'smoke' ? mats.smoke : MD && MD.clear ? mats.clear : mats.screen) : /^T_/.test(n) ? mats.smokeRim : /^L_/.test(n) ? brakeMat : mats.matte;
       const merged = (name, pre) => {
         const groups = new Map();
         for (const p of AX.Assets.get(name).parts) { const k = (p.material.name || 'M_').slice(0, 2); (groups.get(k) || groups.set(k, []).get(k)).push(p.geometry); }
@@ -658,12 +691,20 @@
           lk = { linkG, rodG, F0, r0: R0.clone().sub(PIV), s1: S1.clone().sub(F0), a, b, tr: MD.linkRange || [-0.24, 0.11], a0: Math.atan2(R2.y - F0.y, R2.x - F0.x), b0: Math.atan2(R2.y - R0.y, R2.x - R0.x),
             sg: (R2.x - F0.x) * -dy + (R2.y - F0.y) * dx > 0 ? 1 : -1 };      // sg: which side of the line pivot - swingarm eye the rocker's eye lies on (it stays there)
         }
+        // the Telelever's A-arm (the TERRA): it turns about its pivot on the engine so that its front end stays on the ball joint, which rides on the sliders
+        let tele = null;
+        if (MD.tele && AX.Assets.has(nm + 'tele')) {
+          const TP = V3(MD.tele[0][0] * sx, MD.tele[0][1], 0), TB = V3(MD.tele[1][0] * sx, MD.tele[1][1], 0), teleG = new THREE.Group(); teleG.position.copy(TP); susG.add(teleG);
+          merged(nm + 'tele', Tm(TP)).forEach((m) => teleG.add(m));
+          const ball = new THREE.Object3D(); ball.position.copy(TB).applyMatrix4(inv); forkG.add(ball);      // (in the fork's frame: it slides with the sliders)
+          tele = { g: teleG, ball, P: TP, a0: Math.atan2(TB.y - TP.y, TB.x - TP.x) };
+        }
         // chain: outer and inner links by turns, laid round the two sprockets every frame
-        const NL = MD.chain[3], pitch = 0.01634, chain = [0, 1].map((k) => { const im = new THREE.InstancedMesh(linkGeometry(!k, pitch), mats.metal, NL / 2); im.frustumCulled = false; susG.add(im); return im; });
+        const NL = MD.chain ? MD.chain[3] : 0, pitch = 0.01634, chain = MD.chain ? [0, 1].map((k) => { const im = new THREE.InstancedMesh(linkGeometry(!k, pitch), mats.metal, NL / 2); im.frustumCulled = false; susG.add(im); return im; }) : null;      // (none on a shaft drive: MD.chain null)
         // brake hoses from the splitter on the lower clamp down to the calipers: the top is clamped, the bottom rides with the fork
-        const HP = MD.hose, hoses = MD.hoseSides.map((sd) => {
+        const HP = MD.hose, hoses = !HP ? [] : MD.hoseSides.map((sd) => {      // (MD.hose null: the model's own lines)
           const m = hoseMesh(mats.metal, 0x3c3e43, 22, 6); m.userData.pts = HP.map((q) => V3(q[0] * sx, q[1], q[2] * sd).applyMatrix4(inv)); m.userData.cur = m.userData.pts.map((q) => q.clone()); steerG.add(m); return m; });
-        susp = { forkG, swingG, shU, shL, spring, chain, hoses, PIV, S0, SPR, k: MD.travel || 1, dmax: MD.forkMax || 0.13, link: MD.link || 0, lk, r1: MD.chain[0], r2: MD.chain[1], cz: MD.chain[2], s1r: S1.clone().sub(PIV), sl, L: Math.hypot(-hx - PIV.x, Rr - PIV.y), psi0: Math.atan2(Rr - PIV.y, -hx - PIV.x), axle0: wfHolder.position.clone(), NL, pitch, d: 1, th: 0, ph: 0, top: 0 };
+        susp = { forkG, swingG, shU, shL, spring, chain, hoses, tele, PIV, S0, SPR, k: MD.travel || 1, dmax: MD.forkMax || 0.13, link: MD.link || 0, lk, r1: MD.chain ? MD.chain[0] : 0, r2: MD.chain ? MD.chain[1] : 0, cz: MD.chain ? MD.chain[2] : 0, s1r: S1.clone().sub(PIV), sl, L: Math.hypot(-hx - PIV.x, Rr - PIV.y), psi0: Math.atan2(Rr - PIV.y, -hx - PIV.x), axle0: wfHolder.position.clone(), NL, pitch, d: 1, th: 0, ph: 0, top: 0 };
         // number and name on the tank side panels
         for (const [dn, tex] of [['decalR', panelTexture(rider.num)], ['decalL', panelTexture(null)]]) {
           if (!AX.Assets.has(nm + dn)) continue;
@@ -739,7 +780,7 @@
       for (const q of HT.glow) { const ex = put(new THREE.CircleGeometry(q[2], 20), mE, susG, q[0][0] * wb / BWB, q[0][1], q[0][2]); ex.quaternion.setFromUnitVectors(V3(0, 0, 1), V3(q[1][0], q[1][1], q[1][2]).normalize()); }
       heat = { mF, mR, mE, tf: 0, tr: 0, te: 0, flash: 0 };
     }
-    const rain = !!opts.rain && mdl !== 'rally';      // after the rain: rain tyres (the rally bike keeps its knobblies)
+    const rain = !!opts.rain && mdl !== 'rally' && mdl !== 'terra';      // after the rain: rain tyres (the rally bike keeps its knobblies, the TERRA its block tread)
     const wear = MD && BMOD ? [tyreSkin(wheelF, mats.matte, Rf - MD.tyre.af, MD.tyre.bf + 0.001, rain), tyreSkin(wheelR, mats.matte, Rr - MD.tyre.ar, MD.tyre.br + 0.0016, rain)] : null;
     // where the pipe ends, which way it points and how wide it is (in the sprung body's own frame)
     const EX = MD && BMOD ? [V3(MD.ex[0][0] * wb / BWB, MD.ex[0][1], MD.ex[0][2]), V3(MD.ex[1][0], MD.ex[1][1], MD.ex[1][2]), MD.ex[2]] : CORSA ? [V3(-0.87 * wb / 1.42, 0.876, 0), V3(-1, 0.12, 0), 0.028] : SUP ? [V3(-0.73 * wb / 1.42, 0.55, 0.205), V3(-0.9, 0.42, 0.04), 0.034] : st.exhaust === 'under' ? [V3(-0.78, 0.82, 0), V3(-1, 0.12, 0), 0.028]
@@ -758,7 +799,7 @@
 
     const bike = {
       root: rootG, leanG, pitchG, bodyG, susG, steerG, wheelF, wheelR, handLevers, rider: riderRig, paint, brakeMat, spec, scale: sc,
-      Rr, Rf, hx, wfHolder, tw, tyreA: [1, 1], rT: 0.105, heat, wear, susp, flame, damper, tyre: MD && BMOD ? MD.tyre : null, povMove: MD && MD.povMove ? MD.povMove : null, steerMax: MD && MD.steerMax ? MD.steerMax : 0, dashAt: MD && BMOD && MD.dash ? [MD.dash[0] * wb / BWB, MD.dash[1], (90 - MD.dash[2]) * Math.PI / 180, MD.dash[3]] : null, icoAt: MD && BMOD && MD.ico ? [MD.ico[0] * wb / BWB, MD.ico[1], (90 - MD.ico[2]) * Math.PI / 180, MD.ico[3]] : null, dive: 0, diveV: 0, steerVis: 0, shake: 0, crashedVis: false, riderHolder: null,
+      Rr, Rf, hx, wfHolder, tw, tyreA: [1, 1], rT: 0.105, heat, wear, susp, flame, damper, tyre: MD && BMOD ? MD.tyre : null, povMove: MD && MD.povMove ? MD.povMove : null, steerMax: MD && MD.steerMax ? MD.steerMax : 0, steerStop: !!(MD && MD.steerMax && MD.steerStop), dashAt: MD && BMOD && MD.dash ? [MD.dash[0] * wb / BWB, MD.dash[1], (90 - MD.dash[2]) * Math.PI / 180, MD.dash[3]] : null, icoAt: MD && BMOD && MD.ico ? [MD.ico[0] * wb / BWB, MD.ico[1], (90 - MD.ico[2]) * Math.PI / 180, MD.ico[3]] : null, dive: 0, diveV: 0, steerVis: 0, shake: 0, crashedVis: false, riderHolder: null,
       /* contact patches in world space (for skid marks / smoke) */
       rearContact(out) { return out.set(-hx, 0.02, 0).applyMatrix4(leanG.matrixWorld); },
       frontContact(out) { return out.set(hx, 0.02, 0).applyMatrix4(leanG.matrixWorld); },
@@ -1292,7 +1333,7 @@ float axContact( vec3 vp ) {
   }
 
   /* ---------------------------------------------------------------- per-frame sync from physics */
-  const _mw = new THREE.Matrix4(), _fw = new THREE.Vector3();
+  const _mw = new THREE.Matrix4(), _fw = new THREE.Vector3(), _tb = new THREE.Vector3();
   const _pin = new Float32Array(220), _m1 = new THREE.Matrix4();
   /* what a bike stands on at (x, z), the way you see it. The physics rides on the road's plane, carried on sideways past its edge;
      off the asphalt of a circuit (trk.groundY) that is the ground you see instead - in the infield it can lie well above or below
@@ -1428,31 +1469,34 @@ float axContact( vec3 vp ) {
       const vx = s1x - S.S0.x, vy = s1y - S.S0.y, ls = Math.hypot(vx, vy), ph = Math.atan2(vy, vx);
       S.shU.rotation.z = ph; S.shL.rotation.z = ph; S.shL.position.set(s1x, s1y, 0);
       const ks = (ls - 0.3 * S.sl) / (0.7 * S.sl); for (const m of S.spring) { m.scale.x = ks; m.position.x = 0.15 * S.sl * (1 - ks); }
-      // chain: round the rear sprocket, along the top run to the gearbox sprocket, round it and back along the bottom
-      const r1 = S.r1, r2 = S.r2, c2x = S.PIV.x + S.L * Math.cos(psi - sa), c2y = S.PIV.y + S.L * Math.sin(psi - sa), dx = S.SPR.x - c2x, dy = S.SPR.y - c2y, Dc = Math.hypot(dx, dy), cph = Math.atan2(dy, dx), al = Math.acos((r2 - r1) / Dc);
-      const Lr = r2 * (2 * Math.PI - 2 * al), Lf = r1 * 2 * al, Ls = Math.sqrt(Dc * Dc - (r2 - r1) * (r2 - r1)), Lt = Lr + Lf + 2 * Ls, pt = Lt / S.NL, adv = rollR * r2 / (2 * pt);
-      S.ph = ((S.ph - (Math.abs(adv) > 0.37 ? Math.sign(adv) * 0.37 : adv)) % 1 + 1) % 1;      // faster than the eye (and the frame rate) can follow: keep it running forwards instead of flickering
-      const a0x = c2x + r2 * Math.cos(cph - al), a0y = c2y + r2 * Math.sin(cph - al), b0x = S.SPR.x + r1 * Math.cos(cph - al), b0y = S.SPR.y + r1 * Math.sin(cph - al);
-      const a1x = c2x + r2 * Math.cos(cph + al), a1y = c2y + r2 * Math.sin(cph + al), b1x = S.SPR.x + r1 * Math.cos(cph + al), b1y = S.SPR.y + r1 * Math.sin(cph + al);
-      const pin = (k, o) => {
-        let q = (S.ph * 2 + k) * pt % Lt;
-        if (q < Lr) { const an = cph + al + q / r2; _pin[o] = c2x + r2 * Math.cos(an); _pin[o + 1] = c2y + r2 * Math.sin(an); return; } q -= Lr;
-        if (q < Ls) { const f = q / Ls; _pin[o] = a0x + (b0x - a0x) * f; _pin[o + 1] = a0y + (b0y - a0y) * f; return; } q -= Ls;
-        if (q < Lf) { const an = cph - al + q / r1; _pin[o] = S.SPR.x + r1 * Math.cos(an); _pin[o + 1] = S.SPR.y + r1 * Math.sin(an); return; } q -= Lf;
-        const f = q / Ls; _pin[o] = b1x + (a1x - b1x) * f; _pin[o + 1] = b1y + (a1y - b1y) * f;
-      };
-      for (let k = 0; k <= S.NL; k++) pin(k, k * 2);
-      for (let k = 0; k < S.NL; k++) {
-        const ax = _pin[k * 2], ay = _pin[k * 2 + 1], ex = _pin[k * 2 + 2] - ax, ey = _pin[k * 2 + 3] - ay, el = Math.hypot(ex, ey) || 1, sc2 = el / S.pitch, e = S.chain[k & 1].instanceMatrix.array, o = (k >> 1) * 16;
-        e[o] = ex / el * sc2; e[o + 1] = ey / el * sc2; e[o + 2] = 0; e[o + 3] = 0; e[o + 4] = -ey / el; e[o + 5] = ex / el; e[o + 6] = 0; e[o + 7] = 0; e[o + 8] = 0; e[o + 9] = 0; e[o + 10] = 1; e[o + 11] = 0; e[o + 12] = ax; e[o + 13] = ay; e[o + 14] = S.cz; e[o + 15] = 1;
+      if (S.chain) {      // (a shaft drive has none)
+        // chain: round the rear sprocket, along the top run to the gearbox sprocket, round it and back along the bottom
+        const r1 = S.r1, r2 = S.r2, c2x = S.PIV.x + S.L * Math.cos(psi - sa), c2y = S.PIV.y + S.L * Math.sin(psi - sa), dx = S.SPR.x - c2x, dy = S.SPR.y - c2y, Dc = Math.hypot(dx, dy), cph = Math.atan2(dy, dx), al = Math.acos((r2 - r1) / Dc);
+        const Lr = r2 * (2 * Math.PI - 2 * al), Lf = r1 * 2 * al, Ls = Math.sqrt(Dc * Dc - (r2 - r1) * (r2 - r1)), Lt = Lr + Lf + 2 * Ls, pt = Lt / S.NL, adv = rollR * r2 / (2 * pt);
+        S.ph = ((S.ph - (Math.abs(adv) > 0.37 ? Math.sign(adv) * 0.37 : adv)) % 1 + 1) % 1;      // faster than the eye (and the frame rate) can follow: keep it running forwards instead of flickering
+        const a0x = c2x + r2 * Math.cos(cph - al), a0y = c2y + r2 * Math.sin(cph - al), b0x = S.SPR.x + r1 * Math.cos(cph - al), b0y = S.SPR.y + r1 * Math.sin(cph - al);
+        const a1x = c2x + r2 * Math.cos(cph + al), a1y = c2y + r2 * Math.sin(cph + al), b1x = S.SPR.x + r1 * Math.cos(cph + al), b1y = S.SPR.y + r1 * Math.sin(cph + al);
+        const pin = (k, o) => {
+          let q = (S.ph * 2 + k) * pt % Lt;
+          if (q < Lr) { const an = cph + al + q / r2; _pin[o] = c2x + r2 * Math.cos(an); _pin[o + 1] = c2y + r2 * Math.sin(an); return; } q -= Lr;
+          if (q < Ls) { const f = q / Ls; _pin[o] = a0x + (b0x - a0x) * f; _pin[o + 1] = a0y + (b0y - a0y) * f; return; } q -= Ls;
+          if (q < Lf) { const an = cph - al + q / r1; _pin[o] = S.SPR.x + r1 * Math.cos(an); _pin[o + 1] = S.SPR.y + r1 * Math.sin(an); return; } q -= Lf;
+          const f = q / Ls; _pin[o] = b1x + (a1x - b1x) * f; _pin[o + 1] = b1y + (a1y - b1y) * f;
+        };
+        for (let k = 0; k <= S.NL; k++) pin(k, k * 2);
+        for (let k = 0; k < S.NL; k++) {
+          const ax = _pin[k * 2], ay = _pin[k * 2 + 1], ex = _pin[k * 2 + 2] - ax, ey = _pin[k * 2 + 3] - ay, el = Math.hypot(ex, ey) || 1, sc2 = el / S.pitch, e = S.chain[k & 1].instanceMatrix.array, o = (k >> 1) * 16;
+          e[o] = ex / el * sc2; e[o + 1] = ey / el * sc2; e[o + 2] = 0; e[o + 3] = 0; e[o + 4] = -ey / el; e[o + 5] = ex / el; e[o + 6] = 0; e[o + 7] = 0; e[o + 8] = 0; e[o + 9] = 0; e[o + 10] = 1; e[o + 11] = 0; e[o + 12] = ax; e[o + 13] = ay; e[o + 14] = S.cz; e[o + 15] = 1;
+        }
+        S.chain[0].instanceMatrix.needsUpdate = true; S.chain[1].instanceMatrix.needsUpdate = true;
       }
-      S.chain[0].instanceMatrix.needsUpdate = true; S.chain[1].instanceMatrix.needsUpdate = true;
     }
     vis.wheelR.rotation.z -= rollR; vis.wheelF.rotation.z -= p.pitch > 0.06 ? roll * 0.6 : roll;
     // steering: counter-steers into a slide, turns in at walking pace; the front wheel keeps its line while the rear wanders (psi)
     const pvw = vis.rider.pov ? 0.6 : 1.1, pvm = Math.min(vis.rider.pov ? 0.32 : 0.55, vis.steerMax || 9);   // seen from the saddle, the bars need far less opposite lock to read as a slide
     const st = p.crashed && !p.riderOn ? 0.5 * (p.crashSide || 1) : clamp(-p.slipAngle * pvw - psi + p.steer * lerp(0.42, 0.03, smoothstep(2, 14, p.speed)), -pvm, pvm);
     vis.steerVis = damp(vis.steerVis, st, 16, dt); vis.steerG.rotation.y = -vis.steerVis + (p.headShake ? Math.sin(time * 38) * 0.14 * p.headShake : 0);   // tank-slapper after a fast landing
+    if (vis.steerStop) vis.steerG.rotation.y = clamp(vis.steerG.rotation.y, -vis.steerMax, vis.steerMax);      // (a hard lock, the TEMPESTA and the FUMO: not past it in a crash or a slapper either)
     // front wheel
     vis.root.updateMatrixWorld(true);
     if (vis.damper) vis.damper.update();
@@ -1464,6 +1508,10 @@ float axContact( vec3 vp ) {
       if (Math.abs(d - S.d) > 2e-4) {
         S.d = d; S.forkG.position.y = d;
         for (const h of S.hoses) { const P = h.userData.pts, C = h.userData.cur; C[3].copy(P[3]); C[3].y += d * 0.55; C[4].copy(P[4]); C[4].y += d; hoseUpdate(h, C, 0.0045); }
+      }
+      if (S.tele) {      // the A-arm follows the ball joint on the sliders (the TERRA's Telelever)
+        const T = S.tele; S.forkG.updateMatrixWorld(true); _tb.setFromMatrixPosition(T.ball.matrixWorld); vis.susG.worldToLocal(_tb);
+        T.g.rotation.z = Math.atan2(_tb.y - T.P.y, _tb.x - T.P.x) - T.a0;
       }
     } else { _fw.set(hx, vis.Rf - dFront, 0).applyMatrix4(vis.bodyG.matrixWorld); vis.wfHolder.parent.worldToLocal(_fw); vis.wfHolder.position.copy(_fw); }   // unsprung: keep the axle where the body says it is
     // brake light

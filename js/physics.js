@@ -63,6 +63,7 @@
   const ABS_FWD = 0.35;                 // ABS, braking upright with the weight thrown forward: the rider asks for the stoppie, it lets the rear up this far [rad] (every bike, the Motard too)
   const SLIDE_LOSS = [0.05, 0.15];       // braking with the rear stepping out slows the bike this much less than braking straight: 5 % at a slide angle of 5 degrees, 15 % from 20 on (tools/phys/slidebrake.check.js)
   const UPRIGHT_BRAKE = 0.11;           // braking upright with the rear not sliding bites this much harder: straight braking stops about 10 % harder than before b0636ea, a slide brakes as it did (tools/phys/slidebrake.check.js)
+  const LOOP_PITCH = 102 * DEG;        // a wheelie loops past this (102 deg, past upright; 1.22 rad until 2026-12-02, then 1.37 and 1.507: Benedikt wants to balance it far past the tipping point on the rear brake - throttle shut and the pedal on, it still comes back down from there, tools/phys/wheeliebrake.check.js - then "erst bei 102 Grad")
   const ABS_SOFT = 0.35;                // ABS on the front only lets this share of the braking past the tipping balance through: the stoppie rises about half as fast as with none (more time to react), and still goes over
   const ABS_LIFT = 0.12;                // ABS: the rear may come up this far [rad] under full braking (rear-lift mitigation), unless the level holds it lower
   const SAVE_LEAN = 4 * DEG;            // front slip: how far the bike drops in while the rider holds it up on knee and elbow
@@ -91,6 +92,11 @@
   const STOPPIE_RELEASE = 4;             // the lever let go: pull back down, share of g per radian of height
   const WHEELIE_LOOK = 0.25;            // keys, no wheelie control: how far ahead [s] the rider's instinct sees a rising front coming
   const SUSP_LIFT = 0.3;                // ... and how much of it goes into how easily the front comes up
+  /* wheelie control: the closer the front gets to the height its level allows (and the faster it is coming), the more drive it takes;
+     with all of it gone and the front still climbing past that height (the weight snapped back pops it up: as.kick) it keeps cutting -
+     the shut throttle drags the rear and pulls the nose down, up to this share of g. Before, it stopped at no drive, and the pop alone
+     carried the front over the tipping point on every level (tools/phys/wckick.check.js) */
+  const WC_PULL = 1 * G;
 
   /* tc: traction-control slip ceiling (0 = off) · wcBase / wcBack: wheelie height the assist allows with neutral / weight-back body
      (null = no wheelie control) · catchSa / catchK: slide angle where the assist steps in and how hard the chassis pulls straight
@@ -241,6 +247,7 @@
       if (this.ghostT > 0) this.ghostT -= dt;
       if (this.crashed) { this._stepCrash(dt); this._progress(); return; }
       const spec = this.spec, as = this.assist, t = this.track, f = this.fx;
+      const kbA = inp.leanAssist && !inp.analog;      // the keyboard's steer assist (the pad's only shapes the stick, js/input.js: its brakes and slides stay the rider's)
 
       // ---- inputs
       AX.Input.shape(this, inp, dt);          // keys / pad / mouse -> steer, throttle, brakes (js/input.js)
@@ -376,15 +383,16 @@
       // more drive to lift the front; hanging off drops the centre of mass in the bike's plane, which helps keep it down too
       const leanA = Math.abs(this.lean), cgHl = spec.cgH * (1 - 0.07 * Math.abs(this.hang) * smoothstep(0.1, 0.45, leanA));
       const bEff = cgB * cp - cgHl * sp, hEff = cgHl * cp + cgB * sp;
-      const aeroHold = (spec.style.winglets ? 0.0011 : 0.0006) * vf * vf;
+      const aeroHold = (spec.aero != null ? spec.aero : spec.style.winglets ? 0.0011 : 0.0006) * vf * vf;      // spec.aero: a bike's own wing downforce (core.js)
       const gPlane = Math.min(G * 2.2, Math.hypot(G * lerp(1, this.gLoad, SUSP_LIFT), ayDem));      // over a crest the front comes up more easily
       const aBal = gPlane * bEff / hEff + aeroHold;
       const aDemRaw = aDem;               // what the engine delivers before wheelie control / instinct trim it
-      let wcOn = 0;
+      let wcOn = 0, wcPull = 0;
       if (as.wcBase != null && this.throttle > 0) {
         const tp = lerp(as.wcBase, as.wcBack, smoothstep(0.2, 0.9, back)) * (1 - smoothstep(0.15, 0.8, fwd));
         const lim = aBal + 56 * (tp - this.pitch) - 17 * this.pitchVel;
         if (aDem > lim) { if (aDem - lim > 0.5 && this.pitch > 0.005) wcOn = 1; aDem = Math.max(0, lim); }
+        if (lim < 0 && this.pitch > 0 && vf > 1) wcPull = Math.min(-lim, WC_PULL);      // past all the drive: the shut throttle pulls the nose down (WC_PULL)
       }
       // no assist, keys only: a rider instinctively rolls off before the bike loops (weight back lets it go higher)
       this.wcAct = approach(this.wcAct || 0, wcOn, 20, 3, dt);
@@ -495,7 +503,7 @@
           const ratio = capY / Math.abs(ayDem);
           omega *= lerp(1, ratio, 0.72); ayDem = vf * omega;
           f.frontSkid = clamp((1 / ratio - 1) * 2.2, 0, 1);
-          if (!as.cornerAbs && (frontLock || ratio < (kbPro ? 0.62 : 0.72)) && Math.abs(this.lean) > (inp.leanAssist ? 0.55 : 0.42) * cX && vf > 9) { this.tuckT += dt; this.tuckLim = (inp.leanAssist ? 0.75 : kbPro ? 0.4 : 0.22) * cX; if (this.tuckT > this.tuckLim) return this.crash('lowside'); }
+          if (!as.cornerAbs && (frontLock || ratio < (kbPro ? 0.62 : 0.72)) && Math.abs(this.lean) > (kbA ? 0.55 : 0.42) * cX && vf > 9) { this.tuckT += dt; this.tuckLim = (kbA ? 0.75 : kbPro ? 0.4 : 0.22) * cX; if (this.tuckT > this.tuckLim) return this.crash('lowside'); }
         } else this.tuckT = 0;
       } else {
         this.tuckT = 0;
@@ -544,7 +552,7 @@
         capY *= 1 - clamp(soB * 0.2, 0, 0.25);   // the sliding rear still drags sideways and the front still bites
         // keyboard steer assist: the rider lets the rear step out only as far as the slide he holds (backIn.hold) - the push
         // fades as the slide gets there, so a slide on the brakes builds up to that angle and does not overshoot it
-        if (inp.leanAssist && this.throttle < 0.4) {      // (faded out as the throttle comes in, not switched off at a point)
+        if (kbA && this.throttle < 0.4) {      // (faded out as the throttle comes in, not switched off at a point)
           const brakeSo = stepOut - soT, sa1 = Math.abs(this.slipAngle) * Math.sign(this.slipAngle * turnSign || 1);
           stepOut = soT + brakeSo * (1 - (1 - smoothstep(0.2, 0.4, this.throttle)) * smoothstep(0.7 * bi.hold, 1.1 * bi.hold, sa1));
         }
@@ -588,7 +596,7 @@
       if (this.rutYaw > 0.001) omega += (this.rutSign || 1) * this.rutYaw;      // ... and the rear comes further round with it      // the rear letting go (see the limit, below)
       // keyboard steer assist on the brakes: the rider holds a backing-in slide at around 15-20 degrees -
       // it neither dies straight away nor keeps swinging round until it throws him off
-      const holdS = inp.leanAssist && vf > 8 && (this.brake > 0.3 || this.rearBrake > 0.3) && this.throttle < 0.3;
+      const holdS = kbA && vf > 8 && (this.brake > 0.3 || this.rearBrake > 0.3) && this.throttle < 0.3;
       this.slideHold = holdS;
       // (it takes hold and lets go over a moment - when the brake comes off or the speed runs out - instead of switching)
       this.holdW = approach(this.holdW || 0, holdS ? smoothstep(8, 10.5, vf) : 0, 6, 4, dt);
@@ -652,7 +660,7 @@
 
       // ---- pitch: wheelie about the rear contact, stoppie about the front. One state at a time, so a stoppie
       //      that rebounds lands on the rear wheel instead of snapping back, and a stoppie past the tipping point goes over.
-      const J = 0.95; const aNet = (rearUp ? 0 : Math.min(aDemP, Gr * KxR)) - aBrk - (this.pitch > 0 ? dab + (this.rearBrake * RB_WHEELIE + this.brake * FB_WHEELIE) * G : 0);   // the brakes pull the nose down as well (RB_WHEELIE, FB_WHEELIE)
+      const J = 0.95; const aNet = (rearUp ? 0 : Math.min(aDemP, Gr * KxR)) - aBrk - (this.pitch > 0 ? dab + wcPull + (this.rearBrake * RB_WHEELIE + this.brake * FB_WHEELIE) * G : 0);   // the brakes pull the nose down as well (RB_WHEELIE, FB_WHEELIE)
       const qB = (pq) => { const cq = Math.cos(pq), sq = Math.sin(pq); const bf = (spec.wheelbase - cgB) * cq - spec.cgH * sq, hf = spec.cgH * cq + (spec.wheelbase - cgB) * sq; return [bf, hf]; };
       if (this.pitch > 0 || (this.pitch === 0 && (aNet > aBal || this.pitchVel > 0))) {
         this.pitchVel += ((aNet - aBal) * hEff / (J * WHEELIE_J) - (this.pitchVel > 0 ? WHEELIE_DAMP_UP : WHEELIE_DAMP_DOWN) * this.pitchVel) * dt;
@@ -671,7 +679,7 @@
       }
       if (this.headShake) this.headShake = Math.max(0, this.headShake - dt * 1.4 * (1 + (spec.steerDamp || 0)));      // a steering damper (spec.steerDamp) halves the shake and calms it twice as fast
       if (this.pitch > 0.03) { this.wheelieAir += dt; this.wheelieT += dt; } else { this.wheelieAir = 0; this.wheelieT = 0; }
-      if (this.pitch > 1.22) return this.crash('loop');
+      if (this.pitch > LOOP_PITCH) return this.crash('loop');
 
       // ---- rpm for display + sound
       const nShow = Math.max(nEff, spec.idle / spec.redline) * (1 + this.spin * 0.22) * (rearUp ? 1.15 : 1);
