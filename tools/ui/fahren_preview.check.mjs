@@ -24,6 +24,8 @@ try {
   const manual = async (on) => { await page.ev(on ? 'APEX._manual = true; APEX._noRender = true' : 'APEX._manual = false; APEX._noRender = false; APEX._r.frame(performance.now())'); if (on) { await sleep(300); await page.ev('APEX._r.resetClock()'); } };
   await manual(true);
   const S = (k) => page.ev('APEX._settings.' + k), row = () => page.ev('APEX._ms.row'), scr = () => page.ev('APEX._ms.scr');
+  // (what a failed key press needs to explain itself)
+  const why = () => page.ev('JSON.stringify({ row: APEX._ms.row, scr: APEX._ms.scr, tab: APEX._ms.tab, pick: APEX._settings.pick, track: APEX._settings.track, state: APEX.state, ready: APEX._ready, loading: !document.getElementById("loading").classList.contains("hidden"), nameOpen: !!APEX.nameOpen, linkLobby: !!APEX.linkLobby })');
   const foot = () => page.ev('document.getElementById("mFoot").dataset.hint + "|" + document.getElementById("mFoot").textContent');
   const prev = () => page.ev('(() => { const b = document.querySelector("#mRight .fb-prev"); return b ? b.textContent : null; })()');
   const prevRows = () => page.ev('[...document.querySelectorAll("#mRight .fb-prev tbody tr")].map((r) => r.className + "|" + r.textContent)');
@@ -51,8 +53,12 @@ try {
     AX.Online.board = async (track, bike) => ({ track, bike, riders: 24, me: { place: 20, of: 24, time: 100.5, runId: 'me' },
       rows: Array.from({ length: 24 }, (_, i) => ({ place: i + 1, runId: 'r' + i, name: i === 19 ? 'DUDE' : 'R' + (i + 1) + '-' + track, me: i === 19, bike: ['corsa', 'strada', 'duetto'][i % 3], weather: 'dry', level: 'pro', device: 'keys', time: 70 + i * 1.5 })) });
     for (const k in APEX._board) APEX._board[k].t = 0`);      // (the boards fetched at boot, offline, are stale now)
+  // (the boot's own late work - welcomeName 700 ms after the menu is ready, the first check of the server - has to be over before keys are pressed:
+  // a key is handled at once or, under a loading screen or the name box, dropped. Wait for the menu to be settled, say why when it is not)
+  try { await page.waitFor('APEX._ready && !APEX.nameOpen && document.getElementById("loading").classList.contains("hidden") && APEX._ms.scr === "main" && APEX._ms.row === "start"', 30000); } catch (e) { ok(false, 'the menu settled before the keys (' + await why() + ')'); }
+  await sleep(1500);
   await page.key('ArrowUp'); await page.key('ArrowUp'); await page.key('ArrowUp');
-  ok(await row() === 'track', 'the track row by keys');
+  ok(await row() === 'track', 'the track row by keys (' + await why() + ')');
   await page.key('ArrowRight'); await sleep(300);
   const t1 = await S('track');
   await page.waitFor(`/R1-${t1}/.test(document.querySelector("#mRight .fb-prev").textContent)`, 20000);
@@ -66,7 +72,7 @@ try {
   await page.key('ArrowRight'); await sleep(300);
   const t2 = await S('track');
   await page.waitFor(`/R1-${t2}/.test(document.querySelector("#mRight .fb-prev").textContent)`, 20000);
-  ok(t2 !== t1 && !(await prev()).includes('R1-' + t1), 'another track redraws the board (' + t1 + ' > ' + t2 + ')');
+  ok(t2 !== t1 && !(await prev()).includes('R1-' + t1), 'another track redraws the board (' + t1 + ' > ' + t2 + ') ' + await why());
   await page.ev('APEX._settings.track = "waldring"; APEX._ui.renderMain()');
 
   // not a focus row; a click and Enter open the big page
