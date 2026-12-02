@@ -1,7 +1,8 @@
 /* APEX: the launch basics (Task 12): the legal pages are served, credits.html and CREDITS.md credit every CC BY bike (FUMO, TEMPESTA, TERRA)
    alike with its GARAGE card's credit line, their links sit in the main screen's foot (new tab, noopener) and on the
-   settings page, and the notice on phones shows for a coarse pointer without a pad (touch answers it) but not on a desktop page.
-   Writes shots/task-12-footer.png and shots/task-12-phone.png when run with SHOTS=dir.   node tools/ui/legal.check.mjs */
+   settings page; DISCORD and KONTAKT join them only once their address is filled in (CONTACT, APEX._contact - empty: hidden, no dead
+   link), and filled in, all five fit the foot at 1280x720, 900x600 and 640x360 beside a real road's credits line; the notice on phones shows for a coarse pointer without a pad (touch answers it) but not on a desktop page.
+   Writes shots/task-6-footer-1280.png, shots/merge3-footer-contact-{1280,640}.png and shots/task-12-phone.png when run with SHOTS=dir.   node tools/ui/legal.check.mjs */
 import fs from 'fs';
 import path from 'path';
 import { spawnSync } from 'child_process';
@@ -45,7 +46,14 @@ try {
   await page.waitFor('window.APEX && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")', 120000);
   ok(await page.ev('document.getElementById("phone").classList.contains("hidden")'), 'no phone notice on a desktop page');
   const links = await page.ev(`Array.from(document.querySelectorAll('#mLegal a')).map((a) => ({ t: a.textContent, h: a.getAttribute('href'), tg: a.target, rel: a.rel, vis: a.getBoundingClientRect().width > 0 && a.getBoundingClientRect().bottom <= innerHeight }))`);
-  ok(links.length === 3 && links[0].t === 'IMPRESSUM' && links[1].t === 'DATENSCHUTZ' && links[2].t === 'CREDITS' && links[2].h === 'credits.html' && links.every((l) => l.tg === '_blank' && l.rel.includes('noopener') && l.vis), 'the main screen shows IMPRESSUM, DATENSCHUTZ and CREDITS as links opening in a new tab');
+  const shown = links.filter((l) => l.vis);
+  ok(links.length === 5 && shown.length === 3 && shown[0].t === 'IMPRESSUM' && shown[1].t === 'DATENSCHUTZ' && shown[2].t === 'CREDITS' && shown[2].h === 'credits.html' && shown.every((l) => l.tg === '_blank' && l.rel.includes('noopener')), 'the main screen shows IMPRESSUM, DATENSCHUTZ and CREDITS as links opening in a new tab');
+  // DISCORD and KONTAKT: only once their address is filled in (CONTACT in js/game.js; RELEASE_PLAN, Phase 4) - no dead link before
+  const contact = await page.ev('JSON.stringify(APEX._contact)'), C = JSON.parse(contact);
+  ok(links[3].t === 'DISCORD' && links[3].vis === !!C.discord && links[4].t === 'KONTAKT' && links[4].vis === !!C.mail, 'DISCORD and KONTAKT are shown exactly when their address is filled in (' + contact + ')');
+  if (!C.discord || !C.mail) process.stderr.write('WARN not filled in yet in CONTACT (js/game.js), so not shown: ' + [!C.discord && 'DISCORD', !C.mail && 'KONTAKT'].filter(Boolean).join(', ') + '\n');
+  if (C.discord) ok(/^https:\/\/discord\.gg\/\w+$/.test(C.discord), 'DISCORD is an invite link (' + C.discord + ')');
+  if (C.mail) ok(/^[^@\s:]+@[^@\s]+\.[a-z]{2,}$/i.test(C.mail) && !/\.invalid$|PLATZHALTER/i.test(C.mail), 'KONTAKT is a real mail address (' + C.mail + ')');
   ok(await page.ev('APEX._ms.scr') === 'main', 'on the main screen');
   const noCorner = await page.ev(`Array.from(document.querySelectorAll('.mm-corner span')).every((s) => !/IMPRESSUM|DATENSCHUTZ|CREDITS/.test(s.textContent))`);
   ok(noCorner, 'the corner is not given more items');
@@ -56,6 +64,27 @@ try {
   await page.ev(`APEX._ui.goScr('settings')`); await sleep(300);
   const ids = await page.ev(`['impressum','datenschutz','credits'].map((i) => { let opened = null; const o = window.open; window.open = (u, t, f) => { opened = [u, t, f]; return null; }; const r = APEX._ui.menuItem(i); window.open = o; return [r, opened]; })`);
   ok(ids[0][0] && ids[0][1][0] === 'impressum.html' && ids[0][1][1] === '_blank' && ids[1][0] && ids[1][1][0] === 'datenschutz.html' && ids[2][0] && ids[2][1][0] === 'credits.html' && ids[2][1][1] === '_blank', 'the settings page items open all three pages in a new tab');
+  const has = (id) => page.ev(`!!APEX._ui.menuItems().find((i) => i.id === ${JSON.stringify(id)})`);
+  ok(await has('discord') === !!C.discord && await has('kontakt') === !!C.mail, 'the settings page has DISCORD and KONTAKT exactly when their address is filled in');
+  // filled in (as Benedikt will, here with test addresses): both links come, open the right place, and the foot still fits - 1280x720 and
+  // 640x360, on a real road whose credits line shares the foot
+  await page.ev(`Object.assign(APEX._contact, { discord: 'https://discord.gg/apextest', mail: 'kontakt@example.com' }); APEX._settings.track = 'kesselberg'; APEX._ui.goScr('settings')`); await sleep(200);
+  const dis = await page.ev(`(() => { let opened = null; const o = window.open; window.open = (u, t) => { opened = [u, t]; return null; }; const r = APEX._ui.menuItem('discord'); window.open = o; return [r, opened]; })()`);
+  ok(dis[0] && dis[1][0] === 'https://discord.gg/apextest' && dis[1][1] === '_blank', 'filled in: the settings page has DISCORD, opening the invite in a new tab');
+  ok(await has('kontakt'), 'and KONTAKT');
+  for (const [w, h] of [[1280, 720], [900, 600], [640, 360]]) {
+    await page.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await page.ev(`APEX._ui.goScr('main')`); await sleep(300);
+    const f = await page.ev(`(() => { const as = Array.from(document.querySelectorAll('#mLegal a')).filter((a) => a.getClientRects().length), c = document.getElementById('mCredits');
+      const r = as.map((a) => a.getBoundingClientRect()), q = c.classList.contains('hidden') ? null : c.getBoundingClientRect(), t = c.firstChild && document.createRange();
+      if (t) t.selectNodeContents(c); const tx = t ? Array.from(t.getClientRects()) : [];
+      const hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+      return { n: as.length, texts: as.map((a) => a.textContent), hrefs: as.map((a) => a.getAttribute('href')), inside: r.every((b) => b.left >= -0.5 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5),
+        apart: r.every((b, i) => !i || b.left >= r[i - 1].right + 4), credits: !!q, clear: tx.every((x) => r.every((b) => !hit(x, b))) }; })()`);
+    ok(f.n === 5 && f.texts.join() === 'IMPRESSUM,DATENSCHUTZ,CREDITS,DISCORD,KONTAKT' && f.hrefs[3] === 'https://discord.gg/apextest' && f.hrefs[4] === 'mailto:kontakt@example.com', w + 'x' + h + ', filled in: the foot shows all five links, DISCORD the invite, KONTAKT a mailto (' + f.texts.join(' ') + ')');
+    ok(f.inside && f.apart && f.credits && f.clear, w + 'x' + h + ': all five in the window, apart, and clear of the real road\'s credits line (' + JSON.stringify(f) + ')');
+    if (shots) await page.shot(path.join(shots, 'merge3-footer-contact-' + w + '.png'));
+  }
+  await page.ev(`Object.assign(APEX._contact, ${contact}); APEX._settings.track = 'waldring'; APEX._ui.goScr('main')`);
 } catch (e) { ok(false, 'threw ' + e.message); }
 try {
   ph = await openGame(srv.port, { settings: { track: 'waldring', bike: 'corsa', lang: 'de' }, size: [375, 812] });

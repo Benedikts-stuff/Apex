@@ -502,6 +502,7 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .m-legal a { color: var(--paper-faint); text-decoration: none; padding: 2px 0; border-bottom: 1px solid transparent; }
 .m-legal a:hover, .m-legal a:focus-visible { color: var(--paper); border-bottom-color: var(--accent); outline: none; }
 #menu .m-credits { left: calc(2.4vw + 210px); }      /* (the credits centre in what the legal links leave) */
+#menu.contact .m-credits { left: calc(2.4vw + 440px); }      /* (DISCORD and KONTAKT filled in, CONTACT in js/game.js: five links) */
 @media (max-width: 600px) { .m-legal { left: 8px; bottom: 1px; gap: 12px; font-size: 8px; letter-spacing: 0.1em; } #menu .m-credits { left: 150px; } }
 #phone { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #15171a; z-index: 30; text-align: center; padding: 0 24px; }
 #phone b { display: block; font-size: 44px; font-weight: 300; letter-spacing: 0.42em; margin-right: -0.42em; }
@@ -629,9 +630,11 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
   .mm-corner { gap: 0 12px; font-size: 10px; letter-spacing: 0.1em; } .mm-corner span { padding: 2px 0; }
   .mm-corner .corner-note { font-size: 9px; }
   .m-legal { gap: 12px; font-size: 8px; letter-spacing: 0.1em; }
+  #menu.contact .m-credits { left: calc(2.4vw + 300px); }
   .lb-pl { grid-template-columns: 2.2em 0 minmax(0, 1fr); }      /* (the rank slot, empty until Phase 3, folded; a name too long beside GASTGEBER and its state: they go to the next line) */
   .lb-l1 { flex-wrap: wrap; }
 }
+@media (max-width: 600px) { #menu.contact .m-credits { left: 300px; } }      /* (after the 900 px block, which would win) */
 @media (max-height: 520px) {
   .mm-col { gap: 6px; }
   .tk-vis { grid-template-columns: auto minmax(0, 1fr); }

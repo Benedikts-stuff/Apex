@@ -152,7 +152,7 @@ try {
   const hostBike = await A.ev('APEX._settings.bike'), hostFile = await B.ev('AX.Assets.bikeFile(' + JSON.stringify(hostBike) + ')');
   ok(!!hostFile, 'B has not got the host\'s bike (' + hostBike + ')');
   await B.ev(`(() => { window.__load = []; const el = document.getElementById('loadText');
-    new MutationObserver(() => { const t = el.textContent; if (window.__load[window.__load.length - 1] !== t) { window.__load.push(t); if (/Warte|Waiting/.test(t)) window.__atWait = { own: AX.Assets.bikeReady(${JSON.stringify(bk2)}), host: AX.Assets.bikeReady(${JSON.stringify(hostBike)}) }; } }).observe(el, { childList: true, characterData: true, subtree: true }); })()`);
+    new MutationObserver(() => { const t = el.textContent; if (window.__load[window.__load.length - 1] !== t) { window.__load.push(t); if (/VORBEREITET|GETTING READY|Warte|Waiting/.test(t) && !window.__builtAt) window.__builtAt = Date.now(); if (/Warte|Waiting/.test(t)) window.__atWait = { own: AX.Assets.bikeReady(${JSON.stringify(bk2)}), host: AX.Assets.bikeReady(${JSON.stringify(hostBike)}) }; } }).observe(el, { childList: true, characterData: true, subtree: true }); })()`);
   for (let k = 0; k < 7; k++) await B.key('ArrowDown');
   ok(await row(B) === 'start', 'B: ArrowDown past his aids and camera: START');
   await B.key('Enter');
@@ -176,15 +176,25 @@ try {
   await B.key('ArrowRight');
   const bq1 = await B.ev('APEX._settings.quality');
   ok(await B.ev('APEX._ms.scr') === 'settings' && bq1 !== bq0 && await B.ev('AX.Online.Lobby.peers["test-Bert"].ready'), 'B: ready, in the settings from the lobby\'s corner, quality ' + bq0 + ' > ' + bq1 + ' not confirmed');
-  await A.ev(`(() => { const L = AX.Online.Lobby, s0 = L.send; L.send = (m) => { if (m.k === 'start') window.__start = { prep: (L.peers['test-Bert'] || {}).prep, race: m.race }; return s0(m); }; })()`);
+  await A.ev(`(() => { const L = AX.Online.Lobby, s0 = L.send; L.send = (m) => { if (m.k === 'start') window.__start = { prep: (L.peers['test-Bert'] || {}).prep, race: m.race, at: Date.now() }; return s0(m); }; })()`);
+  // Task 11: B's warm-up (in the prep, or settling during the countdown) is done by the time his loading screen goes, and that is before the green
+  await B.ev(`(() => { window.__w0 = APEX._warm; window.__hid = null; const el = document.getElementById('loading');
+    new MutationObserver(() => { if (!window.__hid && el.classList.contains('hidden') && APEX.state !== 'menu') window.__hid = { state: APEX.state, warm: APEX._warm !== window.__w0 }; }).observe(el, { attributes: true }); })()`);
   await A.ev('APEX._ms.row = "start"'); await A.key('Enter');
   await A.waitFor('APEX.state === "countdown" || APEX.state === "race"', 300000); await B.waitFor('APEX.state === "countdown" || APEX.state === "race"', 300000);
+  await B.waitFor('window.__hid', 30000).catch(() => {});
+  const hidB = await B.ev('window.__hid'), wB = await B.ev('APEX._warm');
+  ok(!!hidB && hidB.warm && hidB.state === 'countdown', 'B: his warm-up done before his loading screen went, during the countdown (' + JSON.stringify(hidB) + ', ' + JSON.stringify(wB) + ')');
+  ok(await A.ev('APEX.net.startAt') === await B.ev('APEX.net.startAt'), 'A and B: one shared start');
   const log = await B.ev('window.__load'), pct = log.map((t) => /(\d+)\s*%/.exec(t)).filter(Boolean).map((m) => +m[1]);
   ok(pct.length >= 2 && pct[pct.length - 1] > pct[0], 'B: the loading screen counts his downloads up in percent (' + pct.join(' ') + ')');
   const atWait = await B.ev('window.__atWait');
   ok(atWait && atWait.own && atWait.host, 'B: his own bike and the host\'s are in before he says he is ready (' + JSON.stringify(atWait) + ')');
   const st = await A.ev('window.__start');
-  ok(st && st.prep === st.race, 'A: the start went out once B had the world built (' + JSON.stringify(st) + ')');
+  // (B says he is ready once his world is built and warmed up, Task 11; a slow one - headless SwiftShader takes some 20 s to warm up -
+  // is taken along by the host's 25 s cap and settles during the countdown: the start still waited for his download and build)
+  const builtAt = await B.ev('window.__builtAt');
+  ok(st && (st.prep === st.race || (builtAt && builtAt < st.at)), 'A: the start went out once B had the world built (' + JSON.stringify(st) + ', B built at ' + builtAt + ')');
   ok(await builds(A) === a0 + 1 && await builds(B) === b0 + 1, 'the host\'s START: one build each (' + (await builds(A) - a0) + ', ' + (await builds(B) - b0) + ')');
   const bq2 = await B.ev('({ s: APEX._settings.quality, w: APEX.quality })');
   ok(bq2.s === bq0 && bq2.w === bq0, 'B: his world in the confirmed quality ' + bq0 + ', the unconfirmed one dropped (' + JSON.stringify(bq2) + ')');

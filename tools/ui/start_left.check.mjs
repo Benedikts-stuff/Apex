@@ -6,6 +6,7 @@
      leaveLobby) before it began. The host's prep comes (lobbyPrep), and he leaves: its loading screen goes at once, not 30 s on.
    (lobby_rules.check.mjs met the first: B, his thread held up by the bikes loading behind the menu, went back to the lobby while the
    watch start of race 2 was still on its way; that start then began a time trial under the lobby, and B was never in the lobby.)
+   - solo: START, and back to the menu while the new world warms up behind the loading screen (js/warm.js): the warm-up goes too.
    node tools/ui/start_left.check.mjs */
 import { startServer, openGame, sleep } from './lib.mjs';
 
@@ -34,6 +35,18 @@ try {
   await settle(page);
   w = JSON.parse(await where(page));
   ok(['countdown', 'race'].includes(w.state) && !w.loading && w.builds === b0 + 1, 'START, back, START: the second begins, one build (' + JSON.stringify(w) + ')');
+
+  // START on a new track, and back to the menu while its world warms up behind the loading screen (the state 'warm', js/warm.js): the
+  // warm-up goes with it (dropStart), the loading screen at once - not when the warm-up would have settled - and no run begins under the menu
+  await page.ev('APEX._ui.toMenu("main"); APEX._settings.track = "mesaroja"; APEX._ui.startFromMenu()');
+  let warmSeen = true; try { await page.waitFor('APEX.state === "warm"', 300000); } catch (e) { warmSeen = false; }
+  await page.ev('APEX._ui.toMenu("main")'); await sleep(500);
+  const wq = JSON.parse(await where(page)), heldUp = await page.ev('new Promise((r) => setTimeout(() => r(APEX._warm && APEX._warm.reason), 0))');
+  await settle(page);
+  w = JSON.parse(await where(page));
+  ok(warmSeen && !wq.loading && wq.state === 'menu' && w.state === 'menu' && w.scr === 'main' && !w.loading,
+    'START, left during its warm-up: the menu at once, the loading screen gone within 0.5 s and still gone, no run (' + JSON.stringify({ warmSeen, at05: wq, later: w, lastWarm: heldUp }) + ')');
+  await page.ev('APEX._settings.track = "waldring"');
 
   // into a lobby of his own (the address with the code: the page joins at boot)
   await page.ev('APEX._ui.toMenu("main")');
