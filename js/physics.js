@@ -16,6 +16,7 @@
      A bike can bring its own (spec.backIn). */
   const SLIDE_UP_HOLD = 0.25;
   const SO_LEAN_FAST = 0.5;
+  const LEAN_RATE_X = 0.85;            // every bike leans in about 15 % slower than its spec.leanRate says: the roll response's natural frequency x 0.85 (Benedikt: "der Fahrer lehnt sich sehr sehr schnell in die Kurve")
   const SLIDE_LEAN = 2.0;               // lean that goes with a slide on the brakes: this many times its angle, at least
   const SLIDE_LEAN_RATE = 40;           // ... plus this many degrees per second while the steering key is held into the slide
   const SLIDE_LEAN_MAX = [58, 38];      // ... up to this many degrees at 54 km/h and below / at 150 km/h and up (never past what the tyres carry)
@@ -333,7 +334,7 @@
         }
         if (this.slideLean && Math.abs(this.slideLean) > Math.abs(leanT) && leanT * this.slideLean >= 0) leanT = this.slideLean;
       }
-      let wn = spec.leanRate * lerp(1, 0.72, smoothstep(25, 72, vf));
+      let wn = spec.leanRate * LEAN_RATE_X * lerp(1, 0.72, smoothstep(25, 72, vf));
       wn *= (1 - 0.55 * frontOff) * (1 + 0.45 * trail * (as.trailX || 1)) * (1 + 0.7 * slideUp);
       const zeta = 0.86;
       // the rear biting with the throttle snapped shut (HS, below): the bike is stood up over a moment, not kicked in one step
