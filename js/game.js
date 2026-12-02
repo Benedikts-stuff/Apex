@@ -1173,12 +1173,15 @@
   /* the loading screen. need: the files still to come (paths as in AX.FILE_SIZES, js/sizes.js): their bytes in, as a percent of
      their sizes (or in MB when a size is not known), on the text and the bar; once all are in (or none was needed) the build */
   const LOAD = { need: null, got: {} };
+  // a track's short text (js/stories.js) in the chosen language: 'line' for the card, 'story' for the loading screen; '' for a track without
+  const trackStory = (id, k) => { const e = AX.TRACK_STORY && AX.TRACK_STORY[id], t = e && e[k]; return (t && (t[S.lang] || t.de)) || ''; };
   function loading(on, then, need) {
     LOAD.need = on && need ? need.slice() : null; LOAD.got = {};
     if (on) {
       $('loadText').textContent = !LOAD.need ? T.loading : LOAD.need.length ? T.fetching : T.building; $('loadFill').style.width = LOAD.need && !LOAD.need.length ? '100%' : '0';
       $('loadBar').classList.toggle('building', !!LOAD.need && !LOAD.need.length);      // (the build: a stripe that keeps moving, style.css)
       show('loadBar', !!LOAD.need); $('loadCredits').textContent = AX.TRACKS[S.track] && AX.TRACKS[S.track].real ? T.credits : '';
+      $('loadStory').textContent = trackStory(S.track, 'story');      // (a track's world is being built: its few sentences; the boot's screen has none)
     }
     show('loading', on); if (then) requestAnimationFrame(() => setTimeout(then, 30));
   }
@@ -2192,11 +2195,12 @@
      side by side, length, height (a circuit: from its lowest to its highest point; an open road: the climb, +N m), your best, the top 3.
      A guest sees the host's track, locked, with the note */
   function trackCardMain(id) {
-    const d = AX.TRACKS[id], tr = thumbTrack(id), len = tr.open ? (tr.finishS - (tr.startS || 0)) : tr.length, lk = hostPicks(), pic = trackPic(id), best = ownBest(id);
+    const d = AX.TRACKS[id], tr = thumbTrack(id), len = tr.open ? (tr.finishS - (tr.startS || 0)) : tr.length, lk = hostPicks(), pic = trackPic(id), best = ownBest(id), line = trackStory(id, 'line');
     const span = tr.open ? '+' + Math.round(tr.py[tr.finishIdx] - tr.py[tr.startIdx]) + ' m' : tr.py ? Math.round(Math.max(...tr.py) - Math.min(...tr.py)) + ' m' : '–';
     const fact = (k, v) => '<div><span>' + k + '</span><b>' + v + '</b></div>';
     return '<div class="tk-card' + (lk ? ' locked' : '') + '" data-track="' + id + '">' +
       '<div class="tk-head">' + CHEV[0] + '<div class="tk-name">' + cardTitle(d.name) + '<span class="tk-count">' + (MENU_TRACKS.indexOf(id) + 1) + ' / ' + MENU_TRACKS.length + '</span></div>' + CHEV[1] + '</div>' +
+      (line ? '<div class="tk-line">' + escH(line) + '</div>' : '') +
       '<div class="tk-vis"><div class="tk-map"><canvas data-map="' + id + '" width="320" height="320"></canvas></div>' + (pic ? '<img class="tk-img" src="' + pic + '" alt="">' : '<div class="tk-img ph"></div>') + '</div>' +
       '<div class="tk-facts">' + fact(T.length, (len / 1000).toFixed(1) + ' km') + fact(T.climb, span) + fact(T.yourBest, best ? AX.formatTime(best) : '–') + '</div>' +
       cardBoard(id) + (lk ? '<i class="lock-note">' + T.hostPicks + '</i>' : '') + '</div>';
@@ -2414,7 +2418,7 @@
     keepInView();
     el.querySelectorAll('canvas[data-map]').forEach(drawRoute);
     const dir = MS.tkDir, tk = dir && el.querySelector('.tk-card, .bk-card'); MS.tkDir = 0;      // another track or bike: its card's insides slide in a little from the side it came from
-    if (tk) for (const q of tk.querySelectorAll('.tk-name, .tk-vis, .tk-facts, .tb, .bk-name, .bk-kind, .bk-vis, .bk-bars')) q.animate([{ transform: 'translateX(' + 14 * dir + 'px)', opacity: 0.25 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(0.22, 0.9, 0.3, 1)' });
+    if (tk) for (const q of tk.querySelectorAll('.tk-name, .tk-line, .tk-vis, .tk-facts, .tb, .bk-name, .bk-kind, .bk-vis, .bk-bars')) q.animate([{ transform: 'translateX(' + 14 * dir + 'px)', opacity: 0.25 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(0.22, 0.9, 0.3, 1)' });
   }
   /* FAHREN's small leaderboard (ZEITFAHREN chosen): the chosen track's board of all bikes, read-only, under the mode bar - as many places as
      the column holds, your own place at the end when it is not among them. Not a row: a click opens the big page (the board's tabs, the ghosts) */
@@ -2935,7 +2939,7 @@
   /* ------------------------------------------------------------------ boot */
   function boot() {
     const tr = takeHash();      // (a transfer link: the secret leaves the address bar at once)
-    initUI(); applyLang(); resize(); phoneNotice(); $('loadText').textContent = T.fetching; $('loadCredits').textContent = ''; show('loading', true);      // (no world at boot: no 'building', no real road's credits)
+    initUI(); applyLang(); resize(); phoneNotice(); $('loadText').textContent = T.fetching; $('loadCredits').textContent = ''; $('loadStory').textContent = ''; show('loading', true);      // (no world at boot: no 'building', no real road's credits)
     setTimeout(async () => {
       // the menu needs your bike, the rider and the garage - no world: that is built at START, whatever track is saved
       try { await AX.Assets.ensureBike(S.bike); await AX.Assets.loadAll((f) => { $('loadText').textContent = T.fetching + ' ' + Math.round(f * 100) + ' %'; }); } catch (e) { console.warn('assets', e); }

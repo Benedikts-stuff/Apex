@@ -411,7 +411,10 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 
 /* the data credits of a real track: a muted footer line over the menu's foot (absolute, so nothing else moves) and under the loading text */
 .m-credits { position: absolute; left: 4vw; right: 4vw; bottom: 4px; z-index: 2; text-align: center; font-size: 10px; line-height: 1.35; letter-spacing: 0.03em; color: var(--paper-dim); opacity: 0.7; pointer-events: none; text-shadow: var(--shadow); }
+#loadStory { margin: 22px auto 0; max-width: min(60ch, calc(100vw - 48px)); font-size: 13px; line-height: 1.55; letter-spacing: 0.02em; color: var(--paper-dim); }
+#loadStory:empty { display: none; }
 #loading i { display: block; margin: 26px auto 0; max-width: 640px; padding: 0 16px; font-style: normal; font-size: 10px; line-height: 1.4; letter-spacing: 0.03em; color: var(--paper-dim); opacity: 0.7; }
+@media (max-height: 520px) { #loadStory { margin-top: 10px; font-size: 10px; line-height: 1.35; max-width: min(70ch, calc(100vw - 32px)); } #loading i { margin-top: 10px; } }
 @media (max-width: 600px) { .m-credits { left: 8px; right: 8px; bottom: 1px; font-size: 7.5px; line-height: 1.25; letter-spacing: 0; } }
 
 /* the footer of the main screen and the mode pages (the other screens have theirs in the list column); the controls page's pad column */
@@ -533,6 +536,7 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 /* (the name as big as the window's height allows, smaller only where it is long: --ch its letters, about 0.8 em each, in what the chevrons leave) */
 .tk-name h3, .bk-name h3 { font-size: clamp(11px, min(3.4vh, calc((var(--col) - 2 * var(--card-px) - 2 * var(--chev-w) - 14px) / (0.8 * var(--ch, 12) + 0.3))), 36px); font-weight: 400; letter-spacing: 0.1em; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tk-count, .bk-count { display: block; margin-top: 2px; font-size: clamp(10px, 1.25vh, 14px); font-weight: 600; letter-spacing: 0.24em; color: var(--paper-dim); font-variant-numeric: tabular-nums; }
+.tk-line { margin-top: clamp(4px, 0.7vh, 8px); text-align: center; font-size: clamp(10px, 1.35vh, 14px); line-height: 1.35; letter-spacing: 0.03em; color: var(--paper-dim); }
 .tk-vis { display: grid; grid-template-columns: 1fr 1.45fr; gap: clamp(6px, 0.8vh, 10px); margin-top: clamp(8px, 1.3vh, 16px); }
 .tk-map { aspect-ratio: 1; border-radius: 4px; background: rgba(243, 239, 230, 0.04); }
 .tk-map canvas { display: block; width: 100%; height: 100%; }
@@ -626,6 +630,7 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
   .tk-img { height: 19vh; }
   .tk-card.locked .tk-map { width: 15vh; height: 15vh; } .tk-card.locked .tk-img { height: 15vh; } .tk-card .lock-note { margin-top: 3px; }      /* (a guest's card: room for its note) */
   .tk-card .tb { display: none; }
+  .tk-line { display: none; }      /* (a low window: no room for the line between the name and the picture) */
   .bk-vis { max-height: 20vh; }
   .lobby-panel h2 { font-size: max(20px, 4.4vh); }
   .m-legal { bottom: 2px; }
