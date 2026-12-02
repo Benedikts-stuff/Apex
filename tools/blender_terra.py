@@ -1223,6 +1223,20 @@ if 'rig' in STAGES:
         sel = np.where(np.isin(src * 100000 + isl, [s * 100000 + i for s, i in keys]))[0]; vi = set()
         for f in sel: vi.update(me.polygons[int(f)].vertices)
         return g[sorted(vi)]
+    def grip_fit(o, lt):
+        """the grip behind the lever's outer end lt: the middle of the rubber tube (dark faces) and its axis outwards"""
+        me = o.data; P = []
+        for f in me.polygons:
+            if me.materials[f.material_index].name[2:] != 'terradark': continue
+            for i in f.vertices:
+                c = me.vertices[i].co; g = np.array((c.x, c.z, -c.y))
+                if lt[0] - 0.11 < g[0] < lt[0] and abs(g[1] - lt[1]) < 0.035 and lt[2] - 0.093 < g[2] < lt[2] + 0.047: P.append(g)
+        P = np.unique(np.round(np.array(P), 5), axis=0)
+        for _ in range(4):      # (drop what lies off the tube: the switch housing, the hand guard's foot)
+            c = P.mean(0); ax = np.linalg.svd(P - c)[2][0]; t = (P - c) @ ax; P = P[np.linalg.norm((P - c) - np.outer(t, ax), axis=1) < 0.026]
+        c = P.mean(0); ax = np.linalg.svd(P - c)[2][0]; ax = ax if ax[2] > 0 else -ax; t = (P - c) @ ax
+        q = (P - c) - np.outer(t, ax); mid = (q.min(0) + q.max(0)) / 2; mid -= ax * (mid @ ax)
+        return c + mid + ax * (t.min() + t.max()) / 2, ax
     def pca(P, up=1):
         c = P.mean(0); u_, sv, vt = np.linalg.svd(P - c); d = vt[0]; return c, (d if d[up] > 0 else -d), vt
     r4 = lambda v: [round(float(x), 4) for x in v]
@@ -1239,8 +1253,10 @@ if 'rig' in STAGES:
     # the shock: its axis (body and spring together); the eyes 12 mm inside its ends
     SH = np.concatenate([mverts(OB['shock']), mverts(OB['spring'])]); sc_, sd_, _ = pca(SH); st_ = (SH - sc_) @ sd_
     S0_ = sc_ + sd_ * (st_.max() - 0.012); S1_ = sc_ + sd_ * (st_.min() + 0.012)
-    # the right grip: the bar's outer part (front piece 12:489), its middle and its tube's way outwards
-    BR = mverts(OB['front'], [(12, 489)]); _, bd_, _ = pca(BR, up=2); go = BR[BR[:, 2] > BR[:, 2].max() - 0.075].mean(0)
+    # the right grip: the rubber on the bar's end, a tube fitted to the dark faces just behind the brake lever (front piece 12:489 is the
+    # LEVER, not the bar: measured on it, the hands held the lever 5.6 cm ahead of the grip and reached through bar and hand guard - 02.12.)
+    LV = mverts(OB['front'], [(12, 489)]); lt = LV[LV[:, 2] > LV[:, 2].max() - 0.075].mean(0)      # (the lever's outer end)
+    go, bd_ = grip_fit(OB['front'], lt)
     # the dash: the TFT's glass (body piece 18:0): its middle, how far it leans back from upright, its width
     DS = mverts(OB['body'], [(18, 0)]); dc_, _, dv_ = pca(DS); dn_ = dv_[2] if dv_[2][1] > 0 else -dv_[2]; dn_ = np.array((-abs(dn_[0]), dn_[1], 0.0)); dlean = math.degrees(math.atan2(dn_[1], -dn_[0]))
     dW = float(DS[:, 2].max() - DS[:, 2].min())
@@ -1257,7 +1273,7 @@ if 'rig' in STAGES:
               chain=None, hose=None, tele=[r4(tp[:2]), r4(tb[:2])], travel=1.5, forkMax=0.10, link=0, tyre=tyre, clear='smoke',
               ex=exits[0] if exits else None, exits=exits,
               heat=dict(f=[0.112, 0.1474, 0.0629], r=[0.085, 0.1171, -0.0627], glow=[[r4(np.array(e[0]) - CD * 0.045), e[1], 0.012] for e in exits]),
-              bar=r4(go), grip=r4(list(go) + list(bd_)), lever=[0.05, -0.013], dash=[round(float(dc_[0] + dn_[0] * 0.004), 4), round(float(dc_[1] + dn_[1] * 0.004), 4), round(dlean, 1), round(dW / 0.17 * 0.9, 3)],
+              bar=r4(go), grip=r4(list(go) + list(bd_)), lever=[0.065, 0.006], dash=[round(float(dc_[0] + dn_[0] * 0.004), 4), round(float(dc_[1] + dn_[1] * 0.004), 4), round(dlean, 1), round(dW / 0.17 * 0.9, 3)],
               povMove=[0.18, 0.06, 0.08], steerMax=0.4, gripFollow=True,
               fit=dict(hip=r4(hip), sh=r4((hip[0] + 0.19, hip[1] + 0.49, hip[0] + 0.33, hip[1] + 0.41)), foot=r4((peg[0], peg[1] + 0.07)) + [0.215], leanVis=0.84,
                        pov=r4((hip[0], hip[1] + 0.69)) + [0.36], chest=[0.125, 0.55, 0.42]),

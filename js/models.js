@@ -478,12 +478,13 @@
        Its Telelever front is drawn as a plain telescopic fork (the sliders run on the upper tubes, whose line is the steering axis; forkMax 0.10: the
        tyre clears the radiator liners); tele: the A-arm, an assembly of its own, turns about its pivot on the engine [x, y] so that its front end
        follows the ball joint on the sliders' bridge [x, y]. Shaft drive: no chain (chain null); the shock acts on the Paralever directly (link 0);
-       hose null: the model's own lines stay as they are. exits: the slip-on's two big outlets, one above the other - open bores, the mouths of the inner pipes; the heat glows 4.5 cm inside. No number on it (its rear plate stays blank, no side). clear 'smoke': its screen a lightly smoked clear (shared smoke / smokeRim) */
+       hose null: the model's own lines stay as they are. exits: the slip-on's two big outlets, one above the other - open bores, the mouths of the inner pipes; the heat glows 4.5 cm inside. No number on it (its rear plate stays blank, no side). clear 'smoke': its screen a lightly smoked clear (shared smoke / smokeRim). bar / grip: the rubber grip's middle and axis, lever 6.5 cm ahead of it
+       (first measured on the brake lever instead: the hands held the lever and reached through the bar and the hand guards - 02.12.) */
     terra: { wb: 1.5165, Rr: 0.3286, Rf: 0.322, rake: 22.96, head: [0.4313, 1.1], PIV: [-0.1566, 0.4578], S0: [-0.2967, 0.6244], S1: [-0.3666, 0.4009], SPR: [-0.1566, 0.4578], chain: null, hose: null,
       tele: [[0.3704, 0.6565], [0.5849, 0.6739]], travel: 1.5, forkMax: 0.1, link: 0, tyre: { ar: 0.0516, br: 0.0829, af: 0.0361, bf: 0.0734 }, clear: 'smoke',
       ex: [[-0.8857, 0.7676, 0.16], [-0.8241, 0.5664, 0.0], 0.0134], exits: [[[-0.8857, 0.7676, 0.16], [-0.8241, 0.5664, 0.0], 0.0134], [[-0.9146, 0.7256, 0.16], [-0.8241, 0.5664, 0.0], 0.0134]],
       heat: { f: [0.112, 0.1474, 0.0629], r: [0.085, 0.1171, -0.0627], glow: [[[-0.8486, 0.7421, 0.16], [-0.8241, 0.5664, 0.0], 0.012], [[-0.8775, 0.7001, 0.16], [-0.8241, 0.5664, 0.0], 0.012]] },
-      bar: [0.2993, 1.1576, 0.3932], grip: [0.2993, 1.1576, 0.3932, -0.4215, -0.0129, 0.9067], lever: [0.05, -0.013], dash: [0.5214, 1.1703, 38.2, 0.813], povMove: [0.18, 0.06, 0.08], steerMax: 0.4, gripFollow: true,
+      bar: [0.2399, 1.1528, 0.376], grip: [0.2399, 1.1528, 0.376, -0.4591, -0.0558, 0.8866], lever: [0.065, 0.006], dash: [0.5214, 1.1703, 38.2, 0.813], povMove: [0.18, 0.06, 0.08], steerMax: 0.4, gripFollow: true,
       fit: { hip: [-0.27, 0.9552], sh: [-0.08, 1.4452, 0.06, 1.3652], foot: [-0.2332, 0.419, 0.215], leanVis: 0.84, pov: [-0.27, 1.6452, 0.36], chest: [0.125, 0.55, 0.42] } },
     corsa600: { wb: 1.38, Rr: 0.317, Rf: 0.30, rake: 24, head: [0.4145, 0.8451], PIV: [-0.1, 0.43], S0: [-0.145, 0.665], S1: [-0.208, 0.325], SPR: [-0.0287, 0.435], chain: [0.0407, 0.1037, -0.122, 110],
       hose: [[0.5461, 0.746, 0.02], [0.5466, 0.6959, 0.07], [0.5269, 0.5558, 0.093], [0.5538, 0.4583, 0.099], [0.5084, 0.3127, 0.085]], hoseSides: [-1, 1],
