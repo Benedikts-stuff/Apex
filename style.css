@@ -320,6 +320,7 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .pg-board .bb-tabs { flex: 0 0 auto; display: flex; gap: clamp(12px, 2vw, 32px); margin: clamp(16px, 2.8vh, 34px) 0 clamp(14px, 2.4vh, 30px); overflow-x: auto; scrollbar-width: none;
   font-size: clamp(9px, 1.05vh, 15px); font-weight: 600; letter-spacing: 0.24em; white-space: nowrap; }
 .pg-board .bb-tabs::-webkit-scrollbar { display: none; }
+.pg-board .bb-tabs.tight { gap: clamp(8px, 1.1vw, 18px); letter-spacing: 0.14em; }      /* (ten tabs: closer before the short names, js/game.js boardTabs) */
 .pg-board .bb-tabs span { color: var(--paper-faint); cursor: pointer; padding-bottom: 7px; border-bottom: 1px solid transparent; transition: color 0.15s, border-color 0.15s; }
 .pg-board .bb-tabs span:hover { color: var(--paper); } .pg-board .bb-tabs span.on { color: var(--paper); border-bottom-color: var(--accent); }
 .pg-board .bb-tabs i { font-style: normal; } .pg-board .bb-tabs .bb-s, .pg-board .bb-tabs.short .bb-l { display: none; } .pg-board .bb-tabs.short .bb-s { display: inline; }

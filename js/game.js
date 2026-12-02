@@ -2262,11 +2262,14 @@
     sc.addEventListener('scroll', edges, { passive: true }); edges();
   }
   window.addEventListener('resize', () => document.querySelectorAll('.bb-scroll').forEach((sc) => sc.dispatchEvent(new Event('scroll'))));
-  // the board's bike tabs (all bikes and eight more): the bikes' short names when the full ones do not fit the row; when even those do not
-  // (a narrow window) the row scrolls, the chosen tab is brought into view, and a fade at an edge says there is more that way
+  // the board's bike tabs (all bikes and one per bike): the full names, closer together (tight) when they do not fit the row, then the bikes'
+  // short names, then those closer together; when even those do not fit (a narrow window) the row scrolls, the chosen tab is brought into
+  // view, and a fade at an edge says there is more that way
   function boardTabs(root) {
     const t = root.querySelector('.bb-tabs'); if (!t) return;
-    t.classList.remove('short'); if (t.scrollWidth > t.clientWidth + 0.5) t.classList.add('short');
+    const over = () => t.scrollWidth > t.clientWidth + 0.5;
+    t.classList.remove('short', 'tight');
+    for (const c of [['tight'], ['short'], ['short', 'tight']]) { if (!over()) break; t.classList.remove('short', 'tight'); t.classList.add(...c); }
     const on = t.querySelector('span.on');
     if (on && t.scrollWidth > t.clientWidth + 0.5) t.scrollLeft = Math.max(0, on.offsetLeft - t.offsetLeft - (t.clientWidth - on.offsetWidth) / 2);
     const edges = () => { t.classList.toggle('fl', t.scrollLeft > 1); t.classList.toggle('fr', t.scrollLeft + t.clientWidth < t.scrollWidth - 1); };
