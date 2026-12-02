@@ -7,7 +7,7 @@
 'use strict';
 const assert = require('assert');
 const L = require('./lib.js'), DEG = L.DEG, AX = L.AX;
-const BIKES = ['corsa', 'strada', 'saetta', 'duetto', 'supermoto', 'rally', 'fumo'];
+const BIKES = ['corsa', 'strada', 'saetta', 'duetto', 'supermoto', 'rally', 'fumo', 'terra'];
 const REACT = 0.25;      // a rider's reaction time [s]
 const pBalOf = (b) => Math.atan2(AX.BIKES[b].cgB, AX.BIKES[b].cgH);
 const peak = (o) => Math.max(...o.tr.map((e) => e.pitch * DEG));

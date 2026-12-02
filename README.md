@@ -58,7 +58,7 @@ Two more closed circuits, both 12 m wide and driven in the menu right after the 
 ## What's in it
 - **Physics** (`js/physics.js`): steering asks for a lean angle and the bike has to roll into it. One friction circle per tyre, so too much throttle while leaned slides the rear and leaves a black line, and braking while leaned pushes the front. Wheelies and stoppies come from the real weight transfer. Automatic 6-speed gearbox, rev limiter, engine braking. Surfaces are tarmac, kerbs, grass and gravel traps. Crashes: lowside, highside, loop-out, over the bars, wall impact, contact.
 - **Assists**: *Full* (learning), *Sport* (no aids, anything goes), *Off* (no aids, more lean and grip at the limit and more room before a slide throws you off: fastest, hardest).
-- **8 bikes** (see *Bikes* below). Each has its own handling, power curve and engine sound.
+- **9 bikes** (see *Bikes* below). Each has its own handling, power curve and engine sound.
 - **The circuits** are generated from spline data, with an automatically computed racing line, kerbs, gravel traps, tyre walls, pit building, grandstands with crowds, sponsor boards, marshal posts and scenery. (The three original ones, Kiefernring, Hafenkurs and Alpenspeedway, are out of the game; `tools/phys/oldtracks.js` keeps them for the physics tests.)
 - **AI riders** use the same physics and inputs as you, follow the racing line, overtake, give room and make the odd mistake. There are 4 difficulty levels.
 - **Modes**: Race (start lights, standings tower, results, fastest lap) and Time Trial (ghost of your best lap and a live delta). Best laps are saved per track and bike.
@@ -75,6 +75,7 @@ In the menu's order:
 - **Duetto 1200**: naked V-twin.
 - **Motard 450**: supermoto.
 - **Rally 450**: Dakar-style rally bike.
+- **Terra 1250**: adventure bike with a boxer twin, the most torque in the game.
 
 ## 3D asset kits
 The trees, bushes, rocks, grass and flowers come from **Quaternius – Stylized Nature MegaKit** (CC0). The grandstands, pit garages, tents, flags, cones and light posts come from **Kenney – Racing Kit** (CC0). Both zips sit in `assets/`, and their extracted files are in `assets/src/`.

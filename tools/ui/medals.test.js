@@ -12,7 +12,7 @@ const T = {
   'tier: 96.4 is bronze, 96.5 nothing': () => { assert.strictEqual(Medals.tier('corsa', 'capovento', 96.4), 'b'); assert.strictEqual(Medals.tier('corsa', 'capovento', 96.5), null); },
   'tier: 81.0 is gold (just over alien)': () => assert.strictEqual(Medals.tier('corsa', 'capovento', 81.0), 'g'),
   'every bike has a finite par on every track': () => {
-    assert.strictEqual(AX.BIKE_ORDER.length, 8);
+    assert.strictEqual(AX.BIKE_ORDER.length, 9);
     for (const bike of AX.BIKE_ORDER) for (const tr of TRACKS) {
       const p = tr === 'pass' ? Medals.PAR[bike] : Medals.PAR_TRACK[tr][bike];
       assert(Number.isFinite(p), bike + ' on ' + tr); assert.strictEqual(Medals.par(bike, tr), p);

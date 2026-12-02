@@ -63,6 +63,7 @@
   const ABS_FWD = 0.35;                 // ABS, braking upright with the weight thrown forward: the rider asks for the stoppie, it lets the rear up this far [rad] (every bike, the Motard too)
   const SLIDE_LOSS = [0.05, 0.15];       // braking with the rear stepping out slows the bike this much less than braking straight: 5 % at a slide angle of 5 degrees, 15 % from 20 on (tools/phys/slidebrake.check.js)
   const UPRIGHT_BRAKE = 0.11;           // braking upright with the rear not sliding bites this much harder: straight braking stops about 10 % harder than before b0636ea, a slide brakes as it did (tools/phys/slidebrake.check.js)
+  const LOOP_PITCH = 1.37;              // a wheelie loops past this (78.5 deg; Benedikt 2026-12-02: 1.22 -> +12.5 %, a little further back before it goes over)
   const ABS_SOFT = 0.35;                // ABS on the front only lets this share of the braking past the tipping balance through: the stoppie rises about half as fast as with none (more time to react), and still goes over
   const ABS_LIFT = 0.12;                // ABS: the rear may come up this far [rad] under full braking (rear-lift mitigation), unless the level holds it lower
   const SAVE_LEAN = 4 * DEG;            // front slip: how far the bike drops in while the rider holds it up on knee and elbow
@@ -677,7 +678,7 @@
       }
       if (this.headShake) this.headShake = Math.max(0, this.headShake - dt * 1.4 * (1 + (spec.steerDamp || 0)));      // a steering damper (spec.steerDamp) halves the shake and calms it twice as fast
       if (this.pitch > 0.03) { this.wheelieAir += dt; this.wheelieT += dt; } else { this.wheelieAir = 0; this.wheelieT = 0; }
-      if (this.pitch > 1.22) return this.crash('loop');
+      if (this.pitch > LOOP_PITCH) return this.crash('loop');
 
       // ---- rpm for display + sound
       const nShow = Math.max(nEff, spec.idle / spec.redline) * (1 + this.spin * 0.22) * (rearUp ? 1.15 : 1);

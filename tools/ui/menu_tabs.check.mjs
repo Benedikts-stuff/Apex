@@ -208,14 +208,15 @@ try {
   const bk = () => page.ev(`(() => { const v = [...document.querySelectorAll('#mMain .bk-card')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth; });
     const c = v[0];
     return { n: v.length, id: c ? c.dataset.bike : '', ids: [...new Set([...document.querySelectorAll('#mMain [data-bike]')].map((e) => e.dataset.bike))], count: c ? (c.querySelector('.bk-count') || {}).textContent : '',
-      text: c ? c.textContent : '', bars: c ? [...c.querySelectorAll('.bk-bars b')].map((b) => Math.round(b.getBoundingClientRect().width * 10) / 10) : [], loading: !!(c && c.classList.contains('loading')),
+      text: c ? c.textContent + ' ' + [...c.querySelectorAll('.bk-bars span')].map((e) => e.title).join(' ') : '', icons: c ? c.querySelectorAll('.bk-bars span svg.bar-i').length : 0, bars: c ? [...c.querySelectorAll('.bk-bars b')].map((b) => Math.round(b.getBoundingClientRect().width * 10) / 10) : [], loading: !!(c && c.classList.contains('loading')),
       garage: AX.Garage.id, bike: APEX._settings.bike }; })()`);
   const bk0 = await page.ev('APEX._settings.bike');
   await page.ev('APEX._settings.bike = AX.BIKE_ORDER[0]; APEX._ms.row = "bike"; APEX._ui.renderMain()');
   let b = await bk();
   ok(b.n === 1 && b.id === BO[0] && b.ids.join() === BO[0], 'one bike card, nothing of another bike in the page (' + b.n + ' cards, ids ' + b.ids + ')');
   ok(b.count === '1 / ' + NB, 'the first bike reads 1 / ' + NB + ' (' + b.count + ')');
-  ok(/TEMPO/.test(b.text) && /SCHUB/.test(b.text) && /HANDLING/.test(b.text) && b.bars.length === 3 && Math.max(...b.bars) - Math.min(...b.bars) <= 1 && b.bars[0] > 60, 'TEMPO, SCHUB, HANDLING: three bars of one length (' + b.bars + ')');
+  ok(/GESCHWINDIGKEIT/.test(b.text) && /BESCHLEUNIGUNG/.test(b.text) && /DREHMOMENT/.test(b.text) && /HANDLING/.test(b.text) && b.bars.length === 4 && b.icons === 4 && Math.max(...b.bars) - Math.min(...b.bars) <= 1 && b.bars[0] > 60, 'four bars of one length, each with its icon (titled GESCHWINDIGKEIT, BESCHLEUNIGUNG, DREHMOMENT, HANDLING) (' + b.bars + ')');
+  ok(/\d+ kg/.test(b.text), 'the card names the bike\'s weight (' + (b.text.match(/\d+ kg/) || ['none'])[0] + ')');
   // the bike's picture big: nearly the card's inner width, at least 130 px high, drawn sharp (2x), the card clear of the footer (1280x720)
   const pic = await page.ev(`(() => { const c = document.querySelector('#mMain .bk-card'), v = c.querySelector('.bk-vis'), cs = getComputedStyle(c), f = document.getElementById('mFoot').getBoundingClientRect();
     const inner = c.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), r = v.getBoundingClientRect(), im = v.querySelector('img.bk-side'), cr = c.getBoundingClientRect();
@@ -246,8 +247,8 @@ try {
   await shot('task-5-loading-1280.png');
   await unstub(); await frames(2); b = await bk();
   ok(b.garage === slow && !b.loading, 'its file in: the stand shows ' + b.garage + ', the loading mark gone');
-  // NB + 1 fast presses, one bike on the way not loaded (its file comes in only after the last press): the stand ends on the last pick
-  const late = nextId(slow, 2), end = nextId(slow, NB + 1);      // (one press more than there are bikes: the burst ends one past where it began)
+  // a burst of fast presses, one bike on the way not loaded (its file comes in only after the last press): the stand ends on the last pick
+  const late = nextId(slow, 2), end = nextId(slow, NB + 1);      // (NB + 1 presses over NB bikes: the burst ends one past where it began)
   await stub(late);
   await page.ev(`(() => { for (let i = 0; i < ${NB + 1}; i++) for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code: 'ArrowRight', key: 'ArrowRight', bubbles: true, cancelable: true })); })()`);
   await frames(2); b = await bk();
@@ -512,6 +513,20 @@ try {
   const ttl = await page.ev(`(() => { const o = {}; for (const tr of ['waldring', 'pass']) { APEX._settings.track = tr; APEX._ms.tab = 'fahren'; APEX._ui.renderMain(); const e = document.querySelector('#mMain .tk-name h3'); o[tr] = [parseFloat(getComputedStyle(e).fontSize), e.scrollWidth <= e.clientWidth]; }
     APEX._ms.tab = 'garage'; APEX._ui.renderMain(); const b = document.querySelector('#mMain .bk-name h3'); o.bike = [parseFloat(getComputedStyle(b).fontSize), b.scrollWidth <= b.clientWidth]; APEX._ms.tab = 'fahren'; APEX._ui.renderMain(); return o; })()`);
   ok(ttl.waldring[0] >= 22 && ttl.bike[0] >= 22 && ttl.pass[0] >= 19 && ttl.waldring[1] && ttl.pass[1] && ttl.bike[1], '1280x720: the card titles big and whole (' + JSON.stringify(ttl) + ')');
+  // the credit line of a bike made from someone else's model (FUMO, TERRA: CREDITS.md) whole on the card - on one or two lines, nothing cut,
+  // inside the card - at 1280x720 and 640x360, in both languages
+  for (const [w, h] of [[1280, 720], [640, 360]]) {
+    await page.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(200);
+    const cr = await page.ev(`(() => { const o = {}, S = APEX._settings, b0 = S.bike, l0 = S.lang; APEX._ms.tab = 'garage';
+      for (const id of AX.BIKE_ORDER.filter((b) => AX.BIKES[b].credit)) for (const lang of ['de', 'en']) { S.bike = id; S.lang = lang; APEX._ui.renderMain();
+        const e = document.querySelector('#mMain .bk-credit'), c = document.querySelector('#mMain .bk-card'); if (!e) { o[id + ' ' + lang] = 'none'; continue; }
+        const r = e.getBoundingClientRect(), q = c.getBoundingClientRect(), lh = parseFloat(getComputedStyle(e).lineHeight), lines = Math.round(r.height / lh);
+        const bad = e.scrollWidth > e.clientWidth + 0.5 || e.scrollHeight > e.clientHeight + 0.5 || lines > 2 || r.left < q.left - 0.5 || r.right > q.right + 0.5 || r.bottom > q.bottom + 0.5 || e.textContent !== AX.BIKES[id].credit[lang];
+        o[id + ' ' + lang] = (bad ? 'BAD ' : '') + lines + ' line(s), ' + Math.round(r.width) + ' px, ' + getComputedStyle(e).fontSize; }
+      S.bike = b0; S.lang = l0; APEX._ms.tab = 'fahren'; APEX._ui.renderMain(); return o; })()`);
+    ok(Object.keys(cr).length >= 4 && Object.values(cr).every((v) => !/BAD|none/.test(v)), w + 'x' + h + ': the credit line on the FUMO\'s and the TERRA\'s card whole, on one or two lines, inside the card (' + JSON.stringify(cr) + ')');
+  }
+  await page.cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }); await sleep(200);
   // one --col: the column's width written once in style.css
   const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
   ok((css.match(/min\(26vw,\s*460px\)/g) || []).length === 1 && /--col:/.test(css), 'style.css: the column width min(26vw, 460px) written once, as --col (' + (css.match(/min\(26vw,\s*460px\)/g) || []).length + 'x)');
