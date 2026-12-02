@@ -4,7 +4,7 @@
 const assert = require('node:assert'), path = require('path');
 require(path.resolve(__dirname, '../../js/core.js')); require(path.resolve(__dirname, '../../js/rumble.js'));
 const { Rumble: R, SURF } = globalThis.AX;
-const bike = (fx, o) => Object.assign({ fx: Object.assign({ rearSkid: 0, frontSkid: 0, kerb: 0, wallHit: 0, crashStart: false }, fx), surf: SURF.ROAD, speed: 30, crashed: false }, o);
+const bike = (fx, o) => Object.assign({ fx: Object.assign({ rearSkid: 0, frontSkid: 0, kerb: 0, wallHit: 0, landing: 0, crashStart: false }, fx), surf: SURF.ROAD, speed: 30, crashed: false, tyreG: 0, markR: 0, markF: 0, absAct: 0 }, o);
 const inRange = (m) => m.strong >= 0 && m.strong <= 1 && m.weak >= 0 && m.weak <= 1;
 const fakePad = (act) => ({ connected: true, vibrationActuator: act });
 const recorder = (o) => { const calls = [], resets = []; return Object.assign({ calls, resets, effects: ['dual-rumble', 'trigger-rumble'], playEffect(t, p) { calls.push([t, p]); return Promise.resolve('complete'); }, reset() { resets.push(1); return Promise.resolve('complete'); } }, o); };
@@ -19,7 +19,20 @@ const T = {
     const L = R.levels(bike({ kerb: 1 }, { surf: SURF.KERB })), hi = R.mix(L, true), lo = R.mix(L, false);
     assert(hi.strong > lo.strong && lo.strong > 0 && hi.weak > 0, JSON.stringify([hi, lo]));
   },
+  'a slow kerb is felt too: both halves of the beat clear of the motors\' dead zone': () => {
+    const L = R.levels(bike({ kerb: 0.4 }, { surf: SURF.KERB, speed: 10 })), lo = R.mix(L, false), hi = R.mix(L, true);
+    assert(lo.strong >= 0.15 && hi.strong >= 0.3 && hi.strong <= 0.6, JSON.stringify([hi, lo]));
+  },
+  'a wheel on the kerb with the middle still on the asphalt (kerbWheels)': () => {
+    // a straight road along +x, 4 m half-width, a kerb 1.2 m wide on the left (d < 0) from 4 to 5.2 m
+    const t = { ds: 1, wr: (i) => Math.max(0, Math.min(99, i)), lateral: (i, x, z) => z, surfaceAt: (i, d) => (d < -4 && d >= -5.2 ? SURF.KERB : Math.abs(d) <= 4 ? SURF.ROAD : SURF.GRASS) };
+    const at = (z, yaw) => R.kerbWheels({ track: t, idx: 50, x: 50, z, yaw: yaw || 0, spec: { wheelbase: 1.4 } });
+    assert.strictEqual(at(0), 0); assert.strictEqual(at(-4.6), 1); assert.strictEqual(at(-3.95), 1);      // (the middle at 3.95 m: on the asphalt, the tyres' edge over the kerb)
+    assert.strictEqual(at(-3.8, 0.2), 0.5);      // (crossing at an angle: the front over the kerb, the rear not yet)
+    assert.strictEqual(R.kerbWheels({ x: 0, z: 0, yaw: 0 }), 0);      // (no track: nothing, no throw)
+  },
   'f.kerb left on another surface does not count': () => assert.strictEqual(R.levels(bike({ kerb: 1 })).kerb, 0),
+  'standing on a kerb: nothing': () => assert.strictEqual(R.levels(bike({}, { surf: SURF.KERB, speed: 1 })).kerb, 0),
   'grass at speed: a low murmur, nothing standing still': () => {
     assert(R.levels(bike({}, { surf: SURF.GRASS, speed: 30 })).off === 1); assert(R.levels(bike({}, { surf: SURF.GRAVEL, speed: 2 })).off === 0);
     assert(R.mix({ off: 1 }, true).weak <= 0.25);
@@ -27,10 +40,36 @@ const T = {
   'dirt (a dirt track) does not rumble the whole lap': () => assert.strictEqual(R.levels(bike({}, { surf: SURF.DIRT })).off, 0),
   'a crash: one strong hit, the sliding bike after it nothing': () => {
     assert(R.mix(R.levels(bike({ crashStart: true }, { crashed: true })), true).strong >= 0.8);
-    const L = R.levels(bike({ rearSkid: 1, frontSkid: 1, kerb: 1 }, { crashed: true, surf: SURF.KERB })); assert.deepStrictEqual(R.mix(L, true), { strong: 0, weak: 0 });
+    const L = R.levels(bike({ rearSkid: 1, frontSkid: 1, kerb: 1, landing: 1 }, { crashed: true, surf: SURF.KERB, tyreG: 2, markR: 1, absAct: 1 })); assert.deepStrictEqual(R.mix(L, true), { strong: 0, weak: 0 });
   },
-  'everything at once stays within 0 .. 1': () => { const m = R.mix({ slide: 1, lock: 1, kerb: 1, off: 1, hit: 1 }, true); assert(inRange(m) && m.strong === 1, JSON.stringify(m)); },
-  'garbage in: still within 0 .. 1': () => { for (const s of [{}, { slide: 5, kerb: -2 }, { hit: 9 }]) for (const ph of [true, false]) assert(inRange(R.mix(s, ph)), JSON.stringify(s)); },
+  'the black line: the stronger it is drawn, the stronger the buzz': () => {
+    const a = R.mix(R.levels(bike({}, { markR: 0.3 })), true), b = R.mix(R.levels(bike({}, { markR: 0.9 })), true), f = R.mix(R.levels(bike({}, { markF: 0.9 })), true);
+    assert(a.weak > 0 && b.weak > a.weak && f.weak > 0 && f.weak < b.weak && b.strong === 0, JSON.stringify([a, b, f]));
+  },
+  'the grip in use: nothing on a straight, a faint hum fast through a bend, more at the limit': () => {
+    const w = (g) => R.mix(R.levels(bike({}, { tyreG: g })), true);
+    assert.deepStrictEqual(w(0.3), { strong: 0, weak: 0 }); assert(w(0.6).weak > 0 && w(0.6).weak <= 0.12 && w(0.95).weak > w(0.6).weak && w(0.95).strong === 0, JSON.stringify([w(0.6), w(0.95)]));
+  },
+  'past the line (a slide or the brakes about to put it down): it grows towards the crash, in both motors': () => {
+    const m = (g) => R.mix(R.levels(bike({ rearSkid: 0.8 }, { tyreG: g, markR: 0.8 })), true);
+    assert(m(1.2).strong > 0 && m(1.8).strong > m(1.2).strong && m(1.8).weak >= m(1.2).weak && m(1.8).strong >= 0.4, JSON.stringify([m(1.2), m(1.8)]));
+    const brake = R.mix(R.levels(bike({ frontSkid: 0.9 }, { tyreG: 1.6, markF: 0.5 })), true); assert(brake.strong >= 0.3 && brake.weak > 0.3, JSON.stringify(brake));
+  },
+  'the ABS at work: a beat in the strong motor, nothing standing still': () => {
+    const L = R.levels(bike({}, { absAct: 1 })), hi = R.mix(L, true), lo = R.mix(L, false); assert(hi.strong > 0 && lo.strong === 0 && hi.weak > lo.weak, JSON.stringify([hi, lo]));
+    assert.strictEqual(R.levels(bike({}, { absAct: 1, speed: 2 })).abs, 0);
+  },
+  'a wheel landing (the front after a wheelie, the rear after a stoppie): a thump by how hard it comes down, sent at once': () => {
+    const a = R.mix(R.levels(bike({ landing: 0.2 })), true), b = R.mix(R.levels(bike({ landing: 0.9 })), true);
+    assert(a.strong > 0 && b.strong > a.strong && b.strong <= 0.7, JSON.stringify([a, b]));
+    assert.strictEqual(R.levels(bike({ landing: 0.02 })).land, 0);
+    const r = new R.Rumble(), act = recorder(), pad = fakePad(act);
+    r.feed(bike({}), 1 / 120); r.tick(1000, true, pad); r.feed(bike({ landing: 0.6 }), 1 / 120); r.tick(1010, true, pad);      // (10 ms after the last tick: it does not wait for the next)
+    assert(act.calls.length === 1 && act.calls[0][1].strongMagnitude >= 0.4, JSON.stringify(act.calls));
+    for (let i = 0; i < 40; i++) r.feed(bike({}), 1 / 120); assert.strictEqual(r.s.land, 0);      // (and gone after its moment)
+  },
+  'everything at once stays within 0 .. 1': () => { const m = R.mix({ line: 1, slide: 1, lock: 1, grip: 1, edge: 1, abs: 1, kerb: 1, off: 1, hit: 1, land: 1 }, true); assert(inRange(m) && m.strong === 1, JSON.stringify(m)); },
+  'garbage in: still within 0 .. 1': () => { for (const s of [{}, { slide: 5, kerb: -2 }, { hit: 9 }, { edge: 3, grip: 2, line: 4, abs: 9, land: 5 }]) for (const ph of [true, false]) assert(inRange(R.mix(s, ph)), JSON.stringify(s)); },
   'the actuator: none for no pad, no actuator, no playEffect, other effects only': () => {
     assert.strictEqual(R.actuatorOf(null), null); assert.strictEqual(R.actuatorOf({}), null); assert.strictEqual(R.actuatorOf(fakePad({})), null);
     assert.strictEqual(R.actuatorOf(fakePad(recorder({ effects: ['trigger-rumble'] }))), null);

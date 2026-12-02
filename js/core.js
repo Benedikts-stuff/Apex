@@ -261,10 +261,11 @@
     // 1st and 6th as the R 1250 GS; 2nd - 5th longer than its, so 2nd pulls out of a hairpin to 100 km/h without a shift (pull.check.js)
     gearbox: { ratios: [2.438, 1.53, 1.21, 1.03, 0.9, 0.794], top: 55.3, primary: 1.659, chain: 2.75, from: 'geschätzt nach BMW R 1250 GS, 2.-5. Gang länger (Kardan statt Kette: chain = Hinterachsübersetzung)' },
     torqueShape: [[0, 0.85], [0.122, 0.88], [0.3, 0.95], [0.5, 1.0], [0.61, 1.0], [0.75, 0.92], [0.88, 0.8], [1.0, 0.66]],
-    wheelbase: 1.5165, cgB: 0.70, cgH: 0.66, mu: 1.5, maxLean: 49, leanRate: 9.0, brake: 12.4, dragTop: 55.3,      // (road tyres with a block tread; the AI: between the Duetto and the Rally on the circuits, on the real passes too)
+    wheelbase: 1.5165, cgB: 0.70, cgH: 0.66, mu: 1.5, maxLean: 53, leanRate: 9.0, brake: 12.4, dragTop: 55.3,      // (road tyres with a block tread; the AI: as quick as the Duetto on the circuits, a little quicker on the passes)
+    // maxLean 53 (was 49, Benedikt 2026-12-03: "mehr Schräglage"): 62° hung off - past the Duetto (52), short of the sportbikes (56 and up); under the tyres' 56° sitting up
     susp: { sag: [0.045, 0.06], travel: [0.12, 0.19], hz: [1.75, 1.5], zeta: [0.5, 0.5] },      // a stiff front that hardly dives (forkMax 0.10 in models.js: the wheel clears the liners), a long soft rear
     engBrake: 0.7, steerDamp: 0.6,
-    stats: { speed: 0.56, accel: 0.64, torque: 1.0, agility: 0.66, lean: 0.62, brake: 0.8 },
+    stats: { speed: 0.56, accel: 0.64, torque: 1.0, agility: 0.66, lean: 0.7, brake: 0.8 },
     // Benedikt's own voice for it: his R 1250 GS synth (tools/sound/r1250gs/gen_r1250gs.cpp), ported to the Boxer class in js/audio.js
     // (AX.ENGINES.r1250) - played at the idle and redline he made it for (1100 / 9000 rpm)
     engine: AX.ENGINES.r1250,

@@ -1,7 +1,8 @@
 /* APEX: the pad's rumble in the real game (js/rumble.js). A fake pad whose vibrationActuator writes down every playEffect / reset:
-   the settings row VIBRATION (AN / AUS, by click), nothing in the menu, a kerb, a slide and a crash send effects with magnitudes in
+   the settings row VIBRATION (AN / AUS, by click), nothing in the menu, a kerb, a slide (a small one, then one about to go down), a
+   wheel landing and a crash send effects with magnitudes in
    0 .. 1, nothing with VIBRATION AUS or in the pause, then a pad without an actuator and no pad at all ride on with no console errors.
-   The kerb, the slide and the crash are put on the player's step afterwards (its fx, read only by the rumble), not ridden: the check is
+   The kerb, the slide, the landing and the crash are put on the player's step afterwards (its fx, read only by the rumble), not ridden: the check is
    about what the rumble does with them. The tool drives the frames, 60 a second (G._manual, G._noRender), as pad_hints.check does.
    Writes rumble-settings.png when run with SHOTS=dir.   node tools/ui/rumble.check.mjs */
 import fs from 'fs';
@@ -56,12 +57,22 @@ try {
   await clear(); await force('this.surf = AX.SURF.KERB; this.fx.kerb = 0.9'); await frames(60);
   let c = await calls();
   ok(inRange(c) && c.length >= 7 && c.length <= 11, 'a kerb: ' + c.length + ' effects in 1 s, magnitudes in 0 .. 1');
-  const strongs = c.map((o) => o.strongMagnitude);
-  ok(Math.max(...strongs) > Math.min(...strongs.slice(3)) && Math.max(...strongs) <= 0.5, 'a kerb: strong and soft in turn, at most 0.5 (' + strongs.join(' ') + ')');
-  // a slide: the weak motor, the strong one quiet
-  await clear(); await force('this.fx.rearSkid = 0.8'); await frames(60);
+  const strongs = c.slice(-6).map((o) => o.strongMagnitude);      // (the first may still carry the front coming down from the launch's wheelie)
+  ok(Math.max(...strongs) > Math.min(...strongs.slice(3)) && Math.max(...strongs) <= 0.6 && Math.min(...strongs) >= 0.15, 'a kerb: strong and soft in turn, 0.15 .. 0.6 (' + strongs.join(' ') + ')');
+  // a small slide well inside the grip: the weak motor only, faint
+  await clear(); await force('this.fx.rearSkid = 0.5; this.tyreG = 0.5'); await frames(60);
+  c = await calls(); const small = c.slice(-3);
+  ok(inRange(c) && small.every((o) => o.weakMagnitude > 0.05 && o.weakMagnitude < 0.2 && o.strongMagnitude === 0), 'a small slide: faint, the weak motor only (' + c.map((o) => o.weakMagnitude + '/' + o.strongMagnitude).join(' ') + ')');
+  // the same slide about to put it down (the tyre gauge past its line): both motors, much stronger
+  await clear(); await force('this.fx.rearSkid = 0.9; this.tyreG = 1.6'); await frames(60);
+  c = await calls(); const big = c.slice(-3);
+  ok(inRange(c) && big.every((o) => o.weakMagnitude > 0.4 && o.strongMagnitude >= 0.25), 'a slide close to the crash: both motors (' + big.map((o) => o.weakMagnitude + '/' + o.strongMagnitude).join(' ') + ')');
+  // the front coming down after a wheelie: one thump, sent within a frame
+  await force(null); await frames(60); await clear();
+  await force('if (!window.LANDED) { window.LANDED = 1; this.fx.landing = 0.6; }'); await frames(2);      // (the step in one frame, the effect as the next begins: 17 ms)
   c = await calls();
-  ok(inRange(c) && c.slice(3).every((o) => o.weakMagnitude > 0.2) && c.slice(-3).every((o) => o.strongMagnitude === 0), 'a slide: the weak motor, the strong one quiet once the kerb is gone (' + c.map((o) => o.weakMagnitude + '/' + o.strongMagnitude).join(' ') + ')');
+  ok(c.length === 1 && c[0].strongMagnitude >= 0.4, 'a wheel landing: a thump within a frame (' + c.map((o) => o.strongMagnitude).join(' ') + ')');
+  await frames(30); await force('this.fx.rearSkid = 0.8'); await frames(10);
 
   // VIBRATION AUS: nothing sent, the motors reset
   await page.ev('APEX._settings.rumble = "off"'); await clear(); await frames(60);
