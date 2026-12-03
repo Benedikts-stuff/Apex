@@ -84,7 +84,7 @@
       gears: [29, 39, 48, 56.5, 65, 75],
       gearbox: { ratios: [36 / 15, 34 / 17, 33 / 19, 32 / 21, 30 / 22, 27 / 22], top: 75, primary: 1.80, chain: 42 / 15, from: 'Ducati Panigale V4 R 2023, Datenblatt' },
       torqueShape: [[0, 0.5], [0.2, 0.62], [0.4, 0.8], [0.55, 0.93], [0.7, 1.0], [0.82, 0.99], [0.92, 0.94], [1.0, 0.84]],
-      wheelbase: 1.45, cgB: 0.68, cgH: 0.60, mu: 1.62, maxLean: 56, leanRate: 8.0, brake: 13.0, dragTop: 77,
+      wheelbase: 1.45, cgB: 0.68, cgH: 0.60, mu: 1.62, maxLean: 56, leanRate: 8.4, brake: 13.0, dragTop: 77,      // (leanRate 8.4: it had 8.0, 10 % behind the Saetta at nearly the same weight and build - the Saetta stays a little quicker, 2026-12-03)
       stats: { speed: 0.98, accel: 0.98, torque: 0.56, agility: 0.6, lean: 0.78, brake: 0.86 },
       gearTq: [0.92, 0.91, 0.97],   // engine map per gear: the 200-section rear can put it down - the pull at each speed stays what it was
       engine: { cyl: 4, fire: [0, 0.125, 0.5, 0.625], rough: 0.09, pipe: 0.0034, bright: 1.0, body: 1.15,
@@ -236,7 +236,7 @@
     gears: [39.42, 50.8, 61.6, 71.42, 80.13, 88],      // (worked out from the gearbox below, as for every bike with one)
     gearbox: { ratios: [2.50, 1.94, 1.60, 1.38, 1.23, 1.12], top: 88, primary: 1.0, chain: 1.0, from: 'geschätzt: MotoGP-Prototyp' },
     torqueShape: [[0, 0.4], [0.2, 0.52], [0.4, 0.74], [0.55, 0.92], [0.7, 1.0], [0.82, 1.0], [0.92, 0.95], [1.0, 0.86]],      // the Strada's V4, leaner below 40 % of the revs
-    wheelbase: 1.45, cgB: 0.67, cgH: 0.60, mu: 1.70, maxLean: 59, leanRate: 10.5, brake: 14.0, dragTop: 88,      // (mu, cgH: below the FUMO's medal pars on every track, tools/circuit/ai.check.js)
+    wheelbase: 1.45, cgB: 0.67, cgH: 0.60, mu: 1.70, maxLean: 59, leanRate: 10.8, brake: 14.0, dragTop: 88,      // (mu, cgH: below the FUMO's medal pars on every track, tools/circuit/ai.check.js; leanRate 10.8 between the lighter FUMO and the heavier CORSA - it had 10.5, slower than the CORSA, 2026-12-03)
     aero: 0.0016,
     stats: { speed: 1.0, accel: 1.0, torque: 0.66, agility: 0.82, lean: 0.92, brake: 0.95 },      // (torque DURCHZUG: its mean pull in 2nd at 2000-5000 rpm, 9.79 m/s², over the TERRA's 14.88 - tools/phys/pull.check.js)
     engine: AX.BIKES.strada.engine,
@@ -261,7 +261,7 @@
     // 1st and 6th as the R 1250 GS; 2nd - 5th longer than its, so 2nd pulls out of a hairpin to 100 km/h without a shift (pull.check.js)
     gearbox: { ratios: [2.438, 1.53, 1.21, 1.03, 0.9, 0.794], top: 55.3, primary: 1.659, chain: 2.75, from: 'geschätzt nach BMW R 1250 GS, 2.-5. Gang länger (Kardan statt Kette: chain = Hinterachsübersetzung)' },
     torqueShape: [[0, 0.85], [0.122, 0.88], [0.3, 0.95], [0.5, 1.0], [0.61, 1.0], [0.75, 0.92], [0.88, 0.8], [1.0, 0.66]],
-    wheelbase: 1.5165, cgB: 0.70, cgH: 0.66, mu: 1.5, maxLean: 53, leanRate: 9.0, brake: 12.4, dragTop: 55.3,      // (road tyres with a block tread; the AI: as quick as the Duetto on the circuits, a little quicker on the passes)
+    wheelbase: 1.5165, cgB: 0.70, cgH: 0.66, mu: 1.5, maxLean: 53, leanRate: 7.6, brake: 12.4, dragTop: 55.3,      // (road tyres with a block tread; the AI: as quick as the Duetto on the circuits, a little quicker on the passes. leanRate 7.6, the slowest to tip in: the heaviest bike, a tall centre of mass, a big front wheel - it had 9.0, as quick as the Duetto, and felt better 15 % slower, Benedikt 2026-12-03)
     // maxLean 53 (was 49, Benedikt 2026-12-03: "mehr Schräglage"): 62° hung off - past the Duetto (52), short of the sportbikes (56 and up); under the tyres' 56° sitting up
     susp: { sag: [0.045, 0.06], travel: [0.12, 0.19], hz: [1.75, 1.5], zeta: [0.5, 0.5] },      // a stiff front that hardly dives (forkMax 0.10 in models.js: the wheel clears the liners), a long soft rear
     engBrake: 0.7, steerDamp: 0.6,

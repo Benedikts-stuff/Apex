@@ -16,7 +16,7 @@
      A bike can bring its own (spec.backIn). */
   const SLIDE_UP_HOLD = 0.25;
   const SO_LEAN_FAST = 0.5;
-  const LEAN_RATE_X = 0.85;            // every bike leans in about 15 % slower than its spec.leanRate says: the roll response's natural frequency x 0.85 (Benedikt: "der Fahrer lehnt sich sehr sehr schnell in die Kurve")
+  const LEAN_RATE_X = 1.0;             // a scale on every bike's roll response (spec.leanRate). 0.85 (15 % slower, v233) was meant to calm the pad, but the pad's jumpy lean came from its stick curve and the steer assist (js/input.js padAssist, game.js), not the roll rate: back to 1.0 (Benedikt 2026-12-03: "ohne Lenkhilfe zu langsam, mit Lenkhilfe hat es gar nichts geändert")
   const SLIDE_LEAN = 2.0;               // lean that goes with a slide on the brakes: this many times its angle, at least
   const SLIDE_LEAN_RATE = 40;           // ... plus this many degrees per second while the steering key is held into the slide
   const SLIDE_LEAN_MAX = [58, 38];      // ... up to this many degrees at 54 km/h and below / at 150 km/h and up (never past what the tyres carry)

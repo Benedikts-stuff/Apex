@@ -358,7 +358,7 @@
       const ax = dz(p.axes[0] || 0);
       const gs = ax + (pr(15) ? 1 : 0) - (pr(14) ? 1 : 0), gt = Math.max(b(7), pr(0) && !p.buttons[7] ? 1 : 0), gb = b(6);
       padIn.on = true; padIn.act = Math.abs(gs) > 0.02 || gt > 0.02 || gb > 0.02; if (padIn.act) sound.init();
-      padIn.st = clamp(Math.sign(gs) * Math.pow(Math.abs(gs), 1.5), -1, 1); padIn.gt = gt; padIn.gb = gb; padIn.rb = b(4); padIn.rx = dz(p.axes[2] || 0); padIn.ry = dz(p.axes[3] || 0);
+      padIn.st = clamp(Math.sign(gs) * Math.pow(Math.abs(gs), AX.Input.PAD_EXPO), -1, 1); padIn.gt = gt; padIn.gb = gb; padIn.rb = b(4); padIn.rx = dz(p.axes[2] || 0); padIn.ry = dz(p.axes[3] || 0);      // (the steering stick's curve: js/input.js PAD_EXPO - the steer assist reads the travel back from it)
       padIn.ly = Math.abs(p.axes[1] || 0) < 0.35 ? 0 : (p.axes[1] - Math.sign(p.axes[1]) * 0.35) / 0.65;      // the steering stick's forward/back: weight (steer assist on; a wide dead zone, so steering hard does not shift it)
       G.padBack = pr(2);      // X held: look over the shoulder
       const edge = (i) => pr(i) && !padPrev[i]; if (edge(9)) padStart(); if (edge(3)) cycleCam(); if (edge(1)) playerRespawn(); if (canSwitch() && (edge(4) || edge(5))) watchStep(edge(4) ? -1 : 1);

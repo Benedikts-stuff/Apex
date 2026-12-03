@@ -1,6 +1,7 @@
 /* Steer assist with a pad (Benedikt, 2026-12-02: "Wenn ich mit controller fahre lehnt er sich nicht automatisch in der Kurve").
-   With LENKHILFE on, the stick pushed into a bend leans the bike at least as far as the road ahead needs (eased in over the first
-   quarter of the stick's travel); more stick leans further, to full lean. Against the bend, on a straight, released, or with the
+   With LENKHILFE on, the stick pushed into a bend leans the bike at least as far as the road ahead needs (grown in step with the
+   stick's travel up to 60 % of it - 2026-12-03, it was the first quarter and the lean jumped); more stick leans further,
+   to full lean. Against the bend, on a straight, released, or with the
    assist off, the stick alone sets the lean, as before. The keyboard's assist is untouched (tools/phys/run.js hashes).
      1  shaping: a fake bike in a steady 40 m bend at 50 km/h - the steer the stick ends up asking for
      2  riding: a lazy pad rider (the stick a fixed amount toward the bend, the throttle holding a speed) on real roads, with the
@@ -37,7 +38,12 @@ for (const r of rows) {
   assert(r.on >= r.s - 1e-3 && r.on <= 1 + 1e-9, 'assist on: never less than the stick, never past full (' + r.s + ' -> ' + r.on + ')');
 }
 assert(Math.abs(rows[0].on) < 1e-9, 'stick released: upright, the assist does not lean it on its own');
-assert(rows.find((r) => r.s === 0.3).on >= need * 0.98, 'a third of the stick into the bend: at least the lean the road needs (' + rows.find((r) => r.s === 0.3).on.toFixed(3) + ' vs ' + need.toFixed(3) + ')');
+// the stick's travel (past its dead zone) as game.js shapes it: steer = travel ^ PAD_EXPO
+const travel = (u) => Math.pow(u, AX.Input.PAD_EXPO);
+assert(shaped(travel(0.6), true) >= need * 0.98, '60 % of the stick into the bend: at least the lean the road needs (' + shaped(travel(0.6), true).toFixed(3) + ' vs ' + need.toFixed(3) + ')');
+// even: no tenth of the stick's travel adds more than a fifth of full lean (Benedikt 2026-12-03: "den Winkel nicht immer 0 oder max")
+for (let u = 0; u < 1; u += 0.1) { const a = shaped(travel(u), true), b = shaped(travel(Math.min(1, u + 0.1)), true);
+  assert(b - a <= 0.2 + 1e-9, 'even lean over the stick: ' + (u * 100).toFixed(0) + ' -> ' + ((u + 0.1) * 100).toFixed(0) + ' % adds ' + ((b - a) * 100).toFixed(0) + ' % of full lean'); }
 assert(rows.find((r) => r.s === 0.1).on < need, 'a light touch eases in, it does not throw the bike down');
 for (let k = 1; k < rows.length; k++) assert(rows[k].on > rows[k - 1].on, 'more stick, more lean (' + rows[k - 1].s + ' -> ' + rows[k].s + ')');
 assert(Math.abs(rows.find((r) => r.s === 1).on - 1) < 1e-3, 'full stick: full lean');
@@ -60,7 +66,8 @@ function ride(trackId, bike, stick, kmh, on, keys) {
   }
   return { dist: Math.round(dist), off, crash };
 }
-const RIDES = [['capovento', 'strada', 0.3, 70], ['waldring', 'corsa', 0.3, 70], ['kesselberg', 'terra', 0.3, 45], ['pass', 'duetto', 0.3, 60]];
+// (the stick held at 60 % of its travel - where the assist's floor is full since 2026-12-03; it was steer 0.3, about half the travel, when the floor was full at a quarter)
+const LAZY = +travel(0.6).toFixed(3), RIDES = [['capovento', 'strada', LAZY, 70], ['waldring', 'corsa', LAZY, 70], ['kesselberg', 'terra', LAZY, 45], ['pass', 'duetto', LAZY, 60]];
 console.log('\n2  a lazy pad rider, stick ' + RIDES[0][2] + ' toward the bend: metres ridden before leaving the road (90 s at most;\n   the same speed through every bend, so the tightest ones can be too fast for any rider) - and a keyboard rider holding the key, for reference');
 let better = 0;
 for (const [tr, bike, stick, kmh] of RIDES) {

@@ -46,15 +46,21 @@
     return slideCut * Math.sign(tgt) * Math.min(1, 0.35 + 0.9 * holdT);
   }
 
+  // the steering stick's curve (game.js: steer = travel ^ PAD_EXPO, the travel past its dead zone): the first half of the travel
+  // holds a light or medium lean finely; full stick is still full lean (it was ^1.5: small thumb moves were big lean changes)
+  const PAD_EXPO = 1.8;
   // pad steer assist (Benedikt 2026-12-02): the stick still sets the lean, but pushed into a bend the bike leans at least as far as
-  // the road ahead needs (plus a little) - eased in over the first quarter of the stick's travel, so a light touch does not throw it
-  // down; past that, more stick leans further, up to full lean. Against the bend, on a straight or released: the stick alone.
+  // the road ahead needs (plus a little) - that floor grows in step with the stick's travel (u) up to PAD_FLOOR_AT of it, so the
+  // lean follows the thumb evenly; past that, more stick leans further, up to full lean. Against the bend, on a straight or
+  // released: the stick alone. (It was eased in over the first quarter: from 25 to 35 % of the stick the lean jumped by 20 deg in
+  // a fast bend - Benedikt 2026-12-03: "sehr schwer mit dem Stick den Winkel nicht immer 0 oder max zu haben")
+  const PAD_FLOOR_AT = 0.6;
   function padAssist(bk, st, v) {
     const a = Math.abs(st); if (a < 0.02) return st;
     const need = roadNeed(bk, v);
     if (Math.sign(need) !== Math.sign(st) || Math.abs(need) <= 0.06) return st;
-    const floor = Math.min(1, Math.abs(need) * 1.1 + 0.06) * smoothstep(0.02, 0.25, a);
-    return Math.sign(st) * Math.max(a, floor + (1 - floor) * smoothstep(0.25, 1, a));
+    const u = Math.pow(a, 1 / PAD_EXPO), fmax = Math.min(1, Math.abs(need) * 1.1 + 0.06), floor = fmax * Math.min(1, u / PAD_FLOOR_AT);
+    return Math.sign(st) * Math.max(a, floor + (1 - fmax) * smoothstep(PAD_FLOOR_AT, 1, u));
   }
 
   function shape(bk, inp, dt) {
@@ -85,6 +91,6 @@
     bk.rearBrake = approach(bk.rearBrake, clamp(inp.rearBrake || 0, 0, 1), 6, 12, dt);
   }
 
-  AX.Input = { shape, leanAssist, padAssist, roadNeed };
+  AX.Input = { shape, leanAssist, padAssist, roadNeed, PAD_EXPO };
   if (typeof module !== 'undefined' && module.exports) module.exports = AX;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
