@@ -86,6 +86,12 @@
   const WHEELIE_J = 2.5;                 // the wheelie's inertia about the rear contact, times the bike's own (J)
   const WHEELIE_DAMP_UP = 1;             // damping [1/s] while the front climbs (before 0.6): light, so it still speeds up as it rises
   const WHEELIE_DAMP_DOWN = 1;           // ... and while it comes down
+  /* the throttle shut below the tipping point: the engine braking and the rider let the front drop (Benedikt 2026-12-03: "im Wheelie
+     sollte das Vorderrad viel schneller runterfallen, wenn man kein Gas mehr gibt und nicht am Kipppunkt ist"). Share of g, in full
+     with the throttle closed (fading out over its first quarter, so a wheelie held on part throttle is as it was) and the front
+     well below its balance point; it fades to nothing towards the tipping point, so up there it still floats and past it the throttle
+     shut does not save it - the rear brake does (tools/phys/wheeliedrop.check.js; before, from 30 deg it took 0.75 s, from 15 deg 0.45 s) */
+  const WHEELIE_RELEASE = 1.0;
   /* a stoppie the same way (tools/phys/stoppie.check.js): the higher the rear, the faster it climbs, slowly enough to ride on the lever
      (from 10 to 30 degrees on the full lever 0.32 - 0.4 s, before 0.24 - 0.3 s), held on hard it goes over; let go of the lever and the
      rear comes down in about 0.4 s - from higher up just as soon, falling faster (before, let go at 30 degrees it went over all the same) */
@@ -662,7 +668,8 @@
 
       // ---- pitch: wheelie about the rear contact, stoppie about the front. One state at a time, so a stoppie
       //      that rebounds lands on the rear wheel instead of snapping back, and a stoppie past the tipping point goes over.
-      const J = 0.95; const aNet = (rearUp ? 0 : Math.min(aDemP, Gr * KxR)) - aBrk - (this.pitch > 0 ? dab + wcPull + (this.rearBrake * RB_WHEELIE + this.brake * FB_WHEELIE) * G : 0);   // the brakes pull the nose down as well (RB_WHEELIE, FB_WHEELIE)
+      const wRel = this.pitch > 0 ? WHEELIE_RELEASE * G * (1 - smoothstep(0, 0.25, this.throttle)) * smoothstep(0.05, 0.35, bEff / hEff) : 0;      // the throttle shut below the tipping point (WHEELIE_RELEASE)
+      const J = 0.95; const aNet = (rearUp ? 0 : Math.min(aDemP, Gr * KxR)) - aBrk - (this.pitch > 0 ? dab + wcPull + wRel + (this.rearBrake * RB_WHEELIE + this.brake * FB_WHEELIE) * G : 0);   // the brakes pull the nose down as well (RB_WHEELIE, FB_WHEELIE)
       const qB = (pq) => { const cq = Math.cos(pq), sq = Math.sin(pq); const bf = (spec.wheelbase - cgB) * cq - spec.cgH * sq, hf = spec.cgH * cq + (spec.wheelbase - cgB) * sq; return [bf, hf]; };
       if (this.pitch > 0 || (this.pitch === 0 && (aNet > aBal || this.pitchVel > 0))) {
         this.pitchVel += ((aNet - aBal) * hEff / (J * WHEELIE_J) - (this.pitchVel > 0 ? WHEELIE_DAMP_UP : WHEELIE_DAMP_DOWN) * this.pitchVel) * dt;

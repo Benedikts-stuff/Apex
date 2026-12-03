@@ -59,7 +59,7 @@ for (const b of BIKES) {
   assert(!r.save.crash && r.save.down, b + ': 3 degrees past the tipping point, throttle shut and the rear brake ' + REACT + ' s later bring it back (' + JSON.stringify(r.save) + ')');
   assert.strictEqual(r.noSave, 'loop', b + ': ... and doing nothing there it goes over');
   assert(r.drop.front <= 0.35 && r.drop.rear <= 0.4, b + ': braking in a wheelie lands it from 35 degrees within 0.35 s on the lever, 0.4 s on the pedal (' + JSON.stringify(r.drop) + ')');
-  assert(r.drop.none >= 0.8, b + ': ... with only the throttle shut it comes down as before, in about a second (' + r.drop.none + ')');
+  assert(r.drop.none > Math.max(r.drop.front, r.drop.rear) && r.drop.none <= 0.7, b + ': ... with only the throttle shut it comes down quickly too, in about half a second (the rally, its tipping point lower, 0.66 s), though the brakes are quicker still (' + JSON.stringify(r.drop) + ') - it took about a second until 2026-12-03 (WHEELIE_RELEASE, tools/phys/wheeliedrop.check.js)');
   assert.deepStrictEqual(r.keys, [null, null], b + ': on the keys W held does not loop it (the instinct), neutral and sitting back');
 }
 console.log('wheelie checks passed');
