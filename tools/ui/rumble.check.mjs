@@ -81,7 +81,7 @@ try {
   await page.ev('APEX._settings.rumbleK = 1'); await clear(); await frames(30); const full = (await calls()).slice(-3);
   await page.ev('APEX._settings.rumbleK = 0.25'); await clear(); await frames(30); const soft = (await calls()).slice(-3);
   await page.ev('APEX._settings.rumbleK = 0.75');
-  ok(full.every((o, i) => o.weakMagnitude > big[i].weakMagnitude && o.strongMagnitude > big[i].strongMagnitude) && soft.every((o, i) => o.weakMagnitude < big[i].weakMagnitude && o.strongMagnitude < big[i].strongMagnitude && o.strongMagnitude >= 0.2), 'the strength setting: 100 % harder, 25 % softer but over the dead zone (' + [full, big, soft].map((x) => x.map((o) => o.weakMagnitude + '/' + o.strongMagnitude).join(' ')).join(' | ') + ')');
+  ok(full.every((o, i) => o.weakMagnitude > big[i].weakMagnitude && o.strongMagnitude > big[i].strongMagnitude) && soft.every((o, i) => Math.abs(o.weakMagnitude - big[i].weakMagnitude / 3) <= 0.02 && Math.abs(o.strongMagnitude - big[i].strongMagnitude / 3) <= 0.02), 'the strength setting multiplies what the motors get: 100 % harder, 25 % a third of 75 % (' + [full, big, soft].map((x) => x.map((o) => o.weakMagnitude + '/' + o.strongMagnitude).join(' ')).join(' | ') + ')');
   await force('this.fx.rearSkid = 0.9; this.tyreG = 1.6'); await clear();
   // the front coming down after a wheelie: one thump, sent within a frame
   await force(null); await frames(60); await clear();

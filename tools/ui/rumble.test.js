@@ -69,12 +69,19 @@ const T = {
     for (let i = 0; i < 40; i++) r.feed(bike({}), 1 / 120); assert.strictEqual(r.s.land, 0);      // (and gone after its moment)
   },
   'everything at once stays within 0 .. 1': () => { const m = R.mix({ line: 1, slide: 1, lock: 1, grip: 1, edge: 1, abs: 1, kerb: 1, off: 1, hit: 1, land: 1 }, true); assert(inRange(m) && m.strong === 0.8, JSON.stringify(m)); },      // (GAIN 0.75: the floor 0.2 plus three quarters of the rest)
-  'the strength setting (gain): above the floor only, light things stay felt, 1 = full, default 0.75': () => {
-    const s = { slide: 1, edge: 1, kerb: 1 }, lo = R.mix(s, true, 0.25), mid = R.mix(s, true), hi = R.mix(s, true, 1);
-    assert(hi.strong === 1 && mid.strong === 0.8 && lo.strong === 0.4 && lo.strong < mid.strong, JSON.stringify([lo, mid, hi]));
-    const faint = { line: 0.1 }; assert(R.mix(faint, true, 0.25).weak >= 0.22 && R.mix(faint, true, 1).weak >= R.mix(faint, true, 0.25).weak, 'a faint line is felt at any strength');
+  'the strength setting (gain): a plain multiplier on everything the motors get, the light buzz too; 0.75 (the default) as before': () => {
+    // (it scaled only what lies above the motors' floor: riding along is almost all floor, so 25 % and 100 % felt the same -
+    // Benedikt 2026-12-03: "da ändert sich nichts ... das ist immer gleich stark")
+    const big = { slide: 1, edge: 1, kerb: 1 };
+    assert.strictEqual(R.mix(big, true).strong, 0.8); assert.strictEqual(R.mix({ line: 0.1 }, true).weak, 0.22);      // (the default unchanged)
+    for (const s of [{ line: 0.1 }, { grip: 0.5 }, { slide: 0.3 }, big, { hit: 1 }, { land: 0.3 }]) for (const ph of [true, false]) {
+      const d = R.mix(s, ph, 0.75);
+      for (const g of [0.25, 0.5, 1]) { const m = R.mix(s, ph, g); for (const k of ['strong', 'weak']) assert(Math.abs(m[k] - Math.min(1, d[k] * g / 0.75)) <= 0.011, JSON.stringify({ s, g, k, m, d })); }
+    }
+    const f = (g) => R.mix({ line: 0.1 }, true, g).weak;
+    assert(f(1) >= 0.29 && f(0.25) <= 0.08, 'a faint line: clearly more at 100 %, gone under the motors\' dead zone at 25 % (' + [f(0.25), f(0.75), f(1)] + ')');
     assert.deepStrictEqual(R.mix({}, true, 1), { strong: 0, weak: 0 }); assert.strictEqual(R.GAIN, 0.75);
-    for (const g of [NaN, -1, 5, undefined]) assert(inRange(R.mix(s, true, g)), String(g));
+    for (const g of [NaN, -1, 5, undefined]) assert(inRange(R.mix(big, true, g)), String(g));
   },
   'garbage in: still within 0 .. 1': () => { for (const s of [{}, { slide: 5, kerb: -2 }, { hit: 9 }, { edge: 3, grip: 2, line: 4, abs: 9, land: 5 }]) for (const ph of [true, false]) assert(inRange(R.mix(s, ph)), JSON.stringify(s)); },
   'the actuator: none for no pad, no actuator, no playEffect, other effects only': () => {

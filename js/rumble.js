@@ -58,16 +58,18 @@
      all), so anything there starts just over it (FLOOR). Above that a curve (CURVE, x^1.8): what goes on all the time - a black line,
      the grip in use, a small slide - stays light, just over the floor (Benedikt: "permanent nach starkem Rumble ... anstrengend"),
      and only the big things come through hard - the slide about to put it down, a kerb's strong beat, a landing, a hit (those two
-     straight, not on the curve). The gain scales everything above the floor - the strength each player sets in the settings (VIBRATIONSSTÄRKE,
-     S.rumbleK, 25 .. 100 %), 0.75 unless set (Benedikt 2026-12-03: "generell 25 % weniger stark, eher dezent", then "ein Slider,
-     jeder stellt es für sich ein"). The floor stays, so the light things are still felt; at 0.75 the hardest is 0.8 instead of 1. */
+     straight, not on the curve). That is the mix at GAIN 0.75 (Benedikt 2026-12-03: "generell 25 % weniger stark, eher dezent": the
+     hardest is 0.8 instead of 1). The strength each player sets (VIBRATIONSSTÄRKE, S.rumbleK, 25 .. 100 %) multiplies all of it, the
+     floor too: gain / GAIN times the 0.75 mix ("ein Slider, jeder stellt es für sich ein"). (It scaled only what lies above the floor,
+     and riding along is almost all floor: 25 % and 100 % felt the same - "da ändert sich nichts".) So at 100 % the light buzz is a third
+     stronger and the big things reach 1; under about 60 % the light things sink into the motors' dead zone and only the big ones are felt. */
   const FLOOR = { strong: 0.2, weak: 0.22 }, CURVE = 1.8, GAIN = 0.75;
   function mix(s, phase, gain) {
     const g = gain == null || !(gain >= 0) ? GAIN : Math.min(1, gain);
     const v = (k) => clamp(s[k] || 0, 0, 1), on = phase ? 1 : 0.35;
     const weak = 0.4 * v('line') + 0.3 * v('grip') + 0.4 * v('slide') + 0.35 * v('lock') + 0.45 * v('edge') + 0.3 * v('off') + 0.35 * v('kerb') * on + 0.25 * v('abs') * on;
     const strong = 0.35 * v('slide') + 0.5 * v('lock') + 0.8 * v('edge') + 0.3 * v('off') + 0.85 * v('kerb') * on + 0.6 * v('abs') * (phase ? 1 : 0.15);
-    const lift = (x, f, c) => (x < 0.02 ? 0 : Math.round(clamp(f + (1 - f) * g * Math.pow(clamp(x, 0, 1), c), 0, 1) * 100) / 100);
+    const k = g / GAIN, lift = (x, f, c) => (x < 0.02 ? 0 : Math.round(clamp(k * (f + (1 - f) * GAIN * Math.pow(clamp(x, 0, 1), c)), 0, 1) * 100) / 100);
     return { strong: Math.max(lift(strong, FLOOR.strong, CURVE), lift(Math.max(v('hit'), v('land')), FLOOR.strong, 1)), weak: lift(weak, FLOOR.weak, CURVE) };
   }
 
