@@ -218,7 +218,7 @@
     const press = (code) => { const ev = (type) => { const e = new KeyboardEvent(type, { code, key: code, bubbles: true, cancelable: true }); e.apexPad = true; return e; }; (G.nameOpen ? $('nameIn') : window).dispatchEvent(ev('keydown')); window.dispatchEvent(ev('keyup')); };      // (apexPad: not a key the rider pressed, the hints stay on the pad)
     if (!back) { PADNAV.dir = ''; return false; }
     if (edge(1)) { press('Escape'); return true; }
-    if (!menu) return true;
+    if (!menu) { if (edge(3)) press('KeyC'); return true; }      // (a replay, watching after the finish: Y changes the camera, as C does - the pad never reached cycleCam here)
     if (edge(0)) press('Enter');
     if (edge(4)) press('PageUp'); if (edge(5)) press('PageDown');      // (LB / RB: the main menu's tabs, the board's bike tab)
     const x = p.axes[0] || 0, y = p.axes[1] || 0, pb = (i) => pr(i);
