@@ -58,13 +58,14 @@
      all), so anything there starts just over it (FLOOR). Above that a curve (CURVE, x^1.8): what goes on all the time - a black line,
      the grip in use, a small slide - stays light, just over the floor (Benedikt: "permanent nach starkem Rumble ... anstrengend"),
      and only the big things come through hard - the slide about to put it down, a kerb's strong beat, a landing, a hit (those two
-     straight, not on the curve). */
-  const FLOOR = { strong: 0.2, weak: 0.22 }, CURVE = 1.8;
+     straight, not on the curve). GAIN scales everything above the floor: 0.75 since Benedikt 2026-12-03 ("generell 25 % weniger
+     stark, eher dezent") - the floor stays, so the light things are still felt, and the hardest is 0.8 instead of 1. */
+  const FLOOR = { strong: 0.2, weak: 0.22 }, CURVE = 1.8, GAIN = 0.75;
   function mix(s, phase) {
     const v = (k) => clamp(s[k] || 0, 0, 1), on = phase ? 1 : 0.35;
     const weak = 0.4 * v('line') + 0.3 * v('grip') + 0.4 * v('slide') + 0.35 * v('lock') + 0.45 * v('edge') + 0.3 * v('off') + 0.35 * v('kerb') * on + 0.25 * v('abs') * on;
     const strong = 0.35 * v('slide') + 0.5 * v('lock') + 0.8 * v('edge') + 0.3 * v('off') + 0.85 * v('kerb') * on + 0.6 * v('abs') * (phase ? 1 : 0.15);
-    const lift = (x, f, c) => (x < 0.02 ? 0 : Math.round(clamp(f + (1 - f) * Math.pow(clamp(x, 0, 1), c), 0, 1) * 100) / 100);
+    const lift = (x, f, c) => (x < 0.02 ? 0 : Math.round(clamp(f + (1 - f) * GAIN * Math.pow(clamp(x, 0, 1), c), 0, 1) * 100) / 100);
     return { strong: Math.max(lift(strong, FLOOR.strong, CURVE), lift(Math.max(v('hit'), v('land')), FLOOR.strong, 1)), weak: lift(weak, FLOOR.weak, CURVE) };
   }
 
