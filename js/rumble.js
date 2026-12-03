@@ -58,14 +58,16 @@
      all), so anything there starts just over it (FLOOR). Above that a curve (CURVE, x^1.8): what goes on all the time - a black line,
      the grip in use, a small slide - stays light, just over the floor (Benedikt: "permanent nach starkem Rumble ... anstrengend"),
      and only the big things come through hard - the slide about to put it down, a kerb's strong beat, a landing, a hit (those two
-     straight, not on the curve). GAIN scales everything above the floor: 0.75 since Benedikt 2026-12-03 ("generell 25 % weniger
-     stark, eher dezent") - the floor stays, so the light things are still felt, and the hardest is 0.8 instead of 1. */
+     straight, not on the curve). The gain scales everything above the floor - the strength each player sets in the settings (VIBRATIONSSTÄRKE,
+     S.rumbleK, 25 .. 100 %), 0.75 unless set (Benedikt 2026-12-03: "generell 25 % weniger stark, eher dezent", then "ein Slider,
+     jeder stellt es für sich ein"). The floor stays, so the light things are still felt; at 0.75 the hardest is 0.8 instead of 1. */
   const FLOOR = { strong: 0.2, weak: 0.22 }, CURVE = 1.8, GAIN = 0.75;
-  function mix(s, phase) {
+  function mix(s, phase, gain) {
+    const g = gain == null || !(gain >= 0) ? GAIN : Math.min(1, gain);
     const v = (k) => clamp(s[k] || 0, 0, 1), on = phase ? 1 : 0.35;
     const weak = 0.4 * v('line') + 0.3 * v('grip') + 0.4 * v('slide') + 0.35 * v('lock') + 0.45 * v('edge') + 0.3 * v('off') + 0.35 * v('kerb') * on + 0.25 * v('abs') * on;
     const strong = 0.35 * v('slide') + 0.5 * v('lock') + 0.8 * v('edge') + 0.3 * v('off') + 0.85 * v('kerb') * on + 0.6 * v('abs') * (phase ? 1 : 0.15);
-    const lift = (x, f, c) => (x < 0.02 ? 0 : Math.round(clamp(f + (1 - f) * GAIN * Math.pow(clamp(x, 0, 1), c), 0, 1) * 100) / 100);
+    const lift = (x, f, c) => (x < 0.02 ? 0 : Math.round(clamp(f + (1 - f) * g * Math.pow(clamp(x, 0, 1), c), 0, 1) * 100) / 100);
     return { strong: Math.max(lift(strong, FLOOR.strong, CURVE), lift(Math.max(v('hit'), v('land')), FLOOR.strong, 1)), weak: lift(weak, FLOOR.weak, CURVE) };
   }
 
@@ -84,7 +86,7 @@
   const PULSE = { hit: 0.25, land: 0.15 };      // how long a one-off holds, s
 
   class Rumble {
-    constructor() { this.s = { line: 0, slide: 0, lock: 0, grip: 0, edge: 0, abs: 0, kerb: 0, off: 0, hit: 0, land: 0 }; this.pT = { hit: 0, land: 0 }; this.lastT = -1e9; this.phase = false; this.live = null; this.now = false; }
+    constructor() { this.s = { line: 0, slide: 0, lock: 0, grip: 0, edge: 0, abs: 0, kerb: 0, off: 0, hit: 0, land: 0 }; this.pT = { hit: 0, land: 0 }; this.lastT = -1e9; this.phase = false; this.live = null; this.now = false; this.gain = GAIN; }
     /* after each of the player's physics steps: in quickly, out a little slower - calm, never a random kick. A one-off (a hit, a
        landing) holds for its moment and goes out at once, not at the next tick */
     feed(bk, dt) {
@@ -103,7 +105,7 @@
       if (!a) { this.stop(); return; }
       if (now - this.lastT < TICK && !this.now) return;
       this.lastT = now; this.now = false; this.phase = !this.phase;
-      const m = mix(this.s, this.phase);
+      const m = mix(this.s, this.phase, this.gain);
       if (m.strong <= 0.01 && m.weak <= 0.01) { this.silence(); return; }
       try {
         const p = a.playEffect('dual-rumble', { startDelay: 0, duration: DUR, strongMagnitude: m.strong, weakMagnitude: m.weak }); this.live = a; this.last = m; this.sent = (this.sent || 0) + 1;
@@ -120,6 +122,6 @@
     stop() { this.silence(); for (const k in this.s) this.s[k] = 0; this.pT.hit = this.pT.land = 0; this.now = false; this.onKerb = false; }
   }
 
-  AX.Rumble = { FLOOR, CURVE, levels, mix, kerbWheels, actuatorOf, Rumble, TICK, DUR };
+  AX.Rumble = { FLOOR, CURVE, GAIN, levels, mix, kerbWheels, actuatorOf, Rumble, TICK, DUR };
   if (typeof module !== 'undefined' && module.exports) module.exports = AX;
 })(typeof window !== 'undefined' ? window : globalThis);

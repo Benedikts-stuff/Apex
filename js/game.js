@@ -141,6 +141,8 @@
   if (!AX.BIKES[S.bike]) S.bike = 'strada';      // a bike that is no longer in the game (a saved choice from an old build)
   delete S.look;      // (the classic art style is gone: one look for everyone)
   if (S.rumble !== 'off') S.rumble = 'on';      // the pad's rumble (js/rumble.js): on unless switched off
+  const RUMBLE_K = Array.from({ length: 16 }, (_, i) => (25 + 5 * i) / 100);      // its strength (VIBRATIONSSTÄRKE): 25 .. 100 % in 5 % steps, 75 % unless set
+  if (!RUMBLE_K.includes(S.rumbleK)) S.rumbleK = AX.Rumble.GAIN;
   for (const k of ['tc', 'abs', 'wc', 'eb']) if (S[k] == null) S[k] = (AX.ELEC_PRESET[S.assist] || AX.ELEC_PRESET.pro)[k];      // electronics: the level's values until set
   const elecOf = () => ({ tc: S.tc, abs: S.abs, wc: S.wc, eb: S.eb });
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
@@ -327,7 +329,7 @@
   function rumbleFrame(now) {
     const riding = S.rumble === 'on' && G.state === 'race' && G.device === 'pad' && !!G.pad && !!G.player && !G.player.finished && !G.replay && !G.spectate && !G.watch && !G.netMenu && !rumbleAway;
     let pad = null; if (riding) try { pad = navigator.getGamepads()[G.pad.index] || null; } catch (e) { /* no Gamepad API */ }
-    rumble.tick(now, riding, pad);
+    rumble.gain = S.rumbleK; rumble.tick(now, riding, pad);
     if (RDBG) rumbleDebug(now, riding, pad);
   }
   /* ?rumble in the address: a small line in the corner with what the rumble sees and sends - the pad, its motors, why it is quiet */
@@ -2811,6 +2813,7 @@
       { k: 'quality', label: T.quality, opts: [['trash', T.qT], ['ultra', T.qU], ['low', T.q0], ['medium', T.q1], ['high', T.q2]], note: gfxNote(() => T.qNote[S.quality]), before: markGfx },
       { k: 'kbAssist', label: T.kbAssist, opts: [['on', T.on], ['off', T.off]], note: () => (S.kbAssist === 'on' ? T.noteKbA : T.noteKbOff) },
       { k: 'rumble', label: S.lang === 'de' ? 'VIBRATION' : 'RUMBLE', opts: [['on', T.on], ['off', T.off]], note: () => (S.lang === 'de' ? 'Der Controller zeigt dir die Strecke: schwarze Striche, Rutschen und Blockieren (stärker, je näher am Sturz), Kerbs, Gras, ein Rad, das wieder aufsetzt, und der Sturz. Nur mit einem Pad, das vibrieren kann (Chrome, Edge).' : 'The controller lets you feel the road: black lines, slides and lock-ups (stronger the closer to a crash), kerbs, grass, a wheel setting down, a crash. Only with a pad that can (Chrome, Edge).') },
+      { k: 'rumbleK', label: S.lang === 'de' ? 'VIBRATIONSSTÄRKE' : 'RUMBLE STRENGTH', opts: RUMBLE_K.map((x) => [x, Math.round(x * 100) + ' %']), note: () => (S.lang === 'de' ? 'Wie stark der Controller vibriert. Die leichten Sachen (schwarze Striche, Grip) bleiben spürbar, alles darüber wird schwächer oder stärker. Gilt sofort.' : 'How hard the controller rumbles. The light things (black lines, grip) stay noticeable, everything above them gets softer or harder. Applies at once.') },
       { k: 'tyrePos', label: T.tyrePos, opts: [['bottom', T.tyreDown], ['top', T.tyreUp]], note: () => T.tyreNote },
       { k: 'rec', label: S.lang === 'de' ? 'AUFZEICHNUNG' : 'RECORD RUNS', opts: [['off', T.off], ['on', T.on]], note: () => (S.lang === 'de' ? 'Speichert jeden Lauf als Datei (Eingaben und Fahrwerte). Die Dateien gehören in den Ordner aufnahmen/.' : 'Saves every run as a file (inputs and ride data). Put the files into the aufnahmen/ folder.') },
       { k: 'ghost', label: T.ghostOf, opts: [['on', T.on], ['off', T.off]], note: () => T.ghostNote },

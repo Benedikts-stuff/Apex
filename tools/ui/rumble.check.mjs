@@ -37,14 +37,24 @@ try {
 
   // the settings row: VIBRATION with AN, a click on › makes it AUS, again AN
   await page.ev('APEX._ui.goScr("settings")'); await frames(2);
-  const row = () => page.ev('(() => { const r = [...document.querySelectorAll("#mList .m-item")].find((e) => /VIBRATION/.test(e.textContent)); return r ? r.querySelector(".val > span").textContent : null; })()');
+  const rowOf = (lab) => `[...document.querySelectorAll("#mList .m-item")].find((e) => { const l = e.querySelector(".lab"); return l && l.textContent === "${lab}"; })`;
+  const row = () => page.ev('(() => { const r = ' + rowOf('VIBRATION') + '; return r ? r.querySelector(".val > span").textContent : null; })()');
   ok(await row() === 'AN', 'settings: the row VIBRATION shows AN (' + await row() + ')');
   if (shots) { fs.mkdirSync(shots, { recursive: true }); await page.ev('(() => { APEX._manual = false; APEX._noRender = false; })()'); await sleep(2500); await page.shot(path.join(shots, 'rumble-settings.png')); await page.ev('APEX._manual = true; APEX._noRender = true'); await sleep(300); await page.ev('APEX._t = 0; APEX._r.resetClock()'); }
-  const click = () => page.ev('[...document.querySelectorAll("#mList .m-item")].find((e) => /VIBRATION/.test(e.textContent)).querySelector("[data-d=\\"1\\"]").click()');
+  const click = (lab = 'VIBRATION') => page.ev(rowOf(lab) + '.querySelector("[data-d=\\"1\\"]").click()');
+  const strength = () => page.ev('(() => { const r = ' + rowOf('VIBRATIONSSTÄRKE') + '; return r ? r.querySelector(".val > span").textContent : null; })()');
   await click(); await frames(2);
   ok(await row() === 'AUS' && await page.ev('APEX._settings.rumble') === 'off' && await page.ev('JSON.parse(localStorage.getItem("apex3_settings")).rumble') === 'off', 'a click: AUS, saved');
   await click(); await frames(2);
   ok(await row() === 'AN' && await page.ev('APEX._settings.rumble') === 'on', 'a click again: AN');
+  // the strength row (VIBRATIONSSTÄRKE): 75 % by default, › steps 5 % and saves, wraps from 100 % to 25 %
+  ok(await strength() === '75 %' && await page.ev('APEX._settings.rumbleK') === 0.75, 'settings: VIBRATIONSSTÄRKE shows 75 % (' + await strength() + ')');
+  await click('VIBRATIONSSTÄRKE'); await frames(2);
+  ok(await strength() === '80 %' && await page.ev('JSON.parse(localStorage.getItem("apex3_settings")).rumbleK') === 0.8, 'a click: 80 %, saved');
+  for (let k = 0; k < 4; k++) { await click('VIBRATIONSSTÄRKE'); await frames(1); }
+  ok(await strength() === '100 %', '100 % at the top (' + await strength() + ')'); await click('VIBRATIONSSTÄRKE'); await frames(1);
+  ok(await strength() === '25 %', 'then round to 25 % (' + await strength() + ')');
+  await page.ev('APEX._settings.rumbleK = 0.75'); await page.ev('APEX._ui.goScr("settings")'); await frames(2);
   await page.ev('APEX._ui.goScr("main")'); await frames(2);
 
   // the race
@@ -67,6 +77,12 @@ try {
   await clear(); await force('this.fx.rearSkid = 0.9; this.tyreG = 1.6'); await frames(60);
   c = await calls(); const big = c.slice(-3);
   ok(inRange(c) && big.every((o) => o.weakMagnitude >= 0.65 && o.strongMagnitude >= 0.5), 'a slide close to the crash: both motors, hard - the top is 0.8 since GAIN 0.75 (' + big.map((o) => o.weakMagnitude + '/' + o.strongMagnitude).join(' ') + ')');
+  // the same slide at 100 % and at 25 % strength: the setting reaches the motors at once
+  await page.ev('APEX._settings.rumbleK = 1'); await clear(); await frames(30); const full = (await calls()).slice(-3);
+  await page.ev('APEX._settings.rumbleK = 0.25'); await clear(); await frames(30); const soft = (await calls()).slice(-3);
+  await page.ev('APEX._settings.rumbleK = 0.75');
+  ok(full.every((o, i) => o.weakMagnitude > big[i].weakMagnitude && o.strongMagnitude > big[i].strongMagnitude) && soft.every((o, i) => o.weakMagnitude < big[i].weakMagnitude && o.strongMagnitude < big[i].strongMagnitude && o.strongMagnitude >= 0.2), 'the strength setting: 100 % harder, 25 % softer but over the dead zone (' + [full, big, soft].map((x) => x.map((o) => o.weakMagnitude + '/' + o.strongMagnitude).join(' ')).join(' | ') + ')');
+  await force('this.fx.rearSkid = 0.9; this.tyreG = 1.6'); await clear();
   // the front coming down after a wheelie: one thump, sent within a frame
   await force(null); await frames(60); await clear();
   await force('if (!window.LANDED) { window.LANDED = 1; this.fx.landing = 0.6; }'); await frames(2);      // (the step in one frame, the effect as the next begins: 17 ms)

@@ -69,6 +69,13 @@ const T = {
     for (let i = 0; i < 40; i++) r.feed(bike({}), 1 / 120); assert.strictEqual(r.s.land, 0);      // (and gone after its moment)
   },
   'everything at once stays within 0 .. 1': () => { const m = R.mix({ line: 1, slide: 1, lock: 1, grip: 1, edge: 1, abs: 1, kerb: 1, off: 1, hit: 1, land: 1 }, true); assert(inRange(m) && m.strong === 0.8, JSON.stringify(m)); },      // (GAIN 0.75: the floor 0.2 plus three quarters of the rest)
+  'the strength setting (gain): above the floor only, light things stay felt, 1 = full, default 0.75': () => {
+    const s = { slide: 1, edge: 1, kerb: 1 }, lo = R.mix(s, true, 0.25), mid = R.mix(s, true), hi = R.mix(s, true, 1);
+    assert(hi.strong === 1 && mid.strong === 0.8 && lo.strong === 0.4 && lo.strong < mid.strong, JSON.stringify([lo, mid, hi]));
+    const faint = { line: 0.1 }; assert(R.mix(faint, true, 0.25).weak >= 0.22 && R.mix(faint, true, 1).weak >= R.mix(faint, true, 0.25).weak, 'a faint line is felt at any strength');
+    assert.deepStrictEqual(R.mix({}, true, 1), { strong: 0, weak: 0 }); assert.strictEqual(R.GAIN, 0.75);
+    for (const g of [NaN, -1, 5, undefined]) assert(inRange(R.mix(s, true, g)), String(g));
+  },
   'garbage in: still within 0 .. 1': () => { for (const s of [{}, { slide: 5, kerb: -2 }, { hit: 9 }, { edge: 3, grip: 2, line: 4, abs: 9, land: 5 }]) for (const ph of [true, false]) assert(inRange(R.mix(s, ph)), JSON.stringify(s)); },
   'the actuator: none for no pad, no actuator, no playEffect, other effects only': () => {
     assert.strictEqual(R.actuatorOf(null), null); assert.strictEqual(R.actuatorOf({}), null); assert.strictEqual(R.actuatorOf(fakePad({})), null);
