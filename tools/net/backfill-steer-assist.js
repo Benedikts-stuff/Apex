@@ -4,7 +4,8 @@
    stays null (not known: no mark on the board). Only runs that are still null are touched, so it can run again.
    It writes to the production database - only with Benedikt's OK. Without --write it only counts (a dry run).
      APEX_SUPABASE_URL=... APEX_SUPABASE_SECRET_KEY=... node tools/net/backfill-steer-assist.js [--write]
-   or with the env file 'vercel env pull' makes:  node tools/net/backfill-steer-assist.js --env .env.production.local [--write]
+   or with the env file 'vercel env pull ~/apex-prod.env --environment=production' makes (outside the repo: .env files are not
+   git-ignored here, the secret key must never land in a commit):  node tools/net/backfill-steer-assist.js --env ~/apex-prod.env [--write]
    (the key is only read, never printed) */
 'use strict';
 const fs = require('fs'), zlib = require('zlib');
