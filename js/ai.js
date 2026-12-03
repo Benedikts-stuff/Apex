@@ -60,7 +60,9 @@
       this.lane = damp(this.lane, laneT, 1.6, dt);
 
       // ---- steering: pure pursuit towards a point on the (offset) line
-      const look = 5.5 + v * 0.45;
+      // (as far again as the bike leans in slower than its spec says, AX.LEAN_RATE_X: with the slower lean the old look weaved the
+      // AI down the straights, the Strada up to 50 deg either way on Capo Vento's - this rides as before it)
+      const look = (5.5 + v * 0.45) / (AX.LEAN_RATE_X || 1);
       const ti = t.wr(idx + Math.round(look / t.ds));
       const lim = t.hw - 1.3;
       const td = clamp(this.ld[ti] + this.lane, -lim, lim);

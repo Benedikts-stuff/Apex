@@ -35,6 +35,7 @@
      bobs on it and how quickly that dies away. Front and rear swing alike, so the load braking and drive move from one end to the
      other comes out even. A bike can bring its own (spec.susp). */
   const SUSP = { sag: [0.032, 0.03], travel: [0.12, 0.13], hz: [2.0, 2.0], zeta: [0.5, 0.5] };
+  AX.LEAN_RATE_X = LEAN_RATE_X;         // (the AI looks further ahead by as much: js/ai.js)
   AX.SUSP = SUSP;                       // (the model shows it: models.js)
   const SUSP_ANTISQUAT = 0.5;           // the chain pull holds the rear up: under power the shock feels only half of the load moved onto it
   const SUSP_GRIP = 0.35;               // how much of the change in load over a rise or a crest the tyres feel for drive and braking
