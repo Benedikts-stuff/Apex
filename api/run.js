@@ -7,7 +7,7 @@
 'use strict';
 const zlib = require('zlib');
 const { route, send, db, player, track, httpErr, limit, ipKey, PHYSICS } = require('./_lib.js');
-const { verify, verifyLap, versionOk, deviceOf } = require('./_verify.js');
+const { verify, verifyLap, versionOk, deviceOf, steerAssistOf } = require('./_verify.js');
 const chain = require('./_chain.js');
 
 const unzip = (tz) => { try { return JSON.parse(zlib.gunzipSync(Buffer.from(String(tz), 'base64'), { maxOutputLength: 32 << 20 }).toString('utf8')); } catch (e) { return null; } };
@@ -42,11 +42,11 @@ module.exports = route(['POST'], async (req, res, body) => {
     // the lap as a ghost: its piece of tape, starting from the server's own bike at the checkpoint, and where the line is in it
     keep = Object.assign({}, tape, { snap: v.ghost.snap, elec0: v.ghost.elec0, lead: v.ghost.lead, lap: v.lap });
   }
-  const timeMs = Math.round(v.time * 1000), device = deviceOf(keep);      // (keys or pad: off the tape, for the board)
+  const timeMs = Math.round(v.time * 1000), device = deviceOf(keep), steerAssist = steerAssistOf(keep);      // (keys or pad, and the LENKHILFE: off the tape, for the board)
 
   // kept only if it beats this player's best here (supabase/schema.sql apex_submit: run, tape and the old one in one go)
   const [k] = await db('rpc/apex_submit', { method: 'POST', body: { p_player: p.id, p_track: tr.t.id, p_hash: tr.hash, p_bike: bike, p_level: String(keep.level || 'pro'),
-    p_elec: keep.elec0 || null, p_time_ms: timeMs, p_physics: PHYSICS, p_snaps: v.snaps, p_tape: zip(keep), p_weather: keep.weather || 'dry', p_device: device } }) || [];
+    p_elec: keep.elec0 || null, p_time_ms: timeMs, p_physics: PHYSICS, p_snaps: v.snaps, p_tape: zip(keep), p_weather: keep.weather || 'dry', p_device: device, p_steer_assist: steerAssist } }) || [];
   if (!k) throw httpErr(502, 'database');
   const improved = k.o_improved, best = k.o_best_ms, runId = k.o_run_id;
   const weather = keep.weather || 'dry';      // a dry and a wet best of one bike are two entries on the board: the place is that of the run just ridden

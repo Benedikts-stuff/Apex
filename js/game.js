@@ -110,7 +110,7 @@
     welcome: 'WILLKOMMEN BEI APEX', nameWhy: 'Unter diesem Namen stehen deine Zeiten in der Bestenliste. Deine Freunde sehen ihn dort.', nameLater: 'Enter: OK · Esc: später',
     raceNext: 'GEGEN PLATZ %n FAHREN',
     setNameHint: 'Noch ohne Namen: deine Zeiten zählen erst mit Namen.',
-    why: { time: 'Zeit passt nicht', drift: 'Lauf weicht ab', 'no finish': 'nicht im Ziel', tape: 'Aufzeichnung fehlerhaft', level: 'Fahrhilfen', weather: 'Wetter', elec: 'Elektronik', events: 'Aufzeichnung fehlerhaft', track: 'Strecke', bike: 'Bike', version: 'neue Version – Seite neu laden (F5)' }, newVer: 'NEUE VERSION – SEITE NEU LADEN (F5), SONST ZÄHLT DIE ZEIT NICHT', devCol: 'GERÄT', dev: { keys: 'TASTATUR', pad: 'CONTROLLER' } });
+    why: { time: 'Zeit passt nicht', drift: 'Lauf weicht ab', 'no finish': 'nicht im Ziel', tape: 'Aufzeichnung fehlerhaft', level: 'Fahrhilfen', weather: 'Wetter', elec: 'Elektronik', events: 'Aufzeichnung fehlerhaft', track: 'Strecke', bike: 'Bike', version: 'neue Version – Seite neu laden (F5)' }, newVer: 'NEUE VERSION – SEITE NEU LADEN (F5), SONST ZÄHLT DIE ZEIT NICHT', devCol: 'GERÄT', dev: { keys: 'TASTATUR', pad: 'CONTROLLER' }, devS: { keys: 'TAST.', pad: 'PAD' }, lhMark: 'LH', lhNote: 'LH = mit LENKHILFE gefahren (zumindest zeitweise)' });
   Object.assign(STR.en, { board: 'LEADERBOARD', allBikes: 'ALL BIKES',
     nameSet: 'SET NAME', nameAsk: 'Your name for the leaderboard', nameHint: '2 to 16 characters · Enter: OK · Esc: cancel', nameErr: 'That did not work. Another name, or no connection?',
     raceRec: 'RACE #1', offline: 'The leaderboard is online only, on the game’s Vercel page.', loadingB: 'Loading …', emptyB: 'No times yet. Set the first!', credits: 'Map © OpenStreetMap contributors (ODbL) · DEM © Bayerische Vermessungsverwaltung (CC BY 4.0) · Copernicus DEM · Street imagery © Mapillary (CC BY-SA 4.0)',
@@ -132,7 +132,7 @@
     welcome: 'WELCOME TO APEX', nameWhy: 'Your times go on the leaderboard under this name. Your friends see it there.', nameLater: 'Enter: OK · Esc: later',
     raceNext: 'RACE PLACE %n',
     setNameHint: 'No name yet: your times count once you have one.',
-    why: { time: 'time does not match', drift: 'run drifts off', 'no finish': 'did not finish', tape: 'recording broken', level: 'assists', weather: 'weather', elec: 'electronics', events: 'recording broken', track: 'track', bike: 'bike', version: 'new version – reload the page (F5)' }, newVer: 'NEW VERSION – RELOAD THE PAGE (F5), OR THE TIME WILL NOT COUNT', devCol: 'INPUT', dev: { keys: 'KEYS', pad: 'PAD' } });
+    why: { time: 'time does not match', drift: 'run drifts off', 'no finish': 'did not finish', tape: 'recording broken', level: 'assists', weather: 'weather', elec: 'electronics', events: 'recording broken', track: 'track', bike: 'bike', version: 'new version – reload the page (F5)' }, newVer: 'NEW VERSION – RELOAD THE PAGE (F5), OR THE TIME WILL NOT COUNT', devCol: 'INPUT', dev: { keys: 'KEYS', pad: 'PAD' }, devS: { keys: 'KEYS', pad: 'PAD' }, lhMark: 'SA', lhNote: 'SA = ridden with STEER ASSIST (for at least part of the run)' });
   STR.de.ctlM.splice(2, 0, ['1 2 3 4', 'Traktion · ABS · Wheelie · Motorbremse umschalten']); STR.en.ctlM.splice(2, 0, ['1 2 3 4', 'Traction · ABS · wheelie · engine brake']);
   const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', sky: 'violet', rec: 'off', ghost: 'on', pick: 'tt', tyrePos: 'bottom' },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
@@ -1433,6 +1433,9 @@
   const bikeShort = (id) => escH((AX.BIKES[id] || { name: id }).name.split(' ')[0]);
   // rows as table lines; 'pick' (a list of places) leaves gaps as a line of dots
   const wetMark = (r) => (r.weather === 'wet' ? ' <span class="wet">' + T.wetMark + '</span>' : '');      // (dry is the default and stays unmarked)
+  // ridden with the LENKHILFE (api/_verify.js steerAssistOf: in any step of the run; null, not known, and without stay unmarked).
+  // narrow: beside the bike, as the device column is hidden there (style.css .lh-n); in the device column the device's short name (T.devS) so both fit
+  const lhMark = (r, narrow) => (r.steerAssist === true ? '<span class="lh' + (narrow ? ' lh-n' : '') + '" title="' + escH(T.lhNote) + '">' + (narrow ? ' ' : ' · ') + T.lhMark + '</span>' : '');
   function boardRows(rows, pick) {
     let h = '', prev = 0;
     for (const r of rows) {
@@ -1458,16 +1461,18 @@
     const mp = B.me && B.me.place, meIn = B.rows.slice(0, max).some((r) => r.me), t1 = B.rows[0].time;
     const pick = meIn || !mp ? B.rows.slice(0, max).map((r) => r.place) : B.rows.slice(0, max - 3).map((r) => r.place).concat([mp - 1, mp, mp + 1]);
     const lapB = !thumbTrack(track).open;
-    let prev = 0, rows = '';
+    let prev = 0, rows = '', lh = false;
     for (const r of B.rows) {
       if (!pick.includes(r.place)) continue;
       if (r.place > prev + 1) rows += '<tr class="gap"><td colspan="7">⋯</td></tr>';
-      rows += '<tr class="' + (r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : '') + '"><td class="c0">' + r.place + '</td><td class="c1">' + escH(r.name) + '</td><td class="c2">' + escH((AX.BIKES[r.bike] || { name: r.bike }).name) + wetMark(r) + '</td><td class="c3">' + (lv[r.level] || '') +
-        '</td><td class="c6">' + (T.dev[r.device] || T.dev.keys) + '</td><td class="c4">' + AX.formatTime(r.time) + '</td><td class="c5">' + (r.place === 1 ? '' : '+' + (r.time - t1).toFixed(3)) + '</td></tr>';
-      prev = r.place;
+      const dv = r.steerAssist === true ? T.devS : T.dev;      // (with the LENKHILFE mark: the device's short name)
+      rows += '<tr class="' + (r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : '') + '"><td class="c0">' + r.place + '</td><td class="c1">' + escH(r.name) + '</td><td class="c2">' + escH((AX.BIKES[r.bike] || { name: r.bike }).name) + wetMark(r) + lhMark(r, true) + '</td><td class="c3">' + (lv[r.level] || '') +
+        '</td><td class="c6">' + (dv[r.device] || dv.keys) + lhMark(r) + '</td><td class="c4">' + AX.formatTime(r.time) + '</td><td class="c5">' + (r.place === 1 ? '' : '+' + (r.time - t1).toFixed(3)) + '</td></tr>';
+      prev = r.place; lh = lh || r.steerAssist === true;
     }
     const th = T.cols.map((c, i) => '<th class="c' + i + '">' + (i === 4 && lapB ? T.bestLap : c) + '</th>'); th.splice(4, 0, '<th class="c6">' + T.devCol + '</th>');      // (the device after the assists)
     h += boardTable(th.join(''), rows, track + '|' + bike);
+    if (lh) h += '<p class="bb-msg lhnote">' + escH(T.lhNote) + '</p>';      // (what LH means, once a row on the board carries it)
     if (mp && !B.rows.some((r) => r.me)) h += '<div class="bb-me">' + T.youMark + ' · ' + T.place + ' ' + mp + ' ' + T.of + ' ' + B.me.of + '<span>' + AX.formatTime(B.me.time) + '</span></div>';
     if (!AX.Online.hasName()) h += '<p class="bb-msg hint">' + T.setNameHint + '</p>';
     return h + '</div>';

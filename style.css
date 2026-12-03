@@ -238,6 +238,8 @@ table.bigboard tr.p1 td.c0 { color: #e8c35a; } table.bigboard tr.p2 td.c0 { colo
 table.bigboard tr.me td { color: var(--accent); } table.bigboard tr.me { background: rgba(233, 162, 59, 0.08); }
 table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-dim); text-align: center; border-bottom: none; }
 @media (max-width: 1000px) { table.bigboard .c3, table.bigboard .c6 { display: none; } }
+table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n { display: none; font-size: 0.8em; letter-spacing: 0.14em; }      /* ridden with the LENKHILFE; narrow: beside the bike */
+@media (max-width: 1000px) { table.bigboard .lh-n { display: inline; } }
 
 /* lobbies and races with friends */
 .net-tag { position: absolute; left: 0; top: 0; padding: 3px 8px; border-radius: 3px; background: rgba(20, 21, 24, 0.55); font-size: 12px; font-weight: 600; letter-spacing: 0.14em;
@@ -318,6 +320,7 @@ table.bigboard tr.gap td { padding: 2px 0; font-size: 16px; color: var(--paper-d
 .pg-board .bb-tabs.fl { -webkit-mask-image: linear-gradient(90deg, transparent, #000 48px); mask-image: linear-gradient(90deg, transparent, #000 48px); }
 .pg-board .bb-tabs.fl.fr { -webkit-mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent); }
 .pg-board .bb-msg { flex: 0 0 auto; margin-top: 6px; font-size: clamp(13px, 1.7vh, 22px); font-weight: 300; letter-spacing: 0.04em; color: var(--paper-dim); }
+.pg-board .bb-msg.lhnote { margin-top: clamp(6px, 1vh, 12px); font-size: clamp(10px, 1.15vh, 14px); letter-spacing: 0.08em; }
 .pg-board .bb-msg.hint { margin-top: clamp(12px, 2vh, 22px); font-size: clamp(11px, 1.3vh, 17px); font-weight: 400; color: var(--accent); }
 .pg-board .bb-me { flex: 0 0 auto; display: flex; justify-content: space-between; align-items: baseline; margin-top: clamp(10px, 1.6vh, 18px); padding: 0 clamp(6px, 0.8vw, 14px);
   font-size: clamp(9px, 1.05vh, 15px); font-weight: 600; letter-spacing: 0.24em; color: var(--accent); }

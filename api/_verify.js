@@ -130,5 +130,12 @@ function deviceOf(packed) {
   for (let i = 1; i < c.length; i += 2) if (typeof c[i] === 'number' && (c[i] & 1)) return 'pad';
   return 'keys';
 }
+/* whether a run was ridden with the LENKHILFE (S.kbAssist), read off the tape the same way: strict - one step with the flag
+   (AX.packFlags: 4 = leanAssist) makes it a run with it, since the pause menu can switch it on and off along the way */
+function steerAssistOf(packed) {
+  const c = packed && Array.isArray(packed.ch) && Array.isArray(packed.ch[6]) ? packed.ch[6] : [];
+  for (let i = 1; i < c.length; i += 2) if (typeof c[i] === 'number' && (c[i] & 4)) return true;
+  return false;
+}
 
-module.exports = { verify, verifyLap, readTape, gridBike, versionOk, deviceOf, H, CHECK, MAX_STEPS };
+module.exports = { verify, verifyLap, readTape, gridBike, versionOk, deviceOf, steerAssistOf, H, CHECK, MAX_STEPS };
