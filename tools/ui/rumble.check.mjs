@@ -66,7 +66,7 @@ try {
   // the same slide about to put it down (the tyre gauge past its line): both motors, much stronger
   await clear(); await force('this.fx.rearSkid = 0.9; this.tyreG = 1.6'); await frames(60);
   c = await calls(); const big = c.slice(-3);
-  ok(inRange(c) && big.every((o) => o.weakMagnitude >= 0.8 && o.strongMagnitude >= 0.6), 'a slide close to the crash: both motors, hard (' + big.map((o) => o.weakMagnitude + '/' + o.strongMagnitude).join(' ') + ')');
+  ok(inRange(c) && big.every((o) => o.weakMagnitude >= 0.65 && o.strongMagnitude >= 0.5), 'a slide close to the crash: both motors, hard - the top is 0.8 since GAIN 0.75 (' + big.map((o) => o.weakMagnitude + '/' + o.strongMagnitude).join(' ') + ')');
   // the front coming down after a wheelie: one thump, sent within a frame
   await force(null); await frames(60); await clear();
   await force('if (!window.LANDED) { window.LANDED = 1; this.fx.landing = 0.6; }'); await frames(2);      // (the step in one frame, the effect as the next begins: 17 ms)
@@ -87,7 +87,7 @@ try {
   await force(null); await frames(30); await clear();
   await force('if (!window.CRASHED) { window.CRASHED = 1; this.fx.crashStart = true; }'); await frames(30); await force(null);
   c = await calls();
-  ok(inRange(c) && c.some((o) => o.strongMagnitude >= 0.8) && c.filter((o) => o.strongMagnitude >= 0.8).length <= 3, 'a crash: a strong hit for 0.25 s (' + c.map((o) => o.strongMagnitude).join(' ') + ')');
+  ok(inRange(c) && c.some((o) => o.strongMagnitude >= 0.7) && c.filter((o) => o.strongMagnitude >= 0.7).length <= 3, 'a crash: a strong hit for 0.25 s (' + c.map((o) => o.strongMagnitude).join(' ') + ')');
 
   // a pad that cannot vibrate, then no pad: the ride goes on, no errors
   await force('this.surf = AX.SURF.KERB; this.fx.kerb = 0.9');
