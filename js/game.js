@@ -2468,6 +2468,19 @@
     sc.addEventListener('scroll', edges, { passive: true }); edges();
   }
   window.addEventListener('resize', () => document.querySelectorAll('.bb-scroll').forEach((sc) => sc.dispatchEvent(new Event('scroll'))));
+  /* the pad's right stick up / down scrolls the board on the time trial's page (it only went with the mouse - Benedikt 2026-12-04: "im
+     Leaderboard mit dem Controller nicht scrollen"); there it does not tilt the garage camera. Full stick about 30 places a second, on a
+     curve so a light push reads slowly; the fraction a frame leaves is kept for the next. Returns whether it took the stick */
+  const BOARD_STICK = 1000;      // [px/s] at full stick
+  let boardRest = 0;
+  function boardStick(y, dt) {
+    if (G.state !== 'menu' || MS.scr !== 'tt') return false;
+    const sc = document.querySelector('#mMain .pg-board .bb-scroll'); if (!sc) return false;
+    if (!y) { boardRest = 0; return true; }
+    const v = boardRest + Math.sign(y) * Math.pow(Math.abs(y), 1.6) * BOARD_STICK * dt, px = Math.trunc(v);
+    boardRest = v - px; if (px) { const was = sc.scrollTop; sc.scrollTop = was + px; if (sc.scrollTop === was) boardRest = 0; }
+    return true;
+  }
   // the board's bike tabs (all bikes and one per bike): the full names, closer together (tight) when they do not fit the row, then the bikes'
   // short names, then those closer together; when even those do not fit (a narrow window) the row scrolls, the chosen tab is brought into
   // view, and a fade at an edge says there is more that way
@@ -2892,7 +2905,8 @@
   const GARAGE_LOOK = { exp: 1.0, bloom: 0.45, vig: 0.36, sat: 1.05 };
   function garageFrame(dt) {
     const R = AX.Garage.STICK_RAD * dt;
-    G._orbit = AX.Garage.orbitStep(G._orbit, { dYaw: ORBIT.dYaw + ORBIT.stickX * R, dPitch: ORBIT.dPitch + ORBIT.stickY * R }, dt); ORBIT.dYaw = ORBIT.dPitch = 0;      // (the stick turns it the way a drag in the same direction does)
+    const sy = boardStick(ORBIT.stickY, dt) ? 0 : ORBIT.stickY;      // (on the time trial's page the stick's up / down scrolls the board)
+    G._orbit = AX.Garage.orbitStep(G._orbit, { dYaw: ORBIT.dYaw + ORBIT.stickX * R, dPitch: ORBIT.dPitch + sy * R }, dt); ORBIT.dYaw = ORBIT.dPitch = 0;      // (the stick turns it the way a drag in the same direction does)
     const q = AX.Garage.camPose(G._orbit, AX.Garage.center());
     camera.position.set(q.pos.x, q.pos.y, q.pos.z); camera.up.set(0, 1, 0); camera.lookAt(q.look.x, q.look.y, q.look.z);
     if (camera.fov !== 30) { camera.fov = 30; camera.updateProjectionMatrix(); }
