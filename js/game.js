@@ -1008,6 +1008,11 @@
     const fov = 66 + clamp(p.speed / 68, 0, 1) * 8; if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = G.poleCut ? fov : damp(camera.fov, fov, 2, dt); camera.updateProjectionMatrix(); }      // (a cut to this camera: its own lens at once, not eased over from the last one)
     G.poleCut = false; G.camLook.set(p.x, p.y || 0, p.z); G.camPos.copy(camera.position); post.tilt = 0; post.focusY = 0.5;
   }
+  /* the helmet cam in a wheelie (povCamera): the eye's height is held within [down, up] of where it is with the bike level [model units], from
+     a few degrees of wheelie on (hold: pitch [rad], 3 .. 17 deg); past look [rad] of pitch the view looks up no further. Looking past the tank
+     is the player's own: the body keys / right stick lean him out (povMove) */
+  const POV_WHEELIE = { hold: [0.05, 0.3], down: 0.1, up: 0.08, look: 0.35 };
+  const _hpU = new THREE.Vector3(), _mU = new THREE.Matrix4();
   function povCamera(p, dt) {
     const v = viewedVis(), rig = v.rider; v.root.updateMatrixWorld(true);
     // arcade cockpit cam: the eye is a fixed point over the bike's centre line, not the rider's head - hanging off,
@@ -1024,10 +1029,12 @@
     if (Math.abs(AX.wrapAngle(yT - G.povYaw)) > 1.2) G.povYaw = yT;     // respawned or spun: no long swing round
     G.povYaw += AX.wrapAngle(yT - G.povYaw) * (1 - Math.exp(-8 * dt));
     G.povRoll = damp(G.povRoll, p.lean * 0.3, 4, dt);            // the rider holds his head nearly level: the horizon tilts less than a third as far as the bike
-    G.povPitch = damp(G.povPitch, Math.max(-0.2, p.pitch) * 0.3, 3, dt);
-    // a steep wheelie: the eye rides up over the tank (it would stare at the tank cap from 50 deg on, as the bike stands up in front of it) -
-    // eased in from 40 to 86 deg, 0.6 m at most, so the bars, the dash and the road stay in shot right up to the loop (102 deg)
-    G.povTip = damp(G.povTip || 0, Math.max(0, p.pitch), 3, dt); const povLift = 0.6 * smoothstep(0.7, 1.5, G.povTip);
+    // a wheelie: the rider's head stays about where it was. The eye still rides with the bike (so it never ends up inside it), but it does not
+    // climb with it: its height is held near where it is with the bike level (POV_WHEELIE), and the view looks up only a few degrees, whatever
+    // the pitch. To see past the tank he leans out himself (body keys, povMove)
+    G.povTip = damp(G.povTip || 0, Math.max(0, p.pitch), 3, dt);
+    G.povPitch = damp(G.povPitch, Math.max(-0.2, Math.min(p.pitch, POV_WHEELIE.look)) * 0.3, 3, dt);
+    const PW = POV_WHEELIE, wHold = smoothstep(PW.hold[0], PW.hold[1], G.povTip);
     G.povSlope = damp(G.povSlope, Math.atan(p.slope || 0), 2, dt);
     G.povLook = damp(G.povLook, clamp(p.lean * 0.15, -0.2, 0.2), 1.5, dt);
     _hp.set(G.povB.x, G.povB.y, 0);                                    // the eye rides on the bike's centre line ...
@@ -1036,7 +1043,11 @@
       const h = rig.hang || 0, tk = rig.tuck || 0, si = rig.sit || 0, o = G.povOff || (G.povOff = new THREE.Vector3());
       o.x = damp(o.x, tk * pm[2] - si * 0.03, 6, dt); o.y = damp(o.y, -tk * pm[1] + si * 0.03 - Math.abs(h) * 0.025, 6, dt); o.z = damp(o.z, h * pm[0], 6, dt); _hp.add(o);
     }
-    v.susG.localToWorld(_hp); _hp.y += povLift * (v.scale || 1);
+    if (wHold > 0) {
+      // where the eye would be with the bike level (its frames without the pitch: about the rear axle, the body's offset cancels it)
+      const sc = v.scale || 1; _mU.copy(v.root.matrixWorld).multiply(v.leanG.matrix).multiply(v.susG.matrix); _hpU.copy(_hp).applyMatrix4(_mU);
+      v.susG.localToWorld(_hp); const dy = _hp.y - _hpU.y; _hp.y = _hpU.y + lerp(dy, clamp(dy, -PW.down * sc, PW.up * sc), wHold);
+    } else v.susG.localToWorld(_hp);
     _e.set(0, -G.povYaw, G.povSlope + G.povPitch - (pf ? pf[2] : nk ? 0.31 : 0.18), 'YZX'); _q.setFromEuler(_e);
     _q2.setFromAxisAngle(V3Y, -Math.PI / 2 - G.povLook); _q.multiply(_q2);
     _q2.setFromAxisAngle(V3Z, -G.povRoll); _q.multiply(_q2);

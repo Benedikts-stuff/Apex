@@ -814,6 +814,7 @@
       exhaustPos(out) { return (MD && BMOD ? out.set(EX[0].x, EX[0].y, EX[0].z) : CORSA ? out.set(-0.87 * wb / 1.42, 0.876, 0) : SUP ? out.set(-0.73 * wb / 1.42, 0.55, 0.205) : st.exhaust === 'under' ? out.set(-0.78, 0.82, 0) : out.set(-0.5, 0.6, 0.16)).applyMatrix4(susG.matrixWorld); }
     };
     shadowProxies(rootG, bike);
+    setTimeout(() => { if (!bike.hull) crashHull(bike); if (!bike.tsec) bike.tsec = [tyreSection(wheelF), tyreSection(wheelR)]; }, 0);      // (its hard parts and its tyres' sections, for crashRest and tyreSit: some 30 ms for a new model - now, while it is being set up, not in its first corner)
     if (batched) riderRig.group.traverse((o) => { if (o.isMesh && o.userData.rb) RB.add(o, bike); });
     else riderRig.group.traverse((o) => {   // stand-alone rider (ghost): give each limb its own coloured geometry back
       if (!o.isMesh || !o.userData.rb) return; const d = o.userData.rb, g = o.geometry.clone(); if (d.scale) g.applyMatrix4(d.scale);
@@ -1360,11 +1361,133 @@ float axContact( vec3 vp ) {
     const e = _gm.elements, gp = rig.gp || (rig.gp = [[0, 0, 0, 0], [0, 0, 0, 0]]);
     for (let s = 0; s < 2; s++) { const gz = G[1 + s], gx = G[3], q = gp[s]; q[0] = e[1] - gx * e[0] - gz * e[2]; q[1] = e[5] - gx * e[4] - gz * e[6]; q[2] = e[9] - gx * e[8] - gz * e[10]; q[3] = e[13] - gx * e[12] - gz * e[14] - G[0]; }
   }
+  /* where the lean frame sits for a lean phi (out: its position), rolling on the tyres: modelled tyres on the real (elliptical) section of the rear tyre,
+     the narrower front one let down onto the road too (returned: how much further down it is), else on the tyre's round profile */
+  function leanRoll(vis, phi, out) {
+    if (vis.tyre) {
+      const T = vis.tyre, c = Math.cos(phi), s = Math.sin(phi), q = Math.sqrt(T.ar * T.ar * c * c + T.br * T.br * s * s), qf = Math.sqrt(T.af * T.af * c * c + T.bf * T.bf * s * s);
+      out.set(0, q - T.ar * c, -((T.br * T.br - T.ar * T.ar) * s * c / q + T.ar * s));
+      return ((q - T.ar * c) - (qf - T.af * c)) / Math.max(c, 0.45);
+    }
+    out.set(0, vis.rT * (1 - Math.cos(phi)), -vis.rT * Math.sin(phi)); return 0;
+  }
+  /* a bike's hard parts: per mesh of the bike (not the rider, not the exhaust flames) the vertices that stick out furthest, in its own frame - the
+     support points along 64 directions, found once per geometry (HULLS: the bikes of one model share them) */
+  const HULLS = new Map(), HULL_DIRS = [];
+  for (let k = 0; k < 64; k++) { const y = 1 - (k + 0.5) / 32, r = Math.sqrt(1 - y * y), a = k * 2.39996; HULL_DIRS.push([Math.cos(a) * r, y, Math.sin(a) * r]); }
+  function crashHull(vis) {
+    if (vis.hull) return vis.hull;
+    const out = [], skip = new Set([vis.rider.group].concat(vis.flame ? vis.flame.meshes : []));
+    vis.root.traverse((m) => {
+      if (!m.isMesh || m.isInstancedMesh || m.userData.shadowProxy || !m.geometry || !m.geometry.attributes.position) return;      // (the shadow copies: the same shapes again)
+      for (let a = m; a; a = a.parent) if (skip.has(a)) return;
+      let pts = HULLS.get(m.geometry);
+      if (!pts) {
+        const P = m.geometry.attributes.position, nd = HULL_DIRS.length, best = new Float64Array(nd).fill(-Infinity), at = new Int32Array(nd);
+        for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i); for (let k = 0; k < nd; k++) { const D = HULL_DIRS[k], d = x * D[0] + y * D[1] + z * D[2]; if (d > best[k]) { best[k] = d; at[k] = i; } } }
+        pts = [...new Set(at)].map((i) => new THREE.Vector3(P.getX(i), P.getY(i), P.getZ(i))); HULLS.set(m.geometry, pts);
+      }
+      if (pts.length) out.push({ m, pts });
+    });
+    return (vis.hull = out);
+  }
+  /* a crash: the bike goes down onto its side only as far as its hard parts let it - the bars, a cylinder, a peg, the front wheel - and lies on them
+     (each part's points in the lean frame; the largest lean, up to the one asked for, at which none of them is below the road, found by halving);
+     then, where the ground you see is uneven (a verge, a bank), it is lifted until nothing is in it. Looks only: the physics' lean stays as it is */
+  const _hm = new THREE.Matrix4(), _hm2 = new THREE.Matrix4(), _hv = new THREE.Vector3(), _hl = new THREE.Vector3(), _hw6 = new Float64Array(10), _hx6 = new Float64Array(10), _hy6 = new Float64Array(10), _hz6 = new Float64Array(10);
+  let _hpts = new Float32Array(4096);
+  // the tyres themselves, densely: their sections turned round the axle in 16 steps (a tyre lying on a bank goes in on its flank, between hull points)
+  function tyreRings(vis) {
+    if (vis.rings) return vis.rings;
+    const S = vis.tsec || (vis.tsec = [tyreSection(vis.wheelF), tyreSection(vis.wheelR)]);
+    return (vis.rings = [vis.wheelF, vis.wheelR].map((m, j) => { const Q = S[j], pts = [];
+      for (let i = 0; i < Q.length; i += 2) for (let k = 0; k < 16; k++) { const t = k * Math.PI / 8; pts.push(new THREE.Vector3(Math.cos(t) * Q[i + 1], Math.sin(t) * Q[i + 1], Q[i])); }
+      return { m, pts }; }));
+  }
+  function crashRest(vis, p) {
+    const H = crashHull(vis).concat(tyreRings(vis)), phi0 = vis.leanG.rotation.x; if (!H.length || Math.abs(phi0) < 0.35) return;
+    vis.root.updateMatrixWorld(true); _hm.copy(vis.leanG.matrixWorld).invert();
+    let n = 0;
+    for (const h of H) { _hm2.multiplyMatrices(_hm, h.m.matrixWorld); for (const q of h.pts) { if (n + 3 > _hpts.length) { const b = new Float32Array(_hpts.length * 2); b.set(_hpts); _hpts = b; } _hv.copy(q).applyMatrix4(_hm2); _hpts[n++] = _hv.x; _hpts[n++] = _hv.y; _hpts[n++] = _hv.z; } }
+    // (the nose goes down as far as the narrower front tyre lets it at each lean: the points turn about the rear axle by the change in that)
+    const nose = vis.susp && p.pitch >= 0, ax = -vis.hx, ay = vis.Rr, d0 = nose ? leanRoll(vis, phi0, _hl) : 0;
+    const low = (phi) => {
+      const dF = leanRoll(vis, phi, _hl), c = Math.cos(phi), s = Math.sin(phi), t = nose ? -(dF - d0) / (2 * vis.hx) : 0, ct = Math.cos(t), st = Math.sin(t); let m = Infinity;
+      for (let i = 0; i < n; i += 3) { const y = ay + (_hpts[i] - ax) * st + (_hpts[i + 1] - ay) * ct, r = _hl.y + y * c - _hpts[i + 2] * s; if (r < m) m = r; }
+      return m;
+    };
+    const TOL = -0.012;      // (the tyres' own centimetre: the profile rolls them, they must not hold the bike up)
+    let phi = phi0;
+    if (low(phi0) < TOL) { let a = 0, b = phi0; for (let k = 0; k < 14; k++) { const mid = (a + b) / 2; if (low(mid) < TOL) b = mid; else a = mid; } phi = a; }
+    if (phi !== phi0) { const dF = leanRoll(vis, phi, vis.leanG.position); vis.leanG.rotation.x = phi; vis.rider.bikeLean = phi; if (nose) vis.pitchG.rotation.z = p.pitch - dF / (2 * vis.hx); }
+    const trk = p.track; if (!trk || !trk.roadY) return;
+    // the ground under it as drawn: sampled under its middle, 1.3 m ahead and behind and 0.65 and 1.3 m to either side (between them straight
+    // lines, so a bank or the road's edge is followed) to find the points most in it, then taken exactly under those (the ten worst); it is
+    // lifted out by the most any of them is in
+    vis.root.updateMatrixWorld(true);
+    const lift0 = vis.root.position.y, cx = vis.root.position.x, cz = vis.root.position.z, fx = Math.cos(p.yaw), fz = Math.sin(p.yaw), R = 1.3;
+    const y0 = drawnY(trk, p.idx, cx, cz), yF = drawnY(trk, p.idx, cx + fx * R, cz + fz * R), yB = drawnY(trk, p.idx, cx - fx * R, cz - fz * R);
+    const yL = drawnY(trk, p.idx, cx - fz * R, cz + fx * R), yR = drawnY(trk, p.idx, cx + fz * R, cz - fx * R), r2 = R / 2;
+    const yl = drawnY(trk, p.idx, cx - fz * r2, cz + fx * r2), yr = drawnY(trk, p.idx, cx + fz * r2, cz - fx * r2);      // (across, half way out too: a verge steepens)
+    const across = (w, y1, y2) => (Math.abs(w) <= r2 ? (y1 - y0) * Math.abs(w) / r2 : y1 - y0 + (y2 - y1) * (Math.abs(w) - r2) / r2);
+    const ground = (x, z) => { const u = (x - cx) * fx + (z - cz) * fz, w = -(x - cx) * fz + (z - cz) * fx; return y0 + u * (u >= 0 ? yF - y0 : y0 - yB) / R + (w >= 0 ? across(w, yl, yL) : across(w, yr, yR)); };
+    const NW = _hw6.length, worst = _hw6; worst.fill(-Infinity); const wx = _hx6, wy = _hy6, wz = _hz6;
+    for (const h of H) for (const q of h.pts) {
+      _hv.copy(q).applyMatrix4(h.m.matrixWorld); const g = ground(_hv.x, _hv.z) - _hv.y; let k = NW - 1; if (g <= worst[k]) continue;
+      while (k > 0 && g > worst[k - 1]) { worst[k] = worst[k - 1]; wx[k] = wx[k - 1]; wy[k] = wy[k - 1]; wz[k] = wz[k - 1]; k--; }
+      worst[k] = g; wx[k] = _hv.x; wy[k] = _hv.y; wz[k] = _hv.z;
+    }
+    let lift = 0;
+    for (let k = 0; k < NW; k++) if (worst[k] > -0.3) { const g = drawnY(trk, p.idx, wx[k], wz[k]) - wy[k]; if (g > lift) lift = g; }
+    if (lift > 0) { vis.root.position.y = lift0 + lift; vis.root.updateMatrixWorld(true); }
+  }
+  /* leaned over, a tyre's flank is what you see touch the road - and the centimetre it sits in the road upright (the drawn road lies 2 cm over the
+     plane the bike stands on, the bike 0.6 cm over that: a loaded tyre's flat) would cut its flank. Once a frame, for each wheel: how far its lowest
+     point is in the road as drawn; how much it is let up (vis.tl, [m]: syncBike adds it to the wheel's height next frame) eases towards what leaves
+     it SIT in: the old centimetre upright, 2 mm from 30 deg of lean on. Looks only.
+     The lowest point of a wheel, whichever way it is turned, comes from its section (tyreSection: per slice across the wheel, the largest radius) */
+  const SIT = [0.013, 0.002, 0.15, 0.5];      // [m] in the road upright, leaned over; [rad] the lean over which it goes from one to the other
+  function tyreSection(w) {
+    let lo = Infinity, hi = -Infinity; const pts = [], v = new THREE.Vector3();
+    w.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(w.matrixWorld).invert(), m = new THREE.Matrix4();
+    w.traverse((o) => { if (!o.isMesh || o.userData.shadowProxy || !o.geometry || !o.geometry.attributes.position) return; m.multiplyMatrices(inv, o.matrixWorld); const P = o.geometry.attributes.position;
+      for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m); pts.push(v.z, Math.hypot(v.x, v.y)); if (v.z < lo) lo = v.z; if (v.z > hi) hi = v.z; } });
+    const N = 24, r = new Float32Array(N).fill(0), d = (hi - lo) / N || 1;
+    for (let i = 0; i < pts.length; i += 2) { const k = Math.min(N - 1, Math.floor((pts[i] - lo) / d)); if (pts[i + 1] > r[k]) r[k] = pts[i + 1]; }
+    const out = []; for (let k = 0; k < N; k++) if (r[k] > 0) out.push(lo + (k + 0.5) * d, r[k]);      // [across, radius, ...] in the wheel's frame (its axle: z)
+    return out;
+  }
+  const _tc = new THREE.Vector3(), _ta = new THREE.Vector3(), _tw = new THREE.Vector3();
+  // a wheel's lowest point in the world (out: _tw), from its section Q, however it is turned - lowest towards the ground's normal n (default: straight up)
+  const _tn = new THREE.Vector3();
+  function wheelLow(w, Q, n) {
+    const e = w.matrixWorld.elements, sc = Math.hypot(e[8], e[9], e[10]); _tc.set(e[12], e[13], e[14]); _ta.set(e[8], e[9], e[10]).multiplyScalar(1 / sc);      // the axle's middle and its direction (and the wheel's scale in the world)
+    if (n) _tn.copy(n); else _tn.set(0, 1, 0);
+    const na = _tn.dot(_ta); let dx = -_tn.x + na * _ta.x, dy = -_tn.y + na * _ta.y, dz = -_tn.z + na * _ta.z; const dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl;      // into the ground, across the axle
+    let best = Infinity; _tw.set(0, 0, 0);
+    for (let i = 0; i < Q.length; i += 2) {
+      const a = Q[i] * sc, r = Q[i + 1] * sc, x = _tc.x + a * _ta.x + r * dx, y = _tc.y + a * _ta.y + r * dy, z = _tc.z + a * _ta.z + r * dz, h = x * _tn.x + y * _tn.y + z * _tn.z;
+      if (h < best) { best = h; _tw.set(x, y, z); }
+    }
+    return _tw;
+  }
+  function tyreSit(vis, p, dt) {
+    const trk = p.track; if (!trk || !trk.roadY || !trk.py) return;
+    const tl = vis.tl || (vis.tl = [0, 0]), phi = Math.abs(vis.leanG.rotation.x);
+    if (phi < SIT[2] * 0.5 && tl[0] === 0 && tl[1] === 0) return;      // (upright: nothing to do)
+    const S = vis.tsec || (vis.tsec = [tyreSection(vis.wheelF), tyreSection(vis.wheelR)]);
+    vis.root.updateMatrixWorld(true);
+    const sit = lerp(SIT[0], SIT[1], smoothstep(SIT[2], SIT[3], phi)), k = 1 - Math.exp(-12 * Math.min(dt, 0.05));
+    [vis.wheelF, vis.wheelR].forEach((w, j) => {
+      const q = wheelLow(w, S[j]), pen = drawnY(trk, p.idx, q.x, q.z) - q.y;
+      tl[j] += (pen < -0.1 ? 0 - tl[j] : clamp(tl[j] + pen - sit, 0, 0.03) - tl[j]) * k;      // (well off the road - a wheelie, a stoppie, a jump: it lets go)
+    });
+  }
   function syncBike(vis, p, dt, time) {
     const spec = vis.spec, maxLean = spec.maxLean * Math.PI / 180;
     // each wheel stands on the road where it actually is: height and pitch come from the surface under the two contact patches
     let gy = p.y || 0, gs = Math.atan(p.slope || 0); const trk = p.track;
-    if (trk && trk.py && trk.roadY && !p.crashed) {
+    if (trk && trk.py && trk.roadY) {      // (a crash too: a bike that slides off onto the verge lies on the ground you see there, not on the road's plane carried on)
       const hw = vis.hx * vis.scale, cx = Math.cos(p.yaw) * hw, cz = Math.sin(p.yaw) * hw;
       const yF = standY(trk, p.idx, p.x + cx, p.z + cz), yR = standY(trk, p.idx, p.x - cx, p.z - cz);
       gy = (yF + yR) / 2; gs = Math.atan2(yF - yR, 2 * hw);
@@ -1372,6 +1495,8 @@ float axContact( vec3 vp ) {
     // the suspension as the physics has it (p.suspF / p.suspR: how far each end is in [m]; below 0 that wheel is off the road, and the bike with it)
     const SU = p.suspF != null && p.spec && !p.crashed ? p.spec.susp || AX.SUSP : null;
     if (SU) { const gF = Math.max(0, -p.suspF), gR = Math.max(0, -p.suspR); gy += (gF + gR) / 2; gs += Math.atan2(gF - gR, 2 * vis.hx * vis.scale); }
+    // leaned over, each tyre is let up out of the road by what tyreSit measured last frame (upright it keeps the centimetre it always had)
+    if (vis.tl && !p.crashed) { const lF = vis.tl[0], lR = vis.tl[1]; gy += (lF + lR) / 2; gs += Math.atan2(lF - lR, 2 * vis.hx * vis.scale); }
     // the rear going light under hard braking (not a slide: that is the physics' own): it wanders a little left and right
     // round the front tyre, which keeps its line - a soft, irregular swing of 1-3 degrees, one and a half a second; a hard
     // downshift on the brakes kicks it once (the rear hops). Looks only - the line, the camera and the replays stay as they are.
@@ -1415,11 +1540,7 @@ float axContact( vec3 vp ) {
     const phi = clamp(p.lean * (1 + (mfit && mfit.style === 'motard' ? 0.06 : -0.13) * hangIn), -lv, lv) + jit * 0.6 + W.r * 0.5;     // hanging off lets the bike itself stay more upright; pushed down supermoto-style it leans a little further than its rider - but never so far that the bars reach the road
     vis.leanG.rotation.x = phi;
     let dFront = 0;
-    if (vis.tyre) {   // modelled tyres: roll on the real (elliptical) section of the rear tyre, and let the narrower front one down onto the road too
-      const T = vis.tyre, c = Math.cos(phi), s = Math.sin(phi), q = Math.sqrt(T.ar * T.ar * c * c + T.br * T.br * s * s), qf = Math.sqrt(T.af * T.af * c * c + T.bf * T.bf * s * s);
-      vis.leanG.position.set(0, q - T.ar * c, -((T.br * T.br - T.ar * T.ar) * s * c / q + T.ar * s));
-      dFront = ((q - T.ar * c) - (qf - T.af * c)) / Math.max(c, 0.45);
-    } else vis.leanG.position.set(0, vis.rT * (1 - Math.cos(phi)), -vis.rT * Math.sin(phi));   // roll on the tyre's round profile
+    dFront = leanRoll(vis, phi, vis.leanG.position);
     if (vis.wear && !p.crashed && p.speed > 0.5) {
       const T = vis.tyre, c = Math.cos(phi), s = Math.sin(phi), ds = p.speed * dt, blur = smoothstep(3, 14, p.speed);
       tyreWork(vis.wear[1], T.br * s / Math.sqrt(T.ar * T.ar * c * c + T.br * T.br * s * s), ds, Math.max(clamp(Math.abs(p.slipAngle || 0) * 4.5 - 0.22, 0, 1), clamp((p.spin || 0) * 1.3 - 0.1, 0, 1)));
@@ -1499,7 +1620,8 @@ float axContact( vec3 vp ) {
     vis.wheelR.rotation.z -= rollR; vis.wheelF.rotation.z -= p.pitch > 0.06 ? roll * 0.6 : roll;
     // steering: counter-steers into a slide, turns in at walking pace; the front wheel keeps its line while the rear wanders (psi)
     const pvw = vis.rider.pov ? 0.6 : 1.1, pvm = Math.min(vis.rider.pov ? 0.32 : 0.55, vis.steerMax || 9);   // seen from the saddle, the bars need far less opposite lock to read as a slide
-    const st = p.crashed && !p.riderOn ? 0.5 * (p.crashSide || 1) : clamp(-p.slipAngle * pvw - psi + p.steer * lerp(0.42, 0.03, smoothstep(2, 14, p.speed)), -pvm, pvm);
+    const st0 = p.crashed && !p.riderOn ? 0.5 * (p.crashSide || 1) : clamp(-p.slipAngle * pvw - psi + p.steer * lerp(0.42, 0.03, smoothstep(2, 14, p.speed)), -pvm, pvm);
+    const st = p.crashed ? clamp(st0, -0.2, 0.2) : st0;      // (going down and lying, the bars turned no more than this: turned further, about a steering axis that lies nearly flat, the front wheel swings into the road)
     vis.steerVis = damp(vis.steerVis, st, 16, dt); vis.steerG.rotation.y = -vis.steerVis + (p.headShake ? Math.sin(time * 38) * 0.14 * p.headShake : 0);   // tank-slapper after a fast landing
     if (vis.steerStop) vis.steerG.rotation.y = clamp(vis.steerG.rotation.y, -vis.steerMax, vis.steerMax);      // (a hard lock, the TEMPESTA and the FUMO: not past it in a crash or a slapper either)
     // front wheel
@@ -1519,6 +1641,8 @@ float axContact( vec3 vp ) {
         T.g.rotation.z = Math.atan2(_tb.y - T.P.y, _tb.x - T.P.x) - T.a0;
       }
     } else { _fw.set(hx, vis.Rf - dFront, 0).applyMatrix4(vis.bodyG.matrixWorld); vis.wfHolder.parent.worldToLocal(_fw); vis.wfHolder.position.copy(_fw); }   // unsprung: keep the axle where the body says it is
+    if (p.crashed) crashRest(vis, p);      // (down on its hard parts, not through them)
+    else tyreSit(vis, p, dt);
     // brake light
     const br = (p.brake + (p.rearBrake || 0)) > 0.08 && !p.crashed;
     const bl = br ? (p.brake > 0.8 && p.speed > 12 && Math.sin(time * 37.7) < 0 ? 0.3 : 1) : 0;      // hard on the brakes: it flashes, six times a second
