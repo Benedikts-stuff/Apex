@@ -59,6 +59,14 @@
   const FR_PUSH = 0.35, FR_SLIP = 0.2, FR_DOWN = 0.8;    // front: pushing this hard (0-1) this long, it slips (twitch); this long and it folds
   const HS = [15 * DEG, 30 * DEG];       // throttle snapped shut leaned over in a slide this big (no slip under way): a jolt / a highside
   const HS_KICK_T = 0.15;               // ... the jolt: the bike is stood up by that much lean rate over this long (a swell, not a step)
+  /* leaned over in a wheelie (Benedikt 2026-12-05: "im Wheelie sehr viel Schräglage ... auch bei hohen Geschwindigkeiten ... Wir müssen
+     einstellen, dass man, wenn man so was macht, auch stürzt ... abhängig von der Geschwindigkeit"). The rear tyre alone carries the bike, the
+     side force of the lean and the drive that holds the front up, and with no front wheel on the road nobody counter-steers. With the front up
+     (WL_PITCH: from 10 deg, fully from 20) the bike takes WL_LEAN[0] of lean at WL_V[0] [m/s], only WL_LEAN[1] from WL_V[1] on; leaned past it
+     the rear builds up (the howl, the gauge) - WL_T seconds at WL_OVER over, at speed (1 + WL_FAST) times faster - and then lets go: the slip
+     window (RUT_WIN, at speed shortened to WL_WIN), saved by bringing the front down, rolling off or standing the bike up; else a lowside.
+     Landing the front leaned over at speed shakes the bars harder (WL_LAND) */
+  const WL_LEAN = [28 * DEG, 11 * DEG], WL_V = [14, 39], WL_PITCH = [10 * DEG, 20 * DEG], WL_OVER = 6 * DEG, WL_T = 0.3, WL_FAST = 1, WL_WIN = 0.65, WL_LAND = 1;
   const RUT_UP_FADE = 0.15;             // the slide stands the bike up less once the rear has let go: that comes and goes over this long [s], not at once
   const ABS_HZ = 12;                    // ABS: how often a second it lets the brake go and grabs again
   const TC_FLOOR = 0.3;                  // traction control never cuts the drive below this share of the rear's grip
@@ -238,7 +246,7 @@
       this.lean = 0; this.leanVel = 0; this.pitch = 0; this.pitchVel = 0; this.steer = 0;
       this.gear = 0; this.rpm = this.spec.idle * 2; this.shiftT = 0;
       this.crashed = false; this.riderOn = false; this.ghostT = 2.2; this.offT = 0;
-      this.fx.respawn = true; this.omCap = null; this.rutYaw = 0; this.rutA = this.rutT = this.rutW0 = this.rutKickT = this.rutAdd = this.frT = this.riskWarn = 0; this.rutOm0 = null; this.sus = null; this.susVf = null; this.gLoad = 1; this.loadR = this.loadF = 1; this.airF = this.airR = false;
+      this.fx.respawn = true; this.omCap = null; this.rutYaw = 0; this.rutA = this.rutT = this.rutW0 = this.rutKickT = this.rutAdd = this.frT = this.riskWarn = this.wlA = 0; this.rutWh = false; this.rutOm0 = null; this.sus = null; this.susVf = null; this.gLoad = 1; this.loadR = this.loadF = 1; this.airF = this.airR = false;
       // nothing of the ride before the fall comes along: no slide still being pushed or held, no locked rear, no shaking bars, no
       // throttle a moment ago (for the highside), no timers half run down
       this.speed = this.vf = 3; this.vl = 0; this.omega = 0; this.slipAngle = 0; this.throttle = this.brake = this.rearBrake = this.rearLock = this.spin = 0;
@@ -674,7 +682,7 @@
       if (this.pitch > 0 || (this.pitch === 0 && (aNet > aBal || this.pitchVel > 0))) {
         this.pitchVel += ((aNet - aBal) * hEff / (J * WHEELIE_J) - (this.pitchVel > 0 ? WHEELIE_DAMP_UP : WHEELIE_DAMP_DOWN) * this.pitchVel) * dt;
         this.pitch += this.pitchVel * dt;
-        if (this.pitch <= 0) { f.landing = clamp(-this.pitchVel / 2.2, 0, 1); this.landF = -this.pitchVel * spec.wheelbase; if (vf > 14) this.headShake = Math.max(this.headShake || 0, f.landing * 0.9 * smoothstep(14, 40, vf) * (1 - 0.5 * (spec.steerDamp || 0))); this.pitch = 0; this.pitchVel = 0; }
+        if (this.pitch <= 0) { f.landing = clamp(-this.pitchVel / 2.2, 0, 1); this.landF = -this.pitchVel * spec.wheelbase; if (vf > 14) this.headShake = Math.max(this.headShake || 0, f.landing * 0.9 * smoothstep(14, 40, vf) * (1 - 0.5 * (spec.steerDamp || 0)) * (1 + WL_LAND * smoothstep(0.15, 0.45, Math.abs(this.lean)))); this.pitch = 0; this.pitchVel = 0; }
       } else {
         const [bf, hf] = qB(q), aStop = G * bf / hf;
         if (this.pitch < 0 || -aNet > aStop) {
@@ -711,6 +719,10 @@
       this.overWarn = clamp(this.overT / (THR_OVER[1] * cX), 0, 1);
       const risk = as.id === 'ai' ? 0 : RISK[as.id] || 0;
       if (!risk && this.overT > THR_OVER[1] * cX) return this.crash('lowside');      // (with RISK this is where the rear lets go instead: below)
+      // leaned over in a wheelie (WL_*): how far past what the rear alone takes, built up over time (this.wlA: 1 = it lets go). Not the AI
+      const wk = as.id === 'ai' ? 0 : smoothstep(WL_PITCH[0], WL_PITCH[1], this.pitch), wv = smoothstep(WL_V[0], WL_V[1], vf);
+      const wlOver = wk > 0 ? (Math.abs(this.lean) - lerp(WL_LEAN[0], WL_LEAN[1], wv)) / WL_OVER * wk : -1;
+      this.wlA = Math.max(0, (this.wlA || 0) + (wlOver > 0 ? wlOver * (1 + WL_FAST * wv) / WL_T : -3) * dt);
       // ---- the limit, with warning (RISK)
       this.thrPk = Math.max(this.throttle, (this.thrPk || 0) - dt / 0.6);       // how far open the throttle was a moment ago
       this.riskWarn = 0; this.riskWarnRear = 0;
@@ -726,9 +738,9 @@
           this.rutT -= dt; this.riskWarn = 1;
           // saved by the throttle rolled off, or by the bike really out of the lean (half of it gone): not by a steering input - the
           // corner ending moves the bars anyway - and not by the few degrees a slide stands the bike up by itself
-          const byThr = this.throttle < this.rutThr0 - RUT_SAVE, byUp = leanA < this.rutLean0 * RUT_UP;
-          if (byThr || byUp) { this.rutT = 0; this.rutA = 0; this.overT = 0; this.rutCool = 0.8; this.riskGrace = RISK_GRACE; if (AX.onRisk && this.isPlayer) AX.onRisk('save', this, byThr ? 'throttle' : 'upright'); }   // saved
-          else if (this.rutT <= 0) { if (AX.onRisk && this.isPlayer) AX.onRisk('down', this); return this.crash('lowside'); }
+          const byThr = this.throttle < this.rutThr0 - RUT_SAVE, byUp = leanA < this.rutLean0 * RUT_UP, byDown = this.rutWh && this.pitch < 0.06;      // (a wheelie's slip: the front put down saves it too)
+          if (byThr || byUp || byDown) { this.rutWh = false; this.wlA = 0; this.rutT = 0; this.rutA = 0; this.overT = 0; this.rutCool = 0.8; this.riskGrace = RISK_GRACE; if (AX.onRisk && this.isPlayer) AX.onRisk('save', this, byThr ? 'throttle' : 'upright'); }   // saved
+          else if (this.rutT <= 0) { this.rutWh = false; if (AX.onRisk && this.isPlayer) AX.onRisk('down', this); return this.crash('lowside'); }
         } else {
           if (this.rutCool > 0) this.rutCool -= dt;
           const over = this.throttle > 0.4 && leanA > 0.45 && !rearUp ? this.util - RUT_U : -1;
@@ -736,9 +748,10 @@
           const overLim = RUT_OVER * THR_OVER[1] * cX / risk;
           // fast, in a tall gear, the engine has far less to give at the wheel: there is more room before the rear lets go
           const rutLim = RUT_A * (1 + RUT_FAST * smoothstep(RUT_FAST_V[0], RUT_FAST_V[1], vf)) / risk;
-          this.riskWarn = this.riskWarnRear = Math.min(1, Math.max(this.rutA / rutLim, this.overT / overLim));
-          if ((this.rutA > rutLim || this.overT > overLim) && this.rutCool <= 0) {
-            this.rutT = this.rutW0 = RUT_WIN / risk; this.rutOm0 = Math.abs(this.omega); this.rutThr0 = this.throttle; this.rutLean0 = leanA; if (AX.onRisk && this.isPlayer) AX.onRisk('slip', this); this.rutKickT = RUT_KICK_T; this.rutSign = turnSign || Math.sign(this.slipAngle) || 1; f.slip = 1;
+          this.riskWarn = this.riskWarnRear = Math.min(1, Math.max(this.rutA / rutLim, this.overT / overLim, this.wlA));
+          const wlGo = this.wlA > 1;      // (leaned over in a wheelie: its own build-up, and at speed a shorter window)
+          if ((this.rutA > rutLim || this.overT > overLim || wlGo) && this.rutCool <= 0) {
+            this.rutWh = wlGo; this.rutT = this.rutW0 = RUT_WIN / risk * (wlGo ? lerp(1, WL_WIN, wv) : 1); this.rutOm0 = Math.abs(this.omega); this.rutThr0 = this.throttle; this.rutLean0 = leanA; if (AX.onRisk && this.isPlayer) AX.onRisk('slip', this); this.rutKickT = RUT_KICK_T; this.rutSign = turnSign || Math.sign(this.slipAngle) || 1; f.slip = 1;
           }
         }
         // front: pushing wide on the brakes leaned over it slips and twitches, then folds - unless the brake comes off or the bike stands up.
@@ -769,6 +782,7 @@
         gPre = Math.max(gPre, Math.min(lr, sr));
         if (lr > 1 && sr > 1) { if (!graceOn) return this.crash('lowside'); edge = true; }
       }
+      if (!risk && graceOn) { gPre = Math.max(gPre, Math.min(1, this.wlA)); if (this.wlA > 1) edge = true; }      // (no RISK: leaned over in a wheelie is one of the instant limits)
       // the instant limits: EDGE_GRACE seconds over the line to catch it, then down. Back under, the time runs back off (twice as fast)
       this.edgeT = edge ? (this.edgeT || 0) + dt : Math.max(0, (this.edgeT || 0) - 2 * dt);
       if (this.edgeT >= EDGE_GRACE) { if (AX.onRisk && this.isPlayer) AX.onRisk('down', this, this.surf === SURF.GRASS || this.surf === SURF.GRAVEL ? 'grass' : 'edge'); return this.crash('lowside'); }
