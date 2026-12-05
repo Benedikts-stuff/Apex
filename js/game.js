@@ -799,10 +799,10 @@
   let povVis = null;      // the model whose head and torso are hidden for the cockpit cams
   function setPov(on) {
     const v = viewedVis(); if (!v) return; const rig = v.rider;
-    if (povVis && povVis !== v) { const r0 = povVis.rider; r0.pov = false; r0.torso.visible = true; r0.helmet.visible = true; if (povVis.dash) povVis.dash.visible = false; povOn = null; }      // switched riders: the last one whole again
+    if (povVis && povVis !== v) { const r0 = povVis.rider; r0.pov = false; r0.torso.visible = true; r0.helmet.visible = true; AX.Models.shadowOnly(r0.torso, false); AX.Models.shadowOnly(r0.helmet, false); if (povVis.dash) povVis.dash.visible = false; povOn = null; }      // switched riders: the last one whole again
     povVis = v;
     if (on === povOn && rig.pov === on) return; povOn = on;      // also checked against the rider itself: after a restart the bike is a new one and still shows everything
-    if (on) G.povReset = true; rig.pov = on; rig.torso.visible = !on; rig.helmet.visible = !on; AX.RiderBatch.setTwoSided(on === 'pov' && !!((rig.fit && rig.fit.pov) || v.povMove));   // on: false, 'pov' (cockpit) or 'chest'
+    if (on) G.povReset = true; rig.pov = on; rig.torso.visible = !on; rig.helmet.visible = !on; AX.Models.shadowOnly(rig.torso, !!on); AX.Models.shadowOnly(rig.helmet, !!on);   // (hidden from the camera, not from the sun) AX.RiderBatch.setTwoSided(on === 'pov' && !!((rig.fit && rig.fit.pov) || v.povMove));   // on: false, 'pov' (cockpit) or 'chest'
     if (on && !v.dash && v.spec.style.dash !== false) makeDash(v); if (v.dash) v.dash.visible = !!on; if (v.ico) v.ico.visible = !!on;
     camera.near = on ? 0.05 : 0.3; camera.updateProjectionMatrix();
   }

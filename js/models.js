@@ -868,12 +868,24 @@
       const proxy = new THREE.Mesh(geo, mat); proxy.castShadow = true; proxy.receiveShadow = false; proxy.visible = false; proxy.userData.shadowProxy = true; parent.add(proxy); PROXIES.add(proxy);
     });
   }
-  // shown for the shadow pass only (see shadowProxies); called once for each renderer that draws bikes
+  /* Parts a camera hides because it sits right at them (game.js setPov: the torso and the helmet in FAHRERSICHT and BRUSTKAMERA) still
+     throw their shadow: hidden, three.js would leave them out of the shadow map as well, and the rider's shadow on the road had no head.
+     shadowOnly(o, true) marks one; it is shown for the shadow pass only (hookShadows), while its rider is shown at all. (The limbs such a
+     camera hides: AX.RiderBatch's shadow-only pieces, below.) */
+  const SHADOW_ONLY = new Set();
+  function shadowOnly(o, on) { if (o) { if (on) SHADOW_ONLY.add(o); else SHADOW_ONLY.delete(o); } }
+  const _shown = [];
+  // shown for the shadow pass only (see shadowProxies, shadowOnly); called once for each renderer that draws bikes
   function hookShadows(renderer) {
     const sm = renderer.shadowMap, draw = sm.render.bind(sm);
     sm.render = function (lights, scene, camera) {
       for (const p of PROXIES) p.visible = true;
-      try { draw(lights, scene, camera); } finally { for (const p of PROXIES) p.visible = false; }
+      for (const o of SHADOW_ONLY) {
+        if (o.visible) continue;
+        let p = o.parent; while (p && p.visible) p = p.parent; if (p) continue;      // (its rider, or the bike, hidden: no shadow either)
+        o.visible = true; _shown.push(o);
+      }
+      try { draw(lights, scene, camera); } finally { for (const p of PROXIES) p.visible = false; for (const o of _shown) o.visible = false; _shown.length = 0; }
     };
   }
   AX.BIKE_SCALE = 1.28;
@@ -972,7 +984,7 @@ float axContact( vec3 vp ) {
   function sphGeo() { return withWhite(new THREE.SphereGeometry(1, 14, 10)); }
   const _bm = new THREE.Matrix4();
   const RB = AX.RiderBatch = {
-    geos: {}, ims: {}, entries: [], scene: null, cap: 32, mat: null,
+    geos: {}, ims: {}, shIms: {}, entries: [], scene: null, cap: 32, mat: null,
     geo(key, make) { return this.geos[key] || (this.geos[key] = make()); },
     add(mesh, owner) { mesh.visible = false; this.entries.push({ mesh, owner, key: mesh.userData.rb.key, col: mesh.userData.rb.col.isColor ? mesh.userData.rb.col.clone() : lin(mesh.userData.rb.col), scale: mesh.userData.rb.scale || null }); },
     remove(owner) { this.entries = this.entries.filter((e) => e.owner !== owner); },
@@ -985,19 +997,29 @@ float axContact( vec3 vp ) {
       im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 4 * 3), 3); im.count = 0; im.castShadow = true; im.frustumCulled = false;
       return (this.ims[key] = im);
     },
+    /* the pieces a camera hides at itself (povHide / chestHide) still throw their shadow: drawn as instances of their own that are shown
+       for the shadow pass only (a shadow proxy: hookShadows) - the same shapes in the same places, so the same shadow as from outside */
+    shIm(key) {
+      let im = this.shIms[key]; if (im) return im;
+      im = new THREE.InstancedMesh(this.geos[key], this.mat, this.cap * 4); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      im.count = 0; im.castShadow = true; im.receiveShadow = false; im.frustumCulled = false; im.visible = false; im.userData.shadowProxy = true; PROXIES.add(im);
+      return (this.shIms[key] = im);
+    },
     /* call once per frame, after the scene's world matrices are current */
     flush(scene) {
-      if (scene !== this.scene) { for (const k in this.ims) { if (this.ims[k].parent) this.ims[k].parent.remove(this.ims[k]); } this.scene = scene; for (const k in this.ims) scene.add(this.ims[k]); }
+      if (scene !== this.scene) { for (const L of [this.ims, this.shIms]) for (const k in L) { if (L[k].parent) L[k].parent.remove(L[k]); } this.scene = scene; for (const L of [this.ims, this.shIms]) for (const k in L) scene.add(L[k]); }
       for (const k in this.ims) this.ims[k].count = 0;
+      for (const k in this.shIms) this.shIms[k].count = 0;
       for (const e of this.entries) {
         if (!e.owner.root.visible || !e.owner.rider.group.visible) continue;
-        const pv = e.owner.rider.pov; if (pv && (pv === 'chest' ? e.mesh.userData.chestHide : e.mesh.userData.povHide)) continue;   // cockpit cam: gloves only; chest cam: arms and legs stay in shot
-        const im = this.im(e.key); if (!im.parent) scene.add(im);
+        const pv = e.owner.rider.pov, hid = pv && (pv === 'chest' ? e.mesh.userData.chestHide : e.mesh.userData.povHide);   // cockpit cam: gloves only; chest cam: arms and legs stay in shot
+        const im = hid ? this.shIm(e.key) : this.im(e.key); if (!im.parent) scene.add(im);      // (hidden: into the shadow only)
         if (im.count >= im.instanceMatrix.count) continue;
         if (e.scale) _bm.multiplyMatrices(e.mesh.matrixWorld, e.scale); else _bm.copy(e.mesh.matrixWorld);
-        im.setMatrixAt(im.count, _bm); im.setColorAt(im.count, e.col); im.count++;
+        im.setMatrixAt(im.count, _bm); if (!hid) im.setColorAt(im.count, e.col); im.count++;
       }
       for (const k in this.ims) { this.ims[k].instanceMatrix.needsUpdate = true; this.ims[k].instanceColor.needsUpdate = true; }
+      for (const k in this.shIms) this.shIms[k].instanceMatrix.needsUpdate = true;
     }
   };
 
@@ -1706,7 +1728,7 @@ float axContact( vec3 vp ) {
   }
 
   function disposeBike(vis) {
-    RB.remove(vis);
+    RB.remove(vis); shadowOnly(vis.rider.torso, false); shadowOnly(vis.rider.helmet, false);
     const rg = vis.rider.group; if (rg.parent) rg.parent.remove(rg);
     if (vis.root.parent) vis.root.parent.remove(vis.root);
     const kill = (o) => { if (o.isMesh && !o.userData.rb) { o.geometry.dispose(); } if (o.userData.shadowProxy) PROXIES.delete(o); };
@@ -1721,5 +1743,5 @@ float axContact( vec3 vp ) {
     vis.root.traverse(f); vis.rider.group.traverse(f); vis.brakeMat = new THREE.MeshBasicMaterial(); vis.noShade = true; return vis;
   }
 
-  AX.Models = { hookShadows, contactGround, contactUpdate, buildBike, syncBike, standY, disposeBike, ghostify, GeoBuilder, loft, roundedBox, capsule, tubeBetween, arcShell, M, lin, numberTexture };
+  AX.Models = { hookShadows, shadowOnly, contactGround, contactUpdate, buildBike, syncBike, standY, disposeBike, ghostify, GeoBuilder, loft, roundedBox, capsule, tubeBetween, arcShell, M, lin, numberTexture };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
