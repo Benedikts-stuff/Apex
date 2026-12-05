@@ -445,7 +445,7 @@ try {
   await page.ev('document.getElementById("mBack").click()'); ok(await page.ev('APEX._ms.scr') === 'lobby' && await litC() === 'STEUERUNG', 'the back arrow: the lobby\'s corner on STEUERUNG (' + await litC() + ')');
   await page.ev('[...document.querySelectorAll("#mMain .mm-corner [data-corner]")].find((e) => e.textContent === "EINSTELLUNGEN").click()');
   ok(await page.ev('APEX._ms.scr') === 'settings', 'a click on EINSTELLUNGEN: the settings');
-  await page.ev('document.querySelector("#mList .m-item:last-child").click()'); ok(await page.ev('APEX._ms.scr') === 'lobby', 'its ZURÜCK: the lobby (' + await page.ev('APEX._ms.scr') + ')');
+  await page.ev('document.querySelector("#mPin .m-item:last-child").click()'); ok(await page.ev('APEX._ms.scr') === 'lobby', 'its ZURÜCK: the lobby (' + await page.ev('APEX._ms.scr') + ')');
   await page.ev('APEX._ms.row = "corner"; APEX._ms.corner = 2; APEX._ui.renderMain()');
   await page.key('ArrowRight'); ok(await litC() === 'VERLASSEN', 'Right: VERLASSEN');
   await page.key('KeyQ'); ok(await tab() === 'garage' && await row() === 'corner' && await litC() === 'VERLASSEN', 'Q in the corner: GARAGE, VERLASSEN still chosen');

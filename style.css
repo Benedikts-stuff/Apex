@@ -679,3 +679,9 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
 #menu[data-scr="controls"] .controls.scrolls.down { -webkit-mask-image: linear-gradient(#000 calc(100% - 40px), transparent); mask-image: linear-gradient(#000 calc(100% - 40px), transparent); }
 #menu[data-scr="controls"] .controls.scrolls.up { -webkit-mask-image: linear-gradient(transparent, #000 28px); mask-image: linear-gradient(transparent, #000 28px); }
 #menu[data-scr="controls"] .controls.scrolls.up.down { -webkit-mask-image: linear-gradient(transparent, #000 28px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(transparent, #000 28px, #000 calc(100% - 40px), transparent); }
+/* BESTÄTIGEN and ZURÜCK under the list that scrolls, always on screen, side by side (game.js: items with pin; Left / Right between them) */
+.m-pin { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; margin-top: clamp(6px, 1.4vh, 16px); }
+.m-pin:empty { display: none; }
+.m-pin .m-item, .m-pin .m-item.sel { width: auto; transform: none; }      /* (no step to the right: ZURÜCK sits at the edge) */
+.m-pin .m-item.act-go, .m-pin .m-item.small { margin-top: 0; }
+@media (max-height: 560px) { .m-pin .m-item.act-go { font-size: 19px; } .m-pin .m-item { padding-top: 4px; padding-bottom: 4px; } }

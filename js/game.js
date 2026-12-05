@@ -95,7 +95,7 @@
     subCheck: 'BESTENLISTE · wird nachgefahren …', subErr: 'Bestenliste gerade nicht erreichbar.', subNoName: 'Mit einem Namen kommt diese Zeit in die Bestenliste.', subBtn: 'IN DIE BESTENLISTE',
     subFail: 'Nicht gewertet', subNew: 'NEUE BESTZEIT IN DER BESTENLISTE', subOld: 'Keine neue Bestzeit (deine: %t)', place: 'Platz', of: 'von', allB: 'alle Bikes', ghostOf: 'GEIST', youMark: 'DU',
     cols: ['PLATZ', 'FAHRER', 'BIKE', 'HILFEN', 'ZEIT', 'ABSTAND'], riders: 'Fahrer', rider1: 'Fahrer',
-    confirm: 'BESTÄTIGEN', confirmNote: 'Lädt die geänderte Grafik auf einmal und geht zurück. ZURÜCK verwirft die Grafik-Änderungen.', confirmNone: 'Zurück zum Menü.', pendNote: 'Wird geladen, sobald du BESTÄTIGEN wählst.', pendNoteG: 'Wird übernommen, sobald du BESTÄTIGEN wählst.', confirmNoteG: 'Übernimmt die Grafik-Änderungen und geht zurück: die Auflösung sofort, alles andere ab dem nächsten Start. ZURÜCK verwirft sie.', confirmNoneG: 'Zurück zum Pausenmenü.',
+    confirm: 'BESTÄTIGEN', confirmNote: 'Übernimmt die Änderungen und geht zurück, die Grafik wird auf einmal geladen. ZURÜCK verwirft sie.', confirmSet: 'Übernimmt die Änderungen und geht zurück. ZURÜCK verwirft sie.', dropNote: 'Verwirft die Änderungen: alles wieder wie vorher.', confirmNone: 'Zurück zum Menü.', pendNote: 'Wird geladen, sobald du BESTÄTIGEN wählst.', pendNoteG: 'Wird übernommen, sobald du BESTÄTIGEN wählst.', confirmNoteG: 'Übernimmt die Änderungen und geht zurück; bei der Grafik die Auflösung sofort, alles andere ab dem nächsten Start. ZURÜCK verwirft sie.', confirmNoneG: 'Zurück zum Pausenmenü.',
     noTime: 'Noch keine Zeit', localHead: 'OFFLINE · DEINE BESTZEITEN', localNote: 'Die Bestenliste aller Spieler gibt es nur online.',
     bestLap: 'BESTE RUNDE', range: 'HÖHE',
     friendsShort: 'MULTIPLAYER', nameShort: 'NAME',
@@ -117,7 +117,7 @@
     subCheck: 'LEADERBOARD · riding it again …', subErr: 'Leaderboard not reachable right now.', subNoName: 'With a name this time goes on the leaderboard.', subBtn: 'TO THE LEADERBOARD',
     subFail: 'Not counted', subNew: 'NEW BEST ON THE LEADERBOARD', subOld: 'No new best (yours: %t)', place: 'Place', of: 'of', allB: 'all bikes', ghostOf: 'GHOST', youMark: 'YOU',
     cols: ['POS', 'RIDER', 'BIKE', 'ASSISTS', 'TIME', 'GAP'], riders: 'riders', rider1: 'rider',
-    confirm: 'CONFIRM', confirmNote: 'Loads the changed graphics all at once and goes back. BACK drops the graphics changes.', confirmNone: 'Back to the menu.', pendNote: 'Loads once you choose CONFIRM.', pendNoteG: 'Taken over once you choose CONFIRM.', confirmNoteG: 'Takes the graphics changes and goes back: the resolution at once, the rest from the next start. BACK drops them.', confirmNoneG: 'Back to the pause menu.',
+    confirm: 'CONFIRM', confirmNote: 'Takes the changes and goes back, loading the graphics all at once. BACK drops them.', confirmSet: 'Takes the changes and goes back. BACK drops them.', dropNote: 'Drops the changes: everything as it was.', confirmNone: 'Back to the menu.', pendNote: 'Loads once you choose CONFIRM.', pendNoteG: 'Taken over once you choose CONFIRM.', confirmNoteG: 'Takes the changes and goes back; of the graphics the resolution at once, the rest from the next start. BACK drops them.', confirmNoneG: 'Back to the pause menu.',
     noTime: 'No time yet', localHead: 'OFFLINE · YOUR BEST TIMES', localNote: 'The leaderboard of all players is online only.',
     bestLap: 'BEST LAP', range: 'ELEVATION',
     friendsShort: 'MULTIPLAYER', nameShort: 'NAME',
@@ -2110,8 +2110,8 @@
   }
   function pauseSettings(sel) {
     G.pauseScr = 'settings'; asMode(false); $('pauseH').textContent = T.settings; $('pauseSub').textContent = kicker();
-    LISTS.p.items = settingsRows(true).concat([{ id: 'confirm', label: T.confirm, cls: 'act-go' + (pendingGfx() ? ' pend' : ''), note: () => (pendingGfx() ? T.confirmNoteG : T.confirmNoneG), run: confirmPauseSettings },
-      { label: T.back, cls: 'small', run: backPauseSettings }]);
+    LISTS.p.items = settingsRows(true).concat([{ id: 'confirm', label: T.confirm, cls: 'act-go' + (pendingSet() ? ' pend' : ''), pin: true, note: confirmNote(true), run: confirmPauseSettings },
+      { id: 'back', label: T.back, cls: 'small', pin: true, note: dropNote, run: backPauseSettings }]);
     LISTS.p.sel = clamp(sel || 0, 0, LISTS.p.items.length - 1); renderList(LISTS.p); noteHold(LISTS.p); listInView(LISTS.p, false);
   }
   /* the rider aids: GARAGE's panel as it is there (aidsPanel), ZURÜCK under it. TC, ABS, WC and the engine brake at once, taped as the
@@ -2125,7 +2125,7 @@
     setFoot('pKeys', 'nav');
     const f = el.querySelector('.as-row.focus, [data-back].sel'); if (f) f.scrollIntoView({ block: 'nearest' });      // (a small window: the panel scrolls to the focus)
   }
-  function asMode(on) { $('pause').classList.toggle('as-mode', on); $('pause').classList.toggle('set-mode', G.pauseScr === 'settings'); if (G.pauseScr !== 'settings') $('pNote').style.minHeight = ''; show('pKeys', on); }      // (set-mode: the settings, whose list scrolls in a low window)
+  function asMode(on) { $('pause').classList.toggle('as-mode', on); $('pause').classList.toggle('set-mode', G.pauseScr === 'settings'); $('pPin').innerHTML = ''; if (G.pauseScr !== 'settings') $('pNote').style.minHeight = ''; show('pKeys', on); }      // (set-mode: the settings, whose list scrolls in a low window)
   // a value of the row: the electronics through setElec (live, taped), the level and the camera into the settings
   function pauseAidSet(it, v) { if (S[it.k] !== v) { if (AX.ELEC_MAX[it.k] != null) setElec(it.k, v); else { S[it.k] = v; save(); } } sound.click(); pauseAids(); }
   function pauseAidStep(i, d) { const it = SETUP()[i], j = it.opts.indexOf(curOpt(it)); PA.row = i; pauseAidSet(it, it.opts[(j + d + it.opts.length) % it.opts.length][0]); }
@@ -2148,8 +2148,8 @@
     if (sg) { PA.row = i; pauseAidSet(it, it.opts[+sg.dataset.ov][0]); } else pauseAidStep(i, od ? +od.dataset.od : 1);
   }
   function confirmPauseSettings() { const go = pendingGfx(); MS.gfx0 = null; if (go) resize(); pauseMain(2); }
-  function backPauseSettings() { dropGfx(); pauseMain(2); }
-  function leavePauseSettings() { if (G.pauseScr === 'settings') dropGfx(); }      // the pause closes over the settings (resumed, the results): unconfirmed graphics are dropped, as with BACK
+  function backPauseSettings() { dropGfx(true); pauseMain(2); }
+  function leavePauseSettings() { if (G.pauseScr === 'settings') dropGfx(true); }      // the pause closes over the settings (resumed, the results): what was not confirmed is put back, as with BACK
   /* the menu: the garage behind it (js/garage.js), your bike on the stand, the camera at its start. The world of the race (if any) stays
      in memory, not drawn: START on the same track builds nothing (buildWorld), any other track is built at START (the Leitregel) */
   function toMenu(scr) {
@@ -2211,7 +2211,7 @@
   // the main screen: its tab (GARAGE / FAHREN) and the focused row's key (AX.MenuNav.rows: track, weather, mode, bike, assist ... cam, laps,
   // players, watch, start, corner); in a lobby kicked holds the ids the host put out of it, kickAsk the one he is asked about (RAUSWERFEN?)
   const MS = { scr: 'main', tab: AX.MenuNav.START_TAB, row: 'start', corner: 0, kicked: new Set(), kickAsk: null };
-  const LISTS = { m: { el: 'mList', note: 'mNote', items: [], sel: 0 }, p: { el: 'pList', note: 'pNote', items: [], sel: 0 }, r: { el: 'rList', items: [], sel: 0 } };
+  const LISTS = { m: { el: 'mList', pin: 'mPin', note: 'mNote', items: [], sel: 0 }, p: { el: 'pList', pin: 'pPin', note: 'pNote', items: [], sel: 0 }, r: { el: 'rList', items: [], sel: 0 } };
   const keyList = (arr) => arr.map(([k, l]) => '<span>' + k.split(' ').map((x) => '<kbd>' + x + '</kbd>').join('') + ' ' + l + '</span>').join('');
   /* a hint row (T.hint, T.nav, T.replayHint ...) for what is in the hands: the keys, or T.<name>Pad with each {action} as the symbol of the
      pad's family */
@@ -2232,7 +2232,7 @@
   // where the pointer is (real moves only): a list drawn again under a pointer that stands still must not take its row as a choice
   const PTR = { x: -1, y: -1 }; for (const t of ['mousemove', 'wheel']) window.addEventListener(t, (e) => { PTR.x = e.clientX; PTR.y = e.clientY; }, { capture: true, passive: true });      // (the wheel too: it says where a pointer stands that has not moved)
   function renderList(L) {
-    const el = $(L.el), y = el.scrollTop; el.innerHTML = ''; L.ptrX = PTR.x; L.ptrY = PTR.y;      // (the pointer as the list is drawn; y: where a list that scrolls stood)
+    const el = $(L.el), pin = L.pin && $(L.pin), y = el.scrollTop; el.innerHTML = ''; if (pin) pin.innerHTML = ''; L.nodes = []; L.ptrX = PTR.x; L.ptrY = PTR.y;      // (the pointer as the list is drawn; y: where a list that scrolls stood; pin: the rows under it that do not scroll)
     L.items.forEach((it, i) => {
       const b = document.createElement('div'); b.className = 'm-item' + (it.cls ? ' ' + it.cls : '') + (it.opts ? ' opt' : '') + (i === L.sel ? ' sel' : '');
       if (it.opts) b.innerHTML = '<span class="lab">' + it.label + '</span><span class="val"><i data-d="-1">‹</i><span>' + curOpt(it)[1] + '</span><i data-d="1">›</i></span>';
@@ -2240,7 +2240,7 @@
       else b.innerHTML = '<span class="lab">' + it.label + '</span>' + (it.sub ? '<span class="sub">' + it.sub + '</span>' : '');
       b.onmouseenter = (e) => { if ((e.clientX === L.ptrX && e.clientY === L.ptrY) || (e.clientX === PTR.x && e.clientY === PTR.y)) return; if (L.sel !== i) { L.sel = i; markSel(L); } };      // (the browser says 'entered' when a row is drawn, or scrolled, under a still pointer: that is not the rider pointing at it)
       b.onclick = (e) => { sound.init(); L.sel = i; const d = e.target.dataset && e.target.dataset.d; if (it.opts) changeOpt(it, d ? +d : 1); else activate(it); };
-      el.appendChild(b);
+      (it.pin && pin ? pin : el).appendChild(b); L.nodes.push(b);
     });
     el.scrollTop = y; listInView(L, false);      // (drawn anew on every change: it stays where it was, the chosen row whole on screen)
     if (L.note) updateNote(L);
@@ -2249,23 +2249,23 @@
      bring the chosen row into view, calmly (a smooth scroll, only as far as needed, clear of the faded edges); a list drawn again only
      scrolls if the row is not whole on screen. The mouse wheel and touch scroll it as any box; the edges fade where more is hidden */
   function listInView(L, nav) {
-    const el = $(L.el), it = el.children[L.sel]; listEdges(el);
-    if (!it || el.scrollHeight <= el.clientHeight + 1) return;
+    const el = $(L.el), it = (L.nodes || el.children)[L.sel]; listEdges(el);
+    if (!it || it.parentNode !== el || el.scrollHeight <= el.clientHeight + 1) return;      // (a pinned row is always on screen)
     const b = el.getBoundingClientRect(), r = it.getBoundingClientRect(), k = b.height / el.clientHeight || 1;      // (k: screen px per px of the list - it may be zoomed)
     const pad = nav ? Math.min(r.height * 0.9, b.height * 0.22) : 0;
     let d = 0; if (r.top < b.top + pad) d = r.top - b.top - pad; else if (r.bottom > b.bottom - pad) d = r.bottom - b.bottom + pad;
     if (Math.abs(d) >= 1) el.scrollTo({ top: el.scrollTop + d / k, behavior: nav ? 'smooth' : 'auto' });
   }
-  /* the note under the settings as tall as the longest of them (at most a fifth of the window): the panel and its list keep their height
+  /* the note under the settings as tall as the longest of them (at most a fifth of the window, in a low one less): the panel and its list keep their height
      row by row, they do not jump as the notes change. A longer one in a low window still grows */
   function noteHold(L) {
     const n = $(L.note); if (!n) return; n.style.minHeight = '';
     let h = 0; for (const it of L.items) { const t = it.note; n.textContent = typeof t === 'function' ? t() : (t || ''); h = Math.max(h, n.offsetHeight); }
     const k = n.getBoundingClientRect().height / (n.offsetHeight || 1) || 1;      // (screen px per px of the note: the panel is zoomed)
-    n.style.minHeight = Math.min(h, innerHeight * 0.2 / k) + 'px'; updateNote(L);
+    n.style.minHeight = Math.min(h, innerHeight * (innerHeight < 560 ? 0.15 : 0.2) / k) + 'px'; updateNote(L);
   }
   function listEdges(el) { const on = el.scrollHeight > el.clientHeight + 1; el.classList.toggle('up', on && el.scrollTop > 1); el.classList.toggle('down', on && el.scrollTop + el.clientHeight < el.scrollHeight - 1); }
-  function markSel(L) { Array.from($(L.el).children).forEach((c, i) => c.classList.toggle('sel', i === L.sel)); if (L.note) updateNote(L); }
+  function markSel(L) { (L.nodes || Array.from($(L.el).children)).forEach((c, i) => c.classList.toggle('sel', i === L.sel)); if (L.note) updateNote(L); }
   function updateNote(L) { L = L || LISTS.m; const it = L.items[L.sel]; const n = it && it.note; $(L.note).textContent = typeof n === 'function' ? n() : (n || ''); }
   function changeOpt(it, d) {
     const i = it.opts.indexOf(curOpt(it)), o = it.opts[(i + d + it.opts.length) % it.opts.length];
@@ -2283,6 +2283,7 @@
     const down = code === 'ArrowDown' || code === 'KeyS' || (horiz && (code === 'ArrowRight' || code === 'KeyD'));
     if (G.state === 'menu' && MS.scr === 'controls' && (up || down)) { const c = $('mControls'); c.scrollBy({ top: (up ? -1 : 1) * c.clientHeight * 0.3, behavior: 'smooth' }); return true; }      // (the controls' sheet, scrolling in a small window: its only row is ZURÜCK)
     if (up || down) { L.sel = (L.sel + (up ? -1 : 1) + n) % n; markSel(L); if (!horiz) listInView(L, true); sound.click(); return true; }
+    if (!horiz && it.pin && (code === 'ArrowLeft' || code === 'KeyA' || code === 'ArrowRight' || code === 'KeyD')) { const j = L.sel + (code === 'ArrowLeft' || code === 'KeyA' ? -1 : 1); if (L.items[j] && L.items[j].pin) { L.sel = j; markSel(L); sound.click(); } return true; }      // (CONFIRM and BACK side by side)
     if (!horiz && it.opts && (code === 'ArrowLeft' || code === 'KeyA' || code === 'ArrowRight' || code === 'KeyD')) { changeOpt(it, code === 'ArrowLeft' || code === 'KeyA' ? -1 : 1); return true; }
     if (code === 'Enter' || code === 'Space') { if (it.opts) changeOpt(it, 1); else activate(it); return true; }
     if (code === 'Escape' || code === 'Backspace') {
@@ -2834,10 +2835,10 @@
       return it;
     }
     // (the time trial and friends pages draw through pageRows / renderPage, never this list)
-    if (scr === 'settings') return settingsRows(false).concat([{ id: 'confirm', label: T.confirm, cls: 'act-go' + (pendingGfx() ? ' pend' : ''), note: () => (pendingGfx() ? T.confirmNote : T.confirmNone), run: confirmSettings },
-      { id: 'impressum', label: T.impressum, cls: 'small', run: () => openLegal(CONTACT.impressum) }, { id: 'datenschutz', label: T.datenschutz, cls: 'small', run: () => openLegal('datenschutz.html') }, { id: 'credits', label: T.creditsPage, cls: 'small', run: () => openLegal('credits.html') }],
+    if (scr === 'settings') return settingsRows(false).concat([{ id: 'impressum', label: T.impressum, cls: 'small', run: () => openLegal(CONTACT.impressum) }, { id: 'datenschutz', label: T.datenschutz, cls: 'small', run: () => openLegal('datenschutz.html') }, { id: 'credits', label: T.creditsPage, cls: 'small', run: () => openLegal('credits.html') }],
       CONTACT.discord ? [{ id: 'discord', label: T.discord, cls: 'small', run: () => openLegal(CONTACT.discord) }] : [], CONTACT.mail ? [{ id: 'kontakt', label: T.kontakt, cls: 'small', run: openMail }] : [],      // (not filled in yet: not there)
-      [{ label: T.back, cls: 'small', run: () => goScr(menuHome()) }]);
+      [{ id: 'confirm', label: T.confirm, cls: 'act-go' + (pendingSet() ? ' pend' : ''), pin: true, note: confirmNote(false), run: confirmSettings },      // (CONFIRM and BACK stay under the list that scrolls)
+        { id: 'back', label: T.back, cls: 'small', pin: true, note: dropNote, run: () => goScr(menuHome()) }]);
     return [{ label: T.back, cls: 'small', run: () => goScr(menuHome()) }];
   }
   /* the settings, in the menu and in the pause (inGame), both ending in CONFIRM and BACK: graphics wait for CONFIRM and BACK
@@ -2845,28 +2846,40 @@
      CONFIRM sets the resolution at once and the rest waits for the next start - a race is not torn down under you */
   /* in the menu, graphics only change the setting: the world on show is built again on CONFIRM. (The sky is chosen on the main screen's track card and built by START.)
      MS.gfx0 holds what they were before the first change; BACK (and Esc) puts them back */
+  /* every other setting takes effect at once, to be tried (the volume, the rumble's strength, the language), but is kept only by CONFIRM
+     too: BACK, Esc, B or leaving the pause put all of them back as they were when the page was opened (Benedikt 2026-12-05: "changes sich
+     die settings ja auch schon wenn man sie ändert und escape clicked, ohne das man confirmed"). MS.gfx0 holds every setting's value
+     before the first change; pendingSet: anything changed, pendingGfx: the graphics */
   const GFX = ['quality'];
   const pendingGfx = () => !!MS.gfx0 && GFX.some((k) => MS.gfx0[k] !== S[k]);
-  const markGfx = () => { if (!MS.gfx0) { MS.gfx0 = {}; for (const k of GFX) MS.gfx0[k] = S[k]; } };
+  const pendingSet = () => !!MS.gfx0 && Object.keys(MS.gfx0).some((k) => MS.gfx0[k] !== S[k]);
+  const markGfx = () => { if (!MS.gfx0) { MS.gfx0 = {}; for (const r of settingsRows(false)) MS.gfx0[r.k] = S[r.k]; } };
   const gfxNote = (n, inGame) => () => (pendingGfx() ? n() + ' ' + (inGame ? T.pendNoteG : T.pendNote) : n());
-  function dropGfx() { if (MS.gfx0) { for (const k of GFX) S[k] = MS.gfx0[k]; MS.gfx0 = null; save(); } }
+  function dropGfx(inGame) {
+    const o = MS.gfx0; if (!o) return; MS.gfx0 = null;
+    for (const r of settingsRows(!!inGame)) if (r.k in o && S[r.k] !== o[r.k]) { S[r.k] = o[r.k]; if (r.after) r.after(); }      // (each put back as a change would: the volume, the language, the tape)
+    save();
+  }
   function confirmSettings() {
     const go = pendingGfx(); MS.gfx0 = null;
     if (!go) { goScr(menuHome()); return; }
     resize(); goScr(menuHome());      // (no world on show: the next START builds it in the new quality)
   }
+  const confirmNote = (g) => () => (pendingGfx() ? (g ? T.confirmNoteG : T.confirmNote) : pendingSet() ? T.confirmSet : (g ? T.confirmNoneG : T.confirmNone));
+  const dropNote = () => (pendingSet() ? T.dropNote : '');
   function settingsRows(inGame) {
     const rows = [
-      { k: 'quality', label: T.quality, opts: [['trash', T.qT], ['ultra', T.qU], ['low', T.q0], ['medium', T.q1], ['high', T.q2]], note: gfxNote(() => T.qNote[S.quality]), before: markGfx },
+      { k: 'quality', label: T.quality, opts: [['trash', T.qT], ['ultra', T.qU], ['low', T.q0], ['medium', T.q1], ['high', T.q2]], note: gfxNote(() => T.qNote[S.quality]) },
       { k: 'kbAssist', label: T.kbAssist, opts: [['on', T.on], ['off', T.off]], note: () => (S.kbAssist === 'on' ? T.noteKbA : T.noteKbOff) },
       { k: 'rumble', label: S.lang === 'de' ? 'VIBRATION' : 'RUMBLE', opts: [['on', T.on], ['off', T.off]], note: () => (S.lang === 'de' ? 'Der Controller zeigt dir die Strecke: schwarze Striche, Rutschen und Blockieren (stärker, je näher am Sturz), Kerbs, Gras, ein Rad, das wieder aufsetzt, und der Sturz. Nur mit einem Pad, das vibrieren kann (Chrome, Edge).' : 'The controller lets you feel the road: black lines, slides and lock-ups (stronger the closer to a crash), kerbs, grass, a wheel setting down, a crash. Only with a pad that can (Chrome, Edge).') },
-      { k: 'rumbleK', label: S.lang === 'de' ? 'VIBRATIONSSTÄRKE' : 'RUMBLE STRENGTH', opts: RUMBLE_K.map((x) => [x, Math.round(x * 100) + ' %']), note: () => (S.lang === 'de' ? 'Wie stark der Controller vibriert, alles zusammen. Unter etwa 60 % spürst du die leichten Sachen (schwarze Striche, Grip) nicht mehr, nur noch Kerbs, Rutschen und Stürze. Gilt sofort.' : 'How hard the controller rumbles, all of it. Below about 60 % the light things (black lines, grip) are no longer felt, only kerbs, slides and crashes. Applies at once.') },
+      { k: 'rumbleK', label: S.lang === 'de' ? 'VIBRATIONSSTÄRKE' : 'RUMBLE STRENGTH', opts: RUMBLE_K.map((x) => [x, Math.round(x * 100) + ' %']), note: () => (S.lang === 'de' ? 'Wie stark der Controller vibriert, alles zusammen. Unter etwa 60 % spürst du die leichten Sachen (schwarze Striche, Grip) nicht mehr, nur noch Kerbs, Rutschen und Stürze. Sofort zu spüren, BESTÄTIGEN behält es.' : 'How hard the controller rumbles, all of it. Below about 60 % the light things (black lines, grip) are no longer felt, only kerbs, slides and crashes. Felt at once, CONFIRM keeps it.') },
       { k: 'tyrePos', label: T.tyrePos, opts: [['bottom', T.tyreDown], ['top', T.tyreUp]], note: () => T.tyreNote },
       { k: 'rec', label: S.lang === 'de' ? 'AUFZEICHNUNG' : 'RECORD RUNS', opts: [['off', T.off], ['on', T.on]], note: () => (S.lang === 'de' ? 'Speichert jeden Lauf als Datei (Eingaben und Fahrwerte). Die Dateien gehören in den Ordner aufnahmen/.' : 'Saves every run as a file (inputs and ride data). Put the files into the aufnahmen/ folder.') },
       { k: 'ghost', label: T.ghostOf, opts: [['on', T.on], ['off', T.off]], note: () => T.ghostNote },
       { k: 'vol', label: T.volume, opts: Array.from({ length: 11 }, (_, i) => [i / 10, i * 10 + ' %']), note: T.volNote, after: () => { sound.init(); sound.setVolume(S.vol); } },
       { k: 'lang', label: S.lang === 'de' ? 'SPRACHE' : 'LANGUAGE', opts: [['de', 'DEUTSCH'], ['en', 'ENGLISH']], note: T.langNote }
     ];
+    for (const r of rows) r.before = markGfx;      // (every change: what all were before, for BACK)
     if (!inGame) return rows;
     return rows.map((it) => {
       if (it.k === 'quality') return Object.assign({}, it, { note: gfxNote(() => T.setNext, true) });      // (as in the menu: waits for CONFIRM, BACK puts it back)
