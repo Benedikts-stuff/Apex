@@ -647,3 +647,35 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
   .lobby-panel h2 { font-size: max(20px, 4.4vh); }
   .m-legal { bottom: 2px; }
 }
+
+/* ---- the settings and the controls in a window too small for them (Benedikt 2026-12-05: "zu hoch und wird oben und unten vom Bildschirm
+   abgeschnitten", the controls under the back arrow on narrow screens and an iPad). game.js fitSub sets --sub-top (clear of the back arrow
+   when the panel would reach under it) and --sub-bot, in screen px; the panels are zoomed by --ui, so their measures are divided by it.
+   The settings: the panel within the window, its list scrolls between the back arrow and the note / keys (listInView keeps the chosen row
+   in view); in the pause between the heading and the note. The controls: one column where two would be cramped, smaller down to a limit
+   (--cz), and only then scrolling */
+#menu[data-scr="settings"] .m-col { box-sizing: border-box; width: min(620px, calc(var(--vw, 100vw) * 0.88 / var(--ui)));
+  top: calc(var(--sub-top, 3vh) / var(--ui)); bottom: calc(var(--sub-bot, 3vh) / var(--ui)); max-height: calc((var(--vh, 100vh) - var(--sub-top, 3vh) - var(--sub-bot, 3vh)) / var(--ui)); }
+#menu[data-scr="settings"] .m-col > * { flex: 0 0 auto; }
+#menu[data-scr="settings"] .m-list, #pause.set-mode #pList { flex: 0 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding-right: 8px; margin-right: -8px;
+  scrollbar-width: thin; scrollbar-color: rgba(243, 239, 230, 0.16) transparent; }
+.m-list.down { -webkit-mask-image: linear-gradient(#000 calc(100% - min(40px, 22%)), transparent); mask-image: linear-gradient(#000 calc(100% - min(40px, 22%)), transparent); }
+.m-list.up { -webkit-mask-image: linear-gradient(transparent, #000 min(28px, 16%)); mask-image: linear-gradient(transparent, #000 min(28px, 16%)); }
+.m-list.up.down { -webkit-mask-image: linear-gradient(transparent, #000 min(28px, 16%), #000 calc(100% - min(40px, 22%)), transparent); mask-image: linear-gradient(transparent, #000 min(28px, 16%), #000 calc(100% - min(40px, 22%)), transparent); }
+#pause.set-mode .ov { display: flex; flex-direction: column; box-sizing: border-box; max-height: calc(var(--vh, 100vh) / var(--ui)); padding: calc(var(--vh, 100vh) * 0.03 / var(--ui)) 0; }
+#pause.set-mode .ov > * { flex: 0 0 auto; }
+#pause.set-mode .ov > #pList { flex: 0 1 auto; }
+@media (max-height: 560px) {
+  #pause.set-mode .ov h2 { margin: 10px 0 14px; font-size: 40px; }
+  #pause.set-mode #pNote, #menu[data-scr="settings"] .m-note { margin-top: 10px; min-height: 0; font-size: 12.5px; line-height: 1.45; }      /* (game.js noteHold keeps it as tall as the longest note) */
+  #menu[data-scr="settings"] .m-col { padding-top: 16px; padding-bottom: 16px; }
+  #menu.sub-mode[data-scr="settings"] .m-keys { margin-top: 10px; padding-top: 10px; }
+}
+#menu[data-scr="controls"] .controls { box-sizing: border-box; zoom: var(--cz, var(--ui)); width: min(980px, calc(var(--vw, 100vw) * 0.94 / var(--cz, var(--ui))));
+  top: calc(var(--sub-top, 3vh) / var(--cz, var(--ui))); bottom: calc(var(--sub-bot, 3vh) / var(--cz, var(--ui))); }
+#menu[data-scr="controls"] .controls.one .rows { grid-template-columns: 1fr; }
+#menu[data-scr="controls"] .controls.scrolls { max-height: calc((var(--vh, 100vh) - var(--sub-top, 3vh) - var(--sub-bot, 3vh)) / var(--cz, var(--ui))); overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: rgba(243, 239, 230, 0.16) transparent; }
+#menu[data-scr="controls"] .controls.scrolls.down { -webkit-mask-image: linear-gradient(#000 calc(100% - 40px), transparent); mask-image: linear-gradient(#000 calc(100% - 40px), transparent); }
+#menu[data-scr="controls"] .controls.scrolls.up { -webkit-mask-image: linear-gradient(transparent, #000 28px); mask-image: linear-gradient(transparent, #000 28px); }
+#menu[data-scr="controls"] .controls.scrolls.up.down { -webkit-mask-image: linear-gradient(transparent, #000 28px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(transparent, #000 28px, #000 calc(100% - 40px), transparent); }

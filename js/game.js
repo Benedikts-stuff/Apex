@@ -187,7 +187,8 @@
     post.enabled = true; post.setSize(Math.round(w * pr), Math.round(h * pr), S.quality === 'low' || S.quality === 'ultra' || S.quality === 'trash' || pr >= 1.75 ? 2 : 4);      // 2x MSAA even on Ultra low and Trash: without it grass and far trees crawl
   }
   // the menus' panels grow with a tall screen (an ultrawide or a 1440p screen), so their text never looks lost in the middle
-  const uiScale = () => document.documentElement.style.setProperty('--ui', Math.min(1.5, Math.max(1, innerHeight / 800)).toFixed(3));
+  // (--vw / --vh: the window in px, for the measures of a zoomed panel - calc(var(--vh) / var(--ui)) is the window's height inside it)
+  const uiScale = () => { const st = document.documentElement.style; st.setProperty('--ui', Math.min(1.5, Math.max(1, innerHeight / 800)).toFixed(3)); st.setProperty('--vw', innerWidth + 'px'); st.setProperty('--vh', innerHeight + 'px'); };
   uiScale(); window.addEventListener('resize', uiScale);
   window.addEventListener('resize', resize);
 
@@ -2100,7 +2101,7 @@
     G.pauseScr = 'settings'; asMode(false); $('pauseH').textContent = T.settings; $('pauseSub').textContent = kicker();
     LISTS.p.items = settingsRows(true).concat([{ id: 'confirm', label: T.confirm, cls: 'act-go' + (pendingGfx() ? ' pend' : ''), note: () => (pendingGfx() ? T.confirmNoteG : T.confirmNoneG), run: confirmPauseSettings },
       { label: T.back, cls: 'small', run: backPauseSettings }]);
-    LISTS.p.sel = clamp(sel || 0, 0, LISTS.p.items.length - 1); renderList(LISTS.p);
+    LISTS.p.sel = clamp(sel || 0, 0, LISTS.p.items.length - 1); renderList(LISTS.p); noteHold(LISTS.p); listInView(LISTS.p, false);
   }
   /* the rider aids: GARAGE's panel as it is there (aidsPanel), ZURÜCK under it. TC, ABS, WC and the engine brake at once, taped as the
      keys 1-4 tape them (setElec); the camera at once; the level from the next start (levelNext), as the note under it says.
@@ -2113,7 +2114,7 @@
     setFoot('pKeys', 'nav');
     const f = el.querySelector('.as-row.focus, [data-back].sel'); if (f) f.scrollIntoView({ block: 'nearest' });      // (a small window: the panel scrolls to the focus)
   }
-  function asMode(on) { $('pause').classList.toggle('as-mode', on); show('pKeys', on); }
+  function asMode(on) { $('pause').classList.toggle('as-mode', on); $('pause').classList.toggle('set-mode', G.pauseScr === 'settings'); if (G.pauseScr !== 'settings') $('pNote').style.minHeight = ''; show('pKeys', on); }      // (set-mode: the settings, whose list scrolls in a low window)
   // a value of the row: the electronics through setElec (live, taped), the level and the camera into the settings
   function pauseAidSet(it, v) { if (S[it.k] !== v) { if (AX.ELEC_MAX[it.k] != null) setElec(it.k, v); else { S[it.k] = v; save(); } } sound.click(); pauseAids(); }
   function pauseAidStep(i, d) { const it = SETUP()[i], j = it.opts.indexOf(curOpt(it)); PA.row = i; pauseAidSet(it, it.opts[(j + d + it.opts.length) % it.opts.length][0]); }
@@ -2213,25 +2214,46 @@
   function refreshHints() {
     if (G.hintName) $('hint').innerHTML = hintHtml(G.hintName);
     document.querySelectorAll('#menu [data-hint], #nameBox [data-hint], #pause [data-hint]').forEach((el) => { if (el.innerHTML) el.innerHTML = hintHtml(el.dataset.hint); });
-    if (G.state === 'menu' && MS.scr === 'controls') renderControls();      // (the controls page's pad column: the symbols of the pad in the hand)
+    if (G.state === 'menu' && MS.scr === 'controls') { renderControls(); fitSub(); }      // (the controls page's pad column: the symbols of the pad in the hand)
   }
   function activeList() { return G.state === 'menu' ? LISTS.m : G.state === 'paused' || G.netMenu ? LISTS.p : LISTS.r; }
   function curOpt(it) { return it.opts.find((o) => String(o[0]) === String(S[it.k])) || it.opts[0]; }
   // where the pointer is (real moves only): a list drawn again under a pointer that stands still must not take its row as a choice
-  const PTR = { x: -1, y: -1 }; window.addEventListener('mousemove', (e) => { PTR.x = e.clientX; PTR.y = e.clientY; }, true);
+  const PTR = { x: -1, y: -1 }; for (const t of ['mousemove', 'wheel']) window.addEventListener(t, (e) => { PTR.x = e.clientX; PTR.y = e.clientY; }, { capture: true, passive: true });      // (the wheel too: it says where a pointer stands that has not moved)
   function renderList(L) {
-    const el = $(L.el); el.innerHTML = ''; L.ptrX = PTR.x; L.ptrY = PTR.y;      // (the pointer as the list is drawn)
+    const el = $(L.el), y = el.scrollTop; el.innerHTML = ''; L.ptrX = PTR.x; L.ptrY = PTR.y;      // (the pointer as the list is drawn; y: where a list that scrolls stood)
     L.items.forEach((it, i) => {
       const b = document.createElement('div'); b.className = 'm-item' + (it.cls ? ' ' + it.cls : '') + (it.opts ? ' opt' : '') + (i === L.sel ? ' sel' : '');
       if (it.opts) b.innerHTML = '<span class="lab">' + it.label + '</span><span class="val"><i data-d="-1">‹</i><span>' + curOpt(it)[1] + '</span><i data-d="1">›</i></span>';
       else if (it.html) b.innerHTML = it.html;
       else b.innerHTML = '<span class="lab">' + it.label + '</span>' + (it.sub ? '<span class="sub">' + it.sub + '</span>' : '');
-      b.onmouseenter = (e) => { if (e.clientX === L.ptrX && e.clientY === L.ptrY) return; if (L.sel !== i) { L.sel = i; markSel(L); } };      // (the browser says 'entered' when a row is drawn under a still pointer: that is not the rider pointing at it)
+      b.onmouseenter = (e) => { if ((e.clientX === L.ptrX && e.clientY === L.ptrY) || (e.clientX === PTR.x && e.clientY === PTR.y)) return; if (L.sel !== i) { L.sel = i; markSel(L); } };      // (the browser says 'entered' when a row is drawn, or scrolled, under a still pointer: that is not the rider pointing at it)
       b.onclick = (e) => { sound.init(); L.sel = i; const d = e.target.dataset && e.target.dataset.d; if (it.opts) changeOpt(it, d ? +d : 1); else activate(it); };
       el.appendChild(b);
     });
+    el.scrollTop = y; listInView(L, false);      // (drawn anew on every change: it stays where it was, the chosen row whole on screen)
     if (L.note) updateNote(L);
   }
+  /* a list taller than its box (the settings in a low window, menu and pause: style.css, after the controls' sheet) scrolls: the keys and the pad
+     bring the chosen row into view, calmly (a smooth scroll, only as far as needed, clear of the faded edges); a list drawn again only
+     scrolls if the row is not whole on screen. The mouse wheel and touch scroll it as any box; the edges fade where more is hidden */
+  function listInView(L, nav) {
+    const el = $(L.el), it = el.children[L.sel]; listEdges(el);
+    if (!it || el.scrollHeight <= el.clientHeight + 1) return;
+    const b = el.getBoundingClientRect(), r = it.getBoundingClientRect(), k = b.height / el.clientHeight || 1;      // (k: screen px per px of the list - it may be zoomed)
+    const pad = nav ? Math.min(r.height * 0.9, b.height * 0.22) : 0;
+    let d = 0; if (r.top < b.top + pad) d = r.top - b.top - pad; else if (r.bottom > b.bottom - pad) d = r.bottom - b.bottom + pad;
+    if (Math.abs(d) >= 1) el.scrollTo({ top: el.scrollTop + d / k, behavior: nav ? 'smooth' : 'auto' });
+  }
+  /* the note under the settings as tall as the longest of them (at most a fifth of the window): the panel and its list keep their height
+     row by row, they do not jump as the notes change. A longer one in a low window still grows */
+  function noteHold(L) {
+    const n = $(L.note); if (!n) return; n.style.minHeight = '';
+    let h = 0; for (const it of L.items) { const t = it.note; n.textContent = typeof t === 'function' ? t() : (t || ''); h = Math.max(h, n.offsetHeight); }
+    const k = n.getBoundingClientRect().height / (n.offsetHeight || 1) || 1;      // (screen px per px of the note: the panel is zoomed)
+    n.style.minHeight = Math.min(h, innerHeight * 0.2 / k) + 'px'; updateNote(L);
+  }
+  function listEdges(el) { const on = el.scrollHeight > el.clientHeight + 1; el.classList.toggle('up', on && el.scrollTop > 1); el.classList.toggle('down', on && el.scrollTop + el.clientHeight < el.scrollHeight - 1); }
   function markSel(L) { Array.from($(L.el).children).forEach((c, i) => c.classList.toggle('sel', i === L.sel)); if (L.note) updateNote(L); }
   function updateNote(L) { L = L || LISTS.m; const it = L.items[L.sel]; const n = it && it.note; $(L.note).textContent = typeof n === 'function' ? n() : (n || ''); }
   function changeOpt(it, d) {
@@ -2248,7 +2270,8 @@
     const horiz = L === LISTS.r, it = L.items[L.sel];
     const up = code === 'ArrowUp' || code === 'KeyW' || (horiz && (code === 'ArrowLeft' || code === 'KeyA'));
     const down = code === 'ArrowDown' || code === 'KeyS' || (horiz && (code === 'ArrowRight' || code === 'KeyD'));
-    if (up || down) { L.sel = (L.sel + (up ? -1 : 1) + n) % n; markSel(L); sound.click(); return true; }
+    if (G.state === 'menu' && MS.scr === 'controls' && (up || down)) { const c = $('mControls'); c.scrollBy({ top: (up ? -1 : 1) * c.clientHeight * 0.3, behavior: 'smooth' }); return true; }      // (the controls' sheet, scrolling in a small window: its only row is ZURÜCK)
+    if (up || down) { L.sel = (L.sel + (up ? -1 : 1) + n) % n; markSel(L); if (!horiz) listInView(L, true); sound.click(); return true; }
     if (!horiz && it.opts && (code === 'ArrowLeft' || code === 'KeyA' || code === 'ArrowRight' || code === 'KeyD')) { changeOpt(it, code === 'ArrowLeft' || code === 'KeyA' ? -1 : 1); return true; }
     if (code === 'Enter' || code === 'Space') { if (it.opts) changeOpt(it, 1); else activate(it); return true; }
     if (code === 'Escape' || code === 'Backspace') {
@@ -2474,8 +2497,8 @@
   const BOARD_STICK = 1000;      // [px/s] at full stick
   let boardRest = 0;
   function boardStick(y, dt) {
-    if (G.state !== 'menu' || MS.scr !== 'tt') return false;
-    const sc = document.querySelector('#mMain .pg-board .bb-scroll'); if (!sc) return false;
+    if (G.state !== 'menu' || (MS.scr !== 'tt' && MS.scr !== 'controls')) return false;
+    const sc = MS.scr === 'controls' ? $('mControls') : document.querySelector('#mMain .pg-board .bb-scroll'); if (!sc) return false;      // (the controls' sheet too, when it scrolls in a small window)
     if (!y) { boardRest = 0; return true; }
     const v = boardRest + Math.sign(y) * Math.pow(Math.abs(y), 1.6) * BOARD_STICK * dt, px = Math.trunc(v);
     boardRest = v - px; if (px) { const was = sc.scrollTop; sc.scrollTop = was + px; if (sc.scrollTop === was) boardRest = 0; }
@@ -2860,7 +2883,26 @@
     L.items = menuItems(); L.sel = clamp(L.sel, 0, L.items.length - 1);
     $('mHead').textContent = { tt: T.modeTT, friends: T.friends, settings: T.settings, controls: T.controls }[MS.scr] || '';
     $('brandSub').textContent = AX.TRACKS[S.track].name;
-    renderList(L); setFoot('mKeys', 'nav'); renderControls();
+    renderList(L); setFoot('mKeys', 'nav'); renderControls(); if (MS.scr === 'settings') noteHold(L); else $('mNote').style.minHeight = ''; fitSub();
+  }
+  /* the settings and controls panels in a window too small for them (Benedikt 2026-12-05: "zu hoch und wird oben und unten vom
+     Bildschirm abgeschnitten"; the controls under the back arrow on narrow screens, and to fit an iPad): each stays clear of the back arrow
+     top left when it would reach under it, and within the window. The settings list then scrolls (listInView); the controls sheet goes
+     to one column where two would be cramped, and smaller - down to SHEET_MIN of its size - before, as a last resort, it scrolls too */
+  const SHEET_MIN = 0.72, SHEET_TWO = 880;      // [of --ui], [px of the sheet's own width for two columns]
+  function fitSub() {
+    if (G.state !== 'menu' || (MS.scr !== 'settings' && MS.scr !== 'controls')) return;
+    uiScale();      // (the window's measures as they are now: a resize can reach the page after the screen was drawn in its new size)
+    const m = $('menu').style, ui = +getComputedStyle(document.documentElement).getPropertyValue('--ui') || 1, ctl = MS.scr === 'controls';
+    const el = ctl ? $('mControls') : document.querySelector('#menu .m-col'), back = $('mBack').getBoundingClientRect(), gap = Math.max(10, innerHeight * 0.025);
+    const clear = () => { const r = el.getBoundingClientRect(); return r.left >= back.right + 8 || r.right <= back.left - 8; };
+    const place = (top) => { m.setProperty('--sub-top', top + 'px'); m.setProperty('--sub-bot', gap + 'px'); };
+    if (!ctl) { place(gap); if (!clear()) place(back.bottom + gap * 0.6); listInView(LISTS.m, false); return; }
+    el.classList.remove('one', 'scrolls'); place(gap);
+    const tryZ = (z) => { el.style.setProperty('--cz', z); el.classList.toggle('one', el.clientWidth < SHEET_TWO); if (!clear()) place(back.bottom + gap * 0.6);
+      return el.getBoundingClientRect().height <= innerHeight - parseFloat(m.getPropertyValue('--sub-top')) - gap + 0.5; };
+    let z = ui; while (!tryZ(z) && z > ui * SHEET_MIN + 1e-6) { place(gap); z = Math.max(ui * SHEET_MIN, z * 0.95); }
+    el.classList.toggle('scrolls', !tryZ(z)); listEdges(el);
   }
   // the controls page's sheet: the keys, the pad's symbol of the pad in the hand, what they do (hidden on the other list screens)
   function renderControls() {
@@ -2878,6 +2920,8 @@
     AX.Online.Lobby.onchange = lobbyChanged; AX.Online.Lobby.onmsg = lobbyMsg; setInterval(lobbyTick, 500);
     $('mMain').addEventListener('click', mainClick); $('pList').addEventListener('click', pauseAidsClick); initSwipe(); $('mBack').addEventListener('click', () => { sound.init(); sound.click(); goBack(); });
     TRACK_PICS.forEach(trackPic);      // (every track's picture loads once, beside the boot's files: browsing the cards finds each one there)
+    window.addEventListener('resize', () => { if (G.state === 'menu' && MS.scr === 'settings') noteHold(LISTS.m); if (G.pauseScr === 'settings') noteHold(LISTS.p); fitSub(); for (const L of [LISTS.m, LISTS.p]) listInView(L, false); });
+    for (const id of ['mList', 'pList', 'mControls']) $(id).addEventListener('scroll', (e) => listEdges(e.currentTarget), { passive: true });
   }
 
   /* ------------------------------------------------------------------ main loop */
