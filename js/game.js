@@ -55,8 +55,8 @@
   Object.assign(STR.de, { assistNext: 'gilt ab Neustart' }); Object.assign(STR.en, { assistNext: 'from the next start' });      // the level chosen in the pause (pauseAids)
   Object.assign(STR.de, { fetching: 'Lädt', building: 'Welt wird gebaut …', warming: 'WIRD VORBEREITET …' }); Object.assign(STR.en, { fetching: 'Loading', building: 'Building the world …', warming: 'GETTING READY …' });      // the loading screen: the files START needs, then the build, then the warm-up (warmUp)
   Object.assign(STR.de, { lbPrep: 'Die Strecke lädt …', lbPrepWait: 'Warte auf die anderen …' }); Object.assign(STR.en, { lbPrep: 'Loading the track …', lbPrepWait: 'Waiting for the others …' });
-  Object.assign(STR.de, { impressum: 'IMPRESSUM', datenschutz: 'DATENSCHUTZ', creditsPage: 'CREDITS', discord: 'DISCORD', kontakt: 'KONTAKT', phone: 'APEX braucht Tastatur oder Gamepad – am besten am Computer.', phoneGo: 'trotzdem ansehen' });      // the legal pages (new tab), the contact links and the notice on phones
-  Object.assign(STR.en, { impressum: 'LEGAL NOTICE', datenschutz: 'PRIVACY', creditsPage: 'CREDITS', discord: 'DISCORD', kontakt: 'CONTACT', phone: 'APEX needs a keyboard or a gamepad – best on a computer.', phoneGo: 'look anyway' });
+  Object.assign(STR.de, { impressum: 'IMPRESSUM', datenschutz: 'DATENSCHUTZ', creditsPage: 'CREDITS', discord: 'DISCORD', kontakt: 'KONTAKT', donate: 'SPENDEN', resDonate: '♥ APEX UNTERSTÜTZEN', phone: 'APEX braucht Tastatur oder Gamepad – am besten am Computer.', phoneGo: 'trotzdem ansehen' });      // the legal pages (new tab), the contact links and the notice on phones
+  Object.assign(STR.en, { impressum: 'LEGAL NOTICE', datenschutz: 'PRIVACY', creditsPage: 'CREDITS', discord: 'DISCORD', kontakt: 'CONTACT', donate: 'DONATE', resDonate: '♥ SUPPORT APEX', phone: 'APEX needs a keyboard or a gamepad – best on a computer.', phoneGo: 'look anyway' });
   Object.assign(STR.de, { tyrePos: 'REIFENANZEIGE', tyreDown: 'UNTEN', tyreUp: 'OBEN MITTIG', tyreNote: 'Die Leiste, die rot wird, kurz bevor der Reifen wegrutscht: unten in der Mitte oder oben in der Mitte, näher an der Straße vor dir.' });
   Object.assign(STR.en, { tyrePos: 'TYRE GAUGE', tyreDown: 'BOTTOM', tyreUp: 'TOP CENTRE', tyreNote: 'The bar that turns red just before the tyre lets go: bottom centre or top centre, closer to the road ahead.' });
   Object.assign(STR.de, { ghostNote: 'Im Zeitfahren fährt deine Bestzeit als blaues Motorrad mit. Einen Geist aus der Bestenliste (GEGEN … FAHREN) siehst du immer.', ghostNext: 'AN gilt ab dem nächsten Start.' });      // the GEIST row (settingsRows)
@@ -91,7 +91,7 @@
   Object.assign(STR.de, { replay: 'WIEDERHOLUNG', replayHint: [['C', 'Kamera'], ['Esc', 'beenden']], replayHintNet: [['← →', 'Fahrer'], ['C', 'Kamera'], ['Esc', 'beenden']] }); Object.assign(STR.en, { replay: 'REPLAY', replayHint: [['C', 'Camera'], ['Esc', 'Stop']], replayHintNet: [['← →', 'Rider'], ['C', 'Camera'], ['Esc', 'Stop']] });
   Object.assign(STR.de, { board: 'BESTENLISTE', allBikes: 'ALLE BIKES',
     nameSet: 'NAME FESTLEGEN', nameAsk: 'Dein Name für die Bestenliste', nameHint: '2 bis 16 Zeichen · Enter: OK · Esc: abbrechen', nameErr: 'Das ging nicht. Anderer Name, oder keine Verbindung?',
-    raceRec: 'GEGEN #1 FAHREN', offline: 'Die Bestenliste gibt es nur online, auf der Vercel-Seite des Spiels.', loadingB: 'Lade …', emptyB: 'Noch keine Zeiten. Fahr die erste!', credits: 'Karte © OpenStreetMap-Mitwirkende (ODbL) · DGM © Bayerische Vermessungsverwaltung (CC BY 4.0) · Copernicus DEM · Straßenbilder © Mapillary (CC BY-SA 4.0)',
+    raceRec: 'GEGEN #1 FAHREN', offline: 'Die Bestenliste gibt es nur online, auf der Seite des Spiels im Netz.', loadingB: 'Lade …', emptyB: 'Noch keine Zeiten. Fahr die erste!', credits: 'Karte © OpenStreetMap-Mitwirkende (ODbL) · DGM © Bayerische Vermessungsverwaltung (CC BY 4.0) · Copernicus DEM · Straßenbilder © Mapillary (CC BY-SA 4.0)',
     subCheck: 'BESTENLISTE · wird nachgefahren …', subErr: 'Bestenliste gerade nicht erreichbar.', subNoName: 'Mit einem Namen kommt diese Zeit in die Bestenliste.', subBtn: 'IN DIE BESTENLISTE',
     subFail: 'Nicht gewertet', subNew: 'NEUE BESTZEIT IN DER BESTENLISTE', subOld: 'Keine neue Bestzeit (deine: %t)', place: 'Platz', of: 'von', allB: 'alle Bikes', ghostOf: 'GEIST', youMark: 'DU',
     cols: ['PLATZ', 'FAHRER', 'BIKE', 'HILFEN', 'ZEIT', 'ABSTAND'], riders: 'Fahrer', rider1: 'Fahrer',
@@ -113,7 +113,7 @@
     why: { time: 'Zeit passt nicht', drift: 'Lauf weicht ab', 'no finish': 'nicht im Ziel', tape: 'Aufzeichnung fehlerhaft', level: 'Fahrhilfen', weather: 'Wetter', elec: 'Elektronik', events: 'Aufzeichnung fehlerhaft', track: 'Strecke', bike: 'Bike', version: 'neue Version – Seite neu laden (F5)' }, newVer: 'NEUE VERSION – SEITE NEU LADEN (F5), SONST ZÄHLT DIE ZEIT NICHT', devCol: 'GERÄT', dev: { keys: 'TASTATUR', pad: 'CONTROLLER' }, devS: { keys: 'TAST.', pad: 'PAD' }, lhMark: 'LH', lhNote: 'LH = mit LENKHILFE gefahren (zumindest zeitweise)' });
   Object.assign(STR.en, { board: 'LEADERBOARD', allBikes: 'ALL BIKES',
     nameSet: 'SET NAME', nameAsk: 'Your name for the leaderboard', nameHint: '2 to 16 characters · Enter: OK · Esc: cancel', nameErr: 'That did not work. Another name, or no connection?',
-    raceRec: 'RACE #1', offline: 'The leaderboard is online only, on the game’s Vercel page.', loadingB: 'Loading …', emptyB: 'No times yet. Set the first!', credits: 'Map © OpenStreetMap contributors (ODbL) · DEM © Bayerische Vermessungsverwaltung (CC BY 4.0) · Copernicus DEM · Street imagery © Mapillary (CC BY-SA 4.0)',
+    raceRec: 'RACE #1', offline: 'The leaderboard is online only, on the game’s website.', loadingB: 'Loading …', emptyB: 'No times yet. Set the first!', credits: 'Map © OpenStreetMap contributors (ODbL) · DEM © Bayerische Vermessungsverwaltung (CC BY 4.0) · Copernicus DEM · Street imagery © Mapillary (CC BY-SA 4.0)',
     subCheck: 'LEADERBOARD · riding it again …', subErr: 'Leaderboard not reachable right now.', subNoName: 'With a name this time goes on the leaderboard.', subBtn: 'TO THE LEADERBOARD',
     subFail: 'Not counted', subNew: 'NEW BEST ON THE LEADERBOARD', subOld: 'No new best (yours: %t)', place: 'Place', of: 'of', allB: 'all bikes', ghostOf: 'GHOST', youMark: 'YOU',
     cols: ['POS', 'RIDER', 'BIKE', 'ASSISTS', 'TIME', 'GAP'], riders: 'riders', rider1: 'rider',
@@ -2315,11 +2315,14 @@
   const modesOn = () => ['tt', 'race'].concat(AX.Online.up !== false ? ['friends'] : []);      // (not known yet counts as online: a stored choice stays)
   const modeLabel = (m) => ({ tt: T.modeTT, race: T.modeRace, friends: T.friendsShort })[m];
   const openLegal = (page) => window.open(page, '_blank', 'noopener');      // (a new tab: the game keeps running as it is)
-  /* where players reach Benedikt, and his Impressum: fill in the real Discord invite (https://discord.gg/...) and the contact address
-     (name@domain) here - nowhere else - when the game is ready (RELEASE_PLAN, Phase 4). Empty: not filled in yet, and that link is not
-     shown at all (the footer's lgDis / lgMail stay hidden, the settings page leaves the item out) - no dead link goes out.
+  /* where players reach Benedikt, and his Impressum: fill in the real Discord invite (https://discord.gg/...), the contact address
+     (name@domain), the donation page (https://ko-fi.com/...) and the game's own address (the domain, no https://, e.g. apexmoto.de: it is
+     printed on the photo point's pictures, js/photo.js) here - nowhere else - when the game is ready (LAUNCH_CHECKLIST.md). Empty: not
+     filled in yet, and that link is not shown at all (the footer's lgDis / lgMail / lgDon stay hidden, the settings page leaves the item
+     out, the results screen has no SPENDEN, a photo carries no address) - no dead link goes out.
      tools/ui/legal.check.mjs checks both ways (APEX._contact) and warns while one is empty */
-  const CONTACT = { discord: '', mail: '', impressum: 'impressum.html' };
+  const CONTACT = { site: '', donate: '', discord: '', mail: '', impressum: 'impressum.html' };
+  AX.CONTACT = CONTACT;
   const openMail = () => { location.href = 'mailto:' + CONTACT.mail; };
   // the corner alone: [label, run, id]. Settings and controls are the lobby's corner too (lobbyCorner); the name and the transfer link
   // are not (a new name or player under a live presence would put the lobby out of step)
@@ -2627,7 +2630,7 @@
     box.innerHTML = previewHtml(S.track, Math.max(1, Math.floor((box.clientHeight - chrome) / rowH)));
   }
   // the corner's height for the right column, which ends above it (style.css --corner-h: in a narrow window the corner wraps upward)
-  function cornerFit() { const el = $('mMain'), c = el.querySelector('.mm-corner'); if (c) el.style.setProperty('--corner-h', c.offsetHeight + 'px'); }
+  function cornerFit() { const el = $('mMain'), c = el.querySelector('.mm-corner'); if (c) { el.style.setProperty('--corner-h', c.offsetHeight + 'px'); $('menu').style.setProperty('--corner-h', c.offsetHeight + 'px'); } }      // (on #menu too: a real road's credits stand over the corner, style.css)
   window.addEventListener('resize', () => { if (G.state === 'menu' && $('mMain').classList.contains('shell')) { cornerFit(); keepInView(); } });
   // a panel taller than its column (a small window) scrolls: the focused row (the host's chosen player) in view in it, nothing else moved
   function keepInView() {
@@ -2837,7 +2840,7 @@
     }
     // (the time trial and friends pages draw through pageRows / renderPage, never this list)
     if (scr === 'settings') return settingsRows(false).concat([{ id: 'impressum', label: T.impressum, cls: 'small', run: () => openLegal(CONTACT.impressum) }, { id: 'datenschutz', label: T.datenschutz, cls: 'small', run: () => openLegal('datenschutz.html') }, { id: 'credits', label: T.creditsPage, cls: 'small', run: () => openLegal('credits.html') }],
-      CONTACT.discord ? [{ id: 'discord', label: T.discord, cls: 'small', run: () => openLegal(CONTACT.discord) }] : [], CONTACT.mail ? [{ id: 'kontakt', label: T.kontakt, cls: 'small', run: openMail }] : [],      // (not filled in yet: not there)
+      CONTACT.discord ? [{ id: 'discord', label: T.discord, cls: 'small', run: () => openLegal(CONTACT.discord) }] : [], CONTACT.mail ? [{ id: 'kontakt', label: T.kontakt, cls: 'small', run: openMail }] : [], CONTACT.donate ? [{ id: 'donate', label: T.donate, cls: 'small', run: () => openLegal(CONTACT.donate) }] : [],      // (not filled in yet: not there)
       [{ id: 'confirm', label: T.confirm, cls: 'act-go' + (pendingSet() ? ' pend' : ''), pin: true, note: confirmNote(false), run: confirmSettings },      // (CONFIRM and BACK stay under the list that scrolls)
         { id: 'back', label: T.back, cls: 'small', pin: true, note: dropNote, run: () => goScr(menuHome()) }]);
     return [{ label: T.back, cls: 'small', run: () => goScr(menuHome()) }];
@@ -2893,9 +2896,10 @@
   function applyLang() {
     T = STR[S.lang] || STR.de; document.documentElement.lang = S.lang;
     document.querySelectorAll('[data-i18n]').forEach((e) => { const k = e.dataset.i18n; if (typeof T[k] === 'string') e.textContent = T[k]; });
-    $('lgImp').textContent = T.impressum; $('lgDat').textContent = T.datenschutz; $('lgCred').textContent = T.creditsPage; $('lgDis').textContent = T.discord; $('lgMail').textContent = T.kontakt;
+    $('lgImp').textContent = T.impressum; $('lgDat').textContent = T.datenschutz; $('lgCred').textContent = T.creditsPage; $('lgDis').textContent = T.discord; $('lgMail').textContent = T.kontakt; $('lgDon').textContent = T.donate; $('resDonate').textContent = T.resDonate;
     $('lgImp').href = CONTACT.impressum; $('lgDis').href = CONTACT.discord || '#'; $('lgMail').href = CONTACT.mail ? 'mailto:' + CONTACT.mail : '#';
-    show('lgDis', !!CONTACT.discord); show('lgMail', !!CONTACT.mail); $('menu').classList.toggle('contact', !!(CONTACT.discord || CONTACT.mail));      // (not filled in yet: no link; with them the real road's credits line moves over, style.css)
+    $('lgDon').href = CONTACT.donate || '#'; $('resDonate').href = CONTACT.donate || '#';
+    show('lgDis', !!CONTACT.discord); show('lgMail', !!CONTACT.mail); show('lgDon', !!CONTACT.donate); show('resDonate', !!CONTACT.donate);      // (not filled in yet: no link)
   }
   function renderMenu() {
     applyLang(); const L = LISTS.m, main = MS.scr === 'main' || MS.scr === 'lobby' || !!PAGES[MS.scr];      // (the lobby is the main screen in lobby mode)

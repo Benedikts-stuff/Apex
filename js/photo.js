@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const AX = window.AX, THREE = window.THREE;
-  const URL_TXT = 'apex-moto.vercel.app';
+  const urlTxt = () => (AX.CONTACT && AX.CONTACT.site) || '';      // the game's address (CONTACT.site in js/game.js); empty: none printed
   const W = 1600, H = 900;
   let spot = null, cam = null, pending = null, best = null, lastIdx = -1, held = null;      // pending: kept for later use
 
@@ -86,7 +86,7 @@
     const facts = s.bike + '   ·   ' + s.kmh + ' km/h   ·   ' + Math.round(Math.abs(s.lean) * 180 / Math.PI) + '° ' + (de ? 'Schräglage' : 'lean');
     g.fillText(facts, 44 + w1 + 34, H - 37);
     g.textAlign = 'right'; g.font = '800 34px "Inter", "Helvetica Neue", Arial, sans-serif'; g.fillStyle = '#f3efe6'; g.fillText('APEX', W - 44, H - 52);
-    g.font = '500 18px "Inter", "Helvetica Neue", Arial, sans-serif'; g.fillStyle = 'rgba(243,239,230,0.75)'; g.fillText(URL_TXT, W - 44, H - 26);
+    g.font = '500 18px "Inter", "Helvetica Neue", Arial, sans-serif'; g.fillStyle = 'rgba(243,239,230,0.75)'; if (urlTxt()) g.fillText(urlTxt(), W - 44, H - 26);
     g.textAlign = 'left';
     s.done = true;
   }
