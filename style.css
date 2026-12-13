@@ -229,6 +229,18 @@ td.fl { color: var(--purple); }
 @keyframes alSpark { 0%, 55%, 100% { transform: scale(0) rotate(0deg); opacity: 0; } 72% { transform: scale(1) rotate(45deg); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .emb-alien * { animation: none !important; } .emb-alien .al-ring { opacity: 0; } }
 .mm-corner .emb-slot { width: 1.3em; height: 1.3em; margin-right: 0.55em; padding: 0; border: 0; vertical-align: -0.32em; }      /* (yours, at your name in the menu's corner) */
+/* the weekly winner's emblem (WOCHE, js/champ.js): a glow in its stage's colour, on the big drawing (the week's card, the win moment) as Benedikt
+   approved it, on the small one in the rows smaller. From Diamant on the big one's rays turn, on one clock (a negative delay, set when drawn):
+   a redraw goes on where it was. Without motion (the system's setting) they stand still */
+.champ-big.champ-s1 { filter: drop-shadow(0 0 5px rgba(106, 245, 179, 0.35)); } .champ-big.champ-s2 { filter: drop-shadow(0 0 6px rgba(134, 168, 255, 0.4)); }
+.champ-big.champ-s3 { filter: drop-shadow(0 0 8px rgba(255, 154, 60, 0.55)); } .champ-big.champ-s4 { filter: drop-shadow(0 0 9px rgba(122, 230, 255, 0.6)); }
+.champ-big.champ-s5 { filter: drop-shadow(0 0 9px rgba(209, 31, 42, 0.8)); }
+.champ.champ-s1 { filter: drop-shadow(0 0 2px rgba(106, 245, 179, 0.35)); } .champ.champ-s2 { filter: drop-shadow(0 0 2.5px rgba(134, 168, 255, 0.4)); }
+.champ.champ-s3 { filter: drop-shadow(0 0 3px rgba(255, 154, 60, 0.55)); } .champ.champ-s4 { filter: drop-shadow(0 0 3.5px rgba(122, 230, 255, 0.6)); }
+.champ.champ-s5 { filter: drop-shadow(0 0 3.5px rgba(209, 31, 42, 0.8)); }
+.ch-rays { transform-origin: 32px 32px; animation: chSpin 30s linear infinite; }
+@keyframes chSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ch-rays { animation: none; } }
 .res-online { margin: 14px 0 4px; font-size: 13px; letter-spacing: 0.08em; color: var(--paper-dim); }
 .res-online b { color: var(--accent); font-weight: 600; letter-spacing: 0.16em; }
 /* the moment after a verified run (Design G, game.js upHtml): a better medal on the track (the emblem it stands for, its name in its colour), a new rank with its
