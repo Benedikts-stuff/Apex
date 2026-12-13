@@ -15,6 +15,9 @@
     "api/player.js": {
       "includeFiles": "tracks/*.road.js"
     },
+    "api/ranks.js": {
+      "includeFiles": "tracks/*.road.js"
+    },
     "api/run.js": {
       "includeFiles": "tracks/*.road.js",
       "maxDuration": 60

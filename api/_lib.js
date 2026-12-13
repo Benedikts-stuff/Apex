@@ -9,6 +9,7 @@ const path = require('path');
 
 // the same physics as the game (no rendering in these files)
 require('../js/core.js'); require('../js/track.js');
+require('../js/medals.js');      // the medal times and the ranks (Design G), shared with the game; not physics (not in the fingerprint below)
 // the real roads (tracks/*.road.js, baked from open data): the manifest requires each by a literal path (so Vercel ships them) and each
 // adds itself to AX.TRACKS. A road file that fails to load is logged and skipped there; a missing manifest is logged here.
 let ROADS = { FILES: [], loaded: [] };
@@ -106,4 +107,39 @@ function track(id) {
   return tracks[id];
 }
 
-module.exports = { ROADS, AX, PHYSICS, db, send, route, httpErr, sha, player, cleanName, rude, limit, ipKey, track, env, SB_URL };
+/* the ranks (Design G): a player's standing from his runs - every one verified (only apex_submit writes them, after the tape was
+   ridden again) - counted only on each track as it is now (its print: runs on an older version stay in the table) and only for the
+   game's bikes. js/medals.js: the best tier on each track over every bike and weather, the rank from those; bests: the best time per
+   track and bike (either weather). A few players a request: PostgREST answers 1000 rows at the most, a player has 7 tracks x 9 bikes
+   x 2 weathers = 126 runs at the most on the current prints, 7 players 882. */
+let PRINTS = null;
+const prints = () => PRINTS || (PRINTS = Object.fromEntries(AX.TRACK_ORDER.filter((id) => AX.TRACKS[id]).map((id) => [id, track(id).hash])));      // (all tracks built: ~2 s once)
+const KEPT = new Map(), KEEP_MS = 60000, PER_ASK = 7;      // id -> { t, v }: a standing kept 60 s (a board asks for the same riders again and again)
+async function standing(ids, opts) {
+  const fresh = !!(opts && opts.fresh), now = Date.now(), out = {}, ask = [];
+  for (const id of new Set(Array.isArray(ids) ? ids : [])) {
+    if (typeof id !== 'string' || !UUID.test(id)) continue;      // (straight into the request below: nothing but an id)
+    const k = fresh ? null : KEPT.get(id);
+    if (k && now - k.t < KEEP_MS) out[id] = k.v; else ask.push(id);
+  }
+  if (!ask.length) return out;
+  const P = prints(), hashes = Object.values(P).join(','), parts = [];
+  for (let i = 0; i < ask.length; i += PER_ASK) parts.push(ask.slice(i, i + PER_ASK));
+  const got = await Promise.all(parts.map((p) => db('runs?select=player_id,track,track_hash,bike,time_ms&player_id=in.(' + p.join(',') + ')&track_hash=in.(' + hashes + ')')));
+  const by = new Map();
+  for (const r of [].concat(...got.map((g) => g || []))) {
+    if (!r || P[r.track] !== r.track_hash || !Object.prototype.hasOwnProperty.call(AX.BIKES, r.bike) || !Number.isFinite(r.time_ms)) continue;
+    if (!by.has(r.player_id)) by.set(r.player_id, []);
+    by.get(r.player_id).push({ track: r.track, bike: r.bike, time: r.time_ms / 1000 });
+  }
+  for (const id of ask) {
+    const runs = by.get(id) || [], bests = {}, tiers = AX.Medals.tiers(runs);
+    for (const r of runs) { const b = bests[r.track] || (bests[r.track] = {}); if (!(b[r.bike] <= r.time)) b[r.bike] = r.time; }
+    out[id] = { badge: AX.Medals.rank(tiers), tiers, bests };
+    if (!fresh) KEPT.set(id, { t: now, v: out[id] });      // (a fresh ask - any ids a browser sends - is not kept: only the riders on the boards are)
+  }
+  return out;
+}
+const forget = (id) => { KEPT.delete(id); };      // (his own new best: the next board asks again)
+
+module.exports = { ROADS, AX, PHYSICS, db, send, route, httpErr, sha, UUID, player, cleanName, rude, limit, ipKey, track, prints, standing, forget, env, SB_URL };

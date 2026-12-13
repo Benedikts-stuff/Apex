@@ -6,7 +6,7 @@
    physics: the browser's AX.PHYSICS (js/physv.js); other physics than the server's is turned away as 'version'. The tape may come compressed (tz: gzip, base64). Only a player's best per track, bike and weather (a tape's own: dry unless it says wet) is kept, with its tape (the ghost). */
 'use strict';
 const zlib = require('zlib');
-const { route, send, db, player, track, httpErr, limit, ipKey, PHYSICS } = require('./_lib.js');
+const { route, send, db, player, track, httpErr, limit, ipKey, PHYSICS, forget } = require('./_lib.js');
 const { verify, verifyLap, versionOk, deviceOf, steerAssistOf } = require('./_verify.js');
 const chain = require('./_chain.js');
 
@@ -48,6 +48,7 @@ module.exports = route(['POST'], async (req, res, body) => {
   const [k] = await db('rpc/apex_submit', { method: 'POST', body: { p_player: p.id, p_track: tr.t.id, p_hash: tr.hash, p_bike: bike, p_level: String(keep.level || 'pro'),
     p_elec: keep.elec0 || null, p_time_ms: timeMs, p_physics: PHYSICS, p_snaps: v.snaps, p_tape: zip(keep), p_weather: keep.weather || 'dry', p_device: device, p_steer_assist: steerAssist } }) || [];
   if (!k) throw httpErr(502, 'database');
+  forget(p.id);      // (a new best can change his rank: the next board here asks the database again, not the 60 s kept one)
   const improved = k.o_improved, best = k.o_best_ms, runId = k.o_run_id;
   const weather = keep.weather || 'dry';      // a dry and a wet best of one bike are two entries on the board: the place is that of the run just ridden
   const [rb] = await db('rpc/apex_rank', { method: 'POST', body: { p_track: tr.t.id, p_hash: tr.hash, p_bike: bike, p_player: p.id, p_weather: weather } }) || [];
