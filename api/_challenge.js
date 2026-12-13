@@ -5,7 +5,8 @@
      for the weeks before the current one and kept 10 minutes (in this instance's memory) - though not in a week's first 2 minutes,
      while late runs of the week before can still land.
    - the SQL not run yet: PostgREST answers 404 for a function it does not know. That is remembered 10 minutes and said once in the
-     log, then asked again, so running the SQL is picked up without a deploy. Any other failure: no wins, said, not kept.
+     log, then asked again, so running the SQL is picked up without a deploy. Any other failure: said, not kept, and the last count kept
+     for the same weeks answered (past its 10 minutes: stale but right), no wins only without one.
    - a verified ride handed in in WOCHE (POST /api/run with week): C.submit() writes it into the week (apex_challenge_submit) if it is
      the server's week, the week's track, bike and weather, and no copy of a stored run (below). */
 'use strict';
@@ -74,7 +75,9 @@ const C = module.exports = {
     if (kept && kept.before === before && now - kept.t < KEEP_MS) return kept.v;
     let rows;
     try { rows = await db('rpc/apex_challenge_wins', { method: 'POST', body: { p_before: before } }); } catch (e) {
-      if (!C.missing(e)) { console.warn('challenge: no wins (' + e.message + ')'); return {}; }
+      // (a failure: the last count of the same weeks, stale but right - none would take every winner's emblem off and look to the game
+      // like a win taken back; asked again next time)
+      if (!C.missing(e)) { console.warn('challenge: no wins (' + e.message + ')'); return kept && kept.before === before ? kept.v : {}; }
       missingAt = now;
       if (!warned) { warned = true; console.warn('apex_challenge_wins missing: run supabase/2026-12-13-challenge.sql to switch on the weekly challenge'); }
       return {};

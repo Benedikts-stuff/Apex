@@ -8,7 +8,7 @@
    ({ available: false, now, week } and nothing else), the cache headers, GET only, no secret and no player id in any answer.
    And api/_challenge.js C.wins(): no call before week 1 (no week finished), a success kept 10 minutes per week (not in a week's first
    2 minutes, while late runs of the week before can still land), a missing function (404) remembered 10 minutes and said once,
-   any other failure said and not kept.
+   any other failure said and not kept: it answers the last count kept for the same weeks (stale but right), none only without one.
    POST /api/run with week (api/_challenge.js C.submit), on tapes the AI rides here: a WOCHE ride of the server's week on its track, bike
    and weather goes into the week (apex_challenge_submit, with what apex_submit gets), also a circuit lap that is no best; else it says
    why not - 'late' (another week), 'combo', 'copy' (its inputs, as the server rides them, those of one of the nearest stored runs within
@@ -331,7 +331,7 @@ const T = {
     assert.strictEqual(res.out.available, true); assert.deepStrictEqual(res.out.rows.map((r) => r.badge), [null, null, null]);
     assert.strictEqual(res.out.prev.winner.badge, null); assert.strictEqual(res.out.prev.winner.name, 'Anna');
   },
-  'wins kept: 10 minutes per week, not in a week\'s first 2 minutes, a new week asks for one more, a failure is not kept': async () => {
+  'wins kept: 10 minutes per week, not in a week\'s first 2 minutes, a new week asks for one more, a failure is not kept but answers the last count of the same weeks': async () => {
     const t0 = Date.parse('2027-01-12T12:00:00Z');
     clean(); for (const t of [t0, t0 + 9 * MIN]) await ask(t);
     assert.strictEqual(winsCalls().length, 1, 'two asks within 10 minutes');
@@ -343,6 +343,15 @@ const T = {
     assert.deepStrictEqual(winsCalls().map((c) => c.body), [{ p_before: 2 }, { p_before: 3 }]);
     clean(); FAIL.apex_challenge_wins = 500; await ask(t0); await ask(t0 + MIN);
     assert.strictEqual(winsCalls().length, 2, 'a failure kept'); assert.strictEqual(said.length, 2, said.join(' | '));
+    /* a failure once a count is kept (its 10 minutes over): that count again, stale but right - not none, which would take every winner's
+       emblem off the answer and make the game think a win was taken back; still said and asked again next time. Not the count of other
+       weeks: a new week (one more finished) with the wins failing has none */
+    const BEN = { [ID.Ben]: { wins: 2, last: 1 } };
+    clean(); WINS = [{ player_id: ID.Ben, wins: 2, last_week: 1 }]; C().now = () => t0; assert.deepStrictEqual(await C().wins(), BEN);
+    FAIL.apex_challenge_wins = 500; C().now = () => t0 + 11 * MIN;
+    assert.deepStrictEqual(await C().wins(), BEN, 'a failure after a kept count: that count'); assert.strictEqual(said.length, 1, said.join(' | '));
+    C().now = () => t0 + 12 * MIN; assert.deepStrictEqual(await C().wins(), BEN); assert.strictEqual(winsCalls().length, 3, 'a failure kept');
+    C().now = () => W2.end + 5 * MIN; assert.deepStrictEqual(await C().wins(), {}, 'a failure in a new week: the count of the weeks before it is not had');
     clean(); C().now = () => t0; assert.deepStrictEqual(await C().wins(), {}); WINS = [{ player_id: ID.Ben, wins: 2, last_week: 1 }];
     C().reset(); assert.deepStrictEqual(await C().wins(), { [ID.Ben]: { wins: 2, last: 1 } }, 'reset() keeps nothing');
     C().now = () => Date.parse('2027-01-01T12:00:00Z'); C().reset(); calls = [];

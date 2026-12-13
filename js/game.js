@@ -1719,15 +1719,17 @@
   // (the field and the box keep no secret once closed: the link shown, or the other player's that was asked about)
   function closeName() { const box = $('nameBox'); if (box) { box.classList.add('hidden'); box.me = null; box.cancel = null; $('nameIn').value = ''; } G.nameOpen = false; if (G.state === 'menu') renderMenu(); }
   /* the win moment (WOCHE): 'SIEG IN KW n' once per new weekly win, in the name box. The wins are the server's (O.mine); this browser keeps only
-     what it has shown (apex3_wins_seen: the player and his wins then). After every loadMine with an answer: nothing seen yet, another player's
-     (a transfer), or fewer wins than seen (one the server took back) - written silently; more - the moment */
+     what it has shown (apex3_wins_seen: the player and his wins then). After every loadMine with an answer: nothing seen yet, or another
+     player's (a transfer) - written silently; more - the moment. Fewer than seen are never written: an answer leaves the wins out also when
+     the server could not count them (said as for a player without any), and lowered the mark would show an old win again, with a false
+     NEUE STUFE, once they are back. (A win the server really took back - only in a week's first 2 minutes - costs one later moment.) */
   const WINS_SEEN = 'apex3_wins_seen';
   function winsSeen() { try { const s = JSON.parse(localStorage.getItem(WINS_SEEN)); return s && typeof s.id === 'string' && Number.isInteger(s.wins) ? s : null; } catch (e) { return null; } }
   function winSeen(w) { try { localStorage.setItem(WINS_SEEN, JSON.stringify({ id: AX.Online.me.id, wins: w })); } catch (e) { /* private mode */ } }
   function mineWins() {
     const O = AX.Online, m = O.mine; if (!m || !(O.me && O.me.id)) return;
     const w = m.wins || 0, s = winsSeen();
-    if (!s || s.id !== O.me.id || w < s.wins) winSeen(w); else if (w > s.wins) winMoment();
+    if (!s || s.id !== O.me.id) winSeen(w); else if (w > s.wins) winMoment();
   }
   // (seen only in the menu itself: not under a loading screen, a box, a ride or a lobby - held till then, G.winPending, nothing written)
   const winSeeable = () => G.state === 'menu' && !G.nameOpen && !menuLocked() && !G.linkLobby && MS.scr !== 'lobby';

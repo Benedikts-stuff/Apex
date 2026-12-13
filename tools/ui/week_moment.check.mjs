@@ -6,8 +6,8 @@
      - two visits: a boot with wins 0 and nothing seen writes seen { ME, 0 }, no box; a reload with wins 1, lastWin 0 shows #nameBox.win
        with svg.champ-big.champ-s1, SIEG IN KW 53 and NEUE STUFE: SMARAGD; Enter closes it, seen { ME, 1 }; a reload after that: no box
      - stages: seen 1, wins 2, lastWin 3: SIEG IN KW 3 and NEUE STUFE: SAPHIR; seen 3, wins 4: no stage line
-     - no false moments: nothing seen and wins 3 (no box, seen { ME, 3 }); seen for another id (no box, rewritten); seen 2 and wins 1
-       (rewritten silently); /api/ranks answering 500 (nothing written)
+     - no false moments: nothing seen and wins 3 (no box, seen { ME, 3 }); seen for another id (no box, rewritten); seen 2 and wins 1,
+       or an answer without wins (no box, seen kept at 2), then wins 2 again (no box); /api/ranks answering 500 (nothing written)
      - pad and keys (a named player: no #nameBox before the moment): pad A closes it, pad B after another reload; APEX.nameOpen false
        afterwards; the D-pad leaves MS.row as it was while it is open; pad Start while it is open starts no ride
      - deferred: the loading screen up, or the lobby screen, when your standing arrives: no box and no write; the box once that ends
@@ -107,8 +107,15 @@ try {
   ok(await A.ev(SHUT) && same(await seen(A), ME, 3), 'nothing seen, wins 3: no box, seen { ME, 3 } (' + JSON.stringify(await seen(A)) + ')');
   await visit(A, { wins: 3, lastWin: 2 }, { id: OTHER, wins: 0 });
   ok(await A.ev(SHUT) && same(await seen(A), ME, 3), 'seen for another id: no box, rewritten (' + JSON.stringify(await seen(A)) + ')');
+  // fewer wins than seen, or none in an answer (the server could not count them: it leaves them out, as for a player without any) - the
+  // seen mark is never lowered, so the wins back again bring no moment and no false NEUE STUFE
   await visit(A, { wins: 1, lastWin: 2 }, { id: ME, wins: 2 });
-  ok(await A.ev(SHUT) && same(await seen(A), ME, 1), 'seen 2, wins 1 (taken back): rewritten silently (' + JSON.stringify(await seen(A)) + ')');
+  ok(await A.ev(SHUT) && same(await seen(A), ME, 2), 'seen 2, wins 1: no box, seen kept at 2 (' + JSON.stringify(await seen(A)) + ')');
+  await visit(A, {}, { id: ME, wins: 2 });
+  ok(await A.ev(SHUT) && same(await seen(A), ME, 2), 'seen 2, an answer without wins: no box, seen kept at 2 (' + JSON.stringify(await seen(A)) + ')');
+  await visit(A, { wins: 2, lastWin: 2 });
+  await A.waitFor(BOX, 2500).catch(() => {});
+  ok(await A.ev(SHUT) && same(await seen(A), ME, 2), 'then wins 2 again: no box (' + JSON.stringify(await seen(A)) + ')');
   await visit(A, { status: 500 }, null);
   ok(await A.ev(SHUT) && (await seen(A)) === null && (await A.ev('AX.Online.mine')) === null, '/api/ranks answering 500: nothing written, no box');
 
