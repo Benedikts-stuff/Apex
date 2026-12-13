@@ -5,10 +5,12 @@
   'use strict';
   const AX = root.AX;
   const KEY = 'apex_online_v1';
+  let ask = 0;      // (the newest ask for your own standing: an older answer that comes in later is dropped)
 
   const O = AX.Online = {
     me: (() => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { return null; } })(),
     up: null,                     // null: not asked yet · true / false: the server answers / does not
+    mine: null,                   // your own standing as the server last sent it (Design G, api/ranks.js): { badge, tiers, bests, t } · null: not known
     async api(path, body) {
       const r = await fetch('/api/' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
       let j = null; try { j = await r.json(); } catch (e) { /* not ours */ }
@@ -31,9 +33,10 @@
     hasName() { return !!(O.me && O.me.id && O.me.secret && O.me.name); },
     // choose (or change) your name: the first time this makes you a player
     async setName(name) {
-      const j = await O.api('player', O.hasName() ? { name, player: { id: O.me.id, secret: O.me.secret } } : { name });
+      const first = !O.hasName(), j = await O.api('player', first ? { name } : { name, player: { id: O.me.id, secret: O.me.secret } });
       O.me = { id: j.id, secret: j.secret || O.me.secret, name: j.name };
       try { localStorage.setItem(KEY, JSON.stringify(O.me)); } catch (e) { /* private mode */ }
+      if (first) O.mine = { badge: 'beginner', tiers: {}, bests: {}, t: Date.now() };      // (a new player: no run yet, a beginner by the server's own rule)
       return O.me;
     },
     /* continue on another device: your id, secret and name in the fragment of a link (a fragment never goes to a server). Whoever has the
@@ -47,7 +50,7 @@
       const name = j.name.normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f<>]/g, '').replace(/\s+/g, ' ').trim();
       return name.length >= 1 && name.length <= 16 ? { id: j.id, secret: j.secret, name } : null;
     },
-    adopt(me) { O.me = { id: me.id, secret: me.secret, name: me.name }; try { localStorage.setItem(KEY, JSON.stringify(O.me)); } catch (e) { /* private mode */ } return O.me; },
+    adopt(me) { O.me = { id: me.id, secret: me.secret, name: me.name }; O.mine = null; try { localStorage.setItem(KEY, JSON.stringify(O.me)); } catch (e) { /* private mode */ } return O.me; },
     // a finished time trial: the server rides its tape again and keeps your best per track and bike; it is told the physics ridden
     // (AX.PHYSICS): from other physics than its own it answers 'version' instead of riding it
     // a tape goes compressed where the browser can (gzip, base64): about a tenth of the size
@@ -64,6 +67,20 @@
     // a circuit: one lap of a session, its piece of tape, the chain's last link (null for the first lap), whether it is a best
     lap(track, bike, time, lap, chain, piece, best) { return O.withTape({ player: { id: O.me.id, secret: O.me.secret }, track, bike, time, lap, chain, best: !!best, physics: AX.PHYSICS }, piece).then((b) => O.api('run', b)); },
     board(track, bike) { return O.api('board?track=' + encodeURIComponent(track) + '&bike=' + encodeURIComponent(bike || 'all') + (O.me && O.me.id ? '&player=' + O.me.id : '')); },
+    // the ranks (Design G) of a few players by their public ids: { players: { id: { name, badge, tiers, bests } } } (never a secret)
+    ranks(ids) { return O.api('ranks?ids=' + ids.map(encodeURIComponent).join(',')); },
+    /* your own standing from the server into O.mine, for your emblem: only with a server and a player of your own (else null, nothing
+       asked). Nothing may wait on it (O.api has no timeout): fire and forget. An error keeps what was known; an answer for a player you
+       no longer are (a transfer meanwhile) or for an older ask is dropped; an answer without you: nothing known */
+    async loadMine() {
+      if (!O.up || !(O.me && O.me.id)) return null;
+      const id = O.me.id, n = ++ask;
+      try {
+        const j = await O.ranks([id]), p = j && j.players && j.players[id];
+        if (n === ask && O.me && O.me.id === id) O.mine = p ? { badge: p.badge || null, tiers: p.tiers || {}, bests: p.bests || {}, t: Date.now() } : null;
+      } catch (e) { /* the server did not answer: what was known stays */ }
+      return O.mine;
+    },
     ghost(runId) { return O.api('ghost?run=' + runId); }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

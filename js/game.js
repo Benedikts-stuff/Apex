@@ -1445,18 +1445,26 @@
   // after another so the bikes loading behind the menu keep the line: a track's card then shows them the moment you pick it
   // (Benedikt, 02.12.); boardOf's 30 s refresh keeps them current and shows the last ones while it fetches
   function prefetchBoards() { MENU_TRACKS.forEach((id, i) => setTimeout(() => { if (G.state === 'menu') boardOf(id, 'all'); }, 300 + i * 350)); }
+  // your own standing (your emblem, Design G) asked of the server, fire and forget (nothing waits on it); once in, and other than it was, the
+  // screens that show it are drawn again (nothing known, an error, no player: nothing to draw)
+  function askMine() { const was = AX.Online.mine; AX.Online.loadMine().then((m) => { if (m !== was && G.state === 'menu' && (MS.scr === 'main' || MS.scr === 'lobby' || PAGES[MS.scr])) renderMenu(); }); }
   const bikeShort = (id) => escH((AX.BIKES[id] || { name: id }).name.split(' ')[0]);
   // rows as table lines; 'pick' (a list of places) leaves gaps as a line of dots
   const wetMark = (r) => (r.weather === 'wet' ? ' <span class="wet">' + T.wetMark + '</span>' : '');      // (dry is the default and stays unmarked)
   // ridden with the LENKHILFE (api/_verify.js steerAssistOf: in any step of the run; null, not known, and without stay unmarked).
   // narrow: beside the bike, as the device column is hidden there (style.css .lh-n); in the device column the device's short name (T.devS) so both fit
   const lhMark = (r, narrow) => (r.steerAssist === true ? '<span class="lh' + (narrow ? ' lh-n' : '') + '" title="' + escH(T.lhNote) + '">' + (narrow ? ' ' : ' · ') + T.lhMark + '</span>' : '');
+  // a rider's rank emblem before his name (Design G, js/emblems.js), from the server only (a board row's badge, your own AX.Online.mine); without
+  // one (no rank, an older server, one this game does not know) an empty slot of the same width, so the names stay in line. The svg has no
+  // <title> (a row's text stays as it was): the rank's name is the slot's tooltip. The four ranks only: any other word in a reply draws nothing
+  const embMark = (badge) => { const e = AX.Emblem && AX.Emblem.RANKS.includes(badge) ? AX.Emblem.svg(badge, false) : ''; return '<span class="emb-slot"' + (e ? ' title="' + escH(AX.Emblem.label(badge, S.lang)) + '"' : '') + '>' + e + '</span>'; };
+  const mineBadge = () => (AX.Online.mine && AX.Online.mine.badge) || null;      // (your own: your lines below the rows sent, your name in the corner)
   function boardRows(rows, pick) {
     let h = '', prev = 0;
     for (const r of rows) {
       if (pick && !pick.includes(r.place)) continue;
       if (pick && r.place > prev + 1) h += '<tr class="gap"><td></td><td>⋯</td><td></td><td></td></tr>';
-      h += '<tr class="' + (r.me ? 'me' : '') + '"><td>' + r.place + '</td><td>' + escH(r.name) + '</td><td class="bk">' + bikeShort(r.bike) + wetMark(r) + '</td><td class="t">' + AX.formatTime(r.time) + '</td></tr>'; prev = r.place;
+      h += '<tr class="' + (r.me ? 'me' : '') + '"><td>' + r.place + '</td><td>' + embMark(r.badge) + escH(r.name) + '</td><td class="bk">' + bikeShort(r.bike) + wetMark(r) + '</td><td class="t">' + AX.formatTime(r.time) + '</td></tr>'; prev = r.place;
     }
     return '<table class="board">' + h + '</table>';
   }
@@ -1481,14 +1489,14 @@
       if (!pick.includes(r.place)) continue;
       if (r.place > prev + 1) rows += '<tr class="gap"><td colspan="7">⋯</td></tr>';
       const dv = r.steerAssist === true ? T.devS : T.dev;      // (with the LENKHILFE mark: the device's short name)
-      rows += '<tr class="' + (r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : '') + '"><td class="c0">' + r.place + '</td><td class="c1">' + escH(r.name) + '</td><td class="c2">' + escH((AX.BIKES[r.bike] || { name: r.bike }).name) + wetMark(r) + lhMark(r, true) + '</td><td class="c3">' + (lv[r.level] || '') +
+      rows += '<tr class="' + (r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : '') + '"><td class="c0">' + r.place + '</td><td class="c1">' + embMark(r.badge) + escH(r.name) + '</td><td class="c2">' + escH((AX.BIKES[r.bike] || { name: r.bike }).name) + wetMark(r) + lhMark(r, true) + '</td><td class="c3">' + (lv[r.level] || '') +
         '</td><td class="c6">' + (dv[r.device] || dv.keys) + lhMark(r) + '</td><td class="c4">' + AX.formatTime(r.time) + '</td><td class="c5">' + (r.place === 1 ? '' : '+' + (r.time - t1).toFixed(3)) + '</td></tr>';
       prev = r.place; lh = lh || r.steerAssist === true;
     }
     const th = T.cols.map((c, i) => '<th class="c' + i + '">' + (i === 4 && lapB ? T.bestLap : c) + '</th>'); th.splice(4, 0, '<th class="c6">' + T.devCol + '</th>');      // (the device after the assists)
     h += boardTable(th.join(''), rows, track + '|' + bike);
     if (lh) h += '<p class="bb-msg lhnote">' + escH(T.lhNote) + '</p>';      // (what LH means, once a row on the board carries it)
-    if (mp && !B.rows.some((r) => r.me)) h += '<div class="bb-me">' + T.youMark + ' · ' + T.place + ' ' + mp + ' ' + T.of + ' ' + B.me.of + '<span>' + AX.formatTime(B.me.time) + '</span></div>';
+    if (mp && !B.rows.some((r) => r.me)) h += '<div class="bb-me"><div>' + embMark(mineBadge()) + T.youMark + ' · ' + T.place + ' ' + mp + ' ' + T.of + ' ' + B.me.of + '</div><span>' + AX.formatTime(B.me.time) + '</span></div>';
     if (!AX.Online.hasName()) h += '<p class="bb-msg hint">' + T.setNameHint + '</p>';
     return h + '</div>';
   }
@@ -1574,7 +1582,7 @@
     [T.trYes, T.trNo].forEach((t, i) => { const b = document.createElement('div'); b.className = 'pbtn' + (box.sel === i ? ' on' : ''); b.textContent = t; b.onclick = () => takeAnswer(i === 0); el.appendChild(b); });
   }
   function takeAnswer(yes) {
-    const box = $('nameBox'), f = box.then; if (yes) { AX.Online.adopt(box.me); for (const k in BOARD) BOARD[k].t = 0; MS.lobbyNote = ''; }
+    const box = $('nameBox'), f = box.then; if (yes) { AX.Online.adopt(box.me); for (const k in BOARD) BOARD[k].t = 0; MS.lobbyNote = ''; askMine(); }      // (adopt forgets the old player's standing)
     closeName(); if (f) f(yes);
   }
   // (the field and the box keep no secret once closed: the link shown, or the other player's that was asked about)
@@ -2324,11 +2332,11 @@
   const CONTACT = { site: '', donate: '', discord: '', mail: '', impressum: 'impressum.html' };
   AX.CONTACT = CONTACT;
   const openMail = () => { location.href = 'mailto:' + CONTACT.mail; };
-  // the corner alone: [label, run, id]. Settings and controls are the lobby's corner too (lobbyCorner); the name and the transfer link
-  // are not (a new name or player under a live presence would put the lobby out of step)
+  // the corner alone: [label, run, id, html before the label (the name: your emblem, once the server has said it)]. Settings and controls are
+  // the lobby's corner too (lobbyCorner); the name and the transfer link are not (a new name or player under a live presence would put the lobby out of step)
   function cornerItems() {
     const O = AX.Online, it = [[T.settings, () => goScr('settings'), 'settings'], [T.controls, () => goScr('controls'), 'controls']];
-    if (O.up) it.push([O.hasName() ? T.nameShort + ' · ' + O.me.name : T.nameSet, () => askName(() => { for (const k in BOARD) BOARD[k].t = 0; renderMenu(); }), 'name']);
+    if (O.up) it.push([O.hasName() ? T.nameShort + ' · ' + O.me.name : T.nameSet, () => askName(() => { for (const k in BOARD) BOARD[k].t = 0; renderMenu(); }), 'name', O.hasName() && mineBadge() ? embMark(mineBadge()) : '']);
     if (O.up && O.hasName()) it.push([T.trItem, copyTransfer, 'transfer']);
     return it;
   }
@@ -2383,8 +2391,8 @@
     const e = boardOf(id, 'all'), B = e.j, line = (cls, a, b, c) => '<div class="' + cls + '"><b>' + a + '</b><span>' + b + '</span><i>' + c + '</i></div>';
     let h = '';
     if (B) {
-      h = B.rows.slice(0, 3).map((r) => line('tb-row' + (r.me ? ' me' : ''), r.place, escH(r.name), AX.formatTime(r.time))).join('') || '<div class="tb-empty">' + T.emptyB + '</div>';
-      if (B.me && B.me.place > 3) h += line('tb-me', T.youMark + ' · ' + B.me.place, '', AX.formatTime(B.me.time));
+      h = B.rows.slice(0, 3).map((r) => line('tb-row' + (r.me ? ' me' : ''), r.place, embMark(r.badge) + escH(r.name), AX.formatTime(r.time))).join('') || '<div class="tb-empty">' + T.emptyB + '</div>';
+      if (B.me && B.me.place > 3) h += line('tb-me', T.youMark + ' · ' + B.me.place, embMark(mineBadge()), AX.formatTime(B.me.time));
     } else if (e.err) h = '<div class="tb-empty">' + T.offline + '</div>';
     else h = '<div class="tb-row ph"></div>'.repeat(3);
     return '<div class="tb">' + h + '</div>';
@@ -2590,7 +2598,7 @@
     const sl = lob ? lobbyStartLabel() : T.start;      // (one box whatever it says: a long label has its letters closer, style.css .long)
     const start = '<div class="act-start' + fo('start') + (Array.from(sl).length > 10 ? ' long' : '') + (lob && (!inLobby() || watchWaits()) ? ' locked' : '') + '" data-row="start" data-start="1">' + sl + '</div>';
     // (the lobby's LINK KOPIEREN is the corner's first stop but stands in the panel's head: not drawn here)
-    const corner = '<div class="mm-corner' + fo('corner') + '" data-row="corner">' + cn.map((c, i) => (c[2] === 'copy' ? '' : '<span data-corner="' + i + '" class="' + (i === MS.corner ? 'on' : '') + '">' + escH(c[0]) + '</span>')).join('') + (cn.some((c) => c[1] === copyTransfer) ? '<div class="corner-note">' + escH(T.trHint) + '</div>' : '') + '</div>';
+    const corner = '<div class="mm-corner' + fo('corner') + '" data-row="corner">' + cn.map((c, i) => (c[2] === 'copy' ? '' : '<span data-corner="' + i + '" class="' + (i === MS.corner ? 'on' : '') + '">' + (c[3] || '') + escH(c[0]) + '</span>')).join('') + (cn.some((c) => c[1] === copyTransfer) ? '<div class="corner-note">' + escH(T.trHint) + '</div>' : '') + '</div>';
     const keep = [...el.querySelectorAll('.mm-col > [data-k]')].map((p) => [p.dataset.k, p.scrollTop]);      // (the page is drawn anew on every key: a panel that scrolls keeps its place)
     el.classList.add('shell');
     el.innerHTML = tabs + (lob && MS.tab === 'garage' ? lobbyStrip() : '') + '<div id="mLeft" class="mm-col">' + left + '</div><div id="mRight" class="mm-col">' + right + '</div>' + start + corner;
@@ -2615,8 +2623,8 @@
     if (!B) return msg(e.err ? T.subErr : T.loadingB);
     const cnt = B.riders != null ? B.riders : B.rows.length;
     if (!cnt) return msg(T.emptyB);
-    const line = (r) => tr((r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : ''), r.place, escH(r.name), bikeShort(r.bike) + wetMark(r), r.time);
-    const me = B.rows.find((r) => r.me) || (B.me && B.me.place ? { place: B.me.place, name: T.youMark, bike: B.me.bike, time: B.me.time, me: true } : null);
+    const line = (r) => tr((r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : ''), r.place, embMark(r.badge) + escH(r.name), (r.bike ? bikeShort(r.bike) : '') + wetMark(r), r.time);
+    const me = B.rows.find((r) => r.me) || (B.me && B.me.place ? { place: B.me.place, name: T.youMark, bike: B.me.bike, time: B.me.time, me: true, badge: mineBadge() } : null);      // (below the rows sent: no bike from the server, your own emblem)
     const gap = '<tr class="gap"><td colspan="4">⋯</td></tr>';
     const body = !me || me.place <= n || n < 3 ? B.rows.slice(0, n).map(line).join('') : B.rows.slice(0, n - 2).map(line).join('') + gap + line(me);
     return head(T.board, (B.rows.length >= 50 ? cnt + '+' : cnt) + ' ' + (cnt === 1 ? T.rider1 : T.riders)) + '<table class="fb-tab"><tbody>' + body + '</tbody></table>';
@@ -3172,7 +3180,7 @@
       warmUp('garage', { minMs: 500 }, () => {
         G._ready = true; show('loading', false);
         // the other bikes behind the menu, one by one: each one in, its card gets its picture
-        AX.Assets.loadOtherBikes(() => { if (!MS.profT) MS.profT = setTimeout(makeProfiles, 60); }); setTimeout(welcomeName, 700); AX.Online.check().then((up) => { if (G.state === 'menu') renderMenu(); if (up) prefetchBoards(); });
+        AX.Assets.loadOtherBikes(() => { if (!MS.profT) MS.profT = setTimeout(makeProfiles, 60); }); setTimeout(welcomeName, 700); AX.Online.check().then((up) => { if (G.state === 'menu') renderMenu(); if (up) { prefetchBoards(); askMine(); } });
         const lc = AX.Online.Lobby.cleanCode(new URLSearchParams(location.search).get('lobby'));
         const join = () => { if (lc) AX.Online.check().then((up) => { if (up) needName(() => joinLobby(lc)); }); };
         if (lc) G.linkLobby = lc;

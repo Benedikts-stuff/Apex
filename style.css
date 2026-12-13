@@ -202,6 +202,12 @@ td.fl { color: var(--purple); }
 
 /* online: the leaderboard's line on the result screen, the name box */
 .wet { margin-left: 0.5em; font-size: 0.8em; letter-spacing: 0.14em; color: #7fb6d8; }      /* the wet mark on a board row (After the rain) */
+/* a rider's rank emblem before his name (Design G, js/emblems.js): one slot of the same width in every row, empty without a rank, so the names
+   stay in line; the colour is the svg's own (your row's or the podium's colour does not tint it) */
+.emb-slot { display: inline-block; flex: none; width: 1em; height: 1em; margin-right: 0.45em; vertical-align: -0.14em; }
+.emb-slot svg { display: block; width: 100%; height: 100%; }
+.emb-beginner { color: var(--paper-dim); } .emb-intermediate { color: var(--silver); } .emb-expert { color: var(--gold); } .emb-alien { color: var(--purple); }
+.mm-corner .emb-slot { width: 1.3em; height: 1.3em; margin-right: 0.55em; padding: 0; border: 0; vertical-align: -0.32em; }      /* (yours, at your name in the menu's corner) */
 .res-online { margin: 14px 0 4px; font-size: 13px; letter-spacing: 0.08em; color: var(--paper-dim); }
 .res-online b { color: var(--accent); font-weight: 600; letter-spacing: 0.16em; }
 #nameBox { z-index: 50; }
@@ -324,7 +330,8 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
 .pg-board .bb-msg.hint { margin-top: clamp(12px, 2vh, 22px); font-size: clamp(11px, 1.3vh, 17px); font-weight: 400; color: var(--accent); }
 .pg-board .bb-me { flex: 0 0 auto; display: flex; justify-content: space-between; align-items: baseline; margin-top: clamp(10px, 1.6vh, 18px); padding: 0 clamp(6px, 0.8vw, 14px);
   font-size: clamp(9px, 1.05vh, 15px); font-weight: 600; letter-spacing: 0.24em; color: var(--accent); }
-.pg-board .bb-me span { font-size: clamp(14px, 1.95vh, 28px); font-weight: 300; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
+.pg-board .bb-me > span { font-size: clamp(14px, 1.95vh, 28px); font-weight: 300; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
+.pg-board .bb-me .emb-slot { width: 1.45em; height: 1.45em; margin-right: 0.6em; vertical-align: -0.4em; }      /* (your emblem as big as the rows' above: this line's letters are smaller) */
 .pg-board .bb-thead, .pg-board .bb-scroll { scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: rgba(243, 239, 230, 0.16) transparent; }
 .pg-board .bb-thead { flex: 0 0 auto; overflow: hidden; } .pg-board .bb-head + .bb-thead { margin-top: clamp(16px, 2.8vh, 34px); }
 .pg-board .bb-scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
