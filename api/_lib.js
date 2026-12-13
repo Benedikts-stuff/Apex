@@ -10,6 +10,7 @@ const path = require('path');
 // the same physics as the game (no rendering in these files)
 require('../js/core.js'); require('../js/track.js');
 require('../js/medals.js');      // the medal times and the ranks (Design G), shared with the game; not physics (not in the fingerprint below)
+require('../js/challenge.js');   // the weekly challenge's weeks and list (WOCHE), shared with the game: the server's clock decides the week; not physics
 // the real roads (tracks/*.road.js, baked from open data): the manifest requires each by a literal path (so Vercel ships them) and each
 // adds itself to AX.TRACKS. A road file that fails to load is logged and skipped there; a missing manifest is logged here.
 let ROADS = { FILES: [], loaded: [] };

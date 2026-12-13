@@ -31,6 +31,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         if p == '/api/time': return self.j(200, {'t': int(time.time() * 1000)})
         if p == '/api/board': return self.j(503, {'error': 'no database (lobby test server)'})
         if p == '/api/ranks': return self.j(503, {'error': 'no database (lobby test server)'})      # (no emblems: the lobby as without a server)
+        if p == '/api/challenge': return self.j(503, {'error': 'no database (lobby test server)'})      # (WOCHE offline: the week from the browser's clock)
         if p == '/api/ghost': return self.j(404, {'error': 'no database (lobby test server)'})
         if p.startswith('/rt/'):      # poll: presence and the messages after `since`, long-polled up to 3 s
             name, key, since, pv = p[4:], qs.get('client', ''), int(qs.get('since', '0')), int(qs.get('pv', '-1'))

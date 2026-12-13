@@ -6,6 +6,9 @@
     "api/board.js": {
       "includeFiles": "tracks/*.road.js"
     },
+    "api/challenge.js": {
+      "includeFiles": "tracks/*.road.js"
+    },
     "api/config.js": {
       "includeFiles": "tracks/*.road.js"
     },
