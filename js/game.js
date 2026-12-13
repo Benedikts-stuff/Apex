@@ -145,8 +145,11 @@
   Object.assign(STR.en, { modeWeek: 'WEEKLY', wkKw: 'WEEK %n', wkTest: 'TEST WEEK', wkBike: 'BIKE', wkSky: 'WEATHER', wkChange: 'CHANGES', wkLeft: '%s left', wkDay: 'd', wkPrev: 'WINNER WEEK %n', wkFirstWeek: 'FIRST WEEK OF THE SEASON',
     wkNoWinner: 'NO WINNER · FEWER THAN 3 RIDERS', wkTestNote: 'TEST WEEKS DO NOT COUNT', wkOnline: 'THE WEEKLY LIST IS ONLINE ONLY', wkOff: 'NOT AVAILABLE RIGHT NOW', wkEmpty: 'NO TIME THIS WEEK YET', wkList: 'WEEKLY LIST' });
   // WOCHE's ride: the results' kicker (%n the week), the week's line on the results and the laps' toasts (%p your place of %n), START waiting for the week
-  Object.assign(STR.de, { wkKicker: 'WOCHE · KW %n', wkFirst: 'PLATZ 1 DER WOCHE', wkPlace: 'WOCHE · Platz %p von %n', wkLate: 'NEUE WOCHE · DIESE ZEIT ZÄHLT NUR IN DER BESTENLISTE', wkOffRes: 'WOCHENLISTE GERADE NICHT VERFÜGBAR', wkWait: 'LADE …' });
-  Object.assign(STR.en, { wkKicker: 'WEEKLY · WEEK %n', wkFirst: 'NO. 1 OF THE WEEK', wkPlace: 'WEEK · Place %p of %n', wkLate: 'NEW WEEK · THIS TIME COUNTS ON THE BOARD ONLY', wkOffRes: 'WEEKLY LIST NOT AVAILABLE RIGHT NOW', wkWait: 'LOADING …' });
+  // (wkNameHint: the name box before WOCHE's ride - Esc there rides without a name, it does not cancel)
+  Object.assign(STR.de, { wkKicker: 'WOCHE · KW %n', wkFirst: 'PLATZ 1 DER WOCHE', wkPlace: 'WOCHE · Platz %p von %n', wkLate: 'NEUE WOCHE · DIESE ZEIT ZÄHLT NUR IN DER BESTENLISTE', wkOffRes: 'WOCHENLISTE GERADE NICHT VERFÜGBAR', wkWait: 'LADE …',
+    wkNameHint: '2 bis 16 Zeichen · Enter: OK · Esc: ohne Namen fahren' });
+  Object.assign(STR.en, { wkKicker: 'WEEKLY · WEEK %n', wkFirst: 'NO. 1 OF THE WEEK', wkPlace: 'WEEK · Place %p of %n', wkLate: 'NEW WEEK · THIS TIME COUNTS ON THE BOARD ONLY', wkOffRes: 'WEEKLY LIST NOT AVAILABLE RIGHT NOW', wkWait: 'LOADING …',
+    wkNameHint: '2 to 16 characters · Enter: OK · Esc: ride without a name' });
   Object.assign(STR.de, { wkWin: 'SIEG IN KW %n', wkStage: 'NEUE STUFE: %s', wkOk: 'OK' });
   Object.assign(STR.en, { wkWin: 'WIN IN WEEK %n', wkStage: 'NEW STAGE: %s', wkOk: 'OK' });
   STR.de.ctlM.splice(2, 0, ['1 2 3 4', 'Traktion · ABS · Wheelie · Motorbremse umschalten']); STR.en.ctlM.splice(2, 0, ['1 2 3 4', 'Traction · ABS · wheelie · engine brake']);
@@ -1476,7 +1479,7 @@
     if (e.loading || (!fresh && e.t && performance.now() - e.t < 30000)) return e;
     e.loading = true; const O = AX.Online; let pid = null;
     e.p = O.check().then((up) => { if (!up) return Promise.reject(new Error('offline')); pid = (O.me && O.me.id) || null; return O.challenge(); })
-      .then((j) => { if (!j || !j.week || !Number.isInteger(j.week.index) || !j.week.combo) throw new Error('error'); e.j = j; e.pid = pid; e.err = j.available ? null : 'error'; G.wkOff = Number.isFinite(j.now) ? j.now - Date.now() : 0; })
+      .then((j) => { const c = j && j.week && j.week.combo; if (!c || !Number.isInteger(j.week.index) || typeof c.track !== 'string' || typeof c.bike !== 'string') throw new Error('error'); e.j = j; e.pid = pid; e.err = j.available ? null : 'error'; G.wkOff = Number.isFinite(j.now) ? j.now - Date.now() : 0; })      // (a malformed answer, its combo without track or bike too, is an error: drawn, it would throw in the card)
       .catch((er) => { e.err = er.message === 'offline' ? 'offline' : 'error'; })
       .then(() => { e.loading = false; e.t = (e.err || e.pid === ((O.me && O.me.id) || null)) ? performance.now() : 0; if (G.state === 'menu') renderMenu(); });      // (renderMenu: the credits line follows the week's track too)
     return e;
@@ -1531,7 +1534,7 @@
     if (MS.wkWait) return;      // (a START already waiting for the week)
     const O = AX.Online, here = () => G.state === 'menu' && !menuLocked() && !G.nameOpen && S.pick === 'week' && (MS.scr === 'main' || MS.scr === 'week');      // (still the menu's WOCHE, never a lobby's: not left meanwhile)
     const go = () => { if (here()) weekApply(weekNow()); };
-    const named = () => { if (!here()) return; if (O.up && !O.hasName()) askName(go, false, go); else go(); };
+    const named = () => { if (!here()) return; if (O.up && !O.hasName()) { askName(go, false, go); $('nameHint').textContent = T.wkNameHint; } else go(); };
     if (O.up !== false && !WEEK.j) weekWait(named); else named();
   }
   // the week's first answer waited on: its ask (or the one under way) or 3 s, whichever comes first, START reading LADE … meanwhile; then then()

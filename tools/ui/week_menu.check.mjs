@@ -22,7 +22,8 @@
        page (the pick still WOCHE): no .pg-row, PLATZ FAHRER HILFEN GERÄT ZEIT, WOCHENLISTE · KW 51, the DU line, WOCHE at the back arrow, the
        plain footer with Esc and no bike filter; 50 places at 1280x720 and 640x360 scroll, the right stick scrolls them and leaves the camera;
        an empty week NOCH KEINE ZEIT IN DIESER WOCHE
-     - available:false: GERADE NICHT VERFÜGBAR, the card still the week's; offline: the card by the browser's own clock and DIE WOCHENLISTE
+     - available:false: GERADE NICHT VERFÜGBAR, the card still the week's; a combo without track and bike: refused as an error (the last
+       answer stays, no exception); offline: the card by the browser's own clock and DIE WOCHENLISTE
        GILT NUR ONLINE; New York and a clock two days ahead: online the server's KW 51 and its time left, offline the browser's own week
      - the end of the week passing in the menu (the server still answers the old week, its clock past the end): asked again exactly once in
        3 s, at most two rebuilds of #mMain, the next week's card, no old places; a failing ask then: once more, GERADE NICHT VERFÜGBAR; the
@@ -299,6 +300,16 @@ try {
   ok(c.includes('KW 51') && c.includes('CAPO VENTO') && c.includes(sae) && c.includes('GERADE NICHT VERFÜGBAR'), 'available:false: the card of KW 51 (CAPO VENTO, the Saetta) and GERADE NICHT VERFÜGBAR (' + c + ')');
   ok(/GERADE NICHT VERFÜGBAR/.test(await prev()) && !/W1/.test(await prev()), '... the preview: GERADE NICHT VERFÜGBAR, no places (' + await prev() + ')');
   await setWeek(-2, DEF);
+  // ---- a malformed answer (the week's combo without its track and bike): refused as an error, as a failed ask - the last answer stays (the
+  // card of KW 51, its list in the preview), no exception (taken, it threw in the card's title and left the menu half drawn)
+  const er0 = page.errors().length;
+  await page.waitFor('!APEX._week.loading', 10000);
+  await page.ev(`(() => { window.__setWeek(-2, ${DEF}); window.__week.body.week = Object.assign({}, window.__week.body.week, { combo: { sky: 'blue' } }); APEX._week.t = 0; APEX._ui.renderMain(); })()`);
+  await sleep(300); await page.waitFor('!APEX._week.loading', 10000); await sleep(300);
+  c = await card(); const wkErr = await page.ev('APEX._week.err');
+  ok(!!c && c.includes('KW 51') && c.includes('CAPO VENTO') && c.includes(sae) && wkErr === 'error' && /W1/.test(await prev()) && page.errors().length === er0,
+    'a combo without track and bike: refused as an error (' + wkErr + '), the card of KW 51 and the last list, no exception (' + c + ' · ' + page.errors().slice(er0).join(' | ') + ')');
+  await setWeek(-2, DEF); await sleep(300); await page.waitFor('!APEX._week.loading && !APEX._week.err', 10000);
 
   // ---- the end of the week passes with the menu open: the page's clock and the server's past the end, the server still on KW 51
   await page.ev(`(() => { window.__mo = 0; new MutationObserver((ms) => { for (const m of ms) if (m.addedNodes.length) window.__mo++; }).observe(document.getElementById('mMain'), { childList: true });

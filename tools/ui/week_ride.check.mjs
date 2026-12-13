@@ -25,7 +25,7 @@
        2.2 s or more later; two late laps: one warn toast
      - START waits: online, the week's first answer held, the clock two days ahead (the browser alone: KW 52): START reads LADE …, nothing
        rides; the answer let go within 3 s: the server's KW 51. Held and never let go: after 3 s the browser's own week
-     - nameless and online: START opens the name box; a name starts the ride (its laps count: a chain); START again nameless, Escape: the
+     - nameless and online: START opens the name box (its hint: Esc: ohne Namen fahren); a name starts the ride (its laps count: a chain); START again nameless, Escape: the
        ride starts too, its laps do not count (no chain)
      - no secret in any request or log, no exception in the page
    SHOTS=dir writes week-ride-results.png (the results with PLATZ 1 DER WOCHE).
@@ -143,7 +143,7 @@ try {
   await page.waitFor('window.__asked.length > ' + n0, 5000).catch(() => {});
   ok(await page.ev('window.__asked.length') > n0, '... the week asked again (WEEK.t = 0)');
 
-  // ---- a failed world load (KW 2: the Kesselberg, its world file 404)
+  // ---- a failed world load (KW 1: the Kesselberg, its world file 404)
   await setWeek(1);
   await page.ev('window.__noWorld = true');
   ok(!(await page.ev('AX.Assets.worldReady("kesselberg")')), 'the Kesselberg\'s world is not in yet');
@@ -274,6 +274,8 @@ try {
   await page.ev('AX.Online.me = null');
   await enterStart();
   ok(await page.ev('APEX.nameOpen === true && !document.getElementById("nameBox").classList.contains("hidden")') && await week() === null && !(await started()), 'nameless and online: START opens the name box, nothing rides yet');
+  const hint = await page.ev('document.getElementById("nameHint").textContent');
+  ok(hint === '2 bis 16 Zeichen · Enter: OK · Esc: ohne Namen fahren', '... its hint says Esc rides without a name, not that it cancels (' + hint + ')');
   await page.ev('(() => { const i = document.getElementById("nameIn"); i.value = "Neuling"; i.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true })); })()');
   await page.waitFor('!!APEX.week', 10000).catch(() => {});
   ok(await page.ev('AX.Online.me && AX.Online.me.name') === 'Neuling' && JSON.parse(await week() || '{}').index === -2 && await started(), 'a name: the ride of KW 51 starts (' + await week() + ')');
