@@ -229,6 +229,11 @@ td.fl { color: var(--purple); }
 @keyframes alSpark { 0%, 55%, 100% { transform: scale(0) rotate(0deg); opacity: 0; } 72% { transform: scale(1) rotate(45deg); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .emb-alien * { animation: none !important; } .emb-alien .al-ring { opacity: 0; } }
 .mm-corner .emb-slot { width: 1.3em; height: 1.3em; margin-right: 0.55em; padding: 0; border: 0; vertical-align: -0.32em; }      /* (yours, at your name in the menu's corner) */
+/* the weekly winner's emblem (WOCHE, game.js chMark) in its slot right after the rank's: one width in every row of a list with a winner, empty
+   below one win, so the names stay in line; the small drawing (js/champ.js img) fills it */
+.ch-slot { display: inline-block; flex: none; width: 1.25em; height: 1em; margin-right: 0.35em; vertical-align: -0.14em; }
+.ch-slot img { display: block; width: 100%; height: 100%; }
+.mm-corner .ch-slot { padding: 0; border: 0; }      /* (yours, at your name: not an item of the corner) */
 /* the weekly winner's emblem (WOCHE, js/champ.js): a glow in its stage's colour, on the big drawing (the week's card, the win moment) as Benedikt
    approved it, on the small one in the rows smaller. From Diamant on the big one's rays turn, on one clock (a negative delay, set when drawn):
    a redraw goes on where it was. Without motion (the system's setting) they stand still */
@@ -374,6 +379,7 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
   font-size: clamp(9px, 1.05vh, 15px); font-weight: 600; letter-spacing: 0.24em; color: var(--accent); }
 .pg-board .bb-me > span { font-size: clamp(14px, 1.95vh, 28px); font-weight: 300; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
 .pg-board .bb-me .emb-slot { width: 1.45em; height: 1.45em; margin-right: 0.6em; vertical-align: -0.4em; }      /* (your emblem as big as the rows' above: this line's letters are smaller) */
+.pg-board .bb-me .ch-slot { width: 1.8em; height: 1.45em; margin-right: 0.5em; vertical-align: -0.4em; }      /* (your weekly wins as big as the rows' too) */
 .pg-board .bb-thead, .pg-board .bb-scroll { scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: rgba(243, 239, 230, 0.16) transparent; }
 .pg-board .bb-thead { flex: 0 0 auto; overflow: hidden; } .pg-board .bb-head + .bb-thead { margin-top: clamp(16px, 2.8vh, 34px); }
 .pg-board .bb-scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
@@ -393,6 +399,9 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
    past its narrow column */
 .pg-board table.bigboard td .emb-slot { width: var(--bb-row); height: var(--bb-row); margin-right: calc(0.45 * var(--bb-row)); }
 .pg-board .bb-tabs ~ .bb-thead th.c1 { padding-left: calc(1.45 * var(--bb-row)); }
+/* with the weekly winner's slot after it (game.js boardTable ch): 1.25 wide, 0.35 to the name, as .ch-slot - FAHRER indented by that too */
+.pg-board table.bigboard td .ch-slot { width: calc(1.25 * var(--bb-row)); height: var(--bb-row); margin-right: calc(0.35 * var(--bb-row)); }
+.pg-board .bb-tabs ~ .bb-thead.ch th.c1 { padding-left: calc(3.05 * var(--bb-row)); }
 .pg-board table.bigboard .c2 { width: 22%; } .pg-board table.bigboard .c3 { width: 12%; } .pg-board table.bigboard .c6 { width: 12%; }
 .pg-board table.bigboard td.c2, .pg-board table.bigboard td.c3, .pg-board table.bigboard td.c6 { font-size: clamp(9px, 1.05vh, 15px); letter-spacing: 0.2em; color: var(--paper-faint); }
 .pg-board table.bigboard .c4 { width: clamp(88px, 11.5vh, 170px); text-align: right; }
@@ -507,6 +516,7 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
 .lb-body { min-width: 0; }
 .lb-l1, .lb-l2 { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .lb-l1 { line-height: 1.35; }
+.lb-l1 .ch-slot { align-self: center; margin-right: 0; }      /* (his weekly wins before the name, game.js chMark: the line's gap stands between them) */
 .lb-name, .lb-bike { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lb-host { flex: 0 0 auto; padding: 1px 5px; border: 1px solid rgba(233, 162, 59, 0.55); border-radius: 3px; font-style: normal; font-size: 0.58em; font-weight: 600; letter-spacing: 0.12em; color: var(--accent); white-space: nowrap; }
 .lb-state, .lb-best { flex: 0 0 auto; margin-left: auto; white-space: nowrap; text-align: right; }
@@ -624,6 +634,7 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
 .tk-card .tb > div { display: flex; align-items: baseline; gap: 10px; min-height: clamp(18px, 2.6vh, 28px); font-size: clamp(12px, 1.6vh, 17px); letter-spacing: 0.04em; }
 .tk-card .tb b { width: 1.4em; font-weight: 600; color: var(--paper-dim); flex: 0 0 auto; }
 .tk-card .tb span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk-card .tb .ch-slot { overflow: visible; }      /* (the weekly winner's emblem with its glow, not cut to its slot) */
 .tk-card .tb i { font-style: normal; }
 .tk-card .tb .tb-row:nth-child(1) b { color: #e8c35a; } .tk-card .tb .tb-row:nth-child(2) b { color: #cfd3d8; } .tk-card .tb .tb-row:nth-child(3) b { color: #d39a68; }
 .tk-card .tb .me, .tk-card .tb .tb-me, .tk-card .tb .tb-me b { color: var(--accent); }
@@ -693,11 +704,13 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
   .tk-facts span { white-space: normal; letter-spacing: 0.08em; }
   .mm-corner { gap: 0 12px; font-size: 10px; letter-spacing: 0.04em; } .mm-corner span { padding: 2px 0; }
   .mm-corner .emb-slot { width: 1em; height: 1em; margin-right: 0.3em; vertical-align: -0.14em; }      /* (your emblem a size smaller, the letters closer: a 16-character name and its emblem on one line beside START, 640 px) */
+  .mm-corner .ch-slot { width: 1em; height: 0.8em; margin-right: 0.2em; }      /* (your weekly wins too) */
   .mm-corner .corner-note { font-size: 9px; }
   .m-legal { gap: 12px; font-size: 8px; letter-spacing: 0.1em; }
   .lb-pl { grid-template-columns: 2.2em 0 minmax(0, 1fr); }      /* (the rank's emblem folded away: no room for it; a name too long beside GASTGEBER and its state: they go to the next line) */
   .lb-l1 { flex-wrap: wrap; }
 }
+@media (max-width: 700px) { .mm-corner .ch-slot { display: none; } }      /* (no room for both beside START: your rank's emblem stays at your name, the weekly wins show on the boards) */
 @media (max-height: 520px) {
   .mm-col { gap: 6px; }
   .tk-vis { grid-template-columns: auto minmax(0, 1fr); }

@@ -6,6 +6,8 @@
        name leaves the new one, in AX.Online.me and in localStorage; the standing it brings still counts
      - in a lobby (AX.Online.Lobby.status 'in') a name taken goes into your entry at once: L.update, the presence tracked with it; out of a
        lobby nothing is tracked; a late old name after a rename, or the name you have already, updates nothing
+     - your weekly wins (WOCHE): wins and lastWin are taken as the answer has them; an answer without them (or with wins below one or not
+       a whole number) leaves both out of AX.Online.mine
      node tools/ui/loadmine.test.js        exits with 1 if any test fails */
 'use strict';
 const assert = require('node:assert'), path = require('path');
@@ -22,8 +24,8 @@ let held, tracked, changes;
 function reset(name) {
   O.me = { id: ID, secret: SECRET, name }; store.apex_online_v1 = JSON.stringify(O.me); O.mine = null; O.up = true;
   held = []; tracked = []; changes = 0;
-  // the server's answer to an ask for your own standing, given when the test says so: answer(name, badge)
-  O.ranks = (ids) => new Promise((res) => held.push({ ids: ids.slice(), answer: (n, badge) => res({ players: { [ids[0]]: { name: n, badge, tiers: {}, bests: {} } } }) }));
+  // the server's answer to an ask for your own standing, given when the test says so: answer(name, badge, more fields)
+  O.ranks = (ids) => new Promise((res) => held.push({ ids: ids.slice(), answer: (n, badge, more) => res({ players: { [ids[0]]: Object.assign({ name: n, badge, tiers: {}, bests: {} }, more) } }) }));
   // api/player for a rename: the name as the server keeps it, no new secret
   O.api = async (p, body) => { assert.strictEqual(p, 'player'); return { id: body.player.id, name: body.name }; };
   L.status = 'off'; L.code = null; L.meta = null; L.peers = {}; L.ch = null; L.onchange = () => { changes++; };
@@ -71,6 +73,20 @@ const T = {
     reset('Alt'); inLobby('Alt'); const p1 = O.loadMine(), p2 = O.loadMine();
     held[1].answer('Neu', 'expert'); await p2; held[0].answer('Uralt', 'beginner'); await p1;
     assert.strictEqual(O.me.name, 'Neu'); assert.strictEqual(L.meta.name, 'Neu'); assert.deepStrictEqual(tracked, ['Neu']); assert.strictEqual(O.mine.badge, 'expert');
+  },
+  'your weekly wins: wins and lastWin taken from the answer': async () => {
+    reset('Alt'); const p = O.loadMine(); held[0].answer('Alt', 'expert', { wins: 2, lastWin: 5 }); await p;
+    assert.strictEqual(O.mine && O.mine.wins, 2, 'wins'); assert.strictEqual(O.mine.lastWin, 5, 'lastWin'); assert.strictEqual(O.mine.badge, 'expert');
+  },
+  'no weekly wins in the answer: neither wins nor lastWin in O.mine': async () => {
+    reset('Alt'); const p = O.loadMine(); held[0].answer('Alt', 'expert'); await p;
+    assert.ok(O.mine && !('wins' in O.mine) && !('lastWin' in O.mine), JSON.stringify(O.mine));
+  },
+  'wins below one or not a whole number: none kept': async () => {
+    for (const more of [{ wins: 0, lastWin: 4 }, { wins: '2', lastWin: 4 }, { wins: 1.5 }]) {
+      reset('Alt'); const p = O.loadMine(); held[0].answer('Alt', 'expert', more); await p;
+      assert.ok(O.mine && !('wins' in O.mine) && !('lastWin' in O.mine), JSON.stringify(more) + ' -> ' + JSON.stringify(O.mine));
+    }
   }
 };
 (async () => {

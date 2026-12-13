@@ -137,6 +137,8 @@
   // the track card's next goal with the chosen bike (%g the seconds still to find, %m the medal; no time yet: %m the medal at %t, its time)
   Object.assign(STR.de, { alien: 'ALIEN', newBadge: 'NEUER RANG', tierOn: '%m AUF %t', toNext: '%g s bis %m', firstAt: '%m bei %t' });
   Object.assign(STR.en, { alien: 'ALIEN', newBadge: 'NEW RANK', tierOn: '%m ON %t', toNext: '%g s to %m', firstAt: '%m at %t' });
+  // the weekly winner's emblem (WOCHE): its slot's tooltip, the wins (%n)
+  Object.assign(STR.de, { chWins: '%n WOCHENSIEGE', chWin1: '1 WOCHENSIEG' }); Object.assign(STR.en, { chWins: '%n WEEKLY WINS', chWin1: '1 WEEKLY WIN' });
   STR.de.ctlM.splice(2, 0, ['1 2 3 4', 'Traktion · ABS · Wheelie · Motorbremse umschalten']); STR.en.ctlM.splice(2, 0, ['1 2 3 4', 'Traction · ABS · wheelie · engine brake']);
   const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', sky: 'violet', rec: 'off', ghost: 'on', pick: 'tt', tyrePos: 'bottom' },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
@@ -1471,6 +1473,16 @@
   const mineOn = (e) => !!(AX.Online.mine && e && AX.Online.me && e.pid === AX.Online.me.id);
   const rowBadge = (r, e) => (r.me && mineOn(e) ? mineBadge() : r.badge);
   const ownBadge = (e) => (mineOn(e) ? mineBadge() : (((e && e.j && e.j.rows) || []).find((r) => r.me) || {}).badge || null);
+  /* the weekly winner's emblem (WOCHE, js/champ.js) in a slot of its own right after the rank's, its wins from the server only and by the
+     rank's rules: a board row's, yours from AX.Online.mine where rowBadge / ownBadge take your standing, a lobby rider's where lobbyBadge
+     shows his rank. A list with no winner gets no such column; in a list with one (any: a row of it, or the own line shown with it, has a
+     win) every row gets the slot, empty below one win, so the names stay in line (ruling R6, for Benedikt to confirm). An <img> with alt=""
+     and no emb class: a row's text stays as it was and the code never takes it for a rank; the wins are the slot's tooltip. Whole wins only */
+  const winsOf = (n) => (Number.isInteger(n) && n >= 1 ? n : 0);
+  const chMark = (wins, any) => { if (!any) return ''; const n = AX.Champ ? winsOf(wins) : 0; return '<span class="ch-slot"' + (n ? ' title="' + escH(n === 1 ? T.chWin1 : T.chWins.replace('%n', n)) + '"' : '') + '>' + (n ? AX.Champ.img(n) : '') + '</span>'; };
+  const ownWins = () => (AX.Online.mine && AX.Online.mine.wins) || 0;      // (yours, as the server last said them: your name in the corner)
+  const rowWins = (r, e) => (r.me && mineOn(e) ? ownWins() : winsOf(r.wins));
+  const ownLineWins = (e) => (mineOn(e) ? ownWins() : winsOf((((e && e.j && e.j.rows) || []).find((r) => r.me) || {}).wins));
   /* what a verified run made better (Design G): this track's tier and your rank, from your standing before and after it (AX.Online.mine, the
      server's); null for what did not get better, both when either standing is not known. Beginner is where everyone starts: never a new rank.
      Only the known words count (a reply's 'constructor' is nothing) */
@@ -1487,15 +1499,17 @@
   const upBadge = (b) => T.newBadge + ': ' + AX.Emblem.label(b, S.lang);
   function boardRows(rows, pick, e) {      // (e: the board's BOARD entry - rowBadge)
     let h = '', prev = 0;
+    const any = rows.some((r) => (!pick || pick.includes(r.place)) && rowWins(r, e));      // (a winner among the rows shown: chMark)
     for (const r of rows) {
       if (pick && !pick.includes(r.place)) continue;
       if (pick && r.place > prev + 1) h += '<tr class="gap"><td></td><td>⋯</td><td></td><td></td></tr>';
-      h += '<tr class="' + (r.me ? 'me' : '') + '"><td>' + r.place + '</td><td>' + embMark(rowBadge(r, e)) + escH(r.name) + '</td><td class="bk">' + bikeShort(r.bike) + wetMark(r) + '</td><td class="t">' + AX.formatTime(r.time) + '</td></tr>'; prev = r.place;
+      h += '<tr class="' + (r.me ? 'me' : '') + '"><td>' + r.place + '</td><td>' + embMark(rowBadge(r, e)) + chMark(rowWins(r, e), any) + escH(r.name) + '</td><td class="bk">' + bikeShort(r.bike) + wetMark(r) + '</td><td class="t">' + AX.formatTime(r.time) + '</td></tr>'; prev = r.place;
     }
     return '<table class="board">' + h + '</table>';
   }
-  // the table of a board: its header on top, the places below it in a box of their own that scrolls (style.css: .bb-scroll)
-  const boardTable = (head, body, k) => '<div class="bb-thead"><table class="bigboard"><thead><tr>' + head + '</tr></thead></table></div>' +
+  // the table of a board: its header on top, the places below it in a box of their own that scrolls (style.css: .bb-scroll); ch: the rows have
+  // the winner's slot (chMark), FAHRER goes over the names after it
+  const boardTable = (head, body, k, ch) => '<div class="bb-thead' + (ch ? ' ch' : '') + '"><table class="bigboard"><thead><tr>' + head + '</tr></thead></table></div>' +
     '<div class="bb-scroll" data-scroll data-k="' + escH(k) + '"><table class="bigboard"><tbody>' + body + '</tbody></table></div>';
   // the leaderboard on the time trial's page: every place the server sent, in a box that scrolls once they do not fit
   function bigBoardHtml(track, bike, max) {
@@ -1509,20 +1523,21 @@
     if (!n) return h + '<p class="bb-msg">' + T.emptyB + '</p></div>';
     const mp = B.me && B.me.place, meIn = B.rows.slice(0, max).some((r) => r.me), t1 = B.rows[0].time;
     const pick = meIn || !mp ? B.rows.slice(0, max).map((r) => r.place) : B.rows.slice(0, max - 3).map((r) => r.place).concat([mp - 1, mp, mp + 1]);
-    const lapB = !thumbTrack(track).open;
+    const lapB = !thumbTrack(track).open, meLine = mp && !B.rows.some((r) => r.me);      // (meLine: your place below the rows, .bb-me)
+    const any = B.rows.some((r) => pick.includes(r.place) && rowWins(r, e)) || !!(meLine && ownLineWins(e));      // (a winner shown: chMark)
     let prev = 0, rows = '', lh = false;
     for (const r of B.rows) {
       if (!pick.includes(r.place)) continue;
       if (r.place > prev + 1) rows += '<tr class="gap"><td colspan="7">⋯</td></tr>';
       const dv = r.steerAssist === true ? T.devS : T.dev;      // (with the LENKHILFE mark: the device's short name)
-      rows += '<tr class="' + (r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : '') + '"><td class="c0">' + r.place + '</td><td class="c1">' + embMark(rowBadge(r, e)) + escH(r.name) + '</td><td class="c2">' + escH((AX.BIKES[r.bike] || { name: r.bike }).name) + wetMark(r) + lhMark(r, true) + '</td><td class="c3">' + (lv[r.level] || '') +
+      rows += '<tr class="' + (r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : '') + '"><td class="c0">' + r.place + '</td><td class="c1">' + embMark(rowBadge(r, e)) + chMark(rowWins(r, e), any) + escH(r.name) + '</td><td class="c2">' + escH((AX.BIKES[r.bike] || { name: r.bike }).name) + wetMark(r) + lhMark(r, true) + '</td><td class="c3">' + (lv[r.level] || '') +
         '</td><td class="c6">' + (dv[r.device] || dv.keys) + lhMark(r) + '</td><td class="c4">' + AX.formatTime(r.time) + '</td><td class="c5">' + (r.place === 1 ? '' : '+' + (r.time - t1).toFixed(3)) + '</td></tr>';
       prev = r.place; lh = lh || r.steerAssist === true;
     }
     const th = T.cols.map((c, i) => '<th class="c' + i + '">' + (i === 4 && lapB ? T.bestLap : c) + '</th>'); th.splice(4, 0, '<th class="c6">' + T.devCol + '</th>');      // (the device after the assists)
-    h += boardTable(th.join(''), rows, track + '|' + bike);
+    h += boardTable(th.join(''), rows, track + '|' + bike, any);
     if (lh) h += '<p class="bb-msg lhnote">' + escH(T.lhNote) + '</p>';      // (what LH means, once a row on the board carries it)
-    if (mp && !B.rows.some((r) => r.me)) h += '<div class="bb-me"><div>' + embMark(ownBadge(e)) + T.youMark + ' · ' + T.place + ' ' + mp + ' ' + T.of + ' ' + B.me.of + '</div><span>' + AX.formatTime(B.me.time) + '</span></div>';
+    if (meLine) h += '<div class="bb-me"><div>' + embMark(ownBadge(e)) + chMark(ownLineWins(e), any) + T.youMark + ' · ' + T.place + ' ' + mp + ' ' + T.of + ' ' + B.me.of + '</div><span>' + AX.formatTime(B.me.time) + '</span></div>';
     if (!AX.Online.hasName()) h += '<p class="bb-msg hint">' + T.setNameHint + '</p>';
     return h + '</div>';
   }
@@ -1752,7 +1767,7 @@
      goes by here (an id put in under another name shows none). Asked when the riders or their proofs change or 2 min on, one ask at a
      time (one hanging for 2 min holds the next no longer), the first 8 ids that are ids; no answer: what was known stays (none before a
      first answer), nothing said */
-  const LOBBY_BADGE = {}, LB_ASK = { key: '', t: 0, n: 0, busy: 0 }, PLAYER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, PROOF = /^[0-9a-f]{32}$/;      // (id -> { name, badge, proven, code, pf, t } as answered; an id as api/_lib.js UUID, a proof as api/ranks.js takes it)
+  const LOBBY_BADGE = {}, LB_ASK = { key: '', t: 0, n: 0, busy: 0 }, PLAYER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, PROOF = /^[0-9a-f]{32}$/;      // (id -> { name, badge, wins, proven, code, pf, t } as answered; an id as api/_lib.js UUID, a proof as api/ranks.js takes it)
   function lobbyBadges() {
     const L = LB(); if (L.status !== 'in') return;
     const qs = L.list().filter((q, i, a) => typeof q.id === 'string' && PLAYER_ID.test(q.id) && a.findIndex((x) => x.id === q.id) === i).slice(0, 8);
@@ -1766,8 +1781,8 @@
       ids.forEach((id, i) => {
         const p = P[id], was = LOBBY_BADGE[id];
         if (p && typeof p.name === 'string') {
-          const c = { name: p.name, badge: p.badge || null, proven: p.proven === true, code, pf: pfs[i] || null, t: Date.now() };
-          if (!was || was.name !== c.name || was.badge !== c.badge || was.proven !== c.proven || was.code !== c.code || was.pf !== c.pf) moved = true;
+          const c = { name: p.name, badge: p.badge || null, wins: winsOf(p.wins), proven: p.proven === true, code, pf: pfs[i] || null, t: Date.now() };
+          if (!was || was.name !== c.name || was.badge !== c.badge || was.wins !== c.wins || was.proven !== c.proven || was.code !== c.code || was.pf !== c.pf) moved = true;
           LOBBY_BADGE[id] = c;
         } else if (was) { delete LOBBY_BADGE[id]; moved = true; }      // (no such player on the server)
       });
@@ -1779,9 +1794,12 @@
       if (moved) { if (G.state === 'menu' && MS.scr === 'lobby') renderMenu(); else if (G.state === 'results' && G.net) showResults(); }
     });
   }
-  // a rider's emblem in a lobby (his row, the race's results): his server rank, where the server took his proof - for this lobby, the one he
-  // carries now - and while the server's name for his id is the one he goes by here; a badge in a presence is never looked at
-  const lobbyBadge = (q) => { const c = q && LOBBY_BADGE[q.id]; return c && c.proven && c.code === LB().code && c.pf === q.pf && c.name === q.name && AX.Emblem && AX.Emblem.RANKS.includes(c.badge) ? c.badge : null; };
+  // a rider's emblems in a lobby (his row, the race's results): his server rank and weekly wins, where the server took his proof - for this
+  // lobby, the one he carries now - and while the server's name for his id is the one he goes by here (lobbyProven: the server's answer for
+  // him then); a badge or wins in a presence are never looked at
+  const lobbyProven = (q) => { const c = q && LOBBY_BADGE[q.id]; return c && c.proven && c.code === LB().code && c.pf === q.pf && c.name === q.name ? c : null; };
+  const lobbyBadge = (q) => { const c = lobbyProven(q); return c && AX.Emblem && AX.Emblem.RANKS.includes(c.badge) ? c.badge : null; };
+  const lobbyWins = (q) => { const c = lobbyProven(q); return c ? c.wins : 0; };      // (his weekly wins, under the same conditions: chMark)
   // the host starts: 8 s on the server's clock, time enough for everyone to load the track
   function hostStart() {
     const L = LB(), others = L.list().filter((q) => q.id !== L.meta.id && !atResults(q));      // (one still on the results of an ended race is not in the next one)
@@ -2158,7 +2176,8 @@
     const rows = netOrder(), mine = rows.findIndex((r) => r.me), fin = rows.filter((r) => r.fin != null), lead = fin[0];
     $('resSub').textContent = T.netHead + ' · ' + AX.TRACKS[S.track].name;
     $('resTitle').textContent = rows[mine] && rows[mine].fin != null ? (mine + 1) + '. ' + T.place : '–';
-    $('resTable').innerHTML = rows.map((r, i) => '<tr class="' + (r.me ? 'me' : '') + '"><td>' + (r.fin != null ? i + 1 : '') + '</td><td>' + embMark(lobbyBadge(r)) + escH(r.name) + (r.ok === false ? ' <small>(' + T.netNotCounted + ')</small>' : '') +
+    const any = rows.some((r) => lobbyWins(r));      // (a winner among them: chMark)
+    $('resTable').innerHTML = rows.map((r, i) => '<tr class="' + (r.me ? 'me' : '') + '"><td>' + (r.fin != null ? i + 1 : '') + '</td><td>' + embMark(lobbyBadge(r)) + chMark(lobbyWins(r), any) + escH(r.name) + (r.ok === false ? ' <small>(' + T.netNotCounted + ')</small>' : '') +
       '</td><td class="bk">' + escH((AX.BIKES[r.bike] || { name: '' }).name) + '</td><td class="t">' + (r.fin != null ? (r === lead ? AX.formatTime(r.fin) : '+' + (r.fin - lead.fin).toFixed(3)) : r.gone ? T.netGone : G.net.ended ? T.netDnf : T.netRiding) + '</td></tr>').join('');
     const tf = G.lastFinish, dl = $('resDelta'); if (tf) { dl.textContent = AX.formatTime(tf); dl.classList.add('up'); }
   }
@@ -2418,11 +2437,11 @@
   const CONTACT = { site: '', donate: '', discord: '', mail: '', impressum: 'impressum.html' };
   AX.CONTACT = CONTACT;
   const openMail = () => { location.href = 'mailto:' + CONTACT.mail; };
-  // the corner alone: [label, run, id, html before the label (the name: your emblem, once the server has said it)]. Settings and controls are
+  // the corner alone: [label, run, id, html before the label (the name: your emblems, once the server has said them)]. Settings and controls are
   // the lobby's corner too (lobbyCorner); the name and the transfer link are not (a new name or player under a live presence would put the lobby out of step)
   function cornerItems() {
     const O = AX.Online, it = [[T.settings, () => goScr('settings'), 'settings'], [T.controls, () => goScr('controls'), 'controls']];
-    if (O.up) it.push([O.hasName() ? T.nameShort + ' · ' + O.me.name : T.nameSet, () => askName(() => { for (const k in BOARD) BOARD[k].t = 0; renderMenu(); }), 'name', O.hasName() && mineBadge() ? embMark(mineBadge()) : '']);
+    if (O.up) it.push([O.hasName() ? T.nameShort + ' · ' + O.me.name : T.nameSet, () => askName(() => { for (const k in BOARD) BOARD[k].t = 0; renderMenu(); }), 'name', O.hasName() ? (mineBadge() ? embMark(mineBadge()) : '') + chMark(ownWins(), ownWins() >= 1) : '']);
     if (O.up && O.hasName()) it.push([T.trItem, copyTransfer, 'transfer']);
     return it;
   }
@@ -2488,8 +2507,9 @@
     const e = boardOf(id, 'all'), B = e.j, line = (cls, a, b, c) => '<div class="' + cls + '"><b>' + a + '</b><span>' + b + '</span><i>' + c + '</i></div>';
     let h = '';
     if (B) {
-      h = B.rows.slice(0, 3).map((r) => line('tb-row' + (r.me ? ' me' : ''), r.place, embMark(rowBadge(r, e)) + escH(r.name), AX.formatTime(r.time))).join('') || '<div class="tb-empty">' + T.emptyB + '</div>';
-      if (B.me && B.me.place > 3) h += line('tb-me', T.youMark + ' · ' + B.me.place, embMark(ownBadge(e)), AX.formatTime(B.me.time));
+      const meLine = B.me && B.me.place > 3, any = B.rows.slice(0, 3).some((r) => rowWins(r, e)) || !!(meLine && ownLineWins(e));      // (a winner shown: chMark)
+      h = B.rows.slice(0, 3).map((r) => line('tb-row' + (r.me ? ' me' : ''), r.place, embMark(rowBadge(r, e)) + chMark(rowWins(r, e), any) + escH(r.name), AX.formatTime(r.time))).join('') || '<div class="tb-empty">' + T.emptyB + '</div>';
+      if (meLine) h += line('tb-me', T.youMark + ' · ' + B.me.place, embMark(ownBadge(e)) + chMark(ownLineWins(e), any), AX.formatTime(B.me.time));
     } else if (e.err) h = '<div class="tb-empty">' + T.offline + '</div>';
     else h = '<div class="tb-row ph"></div>'.repeat(3);
     return '<div class="tb">' + h + '</div>';
@@ -2720,10 +2740,11 @@
     if (!B) return msg(e.err ? T.subErr : T.loadingB);
     const cnt = B.riders != null ? B.riders : B.rows.length;
     if (!cnt) return msg(T.emptyB);
-    const line = (r) => tr((r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : ''), r.place, embMark(rowBadge(r, e)) + escH(r.name), (r.bike ? bikeShort(r.bike) : '') + wetMark(r), r.time);
-    const me = B.rows.find((r) => r.me) || (B.me && B.me.place ? { place: B.me.place, name: T.youMark, bike: B.me.bike, time: B.me.time, me: true, badge: ownBadge(e) } : null);      // (below the rows sent: no bike from the server, your own emblem)
+    const me = B.rows.find((r) => r.me) || (B.me && B.me.place ? { place: B.me.place, name: T.youMark, bike: B.me.bike, time: B.me.time, me: true, badge: ownBadge(e), wins: ownLineWins(e) } : null);      // (below the rows sent: no bike from the server, your own emblems)
+    const pin = me && me.place > n && n >= 3, shown = pin ? B.rows.slice(0, n - 2).concat([me]) : B.rows.slice(0, n), any = shown.some((r) => rowWins(r, e));      // (pin: your place after a gap; any: a winner shown, chMark)
+    const line = (r) => tr((r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : ''), r.place, embMark(rowBadge(r, e)) + chMark(rowWins(r, e), any) + escH(r.name), (r.bike ? bikeShort(r.bike) : '') + wetMark(r), r.time);
     const gap = '<tr class="gap"><td colspan="4">⋯</td></tr>';
-    const body = !me || me.place <= n || n < 3 ? B.rows.slice(0, n).map(line).join('') : B.rows.slice(0, n - 2).map(line).join('') + gap + line(me);
+    const body = pin ? shown.slice(0, -1).map(line).join('') + gap + line(me) : shown.map(line).join('');
     return head(T.board, (B.rows.length >= 50 ? cnt + '+' : cnt) + ' ' + (cnt === 1 ? T.rider1 : T.riders)) + '<table class="fb-tab"><tbody>' + body + '</tbody></table>';
   }
   // the places that fit: all of them drawn once, then again with as many rows as the box has room for (also on a resize)
@@ -2815,7 +2836,8 @@
       return '<i class="lb-dot ' + s.dot + (q.id === me.id ? ' me' : '') + '" title="' + escH((q.name || '?') + ' · ' + s.txt) + '">' + escH(initials(q.name)) + '</i>'; }).join('') + '</div>';
   }
   /* FAHREN's right column in a lobby: its head (riders, the code, LINK KOPIEREN), the laps, a row per player - his
-     device, his rank's emblem (the server's: lobbyBadge; the slot stays empty without one, so the names stay in line), name, state;
+     device, his rank's emblem (the server's: lobbyBadge; the slot stays empty without one, so the names stay in line), his weekly winner's
+     emblem before the name (chMark: where a rider of the lobby has one), name, state;
      under the name his bike and best (NASS) - and the watching row */
   function lobbyPanel() {
     const L = LB(), me = L.meta, inn = inLobby() && me, list = inn ? L.list() : [], host = L.host();
@@ -2824,14 +2846,14 @@
     if (!inn) return h + '<p class="lb-msg">' + escH(MS.lobbyMsg || T.lbJoining) + '</p></div>';
     if (!thumbTrack(L.track() || S.track).open) h += '<div class="mm-row mm-modes lb-laps' + (onRow('laps') ? ' focus' : '') + (hostPicks() ? ' locked' : '') + '" data-row="laps"><i>' + T.laps + '</i>' +
       LAP_STEPS.map((n) => '<span data-laps="' + n + '" class="' + (n === lobbyLaps() ? 'on' : '') + '">' + n + '</span>').join('') + '</div>';
-    const others = lobbyOthers(); MS.pl = clamp(MS.pl || 0, 0, Math.max(0, others.length - 1));
+    const others = lobbyOthers(), any = list.some((q) => lobbyWins(q)); MS.pl = clamp(MS.pl || 0, 0, Math.max(0, others.length - 1));      // (any: a winner among the riders, chMark)
     const sel = onRow('players') ? others[MS.pl] : null; if (!sel || sel.id !== MS.kickAsk) MS.kickAsk = null;      // (RAUSWERFEN? goes when another player or row is chosen)
     h += '<div class="lb-list' + (sel ? ' focus' : '') + '" data-row="players">' + list.map((q) => {
       const s = plState(q), d = DEVS.includes(q.dev) ? q.dev : '', acts = q === sel ? playerActs(q) : [], b = lobbyBadge(q);
       return '<div class="lb-pl' + (q.id === me.id ? ' me' : '') + (q === sel ? ' on' : '') + '" data-pl="' + escH(q.id) + '">' +
         '<span class="lb-dev" data-dev="' + d + '"' + (d ? ' title="' + escH(T.devName[d]) + '"' : '') + '>' + (d ? devIcon(d) : '') + '</span>' +
         '<span class="lb-rank"' + (b ? ' title="' + escH(AX.Emblem.label(b, S.lang)) + '"' : '') + '>' + (b ? AX.Emblem.svg(b, false) : '') + '</span>' +
-        '<div class="lb-body"><div class="lb-l1"><span class="lb-name">' + escH(q.name || '?') + '</span>' + (q.id === host ? '<em class="lb-host">' + T.lbHost + '</em>' : '') + '<i class="lb-state ' + s.cls + '">' + s.txt + '</i></div>' +
+        '<div class="lb-body"><div class="lb-l1">' + chMark(lobbyWins(q), any) + '<span class="lb-name">' + escH(q.name || '?') + '</span>' + (q.id === host ? '<em class="lb-host">' + T.lbHost + '</em>' : '') + '<i class="lb-state ' + s.cls + '">' + s.txt + '</i></div>' +
         '<div class="lb-l2"><span class="lb-bike">' + escH((AX.BIKES[q.bike] || { name: '' }).name) + '</span><span class="lb-best">' + (q.best ? AX.formatTime(q.best / 1000) + (q.wet ? '<span class="wet">' + T.wetMark + '</span>' : '') : '–') + '</span></div></div>' +
         acts.map((a, j) => '<span class="pbtn" data-pa="' + j + '">' + escH(a.label) + '</span>').join('') + '</div>';
     }).join('') + '</div>';

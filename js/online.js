@@ -10,7 +10,7 @@
   const O = AX.Online = {
     me: (() => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { return null; } })(),
     up: null,                     // null: not asked yet · true / false: the server answers / does not
-    mine: null,                   // your own standing as the server last sent it (Design G, api/ranks.js): { badge, tiers, bests, t } · null: not known
+    mine: null,                   // your own standing as the server last sent it (Design G, api/ranks.js): { badge, tiers, bests, t } and, with weekly wins (WOCHE), wins and lastWin · null: not known
     async api(path, body) {
       const r = await fetch('/api/' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
       let j = null; try { j = await r.json(); } catch (e) { /* not ours */ }
@@ -98,6 +98,7 @@
         const j = await O.ranks([id]), p = j && j.players && j.players[id];
         if (n === ask && O.me && O.me.id === id) {
           O.mine = p ? { badge: p.badge || null, tiers: p.tiers || {}, bests: p.bests || {}, t: Date.now() } : null;
+          if (p && Number.isInteger(p.wins) && p.wins >= 1) Object.assign(O.mine, { wins: p.wins }, Number.isInteger(p.lastWin) ? { lastWin: p.lastWin } : {});      // (your weekly wins, WOCHE: only as the server sends them)
           if (p && typeof p.name === 'string' && p.name && p.name !== O.me.name && O.me.name === was) {
             O.me.name = p.name; try { localStorage.setItem(KEY, JSON.stringify(O.me)); } catch (e) { /* private mode */ }
             const L = O.Lobby; if (L && L.status === 'in') L.update({ name: p.name });
