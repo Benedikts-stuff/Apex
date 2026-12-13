@@ -23,21 +23,26 @@ let kept = null, missingAt = null, warned = false;      // kept: { before, t, v 
    copy: not counted for the week (on the board it stays). Compared is what the server rides (api/_verify.js readTape: every input
    clamped to what keys and pads can give), the six inputs each within 0.01 from each tape's first step, over the steps it rode of the
    ride handed in (verify and verifyLap stop at the line: a copy can put any number of steps after it, with any inputs, without changing
-   the ride; nor do those of the stored tape count). Not the flags: the wheelie bit is read by no physics, and the others say how the
-   inputs were given (a pad, the assists), not what they were - another rider's inputs are copied whatever they are given with. Nor the
-   positions (st) or the start (snap). A copy can change all of those, or push an input past its clamp, without changing the ride. A bot
-   or a much changed copy is not caught (the spec's known limit). */
+   the ride; nor do those of the stored tape count). The steer of a step on the keys with LENKHILFE (flags: leanAssist, neither analog
+   bit - the default on the keys) is compared by its direction only: the physics rides only that (js/input.js leanAssist takes its sign;
+   its size is read only in a slide, js/physics.js), so every key press of another's tape scaled to 0.5 rides the same ride. Honest keys
+   give +-1 or 0 anyway; a slide's size taken as alike is the safe side. Otherwise not the flags: the wheelie bit is read by no physics,
+   and the others say how the inputs were given (a pad, the assists), not what they were - another rider's inputs are copied whatever
+   they are given with. Nor the positions (st) or the start (snap). A copy can change all of those, or push an input past its clamp,
+   without changing the ride. A bot or a much changed copy is not caught (the spec's known limit). */
 const NEAR = 0.01, SAME = 0.95, EACH_SIDE = 5;
 const unpack = (d) => (d.startsWith('gz:') ? JSON.parse(zlib.gunzipSync(Buffer.from(d.slice(3), 'base64')).toString('utf8')) : JSON.parse(d));      // (as api/ghost.js: stored compressed, or as plain JSON)
 const ridden = (packed) => readTape(packed, MAX_STEPS);      // (every step's inputs as the server rides them; null if it will not do)
 // a stored tape as ridden; null if it cannot be read (then it is passed over: one bad tape does not make every ride near it an 'error')
 const storedTape = (d) => { try { return ridden(unpack(d)); } catch (e) { return null; } };
+// step i's steer as the physics rides it: on the keys with LENKHILFE (flags 4 of the low three) only its direction, else as it is
+const steerOf = (t, i) => (((t.fl[i] | 0) & 7) === 4 ? Math.sign(t.inp[6 * i]) : t.inp[6 * i]);
 // the share of the first `steps` of a's steps (those the server rode) that b has the same six inputs in
 function agree(a, b, steps) {
   let k = 0;
   for (let i = 0, m = Math.min(steps, b.n); i < m; i++) {
-    let same = true;
-    for (let j = 6 * i; same && j < 6 * i + 6; j++) same = Math.abs(a.inp[j] - b.inp[j]) <= NEAR;
+    let same = Math.abs(steerOf(a, i) - steerOf(b, i)) <= NEAR;
+    for (let j = 6 * i + 1; same && j < 6 * i + 6; j++) same = Math.abs(a.inp[j] - b.inp[j]) <= NEAR;
     if (same) k++;
   }
   return k / steps;

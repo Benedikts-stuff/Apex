@@ -13,7 +13,8 @@
    and weather goes into the week (apex_challenge_submit, with what apex_submit gets), also a circuit lap that is no best; else it says
    why not - 'late' (another week), 'combo', 'copy' (its inputs, as the server rides them, those of one of the nearest stored runs within
    1 s: another rider's, or his own from before the week; also when the start snap, st or the flags differ, inputs are pushed past the
-   clamp, or there are more or other steps after the finish line, which the server never rides; not for another ride of the same ms),
+   clamp, or there are more or other steps after the finish line, which the server never rides; on the keys with LENKHILFE also when
+   the steer keys are scaled, as only their direction is ridden; not for another ride of the same ms, nor another keyed one),
    'off' (the SQL not run), 'error' - and the run
    is answered and kept as ever. Without an integer week the answer is the usual 9 keys and nothing of the week is asked. The wins on
    /api/board rows (wins) and /api/ranks players (wins, lastWin), only a winner's, and nothing else changed when they cannot be had.
@@ -169,15 +170,20 @@ const W2 = { start: Date.parse('2027-01-10T23:00:00Z'), end: Date.parse('2027-01
 const MIN = 60000;
 
 /* the AI rides a track on a bike, dry, on the keys - to the top of a pass, or to the end of a circuit's first lap - taped the way the
-   game does (as tools/net/verify-weather.js and ranks.check.js record): the packed tape and its time */
+   game does (as tools/net/verify-weather.js and ranks.check.js record): the packed tape and its time. keys: as a player on the keys with
+   LENKHILFE (the default) - the steer key held (+-1) the way the road ahead bends, throttle and brakes on or off */
 const H = 1 / 120;
-function record(trackId, bike, pace, seed) {
+function record(trackId, bike, pace, seed, keys) {
   const t = lib.track(trackId).t, b = new AX.Bike(AX.BIKES[bike], t, { assist: AX.makeAssist('pro'), isPlayer: true, weather: 'dry' }); b.placeOnGrid(0);
   const ai = new AX.AIRider(b, t, pace, seed); ai.react = 0; const e0 = Object.assign({}, b.assist.elec), snap = AX.snapBike(b);
   const inp = [], fl = [], st = [], q = {}; let time = null;
   if (!t.open) b.onLap = (_, lap, lapTime) => { if (lap === 1 && lapTime > 0) time = lapTime; };
   for (let i = 0; i < 120 * 400 && time == null; i++) {
     const a = ai.update(H, [b], i * H); Object.assign(a, { analog: false, steerAnalog: false });
+    if (keys) {
+      const need = AX.Input.roadNeed(b, Math.max(0, b.vx * Math.cos(b.yaw) + b.vz * Math.sin(b.yaw)));
+      Object.assign(a, { steer: Math.abs(need) > 0.06 ? Math.sign(need) : 0, throttle: a.throttle > 0.5 ? 1 : 0, brake: a.brake > 0.3 ? 1 : 0, leanAssist: true });
+    }
     AX.quantInput(a, q); b.step(H, q);
     inp.push(q.steer, q.throttle, q.brake, q.rearBrake, q.bodyX, q.bodyY); fl.push(AX.packFlags(q));
     if (i % 4 === 0) for (const k of AX.TAPE_ST) st.push(b[k] || 0);
@@ -188,9 +194,11 @@ function record(trackId, bike, pace, seed) {
   return { packed: AX.packTape({ n: fl.length, snap, inp, fl, st, ev: [], level: 'pro', elec0: e0, weather: 'dry' }), time };
 }
 /* the tapes, recorded once (well under a second each): A and B two rides up the Pass on the Saetta (week 5's) 0.05 s apart, K one on the
-   Corsa, L a lap of Capo Vento on the Corsa (week 0's) */
-let REC = null;
+   Corsa, L a lap of Capo Vento on the Corsa (week 0's); KA and KB two rides up the Pass on the Saetta on the keys with LENKHILFE, 0.26 s
+   apart (recorded when first asked for) */
+let REC = null, KEYS = null;
 const rec = () => REC || (REC = { A: record('pass', 'saetta', 0.85, 3), B: record('pass', 'saetta', 0.85, 4), K: record('pass', 'corsa', 0.85, 3), L: record('capovento', 'corsa', 0.85, 3) });
+const recKeys = () => KEYS || (KEYS = { KA: record('pass', 'saetta', 0.6, 3, true), KB: record('pass', 'saetta', 0.6, 4, true) });
 const msOf = (r) => Math.round(r.time * 1000);
 const zipped = (o) => 'gz:' + zlib.gzipSync(JSON.stringify(o)).toString('base64');
 // a stored run on the Pass, Saetta, dry (week 5's), with its tape as apex_submit keeps it ('gz:' + base64) or, plain JSON, as older ones
@@ -469,6 +477,26 @@ const T = {
       res = await post(W5, 'Ella', A, { week: 5 });
       assert.strictEqual(res.out.week.counted, true, JSON.stringify(o)); assert.deepStrictEqual(tapeCalls(), [], JSON.stringify(o));
     }
+    assert.deepStrictEqual(said, []);
+  },
+  /* on the keys with LENKHILFE (flags: leanAssist, neither analog bit) the physics rides only the steer key's direction (js/input.js
+     leanAssist: Math.sign); its size is read only in a slide, and any size from 0.5 up rides as 1 there too. So a copier who scales
+     every key press of another's tape to 0.5 rides it again to the very ms - and that is still a copy, either way round. Another
+     rider's own ride on the keys at nearly the same ms is not */
+  'copy on the keys with LENKHILFE: the steer keys scaled to 0.5 ride the same ride and are a copy; another keyed ride is not': async () => {
+    const { KA, KB } = recKeys(), t = msOf(KA), COPY = { index: 5, counted: false, reason: 'copy' };
+    const half = (c) => { for (let i = 1; i < c[0].length; i += 2) if (c[0][i] !== 0) c[0][i] = Math.sign(c[0][i]) * 0.5; };
+    assert(KA.packed.ch[0].some((v, i) => i % 2 === 1 && Math.abs(v) === 1) && KA.packed.ch[6].some((v, i) => i % 2 === 1 && v === AX.packFlags({ leanAssist: true })), 'KA is no keyed LENKHILFE tape');
+    clean(); STORE = [stored('Ben', KA)];
+    let res = await post(W5, 'Ella', shift(KA, half), { week: 5 });
+    assert(res.out.ok && res.out.kept, res.text); assert.strictEqual(Math.round(res.out.time * 1000), t, 'the halved keys ride another ride');
+    assert.deepStrictEqual(res.out.week, COPY, 'the halved keys handed in'); assert.deepStrictEqual(weekCalls(), []);
+    clean(); STORE = [stored('Ben', shift(KA, half))];
+    res = await post(W5, 'Ella', KA, { week: 5 });
+    assert.deepStrictEqual(res.out.week, COPY, 'the halved keys stored'); assert.deepStrictEqual(weekCalls(), []);
+    clean(); STORE = [stored('Ben', KB, { time_ms: t })];
+    res = await post(W5, 'Ella', KA, { week: 5 });
+    assert.deepStrictEqual(res.out.week, { index: 5, counted: true, improved: true, best: t, place: 1, of: 1 }, 'another keyed ride'); assert.strictEqual(tapeCalls().length, 1);
     assert.deepStrictEqual(said, []);
   },
   'off and error: the week\'s RPC at 404 is off, at 500 an error, the copy check failing an error (said); the run answered and kept': async () => {
