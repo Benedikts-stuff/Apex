@@ -398,10 +398,10 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
    tabs; the local one's c1 is the bike): FAHRER over the names, indented by that slot and its margin (1.45) - and so clear of PLATZ, which runs
    past its narrow column */
 .pg-board table.bigboard td .emb-slot { width: var(--bb-row); height: var(--bb-row); margin-right: calc(0.45 * var(--bb-row)); }
-.pg-board .bb-tabs ~ .bb-thead th.c1 { padding-left: calc(1.45 * var(--bb-row)); }
+.pg-board .bb-tabs ~ .bb-thead th.c1, .pg-board .wk-list .bb-thead th.c1 { padding-left: calc(1.45 * var(--bb-row)); }      /* (and on the week's list: its names carry the emblems too, it has no tabs) */
 /* with the weekly winner's slot after it (game.js boardTable ch): 1.25 wide, 0.35 to the name, as .ch-slot - FAHRER indented by that too */
 .pg-board table.bigboard td .ch-slot { width: calc(1.25 * var(--bb-row)); height: var(--bb-row); margin-right: calc(0.35 * var(--bb-row)); }
-.pg-board .bb-tabs ~ .bb-thead.ch th.c1 { padding-left: calc(3.05 * var(--bb-row)); }
+.pg-board .bb-tabs ~ .bb-thead.ch th.c1, .pg-board .wk-list .bb-thead.ch th.c1 { padding-left: calc(3.05 * var(--bb-row)); }
 .pg-board table.bigboard .c2 { width: 22%; } .pg-board table.bigboard .c3 { width: 12%; } .pg-board table.bigboard .c6 { width: 12%; }
 .pg-board table.bigboard td.c2, .pg-board table.bigboard td.c3, .pg-board table.bigboard td.c6 { font-size: clamp(9px, 1.05vh, 15px); letter-spacing: 0.2em; color: var(--paper-faint); }
 .pg-board table.bigboard .c4 { width: clamp(88px, 11.5vh, 170px); text-align: right; }
@@ -588,6 +588,9 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
 .mm-col .mm-modes { flex-wrap: wrap; gap: 6px; margin: 0; }
 /* (the text sized by the column's width, not the window's height: MULTIPLAYER and ABENDSONNE whole in a third of the column at any shape) */
 .mm-col .mm-modes span { flex: 1 1 0; min-width: 0; padding: 9px 3px; text-align: center; font-size: clamp(10px, min(1.6vh, calc(var(--col) / 30)), 18px); letter-spacing: 0.06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* (the four modes on one line, each as wide as its word asks and the rest shared: MULTIPLAYER and ZEITFAHREN whole beside WOCHE and RENNEN) */
+.mm-col .mm-mode { flex-wrap: nowrap; } .mm-col .mm-mode span { flex: 1 1 auto; }
+@media (max-width: 1100px) { .mm-col .mm-mode { gap: 4px; } .mm-col .mm-mode span { padding-left: 1px; padding-right: 1px; letter-spacing: 0.02em; } }      /* (a narrow column: the four closer) */
 .mm-col .mm-weather span { display: flex; flex-direction: column; align-items: center; gap: 0.45em; padding-top: 0.75em; }      /* (the icon above the word; the word keeps its ellipsis) */
 .mm-weather .wx-i { display: block; width: 2.6em; height: 2.6em; flex: 0 0 auto; opacity: 0.8; }
 .mm-weather span.on .wx-i { opacity: 1; color: var(--accent); }
@@ -601,10 +604,11 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
 /* ---- FAHREN's track card (game.js trackCardMain): one big card as wide as the left column - the name (sized by the column: the longest,
    SCHWARZHORNPASS, whole) and its count between the chevrons, the route and the track's picture side by side, length / height / your best below them, the top 3; the weather under it */
 .mm-col .mm-tracks, .mm-col .mm-bikes { display: block; }
-.tk-card, .bk-card { box-sizing: border-box; width: 100%; padding: clamp(10px, 1.6vh, 20px) var(--card-px) clamp(10px, 1.4vh, 18px); border-radius: 6px; background: rgba(20, 21, 24, 0.5);
+.tk-card, .bk-card, .wk-card { box-sizing: border-box; width: 100%; padding: clamp(10px, 1.6vh, 20px) var(--card-px) clamp(10px, 1.4vh, 18px); border-radius: 6px; background: rgba(20, 21, 24, 0.5);
   backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(243, 239, 230, 0.1); color: var(--paper); cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; }
 .mm-row.focus .tk-card, .mm-row.focus .bk-card { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .mm-row.locked .tk-card { cursor: default; }
+.wk-card { cursor: default; }      /* (WOCHE's card: nothing on it to pick) */
 .tk-head { display: flex; align-items: center; gap: 4px; }
 .mm-col .tk-head .mm-chev { width: var(--chev-w); height: clamp(28px, 5.6vh, 60px); margin: 0; }
 .tk-head .mm-chev svg { width: 60%; height: auto; }
@@ -640,6 +644,23 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
 .tk-card .tb .me, .tk-card .tb .tb-me, .tk-card .tb .tb-me b { color: var(--accent); }
 .tk-card .tb .tb-me { margin-top: 4px; } .tk-card .tb .tb-me b { width: auto; font-size: 0.8em; letter-spacing: 0.18em; }
 .tk-card .tb .tb-empty { display: block; padding-top: 4px; color: var(--paper-dim); font-size: clamp(11px, 1.4vh, 14px); line-height: 1.45; }
+/* ---- WOCHE's card (game.js weekCardMain): the track card's frame and insides - the week (KW, TESTWOCHE) over the track's name, the route and
+   the picture, the facts bike, weather and the time to the change (their values a little smaller: a bike's name, ABENDSONNE, noch 6 T 11 h);
+   at its foot the week before: its winner (his emblem big, name and time, that week's track · bike · weather) or a note */
+.wk-kw { font-size: clamp(10px, 1.25vh, 14px); font-weight: 600; letter-spacing: 0.24em; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wk-test { margin-left: 0.9em; font-style: normal; color: var(--paper-dim); }
+.wk-card .tk-name h3 { margin-top: 2px; }
+.wk-card .tk-facts { grid-template-columns: repeat(3, minmax(0, auto)); justify-content: space-between; }      /* (each as wide as its words, shared out when they do not fit) */
+.wk-card .tk-facts b { font-size: clamp(11px, min(1.65vh, 0.92vw), 20px); }
+.wk-prev { min-height: clamp(30px, 6vh, 64px); margin-top: clamp(8px, 1.3vh, 16px); padding-top: clamp(6px, 1vh, 12px); border-top: 1px solid rgba(243, 239, 230, 0.12); }
+.wk-pk { font-size: clamp(9px, min(1.15vh, 0.78vw), 13px); font-weight: 600; letter-spacing: 0.14em; color: var(--paper-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wk-win { display: flex; align-items: center; gap: clamp(8px, 1vw, 14px); margin-top: clamp(2px, 0.5vh, 6px); }
+.wk-win .champ-big { flex: none; width: clamp(30px, 5.6vh, 60px); height: clamp(30px, 5.6vh, 60px); overflow: visible; }
+.wk-wt { flex: 1 1 auto; min-width: 0; }
+.wk-wn { display: flex; align-items: baseline; gap: 10px; font-size: clamp(12px, 1.6vh, 17px); letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
+.wk-wn b { flex: 1 1 auto; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .wk-wn span { flex: none; }
+.wk-wt i { display: block; margin-top: 2px; font-style: normal; font-size: clamp(9px, min(1.15vh, 0.78vw), 13px); letter-spacing: 0.1em; color: var(--paper-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wk-note { font-size: clamp(10px, min(1.3vh, 0.85vw), 14px); font-weight: 600; line-height: 1.4; letter-spacing: 0.14em; color: var(--paper-dim); }
 /* ---- GARAGE's bike card (game.js bikeCardMain): the track card's sibling (same frame, head, name and count, shared above) - its class and
    engine, a big side view as wide as the card (2 : 1, at most 28vh so the card stays clear of the footer; drawn at 2x), TEMPO / SCHUB / HANDLING as bars of one length (one grid column).
    .loading while the picked bike's file is still coming: the side view dimmed, LÄDT …, a stripe gliding along its foot (transform only) */

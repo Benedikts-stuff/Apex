@@ -2,7 +2,8 @@
    bikes: place, name, bike, time; your own place at the end when it is not among the places that fit; offline your own bests from this
    browser); it is not a focus row (Down from the mode row is START), a click on it opens the big page, Enter on the mode row too, and it
    redraws for another track. RENNEN: the race settings as GARAGE's panel (.as-panel: RUNDEN, GEGNER, KI-STÄRKE; no RUNDEN on an open
-   road) whose rows Up / Down walk, Left / Right and a click change, Enter on the mode row moves into, and START starts with. MULTIPLAYER:
+   road) whose rows Up / Down walk, Left / Right and a click change, Enter on the mode row moves into, and START starts with (Right from
+   ZEITFAHREN is WOCHE, its list under the bar: tools/ui/week_menu.check.mjs; RENNEN one further). MULTIPLAYER:
    nothing under the bar. At 640x360, 1280x720 and 1920x1080 the preview and the panel stay inside the right column, clear of START,
    the corner and the left column.
    Writes shots/task-13-fahren-{tt,race}-{640,1280,1920}.png with SHOTS=dir.   node tools/ui/fahren_preview.check.mjs */
@@ -97,10 +98,12 @@ try {
   }
   await size(1280, 720);
 
-  // ---- RENNEN
+  // ---- WOCHE (tools/ui/week_menu.check.mjs), then RENNEN
   await page.ev('APEX._ms.row = "mode"; APEX._ui.renderMain()');
   await page.key('ArrowRight');
-  ok(await S('pick') === 'race' && await scr() === 'main', 'Right on the mode row: RENNEN chosen, no page');
+  ok(await S('pick') === 'week' && await scr() === 'main' && await prev() !== null && /WOCHENLISTE/.test(await prev()), 'Right on the mode row: WOCHE chosen, its list under the bar, no page');
+  await page.key('ArrowRight');
+  ok(await S('pick') === 'race' && await scr() === 'main', 'Right again: RENNEN chosen, no page');
   ok(await prev() === null && await page.ev('document.querySelectorAll("#mRight .as-panel").length') === 1, 'the preview gone, one panel instead');
   ok(await page.ev('document.querySelector("#mRight .as-panel .as-title").textContent') === 'RENNEN', 'its title: RENNEN');
   ok(await panelRows() === 'laps,opp,diff', 'rows in order RUNDEN, GEGNER, KI-STÄRKE (' + await panelRows() + ')');
@@ -147,11 +150,11 @@ try {
   // ---- MULTIPLAYER: nothing under the bar
   await page.key('ArrowRight');
   ok(await S('pick') === 'friends' && await page.ev('document.getElementById("mRight").children.length') === 1, 'MULTIPLAYER: nothing under the bar');
-  await page.key('ArrowLeft'); await page.key('ArrowLeft');
-  ok(await S('pick') === 'tt' && await prev() !== null, 'Left twice: ZEITFAHREN and its board again');
+  await page.key('ArrowLeft'); await page.key('ArrowLeft'); await page.key('ArrowLeft');
+  ok(await S('pick') === 'tt' && await prev() !== null, 'Left three times (RENNEN, WOCHE): ZEITFAHREN and its board again');
 
   // ---- START starts the race with the values
-  await page.key('ArrowRight');
+  await page.key('ArrowRight'); await page.key('ArrowRight');
   await page.ev('APEX._settings.laps = 2; APEX._settings.opp = 7; APEX._settings.diff = 1; APEX._ms.row = "start"; APEX._ui.renderMain()');
   await page.key('Enter');
   ok(await S('mode') === 'race' && await S('laps') === 2 && await S('opp') === 7 && await S('diff') === 1, 'START with RENNEN: mode race, 2 laps, 7 opponents, MITTEL');

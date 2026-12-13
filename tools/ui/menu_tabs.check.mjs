@@ -62,7 +62,7 @@ try {
   const kb0 = await kbds();
   ok(/\bQ\b/.test(kb0) && /\bE\b/.test(kb0), 'the footer shows the tab keys Q E (' + kb0 + ')');
   const box0 = await startBox();
-  // the mode and weather labels whole, inside their column, at every usual window (online: three modes)
+  // the mode and weather labels whole, inside their column, at every usual window (online: four modes, on one line)
   const up0 = await page.ev('AX.Online.up');
   await page.ev('AX.Online.up = true; APEX._ui.renderMain()');
   // (in the page: the labels cut off or out of their column; the aid bars' widths - one width for all, one per field within a bar)
@@ -76,7 +76,7 @@ try {
       const inside = [...document.querySelectorAll('#mMain .as-panel')].every((p) => { const r = p.getBoundingClientRect(); return r.left >= col.left - 0.5 && r.right <= col.right + 0.5 && r.bottom <= col.bottom + 0.5; });
       const ok = one && above && inside && Math.max(...w) - Math.min(...w) <= 1 && f.every((x) => x.length > 1 && Math.max(...x) - Math.min(...x) <= 1);
       return { ok, w, f, above, inside }; };`);
-  ok(await page.ev('document.querySelectorAll("#mMain [data-row=mode] span").length') === 3, 'online: three modes');
+  ok(await page.ev('[...document.querySelectorAll("#mMain [data-row=mode] [data-pick]")].map((e) => e.dataset.pick).join()') === 'tt,week,race,friends', 'online: four modes, tt, week, race, friends (' + await page.ev('[...document.querySelectorAll("#mMain [data-row=mode] [data-pick]")].map((e) => e.dataset.pick).join()') + ')');
   await shot('task-2-fahren.png');
   await page.ev('APEX._settings.track = "pass"');      // (the longest name, SCHWARZHORNPASS)
   for (const [w, h] of [[1280, 720], [1280, 800], [1280, 1024], [1440, 900], [1512, 982], [1920, 1080], [1920, 800], [2560, 1080], [2560, 1440]]) {      // (and wide, short ones: the bike's picture capped, the card still inside)
@@ -85,6 +85,8 @@ try {
       const c = s.closest('.mm-col').getBoundingClientRect(), r = s.getBoundingClientRect();
       return s.scrollWidth > s.clientWidth || r.left < c.left - 0.5 || r.right > c.right + 0.5; }).map((s) => s.textContent + ' ' + s.clientWidth + '/' + s.scrollWidth); })()`);
     ok(cut.length === 0, w + 'x' + h + ': every mode, weather and track label whole and inside its column' + (cut.length ? ' (' + cut.join(', ') + ')' : ''));
+    const line = await page.ev('(() => { const t = [...document.querySelectorAll("#mMain [data-row=mode] span")].map((e) => Math.round(e.getBoundingClientRect().top)); return t.length === 4 && Math.max(...t) - Math.min(...t) <= 1; })()');
+    ok(line, w + 'x' + h + ': the four modes share one line');
     const g = await page.ev(`(() => { const c = document.querySelector('#mMain .tk-card'), wx = document.querySelector('#mMain .mm-weather'), col = document.getElementById('mLeft'); if (!c || !wx) return null;
       const rc = c.getBoundingClientRect(), rw = wx.getBoundingClientRect(), rl = col.getBoundingClientRect(), f = [...wx.querySelectorAll('[data-sky]')].map((s) => s.getBoundingClientRect().width);
       return { cw: Math.round(rc.width * 10) / 10, ww: Math.round(rw.width * 10) / 10, f: f.map((v) => Math.round(v * 10) / 10), inside: rc.left >= rl.left - 0.5 && rc.right <= rl.right + 0.5 && rw.right <= rl.right + 0.5 && rw.bottom <= rl.bottom + 0.5 && rc.bottom <= rw.top }; })()`);

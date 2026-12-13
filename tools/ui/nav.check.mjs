@@ -53,14 +53,15 @@ try {
   ok(await scr() === 'tt', 'Enter on the time trial mode opens its page');
   ok((await text('mKeys') + await text('mFoot')).includes('Esc'), 'the page has a footer with Esc');
   await page.key('Escape'); ok(await scr() === 'main', 'Escape: time trial page back to main');
-  await page.key('ArrowRight'); ok(await scr() === 'main' && await page.ev('APEX._settings.pick') === 'race', 'ArrowRight: RENNEN chosen, its settings right under the bar (no page of its own)');
+  await page.key('ArrowRight'); ok(await scr() === 'main' && await page.ev('APEX._settings.pick') === 'week', 'ArrowRight: WOCHE chosen, still the main screen (its card and list: week_menu.check.mjs)');
+  await page.key('ArrowRight'); ok(await scr() === 'main' && await page.ev('APEX._settings.pick') === 'race', 'ArrowRight again: RENNEN chosen, its settings right under the bar (no page of its own)');
   await page.key('Enter');
   ok(await scr() === 'main' && await page.ev('APEX._ms.row') === 'laps', 'Enter on RENNEN: the focus on its first setting, no page');
   await page.key('Escape'); ok(await scr() === 'main', 'Escape on the main screen does nothing');
   await page.key('ArrowUp'); await page.key('ArrowRight'); await page.key('Enter');
   ok(await scr() === 'friends', 'ArrowRight, Enter: the multiplayer page');
   await page.key('Escape'); ok(await scr() === 'main', 'Escape: multiplayer page back to main');
-  await page.key('ArrowLeft'); await page.key('ArrowLeft');      // (back on time trial)
+  await page.key('ArrowLeft'); await page.key('ArrowLeft'); await page.key('ArrowLeft');      // (back on time trial, past RENNEN and WOCHE)
 
   // the corner: settings, controls, name
   await downs(2);

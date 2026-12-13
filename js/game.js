@@ -139,6 +139,11 @@
   Object.assign(STR.en, { alien: 'ALIEN', newBadge: 'NEW RANK', tierOn: '%m ON %t', toNext: '%g s to %m', firstAt: '%m at %t' });
   // the weekly winner's emblem (WOCHE): its slot's tooltip, the wins (%n)
   Object.assign(STR.de, { chWins: '%n WOCHENSIEGE', chWin1: '1 WOCHENSIEG' }); Object.assign(STR.en, { chWins: '%n WEEKLY WINS', chWin1: '1 WEEKLY WIN' });
+  // WOCHE, the weekly challenge: its mode, the week's card (%n the week; %s the time to the change, wkDay the days' unit: '3 T 4 h'), its list
+  Object.assign(STR.de, { modeWeek: 'WOCHE', wkKw: 'KW %n', wkTest: 'TESTWOCHE', wkBike: 'BIKE', wkSky: 'WETTER', wkChange: 'WECHSEL', wkLeft: 'noch %s', wkDay: 'T', wkPrev: 'SIEGER KW %n', wkFirstWeek: 'ERSTE WOCHE DER SAISON',
+    wkNoWinner: 'KEIN SIEGER · WENIGER ALS 3 FAHRER', wkTestNote: 'TESTWOCHEN ZÄHLEN NICHT', wkOnline: 'DIE WOCHENLISTE GILT NUR ONLINE', wkOff: 'GERADE NICHT VERFÜGBAR', wkEmpty: 'NOCH KEINE ZEIT IN DIESER WOCHE', wkList: 'WOCHENLISTE' });
+  Object.assign(STR.en, { modeWeek: 'WEEKLY', wkKw: 'WEEK %n', wkTest: 'TEST WEEK', wkBike: 'BIKE', wkSky: 'WEATHER', wkChange: 'CHANGES', wkLeft: '%s left', wkDay: 'd', wkPrev: 'WINNER WEEK %n', wkFirstWeek: 'FIRST WEEK OF THE SEASON',
+    wkNoWinner: 'NO WINNER · FEWER THAN 3 RIDERS', wkTestNote: 'TEST WEEKS DO NOT COUNT', wkOnline: 'THE WEEKLY LIST IS ONLINE ONLY', wkOff: 'NOT AVAILABLE RIGHT NOW', wkEmpty: 'NO TIME THIS WEEK YET', wkList: 'WEEKLY LIST' });
   STR.de.ctlM.splice(2, 0, ['1 2 3 4', 'Traktion · ABS · Wheelie · Motorbremse umschalten']); STR.en.ctlM.splice(2, 0, ['1 2 3 4', 'Traction · ABS · wheelie · engine brake']);
   const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', sky: 'violet', rec: 'off', ghost: 'on', pick: 'tt', tyrePos: 'bottom' },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
@@ -1455,6 +1460,50 @@
   // your own standing (your emblem, Design G) asked of the server, fire and forget (nothing waits on it); once in, and other than it was, the
   // screens that show it are drawn again (nothing known, an error, no player: nothing to draw)
   function askMine() { const was = AX.Online.mine; AX.Online.loadMine().then((m) => { if (m !== was && G.state === 'menu' && (MS.scr === 'main' || MS.scr === 'lobby' || PAGES[MS.scr])) renderMenu(); }); }
+  /* the weekly challenge (WOCHE) as the server last sent it (GET /api/challenge: the week by its clock, the week's list, the week before), by
+     boardOf's rules: asked again after 30 s or when told (fresh), err 'offline' | 'error' (the server without its list, available:false, is an
+     error too: the card still shows its week), pid the player it was asked for (an answer for another is not fresh); askedEnd the week's end
+     weekNow last asked again for. G.wkOff: the server's clock less this browser's, taken at each answer */
+  const WEEK = { j: null, err: null, loading: false, t: 0, pid: null, askedEnd: 0 };
+  function weekOf(fresh) {
+    const e = WEEK;
+    if (e.loading || (!fresh && e.t && performance.now() - e.t < 30000)) return e;
+    e.loading = true; const O = AX.Online; let pid = null;
+    O.check().then((up) => { if (!up) return Promise.reject(new Error('offline')); pid = (O.me && O.me.id) || null; return O.challenge(); })
+      .then((j) => { if (!j || !j.week || !Number.isInteger(j.week.index) || !j.week.combo) throw new Error('error'); e.j = j; e.pid = pid; e.err = j.available ? null : 'error'; G.wkOff = Number.isFinite(j.now) ? j.now - Date.now() : 0; })
+      .catch((er) => { e.err = er.message === 'offline' ? 'offline' : 'error'; })
+      .then(() => { e.loading = false; e.t = (e.err || e.pid === ((O.me && O.me.id) || null)) ? performance.now() : 0; if (G.state === 'menu') renderMenu(); });      // (renderMenu: the credits line follows the week's track too)
+    return e;
+  }
+  // the server's clock as this browser has it (G.wkOff from its last answer); offline, or before its first answer, the browser's own
+  const weekClock = () => Date.now() + (WEEK.j && WEEK.err !== 'offline' ? G.wkOff || 0 : 0);
+  /* the week to show: online the server's (its last answer's), offline the browser's own by its clock (js/challenge.js, Berlin time). Once the
+     server's clock is past that week's end (the menu open over Monday 0:00) the week after it, and the server asked again - once per crossed end,
+     the only fresh ask a drawing makes */
+  function weekNow() {
+    const j = WEEK.j; if (!j || WEEK.err === 'offline') return AX.Challenge.week(Date.now());
+    const w = j.week, now = weekClock(); if (now < w.end) return w;
+    if (WEEK.askedEnd !== w.end) { WEEK.askedEnd = w.end; weekOf(true); }
+    return AX.Challenge.week(now);
+  }
+  // the week's list, only for the week w on show (the server's answer for that week, with its list); in its place what keeps it away: nothing
+  // while it is first asked for, GERADE NICHT VERFÜGBAR (an error, available:false), offline that the list is online only
+  const weekList = (w) => { const j = WEEK.j; return j && j.available && j.week.index === w.index && Array.isArray(j.rows) ? j : null; };
+  const weekMsg = () => (WEEK.err === 'offline' ? T.wkOnline : WEEK.err ? T.wkOff : '');
+  // the time to the week's change: '3 T 4 h' from a day on, '5 h 12 min' under a day, '12 min' under an hour
+  const weekLeft = (w) => { const l = AX.Challenge.left(w.end - weekClock()); return T.wkLeft.replace('%s', l.d ? l.d + ' ' + T.wkDay + ' ' + l.h + ' h' : l.h ? l.h + ' h ' + l.m + ' min' : l.m + ' min'); };
+  // the week on show: WOCHE chosen, alone, on FAHREN's main screen or on the week's page (a lobby is never the week's). Then the week's bike is
+  // on the stand and its track is the one shown (its picture, a real road's credits); else yours
+  const weekUp = () => S.pick === 'week' && (MS.scr === 'week' || (MS.scr === 'main' && MS.tab === 'fahren'));
+  const standBike = () => (weekUp() ? weekNow().combo.bike : S.bike);
+  const shownTrack = () => (weekUp() ? weekNow().combo.track : S.track);
+  /* the week on show every 30 s (weekTick, below): the time to the change written anew; past the week's end weekNow asks again; while the list is
+     not there (an error, offline) or is another week's, asked again by weekOf's 30 s rule */
+  function weekTick() {
+    if (G.state !== 'menu' || !weekUp()) return;
+    const w = weekNow(), txt = weekLeft(w); document.querySelectorAll('#mMain [data-wk-left]').forEach((el) => { el.textContent = txt; });
+    if (WEEK.err || !WEEK.j || WEEK.j.week.index !== w.index) weekOf();
+  }
   const bikeShort = (id) => escH((AX.BIKES[id] || { name: id }).name.split(' ')[0]);
   // rows as table lines; 'pick' (a list of places) leaves gaps as a line of dots
   const wetMark = (r) => (r.weather === 'wet' ? ' <span class="wet">' + T.wetMark + '</span>' : '');      // (dry is the default and stays unmarked)
@@ -1583,7 +1632,7 @@
         if (box.mode === 'code') { const c = AX.Online.Lobby.cleanCode($('nameIn').value); if (!c) { $('nameHint').textContent = T.codeErr; return; } const f = box.then; closeName(); if (f) f(c); return; }
         const v = $('nameIn').value.trim(); if (v.length < 2) return;
         $('nameHint').textContent = '…';
-        AX.Online.setName(v).then(() => { const f = box.then; for (const k in BOARD) BOARD[k].t = 0; closeName(); if (f) f(); }, () => { $('nameHint').textContent = T.nameErr; });
+        AX.Online.setName(v).then(() => { const f = box.then; for (const k in BOARD) BOARD[k].t = 0; WEEK.t = 0; closeName(); if (f) f(); }, () => { $('nameHint').textContent = T.nameErr; });
       });
     }
     box.mode = 'name'; $('nameIn').maxLength = 16; $('nameIn').readOnly = false; box.classList.remove('take'); $('nameHint').removeAttribute('data-hint');
@@ -1618,12 +1667,13 @@
   }
   window.addEventListener('hashchange', () => { const tr = takeHash(); if (tr) G.pendingTake = tr; });
   setInterval(() => { if (G.pendingTake && G.state === 'menu' && !G.nameOpen && (LB().status === 'off' || LB().status === 'error')) { const t = G.pendingTake; G.pendingTake = null; askTake(t, null); } }, 400);
+  setInterval(weekTick, 30000);      // (WOCHE's card and page: the time to the change, the week's end)
   function takeDraw() {
     const box = $('nameBox'), el = $('takeBtns'); el.innerHTML = '';
     [T.trYes, T.trNo].forEach((t, i) => { const b = document.createElement('div'); b.className = 'pbtn' + (box.sel === i ? ' on' : ''); b.textContent = t; b.onclick = () => takeAnswer(i === 0); el.appendChild(b); });
   }
   function takeAnswer(yes) {
-    const box = $('nameBox'), f = box.then; if (yes) { AX.Online.adopt(box.me); for (const k in BOARD) BOARD[k].t = 0; MS.lobbyNote = ''; askMine(); }      // (adopt forgets the old player's standing)
+    const box = $('nameBox'), f = box.then; if (yes) { AX.Online.adopt(box.me); for (const k in BOARD) BOARD[k].t = 0; WEEK.t = 0; MS.lobbyNote = ''; askMine(); }      // (adopt forgets the old player's standing)
     closeName(); if (f) f(yes);
   }
   // (the field and the box keep no secret once closed: the link shown, or the other player's that was asked about)
@@ -2272,13 +2322,13 @@
     G.state = 'menu'; G.netMenu = false; show('pause', false); show('results', false); show('hud', false); show('menu', true); document.body.classList.remove('playing');
     sound.setDuck(0.5); MS.scr = typeof scr === 'string' ? scr : 'main'; MS.tab = AX.MenuNav.START_TAB; MS.row = 'start'; LISTS.m.sel = 0;      // (back on FAHREN, START)
     for (const k in BOARD) if (k.startsWith(S.track + '|')) BOARD[k].t = 0;      // a new time may stand there now
-    AX.Garage.show(true); orbitHome(); showBike(S.bike); renderMenu();
+    AX.Garage.show(true); orbitHome(); showBike(standBike()); renderMenu();
   }
-  // the bike on the stand: at once when its file is in, else the one on show stays until it is (the Leitregel's one exception)
+  // the bike on the stand (standBike: yours, or the week's): at once when its file is in, else the one on show stays until it is (the Leitregel's one exception)
   function showBike(id) {
     if (AX.Garage.setBike(id)) return;
     AX.Assets.ensureBike(id).then(() => {      // (only if it is still the pick: the last pick wins)
-      if (G.state !== 'menu' || S.bike !== id) return;
+      if (G.state !== 'menu' || standBike() !== id) return;
       AX.Garage.setBike(id);
       if ((MS.scr === 'main' || MS.scr === 'lobby') && MS.tab === 'garage') renderMain();      // (its card's loading mark goes)
     });
@@ -2412,21 +2462,21 @@
   }
   /* the menu: one main screen (track, bike, mode, START); a mode's page holds its settings; settings and controls hang off the corner.
      Esc goes back to the main screen. */
-  const UP = { tt: 'main', friends: 'main', settings: 'main', controls: 'main' };
+  const UP = { tt: 'main', week: 'main', friends: 'main', settings: 'main', controls: 'main' };
   const menuHome = () => (inLobby() ? 'lobby' : 'main');      // (the settings and controls are opened from the lobby's corner too: back there)
   function goScr(s) {
     const from = MS.scr; MS.scr = s;
     if (from === 'settings' && s !== 'settings') dropGfx();
     if (s === 'main') { if (from === 'settings' || from === 'controls') MS.row = 'corner'; else if (UP[from] === 'main') { MS.tab = 'fahren'; MS.row = 'mode'; } else MS.row = 'start'; }      // (back where you were: the corner, or the mode row on FAHREN)
-    if (s === 'tt' || s === 'friends') { S.pick = s; save(); MS.prow = 0; MS.pcol = {}; }
+    if (s === 'tt' || s === 'week' || s === 'friends') { S.pick = s; save(); MS.prow = 0; MS.pcol = {}; }
     if (s === 'lobby' && (from === 'settings' || from === 'controls')) MS.row = 'corner';      // (back from the corner's settings or controls: the corner, its item, the tab as it was)
     else if (s === 'lobby') { MS.tab = AX.MenuNav.START_TAB; MS.row = 'start'; }      // (the lobby: on FAHREN, START for the host, READY for a guest - from whichever tab it was opened)
     LISTS.m.sel = 0;
     renderMenu();
   }
   /* ---- the main screen */
-  const modesOn = () => ['tt', 'race'].concat(AX.Online.up !== false ? ['friends'] : []);      // (not known yet counts as online: a stored choice stays)
-  const modeLabel = (m) => ({ tt: T.modeTT, race: T.modeRace, friends: T.friendsShort })[m];
+  const modesOn = () => ['tt', 'week', 'race'].concat(AX.Online.up !== false ? ['friends'] : []);      // (not known yet counts as online: a stored choice stays)
+  const modeLabel = (m) => ({ tt: T.modeTT, week: T.modeWeek, race: T.modeRace, friends: T.friendsShort })[m];
   const openLegal = (page) => window.open(page, '_blank', 'noopener');      // (a new tab: the game keeps running as it is)
   /* where players reach Benedikt, and his Impressum: fill in the real Discord invite (https://discord.gg/...), the contact address
      (name@domain), the donation page (https://ko-fi.com/...) and the game's own address (the domain, no https://, e.g. apexmoto.de: it is
@@ -2496,7 +2546,7 @@
     const url = 'assets/tracks/' + id + '.webp' + PIC_V;
     if (!PICS[id]) {
       PICS[id] = 'load'; const im = new Image();
-      im.onload = () => { PICS[id] = 'ok'; if (G.state === 'menu' && (MS.scr === 'main' || MS.scr === 'lobby') && MS.tab === 'fahren' && S.track === id) renderMain(); };
+      im.onload = () => { PICS[id] = 'ok'; if (G.state === 'menu' && (MS.scr === 'main' || MS.scr === 'lobby') && MS.tab === 'fahren' && shownTrack() === id) renderMain(); };
       im.onerror = () => { PICS[id] = 'none'; };
       im.src = url;
     }
@@ -2513,6 +2563,28 @@
     } else if (e.err) h = '<div class="tb-empty">' + T.offline + '</div>';
     else h = '<div class="tb-row ph"></div>'.repeat(3);
     return '<div class="tb">' + h + '</div>';
+  }
+  /* WOCHE's card (FAHREN's left column with WOCHE chosen, alone): the week w on show (weekNow) - its KW (a test week says so) over its track's
+     name, the route and the picture, the facts bike, weather and the time to the change ([data-wk-left]: weekTick), the week before at its foot.
+     The track card's insides in a card of its own (.wk-card, no row): nothing on it to pick, and the swipe, the slide and nextFit never see it */
+  const trackName = (id) => escH((AX.TRACKS[id] || { name: id || '' }).name), bikeName = (id) => escH((AX.BIKES[id] || { name: id || '' }).name), skyWord = (k) => T['wx' + SKIES.indexOf(k)] || '';      // (a week's track and bike by name, its sky's word)
+  function weekCardMain(w) {
+    weekOf();      // (the server's answer, by its 30 s rule)
+    const c = w.combo, pic = trackPic(c.track), fact = (k, v, at) => '<div><span>' + k + '</span><b' + (at || '') + '>' + v + '</b></div>';
+    return '<div class="wk-card"><div class="tk-head"><div class="tk-name"><div class="wk-kw">' + T.wkKw.replace('%n', w.kw) + (w.test ? '<i class="wk-test">' + T.wkTest + '</i>' : '') + '</div>' + cardTitle((AX.TRACKS[c.track] || { name: c.track }).name) + '</div></div>' +
+      '<div class="tk-vis"><div class="tk-map">' + (AX.TRACKS[c.track] ? '<canvas data-map="' + c.track + '" width="320" height="320"></canvas>' : '') + '</div>' + (pic ? '<img class="tk-img" src="' + pic + '" alt="">' : '<div class="tk-img ph"></div>') + '</div>' +
+      '<div class="tk-facts">' + fact(T.wkBike, bikeName(c.bike)) + fact(T.wkSky, skyWord(c.sky)) + fact(T.wkChange, weekLeft(w), ' data-wk-left') + '</div>' + weekPrevCard(w) + '</div>';
+  }
+  // its foot: the week before - its winner (SIEGER KW n: his emblem big, name, time, that week's track · bike · weather), no winner, the
+  // season's first week, a test week's note; without the week's list what keeps it away (weekMsg)
+  function weekPrevCard(w) {
+    const j = weekList(w), note = (t) => '<div class="wk-prev"><div class="wk-note">' + t + '</div></div>';
+    if (!j) return note(weekMsg());
+    if (w.test) return note(T.wkTestNote);
+    if (w.index === 0) return note(T.wkFirstWeek);
+    const p = j.prev, x = p && p.winner, c = (p && p.combo) || {}; if (!x) return note(T.wkNoWinner);
+    return '<div class="wk-prev"><div class="wk-pk">' + T.wkPrev.replace('%n', p.kw) + '</div><div class="wk-win">' + (AX.Champ ? AX.Champ.svg(winsOf(x.wins) || 1) : '') +
+      '<div class="wk-wt"><div class="wk-wn"><b>' + escH(x.name) + '</b><span>' + AX.formatTime(x.time) + '</span></div><i>' + [trackName(c.track), bikeName(c.bike), skyWord(c.sky)].join(' · ') + '</i></div></div></div>';
   }
   /* the bike from the side, for its card: drawn once per bike with a renderer of its own (transparent, 720 x 360: twice what the card shows at 1280, so sharp up to 2560), then kept as a picture */
   const PROFILES = {};
@@ -2605,9 +2677,10 @@
   const RACESET = () => (!thumbTrack(S.track).open ? [{ k: 'laps', label: T.laps, opts: [[1, '1'], [2, '2'], [3, '3'], [5, '5'], [10, '10']] }] : []).concat([
     { k: 'opp', label: T.opponents, opts: [[3, '3'], [5, '5'], [7, '7'], [9, '9']] }, { k: 'diff', label: T.difficulty, opts: [[0, T.d0], [1, T.d1], [2, T.d2], [3, T.d3]] }]);
   /* a mode's page, drawn like the main screen: its rows (buttons), the same START, a back arrow top left */
-  const PAGES = { tt: 1, friends: 1 };
+  const PAGES = { tt: 1, week: 1, friends: 1 };
   function pageRows(scr) {
     if (scr === 'friends') return [{ items: [{ label: T.joinL, run: () => askCode((c) => needName(() => joinLobby(c))) }] }];
+    if (scr === 'week') return [];      // (WOCHE's page: its list and START)
     const B = boardOf(S.track, 'all').j || {}, top = B.rows && B.rows[0], ahead = B.me && B.me.place > 1 && B.rows ? B.rows.find((r) => r.place === B.me.place - 1) : null, it = [];
     if (top && !(B.me && B.me.place === 1)) it.push({ label: T.raceRec + ' · ' + escH(top.name) + wetMark(top), run: () => raceGhost(top) });
     if (ahead && ahead !== top) it.push({ label: T.raceNext.replace('%n', ahead.place) + ' · ' + escH(ahead.name) + wetMark(ahead), run: () => raceGhost(ahead) });
@@ -2615,12 +2688,35 @@
   }
   function renderPage() {
     const el = $('mMain'), rows = pageRows(MS.scr), n = rows.length; MS.prow = clamp(MS.prow == null ? 0 : MS.prow, 0, n); MS.pcol = MS.pcol || {};
-    let h = MS.scr === 'tt' ? '<div class="pg-board"></div>' : '';
+    let h = MS.scr === 'tt' || MS.scr === 'week' ? '<div class="pg-board"></div>' : '';
     rows.forEach((r, i) => { const f = MS.prow === i, c = clamp(MS.pcol[i] || 0, 0, r.items.length - 1); MS.pcol[i] = c;
       h += '<div class="mm-row pg-row' + (f ? ' focus' : '') + '">' + r.items.map((b, j) => '<div class="pbtn' + (f && j === c ? ' on' : '') + '" data-pb="' + i + ':' + j + '">' + b.label + '</div>').join('') + '</div>'; });
     const old = el.querySelector('.bb-scroll'), keep = old && { k: old.dataset.k, y: old.scrollTop };      // (the page is drawn anew on every key: the board keeps its place)
-    el.innerHTML = '<div class="pg-wrap' + (MS.scr === 'tt' ? '' : ' mid') + '">' + h + '</div><div class="act-start' + (MS.prow === n ? ' focus' : '') + '" data-start="1">' + T.start + '</div>';
+    el.innerHTML = '<div class="pg-wrap' + (MS.scr === 'tt' || MS.scr === 'week' ? '' : ' mid') + '">' + h + '</div><div class="act-start' + (MS.prow === n ? ' focus' : '') + '" data-start="1">' + T.start + '</div>';
     if (MS.scr === 'tt') { const pb = el.querySelector('.pg-board'); pb.innerHTML = bigBoardHtml(S.track, S.bbike || 'all', Infinity); boardScroll(pb, keep); boardTabs(pb); }
+    else if (MS.scr === 'week') { const pb = el.querySelector('.pg-board'); pb.innerHTML = weekBoardHtml(); boardScroll(pb, keep); }      // (one bike: no bike tabs)
+  }
+  /* the week's page: the week's list (the server's first 50; only the week on show's: weekList) in the board's box that scrolls - place,
+     emblems and name, the aids, the device (LH), the time - and your place below it when it is not among them; its head WOCHENLISTE · KW n */
+  function weekBoardHtml() {
+    weekOf();
+    const w = weekNow(), j = weekList(w), e = WEEK, lv = { easy: T.a0, sport: T.a1, pro: T.a2 };
+    let h = '<div class="card wk-list"><div class="bb-head"><div><div class="k">' + T.wkList + ' · ' + T.wkKw.replace('%n', w.kw) + '</div><h2>' + trackName(w.combo.track) + '</h2></div><div class="bb-cnt">' + (j ? j.of + ' ' + (j.of === 1 ? T.rider1 : T.riders) : '') + '</div></div>';
+    if (!j) { const m = weekMsg(); return h + (m ? '<p class="bb-msg">' + m + '</p>' : '') + '</div>'; }
+    if (!j.rows.length) return h + '<p class="bb-msg">' + T.wkEmpty + '</p></div>';
+    const mp = j.me && j.me.place, meLine = mp && !j.rows.some((r) => r.me), any = j.rows.some((r) => rowWins(r, e)) || !!(meLine && ownLineWins(e));      // (meLine: your place below the rows, .bb-me; any: a winner shown, chMark)
+    let rows = '', lh = false;
+    for (const r of j.rows) {
+      const dv = r.steerAssist === true ? T.devS : T.dev;      // (with the LENKHILFE mark: the device's short name; narrow, without the device column: after the name)
+      rows += '<tr class="' + (r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : '') + '"><td class="c0">' + r.place + '</td><td class="c1">' + embMark(rowBadge(r, e)) + chMark(rowWins(r, e), any) + escH(r.name) + lhMark(r, true) + '</td><td class="c3">' + (lv[r.level] || '') +
+        '</td><td class="c6">' + (dv[r.device] || dv.keys) + lhMark(r) + '</td><td class="c4">' + AX.formatTime(r.time) + '</td></tr>';
+      lh = lh || r.steerAssist === true;
+    }
+    h += boardTable([[0, T.cols[0]], [1, T.cols[1]], [3, T.cols[3]], [6, T.devCol], [4, T.cols[4]]].map(([i, t]) => '<th class="c' + i + '">' + t + '</th>').join(''), rows, 'week|' + w.index, any);
+    if (lh) h += '<p class="bb-msg lhnote">' + escH(T.lhNote) + '</p>';
+    if (meLine) h += '<div class="bb-me"><div>' + embMark(ownBadge(e)) + chMark(ownLineWins(e), any) + T.youMark + ' · ' + T.place + ' ' + mp + ' ' + T.of + ' ' + j.me.of + '</div><span>' + AX.formatTime(j.me.time) + '</span></div>';
+    if (!AX.Online.hasName()) h += '<p class="bb-msg hint">' + T.setNameHint + '</p>';
+    return h + '</div>';
   }
   // the board's places scroll inside it: back where they were, or your own place in view the first time; faded edges where more is hidden
   function boardScroll(root, keep) {
@@ -2638,7 +2734,7 @@
   const BOARD_STICK = 1000;      // [px/s] at full stick
   let boardRest = 0;
   function boardStick(y, dt) {
-    if (G.state !== 'menu' || (MS.scr !== 'tt' && MS.scr !== 'controls')) return false;
+    if (G.state !== 'menu' || (MS.scr !== 'tt' && MS.scr !== 'week' && MS.scr !== 'controls')) return false;      // (the week's page too)
     const sc = MS.scr === 'controls' ? $('mControls') : document.querySelector('#mMain .pg-board .bb-scroll'); if (!sc) return false;      // (the controls' sheet too, when it scrolls in a small window)
     if (!y) { boardRest = 0; return true; }
     const v = boardRest + Math.sign(y) * Math.pow(Math.abs(y), 1.6) * BOARD_STICK * dt, px = Math.trunc(v);
@@ -2681,7 +2777,7 @@
   const MNAV = AX.MenuNav;
   // the rows of a tab, top to bottom as Up/Down walks them, for who you are: alone, the lobby's host or a guest (one not in yet: no watching)
   function menuRows(tab = MS.tab) {
-    if (MS.scr !== 'lobby') return MNAV.rows(tab, { race: S.pick === 'race', laps: !thumbTrack(S.track).open });      // (RENNEN: its settings are rows)
+    if (MS.scr !== 'lobby') return MNAV.rows(tab, { race: S.pick === 'race', week: S.pick === 'week', laps: !thumbTrack(S.track).open });      // (RENNEN: its settings are rows; WOCHE: no track or weather to pick)
     const host = !hostPicks(), rows = MNAV.rows(tab, { lobby: true, host, laps: host && !thumbTrack(LB().track() || S.track).open, players: host && lobbyOthers().length > 0 });
     return inLobby() ? rows : rows.filter((k) => k !== 'watch');
   }
@@ -2695,6 +2791,7 @@
     sound.click(); renderMain();
   }
   function renderMain() {
+    if (G.state === 'menu') showBike(standBike());      // (WOCHE on show: the week's bike, else yours)
     const el = $('mMain');
     if (PAGES[MS.scr]) { el.classList.remove('shell'); renderPage(); return; }
     const lob = MS.scr === 'lobby'; MS.row = MNAV.fix(menuRows(), MS.row);      // (a row gone - the players row after the last guest, the laps on an open road: START)
@@ -2707,10 +2804,10 @@
       left = '<div class="mm-row mm-bikes' + fo('bike') + '" data-row="bike">' + bikeCardMain(S.bike) + '</div>';
       right = aidsPanel();
     } else {
-      left = '<div class="mm-row mm-tracks' + fo('track') + lk + '" data-row="track">' + trackCardMain(S.track) + '</div>' +
+      left = !lob && S.pick === 'week' ? weekCardMain(weekNow()) : '<div class="mm-row mm-tracks' + fo('track') + lk + '" data-row="track">' + trackCardMain(S.track) + '</div>' +      // (WOCHE alone: the week's card, no weather row)
         '<div class="mm-row mm-modes mm-weather' + fo('weather') + lk + '" data-row="weather">' + SKIES.map((k, i) => '<span data-sky="' + k + '" class="' + (k === S.sky ? 'on' : '') + '">' + WX_ICON[k] + '<em>' + T['wx' + i] + '</em></span>').join('') + '</div>';      // (a guest's: locked, the card above says who picks)
       right = lob ? lobbyPanel() : '<div class="mm-row mm-modes mm-mode' + fo('mode') + '" data-row="mode">' + modesOn().map((m) => '<span data-pick="' + m + '" class="' + (m === S.pick ? 'on' : '') + '">' + modeLabel(m) + '</span>').join('') + '</div>' +
-        (S.pick === 'tt' ? '<div class="fb-prev" data-prev="1"></div>' : S.pick === 'race' ? setPanel('race', T.modeRace, RACESET()) : '');      // (what the chosen mode brings, at once: a small board, the race's settings; friends: nothing)
+        (S.pick === 'tt' || S.pick === 'week' ? '<div class="fb-prev" data-prev="1"></div>' : S.pick === 'race' ? setPanel('race', T.modeRace, RACESET()) : '');      // (what the chosen mode brings, at once: a small board or the week's list, the race's settings; friends: nothing)
     }
     const sl = lob ? lobbyStartLabel() : T.start;      // (one box whatever it says: a long label has its letters closer, style.css .long)
     const start = '<div class="act-start' + fo('start') + (Array.from(sl).length > 10 ? ' long' : '') + (lob && (!inLobby() || watchWaits()) ? ' locked' : '') + '" data-row="start" data-start="1">' + sl + '</div>';
@@ -2747,13 +2844,27 @@
     const body = pin ? shown.slice(0, -1).map(line).join('') + gap + line(me) : shown.map(line).join('');
     return head(T.board, (B.rows.length >= 50 ? cnt + '+' : cnt) + ' ' + (cnt === 1 ? T.rider1 : T.riders)) + '<table class="fb-tab"><tbody>' + body + '</tbody></table>';
   }
+  /* the same with WOCHE chosen: the week's list (place, emblems and name, time; the week has one bike) as many places as fit, your own place
+     pinned as DU when it is not among them; only the week on show's (weekList), else what keeps it away (weekMsg); an empty week says so */
+  function weekPrevHtml(n) {
+    weekOf();
+    const w = weekNow(), j = weekList(w), e = WEEK, head = (c) => '<div class="fb-head"><span class="as-title">' + T.wkList + '</span><span class="fb-cnt">' + (c || '') + '</span></div>', msg = (m) => head() + (m ? '<p class="fb-msg">' + m + '</p>' : '');
+    if (!j) return msg(weekMsg());
+    if (!j.rows.length) return msg(T.wkEmpty);
+    const me = j.rows.find((r) => r.me) || (j.me && j.me.place ? { place: j.me.place, name: T.youMark, time: j.me.time, me: true, badge: ownBadge(e), wins: ownLineWins(e) } : null);      // (below the rows sent: your own emblems)
+    const pin = me && me.place > n && n >= 3, shown = pin ? j.rows.slice(0, n - 2).concat([me]) : j.rows.slice(0, n), any = shown.some((r) => rowWins(r, e));      // (pin: your place after a gap; any: a winner shown, chMark)
+    const line = (r) => '<tr class="' + (r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : '') + '"><td class="c0">' + r.place + '</td><td class="c1">' + embMark(rowBadge(r, e)) + chMark(rowWins(r, e), any) + escH(r.name) + '</td><td class="c4">' + AX.formatTime(r.time) + '</td></tr>';
+    const body = pin ? shown.slice(0, -1).map(line).join('') + '<tr class="gap"><td colspan="3">⋯</td></tr>' + line(me) : shown.map(line).join('');
+    return head(j.of + ' ' + (j.of === 1 ? T.rider1 : T.riders)) + '<table class="fb-tab"><tbody>' + body + '</tbody></table>';
+  }
   // the places that fit: all of them drawn once, then again with as many rows as the box has room for (also on a resize)
   function fitPreview() {
     const box = document.querySelector('#mRight .fb-prev'); if (!box) return;
-    box.innerHTML = previewHtml(S.track, 50);
+    const draw = (n) => (S.pick === 'week' ? weekPrevHtml(n) : previewHtml(S.track, n));      // (WOCHE: the week's list)
+    box.innerHTML = draw(50);
     const tb = box.querySelector('tbody'), r1 = tb && tb.firstElementChild; if (!r1 || box.scrollHeight <= box.clientHeight + 1) return;
     const rowH = tb.offsetHeight / tb.children.length, chrome = box.scrollHeight - tb.offsetHeight;
-    box.innerHTML = previewHtml(S.track, Math.max(1, Math.floor((box.clientHeight - chrome) / rowH)));
+    box.innerHTML = draw(Math.max(1, Math.floor((box.clientHeight - chrome) / rowH)));
   }
   // the corner's height for the right column, which ends above it (style.css --corner-h: in a narrow window the corner wraps upward)
   function cornerFit() { const el = $('mMain'), c = el.querySelector('.mm-corner'); if (c) { el.style.setProperty('--corner-h', c.offsetHeight + 'px'); $('menu').style.setProperty('--corner-h', c.offsetHeight + 'px'); } }      // (on #menu too: a real road's credits stand over the corner, style.css)
@@ -2885,7 +2996,7 @@
   // the pad's Start button: START on the main screen and the mode pages, nothing in other menus or while the name box is open
   function padStart() {
     if (G.nameOpen || (G.state === 'menu' && menuLocked())) return;      // (not under a loading screen: the boot's warm-up, START's files, a lobby prep)
-    if (G.state === 'menu') { if (MS.scr === 'lobby') lobbyGo(); else if (MS.scr === 'main' || MS.scr === 'tt' || MS.scr === 'friends') mainStart(); }
+    if (G.state === 'menu') { if (MS.scr === 'lobby') lobbyGo(); else if (MS.scr === 'main' || MS.scr === 'tt' || MS.scr === 'week' || MS.scr === 'friends') mainStart(); }
     else if (G.state === 'results') { if (G.net) backToLobby(); else restart(); }
     else togglePause();
   }
@@ -2946,7 +3057,7 @@
     if (lob && e.target.closest('[data-strip]')) { sound.init(); setTab('fahren'); return; }      // (GARAGE's lobby strip: the lobby is on FAHREN)
     if (lob && e.target.closest('[data-copy]')) { sound.init(); sound.click(); copyLink(); return; }
     if (e.target.closest('.locked')) return;      // (in a lobby a guest's track, weather and laps are the host's)
-    if (e.target.closest('[data-prev]')) { sound.init(); sound.click(); MS.row = 'mode'; goScr('tt'); return; }      // (the small board: its big page, as Enter on ZEITFAHREN)
+    if (e.target.closest('[data-prev]')) { sound.init(); sound.click(); MS.row = 'mode'; goScr(S.pick === 'week' ? 'week' : 'tt'); return; }      // (the small board: its big page, as Enter on ZEITFAHREN; the week's list: the week's page)
     const oc = e.target.closest('[data-oc]');
     if (oc) { sound.init(); const [kind, n] = oc.dataset.oc.split(':'), list = kind === 'race' ? RACESET() : SETUP(), i = +n, sg = e.target.closest('[data-ov]'), od = e.target.closest('[data-od]'), it = list[i]; MS.row = it.k; if (sg) setOpt(it, it.opts[+sg.dataset.ov][0]); else cycleSetup(i, od ? +od.dataset.od : 1, list); return; }
     const t = e.target.closest('[data-step],[data-track],[data-sky],[data-bike],[data-pick],[data-start],[data-corner],[data-laps],[data-pa],[data-pl],[data-watch]'); if (!t) return;
@@ -3043,8 +3154,8 @@
     applyLang(); const L = LISTS.m, main = MS.scr === 'main' || MS.scr === 'lobby' || !!PAGES[MS.scr];      // (the lobby is the main screen in lobby mode)
     $('menu').dataset.scr = MS.scr; $('menu').classList.toggle('sub-mode', MS.scr === 'settings' || MS.scr === 'controls');
     $('menu').classList.toggle('main-mode', main); $('menu').classList.toggle('page-mode', !!PAGES[MS.scr]); show('mMain', main);
-    show('mBack', MS.scr !== 'main' && MS.scr !== 'lobby'); $('mBack').querySelector('span').textContent = { tt: T.modeTT, friends: T.friends, settings: T.settings, controls: T.controls }[MS.scr] || '';
-    const dr = AX.TRACKS[S.track]; $('mCredits').textContent = dr && dr.real ? T.credits : ''; show('mCredits', !!(dr && dr.real) && MS.scr !== 'settings' && MS.scr !== 'controls');
+    show('mBack', MS.scr !== 'main' && MS.scr !== 'lobby'); $('mBack').querySelector('span').textContent = { tt: T.modeTT, week: T.modeWeek, friends: T.friends, settings: T.settings, controls: T.controls }[MS.scr] || '';
+    const dr = AX.TRACKS[shownTrack()]; $('mCredits').textContent = dr && dr.real ? T.credits : ''; show('mCredits', !!(dr && dr.real) && MS.scr !== 'settings' && MS.scr !== 'controls');
     show('mLegal', main); show('mFoot', main); if (main) setFoot('mFoot', MS.scr === 'tt' ? 'navBoard' : MS.scr === 'main' ? 'navMain' : MS.scr === 'lobby' ? 'navLobby' : 'nav');
     if (main) { show('mControls', false); renderMain(); return; }
     L.items = menuItems(); L.sel = clamp(L.sel, 0, L.items.length - 1);
@@ -3302,8 +3413,8 @@
     const tr = takeHash();      // (a transfer link: the secret leaves the address bar at once)
     initUI(); applyLang(); resize(); phoneNotice(); $('loadText').textContent = T.fetching; $('loadCredits').textContent = ''; $('loadStory').textContent = ''; show('loading', true);      // (no world at boot: no 'building', no real road's credits)
     setTimeout(async () => {
-      // the menu needs your bike, the rider and the garage - no world: that is built at START, whatever track is saved
-      try { await AX.Assets.ensureBike(S.bike); await AX.Assets.loadAll((f) => { $('loadText').textContent = T.fetching + ' ' + Math.round(f * 100) + ' %'; }); } catch (e) { console.warn('assets', e); }
+      // the menu needs your bike (with WOCHE saved the week's too: the stand's), the rider and the garage - no world: that is built at START, whatever track is saved
+      try { await Promise.all([S.bike, standBike()].filter((id, i, a) => a.indexOf(id) === i).map((id) => AX.Assets.ensureBike(id))); await AX.Assets.loadAll((f) => { $('loadText').textContent = T.fetching + ' ' + Math.round(f * 100) + ' %'; }); } catch (e) { console.warn('assets', e); }
       try { await AX.Garage.build(garage, { renderer }); } catch (e) { console.warn('garage', e); }      // (the menu comes anyway: the garage falls back to a bare stage, js/garage.js)
       toMenu(); requestAnimationFrame(frame);
       // the garage warms up behind the loading screen (warmUp), then the menu
@@ -3318,6 +3429,6 @@
       });
     }, 40);
   }
-  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._camera = camera; G._contact = CONTACT; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu, backToLobby, padStart, goScr, setTab, mainKey, navKey, renderMain, menuItems, orbitHome, submitRun, renderSub, chainPump, standingUp, pauseItems: () => LISTS.p.items, menuItem: (id) => { const it = menuItems().find((q) => q.id === id); if (it && it.run) it.run(); return !!it; } }; G._board = BOARD; /* (tools/ui: the boards as fetched; t = 0 asks again) */ G._lobbyAsk = LB_ASK; /* (tools/ui: the lobby's last ask for its emblems; t put back 2 min asks again) */ G._netOrder = () => netOrder(); G._lobbyMsg = (m) => lobbyMsg(m); G._netEnd = () => ({ ne: Object.assign({}, NE), at: netEndAt(), endIn: netEndIn(), now: AX.Online.now() }); /* (hooks for tools/net/lobby-checks.md) */ G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
+  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._camera = camera; G._contact = CONTACT; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu, backToLobby, padStart, goScr, setTab, mainKey, navKey, renderMain, menuItems, orbitHome, submitRun, renderSub, chainPump, standingUp, weekTick, pauseItems: () => LISTS.p.items, menuItem: (id) => { const it = menuItems().find((q) => q.id === id); if (it && it.run) it.run(); return !!it; } }; G._board = BOARD; /* (tools/ui: the boards as fetched; t = 0 asks again) */ G._week = WEEK; /* (tools/ui: the week as fetched, WOCHE; t = 0 asks again) */ G._lobbyAsk = LB_ASK; /* (tools/ui: the lobby's last ask for its emblems; t put back 2 min asks again) */ G._netOrder = () => netOrder(); G._lobbyMsg = (m) => lobbyMsg(m); G._netEnd = () => ({ ne: Object.assign({}, NE), at: netEndAt(), endIn: netEndIn(), now: AX.Online.now() }); /* (hooks for tools/net/lobby-checks.md) */ G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
   boot();
 })();

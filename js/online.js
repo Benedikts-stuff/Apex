@@ -67,6 +67,8 @@
     // a circuit: one lap of a session, its piece of tape, the chain's last link (null for the first lap), whether it is a best
     lap(track, bike, time, lap, chain, piece, best) { return O.withTape({ player: { id: O.me.id, secret: O.me.secret }, track, bike, time, lap, chain, best: !!best, physics: AX.PHYSICS }, piece).then((b) => O.api('run', b)); },
     board(track, bike) { return O.api('board?track=' + encodeURIComponent(track) + '&bike=' + encodeURIComponent(bike || 'all') + (O.me && O.me.id ? '&player=' + O.me.id : '')); },
+    // the weekly challenge (WOCHE, api/challenge.js): the week by the server's clock, its list, the week before; your own place by your public id
+    challenge() { return O.api('challenge' + (O.me && O.me.id ? '?player=' + encodeURIComponent(O.me.id) : '')); },
     // the ranks (Design G) of a few players by their public ids: { players: { id: { name, badge, tiers, bests } } } (never a secret).
     // A lobby asks with its code and each rider's proof (pfs, by position with the ids): then each player answered says proven as well
     ranks(ids, code, pfs) { return O.api('ranks?ids=' + ids.map(encodeURIComponent).join(',') + (code != null ? '&code=' + encodeURIComponent(code) + '&pf=' + ids.map((id, i) => encodeURIComponent((pfs && pfs[i]) || '')).join(',') : '')); },
