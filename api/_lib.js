@@ -110,11 +110,13 @@ function track(id) {
 /* the ranks (Design G): a player's standing from his runs - every one verified (only apex_submit writes them, after the tape was
    ridden again) - counted only on each track as it is now (its print: runs on an older version stay in the table) and only for the
    game's bikes. js/medals.js: the best tier on each track over every bike and weather, the rank from those; bests: the best time per
-   track and bike (either weather). A few players a request: PostgREST answers 1000 rows at the most, a player has 7 tracks x 9 bikes
-   x 2 weathers = 126 runs at the most on the current prints, 7 players 882. */
+   track and bike (either weather). A few players a request: PostgREST answers 1000 rows at the most and a player has one run per track,
+   bike and weather at the most on the current prints (7 tracks x 9 bikes x 2 weathers = 126 today: 7 players a request, 882 rows), so
+   as many players a request as fit, from the counts - an 8th track or a 10th bike asks for fewer. */
 let PRINTS = null;
 const prints = () => PRINTS || (PRINTS = Object.fromEntries(AX.TRACK_ORDER.filter((id) => AX.TRACKS[id]).map((id) => [id, track(id).hash])));      // (all tracks built: ~2 s once)
-const KEPT = new Map(), KEEP_MS = 60000, PER_ASK = 7;      // id -> { t, v }: a standing kept 60 s (a board asks for the same riders again and again)
+const perAsk = () => Math.max(1, Math.floor(1000 / (Object.keys(prints()).length * Object.keys(AX.BIKES).length * 2)));
+const KEPT = new Map(), KEEP_MS = 60000;      // id -> { t, v }: a standing kept 60 s (a board asks for the same riders again and again)
 async function standing(ids, opts) {
   const fresh = !!(opts && opts.fresh), now = Date.now(), out = {}, ask = [];
   for (const id of new Set(Array.isArray(ids) ? ids : [])) {
@@ -123,8 +125,8 @@ async function standing(ids, opts) {
     if (k && now - k.t < KEEP_MS) out[id] = k.v; else ask.push(id);
   }
   if (!ask.length) return out;
-  const P = prints(), hashes = Object.values(P).join(','), parts = [];
-  for (let i = 0; i < ask.length; i += PER_ASK) parts.push(ask.slice(i, i + PER_ASK));
+  const P = prints(), hashes = Object.values(P).join(','), parts = [], per = perAsk();
+  for (let i = 0; i < ask.length; i += per) parts.push(ask.slice(i, i + per));
   const got = await Promise.all(parts.map((p) => db('runs?select=player_id,track,track_hash,bike,time_ms&player_id=in.(' + p.join(',') + ')&track_hash=in.(' + hashes + ')')));
   const by = new Map();
   for (const r of [].concat(...got.map((g) => g || []))) {

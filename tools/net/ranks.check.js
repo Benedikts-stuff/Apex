@@ -3,12 +3,22 @@
    A rider's rank comes from the server only: his verified runs (only apex_submit writes runs, after the server rode the tape again),
    the best tier on each track over every bike and weather (js/medals.js), counted only on a track as it is now (its print) and only
    for the game's bikes. Checked here against a made-up database: api/_lib.js standing() (tiers, rank, bests; older prints and unknown
-   bikes left out; 7 players a request, as PostgREST answers 1000 rows at the most; the 60 s cache and forget()), GET /api/ranks (the
-   ids a browser sends: anything that is not an id dropped and never put in a request, 8 at the most, the names from players), the
-   badge on every board row (null when the lookup fails, the board answers all the same), and POST /api/run forgetting the rider whose
-   run it kept. */
+   bikes left out; every run counts - VOLL (easy) and sport, the LENKHILFE, the pad, the wet; as many players a request as fit in
+   PostgREST's 1000 rows, from the counts of tracks and bikes; the 60 s cache and forget()), GET /api/ranks (the ids a browser sends:
+   anything that is not an id dropped and never put in a request, 8 at the most, an id again takes no place, the names from players),
+   the badge on every board row (null when the lookup fails, the board answers all the same; two boards within 60 s ask the runs
+   once), and POST /api/run forgetting the rider whose run it kept.
+   The lobby's proof (api/ranks.js with code and pf): proven true only for the HMAC a rider's browser makes from his own secret for that
+   lobby code, his id and the server's day (or the day before or after); another code, two days off, a proof from another secret
+   under his id (an id and a name copied into localStorage), another rider's proof, a made-up or malformed pf: false; a code that is no
+   lobby code: false for all; no code: no proven field, the answer as before. Each pf goes with its id by position: a pair whose id is
+   no id goes with its pf, an id again keeps its first pair. The secret's hash never leaves the server (no answer, no log).
+   The made-up database is strict: select and eq. / neq. / in.(..) on the table's columns, applied to its rows; any other parameter,
+   operator or column throws - a filter the server adds is either applied (and the fixtures say whether it drops a run that counts)
+   or fails the check. */
 'use strict';
 const assert = require('node:assert');
+const crypto = require('crypto');
 process.env.APEX_SUPABASE_URL = 'http://db.test'; process.env.APEX_SUPABASE_SECRET_KEY = 'sb_test';      // (a database made up here: fetch below)
 const lib = require('../../api/_lib.js');
 const { AX, sha } = lib;
@@ -24,18 +34,28 @@ const TRACKS = AX.TRACK_ORDER.filter((id) => AX.TRACKS[id]);
 const PRINT = Object.fromEntries(TRACKS.map((id) => [id, lib.track(id).hash]));
 const BIKES = Object.keys(AX.BIKES), LAST_BIKE = BIKES[BIKES.length - 1];
 const uid = (n) => 'abcdef00-0000-4000-8000-' + String(n).padStart(12, '0');      // (letters in it: the same id in capitals is another string)
-const GOLD = uid(1), MIXED = uid(2), STALE = uid(3), NONE = uid(4), INTER = uid(5), RUNNER = uid(77), NOBODY = uid(999);
+const GOLD = uid(1), MIXED = uid(2), STALE = uid(3), NONE = uid(4), INTER = uid(5), AIDS = uid(6), RUNNER = uid(77), NOBODY = uid(999);
 const HEAVY = Array.from({ length: 15 }, (_, i) => uid(101 + i));
 const SECRET = 'a-secret-of-twenty-chars';
+// a secret per player, 48 hex as api/player.js makes them; the table holds only its hash (players.secret_hash)
+const hex48 = (s) => crypto.createHash('sha256').update('apex-check:' + s).digest('hex').slice(0, 48);
 const PLAYERS = { [GOLD]: { name: 'Goldie' }, [MIXED]: { name: 'Mixed' }, [STALE]: { name: 'Stale' }, [NONE]: { name: 'Newbie' }, [INTER]: { name: 'Inter' },
-  [RUNNER]: { name: 'Kollege', secret_hash: sha(SECRET) } };
+  [AIDS]: { name: 'Assist' }, [RUNNER]: { name: 'Kollege' } };
 HEAVY.forEach((id, i) => { PLAYERS[id] = { name: 'Heavy' + (i + 1) }; });
+const SECRETS = Object.fromEntries(Object.keys(PLAYERS).map((id) => [id, id === RUNNER ? SECRET : hex48(id)]));
+for (const id in PLAYERS) PLAYERS[id].secret_hash = sha(SECRETS[id]);
+
+/* the lobby proof as the spec has it (written here from the spec, not taken from api/ranks.js): the first 32 hex of HMAC-SHA256 with
+   the key the secret's SHA-256 as hex text, of 'apex-lobby|' + code + '|' + id + '|' + day; day = whole days since 1970 (UTC).
+   NOW: the server's clock in these tests, half a minute before a midnight */
+const DAY = 86400000, NOW = Date.UTC(2026, 11, 13, 23, 59, 30), D = Math.floor(NOW / DAY);
+const pfOf = (secret, code, id, d) => crypto.createHmac('sha256', sha(secret)).update('apex-lobby|' + code + '|' + id + '|' + d).digest('hex').slice(0, 32);
 
 /* the runs in the made-up table (time_ms as stored: whole ms); at(track, bike, tier, ds): just inside that tier (ds -0.05 s), or past
-   Bronze (tier 'b', ds +1) */
+   Bronze (tier 'b', ds +1). A run is on pro, the keys, without the LENKHILFE, dry - unless it says otherwise */
 const RUNS = [], EXPECT = {};
 const at = (track, bike, k, ds) => Math.round((M.times(bike, track)[k] + ds) * 1000);
-const run = (pid, track, bike, ms, o) => RUNS.push(Object.assign({ player_id: pid, track, track_hash: PRINT[track], bike, time_ms: ms, weather: 'dry' }, o));
+const run = (pid, track, bike, ms, o) => RUNS.push(Object.assign({ player_id: pid, track, track_hash: PRINT[track], bike, time_ms: ms, weather: 'dry', level: 'pro', device: 'keys', steer_assist: false }, o));
 if (M) {
   // a gold on 5 tracks and nothing else: expert
   const G = { pass: 'corsa', waldring: 'strada', waldmoto: 'supermoto', capovento: 'tempesta', mesaroja: 'fumo' }, gb = {};
@@ -51,6 +71,14 @@ if (M) {
   run(STALE, 'capovento', 'corsa', at('capovento', 'corsa', 'a', -1), { track_hash: PRINT.mesaroja });
   // silver on 4 tracks: intermediate
   for (const [tr, bike] of [['pass', 'corsa'], ['kesselberg', 'strada'], ['oberjoch', 'terra'], ['waldring', 'fumo']]) run(INTER, tr, bike, at(tr, bike, 's', -0.05));
+  // every kind of run counts: a gold on VOLL (easy), on sport, with the LENKHILFE, with the pad, and on Mesa Roja one reached only in the
+  // wet, on easy, with the pad and the LENKHILFE (his dry run there on pro is a bronze): gold on 5 tracks, expert - a run of any of those
+  // kinds left out and he is not
+  const ab = {};
+  for (const [tr, bike, o] of [['pass', 'corsa', { level: 'easy' }], ['waldring', 'strada', { level: 'sport' }], ['waldmoto', 'supermoto', { steer_assist: true }],
+    ['capovento', 'tempesta', { device: 'pad' }], ['mesaroja', 'fumo', { weather: 'wet', level: 'easy', device: 'pad', steer_assist: true }]]) { const ms = at(tr, bike, 'g', -0.05); run(AIDS, tr, bike, ms, o); ab[tr] = { [bike]: ms / 1000 }; }
+  const mcb = at('mesaroja', 'corsa', 'b', -0.05); run(AIDS, 'mesaroja', 'corsa', mcb); ab.mesaroja.corsa = mcb / 1000;
+  EXPECT.aids = { badge: 'expert', tiers: { pass: 'g', waldring: 'g', waldmoto: 'g', capovento: 'g', mesaroja: 'g' }, bests: ab };
   // 15 players with every run there can be on the current prints (7 tracks x 9 bikes x 2 weathers = 126): bronze, and alien on the
   // last three tracks with the last bike in the wet - each player's last rows, the ones a cut at 1000 rows loses first
   for (const id of HEAVY) for (const tr of TRACKS) for (const bike of BIKES) for (const w of ['dry', 'wet']) {
@@ -60,23 +88,38 @@ if (M) {
 }
 const NEWBIE = { badge: 'beginner', tiers: {}, bests: {} };
 
-/* the made-up database: PostgREST's filters as the routes use them (eq., in.(..), select), at most 1000 rows an answer like Supabase */
+/* the made-up database, strict: PostgREST's select and its eq. / neq. / in.(..) filters on a column of the table, applied to the rows;
+   any other parameter, operator or column throws. At most 1000 rows an answer, cut there without a word like Supabase */
 let calls = [], boardRows = [], LAX = false, FAIL_RUNS = false, cut = false;
 const params = (q) => { const o = {}; for (const kv of (q.split('?')[1] || '').split('&')) { const i = kv.indexOf('='); if (i > 0) o[kv.slice(0, i)] = kv.slice(i + 1); } return o; };
 const listOf = (v) => { const m = /^in\.\((.*)\)$/.exec(v || ''); return m ? m[1].split(',').filter((x) => x !== '') : /^eq\./.test(v || '') ? [v.slice(3)] : null; };
 const idsIn = (q, key) => listOf(params(q)[key]) || [];
-const pick = (rows, sel) => rows.map((r) => (sel ? Object.fromEntries(sel.split(',').map((c) => [c, r[c]])) : r));
+const COLS = { runs: ['id', 'player_id', 'track', 'track_hash', 'bike', 'level', 'elec', 'time_ms', 'physics', 'snaps', 'created_at', 'weather', 'device', 'steer_assist'],
+  players: ['id', 'name', 'secret_hash', 'created_at'] };
+function table(name, q, rows) {
+  const cols = COLS[name], no = (kv) => { throw new Error('the made-up database does not model ' + name + '?..' + kv + ' (in ' + q + ')'); };
+  let sel = null;
+  for (const kv of (q.split('?')[1] || '').split('&')) {
+    if (!kv) continue;
+    const i = kv.indexOf('='), k = i > 0 ? kv.slice(0, i) : '', v = kv.slice(i + 1);
+    if (k === 'select') { sel = v.split(','); if (sel.some((c) => !cols.includes(c))) no(kv); continue; }
+    const m = /^(eq|neq|in)\.(.*)$/.exec(v); if (!cols.includes(k) || !m) no(kv);
+    const list = m[1] === 'in' ? ((/^\((.*)\)$/.exec(m[2]) || no(kv))[1]).split(',') : [m[2]];
+    if (LAX && name === 'runs' && k === 'track_hash') continue;      // (a database that hands back every print as well)
+    rows = rows.filter((r) => (m[1] === 'neq') !== list.includes(String(r[k])));
+  }
+  return sel ? rows.map((r) => Object.fromEntries(sel.map((c) => [c, r[c] === undefined ? null : r[c]]))) : rows;
+}
 global.fetch = async (url, o) => {
-  const q = String(url).replace('http://db.test/rest/v1/', ''), body = o && o.body ? JSON.parse(o.body) : null, p = params(q); calls.push({ q, body });
+  const q = String(url).replace('http://db.test/rest/v1/', ''), body = o && o.body ? JSON.parse(o.body) : null; calls.push({ q, body });
   const ok = (ans) => ({ ok: true, status: 200, text: async () => JSON.stringify(ans) });
   if (q.startsWith('runs?')) {
     if (FAIL_RUNS) return { ok: false, status: 500, text: async () => '{"message":"boom"}' };
-    const pids = listOf(p.player_id), hashes = listOf(p.track_hash);
-    let rows = RUNS.filter((r) => (!pids || pids.includes(r.player_id)) && (LAX || !hashes || hashes.includes(r.track_hash)));
+    let rows = table('runs', q, RUNS);
     if (rows.length > 1000) { cut = true; rows = rows.slice(0, 1000); }      // (Supabase cuts there without a word)
-    return ok(pick(rows, p.select));
+    return ok(rows);
   }
-  if (q.startsWith('players?')) { const ids = listOf(p.id) || []; return ok(pick(ids.filter((id) => PLAYERS[id]).map((id) => Object.assign({ id }, PLAYERS[id])), p.select)); }
+  if (q.startsWith('players?')) return ok(table('players', q, Object.entries(PLAYERS).map(([id, p]) => Object.assign({ id }, p))));
   if (q === 'rpc/apex_hit') return ok(true);
   if (q === 'rpc/apex_submit') return ok([{ o_run_id: 7, o_improved: true, o_best_ms: body.p_time_ms }]);
   if (q === 'rpc/apex_rank') return ok([{ rank: 3, total: 9, run_id: 5, time_ms: 70000 }]);
@@ -84,12 +127,21 @@ global.fetch = async (url, o) => {
   return ok(null);
 };
 const runsCalls = () => calls.filter((c) => c.q.startsWith('runs?'));
-const ALL = [GOLD, MIXED, STALE, NONE, INTER, RUNNER, NOBODY, ...HEAVY];
+const hashCalls = () => calls.filter((c) => c.q.startsWith('players?') && c.q.includes('secret_hash'));
+const MANY = Array.from({ length: 7 }, (_, i) => uid(301 + i));      // (the players of the 11-bike case)
+const ALL = [GOLD, MIXED, STALE, NONE, INTER, AIDS, RUNNER, NOBODY, ...HEAVY, ...MANY];
 const clean = () => { if (typeof lib.forget === 'function') for (const id of ALL) lib.forget(id); calls = []; LAX = false; FAIL_RUNS = false; cut = false; };
 const resOf = () => ({ headers: {}, setHeader(k, v) { this.headers[k] = v; }, end(t) { this.out = JSON.parse(t); } });
 async function call(api, method, query, body) { const res = resOf(); await api({ method, query, body, headers: {} }, res); return res; }
 const ranksApi = () => { assert(ranksMod.api, 'api/ranks.js: ' + ranksMod.why); return ranksMod.api; };
 const has = (f) => assert.strictEqual(typeof lib[f], 'function', 'api/_lib.js exports no ' + f + '()');
+// GET /api/ranks with the server's clock at `now` (NOW unless given): the handler's now() is where a check puts in its own clock
+async function ask(query, now) {
+  const api = ranksApi(); assert.strictEqual(typeof api.now, 'function', 'api/ranks.js has no now() to put a clock in');
+  const was = api.now; api.now = () => (now == null ? NOW : now);
+  try { return await call(api, 'GET', query); } finally { api.now = was; }
+}
+const proven = (res, id) => (res.out.players[id] || {}).proven;
 
 /* a run up the Pass on the keys, taped the way the game does (as tools/net/version-device.check.js) */
 function record() {
@@ -120,6 +172,16 @@ const T = {
     assert(M && typeof M.rank === 'function' && typeof M.tiers === 'function', 'AX.Medals is not there');
     assert(lib.UUID instanceof RegExp, 'UUID is not exported'); assert(lib.UUID.test(GOLD) && !lib.UUID.test('not-a-uuid') && !lib.UUID.test(GOLD.toUpperCase()));
   },
+  'the made-up database is strict: select and eq./neq./in. on a column applied; another operator, parameter or column throws': async () => {
+    const q = (s) => lib.db(s);
+    assert.strictEqual((await q('runs?select=player_id,level&player_id=eq.' + AIDS + '&level=eq.easy')).length, 2);
+    assert.strictEqual((await q('runs?select=player_id&player_id=eq.' + AIDS + '&level=neq.easy')).length, 4);
+    assert.strictEqual((await q('runs?select=bike&player_id=in.(' + AIDS + ',' + GOLD + ')&weather=eq.wet&device=eq.pad&steer_assist=eq.true')).length, 1);
+    assert.deepStrictEqual(await q('players?select=id,name&id=in.(' + GOLD + ',' + NOBODY + ')'), [{ id: GOLD, name: 'Goldie' }]);
+    for (const s of ['runs?select=player_id&player_id=in.(' + GOLD + ')&level=is.null', 'runs?select=player_id&player_id=in.(' + GOLD + ')&order=time_ms', 'runs?select=player_id&limit=5',
+      'runs?select=player_id&player_id=in.(' + GOLD + ')&time_ms=lt.70000', 'runs?select=nope&player_id=in.(' + GOLD + ')', 'runs?select=player_id&rider=eq.x',
+      'players?select=id&id=in.(' + GOLD + ')&limit=1', 'players?select=id,email&id=eq.' + GOLD, 'players?select=id&id=in.' + GOLD]) await assert.rejects(q(s), /does not model/, s);
+  },
   'prints(): the current print of every track in AX.TRACK_ORDER, made once': async () => {
     has('prints'); assert.deepStrictEqual(lib.prints(), PRINT); assert.strictEqual(Object.keys(PRINT).length, 7); assert.strictEqual(lib.prints(), lib.prints());
   },
@@ -130,6 +192,10 @@ const T = {
   'standing: the best per track and bike over both weathers (a time without a tier too), the best tier per track': async () => {
     has('standing'); clean(); assert.deepStrictEqual((await lib.standing([MIXED]))[MIXED], EXPECT.mixed);
     assert.deepStrictEqual((await lib.standing([INTER]))[INTER].badge, 'intermediate');
+  },
+  'standing: every run counts - VOLL (easy) and sport, the LENKHILFE, the pad, a gold reached only in the wet on easy with the pad': async () => {
+    has('standing'); clean(); assert.deepStrictEqual((await lib.standing([AIDS]))[AIDS], EXPECT.aids);
+    clean(); assert.deepStrictEqual((await call(ranksApi(), 'GET', { ids: AIDS })).out, { players: { [AIDS]: Object.assign({ name: 'Assist' }, EXPECT.aids) } });
   },
   'standing: an older print, an unknown bike, another track\'s print do not count (only fast runs there: a beginner)': async () => {
     has('standing'); clean(); assert.deepStrictEqual((await lib.standing([STALE]))[STALE], NEWBIE);
@@ -151,6 +217,21 @@ const T = {
     assert(!cut, 'an answer came back cut at 1000 rows');
     for (const id of HEAVY) assert.strictEqual(S[id].badge, 'alien', id);
     assert.strictEqual(Object.keys(S[HEAVY[14]].bests).length, 7); assert.strictEqual(S[HEAVY[14]].bests.oberjoch[LAST_BIKE], at('oberjoch', LAST_BIKE, 'a', -0.5) / 1000);
+  },
+  'players a request from the counts: two more bikes (7 tracks x 11 bikes x 2 weathers = 154 runs a player) - 6 a request, nothing cut at 1000 rows': async () => {
+    has('standing'); clean(); const n0 = RUNS.length, extra = ['zzcheck1', 'zzcheck2'];
+    try {
+      for (const b of extra) AX.BIKES[b] = Object.assign({}, AX.BIKES[LAST_BIKE], { id: b });      // (no par of their own: js/medals.js takes 75 s)
+      const bikes = Object.keys(AX.BIKES), last = bikes[bikes.length - 1];
+      for (const id of MANY) for (const tr of TRACKS) for (const bike of bikes) for (const w of ['dry', 'wet']) {
+        const alien = ['mesaroja', 'kesselberg', 'oberjoch'].includes(tr) && bike === last && w === 'wet';
+        run(id, tr, bike, alien ? at(tr, bike, 'a', -0.5) : at(tr, bike, 'b', -0.05), { weather: w });
+      }
+      const S = await lib.standing(MANY), rc = runsCalls();
+      assert.deepStrictEqual(rc.map((c) => idsIn(c.q, 'player_id').length).sort((a, b) => b - a), [6, 1], rc.map((c) => idsIn(c.q, 'player_id').length).join(' + '));
+      assert(!cut, 'an answer came back cut at 1000 rows');
+      for (const id of MANY) assert.strictEqual(S[id].badge, 'alien', id);
+    } finally { for (const b of extra) delete AX.BIKES[b]; RUNS.length = n0; clean(); }
   },
   'the cache: again within 60 s no request; after forget(id) one; fresh always asks; after 60 s one': async () => {
     has('standing'); has('forget'); clean();
@@ -175,7 +256,7 @@ const T = {
     const pq = calls.filter((c) => c.q.startsWith('players?')); assert.strictEqual(pq.length, 1); assert.deepStrictEqual(idsIn(pq[0].q, 'id').sort(), [GOLD, MIXED].sort()); assert(!/secret/.test(pq[0].q), pq[0].q);
   },
   'GET /api/ranks: ids empty or missing is { players: {} } without a request': async () => {
-    for (const query of [{ ids: '' }, {}, { ids: ',,' }, { ids: 'not-a-uuid,test-anna' }, undefined]) {
+    for (const query of [{ ids: '' }, {}, { ids: ',,' }, { ids: 'not-a-uuid,test-anna' }, undefined, { ids: 'x', code: 'TESTA', pf: 'a'.repeat(32) }]) {
       clean(); const res = await call(ranksApi(), 'GET', query);
       assert.strictEqual(res.statusCode, 200, JSON.stringify(query)); assert.deepStrictEqual(res.out, { players: {} }); assert.strictEqual(calls.length, 0, JSON.stringify(query));
     }
@@ -187,6 +268,11 @@ const T = {
       assert.deepStrictEqual([].concat(...runsCalls().map((c) => idsIn(c.q, 'player_id'))).sort(), want);
       assert.deepStrictEqual(Object.keys(res.out.players).sort(), want); for (const id of want) assert.strictEqual(res.out.players[id].badge, 'alien');
     }
+  },
+  'duplicate ids take no place among the 8 (a ×8, then b: both answered)': async () => {
+    clean(); const res = await call(ranksApi(), 'GET', { ids: Array(8).fill(GOLD).concat(MIXED).join(',') });
+    assert.deepStrictEqual(Object.keys(res.out.players).sort(), [GOLD, MIXED].sort());
+    assert.deepStrictEqual(idsIn(calls.find((c) => c.q.startsWith('players?')).q, 'id').sort(), [GOLD, MIXED].sort());
   },
   'GET /api/ranks: garbage never fails the batch (test-<name> stand-ins, upper case, a bracket, doubles, spaces, an array)': async () => {
     clean(); const junk = ['test-anna', 'TEST-Rider', GOLD.toUpperCase(), GOLD + '),player_id.not.is.null', '', 'null', GOLD, ' ' + MIXED + ' ', GOLD, MIXED];
@@ -211,6 +297,90 @@ const T = {
     clean(); const res = await call(ranksApi(), 'POST', {}, { ids: GOLD });
     assert.strictEqual(res.statusCode, 405); assert.deepStrictEqual(res.out, { error: 'method' }); assert.strictEqual(calls.length, 0);
   },
+  // ---- the lobby's proof
+  'a lobby ask: proven true for the proof from the rider\'s own secret (this code, his id, the server\'s day), false for a made-up one; the rest as without a code': async () => {
+    clean(); const res = await ask({ ids: GOLD + ',' + MIXED, code: 'TESTA', pf: pfOf(SECRETS[GOLD], 'TESTA', GOLD, D) + ',' + '0123456789abcdef0123456789abcdef' });
+    assert.strictEqual(res.statusCode, 200); assert.strictEqual(res.headers['Cache-Control'], 'no-store');
+    assert.deepStrictEqual(res.out, { players: { [GOLD]: Object.assign({ name: 'Goldie' }, EXPECT.gold, { proven: true }), [MIXED]: Object.assign({ name: 'Mixed' }, EXPECT.mixed, { proven: false }) } });
+    const hq = hashCalls(); assert.strictEqual(hq.length, 1, 'the secret hashes read ' + hq.length + ' times');
+    assert.strictEqual(params(hq[0].q).select, 'id,secret_hash'); assert.deepStrictEqual(idsIn(hq[0].q, 'id').sort(), [GOLD, MIXED].sort());
+    clean(); const both = await ask({ ids: MIXED + ',' + GOLD, code: 'TESTA', pf: pfOf(SECRETS[MIXED], 'TESTA', MIXED, D) + ',' + pfOf(SECRETS[GOLD], 'TESTA', GOLD, D) });
+    assert(proven(both, MIXED) === true && proven(both, GOLD) === true, JSON.stringify(both.out));
+  },
+  'a lobby ask: the proof of the day before or after counts, two days off not - by the server\'s clock': async () => {
+    for (const [d, want] of [[D - 1, true], [D, true], [D + 1, true], [D - 2, false], [D + 2, false], [D - 30, false]]) {
+      clean(); const res = await ask({ ids: GOLD, code: 'TESTA', pf: pfOf(SECRETS[GOLD], 'TESTA', GOLD, d) });
+      assert.strictEqual(proven(res, GOLD), want, 'a proof of day ' + (d >= D ? '+' : '') + (d - D));
+    }
+    const p0 = pfOf(SECRETS[GOLD], 'TESTA', GOLD, D);      // (made just before midnight: still good a day on, not two)
+    clean(); assert.strictEqual(proven(await ask({ ids: GOLD, code: 'TESTA', pf: p0 }, NOW + 60000), GOLD), true, 'a minute on');
+    clean(); assert.strictEqual(proven(await ask({ ids: GOLD, code: 'TESTA', pf: p0 }, NOW + DAY), GOLD), true, 'a day on');
+    clean(); assert.strictEqual(proven(await ask({ ids: GOLD, code: 'TESTA', pf: p0 }, NOW + 2 * DAY), GOLD), false, 'two days on');
+  },
+  'a lobby ask: proven false for another lobby\'s proof, another rider\'s, one from another secret under his id, a made-up one, a malformed one': async () => {
+    const good = pfOf(SECRETS[GOLD], 'TESTA', GOLD, D), full = crypto.createHmac('sha256', sha(SECRETS[GOLD])).update('apex-lobby|TESTA|' + GOLD + '|' + D).digest('hex');
+    const bad = { 'another lobby code': pfOf(SECRETS[GOLD], 'TESTB', GOLD, D), 'another rider\'s own proof': pfOf(SECRETS[MIXED], 'TESTA', MIXED, D),
+      'a made-up secret under his id (his id and name copied)': pfOf(hex48('forger'), 'TESTA', GOLD, D), 'another rider\'s secret under his id': pfOf(SECRETS[MIXED], 'TESTA', GOLD, D),
+      'made up': 'abcdefabcdefabcdefabcdefabcdefab', '31 characters': good.slice(0, 31), 'upper case': good.toUpperCase(), '33 characters': good + '0', 'the whole HMAC (64)': full,
+      'a space in it': good.slice(0, 16) + ' ' + good.slice(17), 'a space before it': ' ' + good, 'a space after it': good + ' ', 'empty': '', 'his secret\'s hash': sha(SECRETS[GOLD]).slice(0, 32), 'the key itself': sha(SECRETS[GOLD]) };
+    assert.strictEqual(full.slice(0, 32), good);
+    for (const [why, pf] of Object.entries(bad)) { clean(); const res = await ask({ ids: GOLD, code: 'TESTA', pf }); assert.strictEqual(proven(res, GOLD), false, why); }
+    clean(); assert.strictEqual(proven(await ask({ ids: GOLD, code: 'TESTA' }), GOLD), false, 'no pf at all');
+    clean(); assert.strictEqual(proven(await ask({ ids: GOLD, code: 'TESTA', pf: good }), GOLD), true, 'the good one after all');
+  },
+  'no code (the menu, the results, the boards): no proven field, no secret hash read, the answer as before - a pf alone changes nothing': async () => {
+    for (const query of [{ ids: GOLD + ',' + MIXED }, { ids: GOLD + ',' + MIXED, pf: pfOf(SECRETS[GOLD], 'TESTA', GOLD, D) + ',x' }]) {
+      clean(); const res = await ask(query);
+      assert.deepStrictEqual(res.out, { players: { [GOLD]: Object.assign({ name: 'Goldie' }, EXPECT.gold), [MIXED]: Object.assign({ name: 'Mixed' }, EXPECT.mixed) } }, JSON.stringify(query));
+      assert.strictEqual(hashCalls().length, 0, JSON.stringify(query));
+    }
+  },
+  'a code that is no lobby code: proven false for every player answered, no secret hash read': async () => {
+    for (const code of ['testa', 'TEST', 'TESTAB', 'TES-A', 'TESTA)', '', ' TESTA', ['TESTA', 'TESTA'], ['TESTA']]) {
+      const c = String(code), pf = pfOf(SECRETS[GOLD], c, GOLD, D) + ',' + pfOf(SECRETS[MIXED], c, MIXED, D);      // (proofs made for that very code)
+      clean(); const res = await ask({ ids: GOLD + ',' + MIXED + ',' + NOBODY, code, pf: pf + ',' + 'a'.repeat(32) });
+      assert.deepStrictEqual(Object.keys(res.out.players).sort(), [GOLD, MIXED].sort(), JSON.stringify(code));
+      for (const id of [GOLD, MIXED]) assert.strictEqual(proven(res, id), false, JSON.stringify(code) + ' ' + id);
+      assert.deepStrictEqual(res.out.players[GOLD], Object.assign({ name: 'Goldie' }, EXPECT.gold, { proven: false }));
+      assert.strictEqual(hashCalls().length, 0, JSON.stringify(code));
+    }
+  },
+  'a pf goes with its id by position: a pair whose id is no id goes with its pf (the next pair still verifies), an id again keeps its first pair, 8 pairs at the most': async () => {
+    const pg = pfOf(SECRETS[GOLD], 'TESTA', GOLD, D), pm = pfOf(SECRETS[MIXED], 'TESTA', MIXED, D), zero = '0'.repeat(32);
+    let res;
+    // stand-ins and an id in capitals before Gold, each with a pf of its own: Gold's and Mixed's still theirs
+    clean(); res = await ask({ ids: ['test-anna', GOLD.toUpperCase(), GOLD, '', MIXED].join(','), code: 'TESTA', pf: ['zz', pm, pg, pm, pm].join(',') });
+    assert(proven(res, GOLD) === true && proven(res, MIXED) === true, JSON.stringify(res.out.players && Object.values(res.out.players).map((p) => p.proven)));
+    // an id again: its first pair counts - a good pf after a made-up one does not help, a made-up one after a good one does not hurt
+    clean(); res = await ask({ ids: [GOLD, GOLD, MIXED].join(','), code: 'TESTA', pf: [zero, pg, pm].join(',') });
+    assert(proven(res, GOLD) === false && proven(res, MIXED) === true, 'a good pf on an id again');
+    clean(); res = await ask({ ids: [GOLD, GOLD, MIXED].join(','), code: 'TESTA', pf: [pg, zero, pm].join(',') });
+    assert(proven(res, GOLD) === true && proven(res, MIXED) === true, 'a made-up pf on an id again');
+    // fewer pfs than ids: the rest have none; an array of pfs (?pf=a&pf=b) as a list
+    clean(); res = await ask({ ids: GOLD + ',' + MIXED, code: 'TESTA', pf: pg });
+    assert(proven(res, GOLD) === true && proven(res, MIXED) === false, 'one pf for two ids');
+    clean(); res = await ask({ ids: [GOLD, MIXED], code: 'TESTA', pf: [pg, pm] });
+    assert(proven(res, GOLD) === true && proven(res, MIXED) === true, 'arrays');
+    // the 8 pairs: 7 heavy riders and Gold after a stand-in - Gold is the 8th and verifies; 8 heavy riders before him - not answered
+    clean(); res = await ask({ ids: ['x'].concat(HEAVY.slice(0, 7), GOLD).join(','), code: 'TESTA', pf: ['y'].concat(HEAVY.slice(0, 7).map((id) => pfOf(SECRETS[id], 'TESTA', id, D)), pg).join(',') });
+    assert.strictEqual(Object.keys(res.out.players).length, 8); assert(Object.values(res.out.players).every((p) => p.proven === true), 'the 8th pair');
+    clean(); res = await ask({ ids: HEAVY.slice(0, 8).concat(GOLD).join(','), code: 'TESTA', pf: HEAVY.slice(0, 8).map(() => zero).concat(pg).join(',') });
+    assert(!res.out.players[GOLD] && Object.keys(res.out.players).length === 8, 'a 9th pair answered');
+  },
+  'the secret\'s hash never leaves the server: in no answer (lobby, no code, a code that is none), no log': async () => {
+    const said = [], keep = {}; for (const k of ['log', 'info', 'warn', 'error', 'debug']) { keep[k] = console[k]; console[k] = (...a) => { said.push(a.map(String).join(' ')); }; }
+    const out = [];
+    try {
+      const pf = HEAVY.slice(0, 3).map((id) => pfOf(SECRETS[id], 'TESTA', id, D)).join(',');
+      for (const q of [{ ids: HEAVY.slice(0, 3).join(','), code: 'TESTA', pf }, { ids: GOLD + ',' + NONE + ',' + AIDS, code: 'TESTA', pf: 'x,y,z' }, { ids: GOLD, code: 'tes' },
+        { ids: GOLD }, { ids: NOBODY, code: 'TESTA', pf: 'a'.repeat(32) }]) { clean(); const res = await ask(q); assert.strictEqual(res.statusCode, 200); out.push(JSON.stringify(res.out)); }
+      clean(); FAIL_RUNS = true; const fail = await ask({ ids: GOLD, code: 'TESTA', pf: pfOf(SECRETS[GOLD], 'TESTA', GOLD, D) }); out.push(JSON.stringify(fail.out));
+      assert.strictEqual(fail.statusCode, 502, JSON.stringify(fail.out));
+    } finally { Object.assign(console, keep); }
+    const text = out.concat(said).join('\n');
+    assert(!/secret/i.test(text), 'the word secret in an answer or the log');
+    for (const id in SECRETS) { assert(!text.includes(PLAYERS[id].secret_hash), 'a secret hash out (' + PLAYERS[id].name + ')'); assert(!text.includes(SECRETS[id]), 'a secret out (' + PLAYERS[id].name + ')'); }
+  },
   'GET /api/board: every row has its rider\'s badge, every other field as before; the riders asked for once each': async () => {
     clean(); boardRows = BOARD;
     for (const player of [undefined, GOLD]) {
@@ -224,6 +394,15 @@ const T = {
     }
     clean(); boardRows = []; const empty = await call(boardApi, 'GET', { track: 'pass', bike: 'corsa' });
     assert.deepStrictEqual(empty.out.rows, []); assert.strictEqual(runsCalls().length, 0);
+  },
+  'two GET /api/board within 60 s make one runs request in total': async () => {
+    clean(); boardRows = BOARD; const now = Date.now;
+    try {
+      const a = await call(boardApi, 'GET', { track: 'pass', bike: 'all' });
+      Date.now = () => now() + 30000; const b = await call(boardApi, 'GET', { track: 'pass', bike: 'all', player: GOLD });
+      assert.strictEqual(runsCalls().length, 1, runsCalls().length + ' runs requests');
+      for (const r of [a, b]) assert.deepStrictEqual(r.out.rows.map((x) => x.badge), BADGES);
+    } finally { Date.now = now; }
   },
   'GET /api/board: the runs request failing (500), the board still answers 200, badge null on every row': async () => {
     clean(); boardRows = BOARD; FAIL_RUNS = true;
