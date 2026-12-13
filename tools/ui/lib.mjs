@@ -3,6 +3,7 @@
      const srv = await startServer({ lobby }); const page = await openGame(srv.port, { settings, query, host, cpu, net });
      page.ev(expr) / reload() / key(code) / pad(state|[states]|null) / shot(file) / waitFor(expr, ms) / requests() / logs() / close();   srv.stop()
    openGame's `file: true` opens index.html from file:// (no server; port unused); `size` ([w, h], default [640, 360]) is the window; `storage` ({ key: value }) goes into localStorage before the page loads (e.g. apex_online_v1: a player with a name);
+   `init` (a script's text) runs in the page before the game's own scripts, from its first load on (e.g. a check's stand-in for a server answer);
    requests() lists the URLs the page asked for so far (CDP Network.requestWillBeSent); errors() the console's errors so far (an uncaught
    exception, console.error, a failed load such as a 404: CDP Runtime and Log), as text; logs() every console message so far, of any
    level (console.*, a log entry, an exception), as text with its arguments (CDP's own, as JSON).
@@ -31,7 +32,7 @@ export async function startServer({ lobby = false } = {}) {
   throw new Error('the server did not start');
 }
 
-export async function openGame(port, { settings = {}, query = '', host = 'localhost', cpu = 1, net = null, storage = {}, file = false, size = [640, 360] } = {}) {
+export async function openGame(port, { settings = {}, query = '', host = 'localhost', cpu = 1, net = null, storage = {}, init = '', file = false, size = [640, 360] } = {}) {
   if (!CHROME) throw new Error('no Chrome: set CHROME=<path>');
   const dbg = 9300 + Math.floor(Math.random() * 600), prof = fs.mkdtempSync(path.join(os.tmpdir(), 'apex-ui-'));
   const ch = spawn(CHROME, ['--headless=new', '--remote-debugging-port=' + dbg, '--user-data-dir=' + prof, '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio', '--no-first-run', '--window-size=' + size.join(','), 'about:blank'], { stdio: 'ignore' });
@@ -56,6 +57,7 @@ export async function openGame(port, { settings = {}, query = '', host = 'localh
     // no real controller: a pad plugged into this Mac shows up in headless Chrome too, and the game then takes the player for a pad rider
     // (lobby rows, pad-only inputs). The checks' own pads come through page.pad, which replaces getGamepads again; their made-up connect events pass (02.12.)
     await send('Page.addScriptToEvaluateOnNewDocument', { source: `navigator.getGamepads = () => [null, null, null, null]; for (const t of ['gamepadconnected', 'gamepaddisconnected']) window.addEventListener(t, (e) => { if (window.Gamepad && e.gamepad instanceof Gamepad) e.stopImmediatePropagation(); }, true);` });
+    if (init) await send('Page.addScriptToEvaluateOnNewDocument', { source: init });      // (the check's own, before the game's scripts)
     const url = (file ? 'file://' + ROOT : 'http://' + host + ':' + port) + '/index.html' + query;
     await send('Page.navigate', { url });
     const page = {

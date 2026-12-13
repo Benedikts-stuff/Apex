@@ -58,6 +58,7 @@
       const c = await realtime(); if (!synced) await syncClock();
       const pf = await O.lobbyProof(code);      // (on the lobby's clock, synced just now)
       L.code = code; L.status = 'joining'; L.full = false; L.peers = {};
+      // (your name as it is now, after the awaits: the server's, when its answer to your own standing came meanwhile - js/online.js loadMine)
       L.meta = Object.assign({ id: O.me.id, name: O.me.name, joined: O.now(), st: 'lobby', ready: false, race: 0, res: null, best: null, wet: false }, meta, { pf });
       const ch = c.channel('apex-lobby-' + code, { config: { broadcast: { self: false, ack: false }, presence: { key: O.me.id } } });
       ch.on('presence', { event: 'sync' }, () => {

@@ -1695,13 +1695,18 @@
   const LB = () => AX.Online.Lobby;
   function needName(then) { if (AX.Online.hasName()) then(); else askName(then); }
   function createLobby() { needName(() => joinLobby(LB().newCode(), true)); }
+  // (no name in the meta: L.join takes AX.Online.me.name after its awaits - the server's name when askMine's answer came meanwhile, a rename
+  // on another device)
   function joinLobby(code) {
     MS.lobbyMsg = T.lbJoining; MS.lobbyNote = ''; MS.kicked = new Set(); MS.kickAsk = null; MS.endedRace = 0; if (G.state !== 'menu') toMenu('lobby'); else { dropStart(); goScr('lobby'); }      // (a START of your own still loading does not begin over the lobby)
-    LB().join(code, { name: AX.Online.me.name, bike: S.bike, track: S.track, laps: S.laps || 3, sky: S.sky, dev: curDev() }).then(() => {
-      MS.lobbyMsg = ''; pubDev(); try { history.replaceState(null, '', location.pathname + '?lobby=' + code); } catch (e) { /* file:// */ }      // (pubDev: a device changed while joining)
+    LB().join(code, { bike: S.bike, track: S.track, laps: S.laps || 3, sky: S.sky, dev: curDev() }).then(() => {
+      MS.lobbyMsg = ''; pubDev(); pubName(); try { history.replaceState(null, '', location.pathname + '?lobby=' + code); } catch (e) { /* file:// */ }      // (pubDev / pubName: a device changed, or the server's name came, while joining)
       if (G.state === 'menu' && MS.scr === 'lobby') renderMenu();      // (the row you are on stays)
     }, () => { MS.lobbyMsg = LB().full ? T.lbFull : T.lbFail; if (G.state === 'menu') renderMenu(); });
   }
+  // your entry under your name as it is now: one the server gave after your entry was made and before you were in (js/online.js loadMine puts
+  // it in itself once you are in)
+  function pubName() { const L = LB(), n = AX.Online.me && AX.Online.me.name; if (L.status === 'in' && L.meta && n && L.meta.name !== n) L.update({ name: n }); }
   // Esc (pad B) on a lobby race's prep screen: out of the lobby as VERLASSEN does, and the prep's screen (its warm-up too) goes with it
   function prepLeave() { sound.click(); MS.prepRace = 0; clearTimeout(MS.prepHold); leaveLobby(); loading(false); }
   function leaveLobby() {

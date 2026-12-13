@@ -32,6 +32,13 @@
    2 min, a late answer from an older ask dropped, a badge in a peer's presence ignored, a changed proof asks again, another lobby's code
    shows nothing; lobbyProof null without Web Crypto, a player or a secret, or when it throws; loadMine takes the server's name (saved,
    id and secret untouched; an older ask's answer or one for a player you no longer are dropped).
+   A rename on another device (ranks fix C): B's browser still has his old name (Bertl), the server Bert - its answer to his own standing
+   comes while he joins through the ?lobby= link: every presence his page sends goes by Bert, the server's name (taken and saved), so
+   his emblem shows. A name the server gives while in the lobby (A: Anna Neu, loadMine's answer after she is in): her entry goes by it at
+   once (her row, B's list) and, the lobby's next ask with it, her emblem stays; back to Anna. On F, the server's name coming in while he
+   joins a lobby of his own (after his entry was made, before he is in): once in, his entry (the relay's presence) goes by it.
+   The race's results keep a rider who finished and left under the name and proof captured at the start: Bert (genuine, on A) keeps his
+   emblem; the forger's Cora (his proof captured as at the start) finished and gone keeps none (A and B).
    Writes shots/task-9-host.png, task-9-guest.png, task-7-{host,guest}-{fahren,garage}-{1280,1920}.png and
    ranks-lobby-{host,guest}-1280.png when run with SHOTS=dir (SHOTS_ONLY=regex: only the names it matches).
    node tools/ui/lobby_main.check.mjs */
@@ -70,6 +77,14 @@ const hide = (s) => String(s).replace(/\b[0-9a-f]{32}\b/g, '<pf>');      // (thi
 const SERVER = `window.__valid = ${JSON.stringify(VALID)};
   window.__answerFrom = (srv, ids, code, pfs) => { const players = {}; ids.forEach((id, i) => { const s = srv[id]; if (!s) return; players[id] = { name: s.name, badge: s.badge, tiers: {}, bests: {} };
     if (code != null) players[id].proven = /^[A-Z0-9]{5}$/.test(String(code)) && ((window.__valid[code] || {})[id] || []).includes((pfs || [])[i]); }); return { players }; };`;
+// B was renamed on another device: his browser still has Bertl, the server has Bert. In his page before the game runs: the server's answer
+// to his own standing (askMine: GET /api/ranks with his id alone, no code) at once, from a stand-in - Bert; every presence his page tracks
+// (lobbymock's POST to the relay) written down by its name
+const B_INIT = `(() => { const real = window.fetch.bind(window); window.__tracked = [];
+  window.fetch = (u, o) => { const s = String(u && u.url || u);
+    if (s.includes('/api/ranks?ids=' + ${JSON.stringify(ID.Bert)}) && !s.includes('code=')) return Promise.resolve(new Response(JSON.stringify({ players: { [${JSON.stringify(ID.Bert)}]: { name: 'Bert', badge: 'expert', tiers: {}, bests: {} } } }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    if (s.includes('/rt/') && o && o.method === 'POST') { try { const b = JSON.parse(o.body); if (b.op === 'track') window.__tracked.push(b.meta && b.meta.name); } catch (e) { /* not a presence */ } }
+    return real(u, o); }; })();`;
 const peer = (n) => 'AX.Online.Lobby.peers[' + JSON.stringify(ID[n]) + ']';      // (his presence entry, as an expression in the page)
 const NOT_READY = 'Noch nicht alle bereit.';
 
@@ -94,12 +109,19 @@ let A, B, F, fErrs = [];
 try {
   A = await openGame(srv.port, { host: 'localhost', query: '?lobby=TESTA', storage: me('Anna'), settings: { track: 'pass', bike: 'supermoto', sky: 'violet', lang: 'de' }, size: [1280, 720] });
   await inLobby(A, 'A');
-  B = await openGame(srv.port, { host: '127.0.0.1', query: '?lobby=TESTA', storage: me('Bert'), settings: { track: 'pass', bike: 'corsa', lang: 'de' }, size: [1280, 720], net: { mbit: 4, latencyMs: 20 } });
+  B = await openGame(srv.port, { host: '127.0.0.1', query: '?lobby=TESTA', storage: { apex_online_v1: { id: ID.Bert, secret: SECRET.Bert, name: 'Bertl' } }, init: B_INIT, settings: { track: 'pass', bike: 'corsa', lang: 'de' }, size: [1280, 720], net: { mbit: 4, latencyMs: 20 } });
   await B.waitFor('window.AX && AX.Assets && AX.Assets.hold && window.APEX && APEX.state === "menu"', 300000);
   await B.ev('void AX.Assets.hold(new Promise(() => {}))');      // (B's background bikes wait: the bikes he has not got stay unfetched until he needs them)
   await inLobby(B, 'B');
   await A.waitFor('AX.Online.Lobby.list().length === 2', 20000); await B.waitFor('AX.Online.Lobby.list().length === 2', 20000);
   ok(await A.ev('AX.Online.Lobby.isHost()') && !(await B.ev('AX.Online.Lobby.isHost()')), 'A hosts, B is the guest');
+  // the first lobby after a rename on another device: the server's name (Bert) came while B joined - his entry went out under it from the
+  // first presence on, never under the old one (Bertl), and it is his name now, saved (id and secret untouched)
+  const bn = await B.ev(`(() => { const s = JSON.parse(localStorage.getItem('apex_online_v1') || '{}');
+    return { me: AX.Online.me.name, saved: s.name, same: s.id === ${JSON.stringify(ID.Bert)} && s.secret === ${JSON.stringify(SECRET.Bert)}, meta: AX.Online.Lobby.meta.name, tracked: window.__tracked.slice() }; })()`);
+  const bAtA = await A.ev(peer('Bert') + '.name');
+  ok(bn.me === 'Bert' && bn.saved === 'Bert' && bn.same && bn.meta === 'Bert' && bn.tracked.length > 0 && bn.tracked.every((n) => n === 'Bert') && bAtA === 'Bert',
+    'B, renamed elsewhere (Bertl here, Bert on the server): every presence he sent goes by Bert, A sees Bert; the name his and saved (' + JSON.stringify({ me: bn.me, saved: bn.saved, same: bn.same, meta: bn.meta, tracked: bn.tracked, atA: bAtA }) + ')');
   const a0 = await builds(A), b0 = await builds(B);
 
   // the main screen in lobby mode: the carousels and the lobby panel with both players
@@ -198,6 +220,23 @@ try {
   await A.waitFor('window.__ranks.length === 3 && !APEX._lobbyAsk.busy', 5000).catch(() => {});
   const g2 = (await A.ev('window.__ranks')).slice(2);
   ok(g2.length === 1 && g2[0].slice().sort().join() === both && (await embs(A)).length === 2, 'A: the two riders again - one more ask, for both (' + JSON.stringify(g2) + ')');
+  // a name the server gives while she is in the lobby (her own standing's answer after she is in: renamed on another device). The server's
+  // name for her id is Anna Neu (the stand-in on both pages); A's loadMine takes it: her entry goes by it at once - her own row, B's list -
+  // and with the lobby's next ask (two minutes on) her emblem stays. Then back to Anna the same way
+  const renameA = async (name) => {
+    for (const p of [A, B]) await p.ev('window.__srv[' + JSON.stringify(ID.Anna) + '].name = ' + JSON.stringify(name));
+    const a = await A.ev(`(async () => { const O = AX.Online, m0 = O.mine; await O.loadMine(); O.mine = m0;      // (her standing as it was: only the name counts here)
+      return { me: O.me.name, saved: JSON.parse(localStorage.getItem('apex_online_v1')).name, meta: O.Lobby.meta.name, own: (O.Lobby.peers[O.me.id] || {}).name }; })()`);
+    await B.waitFor(peer('Anna') + ' && ' + peer('Anna') + '.name === ' + JSON.stringify(name), 10000).catch(() => {});
+    for (const p of [A, B]) { await later(p, 1); await p.waitFor('!APEX._lobbyAsk.busy', 5000).catch(() => {}); await sleep(150); }
+    const at = (r) => (r.find((x) => x.name === name) || { emb: 'none' }).emb;
+    return { a, b: await B.ev(peer('Anna') + '.name'), embA: at(await embs(A)), embB: at(await embs(B)) };
+  };
+  const rn = await renameA('Anna Neu');
+  ok(rn.a.me === 'Anna Neu' && rn.a.saved === 'Anna Neu' && rn.a.meta === 'Anna Neu' && rn.a.own === 'Anna Neu' && rn.b === 'Anna Neu' && rn.embA === 'emb emb-expert' && rn.embB === 'emb emb-expert',
+    'A: the server\'s name taken while in the lobby (Anna Neu) - her entry goes by it, her row and B\'s list; her emblem stays with the next ask (' + JSON.stringify(rn) + ')');
+  const rnBack = await renameA('Anna');
+  ok(rnBack.a.me === 'Anna' && rnBack.a.meta === 'Anna' && rnBack.b === 'Anna' && rnBack.embA === 'emb emb-expert' && rnBack.embB === 'emb emb-expert', 'A: and back to Anna the same way (' + JSON.stringify(rnBack) + ')');
   // ---- a forger (F, a third page on [::1]): Cora's id and name in his localStorage, a made-up 48-hex secret. A console hook goes in before
   // his page runs (the first page he opens is left at once for the lobby's address). He joins: his browser makes its proof from that
   // secret, which the server takes for none of Cora's - no emblem at Cora on A, B or his own page; Anna's and Bert's stay
@@ -329,6 +368,28 @@ try {
   ok(!!lm && lm.b.join() === 'Cora Neu,Cora Neu' && lm.c.join() === 'Cora Neu,Cora Neu', 'F: an empty name or one that is no text - kept as it was (' + (lm && [lm.b, lm.c].join(' | ')) + ')');
   ok(!!lm && lm.d.join() === 'Neuer,Neuer', 'F: an older ask answering after a newer one - its name dropped (' + (lm && lm.d) + ')');
   ok(!!lm && lm.e.join() === ID.Cleo + ',Cleo,Cleo', 'F: an answer for a player he no longer is - dropped (' + (lm && lm.e.slice(1)) + ')');
+  // the server's name coming in while he joins: his own standing asked (held), then a lobby of his own (START with FREUNDE: a new code); the
+  // answer (Cora Zwei) let go the moment his proof is made - his entry already made under Cora, not yet in. Once in, his entry goes by the
+  // server's name: L.meta and the relay's presence (what the others see). Left again, his player as before
+  const jn = await F.ev(`(async () => {
+    const O = AX.Online, L = O.Lobby, r0 = O.ranks, lp0 = O.lobbyProof, me0 = Object.assign({}, O.me), up0 = O.up, S = APEX._settings, pick0 = S.pick, out = {};
+    let release = null; const wait = async (f, ms) => { for (let t = 0; t < ms && !f(); t += 50) await new Promise((r) => setTimeout(r, 50)); return f(); };
+    try {
+      O.up = true;
+      O.ranks = (ids, code) => (code != null ? new Promise(() => {}) : new Promise((res) => { release = () => res({ players: { [ids[0]]: { name: 'Cora Zwei', badge: 'alien', tiers: {}, bests: {} } } }); }));
+      O.lobbyProof = async (code) => { const pf = await lp0.call(O, code); setTimeout(() => { out.at = L.status + ':' + (L.meta && L.meta.name); if (release) release(); }, 0); return pf; };
+      const mine = O.loadMine();
+      S.pick = 'friends'; APEX._ui.goScr('main'); APEX._ui.padStart();
+      out.inLobby = await wait(() => L.status === 'in' && !!out.at, 15000); await mine;
+      const relay = async () => { const r = await fetch('/rt/apex-lobby-' + L.code + '?client=check&since=-1&pv=-1', { cache: 'no-store' }).then((x) => x.json()); return Object.values(r.presence || {}).map((m) => m && m.name); };
+      await wait(() => L.meta && L.meta.name === 'Cora Zwei', 3000);
+      for (let t = 0; t < 3000 && (out.relay = await relay()).join() !== 'Cora Zwei'; t += 100) await new Promise((r) => setTimeout(r, 100));
+      out.meta = L.meta && L.meta.name; out.me = O.me.name; out.code = L.code;
+    } catch (e) { out.err = String(e && e.message); }
+    finally { await L.leave(); O.ranks = r0; O.lobbyProof = lp0; O.adopt(me0); O.up = up0; S.pick = pick0; APEX._ui.goScr('main'); }
+    out.back = O.me.name; return out; })()`);
+  ok(!jn.err && jn.inLobby && jn.at === 'joining:Cora' && jn.me === 'Cora Zwei' && jn.meta === 'Cora Zwei' && JSON.stringify(jn.relay) === '["Cora Zwei"]' && jn.back === 'Cora',
+    'F: the server\'s name came while he joined (his entry made under Cora, not yet in) - once in, his entry and the relay\'s presence go by it (' + JSON.stringify({ at: jn.at, me: jn.me, meta: jn.meta, relay: jn.relay, back: jn.back, err: jn.err }) + ')');
   // F's console (every message since before his page ran), his page and his addresses: not his secret, not its hash, nowhere his proof but
   // in his lobby ask. (Searched in the page: its HTML is megabytes of card pictures, too much to fetch through DevTools in one piece)
   const hook = await F.ev('typeof window.__con === "object" && (console.debug("apex-hook"), window.__con.some((x) => x.includes("apex-hook")))');
@@ -489,7 +550,24 @@ try {
     const rr = await resultsOf(p), at = (n) => rr.find((x) => x.name === n) || {};
     ok(rr.length === 3 && at('Anna').emb === 'emb emb-expert' && at('Bert').emb === 'emb emb-expert' && at('Bert').title === 'EXPERT' && at('Cora').slot && !at('Cora').emb,
       who + ': Bert\'s name back on the server - his emblem in the results too, still none at Cora (' + JSON.stringify(rr) + ')');
-    await p.ev('delete APEX.net.names[' + JSON.stringify(ID.Cora) + ']'); await p.ev(RESYNC);
+    // riders who finished and then left: a time in, the presence gone (then a sync, as js/net.js has one), the results drawn again - each
+    // one's row under the name and the proof captured at the start (G.net.names, G.net.pfs). On A, Bert (genuine) keeps his emblem; on
+    // both, the forger's Cora (his proof captured as it would have been at the start) keeps none
+    const leaves = async (id, t, pf) => {
+      const n0 = await p.ev('window.__asks.length');
+      await p.ev(`(() => { const L = AX.Online.Lobby, id = ${JSON.stringify(id)}; APEX.net.fins[id] = ${t}; ${pf ? 'APEX.net.pfs[id] = (L.peers[id] || {}).pf;' : ''}
+        const P = Object.assign({}, L.peers); delete P[id]; L.peers = P; L.onchange(); })()`);
+      await p.waitFor('window.__asks.length > ' + n0 + ' && !APEX._lobbyAsk.busy', 5000).catch(() => {});
+      return resultsOf(p);
+    };
+    if (p === A) {
+      const rl = await leaves(ID.Bert, 61.2, false), be = rl.find((x) => x.name === 'Bert') || {};
+      ok(!(await A.ev(peer('Bert'))) && be.slot && be.emb === 'emb emb-expert' && be.title === 'EXPERT', 'A: Bert finished and left (his presence gone) - his row keeps his emblem, from the name and proof captured at the start (' + JSON.stringify(rl) + ')');
+    }
+    const rfo = await leaves(ID.Cora, 59.9, true), cg = rfo.find((x) => x.name === 'Cora') || {};
+    ok(!(await p.ev(peer('Cora'))) && cg.slot && !cg.emb && !cg.title, who + ': the forger\'s Cora finished and left - his row keeps no emblem (' + JSON.stringify(rfo) + ')');
+    await p.ev('(() => { const n = APEX.net; for (const id of ' + JSON.stringify([ID.Cora, ID.Bert]) + ') delete n.fins[id]; delete n.pfs[' + JSON.stringify(ID.Cora) + ']; delete n.names[' + JSON.stringify(ID.Cora) + ']; })()');
+    await p.ev(RESYNC);
   }
   await A.ev('APEX._ui.backToLobby()'); await B.ev('APEX._ui.backToLobby()');
   await inLobby(A, 'A'); await inLobby(B, 'B');

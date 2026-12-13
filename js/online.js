@@ -89,15 +89,19 @@
        asked). Nothing may wait on it (O.api has no timeout): fire and forget. An error keeps what was known; an answer for a player you
        no longer are (a transfer meanwhile) or for an older ask is dropped; an answer without you: nothing known. The name the server has
        for you is taken (a rename on another device: a lobby then takes you for who the server says), saved as adopt and setName save
-       it - never your id or secret */
+       it - never your id or secret - unless your name changed here while it was asked (setName meanwhile: the server may have read the
+       one before). In a lobby your entry goes by it at once (js/net.js; one joining: game.js joinLobby puts it in once you are in) */
     async loadMine() {
       if (!O.up || !(O.me && O.me.id)) return null;
-      const id = O.me.id, n = ++ask;
+      const id = O.me.id, was = O.me.name, n = ++ask;
       try {
         const j = await O.ranks([id]), p = j && j.players && j.players[id];
         if (n === ask && O.me && O.me.id === id) {
           O.mine = p ? { badge: p.badge || null, tiers: p.tiers || {}, bests: p.bests || {}, t: Date.now() } : null;
-          if (p && typeof p.name === 'string' && p.name && p.name !== O.me.name) { O.me.name = p.name; try { localStorage.setItem(KEY, JSON.stringify(O.me)); } catch (e) { /* private mode */ } }
+          if (p && typeof p.name === 'string' && p.name && p.name !== O.me.name && O.me.name === was) {
+            O.me.name = p.name; try { localStorage.setItem(KEY, JSON.stringify(O.me)); } catch (e) { /* private mode */ }
+            const L = O.Lobby; if (L && L.status === 'in') L.update({ name: p.name });
+          }
         }
       } catch (e) { /* the server did not answer: what was known stays */ }
       return O.mine;
