@@ -1442,7 +1442,7 @@
     e.loading = true; const O = AX.Online; let pid = null;
     O.check().then((up) => { if (!up) return Promise.reject(new Error('offline')); pid = (O.me && O.me.id) || null; return O.board(track, bike); })
       .then((j) => { e.j = j; e.pid = pid; e.err = null; }, (er) => { e.err = er.message === 'offline' ? 'offline' : 'error'; })
-      .then(() => { e.loading = false; e.t = performance.now(); if (G.state === 'menu') { if (lobbyBest()) return; renderMenu(); } else if (G.state === 'results') renderSub(); });
+      .then(() => { e.loading = false; e.t = (e.err || e.pid === ((O.me && O.me.id) || null)) ? performance.now() : 0; if (G.state === 'menu') { if (lobbyBest()) return; renderMenu(); } else if (G.state === 'results') renderSub(); });      // (an answer asked for a player you no longer are - a transfer taken while it was out - is not fresh: the next look asks again)
     return e;
   }
   function loadBoard() { boardOf(S.track, S.bbike || 'all', true); renderMenu(); }
