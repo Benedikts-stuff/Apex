@@ -9,10 +9,13 @@
    (an id alone proves nothing, nor does a name). A code that is no lobby code (5 of A-Z 0-9): proven false for all; without a code no
    proven at all, the answer as it always was. Public ids and proofs only, never a secret: the secret's hash is read only to check a
    proof - never sent, kept or logged. A pair whose id is not an id is left out with its pf, an id again keeps its first pair, 8 pairs at
-   the most (the first 8), an id without a player is left out of the answer; none left: { players: {} }. */
+   the most (the first 8), an id without a player is left out of the answer; none left: { players: {} }.
+   A player with weekly wins (WOCHE, api/_challenge.js) has wins and lastWin (the latest won week's index) as well; none when they cannot
+   be had (the rest as ever). */
 'use strict';
 const crypto = require('crypto');
 const { route, send, db, UUID, standing } = require('./_lib.js');
+const C = require('./_challenge.js');
 const CODE = /^[A-Z0-9]{5}$/, PF = /^[0-9a-f]{32}$/, DAY = 86400000;
 const proof = (k, code, id, d) => crypto.createHmac('sha256', k).update('apex-lobby|' + code + '|' + id + '|' + d).digest('hex').slice(0, 32);
 const same = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };
@@ -22,12 +25,13 @@ const api = module.exports = route(['GET'], async (req, res) => {
   const P = pairs.slice(0, 8), ids = P.map((p) => p[0]);
   if (!ids.length) return send(res, 200, { players: {} }, 'no-store');
   const lobby = q.code != null, code = typeof q.code === 'string' && CODE.test(q.code) ? q.code : null;
-  const [names, S, keys] = await Promise.all([db('players?select=id,name&id=in.(' + ids.join(',') + ')'), standing(ids, { fresh: true }),
-    code ? db('players?select=id,secret_hash&id=in.(' + ids.join(',') + ')') : null]);
+  const [names, S, keys, W] = await Promise.all([db('players?select=id,name&id=in.(' + ids.join(',') + ')'), standing(ids, { fresh: true }),
+    code ? db('players?select=id,secret_hash&id=in.(' + ids.join(',') + ')') : null, C.wins().catch(() => ({}))]);
   const name = new Map((names || []).map((p) => [p.id, p.name])), key = new Map((keys || []).map((p) => [p.id, p.secret_hash])), d = Math.floor(api.now() / DAY), players = {};
   for (const [id, pf] of P) {
     if (!name.has(id) || !S[id]) continue;
     players[id] = { name: name.get(id), badge: S[id].badge, tiers: S[id].tiers, bests: S[id].bests };
+    if (W[id] && W[id].wins >= 1) Object.assign(players[id], { wins: W[id].wins, lastWin: W[id].last });
     if (lobby) { const k = key.get(id); players[id].proven = !!code && PF.test(pf) && typeof k === 'string' && [d - 1, d, d + 1].some((x) => same(pf, proof(k, code, id, x))); }
   }
   send(res, 200, { players }, 'no-store');

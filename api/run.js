@@ -3,12 +3,16 @@
    A circuit: { player, track, bike, time, lap, chain, tape, best } - one lap of a session of free laps, each lap in turn (the chain:
    api/_chain.js). Every lap is checked, so the next can start where the server's bike was; only the ones the browser marks as its best
    are written down. The answer carries the chain's next link.
-   physics: the browser's AX.PHYSICS (js/physv.js); other physics than the server's is turned away as 'version'. The tape may come compressed (tz: gzip, base64). Only a player's best per track, bike and weather (a tape's own: dry unless it says wet) is kept, with its tape (the ghost). */
+   physics: the browser's AX.PHYSICS (js/physv.js); other physics than the server's is turned away as 'version'. The tape may come compressed (tz: gzip, base64). Only a player's best per track, bike and weather (a tape's own: dry unless it says wet) is kept, with its tape (the ghost).
+   week: a ride in the weekly challenge (WOCHE) is sent with the week's index (an integer; anything else is no WOCHE ride). Once ridden
+   again - every lap of a circuit, a best or not - it goes into the week as well (api/_challenge.js C.submit), and both answers carry
+   week: { index, counted: true, improved, best (ms), place, of } or { index, counted: false, reason }. That never fails the run. */
 'use strict';
 const zlib = require('zlib');
 const { route, send, db, player, track, httpErr, limit, ipKey, PHYSICS, forget } = require('./_lib.js');
 const { verify, verifyLap, versionOk, deviceOf, steerAssistOf } = require('./_verify.js');
 const chain = require('./_chain.js');
+const C = require('./_challenge.js');
 
 const unzip = (tz) => { try { return JSON.parse(zlib.gunzipSync(Buffer.from(String(tz), 'base64'), { maxOutputLength: 32 << 20 }).toString('utf8')); } catch (e) { return null; } };
 const zip = (o) => 'gz:' + zlib.gzipSync(JSON.stringify(o)).toString('base64');
@@ -26,10 +30,14 @@ module.exports = route(['POST'], async (req, res, body) => {
   await limit('run:' + p.id, 60, 20); await limit('run-ip:' + ipKey(req), 60, 40);
 
   let v, keep, out = {};
+  // a WOCHE ride, once verified: into the week (its own try/catch in C.submit, which never throws); level, weather, device and the
+  // LENKHILFE off the tape as apex_submit gets them (a circuit's keep is that tape with the ghost's start)
+  const toWeek = async () => { if (Number.isInteger(body.week)) out.week = await C.submit({ week: body.week, pid: p.id, track: tr.t.id, hash: tr.hash, bike,
+    weather: tape.weather || 'dry', level: String(tape.level || 'pro'), device: deviceOf(tape), steerAssist: steerAssistOf(tape), timeMs: Math.round(v.time * 1000), tape }); };
   if (tr.t.open) {
     v = verify(tr, bike, tape, claimed);
     if (!v.ok) return send(res, 200, { ok: false, reason: v.reason });
-    keep = tape;
+    keep = tape; await toWeek();
   } else {
     if (!chain.ok) throw httpErr(503, 'chain');
     const who = { pid: p.id, track: tr.t.id, hash: tr.hash, bike };
@@ -38,6 +46,7 @@ module.exports = route(['POST'], async (req, res, body) => {
     v = verifyLap(tr, bike, tape, claimed, body.lap, from);
     if (!v.ok) return send(res, 200, { ok: false, reason: v.reason });
     out.chain = chain.make(who, v.next); out.at = v.next.at;      // the next lap's piece of tape starts at this step
+    await toWeek();      // (every lap counts for the week, not only a best)
     if (!body.best) return send(res, 200, Object.assign({ ok: true, time: v.time, kept: false }, out));      // checked, the chain goes on; not a best
     // the lap as a ghost: its piece of tape, starting from the server's own bike at the checkpoint, and where the line is in it
     keep = Object.assign({}, tape, { snap: v.ghost.snap, elec0: v.ghost.elec0, lead: v.ghost.lead, lap: v.lap });

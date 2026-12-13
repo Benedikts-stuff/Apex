@@ -5,11 +5,44 @@
      for the weeks before the current one and kept 10 minutes (in this instance's memory) - though not in a week's first 2 minutes,
      while late runs of the week before can still land.
    - the SQL not run yet: PostgREST answers 404 for a function it does not know. That is remembered 10 minutes and said once in the
-     log, then asked again, so running the SQL is picked up without a deploy. Any other failure: no wins, said, not kept. */
+     log, then asked again, so running the SQL is picked up without a deploy. Any other failure: no wins, said, not kept.
+   - a verified ride handed in in WOCHE (POST /api/run with week): C.submit() writes it into the week (apex_challenge_submit) if it is
+     the server's week, the week's track, bike and weather, and no copy of a stored run (below). */
 'use strict';
+const zlib = require('zlib');
 const { AX, db } = require('./_lib.js');
 const KEEP_MS = 600000, SETTLE_MS = 120000;
 let kept = null, missingAt = null, warned = false;      // kept: { before, t, v }, the wins of the weeks before `before`, asked at t
+
+/* the copy check: /api/ghost hands out every stored tape, and a tape is bound to no player (api/_verify.js), so a rider could hand in
+   another's ride as his own and win a week with it. A week's ride is held against the stored runs of its track (as it is now), bike and
+   weather that are at most 1 s faster or slower: other riders', and his own from before this week (the week counts only rides of this
+   week). Where its inputs agree with one in 95 % of its steps or more - the six inputs each within 0.01 and the flags, from each tape's
+   first step; never the positions (st) or the start (snap), which a copy can change without changing the ride - it is a copy: not
+   counted for the week (on the board it stays). A bot or a much changed copy is not caught (the spec's known limit). */
+const NEAR = 0.01, SAME = 0.95;
+const unpack = (d) => (d.startsWith('gz:') ? JSON.parse(zlib.gunzipSync(Buffer.from(d.slice(3), 'base64')).toString('utf8')) : JSON.parse(d));      // (as api/ghost.js: stored compressed, or as plain JSON)
+const steps = (packed) => AX.unpackTape(Object.assign({}, packed, { st: [] }));      // (every step's inputs and flags; the positions left out)
+// the share of a's steps that b has the same in
+function agree(a, b) {
+  let k = 0;
+  for (let i = 0, m = Math.min(a.n, b.n); i < m; i++) {
+    let same = Math.abs(a.fl[i] - b.fl[i]) <= NEAR;
+    for (let j = 6 * i; same && j < 6 * i + 6; j++) same = Math.abs(a.inp[j] - b.inp[j]) <= NEAR;
+    if (same) k++;
+  }
+  return k / a.n;
+}
+// o as C.submit has it (its track, bike and weather the week's: nothing else goes into the request), start the week's (ms)
+async function copied(o, start) {
+  const near = await db('runs?select=id&track=eq.' + o.track + '&track_hash=eq.' + o.hash + '&bike=eq.' + o.bike + '&weather=eq.' + o.weather + '&time_ms=gte.' + (o.timeMs - 1000)
+    + '&time_ms=lte.' + (o.timeMs + 1000) + '&or=(player_id.neq.' + o.pid + ',created_at.lt.' + new Date(start).toISOString() + ')&limit=10') || [];
+  const ids = near.map((r) => r && r.id).filter(Number.isSafeInteger);
+  if (!ids.length) return false;
+  const mine = steps(o.tape), tapes = await db('tapes?select=run_id,data&run_id=in.(' + ids.join(',') + ')') || [];
+  return tapes.some((t) => agree(mine, steps(unpack(t.data))) >= SAME);
+}
+
 const C = module.exports = {
   now: () => Date.now(),      // (the server's clock; tools/net/challenge.check.js puts in its own)
   current: () => AX.Challenge.week(C.now()),
@@ -31,6 +64,30 @@ const C = module.exports = {
     for (const r of rows || []) if (r && r.wins >= 1) v[r.player_id] = { wins: r.wins, last: r.last_week };
     if (now - w.start >= SETTLE_MS) kept = { before, t: now, v };
     return v;
+  },
+  /* a verified ride handed in in WOCHE: { week (the index it was sent with), pid, track, hash (the track's print), bike, weather, level,
+     device, steerAssist, timeMs (as the server rode it), tape (packed) }. Into the week's list if it was handed in in the server's week
+     (else 'late': ridden on Sunday, handed in on Monday - it counts for no week), on its track, bike and weather (else 'combo') and is no
+     copy (else 'copy'). Answers { index (the server's week), counted: true, improved, best (ms), place, of } or { index, counted: false,
+     reason }: 'off' the SQL not run yet (not said: every WOCHE ride would say it again), 'error' any other failure (said). Never throws:
+     the run is answered as ever. */
+  async submit(o) {
+    const w = C.current(), no = (reason) => ({ index: w.index, counted: false, reason });
+    try {
+      if (o.week !== w.index) return no('late');
+      if (!AX.Challenge.matches(w.index, o.track, o.bike, o.weather)) return no('combo');
+      if (await copied(o, w.start)) return no('copy');
+    } catch (e) { console.warn('challenge: a run not checked for the week (' + e.message + ')'); return no('error'); }
+    let k;
+    try {
+      [k] = await db('rpc/apex_challenge_submit', { method: 'POST', body: { p_week: w.index, p_player: o.pid, p_track: o.track, p_bike: o.bike, p_weather: o.weather,
+        p_level: o.level, p_device: o.device, p_steer_assist: o.steerAssist, p_time_ms: o.timeMs } }) || [];
+      if (!k) throw new Error('no answer');
+    } catch (e) {
+      if (C.missing(e)) return no('off');
+      console.warn('challenge: a run not written into the week (' + e.message + ')'); return no('error');
+    }
+    return { index: w.index, counted: true, improved: k.o_improved, best: k.o_best_ms, place: k.o_rank, of: k.o_total };
   },
   reset() { kept = null; missingAt = null; warned = false; }      // (for the checks)
 };

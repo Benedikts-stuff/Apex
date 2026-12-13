@@ -9,20 +9,31 @@
    And api/_challenge.js C.wins(): no call before week 1 (no week finished), a success kept 10 minutes per week (not in a week's first
    2 minutes, while late runs of the week before can still land), a missing function (404) remembered 10 minutes and said once,
    any other failure said and not kept.
-   The made-up database is strict: it answers only the three apex_challenge_ functions (with exactly their parameters), and runs? /
-   players? for standing() (select and eq. / in.(..) on the table's columns); anything else throws and fails the case. */
+   POST /api/run with week (api/_challenge.js C.submit), on tapes the AI rides here: a WOCHE ride of the server's week on its track, bike
+   and weather goes into the week (apex_challenge_submit, with what apex_submit gets), also a circuit lap that is no best; else it says
+   why not - 'late' (another week), 'combo', 'copy' (its inputs those of a stored run within 1 s: another rider's, or his own from before
+   the week; not when the start snap or st differ, nor for another ride of the same ms), 'off' (the SQL not run), 'error' - and the run
+   is answered and kept as ever. Without an integer week the answer is the usual 9 keys and nothing of the week is asked. The wins on
+   /api/board rows (wins) and /api/ranks players (wins, lastWin), only a winner's, and nothing else changed when they cannot be had.
+   The made-up database is strict: it answers only the functions the server calls (with exactly their parameters; apex_submit and
+   apex_challenge_submit keep what they get, as the SQL does), and runs? / players? / tapes? with select, eq. / neq. / in.(..) on the
+   table's columns, gte. / lte. / lt. on a number or an ISO time, or=(..) and limit; anything else throws and fails the case. */
 'use strict';
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-process.env.APEX_SUPABASE_URL = 'http://db.test'; process.env.APEX_SUPABASE_SECRET_KEY = 'sb_test';      // (a database made up here: fetch below)
+const zlib = require('zlib');
+process.env.APEX_SUPABASE_URL = 'http://db.test'; process.env.APEX_SUPABASE_SECRET_KEY = 'sb_test';      // (a database made up here: fetch below; the chain signs with this key too)
 const lib = require('../../api/_lib.js');
 const { AX } = lib;
 const LIB_LOADS_IT = !!(AX.Challenge && typeof AX.Challenge.week === 'function');      // (before anything else is required: only api/_lib.js can have loaded it)
 const need = (m) => { try { return { api: require(m) }; } catch (e) { return { why: e.message.split('\n')[0] }; } };
 const cMod = need('../../api/_challenge.js'), chMod = need('../../api/challenge.js');
+const runMod = need('../../api/run.js'), boardMod = need('../../api/board.js'), ranksMod = need('../../api/ranks.js');
 const C = () => { assert(cMod.api, 'api/_challenge.js: ' + cMod.why); return cMod.api; };
 const api = () => { assert(chMod.api, 'api/challenge.js: ' + chMod.why); return chMod.api; };
+const mod = (m, name) => { assert(m.api, name + ': ' + m.why); return m.api; };
+require('../../js/ai.js');      // (the server does not need the AI; the recordings here do)
 const M = AX.Medals;
 const ROOT = path.join(__dirname, '..', '..');
 
@@ -31,6 +42,7 @@ const uid = (n) => 'abcdef00-0000-4000-8000-' + String(n).padStart(12, '0');
 const NAMES = ['Anna', 'Ben', 'Cleo', 'Dario', 'Ella', 'Fynn', 'Greta', 'Hugo', 'Ida'];
 const ID = Object.fromEntries(NAMES.map((n, i) => [n, uid(i + 1)]));
 const NOBODY = uid(999);
+const SECRET = (id) => 'a-secret-of-twenty-chars-' + id;      // (each rider's, as his browser keeps it; the made-up players table holds its hash)
 const PRINT = Object.fromEntries(AX.TRACK_ORDER.filter((id) => AX.TRACKS[id]).map((id) => [id, lib.track(id).hash]));
 const RUNS = [];
 for (const [tr, bike] of Object.entries({ pass: 'corsa', waldring: 'strada', waldmoto: 'supermoto', capovento: 'tempesta', mesaroja: 'fumo' }))
@@ -44,40 +56,82 @@ const row = (name, ms, o) => Object.assign({ player_id: ID[name], name, time_ms:
 const out = (r, k, me, o) => Object.assign({ place: k + 1, name: r.name, me: !!me, time: r.time_ms / 1000, level: r.level, device: r.device, steerAssist: r.steer_assist, badge: BADGE(r.name) }, o);
 
 /* the made-up database: WEEKS[index] the rows of a week, WINS what apex_challenge_wins answers, FAIL[name] a status for that function
-   ('runs' for standing's request); every call recorded, a request it does not model goes to `wrong` and throws */
-let WEEKS = {}, WINS = [], FAIL = {}, calls = [], wrong = [];
+   ('runs' / 'tapes' for those tables); STORE the stored runs beside RUNS (with their tapes: data), as apex_submit keeps them, CH the
+   weekly bests apex_challenge_submit keeps, BOARD what apex_board answers; every call recorded, a request it does not model goes to
+   `wrong` and throws */
+let WEEKS = {}, WINS = [], FAIL = {}, calls = [], wrong = [], STORE = [], CH = {}, BOARD = [], seq = 0;
 const COLS = { runs: ['id', 'player_id', 'track', 'track_hash', 'bike', 'level', 'elec', 'time_ms', 'physics', 'snaps', 'created_at', 'weather', 'device', 'steer_assist'],
-  players: ['id', 'name', 'secret_hash', 'created_at'] };
+  players: ['id', 'name', 'secret_hash', 'created_at'], tapes: ['run_id', 'data'] };
+const ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/, NUM = { id: 1, run_id: 1, time_ms: 1 };
 function table(name, q, rows) {
   const cols = COLS[name], no = (kv) => { throw new Error('the made-up database does not model ' + name + '?..' + kv + ' (in ' + q + ')'); };
-  let sel = null;
+  // one filter: eq. / neq. / in.(..) on a column, gte. / lte. / lt. on a number column (a whole number) or created_at (an ISO time)
+  const test = (k, f, kv) => {
+    const m = /^(eq|neq|in|gte|lte|lt)\.(.*)$/.exec(f); if (!cols.includes(k) || !m) no(kv);
+    const op = m[1], v = m[2];
+    if (op === 'in') { const list = ((/^\((.*)\)$/.exec(v) || no(kv))[1]).split(','); return (r) => list.includes(String(r[k])); }
+    if (op === 'eq' || op === 'neq') return (r) => (op === 'neq') !== (String(r[k]) === v);
+    const num = NUM[k] === 1; if (num ? !/^-?\d+$/.test(v) : !(k === 'created_at' && ISO.test(v))) no(kv);
+    const x = num ? Number(v) : Date.parse(v), y = (r) => (num ? Number(r[k]) : Date.parse(r[k]));
+    return op === 'gte' ? (r) => y(r) >= x : op === 'lte' ? (r) => y(r) <= x : (r) => y(r) < x;
+  };
+  let sel = null, lim = null;
   for (const kv of (q.split('?')[1] || '').split('&')) {
     if (!kv) continue;
     const i = kv.indexOf('='), k = i > 0 ? kv.slice(0, i) : '', v = kv.slice(i + 1);
     if (k === 'select') { sel = v.split(','); if (sel.some((c) => !cols.includes(c))) no(kv); continue; }
-    const m = /^(eq|in)\.(.*)$/.exec(v); if (!cols.includes(k) || !m) no(kv);
-    const list = m[1] === 'in' ? ((/^\((.*)\)$/.exec(m[2]) || no(kv))[1]).split(',') : [m[2]];
-    rows = rows.filter((r) => list.includes(String(r[k])));
+    if (k === 'limit') { if (!/^[1-9]\d*$/.test(v)) no(kv); lim = Number(v); continue; }
+    if (k === 'or') {      // (or=(a.op.v,b.op.v): a row any of them holds for)
+      const any = ((/^\((.*)\)$/.exec(v) || no(kv))[1]).split(',').map((f) => { const d = f.indexOf('.'); return test(d > 0 ? f.slice(0, d) : '', f.slice(d + 1), kv); });
+      rows = rows.filter((r) => any.some((p) => p(r))); continue;
+    }
+    rows = rows.filter(test(k, v, kv));
   }
+  if (lim != null) rows = rows.slice(0, lim);
   return sel ? rows.map((r) => Object.fromEntries(sel.map((c) => [c, r[c] === undefined ? null : r[c]]))) : rows;
 }
-const RPC = { apex_challenge_board: ['p_week', 'p_limit'], apex_challenge_place: ['p_week', 'p_player'], apex_challenge_wins: ['p_before'] };
+const RPC = { apex_challenge_board: ['p_week', 'p_limit'], apex_challenge_place: ['p_week', 'p_player'], apex_challenge_wins: ['p_before'],
+  apex_challenge_submit: ['p_week', 'p_player', 'p_track', 'p_bike', 'p_weather', 'p_level', 'p_device', 'p_steer_assist', 'p_time_ms'],
+  apex_hit: ['p_key', 'p_window', 'p_max'], apex_board: ['p_track', 'p_hash', 'p_bike', 'p_limit'], apex_rank: ['p_track', 'p_hash', 'p_bike', 'p_player', 'p_weather'],
+  apex_submit: ['p_player', 'p_track', 'p_hash', 'p_bike', 'p_level', 'p_elec', 'p_time_ms', 'p_physics', 'p_snaps', 'p_tape', 'p_weather', 'p_device', 'p_steer_assist'] };
 const IS_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+// a weekly time as the SQL takes it (the weather, device and LENKHILFE it raises for when missing; the level as runs hold it)
+const weekly = (b) => typeof b.p_track === 'string' && typeof b.p_bike === 'string' && ['dry', 'wet'].includes(b.p_weather) && ['easy', 'sport', 'pro'].includes(b.p_level)
+  && ['keys', 'pad'].includes(b.p_device) && typeof b.p_steer_assist === 'boolean' && Number.isInteger(b.p_time_ms) && b.p_time_ms > 0;
+const isoNow = () => new Date(C().now()).toISOString();
 global.fetch = async (url, o) => {
   const q = String(url).replace('http://db.test/rest/v1/', ''), body = o && o.body ? JSON.parse(o.body) : null; calls.push({ q, body, method: (o && o.method) || 'GET' });
   const ok = (ans) => ({ ok: true, status: 200, text: async () => JSON.stringify(ans) });
   const fail = (st, what) => ({ ok: false, status: st, text: async () => JSON.stringify(st === 404 ? { code: 'PGRST202', message: 'Could not find the function public.' + what + ' in the schema cache' } : { code: 'XX000', message: 'boom' }) });
   const bad = (why) => { wrong.push(why + ' (' + q + ' ' + JSON.stringify(body) + ')'); throw new Error('the made-up database does not model ' + why); };
   try {
-    if (q.startsWith('runs?')) return FAIL.runs ? fail(FAIL.runs, 'runs') : ok(table('runs', q, RUNS));
-    if (q.startsWith('players?')) return ok(table('players', q, NAMES.map((n) => ({ id: ID[n], name: n }))));
+    if (q.startsWith('runs?')) return FAIL.runs ? fail(FAIL.runs, 'runs') : ok(table('runs', q, RUNS.concat(STORE)));
+    if (q.startsWith('tapes?')) return FAIL.tapes ? fail(FAIL.tapes, 'tapes') : ok(table('tapes', q, STORE.map((r) => ({ run_id: r.id, data: r.data }))));
+    if (q.startsWith('players?')) return ok(table('players', q, NAMES.map((n) => ({ id: ID[n], name: n, secret_hash: lib.sha(SECRET(ID[n])) }))));
   } catch (e) { bad(e.message); }
   const f = /^rpc\/(\w+)$/.exec(q), keys = f && RPC[f[1]];
   if (!keys) bad('this request');
   if ((o && o.method) !== 'POST' || !body || JSON.stringify(Object.keys(body).sort()) !== JSON.stringify(keys.slice().sort())) bad('these parameters');
   if (('p_week' in body && !Number.isInteger(body.p_week)) || ('p_limit' in body && !Number.isInteger(body.p_limit)) || ('p_before' in body && !Number.isInteger(body.p_before))
-    || ('p_player' in body && !IS_ID.test(body.p_player))) bad('these values');
+    || ('p_player' in body && !IS_ID.test(body.p_player)) || (f[1] === 'apex_challenge_submit' && !weekly(body))) bad('these values');
   if (FAIL[f[1]]) return fail(FAIL[f[1]], f[1]);
+  if (f[1] === 'apex_hit') return ok(true);
+  if (f[1] === 'apex_board') return ok(BOARD);
+  if (f[1] === 'apex_rank') return ok([{ rank: 3, total: 9, run_id: 5, time_ms: 70000 }]);
+  if (f[1] === 'apex_submit') {      // (one best per player, track, print, bike and weather, kept with its tape; the older one goes)
+    const same = (r) => r.player_id === body.p_player && r.track === body.p_track && r.track_hash === body.p_hash && r.bike === body.p_bike && r.weather === body.p_weather;
+    const old = STORE.find(same);
+    if (old && old.time_ms <= body.p_time_ms) return ok([{ o_run_id: old.id, o_improved: false, o_best_ms: old.time_ms }]);
+    const run = { id: ++seq, player_id: body.p_player, track: body.p_track, track_hash: body.p_hash, bike: body.p_bike, weather: body.p_weather, level: body.p_level, time_ms: body.p_time_ms, created_at: isoNow(), data: body.p_tape };
+    STORE = STORE.filter((r) => !same(r)).concat(run);
+    return ok([{ o_run_id: run.id, o_improved: true, o_best_ms: run.time_ms }]);
+  }
+  if (f[1] === 'apex_challenge_submit') {      // (a player's first time of the week kept, a later one only when faster; the place by time, then who was first)
+    const wk = CH[body.p_week] || (CH[body.p_week] = new Map()), had = wk.get(body.p_player), improved = !had || body.p_time_ms < had.ms;
+    if (improved) wk.set(body.p_player, { ms: body.p_time_ms, at: ++seq });
+    const me = wk.get(body.p_player), all = [...wk.values()];
+    return ok([{ o_improved: improved, o_best_ms: me.ms, o_rank: 1 + all.filter((r) => r.ms < me.ms || (r.ms === me.ms && r.at < me.at)).length, o_total: all.length }]);
+  }
   const list = WEEKS[body.p_week] || [];
   if (f[1] === 'apex_challenge_board') return ok(list.slice(0, body.p_limit).map((r, k) => Object.assign({ rank: k + 1, total: list.length }, r)));
   if (f[1] === 'apex_challenge_place') { const k = list.findIndex((r) => r.player_id === body.p_player); return ok(k < 0 ? [] : [{ rank: k + 1, total: list.length, time_ms: list[k].time_ms }]); }
@@ -85,13 +139,16 @@ global.fetch = async (url, o) => {
 };
 const rpcCalls = (name) => calls.filter((c) => c.q === 'rpc/' + name);
 const winsCalls = () => rpcCalls('apex_challenge_wins');
+const weekCalls = () => calls.filter((c) => c.q.startsWith('rpc/apex_challenge_'));
+const copyCalls = () => calls.filter((c) => c.q.startsWith('runs?') && c.q.includes('time_ms='));      // (the copy check's; standing asks runs? without it)
+const tapeCalls = () => calls.filter((c) => c.q.startsWith('tapes?'));
 
 // what the server says in its log while a case runs (kept out of the output; a case looks at it)
 let said = [];
 for (const k of ['log', 'info', 'warn', 'error', 'debug']) console[k] = (...a) => { said.push(k + ': ' + a.map(String).join(' ')); };
 const print = (s) => process.stdout.write(s + '\n');
 const ALL_IDS = NAMES.map((n) => ID[n]).concat(NOBODY);
-const clean = () => { if (cMod.api) C().reset(); for (const id of ALL_IDS) lib.forget(id); WEEKS = {}; WINS = []; FAIL = {}; calls = []; wrong = []; said = []; };
+const clean = () => { if (cMod.api) C().reset(); for (const id of ALL_IDS) lib.forget(id); WEEKS = {}; WINS = []; FAIL = {}; calls = []; wrong = []; said = []; STORE = []; CH = {}; BOARD = []; };
 const ANSWERS = [];      // (every answer of the run: the last case looks for secrets and ids in them)
 const resOf = () => ({ headers: {}, setHeader(k, v) { this.headers[k] = v; }, end(t) { this.text = t; this.out = JSON.parse(t); ANSWERS.push(t); } });
 // GET /api/challenge with the server's clock at `at` (an ISO time or ms)
@@ -105,6 +162,49 @@ const keys = (o) => Object.keys(o).sort();
 const FULL = ['available', 'me', 'now', 'of', 'prev', 'rows', 'week'], OFF = ['available', 'now', 'week'];
 const W2 = { start: Date.parse('2027-01-10T23:00:00Z'), end: Date.parse('2027-01-17T23:00:00Z') };      // (week 2: KW 2 of 2027)
 const MIN = 60000;
+
+/* the AI rides a track on a bike, dry, on the keys - to the top of a pass, or to the end of a circuit's first lap - taped the way the
+   game does (as tools/net/verify-weather.js and ranks.check.js record): the packed tape and its time */
+const H = 1 / 120;
+function record(trackId, bike, pace, seed) {
+  const t = lib.track(trackId).t, b = new AX.Bike(AX.BIKES[bike], t, { assist: AX.makeAssist('pro'), isPlayer: true, weather: 'dry' }); b.placeOnGrid(0);
+  const ai = new AX.AIRider(b, t, pace, seed); ai.react = 0; const e0 = Object.assign({}, b.assist.elec), snap = AX.snapBike(b);
+  const inp = [], fl = [], st = [], q = {}; let time = null;
+  if (!t.open) b.onLap = (_, lap, lapTime) => { if (lap === 1 && lapTime > 0) time = lapTime; };
+  for (let i = 0; i < 120 * 400 && time == null; i++) {
+    const a = ai.update(H, [b], i * H); Object.assign(a, { analog: false, steerAnalog: false });
+    AX.quantInput(a, q); b.step(H, q);
+    inp.push(q.steer, q.throttle, q.brake, q.rearBrake, q.bodyX, q.bodyY); fl.push(AX.packFlags(q));
+    if (i % 4 === 0) for (const k of AX.TAPE_ST) st.push(b[k] || 0);
+    if (t.open && b.sPrev >= t.finishS) { const over = b.sPrev - t.finishS; time = b.time - (b.speed > 1 ? over / b.speed : 0); }
+    assert(!b.crashed, 'the AI fell at step ' + i);
+  }
+  assert(time != null, 'the AI did not finish');
+  return { packed: AX.packTape({ n: fl.length, snap, inp, fl, st, ev: [], level: 'pro', elec0: e0, weather: 'dry' }), time };
+}
+/* the tapes, recorded once (well under a second each): A and B two rides up the Pass on the Saetta (week 5's) 0.05 s apart, K one on the
+   Corsa, L a lap of Capo Vento on the Corsa (week 0's) */
+let REC = null;
+const rec = () => REC || (REC = { A: record('pass', 'saetta', 0.85, 3), B: record('pass', 'saetta', 0.85, 4), K: record('pass', 'corsa', 0.85, 3), L: record('capovento', 'corsa', 0.85, 3) });
+const msOf = (r) => Math.round(r.time * 1000);
+const zipped = (o) => 'gz:' + zlib.gzipSync(JSON.stringify(o)).toString('base64');
+// a stored run on the Pass, Saetta, dry (week 5's), with its tape as apex_submit keeps it ('gz:' + base64) or, plain JSON, as older ones
+const stored = (who, r, o, plain) => Object.assign({ id: ++seq, player_id: ID[who], track: 'pass', track_hash: PRINT.pass, bike: 'saetta', weather: 'dry', level: 'pro',
+  time_ms: msOf(r), created_at: '2027-02-01T08:00:00.000Z' }, o, { data: plain ? JSON.stringify(r.packed) : zipped(r.packed) });
+/* POST /api/run as the game sends it, by `who`, with the server's clock at `at`: r a recorded tape, o the rest of the body (the Pass on
+   the Saetta unless it says otherwise) */
+async function post(at, who, r, o) {
+  C().now = () => Date.parse(at);
+  const res = resOf(), body = Object.assign({ player: { id: ID[who], secret: SECRET(ID[who]) }, track: 'pass', bike: 'saetta', time: r.time, tape: r.packed, physics: lib.PHYSICS }, o);
+  await mod(runMod, 'api/run.js')({ method: 'POST', body, headers: {} }, res);
+  assert.deepStrictEqual(wrong, [], 'a request the made-up database does not model');
+  assert.strictEqual(res.statusCode, 200, res.text + ' ' + said.join(' | '));
+  return res;
+}
+const W5 = '2027-02-01T12:00:00Z', W5_START = '2027-01-31T23:00:00.000Z';      // (week 5, KW 5: the Pass, the Saetta, clear)
+const NINE = ['best', 'improved', 'kept', 'ok', 'rank', 'rankAll', 'runId', 'snaps', 'time'], NINE_WEEK = NINE.concat('week').sort();
+const copyQuery = (track, ms, pid, start) => 'runs?select=id&track=eq.' + track + '&track_hash=eq.' + PRINT[track] + '&bike=eq.' + (track === 'pass' ? 'saetta' : 'corsa')
+  + '&weather=eq.dry&time_ms=gte.' + (ms - 1000) + '&time_ms=lte.' + (ms + 1000) + '&or=(player_id.neq.' + pid + ',created_at.lt.' + start + ')&limit=10';
 
 let bad = 0;
 const T = {
@@ -227,6 +327,132 @@ const T = {
     assert.strictEqual(C().missing(new Error('database 404: {"code":"PGRST202"}')), true);
     assert.strictEqual(C().missing(new Error('database 500: boom')), false); assert.strictEqual(C().missing(new Error('no database configured')), false);
   },
+  'a WOCHE pass run counts: the 9 keys and week, the week\'s RPC with what apex_submit got, the copy check asked as it should be': async () => {
+    clean(); const { A } = rec();
+    const res = await post(W5, 'Ella', A, { week: 5, time: A.time + 0.03 }), t = Math.round(res.out.time * 1000);      // (claimed a little off: the server's time counts)
+    assert.strictEqual(t, msOf(A)); assert.deepStrictEqual(keys(res.out), NINE_WEEK); assert(res.out.ok && res.out.kept && res.out.improved, res.text);
+    assert.deepStrictEqual(res.out.week, { index: 5, counted: true, improved: true, best: t, place: 1, of: 1 });
+    assert.strictEqual(rpcCalls('apex_challenge_submit').length, 1); assert.strictEqual(rpcCalls('apex_submit').length, 1);
+    const wk = rpcCalls('apex_challenge_submit')[0].body, run = rpcCalls('apex_submit')[0].body;
+    assert.deepStrictEqual(wk, { p_week: 5, p_player: ID.Ella, p_track: 'pass', p_bike: 'saetta', p_weather: 'dry', p_level: run.p_level, p_device: run.p_device,
+      p_steer_assist: run.p_steer_assist, p_time_ms: run.p_time_ms });
+    assert.deepStrictEqual([run.p_level, run.p_device, run.p_steer_assist, run.p_weather, run.p_time_ms], ['pro', 'keys', false, 'dry', t]);
+    assert.deepStrictEqual(copyCalls().map((c) => c.q), [copyQuery('pass', t, ID.Ella, W5_START)]);
+    assert.strictEqual(tapeCalls().length, 0, 'tapes asked for with no stored run near it'); assert.deepStrictEqual(said, []);
+  },
+  'late: a run of another week counts for none (no week RPC, no copy check), kept on the board all the same': async () => {
+    const { A } = rec();
+    for (const [at, week] of [[W5, 4], ['2027-01-31T23:01:00Z', 4], [W5, 6], [W5, -1]]) {      // (ridden on Sunday 23:58, handed in on Monday 0:01)
+      clean(); const res = await post(at, 'Ella', A, { week });
+      assert.deepStrictEqual(res.out.week, { index: 5, counted: false, reason: 'late' }, at + ' ' + week); assert(res.out.ok && res.out.kept, res.text);
+      assert.deepStrictEqual(keys(res.out), NINE_WEEK); assert.strictEqual(rpcCalls('apex_submit').length, 1);
+      assert.deepStrictEqual(weekCalls(), []); assert.deepStrictEqual(copyCalls(), []);
+    }
+    clean(); const res = await post(W5, 'Ella', rec().K, { bike: 'corsa', week: 4 });      // (late before combo)
+    assert.deepStrictEqual(res.out.week, { index: 5, counted: false, reason: 'late' });
+  },
+  'combo: another bike, or the week\'s bike on another track, counts for none': async () => {
+    const { K } = rec();
+    for (const [at, week, index] of [[W5, 5, 5], ['2026-12-28T12:00:00Z', 0, 0]]) {      // (week 5 is the Saetta's; week 0 the Corsa's, on Capo Vento)
+      clean(); const res = await post(at, 'Ella', K, { bike: 'corsa', week });
+      assert.deepStrictEqual(res.out.week, { index, counted: false, reason: 'combo' }); assert(res.out.ok && res.out.kept, res.text);
+      assert.deepStrictEqual(weekCalls(), []); assert.deepStrictEqual(copyCalls(), []);
+    }
+  },
+  'copy: another rider\'s stored tape within 1 s, also with st gone and the revs moved; his own from before the week; not one from this week, not another ride of the same ms': async () => {
+    const { A, B } = rec(), t = msOf(A), COPY = { index: 5, counted: false, reason: 'copy' };
+    clean(); STORE = [stored('Ben', A, { time_ms: t + 400 })];
+    let res = await post(W5, 'Ella', A, { week: 5 });
+    assert.deepStrictEqual(res.out.week, COPY); assert(res.out.ok && res.out.kept, res.text); assert.deepStrictEqual(weekCalls(), []);
+    assert.deepStrictEqual(tapeCalls().map((c) => c.q), ['tapes?select=run_id,data&run_id=in.(' + STORE[0].id + ')']);
+    // what a copier changes that the ride does not depend on: the positions to check against gone, the start's revs moved
+    const m = JSON.parse(JSON.stringify(A.packed)); delete m.st; m.snap.rpm += 50;
+    clean(); STORE = [stored('Ben', A, { time_ms: t - 700 })];
+    res = await post(W5, 'Ella', { packed: m, time: A.time }, { week: 5 });
+    assert(res.out.ok && res.out.kept, res.text); assert.deepStrictEqual(res.out.week, COPY); assert.deepStrictEqual(weekCalls(), []);
+    // his own ride, stored before the week began (a plain JSON tape, as older ones): handed in again it is no ride of this week
+    clean(); STORE = [stored('Ella', A, { created_at: '2027-01-31T22:59:59.999Z' }, true)];
+    res = await post(W5, 'Ella', A, { week: 5 });
+    assert.deepStrictEqual(res.out.week, COPY); assert.deepStrictEqual(weekCalls(), []);
+    // his own, stored this week: not looked at; it counts
+    clean(); STORE = [stored('Ella', A, { created_at: W5_START })];
+    res = await post(W5, 'Ella', A, { week: 5 });
+    assert.deepStrictEqual(res.out.week, { index: 5, counted: true, improved: true, best: t, place: 1, of: 1 }); assert.deepStrictEqual(tapeCalls(), []);
+    // another rider's own ride of the very same ms: looked at, not a copy (a fifth of its steps alike)
+    clean(); STORE = [stored('Ben', B, { time_ms: t })];
+    res = await post(W5, 'Ella', A, { week: 5 });
+    assert.deepStrictEqual(res.out.week, { index: 5, counted: true, improved: true, best: t, place: 1, of: 1 }); assert.strictEqual(tapeCalls().length, 1);
+    // what is the same: every input within 0.01 and the flags; a stored tape with all six inputs 0.008 off is a copy, one with the
+    // throttle 0.02 off or other flags in every step is not
+    const shift = (r, f) => { const p = JSON.parse(JSON.stringify(r.packed)); f(p.ch); return { packed: p, time: r.time }; };
+    for (const [why, ch, reason] of [['six inputs 0.008 off', (c) => { for (let k = 0; k < 6; k++) for (let i = 1; i < c[k].length; i += 2) c[k][i] += 0.008; }, 'copy'],
+      ['the throttle 0.02 off', (c) => { for (let i = 1; i < c[1].length; i += 2) c[1][i] += 0.02; }, null],
+      ['other flags', (c) => { c[6] = [0, AX.packFlags({ autoHang: true })]; }, null]]) {
+      clean(); STORE = [stored('Ben', shift(A, ch))];
+      res = await post(W5, 'Ella', A, { week: 5 });
+      assert.deepStrictEqual(res.out.week, reason ? COPY : { index: 5, counted: true, improved: true, best: t, place: 1, of: 1 }, why); assert.strictEqual(tapeCalls().length, 1, why);
+    }
+    // the same tape stored more than 1 s off, or with another bike, weather or print: not looked at
+    for (const o of [{ time_ms: t + 1001 }, { time_ms: t - 1001 }, { bike: 'corsa' }, { weather: 'wet' }, { track_hash: PRINT.kesselberg }]) {
+      clean(); STORE = [stored('Ben', A, o)];
+      res = await post(W5, 'Ella', A, { week: 5 });
+      assert.strictEqual(res.out.week.counted, true, JSON.stringify(o)); assert.deepStrictEqual(tapeCalls(), [], JSON.stringify(o));
+    }
+    assert.deepStrictEqual(said, []);
+  },
+  'off and error: the week\'s RPC at 404 is off, at 500 an error, the copy check failing an error (said); the run answered and kept': async () => {
+    const { A, B } = rec();
+    for (const [fail, reason, warned] of [[{ apex_challenge_submit: 404 }, 'off', 0], [{ apex_challenge_submit: 500 }, 'error', 1], [{ tapes: 500 }, 'error', 1], [{ runs: 500 }, 'error', 1],
+      [{ tapes: 404 }, 'error', 1]]) {      // (a 404 is 'off' only from the week's own RPC)
+      clean(); FAIL = fail; STORE = [stored('Ben', B, { time_ms: msOf(A) + 300 })];      // (a ride near it: the tapes are asked for)
+      const res = await post(W5, 'Ella', A, { week: 5 }), w = JSON.stringify(fail);
+      assert(res.out.ok === true && res.out.kept === true, w + ' ' + res.text); assert.deepStrictEqual(keys(res.out), NINE_WEEK, w);
+      assert.deepStrictEqual(res.out.week, { index: 5, counted: false, reason }, w); assert.strictEqual(rpcCalls('apex_submit').length, 1, w);
+      assert.strictEqual(said.length, warned, w + ': ' + said.join(' | ')); assert(said.every((s) => /^warn: /.test(s)), said.join(' | '));
+      if (!fail.apex_challenge_submit) assert.deepStrictEqual(weekCalls(), [], w);
+    }
+  },
+  'no week, no change: without an integer week the 9 keys, nothing of the week asked': async () => {
+    const { A } = rec();
+    for (const o of [{}, { week: '5' }, { week: 5.5 }, { week: null }, { week: [5] }, { week: true }]) {
+      clean(); STORE = [stored('Ben', A)];      // (a copy there to find, were it looked for)
+      const res = await post(W5, 'Ella', A, o), w = JSON.stringify(o);
+      assert(res.out.ok && res.out.kept, w + ' ' + res.text); assert.deepStrictEqual(keys(res.out), NINE, w);
+      assert.deepStrictEqual(weekCalls(), [], w); assert.deepStrictEqual(copyCalls(), [], w); assert.deepStrictEqual(tapeCalls(), [], w);
+    }
+  },
+  'a circuit lap counts though it is no best: kept false, the chain, the week; apex_submit not asked, the week\'s RPC once': async () => {
+    const { L } = rec(), W0 = '2026-12-28T12:00:00Z', lap = { track: 'capovento', bike: 'corsa', lap: 1, chain: null, best: false, week: 0 };
+    clean(); let res = await post(W0, 'Ella', L, lap);
+    const t = Math.round(res.out.time * 1000);
+    assert.deepStrictEqual(keys(res.out), ['at', 'chain', 'kept', 'ok', 'time', 'week']);
+    assert.strictEqual(res.out.ok, true); assert.strictEqual(res.out.kept, false); assert(typeof res.out.chain === 'string' && Number.isInteger(res.out.at), res.text);
+    assert.deepStrictEqual(res.out.week, { index: 0, counted: true, improved: true, best: t, place: 1, of: 1 });
+    assert.strictEqual(rpcCalls('apex_submit').length, 0); assert.strictEqual(rpcCalls('apex_challenge_submit').length, 1);
+    assert.deepStrictEqual(rpcCalls('apex_challenge_submit')[0].body, { p_week: 0, p_player: ID.Ella, p_track: 'capovento', p_bike: 'corsa', p_weather: 'dry', p_level: 'pro',
+      p_device: 'keys', p_steer_assist: false, p_time_ms: t });
+    assert.deepStrictEqual(copyCalls().map((c) => c.q), [copyQuery('capovento', t, ID.Ella, '2026-12-27T23:00:00.000Z')]);
+    // the same lap as a best: kept, and the week's RPC gets what apex_submit gets
+    clean(); res = await post(W0, 'Ella', L, Object.assign({}, lap, { best: true }));
+    assert.deepStrictEqual(keys(res.out), NINE.concat('at', 'chain', 'week').sort()); assert.strictEqual(res.out.kept, true); assert.strictEqual(res.out.week.counted, true);
+    const wk = rpcCalls('apex_challenge_submit')[0].body, run = rpcCalls('apex_submit')[0].body;
+    assert.deepStrictEqual([wk.p_level, wk.p_device, wk.p_steer_assist, wk.p_weather, wk.p_time_ms], [run.p_level, run.p_device, run.p_steer_assist, run.p_weather, run.p_time_ms]);
+    // a lap without week: as ever
+    clean(); res = await post(W0, 'Ella', L, Object.assign({}, lap, { week: undefined }));
+    assert.deepStrictEqual(keys(res.out), ['at', 'chain', 'kept', 'ok', 'time']); assert.deepStrictEqual(weekCalls(), []); assert.deepStrictEqual(copyCalls(), []);
+  },
+  'retry: the same body again asks the week\'s RPC again, not improved; places come from it': async () => {
+    const { A, B } = rec(), t = msOf(A);
+    clean(); const one = await post(W5, 'Ella', A, { week: 5 });
+    assert.deepStrictEqual(one.out.week, { index: 5, counted: true, improved: true, best: t, place: 1, of: 1 });
+    const again = await post(W5, 'Ella', A, { week: 5 });      // (his own run of this week is stored now: not a copy of it)
+    assert.deepStrictEqual(again.out.week, { index: 5, counted: true, improved: false, best: t, place: 1, of: 1 }); assert.strictEqual(again.out.improved, false);
+    const ben = await post(W5, 'Ben', B, { week: 5 });      // (Ella's stored ride is near: looked at, no copy)
+    assert.deepStrictEqual(ben.out.week, { index: 5, counted: true, improved: true, best: msOf(B), place: 1, of: 2 }); assert(msOf(B) < t);
+    const third = await post(W5, 'Ella', A, { week: 5 });
+    assert.deepStrictEqual(third.out.week, { index: 5, counted: true, improved: false, best: t, place: 2, of: 2 });
+    assert.strictEqual(rpcCalls('apex_challenge_submit').length, 4); assert.strictEqual(tapeCalls().length, 2); assert.deepStrictEqual(said, []);
+  },
   'headers, method, secrets: no-store with player, public without; POST 405; no secret and no player id in any answer': async () => {
     clean(); WEEKS[2] = NAMES.map((n, k) => row(n, 80000 + k * 1000)); WEEKS[1] = WEEKS[2]; WINS = [{ player_id: ID.Anna, wins: 2, last_week: 1 }];
     const at = '2027-01-12T12:00:00Z';
@@ -241,6 +467,38 @@ const T = {
     assert(ANSWERS.length > 30, ANSWERS.length + ' answers');
     assert(!/secret/i.test(text), 'the word secret in an answer'); assert(!/player_id/.test(text), 'player_id in an answer');
     for (const id of ALL_IDS) assert(!text.includes(id) && !text.includes(id.toUpperCase()), 'a player id in an answer');
+  },
+  // (after the secrets case: an answer of /api/ranks has the players' public ids as its keys)
+  'wins on boards and ranks: only a winner\'s row and entry have wins (and lastWin); the wins failing or not there change nothing else': async () => {
+    const brow = (place, who, bike, o) => Object.assign({ rank: place, run_id: 100 + place, player_id: ID[who], name: who, bike, level: 'pro', elec: null, time_ms: 70000 + place * 123,
+      created_at: '2027-01-1' + place + 'T10:00:00+00:00', weather: 'dry', device: 'keys', steer_assist: false }, o);
+    const board = [brow(1, 'Anna', 'corsa'), brow(2, 'Ben', 'strada', { weather: 'wet' }), brow(3, 'Anna', 'saetta'), brow(4, 'Cleo', 'duetto', { device: 'pad', steer_assist: true })];
+    // the board's rows and the ranks' players as they were before the wins
+    const ROWS = board.map((r) => ({ place: r.rank, runId: r.run_id, name: r.name, me: false, bike: r.bike, weather: r.weather, device: r.device, steerAssist: r.steer_assist, level: r.level,
+      elec: r.elec, time: r.time_ms / 1000, when: r.created_at, badge: BADGE(r.name) }));
+    const ANNA = { name: 'Anna', badge: 'expert', tiers: Object.fromEntries(RUNS.map((r) => [r.track, 'g'])), bests: Object.fromEntries(RUNS.map((r) => [r.track, { [r.bike]: r.time_ms / 1000 }])) };
+    const PLAYERS = { [ID.Anna]: ANNA, [ID.Ben]: { name: 'Ben', badge: 'beginner', tiers: {}, bests: {} }, [ID.Cleo]: { name: 'Cleo', badge: 'beginner', tiers: {}, bests: {} } };
+    const get = async (at, m, name, query) => {
+      C().now = () => Date.parse(at); const res = resOf(); await mod(m, name)({ method: 'GET', query, headers: {} }, res);
+      assert.deepStrictEqual(wrong, [], 'a request the made-up database does not model'); assert.strictEqual(res.statusCode, 200, res.text + ' ' + said.join(' | ')); return res.out;
+    };
+    const rows = async (at) => (await get(at, boardMod, 'api/board.js', { track: 'pass', bike: 'all' })).rows;
+    const players = async (at) => (await get(at, ranksMod, 'api/ranks.js', { ids: [ID.Anna, ID.Ben, ID.Cleo].join(',') })).players;
+    const at = '2027-01-12T12:00:00Z';      // (index 2)
+    clean(); BOARD = board; WINS = [{ player_id: ID.Anna, wins: 2, last_week: 3 }];
+    assert.deepStrictEqual(await rows(at), ROWS.map((r) => (r.name === 'Anna' ? Object.assign({}, r, { wins: 2 }) : r)));
+    assert.deepStrictEqual(await players(at), Object.assign({}, PLAYERS, { [ID.Anna]: Object.assign({}, ANNA, { wins: 2, lastWin: 3 }) }));
+    assert.deepStrictEqual(winsCalls().map((c) => c.body), [{ p_before: 2 }]); assert.deepStrictEqual(said, []);
+    // the wins RPC failing: rows and players exactly as before
+    clean(); BOARD = board; FAIL.apex_challenge_wins = 500;
+    assert.deepStrictEqual(await rows(at), ROWS); assert.deepStrictEqual(await players(at), PLAYERS);
+    // the SQL not run yet: as today, one wins call for four asks (the 404 remembered), said once
+    clean(); BOARD = board; FAIL.apex_challenge_wins = 404;
+    for (let i = 0; i < 2; i++) { assert.deepStrictEqual(await rows(at), ROWS); assert.deepStrictEqual(await players(at), PLAYERS); }
+    assert.strictEqual(winsCalls().length, 1); assert.strictEqual(said.length, 1, said.join(' | '));
+    // a test week: no wins asked
+    clean(); BOARD = board; WINS = [{ player_id: ID.Anna, wins: 2, last_week: 3 }];
+    assert.deepStrictEqual(await rows('2026-12-14T12:00:00Z'), ROWS); assert.deepStrictEqual(await players('2026-12-14T12:00:00Z'), PLAYERS); assert.deepStrictEqual(winsCalls(), []);
   },
   'vercel.json makes it a function with the road files (8 in all); the lobby test server answers it 503': async () => {
     const v = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
