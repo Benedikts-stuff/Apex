@@ -144,6 +144,9 @@
     wkNoWinner: 'KEIN SIEGER · WENIGER ALS 3 FAHRER', wkTestNote: 'TESTWOCHEN ZÄHLEN NICHT', wkOnline: 'DIE WOCHENLISTE GILT NUR ONLINE', wkOff: 'GERADE NICHT VERFÜGBAR', wkEmpty: 'NOCH KEINE ZEIT IN DIESER WOCHE', wkList: 'WOCHENLISTE' });
   Object.assign(STR.en, { modeWeek: 'WEEKLY', wkKw: 'WEEK %n', wkTest: 'TEST WEEK', wkBike: 'BIKE', wkSky: 'WEATHER', wkChange: 'CHANGES', wkLeft: '%s left', wkDay: 'd', wkPrev: 'WINNER WEEK %n', wkFirstWeek: 'FIRST WEEK OF THE SEASON',
     wkNoWinner: 'NO WINNER · FEWER THAN 3 RIDERS', wkTestNote: 'TEST WEEKS DO NOT COUNT', wkOnline: 'THE WEEKLY LIST IS ONLINE ONLY', wkOff: 'NOT AVAILABLE RIGHT NOW', wkEmpty: 'NO TIME THIS WEEK YET', wkList: 'WEEKLY LIST' });
+  // WOCHE's ride: the results' kicker (%n the week), the week's line on the results and the laps' toasts (%p your place of %n), START waiting for the week
+  Object.assign(STR.de, { wkKicker: 'WOCHE · KW %n', wkFirst: 'PLATZ 1 DER WOCHE', wkPlace: 'WOCHE · Platz %p von %n', wkLate: 'NEUE WOCHE · DIESE ZEIT ZÄHLT NUR IN DER BESTENLISTE', wkOffRes: 'WOCHENLISTE GERADE NICHT VERFÜGBAR', wkWait: 'LADE …' });
+  Object.assign(STR.en, { wkKicker: 'WEEKLY · WEEK %n', wkFirst: 'NO. 1 OF THE WEEK', wkPlace: 'WEEK · Place %p of %n', wkLate: 'NEW WEEK · THIS TIME COUNTS ON THE BOARD ONLY', wkOffRes: 'WEEKLY LIST NOT AVAILABLE RIGHT NOW', wkWait: 'LOADING …' });
   STR.de.ctlM.splice(2, 0, ['1 2 3 4', 'Traktion · ABS · Wheelie · Motorbremse umschalten']); STR.en.ctlM.splice(2, 0, ['1 2 3 4', 'Traction · ABS · wheelie · engine brake']);
   const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', sky: 'violet', rec: 'off', ghost: 'on', pick: 'tt', tyrePos: 'bottom' },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
@@ -156,7 +159,7 @@
   if (!RUMBLE_K.includes(S.rumbleK)) S.rumbleK = AX.Rumble.GAIN;
   for (const k of ['tc', 'abs', 'wc', 'eb']) if (S[k] == null) S[k] = (AX.ELEC_PRESET[S.assist] || AX.ELEC_PRESET.pro)[k];      // electronics: the level's values until set
   const elecOf = () => ({ tc: S.tc, abs: S.abs, wc: S.wc, eb: S.eb });
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(G.wkBack ? Object.assign({}, S, G.wkBack) : S)); } catch (e) { /* private mode */ } };      // (a WOCHE ride: your own track, bike and sky stored, not the week's - weekApply)
   const printMemo = {};      // a real road's and a kerbed circuit's (Capo Vento, Mesa Roja) records are keyed by its track print (AX.recKey): the print of the built track, which the menu builds anyway (thumbTrack), so this is the earliest point it exists
   const recKey = (track, bike, weather) => AX.recKey(track, bike, weather, (id) => printMemo[id] || (printMemo[id] = AX.trackPrint(thumbTrack(id))));   // v2: the pass was re-routed, old records and ghosts no longer fit
   const loadRec = (track, bike, weather = AX.weatherOf(S.sky)) => { try { return JSON.parse(localStorage.getItem(recKey(track, bike, weather))); } catch (e) { return null; } };      // (the chosen weather's unless told)
@@ -539,7 +542,7 @@
   function onSummit(tf) {
     G.lastFinish = tf; tapeSave(true, tf);
     if (G.net) { const at = AX.Online.now(); G.net.fins[AX.Online.Lobby.meta ? AX.Online.Lobby.meta.id : 'me'] = tf; netFin(G.net.race, at); AX.Online.Lobby.send({ k: 'fin', race: G.net.race, time: tf, at }); AX.Online.Lobby.update({ res: { race: G.net.race, time: tf, at } }); }
-    if (S.mode !== 'race' && !G.net && G.track.open && G.lastTape && G.lastTape.snap) { G.subArgs = { track: S.track, bike: S.bike, time: tf, tape: G.lastTape }; submitRun(); }
+    if (S.mode !== 'race' && !G.net && G.track.open && G.lastTape && G.lastTape.snap) { G.subArgs = { track: S.track, bike: S.bike, time: tf, tape: G.lastTape, week: weekTag() }; submitRun(); }      // (week: a WOCHE ride's, for the week's list too)
     if (!G.fastest || tf < G.fastest) { G.fastest = tf; G.fastestBike = G.player; }
     const old = G.best && G.best.t;
     if (S.mode !== 'race' && !G.net && G.track.open && (!old || tf < old)) {      // (on a circuit the best is a lap; a race or lobby race's total is not a time trial record)
@@ -1385,7 +1388,7 @@
   // a START (startFromMenu) or a lobby's prep (lobbyPrep) still on its way goes, and its loading screen: toMenu, and into or out of a lobby
   function dropStart() {
     const warm = !!WARM && G._ready;      // (a START's or a prep's warm-up still behind the loading screen; never the boot's)
-    const on = !!starting || !!MS.prepRace || warm; starting = 0; MS.prepRace = 0; clearTimeout(MS.prepHold);      // (their callbacks see they are no longer live)
+    const on = !!starting || !!MS.prepRace || warm; if (starting) weekRestore(); starting = 0; MS.prepRace = 0; clearTimeout(MS.prepHold);      // (their callbacks see they are no longer live; a WOCHE START's: your own track, bike and sky back)
     if (warm) warmStop();      // (it goes without its done: the session it was for is left)
     if (on) loading(false);
   }
@@ -1400,7 +1403,7 @@
       const waits = ids.map((id, i) => AX.Assets.ensureBike(id, loadBytes(bf[i]))), world = AX.Assets.ensureTrackWorld(S.track, loadBytes(wf));      // (a real track's ground data comes as its own file)
       AX.Assets.hold(Promise.all(waits.concat(world))).then((r) => {
         if (!live()) return;
-        if (r[r.length - 1] === false) { starting = 0; loading(false); toast(T.trackMissing); if (G.net) backToLobby(); return; }      // (an online race already set: back to the lobby, which shows 'lobby' again)      // no data: the menu stays
+        if (r[r.length - 1] === false) { starting = 0; loading(false); weekRestore(); toast(T.trackMissing); if (G.net) backToLobby(); return; }      // (an online race already set: back to the lobby, which shows 'lobby' again; a WOCHE START: your own track, bike and sky back)      // no data: the menu stays
         loadBuild(() => { if (!live()) return; starting = 0; beginSession(true); });      // (it takes the loading screen down: at once, or after the warm-up - which dropStart ends too)
       });
     }, need);
@@ -1463,13 +1466,14 @@
   /* the weekly challenge (WOCHE) as the server last sent it (GET /api/challenge: the week by its clock, the week's list, the week before), by
      boardOf's rules: asked again after 30 s or when told (fresh), err 'offline' | 'error' (the server without its list, available:false, is an
      error too: the card still shows its week), pid the player it was asked for (an answer for another is not fresh); askedEnd the week's end
-     weekNow last asked again for. G.wkOff: the server's clock less this browser's, taken at each answer */
-  const WEEK = { j: null, err: null, loading: false, t: 0, pid: null, askedEnd: 0 };
+     weekNow last asked again for; p the last ask (its promise: a WOCHE START waits on it, weekWait). G.wkOff: the server's clock less this
+     browser's, taken at each answer */
+  const WEEK = { j: null, err: null, loading: false, t: 0, pid: null, askedEnd: 0, p: null };
   function weekOf(fresh) {
     const e = WEEK;
     if (e.loading || (!fresh && e.t && performance.now() - e.t < 30000)) return e;
     e.loading = true; const O = AX.Online; let pid = null;
-    O.check().then((up) => { if (!up) return Promise.reject(new Error('offline')); pid = (O.me && O.me.id) || null; return O.challenge(); })
+    e.p = O.check().then((up) => { if (!up) return Promise.reject(new Error('offline')); pid = (O.me && O.me.id) || null; return O.challenge(); })
       .then((j) => { if (!j || !j.week || !Number.isInteger(j.week.index) || !j.week.combo) throw new Error('error'); e.j = j; e.pid = pid; e.err = j.available ? null : 'error'; G.wkOff = Number.isFinite(j.now) ? j.now - Date.now() : 0; })
       .catch((er) => { e.err = er.message === 'offline' ? 'offline' : 'error'; })
       .then(() => { e.loading = false; e.t = (e.err || e.pid === ((O.me && O.me.id) || null)) ? performance.now() : 0; if (G.state === 'menu') renderMenu(); });      // (renderMenu: the credits line follows the week's track too)
@@ -1504,6 +1508,38 @@
     const w = weekNow(), txt = weekLeft(w); document.querySelectorAll('#mMain [data-wk-left]').forEach((el) => { el.textContent = txt; });
     if (WEEK.err || !WEEK.j || WEEK.j.week.index !== w.index) weekOf();
   }
+  /* WOCHE's ride: START rides the week's track, bike and sky as a time trial (weekApply). Your own wait in G.wkBack meanwhile - save() stores
+     them, never the week's - and come back when the ride ends (toMenu), or its START fails or is dropped (weekRestore). G.week: the week ridden,
+     for its session; weekTag() its index, which a run and a lap are sent with (null: none, not WOCHE) */
+  const weekTag = () => (G.week ? G.week.index : null);
+  function weekRestore() {
+    const b = G.wkBack; if (!b) return;
+    S.track = b.track; S.bike = b.bike; S.sky = b.sky; G.wkBack = G.week = null; save();
+  }
+  function weekApply(w) {
+    if (G.wkBack) weekRestore();      // (one not put back yet: yours first, so the week's never pass for yours)
+    G.wkBack = { track: S.track, bike: S.bike, sky: S.sky }; S.track = w.combo.track; S.bike = w.combo.bike; S.sky = w.combo.sky;
+    G.week = { index: w.index, kw: w.kw, test: w.test, combo: w.combo };
+    S.mode = 'tt'; G.boardGhost = null; save(); startFromMenu();
+  }
+  /* WOCHE's START, alone (mainStart: START, the pad's Start, Enter). Online before the week's first answer it is asked for and waited on, 3 s at
+     the most (weekWait); online without a name the name box first - the ride starts on a name and on its cancel too (then its laps do not count,
+     an open road's time can still be sent from the results). Then the week by the server's clock (weekNow: past the week's end the next one) */
+  function weekStart() {
+    if (MS.wkWait) return;      // (a START already waiting for the week)
+    const O = AX.Online, here = () => G.state === 'menu' && !menuLocked() && !G.nameOpen && S.pick === 'week' && (MS.scr === 'main' || MS.scr === 'week');      // (still the menu's WOCHE, never a lobby's: not left meanwhile)
+    const go = () => { if (here()) weekApply(weekNow()); };
+    const named = () => { if (!here()) return; if (O.up && !O.hasName()) askName(go, false, go); else go(); };
+    if (O.up !== false && !WEEK.j) weekWait(named); else named();
+  }
+  // the week's first answer waited on: its ask (or the one under way) or 3 s, whichever comes first, START reading LADE … meanwhile; then then()
+  let wkN = 0;
+  function weekWait(then) {
+    const n = MS.wkWait = ++wkN; weekOf(true); renderMenu();
+    const end = () => { if (MS.wkWait !== n) return; MS.wkWait = 0; if (G.state === 'menu') renderMenu(); then(); };
+    Promise.race([WEEK.p, new Promise((r) => setTimeout(r, 3000))]).then(end, end);
+  }
+  const startWord = () => (MS.wkWait && S.pick === 'week' ? T.wkWait : T.start);      // (START's word: LADE … while WOCHE's START waits for the week)
   const bikeShort = (id) => escH((AX.BIKES[id] || { name: id }).name.split(' ')[0]);
   // rows as table lines; 'pick' (a list of places) leaves gaps as a line of dots
   const wetMark = (r) => (r.weather === 'wet' ? ' <span class="wet">' + T.wetMark + '</span>' : '');      // (dry is the default and stays unmarked)
@@ -1614,7 +1650,8 @@
       askName(() => { for (const k in BOARD) BOARD[k].t = 0; renderMenu(); }, true);
     });
   }
-  function askName(then, welcome) {
+  // (then: what a name set goes on with; cancel: what Esc goes on with besides closing it - WOCHE's START rides on without a name)
+  function askName(then, welcome, cancel) {
     let box = $('nameBox');
     if (!box) {
       box = document.createElement('div'); box.id = 'nameBox'; box.className = 'screen overlay';
@@ -1627,7 +1664,7 @@
           else if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) { e.preventDefault(); box.sel = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? 0 : 1; takeDraw(); }
           return;
         }
-        if (e.key === 'Escape') { closeName(); return; }
+        if (e.key === 'Escape') { const c = box.cancel; closeName(); if (c) c(); return; }
         if (e.key !== 'Enter') return;
         if (box.mode === 'code') { const c = AX.Online.Lobby.cleanCode($('nameIn').value); if (!c) { $('nameHint').textContent = T.codeErr; return; } const f = box.then; closeName(); if (f) f(c); return; }
         const v = $('nameIn').value.trim(); if (v.length < 2) return;
@@ -1636,7 +1673,7 @@
       });
     }
     box.mode = 'name'; $('nameIn').maxLength = 16; $('nameIn').readOnly = false; box.classList.remove('take'); $('nameHint').removeAttribute('data-hint');
-    box.then = then; $('nameKick').textContent = welcome ? T.welcome : T.board; $('nameAsk').textContent = T.nameAsk; $('nameWhy').textContent = T.nameWhy;
+    box.then = then; box.cancel = cancel || null; $('nameKick').textContent = welcome ? T.welcome : T.board; $('nameAsk').textContent = T.nameAsk; $('nameWhy').textContent = T.nameWhy;
     $('nameHint').textContent = welcome ? T.nameHint.split(' · ')[0] + ' · ' + T.nameLater : T.nameHint; $('nameIn').value = (AX.Online.me && AX.Online.me.name) || '';
     box.classList.remove('hidden'); G.nameOpen = true; $('nameIn').focus(); setTimeout(() => $('nameIn').focus(), 30);
   }
@@ -1677,14 +1714,14 @@
     closeName(); if (f) f(yes);
   }
   // (the field and the box keep no secret once closed: the link shown, or the other player's that was asked about)
-  function closeName() { const box = $('nameBox'); if (box) { box.classList.add('hidden'); box.me = null; $('nameIn').value = ''; } G.nameOpen = false; if (G.state === 'menu') renderMenu(); }
+  function closeName() { const box = $('nameBox'); if (box) { box.classList.add('hidden'); box.me = null; box.cancel = null; $('nameIn').value = ''; } G.nameOpen = false; if (G.state === 'menu') renderMenu(); }
   /* a circuit's time trial: every lap goes to the server in turn, as a piece of the tape. The server rides it from where its own bike
      stood (the chain, api/_chain.js) and answers with the next link; the laps you beat your best with are written down. */
   function chainStart() {
     const O = AX.Online, ok = !G.net && S.mode !== 'race' && G.track && !G.track.open && G.tape && O.up && O.hasName();
     const w = G.player ? G.player.weather : AX.weatherOf(S.sky);
     const mine = ok && boardOf(S.track, S.bike).j, myRow = mine && mine.rows && mine.rows.find((r) => r.me && (r.weather || 'dry') === w), my = myRow ? myRow.time : Infinity;
-    G.chain = ok ? { token: null, at: 0, q: [], busy: false, broken: false, tries: 0, tape: G.tape, track: S.track, bike: S.bike, best: my } : null;
+    G.chain = ok ? { token: null, at: 0, q: [], busy: false, broken: false, tries: 0, tape: G.tape, track: S.track, bike: S.bike, best: my, week: weekTag() } : null;      // (week: a WOCHE ride's, every lap goes to it)
   }
   function chainLap(lap, lapTime) {
     const c = G.chain; if (!c || c.broken || G.replay) return;
@@ -1695,16 +1732,21 @@
     const c = G.chain; if (!c || c.busy || c.broken || !c.q.length) return;
     const it = c.q[0]; if (c.tape.n <= it.k) { setTimeout(chainPump, 50); return; }      // the step with the line is not on the tape yet
     c.busy = true; const O = AX.Online;
-    O.lap(c.track, c.bike, it.time, it.lap, c.token, AX.packTapeRange(c.tape, c.at, it.k + 1), it.best).then((r) => {
+    O.lap(c.track, c.bike, it.time, it.lap, c.token, AX.packTapeRange(c.tape, c.at, it.k + 1), it.best, c.week).then((r) => {
       if (G.chain !== c) return; c.busy = false;
       if (!r.ok) { c.broken = true; toast(T.chainBroken + ' (' + ((T.why || {})[r.reason] || r.reason) + ')'); return; }
       c.token = r.chain; c.at = r.at; c.q.shift(); c.tries = 0;
+      // the week (a WOCHE ride, every lap, a best or not): a better place in it as the lap's toast, in place of the board's (the lead purple), and
+      // its list asked again; a lap after the week's end said once a session (c.late), the board's toast giving way to it as well
+      const wk = r.week, wkUp = !!(wk && wk.counted && wk.improved), late = !!(wk && wk.reason === 'late' && !c.late);
+      if (wkUp) { toast(wkPlace(wk), wk.place === 1 ? 'purple' : ''); weekOf(true); }
+      else if (late) { c.late = true; toast(T.wkLate, 'warn'); }
       if (r.kept) {
         boardOf(c.track, 'all', true); boardOf(c.track, c.bike, true); c.best = Math.min(c.best, r.best / 1000); const k = r.rankAll || r.rank;
-        if (r.improved && k) toast(T.lapOk + ' · ' + T.place + ' ' + k.place + ' ' + T.of + ' ' + k.of, 'purple');
+        if (r.improved && k && !wkUp && !late) toast(T.lapOk + ' · ' + T.place + ' ' + k.place + ' ' + T.of + ' ' + k.of, 'purple');
         // a better medal here or a new rank (Design G; a lap has no results screen): your standing asked again, what got better as a toast of its
         // own once the lap's has been seen (2.3 s: one toast at a time, a second one would replace the first at once)
-        if (r.improved) { const old = O.mine, at = k ? performance.now() + 2300 : 0; O.loadMine().then((m) => { const up = standingUp(old, m, c.track), txt = [up.tier && upTier(up.tier, c.track), up.badge && upBadge(up.badge)].filter(Boolean).join(' · '); if (txt) setTimeout(() => toast(txt, 'purple', 3500), Math.max(0, at - performance.now())); }); }
+        if (r.improved) { const old = O.mine, at = k || wkUp || late ? performance.now() + 2300 : 0; O.loadMine().then((m) => { const up = standingUp(old, m, c.track), txt = [up.tier && upTier(up.tier, c.track), up.badge && upBadge(up.badge)].filter(Boolean).join(' · '); if (txt) setTimeout(() => toast(txt, 'purple', 3500), Math.max(0, at - performance.now())); }); }
       }
       chainPump();
     }, () => {
@@ -1724,8 +1766,9 @@
     O.check().then((up) => {
       if (!up) { G.sub = { state: 'off' }; return; }
       if (!O.hasName()) { G.sub = { state: 'noname' }; return; }
-      return O.submit(a.track, a.bike, a.time, a.tape).then((r) => {
+      return O.submit(a.track, a.bike, a.time, a.tape, a.week).then((r) => {
         G.sub = { state: r.ok ? 'ok' : 'fail', r }; if (r.ok) boardOf(a.track, 'all', true);
+        if (r.ok && r.week && r.week.counted && r.week.improved) weekOf(true);      // (a WOCHE ride with a better place: the week's list asked again)
         // a new best: your standing asked again; what got better (a medal on this track, your rank) is the results' moment (Design G; nothing waits on it)
         if (r.ok && r.kept && r.improved) { const u = G.sub, old = O.mine; O.loadMine().then((m) => { if (G.sub !== u) return; u.up = Object.assign(standingUp(old, m, a.track), { track: a.track }); if (u.up.tier || u.up.badge) renderSub(); }); }
         const L = O.Lobby; if (G.net && L.meta && L.meta.res && L.meta.res.race === G.net.race) L.update({ res: Object.assign({}, L.meta.res, { ok: r.ok }) });      // the lobby sees whether the server counted it
@@ -1742,12 +1785,21 @@
       else if (u.state === 'fail') h = T.subFail + ' (' + ((T.why || {})[u.r.reason] || u.r.reason) + ')';
       else if (u.state === 'ok') {
         const r = u.r, pl = (k) => (k ? T.place + ' ' + k.place + ' ' + T.of + ' ' + k.of : '');
-        h = upHtml(u.up) + '<div>' + (r.improved ? '<b>' + T.subNew + '</b>' : T.subOld.replace('%t', AX.formatTime(r.best / 1000))) + '</div><div>' + escH(AX.BIKES[S.bike].name) + ': ' + pl(r.rank) + (r.rankAll ? ' · ' + T.allB + ': ' + pl(r.rankAll) : '') + '</div>';
+        h = upHtml(u.up) + weekLine(r.week) + '<div>' + (r.improved ? '<b>' + T.subNew + '</b>' : T.subOld.replace('%t', AX.formatTime(r.best / 1000))) + '</div><div>' + escH(AX.BIKES[S.bike].name) + ': ' + pl(r.rank) + (r.rankAll ? ' · ' + T.allB + ': ' + pl(r.rankAll) : '') + '</div>';
         const e = boardOf(G.subArgs.track, 'all'), B = e.j, mp = B && B.me && B.me.place;
         if (B && B.rows.length && !G.net) h += boardRows(B.rows, [1, 2, 3, mp - 2, mp - 1, mp, mp + 1].filter((x) => x > 0), e);      // (after a race with friends their table comes first)
       }
     }
     el.innerHTML = h; el.classList.toggle('hidden', !h);
+  }
+  /* the week's answer to a WOCHE run or lap (api/run.js week): your place in the week, PLATZ 1 DER WOCHE when you lead it. On the results its line
+     comes right after the moment: the place (the lead in bold), a time from after the week's end, the list not there; nothing for a run that is
+     not the week's combination or a copy of another's tape */
+  const wkPlace = (w) => (w.place === 1 ? T.wkFirst : T.wkPlace.replace('%p', w.place).replace('%n', w.of));
+  function weekLine(w) {
+    if (!w) return '';
+    if (w.counted) return '<div>' + (w.place === 1 ? '<b>' + T.wkFirst + '</b>' : wkPlace(w)) + '</div>';
+    return w.reason === 'late' ? '<div>' + T.wkLate + '</div>' : w.reason === 'off' || w.reason === 'error' ? '<div>' + T.wkOffRes + '</div>' : '';
   }
   /* the results' moment (Design G, submitRun): a better medal on the track, a new rank, with its emblem. It plays once: drawn again (a board coming
      in, the results again) it goes on where it was or stands still. Its clock starts when the results are the screen, so an answer that came
@@ -2253,7 +2305,7 @@
     if (G.ghostVis) G.ghostVis.root.visible = false;
   }
   function endReplay() { if (G.state !== 'replay') return; for (const id in (G.remote || {})) { const r = G.remote[id]; if (r.replay) { r.replay = null; r.vis.root.visible = false; r.vis.rider.group.visible = false; remoteMarks(r, true); } } G.replayNet = false; G.watch = null; G.replay = null; G.replayEnd = 0; G.player.finished = true; G.ai[0] = new AX.AIRider(G.player, G.track, 0.82, 5); G.ai[0].react = 0; G.player.assist = AX.ASSISTS.easy; showResults(); }      // (the bike rolls on behind the results as after the run)
-  function kicker() { return (S.mode === 'race' ? T.modeRace : T.modeTT) + ' · ' + (G.track ? G.track.name : '') + ' · ' + AX.BIKES[S.bike].name; }
+  function kicker() { return (G.week ? T.wkKicker.replace('%n', G.week.kw) : S.mode === 'race' ? T.modeRace : T.modeTT) + ' · ' + (G.track ? G.track.name : '') + ' · ' + AX.BIKES[S.bike].name; }
   function togglePause() {
     leavePauseSettings();
     if (G.net && (G.netMenu || G.state === 'race' || G.state === 'countdown' || G.state === 'finished')) {      // a lobby race never stops: the menu lies over it, the race goes on
@@ -2322,6 +2374,7 @@
     G.state = 'menu'; G.netMenu = false; show('pause', false); show('results', false); show('hud', false); show('menu', true); document.body.classList.remove('playing');
     sound.setDuck(0.5); MS.scr = typeof scr === 'string' ? scr : 'main'; MS.tab = AX.MenuNav.START_TAB; MS.row = 'start'; LISTS.m.sel = 0;      // (back on FAHREN, START)
     for (const k in BOARD) if (k.startsWith(S.track + '|')) BOARD[k].t = 0;      // a new time may stand there now
+    weekRestore(); WEEK.t = 0;      // (a WOCHE ride: your own track, bike and sky back; the week's list asked again, a time of yours may stand there now too)
     AX.Garage.show(true); orbitHome(); showBike(standBike()); renderMenu();
   }
   // the bike on the stand (standBike: yours, or the week's): at once when its file is in, else the one on show stays until it is (the Leitregel's one exception)
@@ -2692,7 +2745,7 @@
     rows.forEach((r, i) => { const f = MS.prow === i, c = clamp(MS.pcol[i] || 0, 0, r.items.length - 1); MS.pcol[i] = c;
       h += '<div class="mm-row pg-row' + (f ? ' focus' : '') + '">' + r.items.map((b, j) => '<div class="pbtn' + (f && j === c ? ' on' : '') + '" data-pb="' + i + ':' + j + '">' + b.label + '</div>').join('') + '</div>'; });
     const old = el.querySelector('.bb-scroll'), keep = old && { k: old.dataset.k, y: old.scrollTop };      // (the page is drawn anew on every key: the board keeps its place)
-    el.innerHTML = '<div class="pg-wrap' + (MS.scr === 'tt' || MS.scr === 'week' ? '' : ' mid') + '">' + h + '</div><div class="act-start' + (MS.prow === n ? ' focus' : '') + '" data-start="1">' + T.start + '</div>';
+    el.innerHTML = '<div class="pg-wrap' + (MS.scr === 'tt' || MS.scr === 'week' ? '' : ' mid') + '">' + h + '</div><div class="act-start' + (MS.prow === n ? ' focus' : '') + '" data-start="1">' + startWord() + '</div>';
     if (MS.scr === 'tt') { const pb = el.querySelector('.pg-board'); pb.innerHTML = bigBoardHtml(S.track, S.bbike || 'all', Infinity); boardScroll(pb, keep); boardTabs(pb); }
     else if (MS.scr === 'week') { const pb = el.querySelector('.pg-board'); pb.innerHTML = weekBoardHtml(); boardScroll(pb, keep); }      // (one bike: no bike tabs)
   }
@@ -2809,7 +2862,7 @@
       right = lob ? lobbyPanel() : '<div class="mm-row mm-modes mm-mode' + fo('mode') + '" data-row="mode">' + modesOn().map((m) => '<span data-pick="' + m + '" class="' + (m === S.pick ? 'on' : '') + '">' + modeLabel(m) + '</span>').join('') + '</div>' +
         (S.pick === 'tt' || S.pick === 'week' ? '<div class="fb-prev" data-prev="1"></div>' : S.pick === 'race' ? setPanel('race', T.modeRace, RACESET()) : '');      // (what the chosen mode brings, at once: a small board or the week's list, the race's settings; friends: nothing)
     }
-    const sl = lob ? lobbyStartLabel() : T.start;      // (one box whatever it says: a long label has its letters closer, style.css .long)
+    const sl = lob ? lobbyStartLabel() : startWord();      // (one box whatever it says: a long label has its letters closer, style.css .long)
     const start = '<div class="act-start' + fo('start') + (Array.from(sl).length > 10 ? ' long' : '') + (lob && (!inLobby() || watchWaits()) ? ' locked' : '') + '" data-row="start" data-start="1">' + sl + '</div>';
     // (the lobby's LINK KOPIEREN is the corner's first stop but stands in the panel's head: not drawn here)
     const corner = '<div class="mm-corner' + fo('corner') + '" data-row="corner">' + cn.map((c, i) => (c[2] === 'copy' ? '' : '<span data-corner="' + i + '" class="' + (i === MS.corner ? 'on' : '') + '">' + (c[3] || '') + escH(c[0]) + '</span>')).join('') + (cn.some((c) => c[1] === copyTransfer) ? '<div class="corner-note">' + escH(T.trHint) + '</div>' : '') + '</div>';
@@ -3002,6 +3055,7 @@
   }
   function mainStart() {
     if (S.pick === 'friends') { createLobby(); return; }
+    if (S.pick === 'week' && MS.scr !== 'lobby') { weekStart(); return; }      // (WOCHE: the week's track, bike and sky)
     S.mode = S.pick === 'race' ? 'race' : 'tt'; if (S.mode === 'tt') G.boardGhost = null; save(); startFromMenu();
   }
   /* the keys of the main screen, alone and in a lobby: Q / E (PageUp / PageDown, the pad's LB / RB) the tab, Up / Down the rows of the
@@ -3429,6 +3483,6 @@
       });
     }, 40);
   }
-  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._camera = camera; G._contact = CONTACT; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu, backToLobby, padStart, goScr, setTab, mainKey, navKey, renderMain, menuItems, orbitHome, submitRun, renderSub, chainPump, standingUp, weekTick, pauseItems: () => LISTS.p.items, menuItem: (id) => { const it = menuItems().find((q) => q.id === id); if (it && it.run) it.run(); return !!it; } }; G._board = BOARD; /* (tools/ui: the boards as fetched; t = 0 asks again) */ G._week = WEEK; /* (tools/ui: the week as fetched, WOCHE; t = 0 asks again) */ G._lobbyAsk = LB_ASK; /* (tools/ui: the lobby's last ask for its emblems; t put back 2 min asks again) */ G._netOrder = () => netOrder(); G._lobbyMsg = (m) => lobbyMsg(m); G._netEnd = () => ({ ne: Object.assign({}, NE), at: netEndAt(), endIn: netEndIn(), now: AX.Online.now() }); /* (hooks for tools/net/lobby-checks.md) */ G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
+  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._camera = camera; G._contact = CONTACT; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu, backToLobby, padStart, goScr, setTab, mainKey, navKey, renderMain, menuItems, orbitHome, submitRun, renderSub, chainPump, standingUp, weekTick, weekTag, pauseItems: () => LISTS.p.items, menuItem: (id) => { const it = menuItems().find((q) => q.id === id); if (it && it.run) it.run(); return !!it; } }; G._board = BOARD; /* (tools/ui: the boards as fetched; t = 0 asks again) */ G._week = WEEK; /* (tools/ui: the week as fetched, WOCHE; t = 0 asks again) */ G._lobbyAsk = LB_ASK; /* (tools/ui: the lobby's last ask for its emblems; t put back 2 min asks again) */ G._netOrder = () => netOrder(); G._lobbyMsg = (m) => lobbyMsg(m); G._netEnd = () => ({ ne: Object.assign({}, NE), at: netEndAt(), endIn: netEndIn(), now: AX.Online.now() }); /* (hooks for tools/net/lobby-checks.md) */ G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
   boot();
 })();

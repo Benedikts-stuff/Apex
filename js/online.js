@@ -6,6 +6,7 @@
   const AX = root.AX;
   const KEY = 'apex_online_v1';
   let ask = 0;      // (the newest ask for your own standing: an older answer that comes in later is dropped)
+  const weekField = (week) => (Number.isInteger(week) ? { week } : {});      // (a run's week, WOCHE: in the body only as an integer)
 
   const O = AX.Online = {
     me: (() => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { return null; } })(),
@@ -62,10 +63,10 @@
         return Object.assign(body, { tz: btoa(bin) });
       } catch (e) { return Object.assign(body, { tape }); }
     },
-    // the pass: a whole run
-    submit(track, bike, time, tape) { const pk = AX.packTape(tape); return O.withTape({ player: { id: O.me.id, secret: O.me.secret }, track, bike, time, physics: AX.PHYSICS }, pk).then((b) => O.api('run', b)); },
-    // a circuit: one lap of a session, its piece of tape, the chain's last link (null for the first lap), whether it is a best
-    lap(track, bike, time, lap, chain, piece, best) { return O.withTape({ player: { id: O.me.id, secret: O.me.secret }, track, bike, time, lap, chain, best: !!best, physics: AX.PHYSICS }, piece).then((b) => O.api('run', b)); },
+    // the pass: a whole run (week: a WOCHE ride's week index; anything but an integer sends none, api/run.js)
+    submit(track, bike, time, tape, week) { const pk = AX.packTape(tape); return O.withTape(Object.assign({ player: { id: O.me.id, secret: O.me.secret }, track, bike, time, physics: AX.PHYSICS }, weekField(week)), pk).then((b) => O.api('run', b)); },
+    // a circuit: one lap of a session, its piece of tape, the chain's last link (null for the first lap), whether it is a best, the week as submit's
+    lap(track, bike, time, lap, chain, piece, best, week) { return O.withTape(Object.assign({ player: { id: O.me.id, secret: O.me.secret }, track, bike, time, lap, chain, best: !!best, physics: AX.PHYSICS }, weekField(week)), piece).then((b) => O.api('run', b)); },
     board(track, bike) { return O.api('board?track=' + encodeURIComponent(track) + '&bike=' + encodeURIComponent(bike || 'all') + (O.me && O.me.id ? '&player=' + O.me.id : '')); },
     // the weekly challenge (WOCHE, api/challenge.js): the week by the server's clock, its list, the week before; your own place by your public id
     challenge() { return O.api('challenge' + (O.me && O.me.id ? '?player=' + encodeURIComponent(O.me.id) : '')); },
