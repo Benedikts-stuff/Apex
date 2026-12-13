@@ -1729,6 +1729,34 @@
     if (L.meta.best === best && !!L.meta.wet === wet) return false;
     L.update({ best, wet }); return true;
   }
+  /* the riders' emblems in a lobby (Design G): each one's rank as the server has it, asked by his public id (GET /api/ranks), never taken
+     from the presence; shown only while the server's name for that id is the name he goes by here (an id put in under another name shows
+     none). Asked when the riders change or 2 min on, one ask at a time (one hanging for 2 min holds the next no longer), the first 8 ids
+     that are ids; no answer: no emblem, nothing said */
+  const LOBBY_BADGE = {}, LB_ASK = { key: '', t: 0, n: 0, busy: 0 }, PLAYER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;      // (id -> { name, badge, t } as answered; an id as api/_lib.js UUID)
+  function lobbyBadges() {
+    const L = LB(); if (L.status !== 'in') return;
+    const ids = L.list().map((q) => q.id).filter((id, i, a) => typeof id === 'string' && PLAYER_ID.test(id) && a.indexOf(id) === i).slice(0, 8), key = ids.slice().sort().join(), now = performance.now();
+    if (!ids.length || (now - LB_ASK.t < 120000 && (LB_ASK.busy || key === LB_ASK.key))) return;
+    const n = ++LB_ASK.n; Object.assign(LB_ASK, { key, t: now, busy: n });
+    AX.Online.ranks(ids).then((j) => {
+      if (n !== LB_ASK.n) return false;      // (a newer ask went out meanwhile: its answer counts)
+      const P = (j && j.players) || {}; let moved = false;
+      for (const id of ids) {
+        const p = P[id], was = LOBBY_BADGE[id];
+        if (p && typeof p.name === 'string') { if (!was || was.name !== p.name || was.badge !== (p.badge || null)) moved = true; LOBBY_BADGE[id] = { name: p.name, badge: p.badge || null, t: Date.now() }; }
+        else if (was) { delete LOBBY_BADGE[id]; moved = true; }      // (no such player on the server)
+      }
+      return moved;
+    }, () => false).then((moved) => {      // (no answer: what was known stays)
+      if (LB_ASK.busy === n) LB_ASK.busy = 0;
+      if (LB().status !== 'in') return;
+      lobbyBadges();      // (the riders changed while it was asked)
+      if (moved) { if (G.state === 'menu' && MS.scr === 'lobby') renderMenu(); else if (G.state === 'results' && G.net) showResults(); }
+    });
+  }
+  // a rider's emblem in a lobby (his row, the race's results): his server rank, while the server's name for his id is the one he goes by here
+  const lobbyBadge = (q) => { const c = q && LOBBY_BADGE[q.id]; return c && c.name === q.name && AX.Emblem && AX.Emblem.RANKS.includes(c.badge) ? c.badge : null; };
   // the host starts: 8 s on the server's clock, time enough for everyone to load the track
   function hostStart() {
     const L = LB(), others = L.list().filter((q) => q.id !== L.meta.id && !atResults(q));      // (one still on the results of an ended race is not in the next one)
@@ -1863,7 +1891,7 @@
   }
   function lobbyChanged() {
     const L = LB(), h = L.peers[L.host()];
-    kickAgain(); if (NE.race) netFins(); netEndMissed();
+    kickAgain(); if (NE.race) netFins(); netEndMissed(); lobbyBadges();      // (the riders' emblems: asked only when the riders changed or 2 min on)
     // the lobby's track, laps and sky are the host's; a new host (the old one left) carries them on
     if (h && L.meta && h.id !== L.meta.id && h.track && (h.track !== L.meta.track || (h.laps || 3) !== (L.meta.laps || 3) || (h.sky || 'violet') !== (L.meta.sky || 'violet'))) { L.update({ track: h.track, laps: h.laps || 3, sky: h.sky || 'violet' }); return; }
     followLobby(); if (MS.prep) prepGo(false);
@@ -2105,7 +2133,7 @@
     const rows = netOrder(), mine = rows.findIndex((r) => r.me), fin = rows.filter((r) => r.fin != null), lead = fin[0];
     $('resSub').textContent = T.netHead + ' · ' + AX.TRACKS[S.track].name;
     $('resTitle').textContent = rows[mine] && rows[mine].fin != null ? (mine + 1) + '. ' + T.place : '–';
-    $('resTable').innerHTML = rows.map((r, i) => '<tr class="' + (r.me ? 'me' : '') + '"><td>' + (r.fin != null ? i + 1 : '') + '</td><td>' + escH(r.name) + (r.ok === false ? ' <small>(' + T.netNotCounted + ')</small>' : '') +
+    $('resTable').innerHTML = rows.map((r, i) => '<tr class="' + (r.me ? 'me' : '') + '"><td>' + (r.fin != null ? i + 1 : '') + '</td><td>' + embMark(lobbyBadge(r)) + escH(r.name) + (r.ok === false ? ' <small>(' + T.netNotCounted + ')</small>' : '') +
       '</td><td class="bk">' + escH((AX.BIKES[r.bike] || { name: '' }).name) + '</td><td class="t">' + (r.fin != null ? (r === lead ? AX.formatTime(r.fin) : '+' + (r.fin - lead.fin).toFixed(3)) : r.gone ? T.netGone : G.net.ended ? T.netDnf : T.netRiding) + '</td></tr>').join('');
     const tf = G.lastFinish, dl = $('resDelta'); if (tf) { dl.textContent = AX.formatTime(tf); dl.classList.add('up'); }
   }
@@ -2750,8 +2778,8 @@
       return '<i class="lb-dot ' + s.dot + (q.id === me.id ? ' me' : '') + '" title="' + escH((q.name || '?') + ' · ' + s.txt) + '">' + escH(initials(q.name)) + '</i>'; }).join('') + '</div>';
   }
   /* FAHREN's right column in a lobby: its head (riders, the code, LINK KOPIEREN), the laps, a row per player - his
-     device, his rank (Phase 3: the slot is kept so nothing moves then), name, state; under the name his bike and best (NASS) - and the
-     watching row */
+     device, his rank's emblem (the server's: lobbyBadge; the slot stays empty without one, so the names stay in line), name, state;
+     under the name his bike and best (NASS) - and the watching row */
   function lobbyPanel() {
     const L = LB(), me = L.meta, inn = inLobby() && me, list = inn ? L.list() : [], host = L.host();
     let h = '<div class="mm-row lobby-panel" data-k="lobby"><div class="k">' + T.lobby + (inn ? ' · ' + list.length + ' / 4 ' + T.riders : '') + '</div><div class="lb-head"><h2>' + escH(L.code || '–') + '</h2>' +
@@ -2762,9 +2790,10 @@
     const others = lobbyOthers(); MS.pl = clamp(MS.pl || 0, 0, Math.max(0, others.length - 1));
     const sel = onRow('players') ? others[MS.pl] : null; if (!sel || sel.id !== MS.kickAsk) MS.kickAsk = null;      // (RAUSWERFEN? goes when another player or row is chosen)
     h += '<div class="lb-list' + (sel ? ' focus' : '') + '" data-row="players">' + list.map((q) => {
-      const s = plState(q), d = DEVS.includes(q.dev) ? q.dev : '', acts = q === sel ? playerActs(q) : [];
+      const s = plState(q), d = DEVS.includes(q.dev) ? q.dev : '', acts = q === sel ? playerActs(q) : [], b = lobbyBadge(q);
       return '<div class="lb-pl' + (q.id === me.id ? ' me' : '') + (q === sel ? ' on' : '') + '" data-pl="' + escH(q.id) + '">' +
-        '<span class="lb-dev" data-dev="' + d + '"' + (d ? ' title="' + escH(T.devName[d]) + '"' : '') + '>' + (d ? devIcon(d) : '') + '</span><span class="lb-rank"></span>' +
+        '<span class="lb-dev" data-dev="' + d + '"' + (d ? ' title="' + escH(T.devName[d]) + '"' : '') + '>' + (d ? devIcon(d) : '') + '</span>' +
+        '<span class="lb-rank"' + (b ? ' title="' + escH(AX.Emblem.label(b, S.lang)) + '"' : '') + '>' + (b ? AX.Emblem.svg(b, false) : '') + '</span>' +
         '<div class="lb-body"><div class="lb-l1"><span class="lb-name">' + escH(q.name || '?') + '</span>' + (q.id === host ? '<em class="lb-host">' + T.lbHost + '</em>' : '') + '<i class="lb-state ' + s.cls + '">' + s.txt + '</i></div>' +
         '<div class="lb-l2"><span class="lb-bike">' + escH((AX.BIKES[q.bike] || { name: '' }).name) + '</span><span class="lb-best">' + (q.best ? AX.formatTime(q.best / 1000) + (q.wet ? '<span class="wet">' + T.wetMark + '</span>' : '') : '–') + '</span></div></div>' +
         acts.map((a, j) => '<span class="pbtn" data-pa="' + j + '">' + escH(a.label) + '</span>').join('') + '</div>';
@@ -3230,6 +3259,6 @@
       });
     }, 40);
   }
-  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._camera = camera; G._contact = CONTACT; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu, backToLobby, padStart, goScr, setTab, mainKey, navKey, renderMain, menuItems, orbitHome, submitRun, renderSub, chainPump, standingUp, pauseItems: () => LISTS.p.items, menuItem: (id) => { const it = menuItems().find((q) => q.id === id); if (it && it.run) it.run(); return !!it; } }; G._board = BOARD; /* (tools/ui: the boards as fetched; t = 0 asks again) */ G._netOrder = () => netOrder(); G._lobbyMsg = (m) => lobbyMsg(m); G._netEnd = () => ({ ne: Object.assign({}, NE), at: netEndAt(), endIn: netEndIn(), now: AX.Online.now() }); /* (hooks for tools/net/lobby-checks.md) */ G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
+  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._camera = camera; G._contact = CONTACT; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu, backToLobby, padStart, goScr, setTab, mainKey, navKey, renderMain, menuItems, orbitHome, submitRun, renderSub, chainPump, standingUp, pauseItems: () => LISTS.p.items, menuItem: (id) => { const it = menuItems().find((q) => q.id === id); if (it && it.run) it.run(); return !!it; } }; G._board = BOARD; /* (tools/ui: the boards as fetched; t = 0 asks again) */ G._lobbyAsk = LB_ASK; /* (tools/ui: the lobby's last ask for its emblems; t put back 2 min asks again) */ G._netOrder = () => netOrder(); G._lobbyMsg = (m) => lobbyMsg(m); G._netEnd = () => ({ ne: Object.assign({}, NE), at: netEndAt(), endIn: netEndIn(), now: AX.Online.now() }); /* (hooks for tools/net/lobby-checks.md) */ G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
   boot();
 })();

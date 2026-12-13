@@ -459,13 +459,14 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
 .lobby-panel .lb-laps span { padding: 4px 12px; font-size: clamp(12px, 1.5vh, 16px); letter-spacing: 0.16em; }
 .lobby-panel .lb-laps i { align-self: center; margin: 0 10px 0 0; font-style: normal; font-size: clamp(10px, 1.2vh, 13px); font-weight: 600; letter-spacing: 0.22em; color: var(--paper-dim); }
 .lb-list { display: flex; flex-direction: column; border-top: 1px solid rgba(243, 239, 230, 0.12); }
-/* a player: his device and rank slot (fixed widths: the names start in one line, a rank coming in Phase 3 moves nothing), then two
+/* a player: his device and his rank's emblem (fixed widths: the names start in one line, with an emblem or without), then two
    lines - name (and the host's GASTGEBER) with his state at the right; his bike with his best at the right. Text sized by the column */
 .lb-pl { display: grid; grid-template-columns: 2.4em 1.2em minmax(0, 1fr); column-gap: clamp(5px, 0.5vw, 9px); row-gap: 4px; align-items: start; padding: clamp(5px, 0.9vh, 10px) 6px;
   border-bottom: 1px solid rgba(243, 239, 230, 0.08); border-radius: 3px; font-size: clamp(12px, min(1.75vh, calc(var(--col) / 24)), 19px); letter-spacing: 0.04em; font-variant-numeric: tabular-nums; cursor: default; }
 .lb-pl .lb-dev { display: flex; align-items: center; height: 1.35em; color: var(--paper-dim); }
 .lb-pl .lb-dev svg { display: block; width: 100%; height: auto; }
-.lb-pl .lb-rank { height: 1.35em; }
+.lb-pl .lb-rank { display: flex; align-items: center; height: 1.35em; overflow: hidden; }
+.lb-pl .lb-rank svg { display: block; width: 100%; height: auto; }      /* (his rank, Design G: the server's, game.js lobbyBadge) */
 .lb-body { min-width: 0; }
 .lb-l1, .lb-l2 { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .lb-l1 { line-height: 1.35; }
@@ -655,7 +656,7 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
   .mm-corner { gap: 0 12px; font-size: 10px; letter-spacing: 0.1em; } .mm-corner span { padding: 2px 0; }
   .mm-corner .corner-note { font-size: 9px; }
   .m-legal { gap: 12px; font-size: 8px; letter-spacing: 0.1em; }
-  .lb-pl { grid-template-columns: 2.2em 0 minmax(0, 1fr); }      /* (the rank slot, empty until Phase 3, folded; a name too long beside GASTGEBER and its state: they go to the next line) */
+  .lb-pl { grid-template-columns: 2.2em 0 minmax(0, 1fr); }      /* (the rank's emblem folded away: no room for it; a name too long beside GASTGEBER and its state: they go to the next line) */
   .lb-l1 { flex-wrap: wrap; }
 }
 @media (max-height: 520px) {

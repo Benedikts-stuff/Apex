@@ -11,8 +11,16 @@
    a click on it goes to FAHREN; after the first race both are back in the lobby, the guest chooses ZUSCHAUEN before the start: the host
    reads "schaut zu", the guest's big button ZUSEHEN locked (Enter does nothing), the host's START starts a race without him and he is
    taken in as a spectator.
-   Writes shots/task-9-host.png, task-9-guest.png and task-7-{host,guest}-{fahren,garage}-{1280,1920}.png when run with SHOTS=dir
-   (SHOTS_ONLY=regex: only the names it matches).   node tools/ui/lobby_main.check.mjs */
+   Ranks (Design G, step 5): a player's rank slot shows his emblem, the server's rank for his public id (GET /api/ranks, never the
+   presence), only while the server's name for that id is the name he goes by in the lobby. The players have real ids (UUIDs) here.
+   lobbyserve answers /api/ranks 503: the lobby asked (ids only, no secret), the slots stay empty, no error. A stand-in for
+   AX.Online.ranks then answers EXPERT: both rows show it (no text, the rank's name as the tooltip, the names in line); a burst of
+   presence syncs asks once; at 900 px the rank column stays folded; garbage in the list (an id that is no UUID, one in capitals, more
+   than 8 riders): the first 8 UUIDs in one ask, no emblem where the server knows nobody; a server name that is not the lobby's (a rename
+   on another device): no emblem in that row, in the list and in the race's results.
+   Writes shots/task-9-host.png, task-9-guest.png, task-7-{host,guest}-{fahren,garage}-{1280,1920}.png and
+   ranks-lobby-{host,guest}-1280.png when run with SHOTS=dir (SHOTS_ONLY=regex: only the names it matches).
+   node tools/ui/lobby_main.check.mjs */
 import fs from 'fs';
 import path from 'path';
 import { startServer, openGame, sleep } from './lib.mjs';
@@ -25,7 +33,10 @@ const row = (p) => p.ev('APEX._ms.row');      // (a row key: AX.MenuNav.rows)
 // keys on a row: the row set and the keys pressed in one go (a lobby update in between would draw the screen and put a guest's locked row back to START)
 const keysAt = (p, r, codes) => p.ev(`(() => { APEX._ms.row = ${JSON.stringify(r)}; for (const code of ${JSON.stringify(codes)}) for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code, key: code, bubbles: true, cancelable: true })); })()`);
 const builds = (p) => p.ev('APEX._builds');
-const me = (n) => ({ apex_online_v1: { id: 'test-' + n, secret: 'secret-' + n, name: n } });
+// the players: ids as the server makes them (UUIDs - the lobby asks the server's ranks for those only), a secret, a name
+const ID = { Anna: 'a0a0a0a0-0000-4000-8000-00000000a0a0', Bert: 'b0b0b0b0-0000-4000-8000-00000000b0b0' }, UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const me = (n) => ({ apex_online_v1: { id: ID[n], secret: 'secret-' + n, name: n } });
+const peer = (n) => 'AX.Online.Lobby.peers[' + JSON.stringify(ID[n]) + ']';      // (his presence entry, as an expression in the page)
 const NOT_READY = 'Noch nicht alle bereit.';
 
 async function inLobby(p, who) {
@@ -79,6 +90,65 @@ try {
   const secret = await A.ev('JSON.stringify(AX.Online.Lobby.meta)');
   ok(!/secret|#me=/.test(secret), 'A: the presence carries no secret (' + secret + ')');
 
+  // Ranks (Design G): the rank slot holds a player's emblem - the server's rank for his public id, shown while the server's name for
+  // that id is the name he goes by here. lobbyserve answers /api/ranks 503: each page asked once for both (ids, no secret), the slots
+  // stay empty (no error: checked at the end)
+  const lobbyAsks = (p) => p.requests().filter((u) => u.includes('/api/ranks?') && u.includes(ID.Anna) && u.includes(ID.Bert));
+  for (const p of [A, B]) { for (let k = 0; k < 60 && !lobbyAsks(p).length; k++) await sleep(250); await p.waitFor('!APEX._lobbyAsk || !APEX._lobbyAsk.busy', 15000).catch(() => {}); }      // (its 503 back)
+  const asked = [A, B].flatMap((p) => p.requests().filter((u) => u.includes('/api/ranks')));
+  ok(lobbyAsks(A).length === 1 && lobbyAsks(B).length === 1, 'A and B: the lobby asked /api/ranks once for both riders (' + lobbyAsks(A).length + ', ' + lobbyAsks(B).length + ')');
+  ok(asked.length > 0 && asked.every((u) => (new URL(u).searchParams.get('ids') || '').split(',').every((id) => UUID.test(id)) && !/secret/.test(u)), 'every /api/ranks ask: public ids only, no secret (' + asked.map((u) => u.replace(/^.*\/api\//, '')).join(' ') + ')');
+  // a page's list: per row the name, the rank slot's emblem (the svg's class), text and tooltip, the svg's box in the slot, the name's left edge
+  const embs = (p) => p.ev(`[...document.querySelectorAll('#mMain .lobby-panel .lb-pl')].map((r) => { const s = r.querySelector('.lb-rank'), g = s.querySelector('svg'), sb = s.getBoundingClientRect(), b = g && g.getBoundingClientRect();
+    return { name: r.querySelector('.lb-name').textContent, emb: g ? g.getAttribute('class') : '', text: s.textContent, title: s.getAttribute('title') || '', w: b ? Math.round(b.width) : 0, sw: Math.round(sb.width),
+      inside: !b || (b.left >= sb.left - 0.5 && b.right <= sb.right + 0.5 && b.top >= sb.top - 0.5 && b.bottom <= sb.bottom + 0.5), nameX: Math.round(r.querySelector('.lb-name').getBoundingClientRect().left) }; })`);
+  for (const [p, who] of [[A, 'A'], [B, 'B']]) { const r = await embs(p); ok(r.length === 2 && r.every((x) => !x.emb && x.text === '' && !x.title), who + ': /api/ranks at 503 - both rank slots empty, no tooltip (' + JSON.stringify(r) + ')'); }
+  // a stand-in for the server: each id with the name he goes by and EXPERT. Two minutes on (the last ask's clock put back), a burst of
+  // presence syncs: one ask on each page, for both ids, and none after it
+  const stub = (p) => p.ev(`(() => { window.__names = ${JSON.stringify({ [ID.Anna]: 'Anna', [ID.Bert]: 'Bert' })}; window.__ranks = [];
+    AX.Online.ranks = async (ids) => { window.__ranks.push(ids.slice()); const players = {}; for (const id of ids) if (window.__names[id]) players[id] = { name: window.__names[id], badge: 'expert', tiers: {}, bests: {} }; return { players }; }; })()`);
+  const later = (p, n) => p.ev('if (APEX._lobbyAsk) APEX._lobbyAsk.t -= 121000; for (let i = 0; i < ' + n + '; i++) AX.Online.Lobby.onchange()');
+  const embsIn = (p, n) => p.waitFor('document.querySelectorAll("#mMain .lobby-panel .lb-rank svg").length === ' + n, 5000).catch(() => {});
+  for (const p of [A, B]) { await stub(p); await later(p, 25); }
+  for (const p of [A, B]) { await embsIn(p, 2); await p.ev('for (let i = 0; i < 25; i++) AX.Online.Lobby.onchange()'); }
+  const both = [ID.Anna, ID.Bert].sort().join(), calls = await Promise.all([A, B].map((p) => p.ev('window.__ranks')));
+  ok(calls.every((c) => c.length === 1 && c[0].slice().sort().join() === both), 'A and B: 50 presence syncs, one ask each, for both ids (' + JSON.stringify(calls) + ')');
+  for (const [p, who] of [[A, 'A'], [B, 'B']]) {
+    const r = await embs(p);
+    ok(r.length === 2 && r.every((x) => x.emb === 'emb emb-expert' && x.text === '' && x.title === 'EXPERT' && x.w > 0 && x.inside) && new Set(r.map((x) => x.nameX)).size === 1,
+      who + ': both rows show the EXPERT emblem in the rank slot - no text, its name as the tooltip, the names in line (' + JSON.stringify(r) + ')');
+  }
+  ha = await plOf(B, 'Anna');
+  ok(ha && ha.rank === '' && ha.host && ha.bike === hostBikeName, 'B: the host\'s row reads as before (' + JSON.stringify(ha) + ')');
+  if (shots) { fs.mkdirSync(shots, { recursive: true }); for (const [p, who] of [[A, 'host'], [B, 'guest']]) { const name = 'ranks-lobby-' + who + '-1280.png'; if (want(name)) { await p.ev('APEX._ms.row = "start"; APEX._ui.renderMain()'); await sleep(1500); await p.shot(path.join(shots, name)); } } }
+  // a narrow window (900 px): the rank column stays folded - no emblem drawn, the names in line
+  await A.cdp('Emulation.setDeviceMetricsOverride', { width: 900, height: 600, deviceScaleFactor: 1, mobile: false }); await sleep(200); await A.ev('APEX._ui.renderMain()');
+  const nr = await embs(A);
+  ok(nr.length === 2 && nr.every((x) => x.sw === 0 && x.w === 0) && new Set(nr.map((x) => x.nameX)).size === 1, 'A at 900x600: the rank column folded, no emblem drawn (' + JSON.stringify(nr) + ')');
+  await A.cdp('Emulation.clearDeviceMetricsOverride', {}); await sleep(200); await A.ev('APEX._ui.renderMain()');
+  // garbage in A's list: an id that is no UUID (a test-<name> stand-in), one in capitals and 9 more riders - one ask for the first 8
+  // UUIDs, no emblem where the server knows nobody; then the list as the presence has it: one more ask, for the two
+  await A.ev(`(() => { const L = AX.Online.Lobby, P = Object.assign({}, L.peers), add = (id, k) => { P[id] = { id, name: 'X' + k, bike: 'corsa', joined: 9e15 + k, st: 'lobby', ready: false, race: 0, best: null, wet: false, dev: 'keys' }; };
+    add('test-Zed', 0); add('C0C0C0C0-0000-4000-8000-00000000C0C0', 1); for (let k = 0; k < 9; k++) add('c0c0c0c0-0000-4000-8000-00000000000' + k, 2 + k);
+    L.peers = P; for (let i = 0; i < 10; i++) L.onchange(); })()`);
+  await A.waitFor('window.__ranks.length === 2 && !APEX._lobbyAsk.busy', 5000).catch(() => {});
+  const g8 = (await A.ev('window.__ranks')).slice(1), gr = await embs(A);
+  ok(g8.length === 1 && g8[0].length === 8 && g8[0].every((id) => UUID.test(id)) && g8[0][0] === ID.Anna && g8[0][1] === ID.Bert, 'A: 13 in the list - one ask, the first 8 UUIDs, no test-<name>, no capitals (' + JSON.stringify(g8) + ')');
+  ok(gr.length === 13 && gr.filter((x) => x.emb).map((x) => x.name).join() === 'Anna,Bert', 'A: an emblem at Anna and Bert only (' + gr.filter((x) => x.emb).map((x) => x.name).join() + ' of ' + gr.length + ')');
+  await A.ev(`(() => { const L = AX.Online.Lobby, st = L.ch.presenceState(), P = {}; for (const k in st) { const m = st[k][st[k].length - 1]; if (m && m.id) P[m.id] = m; }
+    P[L.meta.id] = Object.assign({}, P[L.meta.id], L.meta); L.peers = P; for (let i = 0; i < 10; i++) L.onchange(); })()`);      // (as js/net.js does on a presence sync)
+  await A.waitFor('window.__ranks.length === 3 && !APEX._lobbyAsk.busy', 5000).catch(() => {});
+  const g2 = (await A.ev('window.__ranks')).slice(2);
+  ok(g2.length === 1 && g2[0].slice().sort().join() === both && (await embs(A)).length === 2, 'A: the two riders again - one more ask, for both (' + JSON.stringify(g2) + ')');
+  // B renamed on another device: the server's name for his id is Bertie, the lobby's Bert. Two minutes on, the next ask: no emblem in
+  // his row (on both pages), Anna's stays
+  for (const p of [A, B]) { await p.ev('window.__names[' + JSON.stringify(ID.Bert) + '] = "Bertie"'); await later(p, 1); }
+  for (const p of [A, B]) await embsIn(p, 1);
+  for (const [p, who] of [[A, 'A'], [B, 'B']]) {
+    const r = await embs(p), an = r.find((x) => x.name === 'Anna'), be = r.find((x) => x.name === 'Bert');
+    ok(r.length === 2 && !!an && an.emb === 'emb emb-expert' && !!be && !be.emb && !be.title && be.text === '', who + ': Bert\'s server name is another - no emblem in his row, Anna\'s stays (' + JSON.stringify(r) + ')');
+  }
+
   // the guest: START first on FAHREN; Up skips the host's rows (track, weather, laps)
   ok(await row(B) === 'start' && await B.ev('APEX._ms.tab') === 'fahren', 'B starts on FAHREN, START (' + await row(B) + ')');
   ok((await B.ev('document.querySelector("#mMain .act-start").textContent')) === 'BEREIT', 'B: START reads BEREIT for a guest');
@@ -111,7 +181,7 @@ try {
   await keysAt(B, 'weather', ['ArrowRight']);
   await sleep(300);
   ok(await B.ev('APEX._settings.track') === tr0 && await B.ev('APEX._settings.sky') === sk0, 'B: ArrowRight on the track and weather rows changes nothing');
-  ok(!(await A.ev('AX.Online.Lobby.peers["test-Bert"].ready')), '... and Enter on the locked track row did not set him ready');
+  ok(!(await A.ev(peer('Bert') + '.ready')), '... and Enter on the locked track row did not set him ready');
   await B.ev('document.querySelector("#mMain .mm-tracks .mm-chev[data-step=\\"1\\"]").click()'); await sleep(200);
   ok(await B.ev('APEX._settings.track') === tr0, 'B: a click on the track chevron changes nothing');
 
@@ -122,7 +192,7 @@ try {
   ok(tr !== tr0 && sk !== sk0, 'A: the host picked ' + tr + ' and ' + sk);
   // (30 s: a slow guest's page may be busy a few seconds drawing the cards of a bike that just came in)
   try { await B.waitFor(`APEX._settings.track === ${JSON.stringify(tr)} && APEX._settings.sky === ${JSON.stringify(sk)} && (document.querySelector('#mMain .tk-card') || {}).dataset.track === ${JSON.stringify(tr)}`, 30000); }
-  catch (e) { throw new Error('B did not follow the host: ' + await B.ev('JSON.stringify({ track: APEX._settings.track, sky: APEX._settings.sky, meta: AX.Online.Lobby.meta.track, host: AX.Online.Lobby.peers["test-Anna"] && AX.Online.Lobby.peers["test-Anna"].track, hsky: AX.Online.Lobby.peers["test-Anna"] && AX.Online.Lobby.peers["test-Anna"].sky })')); }
+  catch (e) { throw new Error('B did not follow the host: ' + await B.ev('JSON.stringify({ track: APEX._settings.track, sky: APEX._settings.sky, meta: AX.Online.Lobby.meta.track, host: ' + peer('Anna') + ' && ' + peer('Anna') + '.track, hsky: ' + peer('Anna') + ' && ' + peer('Anna') + '.sky })')); }
   ok(await B.ev('document.querySelector("#mMain .mm-weather span.on").dataset.sky') === sk, 'B: his card shows the host\'s track and weather');
   try { await B.waitFor(`(() => { const r = [...document.querySelectorAll('#mMain .lobby-panel .lb-pl')].find((x) => (x.querySelector('.lb-name') || {}).textContent === 'Anna'); return r && r.querySelector('.lb-dev').dataset.dev === 'keys'; })()`, 15000); } catch (e) { /* below */ }
   ok((await plOf(B, 'Anna')).dev === 'keys', 'B: the host back on his keys: his row shows keys again');
@@ -156,7 +226,7 @@ try {
   for (let k = 0; k < 7; k++) await B.key('ArrowDown');
   ok(await row(B) === 'start', 'B: ArrowDown past his aids and camera: START');
   await B.key('Enter');
-  await A.waitFor('AX.Online.Lobby.peers["test-Bert"] && AX.Online.Lobby.peers["test-Bert"].ready', 30000);
+  await A.waitFor(peer('Bert') + ' && ' + peer('Bert') + '.ready', 30000);
   ok((await rowOf(A, 'Bert')).includes('✓'), 'A: B\'s row shows him ready');
   if (shots) {
     fs.mkdirSync(shots, { recursive: true }); await A.ev('APEX._ms.row = "start"; APEX._ui.renderMain()'); await sleep(2500);
@@ -175,8 +245,8 @@ try {
   await B.key('Escape'); await B.key('ArrowLeft'); await B.key('ArrowLeft'); await B.key('Enter');
   await B.key('ArrowRight');
   const bq1 = await B.ev('APEX._settings.quality');
-  ok(await B.ev('APEX._ms.scr') === 'settings' && bq1 !== bq0 && await B.ev('AX.Online.Lobby.peers["test-Bert"].ready'), 'B: ready, in the settings from the lobby\'s corner, quality ' + bq0 + ' > ' + bq1 + ' not confirmed');
-  await A.ev(`(() => { const L = AX.Online.Lobby, s0 = L.send; L.send = (m) => { if (m.k === 'start') window.__start = { prep: (L.peers['test-Bert'] || {}).prep, race: m.race, at: Date.now() }; return s0(m); }; })()`);
+  ok(await B.ev('APEX._ms.scr') === 'settings' && bq1 !== bq0 && await B.ev(peer('Bert') + '.ready'), 'B: ready, in the settings from the lobby\'s corner, quality ' + bq0 + ' > ' + bq1 + ' not confirmed');
+  await A.ev(`(() => { const L = AX.Online.Lobby, s0 = L.send; L.send = (m) => { if (m.k === 'start') window.__start = { prep: (L.peers[${JSON.stringify(ID.Bert)}] || {}).prep, race: m.race, at: Date.now() }; return s0(m); }; })()`);
   // Task 11: B's warm-up (in the prep, or settling during the countdown) is done by the time his loading screen goes, and that is before the green
   await B.ev(`(() => { window.__w0 = APEX._warm; window.__hid = null; const el = document.getElementById('loading');
     new MutationObserver(() => { if (!window.__hid && el.classList.contains('hidden') && APEX.state !== 'menu') window.__hid = { state: APEX.state, warm: APEX._warm !== window.__w0 }; }).observe(el, { attributes: true }); })()`);
@@ -204,9 +274,17 @@ try {
   // Task 7: watching chosen before the start. Both back in the lobby from that race; B ZUSCHAUEN: the host reads "schaut zu", B's big
   // button ZUSEHEN locked; the host's START races without B, B is taken in as a spectator
   await A.waitFor('APEX.state === "race"', 300000); await B.waitFor('APEX.state === "race"', 300000);
+  // Ranks: the race's results (each page) carry the same emblems before the names - Anna's; Bert's server name is another: an empty
+  // slot, the names' text as it was
+  for (const [p, who] of [[A, 'A'], [B, 'B']]) {
+    const rr = await p.ev(`(() => { APEX._ui.showResults(); return [...document.querySelectorAll('#resTable tr')].map((tr) => { const c = tr.children[1], s = c && c.querySelector('.emb-slot'), g = s && s.querySelector('svg');
+      return { name: c ? c.textContent : '', slot: !!s, emb: g ? g.getAttribute('class') : '', title: s ? s.getAttribute('title') || '' : '' }; }); })()`);
+    const an = rr.find((x) => x.name === 'Anna'), be = rr.find((x) => x.name === 'Bert');
+    ok(rr.length === 2 && !!an && an.slot && an.emb === 'emb emb-expert' && an.title === 'EXPERT' && !!be && be.slot && !be.emb && !be.title, who + ': the race\'s results - Anna\'s emblem before her name, an empty slot at Bert\'s (' + JSON.stringify(rr) + ')');
+  }
   await A.ev('APEX._ui.backToLobby()'); await B.ev('APEX._ui.backToLobby()');
   await inLobby(A, 'A'); await inLobby(B, 'B');
-  await A.waitFor('AX.Online.Lobby.peers["test-Bert"] && AX.Online.Lobby.peers["test-Bert"].st === "lobby"', 20000);
+  await A.waitFor(peer('Bert') + ' && ' + peer('Bert') + '.st === "lobby"', 20000);
   ok(await row(B) === 'start' && !(await startOf(B)).locked, 'B back in the lobby, on BEREIT');
   await B.key('ArrowUp'); ok(await row(B) === 'watch', 'B: ArrowUp: the watching row');
   ok(await B.ev('document.querySelector("#mMain [data-row=watch]").textContent') === 'ZUSCHAUEN', 'B: the row reads ZUSCHAUEN');
@@ -228,10 +306,10 @@ try {
   try { await A.waitFor('(APEX.state === "countdown" || APEX.state === "race") && APEX.net && APEX.net.race === 2', 300000); }
   catch (e) { throw new Error('A did not start race 2: ' + await A.ev('JSON.stringify({ state: APEX.state, note: APEX._ms.lobbyNote, race: APEX.net && APEX.net.race })')); }
   const st2 = await A.ev('window.__start2');
-  ok(st2 && JSON.stringify(st2.riders) === '["test-Anna"]', 'A: START with B watching: the grid is A alone (' + JSON.stringify(st2) + ')');
+  ok(st2 && JSON.stringify(st2.riders) === JSON.stringify([ID.Anna]), 'A: START with B watching: the grid is A alone (' + JSON.stringify(st2) + ')');
   try { await B.waitFor('(APEX.state === "countdown" || APEX.state === "race") && APEX.spectate === true && APEX.net && APEX.net.race === 2', 300000); } catch (e) { /* below */ }
   ok(await B.ev('APEX.spectate === true && APEX.net && APEX.net.race === 2'), 'B: taken in as a spectator (' + await B.ev('JSON.stringify({ state: APEX.state, spectate: APEX.spectate, race: APEX.net && APEX.net.race })') + ')');
-  ok(!(await A.ev('APEX._netOrder().map((r) => r.id).join()')).includes('test-Bert'), 'A: B is not in the race\'s order');
+  ok(!(await A.ev('APEX._netOrder().map((r) => r.id).join()')).includes(ID.Bert), 'A: B is not in the race\'s order');
   const errs = [A, B].flatMap((p) => p.errors()).filter((e) => !/\/api\//.test(e));
   ok(errs.length === 0, 'no console error, /api aside (' + errs.slice(0, 3).join(' | ') + ')');
 } catch (e) { bad++; console.log('FAIL ' + e.message); }
