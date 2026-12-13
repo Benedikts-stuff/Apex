@@ -117,8 +117,10 @@ try {
   ok(!(await A.ev('!!document.getElementById("nameBox")')), 'a named player: no #nameBox before the moment');
   await A.ev('window.__release()'); await A.waitFor(BOX, 5000).catch(() => {});
   const row = await A.ev('APEX._ms.row');
-  await press(A, 13); await press(A, 12);
-  ok(await A.ev(BOX) && (await A.ev('APEX._ms.row')) === row, 'the D-pad leaves MS.row as it was while the box is open (' + row + ')');
+  // each press read on its own: Down then Up would land back on the same row even if the D-pad got through
+  await press(A, 13); const rowDown = await A.ev('APEX._ms.row');
+  await press(A, 12); const rowUp = await A.ev('APEX._ms.row');
+  ok(await A.ev(BOX) && rowDown === row && rowUp === row, 'the D-pad leaves MS.row as it was while the box is open (' + row + ' · down ' + rowDown + ' · up ' + rowUp + ')');
   await press(A, 9); await sleep(800);
   ok(await A.ev(BOX) && await A.ev('APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden") && !APEX.week'), 'pad Start while it is open starts no ride');
   await press(A, 0); await A.waitFor(SHUT, 3000).catch(() => {});
