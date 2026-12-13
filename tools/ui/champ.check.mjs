@@ -4,7 +4,7 @@
        not) at 30 x 24, its stage's class on it and a glow (style.css .champ.champ-s<stage>)
      - the big drawing, AX.Champ.svg(n), draws (its content's box not empty), with its stage's glow (.champ-big.champ-s<stage>)
      - from Diamant (5 wins) on its rays turn (chSpin, 30 s, around the middle), on the page's clock: they start at js/champ.js's delay, not
-       the stylesheet's 0, and drawn again later they start as much further on in the turn as the clock went on, while the first ones moved on
+       the stylesheet's 0, go on with the clock (a turn in 30 s), and drawn again later start as much further on in the turn as the clock went on
      - no exception in the page
    SHOTS=dir writes champ-stages.png (the big ones at 120 and 44 px, the small ones at 20 px).
      node tools/ui/champ.check.mjs < /dev/null   (exit 1 if a check fails) */
@@ -51,17 +51,16 @@ try {
     return { g, a, t, delay: a ? a.effect.getTiming().delay : null, inline: parseFloat(g.style.animationDelay), name: cs.animationName, dur: cs.animationDuration, origin: cs.transformOrigin, n: g.getAnimations().length }; })()`;
   const at = `((a) => a.effect.getComputedTiming().progress)`;
   const r0 = await page.ev(`(async () => { const r = window.__ray0 = ${ray}; await r.a.ready;
-    return { name: r.name, dur: r.dur, origin: r.origin, n: r.n, delay: r.delay, inline: r.inline, p: ${at}(r.a),
+    return { name: r.name, dur: r.dur, origin: r.origin, n: r.n, delay: r.delay, inline: r.inline, p: ${at}(r.a), tl: document.timeline.currentTime,
       rays4: !!document.querySelector('#champCheck svg.champ-s4 .ch-rays'), rays3: !!document.querySelector('#champCheck svg.champ-s3 .ch-rays') }; })()`);
   ok(r0.name === 'chSpin' && r0.dur === '30s' && r0.origin === '32px 32px' && r0.n === 1, 'the rays turn: chSpin, 30 s, around the middle (' + JSON.stringify(r0) + ')');
   ok(Number.isFinite(r0.inline) && r0.delay === r0.inline, 'the turn starts at the delay js/champ.js gives (' + r0.delay + ' ms), not the stylesheet\'s 0');
   ok(r0.rays4 && !r0.rays3, 'rays from Diamant on, none at Topas');
   await sleep(1500);
   const r1 = await page.ev(`(async () => { const r = ${ray}, o = window.__ray0; await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));      // (a frame: the turn's time is the last frame's)
-    const res = { p: ${at}(o.a), dt: r.t - o.t, dd: o.delay - r.delay }; for (const x of [o, r]) x.g.closest('div').remove(); return res; })()`);      // (the two out of the picture again)
-  const gap = (a, b) => { const d = Math.abs(a - b) % 1; return Math.min(d, 1 - d); };      // (on a turn: 0..1, 1 is 0 again)
-  const off = (ms) => { const d = ((ms % 30000) + 30000) % 30000; return Math.min(d, 30000 - d); };      // (the same, in ms of a 30 s turn)
-  ok(gap(r1.p, r0.p) > 0.03, 'the first rays moved on (' + r0.p.toFixed(3) + ' -> ' + r1.p.toFixed(3) + ')');
+    const res = { p: ${at}(o.a), tl: document.timeline.currentTime, dt: r.t - o.t, dd: o.delay - r.delay }; for (const x of [o, r]) x.g.closest('div').remove(); return res; })()`);      // (the two out of the picture again)
+  const off = (ms) => { const d = ((ms % 30000) + 30000) % 30000; return Math.min(d, 30000 - d); };      // (how far from 0 on a 30 s turn, in ms)
+  ok(r1.tl - r0.tl >= 1500 && off((r1.p - r0.p) * 30000 - (r1.tl - r0.tl)) < 50, 'the first rays moved on with the clock, a turn in 30 s (' + r0.p.toFixed(3) + ' -> ' + r1.p.toFixed(3) + ' in ' + Math.round(r1.tl - r0.tl) + ' ms)');
   ok(off(r1.dd - r1.dt) < 20, 'drawn again ' + Math.round(r1.dt) + ' ms later, the rays start that much further on in their 30 s turn (the delay ' + r1.dd + ' ms more negative): where the page\'s clock is, not at the start');
   if (shots) { fs.mkdirSync(shots, { recursive: true }); await sleep(300); await page.shot(path.join(shots, 'champ-stages.png')); }
   const ex = page.errors().filter((e) => e.startsWith('exception'));
