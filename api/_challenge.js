@@ -21,24 +21,26 @@ let kept = null, missingAt = null, warned = false;      // kept: { before, t, v 
    week) - the nearest of them, 5 at or above its time and 5 below it (a copy rides again to its original's very ms; any 10 of the runs
    within the second around it could leave the original out on a full board). Where its inputs agree with one in 95 % of its steps or more, it is a
    copy: not counted for the week (on the board it stays). Compared is what the server rides (api/_verify.js readTape: every input
-   clamped to what keys and pads can give), the six inputs each within 0.01 from each tape's first step. Not the flags: the wheelie bit
-   is read by no physics, and the others say how the inputs were given (a pad, the assists), not what they were - another rider's
-   inputs are copied whatever they are given with. Nor the positions (st) or the start (snap). A copy can change all of those, or push
-   an input past its clamp, without changing the ride. A bot or a much changed copy is not caught (the spec's known limit). */
+   clamped to what keys and pads can give), the six inputs each within 0.01 from each tape's first step, over the steps it rode of the
+   ride handed in (verify and verifyLap stop at the line: a copy can put any number of steps after it, with any inputs, without changing
+   the ride; nor do those of the stored tape count). Not the flags: the wheelie bit is read by no physics, and the others say how the
+   inputs were given (a pad, the assists), not what they were - another rider's inputs are copied whatever they are given with. Nor the
+   positions (st) or the start (snap). A copy can change all of those, or push an input past its clamp, without changing the ride. A bot
+   or a much changed copy is not caught (the spec's known limit). */
 const NEAR = 0.01, SAME = 0.95, EACH_SIDE = 5;
 const unpack = (d) => (d.startsWith('gz:') ? JSON.parse(zlib.gunzipSync(Buffer.from(d.slice(3), 'base64')).toString('utf8')) : JSON.parse(d));      // (as api/ghost.js: stored compressed, or as plain JSON)
 const ridden = (packed) => readTape(packed, MAX_STEPS);      // (every step's inputs as the server rides them; null if it will not do)
 // a stored tape as ridden; null if it cannot be read (then it is passed over: one bad tape does not make every ride near it an 'error')
 const storedTape = (d) => { try { return ridden(unpack(d)); } catch (e) { return null; } };
-// the share of a's steps that b has the same six inputs in
-function agree(a, b) {
+// the share of the first `steps` of a's steps (those the server rode) that b has the same six inputs in
+function agree(a, b, steps) {
   let k = 0;
-  for (let i = 0, m = Math.min(a.n, b.n); i < m; i++) {
+  for (let i = 0, m = Math.min(steps, b.n); i < m; i++) {
     let same = true;
     for (let j = 6 * i; same && j < 6 * i + 6; j++) same = Math.abs(a.inp[j] - b.inp[j]) <= NEAR;
     if (same) k++;
   }
-  return k / a.n;
+  return k / steps;
 }
 // o as C.submit has it (its track, bike and weather the week's: nothing else goes into the request), start the week's (ms)
 async function copied(o, start) {
@@ -49,9 +51,10 @@ async function copied(o, start) {
     db(q + '&time_ms=gte.' + (o.timeMs - 1000) + '&time_ms=lt.' + o.timeMs + who + '&order=time_ms.desc&limit=' + EACH_SIDE)]);
   const ids = (up || []).concat(down || []).map((r) => r && r.id).filter(Number.isSafeInteger);
   if (!ids.length) return false;
-  const mine = ridden(o.tape); if (!mine) throw new Error('the tape cannot be read');      // (cannot be: verify() rode it)
+  const mine = ridden(o.tape), steps = o.steps;      // (neither can fail: verify() rode it, and steps is how far)
+  if (!mine || !Number.isInteger(steps) || steps < 1 || steps > mine.n) throw new Error('the tape or its ridden steps cannot be read');
   const tapes = await db('tapes?select=run_id,data&run_id=in.(' + ids.join(',') + ')') || [];
-  return tapes.some((t) => { const b = storedTape(t && t.data); return !!b && agree(mine, b) >= SAME; });
+  return tapes.some((t) => { const b = storedTape(t && t.data); return !!b && agree(mine, b, steps) >= SAME; });
 }
 
 const C = module.exports = {
@@ -77,11 +80,11 @@ const C = module.exports = {
     return v;
   },
   /* a verified ride handed in in WOCHE: { week (the index it was sent with), pid, track, hash (the track's print), bike, weather, level,
-     device, steerAssist, timeMs (as the server rode it), tape (packed) }. Into the week's list if it was handed in in the server's week
-     (else 'late': ridden on Sunday, handed in on Monday - it counts for no week), on its track, bike and weather (else 'combo') and is no
-     copy (else 'copy'). Answers { index (the server's week), counted: true, improved, best (ms), place, of } or { index, counted: false,
-     reason }: 'off' the SQL not run yet (not said: every WOCHE ride would say it again), 'error' any other failure (said). Never throws:
-     the run is answered as ever. */
+     device, steerAssist, timeMs (as the server rode it), steps (how many of the tape's steps it rode, to the line: verify's), tape
+     (packed) }. Into the week's list if it was handed in in the server's week (else 'late': ridden on Sunday, handed in on Monday - it
+     counts for no week), on its track, bike and weather (else 'combo') and is no copy (else 'copy'). Answers { index (the server's
+     week), counted: true, improved, best (ms), place, of } or { index, counted: false, reason }: 'off' the SQL not run yet (not said:
+     every WOCHE ride would say it again), 'error' any other failure (said). Never throws: the run is answered as ever. */
   async submit(o) {
     const w = C.current(), no = (reason) => ({ index: w.index, counted: false, reason });
     try {

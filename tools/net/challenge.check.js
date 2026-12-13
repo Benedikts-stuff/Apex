@@ -12,8 +12,9 @@
    POST /api/run with week (api/_challenge.js C.submit), on tapes the AI rides here: a WOCHE ride of the server's week on its track, bike
    and weather goes into the week (apex_challenge_submit, with what apex_submit gets), also a circuit lap that is no best; else it says
    why not - 'late' (another week), 'combo', 'copy' (its inputs, as the server rides them, those of one of the nearest stored runs within
-   1 s: another rider's, or his own from before the week; also when the start snap, st or the flags differ or inputs are pushed past the
-   clamp; not for another ride of the same ms), 'off' (the SQL not run), 'error' - and the run
+   1 s: another rider's, or his own from before the week; also when the start snap, st or the flags differ, inputs are pushed past the
+   clamp, or there are more or other steps after the finish line, which the server never rides; not for another ride of the same ms),
+   'off' (the SQL not run), 'error' - and the run
    is answered and kept as ever. Without an integer week the answer is the usual 9 keys and nothing of the week is asked. The wins on
    /api/board rows (wins) and /api/ranks players (wins, lastWin), only a winner's, and nothing else changed when they cannot be had.
    The made-up database is strict: it answers only the functions the server calls (with exactly their parameters; apex_submit and
@@ -195,6 +196,15 @@ const zipped = (o) => 'gz:' + zlib.gzipSync(JSON.stringify(o)).toString('base64'
 // a stored run on the Pass, Saetta, dry (week 5's), with its tape as apex_submit keeps it ('gz:' + base64) or, plain JSON, as older ones
 const stored = (who, r, o, plain) => Object.assign({ id: ++seq, player_id: ID[who], track: 'pass', track_hash: PRINT.pass, bike: 'saetta', weather: 'dry', level: 'pro',
   time_ms: msOf(r), created_at: '2027-02-01T08:00:00.000Z' }, o, { data: plain ? JSON.stringify(r.packed) : zipped(r.packed) });
+// r with its packed tape edited by f(ch, packed), as a copier might edit it
+const shift = (r, f) => { const p = JSON.parse(JSON.stringify(r.packed)); f(p.ch, p); return { packed: p, time: r.time }; };
+/* steps after the finish line (the top of a pass, a circuit's line): the server never rides them (api/_verify.js stops at the line), so
+   a tape can have any number of them - n raised by a tenth, every input held (pad), or with other inputs there, each 0.5 off (padOther) */
+const pad = (c, p) => { p.n = Math.ceil(p.n * 1.1); };
+const padOther = (c, p) => {
+  const n0 = p.n; p.n = Math.ceil(n0 * 1.1);
+  for (let k = 0; k < 6; k++) { const v = c[k].length ? c[k][c[k].length - 1] : 0, lo = k === 0 || k === 4 || k === 5 ? -1 : 0; c[k].push(n0, v - lo > 0.5 ? v - 0.5 : v + 0.5); }
+};
 /* POST /api/run as the game sends it, by `who`, with the server's clock at `at`: r a recorded tape, o the rest of the body (the Pass on
    the Saetta unless it says otherwise) */
 async function post(at, who, r, o) {
@@ -368,7 +378,7 @@ const T = {
       assert.deepStrictEqual(weekCalls(), []); assert.deepStrictEqual(copyCalls(), []);
     }
   },
-  'copy: another rider\'s stored tape within 1 s, also with st gone, the revs moved, other flags or inputs past the clamp; the nearest looked at; his own from before the week; not one from this week, not another ride of the same ms': async () => {
+  'copy: another rider\'s stored tape within 1 s, also with st gone, the revs moved, other flags, inputs past the clamp or steps after the finish; the nearest looked at; his own from before the week; not one from this week, not another ride of the same ms': async () => {
     const { A, B } = rec(), t = msOf(A), COPY = { index: 5, counted: false, reason: 'copy' };
     clean(); STORE = [stored('Ben', A, { time_ms: t + 400 })];
     let res = await post(W5, 'Ella', A, { week: 5 });
@@ -393,8 +403,8 @@ const T = {
     assert.deepStrictEqual(res.out.week, { index: 5, counted: true, improved: true, best: t, place: 1, of: 1 }); assert.strictEqual(tapeCalls().length, 1);
     /* what is the same: the six inputs as the server rides them (clamped to what keys and pads give), each within 0.01; never the flags.
        A stored tape with all six inputs 0.008 off is a copy, one with the throttle 0.02 off is not; other flags in every step (the
-       wheelie bit 16, which no physics reads, or the auto hang-off), or inputs pushed past the clamp, do not make it another ride */
-    const shift = (r, f) => { const p = JSON.parse(JSON.stringify(r.packed)); f(p.ch); return { packed: p, time: r.time }; };
+       wheelie bit 16, which no physics reads, or the auto hang-off), inputs pushed past the clamp, or steps after the finish line (n
+       raised, other inputs there: never ridden) do not make it another ride */
     const past = (c) => {      // (every input at the end of its range pushed past it: the server clamps it back)
       for (const k of [0, 4, 5]) for (let i = 1; i < c[k].length; i += 2) if (Math.abs(c[k][i]) >= 1) c[k][i] *= 3;
       for (const k of [1, 2, 3]) for (let i = 1; i < c[k].length; i += 2) c[k][i] = c[k][i] <= 0 ? -1 : c[k][i] >= 1 ? 2 : c[k][i];
@@ -404,7 +414,9 @@ const T = {
       ['other flags in every step', (c) => { c[6] = [0, AX.packFlags({ autoHang: true })]; }, 'copy'],
       ['the wheelie bit in every step', (c) => { for (let i = 1; i < c[6].length; i += 2) c[6][i] |= 16; }, 'copy'],
       ['the brake 0 -> -1 in every step', (c) => { for (let i = 1; i < c[2].length; i += 2) if (c[2][i] === 0) c[2][i] = -1; }, 'copy'],
-      ['every input past the clamp', past, 'copy']];
+      ['every input past the clamp', past, 'copy'],
+      ['n padded past the finish', pad, 'copy'],
+      ['other inputs past the finish', padOther, 'copy']];
     for (const [why, ch, reason] of VARIANTS) {
       clean(); STORE = [stored('Ben', shift(A, ch))];
       res = await post(W5, 'Ella', A, { week: 5 });
@@ -418,6 +430,18 @@ const T = {
       assert(res.out.ok && res.out.kept, why + ' ' + res.text); assert.strictEqual(Math.round(res.out.time * 1000), t, why);
       assert.deepStrictEqual(res.out.week, COPY, why); assert.deepStrictEqual(weekCalls(), [], why);
     }
+    // ... and both: Ben's tape stored with steps after the top (held), Ella's with other inputs there - the same ride, a copy (only the
+    // steps the server rode of hers are compared, not those of the longer of the two)
+    clean(); STORE = [stored('Ben', shift(A, pad))];
+    res = await post(W5, 'Ella', shift(A, padOther), { week: 5 });
+    assert(res.out.ok && res.out.kept, res.text); assert.strictEqual(Math.round(res.out.time * 1000), t);
+    assert.deepStrictEqual(res.out.week, COPY, 'both past the finish'); assert.deepStrictEqual(weekCalls(), []);
+    // two other rides (A handed in, B stored at its ms), each taped on for as long again after the line with every input let go: alike
+    // there, but those steps were never ridden - no copy
+    const letGo = (c, p) => { const n0 = p.n; p.n = 2 * n0; for (let k = 0; k < 6; k++) c[k].push(n0, 0); };
+    clean(); STORE = [stored('Ben', shift(B, letGo), { time_ms: t })];
+    res = await post(W5, 'Ella', shift(A, letGo), { week: 5 });
+    assert.deepStrictEqual(res.out.week, { index: 5, counted: true, improved: true, best: t, place: 1, of: 1 }, 'other rides, alike after the line'); assert.strictEqual(tapeCalls().length, 1);
     /* the nearest stored runs are the ones looked at, 5 at or above its ms and 5 below: with 12 other rides up to 1 s faster and 6 up
        to 0.6 s slower stored before it, the copied ride (at its very ms, as a copy rides again) is still fetched, and no other ride but
        the nearest; without it, it counts */
@@ -468,7 +492,7 @@ const T = {
       assert.deepStrictEqual(weekCalls(), [], w); assert.deepStrictEqual(copyCalls(), [], w); assert.deepStrictEqual(tapeCalls(), [], w);
     }
   },
-  'a circuit lap counts though it is no best: kept false, the chain, the week; apex_submit not asked, the week\'s RPC once': async () => {
+  'a circuit lap counts though it is no best: kept false, the chain, the week; apex_submit not asked, the week\'s RPC once; a copied lap is a copy': async () => {
     const { L } = rec(), W0 = '2026-12-28T12:00:00Z', lap = { track: 'capovento', bike: 'corsa', lap: 1, chain: null, best: false, week: 0 };
     clean(); let res = await post(W0, 'Ella', L, lap);
     const t = Math.round(res.out.time * 1000);
@@ -487,6 +511,11 @@ const T = {
     // a lap without week: as ever
     clean(); res = await post(W0, 'Ella', L, Object.assign({}, lap, { week: undefined }));
     assert.deepStrictEqual(keys(res.out), ['at', 'chain', 'kept', 'ok', 'time']); assert.deepStrictEqual(weekCalls(), []); assert.deepStrictEqual(copyCalls(), []);
+    // Ben's lap stored, Ella hands it in with other inputs after the line (never ridden: verifyLap stops there) - a copy on a circuit too
+    clean(); STORE = [stored('Ben', L, { track: 'capovento', track_hash: PRINT.capovento, bike: 'corsa', time_ms: t, created_at: '2026-12-28T08:00:00.000Z' })];
+    res = await post(W0, 'Ella', shift(L, padOther), lap);
+    assert.strictEqual(Math.round(res.out.time * 1000), t); assert.strictEqual(res.out.kept, false); assert(typeof res.out.chain === 'string', res.text);
+    assert.deepStrictEqual(res.out.week, { index: 0, counted: false, reason: 'copy' }); assert.deepStrictEqual(weekCalls(), []); assert.strictEqual(tapeCalls().length, 1);
   },
   'retry: the same body again asks the week\'s RPC again, not improved; places come from it': async () => {
     const { A, B } = rec(), t = msOf(A);

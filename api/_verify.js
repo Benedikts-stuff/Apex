@@ -58,7 +58,8 @@ function gridBike(t, spec, level, e0, packed, circuitStart, weather) {
   return { b, snap };
 }
 
-/* the pass: one run, bottom to top. returns { ok, time, snaps, drift, hash, reason } */
+/* the pass: one run, bottom to top. returns { ok, time, steps, snaps, drift, hash, reason }; steps: how many of the tape's steps were ridden,
+   to the finish line (any after it are never ridden: api/_challenge.js compares only these) */
 function verify(trackObj, bikeId, packed, claimed) {
   const t = trackObj.t, spec = AX.BIKES[bikeId];
   const fail = (reason) => ({ ok: false, reason });
@@ -79,13 +80,14 @@ function verify(trackObj, bikeId, packed, claimed) {
   if (time == null) return fail('no finish');
   if (R.snaps > MAX_SNAPS || R.maxDrift > MAX_DRIFT) return Object.assign(fail('drift'), { snaps: R.snaps, drift: R.maxDrift });
   if (claimed != null && Math.abs(claimed - time) > TIME_TOL) return Object.assign(fail('time'), { time });
-  return { ok: true, time, snaps: R.snaps, drift: R.maxDrift, hash: trackObj.hash };
+  return { ok: true, time, steps: R.i, snaps: R.snaps, drift: R.maxDrift, hash: trackObj.hash };
 }
 
 /* a circuit: one lap of a session. from: null for the session's first piece (the grid), else the chain's state
    { at, lap, snap, elec, level, weather } - the server's own bike at the checkpoint the piece starts from (global step 'at'); the weather is
    the session's: a piece in another one is refused.
-   returns { ok, time, lap, next: the state for the next piece, ghost: { snap, elec0, lead } to keep with the tape, reason } */
+   returns { ok, time, lap, steps: how many of the piece's steps were ridden (to the line, as verify), next: the state for the next piece,
+   ghost: { snap, elec0, lead } to keep with the tape, reason } */
 function verifyLap(trackObj, bikeId, packed, claimed, lapNo, from) {
   const t = trackObj.t, spec = AX.BIKES[bikeId];
   const fail = (reason) => ({ ok: false, reason });
@@ -116,7 +118,7 @@ function verifyLap(trackObj, bikeId, packed, claimed, lapNo, from) {
   if (time == null) return fail('no finish');
   if (R.snaps > MAX_SNAPS || R.maxDrift > MAX_DRIFT) return Object.assign(fail('drift'), { snaps: R.snaps, drift: R.maxDrift });
   if (claimed != null && Math.abs(claimed - time) > TIME_TOL) return Object.assign(fail('time'), { time });
-  return { ok: true, time, lap: lapNo, snaps: R.snaps, drift: R.maxDrift, hash: trackObj.hash,
+  return { ok: true, time, lap: lapNo, steps: R.i, snaps: R.snaps, drift: R.maxDrift, hash: trackObj.hash,
     next: { at: ck.at, lap: lapNo, snap: ck.snap, elec: ck.elec, level, weather },
     ghost: { snap, elec0: e0, lead: lead == null ? 0 : lead } };
 }

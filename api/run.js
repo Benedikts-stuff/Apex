@@ -33,7 +33,7 @@ module.exports = route(['POST'], async (req, res, body) => {
   // a WOCHE ride, once verified: into the week (its own try/catch in C.submit, which never throws); level, weather, device and the
   // LENKHILFE off the tape as apex_submit gets them (a circuit's keep is that tape with the ghost's start)
   const toWeek = async () => { if (Number.isInteger(body.week)) out.week = await C.submit({ week: body.week, pid: p.id, track: tr.t.id, hash: tr.hash, bike,
-    weather: tape.weather || 'dry', level: String(tape.level || 'pro'), device: deviceOf(tape), steerAssist: steerAssistOf(tape), timeMs: Math.round(v.time * 1000), tape }); };
+    weather: tape.weather || 'dry', level: String(tape.level || 'pro'), device: deviceOf(tape), steerAssist: steerAssistOf(tape), timeMs: Math.round(v.time * 1000), steps: v.steps, tape }); };
   if (tr.t.open) {
     v = verify(tr, bike, tape, claimed);
     if (!v.ok) return send(res, 200, { ok: false, reason: v.reason });
