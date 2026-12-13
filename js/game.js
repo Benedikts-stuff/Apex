@@ -147,6 +147,8 @@
   // WOCHE's ride: the results' kicker (%n the week), the week's line on the results and the laps' toasts (%p your place of %n), START waiting for the week
   Object.assign(STR.de, { wkKicker: 'WOCHE · KW %n', wkFirst: 'PLATZ 1 DER WOCHE', wkPlace: 'WOCHE · Platz %p von %n', wkLate: 'NEUE WOCHE · DIESE ZEIT ZÄHLT NUR IN DER BESTENLISTE', wkOffRes: 'WOCHENLISTE GERADE NICHT VERFÜGBAR', wkWait: 'LADE …' });
   Object.assign(STR.en, { wkKicker: 'WEEKLY · WEEK %n', wkFirst: 'NO. 1 OF THE WEEK', wkPlace: 'WEEK · Place %p of %n', wkLate: 'NEW WEEK · THIS TIME COUNTS ON THE BOARD ONLY', wkOffRes: 'WEEKLY LIST NOT AVAILABLE RIGHT NOW', wkWait: 'LOADING …' });
+  Object.assign(STR.de, { wkWin: 'SIEG IN KW %n', wkStage: 'NEUE STUFE: %s', wkOk: 'OK' });
+  Object.assign(STR.en, { wkWin: 'WIN IN WEEK %n', wkStage: 'NEW STAGE: %s', wkOk: 'OK' });
   STR.de.ctlM.splice(2, 0, ['1 2 3 4', 'Traktion · ABS · Wheelie · Motorbremse umschalten']); STR.en.ctlM.splice(2, 0, ['1 2 3 4', 'Traction · ABS · wheelie · engine brake']);
   const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', sky: 'violet', rec: 'off', ghost: 'on', pick: 'tt', tyrePos: 'bottom' },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
@@ -1462,7 +1464,7 @@
   function prefetchBoards() { MENU_TRACKS.forEach((id, i) => setTimeout(() => { if (G.state === 'menu') boardOf(id, 'all'); }, 300 + i * 350)); }
   // your own standing (your emblem, Design G) asked of the server, fire and forget (nothing waits on it); once in, and other than it was, the
   // screens that show it are drawn again (nothing known, an error, no player: nothing to draw)
-  function askMine() { const was = AX.Online.mine; AX.Online.loadMine().then((m) => { if (m !== was && G.state === 'menu' && (MS.scr === 'main' || MS.scr === 'lobby' || PAGES[MS.scr])) renderMenu(); }); }
+  function askMine() { const was = AX.Online.mine; AX.Online.loadMine().then((m) => { if (m !== was && G.state === 'menu' && (MS.scr === 'main' || MS.scr === 'lobby' || PAGES[MS.scr])) renderMenu(); mineWins(); }); }
   /* the weekly challenge (WOCHE) as the server last sent it (GET /api/challenge: the week by its clock, the week's list, the week before), by
      boardOf's rules: asked again after 30 s or when told (fresh), err 'offline' | 'error' (the server without its list, available:false, is an
      error too: the card still shows its week), pid the player it was asked for (an answer for another is not fresh); askedEnd the week's end
@@ -1655,10 +1657,11 @@
     let box = $('nameBox');
     if (!box) {
       box = document.createElement('div'); box.id = 'nameBox'; box.className = 'screen overlay';
-      box.innerHTML = '<div class="ov"><div class="ov-kicker" id="nameKick"></div><h2 id="nameAsk"></h2><p class="name-why" id="nameWhy"></p><input id="nameIn" maxlength="16" autocomplete="off" spellcheck="false"><div class="take-btns" id="takeBtns"></div><div class="name-hint" id="nameHint"></div></div>'; document.body.appendChild(box);
+      box.innerHTML = '<div class="ov"><div class="name-art" id="nameArt"></div><div class="ov-kicker" id="nameKick"></div><h2 id="nameAsk"></h2><p class="name-why" id="nameWhy"></p><input id="nameIn" maxlength="16" autocomplete="off" spellcheck="false"><div class="take-btns" id="takeBtns"></div><div class="name-hint" id="nameHint"></div></div>'; document.body.appendChild(box);
       $('nameIn').addEventListener('keydown', (e) => {
         e.stopPropagation();
         if (box.mode === 'show') { if (e.key === 'Escape' || e.key === 'Enter') closeName(); return; }      // (the link to copy by hand: Ctrl C / Cmd C works in the field)
+        if (box.mode === 'win') { if (e.key === 'Escape' || e.key === 'Enter') closeName(); return; }      // (the win moment: OK either way)
         if (box.mode === 'take') {      // (the transfer question: Left/Right choose, Enter answers, Esc is no)
           if (e.key === 'Escape') takeAnswer(false); else if (e.key === 'Enter') takeAnswer(box.sel === 0);
           else if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) { e.preventDefault(); box.sel = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? 0 : 1; takeDraw(); }
@@ -1668,11 +1671,11 @@
         if (e.key !== 'Enter') return;
         if (box.mode === 'code') { const c = AX.Online.Lobby.cleanCode($('nameIn').value); if (!c) { $('nameHint').textContent = T.codeErr; return; } const f = box.then; closeName(); if (f) f(c); return; }
         const v = $('nameIn').value.trim(); if (v.length < 2) return;
-        $('nameHint').textContent = '…';
-        AX.Online.setName(v).then(() => { const f = box.then; for (const k in BOARD) BOARD[k].t = 0; WEEK.t = 0; closeName(); if (f) f(); }, () => { $('nameHint').textContent = T.nameErr; });
+        $('nameHint').textContent = '…'; const first = !AX.Online.hasName();      // (a new player: his wins start at none seen)
+        AX.Online.setName(v).then(() => { if (first) winSeen(0); const f = box.then; for (const k in BOARD) BOARD[k].t = 0; WEEK.t = 0; closeName(); if (f) f(); }, () => { $('nameHint').textContent = T.nameErr; });
       });
     }
-    box.mode = 'name'; $('nameIn').maxLength = 16; $('nameIn').readOnly = false; box.classList.remove('take'); $('nameHint').removeAttribute('data-hint');
+    box.mode = 'name'; $('nameIn').maxLength = 16; $('nameIn').readOnly = false; box.classList.remove('take', 'win'); $('nameArt').innerHTML = ''; $('nameHint').removeAttribute('data-hint');
     box.then = then; box.cancel = cancel || null; $('nameKick').textContent = welcome ? T.welcome : T.board; $('nameAsk').textContent = T.nameAsk; $('nameWhy').textContent = T.nameWhy;
     $('nameHint').textContent = welcome ? T.nameHint.split(' · ')[0] + ' · ' + T.nameLater : T.nameHint; $('nameIn').value = (AX.Online.me && AX.Online.me.name) || '';
     box.classList.remove('hidden'); G.nameOpen = true; $('nameIn').focus(); setTimeout(() => $('nameIn').focus(), 30);
@@ -1715,6 +1718,32 @@
   }
   // (the field and the box keep no secret once closed: the link shown, or the other player's that was asked about)
   function closeName() { const box = $('nameBox'); if (box) { box.classList.add('hidden'); box.me = null; box.cancel = null; $('nameIn').value = ''; } G.nameOpen = false; if (G.state === 'menu') renderMenu(); }
+  /* the win moment (WOCHE): 'SIEG IN KW n' once per new weekly win, in the name box. The wins are the server's (O.mine); this browser keeps only
+     what it has shown (apex3_wins_seen: the player and his wins then). After every loadMine with an answer: nothing seen yet, another player's
+     (a transfer), or fewer wins than seen (one the server took back) - written silently; more - the moment */
+  const WINS_SEEN = 'apex3_wins_seen';
+  function winsSeen() { try { const s = JSON.parse(localStorage.getItem(WINS_SEEN)); return s && typeof s.id === 'string' && Number.isInteger(s.wins) ? s : null; } catch (e) { return null; } }
+  function winSeen(w) { try { localStorage.setItem(WINS_SEEN, JSON.stringify({ id: AX.Online.me.id, wins: w })); } catch (e) { /* private mode */ } }
+  function mineWins() {
+    const O = AX.Online, m = O.mine; if (!m || !(O.me && O.me.id)) return;
+    const w = m.wins || 0, s = winsSeen();
+    if (!s || s.id !== O.me.id || w < s.wins) winSeen(w); else if (w > s.wins) winMoment();
+  }
+  // (seen only in the menu itself: not under a loading screen, a box, a ride or a lobby - held till then, G.winPending, nothing written)
+  const winSeeable = () => G.state === 'menu' && !G.nameOpen && !menuLocked() && !G.linkLobby && MS.scr !== 'lobby';
+  function winMoment() {
+    const O = AX.Online, m = O.mine, s = winsSeen(); G.winPending = false;
+    if (!m || !(O.me && O.me.id) || !s || s.id !== O.me.id || !((m.wins || 0) > s.wins) || !Number.isInteger(m.lastWin)) return;
+    if (!winSeeable()) { G.winPending = true; return; }
+    winSeen(m.wins); askWin(m.wins, s.wins);
+  }
+  setInterval(() => { if (G.winPending && winSeeable()) winMoment(); }, 400);      // (the win moment held back: shown once it can be seen)
+  function askWin(w, seenWins) {
+    askName(null); const box = $('nameBox'), C = AX.Champ, el = $('takeBtns'); box.mode = 'win'; box.classList.add('win'); $('nameIn').value = '';
+    $('nameArt').innerHTML = C.svg(w); $('nameKick').textContent = T.modeWeek; $('nameAsk').textContent = T.wkWin.replace('%n', AX.Challenge.at(AX.Online.mine.lastWin).kw);
+    $('nameWhy').textContent = C.stage(w) > C.stage(seenWins) ? T.wkStage.replace('%s', C.name(C.stage(w), S.lang)) : ''; $('nameHint').textContent = '';
+    el.innerHTML = ''; const b = document.createElement('div'); b.className = 'pbtn on'; b.textContent = T.wkOk; b.onclick = () => closeName(); el.appendChild(b);
+  }
   /* a circuit's time trial: every lap goes to the server in turn, as a piece of the tape. The server rides it from where its own bike
      stood (the chain, api/_chain.js) and answers with the next link; the laps you beat your best with are written down. */
   function chainStart() {
@@ -1746,7 +1775,7 @@
         if (r.improved && k && !wkUp && !late) toast(T.lapOk + ' · ' + T.place + ' ' + k.place + ' ' + T.of + ' ' + k.of, 'purple');
         // a better medal here or a new rank (Design G; a lap has no results screen): your standing asked again, what got better as a toast of its
         // own once the lap's has been seen (2.3 s: one toast at a time, a second one would replace the first at once)
-        if (r.improved) { const old = O.mine, at = k || wkUp || late ? performance.now() + 2300 : 0; O.loadMine().then((m) => { const up = standingUp(old, m, c.track), txt = [up.tier && upTier(up.tier, c.track), up.badge && upBadge(up.badge)].filter(Boolean).join(' · '); if (txt) setTimeout(() => toast(txt, 'purple', 3500), Math.max(0, at - performance.now())); }); }
+        if (r.improved) { const old = O.mine, at = k || wkUp || late ? performance.now() + 2300 : 0; O.loadMine().then((m) => { mineWins(); const up = standingUp(old, m, c.track), txt = [up.tier && upTier(up.tier, c.track), up.badge && upBadge(up.badge)].filter(Boolean).join(' · '); if (txt) setTimeout(() => toast(txt, 'purple', 3500), Math.max(0, at - performance.now())); }); }
       }
       chainPump();
     }, () => {
@@ -1770,7 +1799,7 @@
         G.sub = { state: r.ok ? 'ok' : 'fail', r }; if (r.ok) boardOf(a.track, 'all', true);
         if (r.ok && r.week && r.week.counted && r.week.improved) weekOf(true);      // (a WOCHE ride with a better place: the week's list asked again)
         // a new best: your standing asked again; what got better (a medal on this track, your rank) is the results' moment (Design G; nothing waits on it)
-        if (r.ok && r.kept && r.improved) { const u = G.sub, old = O.mine; O.loadMine().then((m) => { if (G.sub !== u) return; u.up = Object.assign(standingUp(old, m, a.track), { track: a.track }); if (u.up.tier || u.up.badge) renderSub(); }); }
+        if (r.ok && r.kept && r.improved) { const u = G.sub, old = O.mine; O.loadMine().then((m) => { mineWins(); if (G.sub !== u) return; u.up = Object.assign(standingUp(old, m, a.track), { track: a.track }); if (u.up.tier || u.up.badge) renderSub(); }); }
         const L = O.Lobby; if (G.net && L.meta && L.meta.res && L.meta.res.race === G.net.race) L.update({ res: Object.assign({}, L.meta.res, { ok: r.ok }) });      // the lobby sees whether the server counted it
       }, () => { G.sub = { state: 'error' }; });
     }).then(() => { if (G.state === 'results') showResults(); else renderSub(); });

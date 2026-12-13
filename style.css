@@ -262,9 +262,11 @@ td.fl { color: var(--purple); }
 #nameBox input[readonly] { width: min(560px, 80vw); }
 #nameBox input:focus { border-color: var(--accent); }
 #nameBox .name-hint { font-size: 12px; letter-spacing: 0.12em; color: var(--paper-dim); }
-#nameBox.take input { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; opacity: 0; border: 0; }
+#nameBox.take input, #nameBox.win input { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; opacity: 0; border: 0; }
 #nameBox .take-btns { display: none; }
-#nameBox.take .take-btns { display: flex; gap: 14px; margin: 22px 0 18px; }
+#nameBox.take .take-btns, #nameBox.win .take-btns { display: flex; gap: 14px; margin: 22px 0 18px; }
+#nameBox .name-art:empty { display: none; }
+#nameBox .name-art .champ-big { display: block; width: clamp(64px, 22vh, 150px); height: clamp(64px, 22vh, 150px); margin-bottom: clamp(6px, 2vh, 18px); overflow: visible; }      /* (the win moment's big emblem, WOCHE) */
 #nameBox .take-btns .pbtn.on { border-color: var(--accent); color: var(--accent); }
 #nameBox h2 { font-size: 32px; letter-spacing: 0.06em; margin: 16px 0 10px; }
 #nameBox .name-why { font-size: 14px; line-height: 1.5; color: var(--paper-dim); letter-spacing: 0.03em; max-width: 460px; }
