@@ -67,17 +67,38 @@
     // a circuit: one lap of a session, its piece of tape, the chain's last link (null for the first lap), whether it is a best
     lap(track, bike, time, lap, chain, piece, best) { return O.withTape({ player: { id: O.me.id, secret: O.me.secret }, track, bike, time, lap, chain, best: !!best, physics: AX.PHYSICS }, piece).then((b) => O.api('run', b)); },
     board(track, bike) { return O.api('board?track=' + encodeURIComponent(track) + '&bike=' + encodeURIComponent(bike || 'all') + (O.me && O.me.id ? '&player=' + O.me.id : '')); },
-    // the ranks (Design G) of a few players by their public ids: { players: { id: { name, badge, tiers, bests } } } (never a secret)
-    ranks(ids) { return O.api('ranks?ids=' + ids.map(encodeURIComponent).join(',')); },
+    // the ranks (Design G) of a few players by their public ids: { players: { id: { name, badge, tiers, bests } } } (never a secret).
+    // A lobby asks with its code and each rider's proof (pfs, by position with the ids): then each player answered says proven as well
+    ranks(ids, code, pfs) { return O.api('ranks?ids=' + ids.map(encodeURIComponent).join(',') + (code != null ? '&code=' + encodeURIComponent(code) + '&pf=' + ids.map((id, i) => encodeURIComponent((pfs && pfs[i]) || '')).join(',') : '')); },
+    /* the lobby proof (api/ranks.js): that this browser holds the secret of its id, for one lobby and one day, without the secret leaving
+       it - the first 32 hex of HMAC-SHA256 under the secret's SHA-256 (hex, as the server keeps it) of 'apex-lobby|' + code + '|' + id +
+       '|' + day (whole days on the lobby's clock, AX.Online.now). It goes into the lobby presence (js/net.js); an id and a name copied from
+       another rider make no proof of his. null where it cannot be made: no Web Crypto (a page on neither https nor localhost), no player
+       of your own, anything failing. Never logged or shown */
+    async lobbyProof(code) {
+      try {
+        const me = O.me, sub = root.crypto && root.crypto.subtle;
+        if (!sub || !me || typeof me.id !== 'string' || typeof me.secret !== 'string' || !me.secret) return null;
+        const enc = new TextEncoder(), hex = (b) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('');
+        const key = await sub.importKey('raw', enc.encode(hex(await sub.digest('SHA-256', enc.encode(me.secret)))), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+        const day = Math.floor((O.now ? O.now() : Date.now()) / 86400000);
+        return hex(await sub.sign('HMAC', key, enc.encode('apex-lobby|' + code + '|' + me.id + '|' + day))).slice(0, 32);
+      } catch (e) { return null; }
+    },
     /* your own standing from the server into O.mine, for your emblem: only with a server and a player of your own (else null, nothing
        asked). Nothing may wait on it (O.api has no timeout): fire and forget. An error keeps what was known; an answer for a player you
-       no longer are (a transfer meanwhile) or for an older ask is dropped; an answer without you: nothing known */
+       no longer are (a transfer meanwhile) or for an older ask is dropped; an answer without you: nothing known. The name the server has
+       for you is taken (a rename on another device: a lobby then takes you for who the server says), saved as adopt and setName save
+       it - never your id or secret */
     async loadMine() {
       if (!O.up || !(O.me && O.me.id)) return null;
       const id = O.me.id, n = ++ask;
       try {
         const j = await O.ranks([id]), p = j && j.players && j.players[id];
-        if (n === ask && O.me && O.me.id === id) O.mine = p ? { badge: p.badge || null, tiers: p.tiers || {}, bests: p.bests || {}, t: Date.now() } : null;
+        if (n === ask && O.me && O.me.id === id) {
+          O.mine = p ? { badge: p.badge || null, tiers: p.tiers || {}, bests: p.bests || {}, t: Date.now() } : null;
+          if (p && typeof p.name === 'string' && p.name && p.name !== O.me.name) { O.me.name = p.name; try { localStorage.setItem(KEY, JSON.stringify(O.me)); } catch (e) { /* private mode */ } }
+        }
       } catch (e) { /* the server did not answer: what was known stays */ }
       return O.mine;
     },

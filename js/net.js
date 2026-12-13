@@ -1,7 +1,9 @@
 /* APEX — online: private lobbies and races with friends (Supabase Realtime, see ONLINE_PLAN.md).
    One realtime channel per lobby, 'apex-lobby-CODE':
    - presence: who is there, with name, bike, ready, where they are (lobby / race) and their result, and their best (ms, their own server
-     best on the lobby track with that bike, any weather; wet: it was in the wet; null: none). The host is whoever came first;
+     best on the lobby track with that bike, any weather; wet: it was in the wet; null: none), and their proof for this lobby (pf:
+     js/online.js lobbyProof, made from their secret, which never leaves their browser; the server checks it for the emblems,
+     api/ranks.js; null where the browser could not make one). The host is whoever came first;
      if he leaves, the next one is host. The host's presence also carries the lobby's track, laps and sky.
    - broadcast 'm': { k: 'start', race, at, track, laps, sky } from the host · { k: 's', r, d } a rider's state, several times a second ·
      { k: 'fin', race, time } a rider in the finish · { k: 'kick', id } from the host: that one leaves the lobby (again whenever he comes
@@ -54,8 +56,9 @@
     async join(code, meta) {
       await L.leave();
       const c = await realtime(); if (!synced) await syncClock();
+      const pf = await O.lobbyProof(code);      // (on the lobby's clock, synced just now)
       L.code = code; L.status = 'joining'; L.full = false; L.peers = {};
-      L.meta = Object.assign({ id: O.me.id, name: O.me.name, joined: O.now(), st: 'lobby', ready: false, race: 0, res: null, best: null, wet: false }, meta);
+      L.meta = Object.assign({ id: O.me.id, name: O.me.name, joined: O.now(), st: 'lobby', ready: false, race: 0, res: null, best: null, wet: false }, meta, { pf });
       const ch = c.channel('apex-lobby-' + code, { config: { broadcast: { self: false, ack: false }, presence: { key: O.me.id } } });
       ch.on('presence', { event: 'sync' }, () => {
         if (ch !== L.ch) return;

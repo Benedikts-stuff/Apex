@@ -18,9 +18,24 @@
    presence syncs asks once; at 900 px the rank column stays folded; garbage in the list (an id that is no UUID, one in capitals, more
    than 8 riders): the first 8 UUIDs in one ask, no emblem where the server knows nobody; a server name that is not the lobby's (a rename
    on another device): no emblem in that row, in the list and in the race's results.
+   The lobby proof (ranks fix A): an emblem shows only where the server says the rider's proof is his. Each browser makes it in L.join
+   from its own secret (AX.Online.lobbyProof: the first 32 hex of HMAC-SHA256 under the secret's SHA-256, of 'apex-lobby|code|id|day')
+   and puts it into its presence as pf; the lobby asks with the code and each rider's pf by position. The stand-in for AX.Online.ranks
+   answers as api/ranks.js does: proven only for the proofs Node makes here from the riders' own secrets for that code (the day before,
+   of or after today). Checked: on localhost and 127.0.0.1 lobbyProof is that Node HMAC and the presence carries it; the 503 ask carries
+   the code and the presence's pfs by position, and no address a secret or its hash. A forger (F, a third page on [::1]) with Cora's id
+   and name and a made-up 48-hex secret in his localStorage joins: no emblem at Cora on any page, in the list and (his presence put into
+   the race) in the results, while Cora's own proof of this lobby shows her ALIEN and her proof of another lobby nothing (a pf with a
+   comma in a presence goes as none, the others' pfs in place); Bert renamed:
+   none, list and results; Bert's name back: his emblem in the results. F's console, page and addresses never hold his secret, its hash
+   or his proof. On F, out of the lobby, a lobby put in by hand: one ask in flight while the riders change, a hung ask replaced after
+   2 min, a late answer from an older ask dropped, a badge in a peer's presence ignored, a changed proof asks again, another lobby's code
+   shows nothing; lobbyProof null without Web Crypto, a player or a secret, or when it throws; loadMine takes the server's name (saved,
+   id and secret untouched; an older ask's answer or one for a player you no longer are dropped).
    Writes shots/task-9-host.png, task-9-guest.png, task-7-{host,guest}-{fahren,garage}-{1280,1920}.png and
    ranks-lobby-{host,guest}-1280.png when run with SHOTS=dir (SHOTS_ONLY=regex: only the names it matches).
    node tools/ui/lobby_main.check.mjs */
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { startServer, openGame, sleep } from './lib.mjs';
@@ -33,9 +48,28 @@ const row = (p) => p.ev('APEX._ms.row');      // (a row key: AX.MenuNav.rows)
 // keys on a row: the row set and the keys pressed in one go (a lobby update in between would draw the screen and put a guest's locked row back to START)
 const keysAt = (p, r, codes) => p.ev(`(() => { APEX._ms.row = ${JSON.stringify(r)}; for (const code of ${JSON.stringify(codes)}) for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code, key: code, bubbles: true, cancelable: true })); })()`);
 const builds = (p) => p.ev('APEX._builds');
-// the players: ids as the server makes them (UUIDs - the lobby asks the server's ranks for those only), a secret, a name
-const ID = { Anna: 'a0a0a0a0-0000-4000-8000-00000000a0a0', Bert: 'b0b0b0b0-0000-4000-8000-00000000b0b0' }, UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const me = (n) => ({ apex_online_v1: { id: ID[n], secret: 'secret-' + n, name: n } });
+// the players: ids as the server makes them (UUIDs - the lobby asks the server's ranks for those only), a secret (48 hex, as
+// api/player.js makes them), a name. Cora is known to the server but never rides here with her own secret: the forger F has her id and
+// name with a made-up secret. Cleo rides only in the lobby put in by hand on F
+const ID = { Anna: 'a0a0a0a0-0000-4000-8000-00000000a0a0', Bert: 'b0b0b0b0-0000-4000-8000-00000000b0b0', Cora: 'c0de0000-0000-4000-8000-00000000c0de', Cleo: 'c1e00000-0000-4000-8000-00000000c1e0' },
+  UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const hex48 = (s) => crypto.createHash('sha256').update('apex-lobby-check:' + s).digest('hex').slice(0, 48), sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
+const SECRET = { Anna: hex48('Anna'), Bert: hex48('Bert'), Cora: hex48('Cora'), Cleo: hex48('Cleo') }, FAKE = hex48('made up by a forger');
+const me = (n) => ({ apex_online_v1: { id: ID[n], secret: SECRET[n], name: n } });
+// the lobby proof as the spec has it, made here in Node from the riders' secrets (never read from a page): the first 32 hex of HMAC-SHA256
+// with the key the secret's SHA-256 as hex text, of 'apex-lobby|' + code + '|' + id + '|' + day; the stand-in server takes the day before,
+// of or after today, as api/ranks.js does
+const DAY = 86400000, TODAY = Math.floor(Date.now() / DAY);
+const proofOf = (secret, code, id, d) => crypto.createHmac('sha256', sha(secret)).update('apex-lobby|' + code + '|' + id + '|' + d).digest('hex').slice(0, 32);
+const VALID = {}; for (const code of ['TESTA', 'TESTC']) { VALID[code] = {}; for (const n of ['Anna', 'Bert', 'Cora', 'Cleo']) VALID[code][ID[n]] = [TODAY - 1, TODAY, TODAY + 1].map((d) => proofOf(SECRET[n], code, ID[n], d)); }
+const KEYS = Object.values(SECRET).concat(FAKE).flatMap((s) => [s, sha(s)]);      // (the secrets and their hashes: in no address, presence, console or page)
+const leaks = (text, more = []) => KEYS.concat(more).filter((k) => k && String(text).includes(k)).length;
+const hide = (s) => String(s).replace(/\b[0-9a-f]{32}\b/g, '<pf>');      // (this check prints no proof either)
+// a stand-in for the server (api/ranks.js), put into a page: the answer from a table { id: { name, badge } } - with a code, proven only for
+// a proof Node made from that rider's own secret for that code (VALID), by position
+const SERVER = `window.__valid = ${JSON.stringify(VALID)};
+  window.__answerFrom = (srv, ids, code, pfs) => { const players = {}; ids.forEach((id, i) => { const s = srv[id]; if (!s) return; players[id] = { name: s.name, badge: s.badge, tiers: {}, bests: {} };
+    if (code != null) players[id].proven = /^[A-Z0-9]{5}$/.test(String(code)) && ((window.__valid[code] || {})[id] || []).includes((pfs || [])[i]); }); return { players }; };`;
 const peer = (n) => 'AX.Online.Lobby.peers[' + JSON.stringify(ID[n]) + ']';      // (his presence entry, as an expression in the page)
 const NOT_READY = 'Noch nicht alle bereit.';
 
@@ -51,9 +85,12 @@ const strip = (p) => p.ev(`(() => { const s = document.querySelector('#mMain .lb
 const startOf = (p) => p.ev('(() => { const s = document.querySelector("#mMain .act-start"); return { text: s.textContent, locked: s.classList.contains("locked") }; })()');
 // B's row in A's player list: its text
 const rowOf = (p, name) => p.ev(`(() => { const r = [...document.querySelectorAll('#mMain .lobby-panel .lb-pl')].find((x) => x.textContent.includes(${JSON.stringify(name)})); return r ? r.textContent : ''; })()`);
+// a page's list as the presence has it (as js/net.js makes it on a presence sync): what was put in by hand goes
+const RESYNC = `(() => { const L = AX.Online.Lobby, st = L.ch.presenceState(), P = {}; for (const k in st) { const m = st[k][st[k].length - 1]; if (m && m.id) P[m.id] = m; }
+    P[L.meta.id] = Object.assign({}, P[L.meta.id], L.meta); L.peers = P; for (let i = 0; i < 10; i++) L.onchange(); })()`;
 
 const srv = await startServer({ lobby: true });
-let A, B;
+let A, B, F, fErrs = [];
 try {
   A = await openGame(srv.port, { host: 'localhost', query: '?lobby=TESTA', storage: me('Anna'), settings: { track: 'pass', bike: 'supermoto', sky: 'violet', lang: 'de' }, size: [1280, 720] });
   await inLobby(A, 'A');
@@ -88,7 +125,13 @@ try {
   ok(await A.ev('window.__devUps') === 1, 'A: one presence update for the change (' + await A.ev('window.__devUps') + ')');
   await A.pad(null);
   const secret = await A.ev('JSON.stringify(AX.Online.Lobby.meta)');
-  ok(!/secret|#me=/.test(secret), 'A: the presence carries no secret (' + secret + ')');
+  ok(!/secret|#me=/.test(secret) && !leaks(secret), 'A: the presence carries no secret and no hash of one (' + hide(secret) + ')');
+  // his proof in it: 32 hex, made from his own secret for this lobby (Node's HMAC, today or - past midnight - yesterday)
+  for (const [p, who, n] of [[A, 'A', 'Anna'], [B, 'B', 'Bert']]) {
+    const pf = await p.ev('AX.Online.Lobby.meta.pf');
+    ok(/^[0-9a-f]{32}$/.test(pf || '') && [TODAY, TODAY + 1, TODAY - 1].some((d) => proofOf(SECRET[n], 'TESTA', ID[n], d) === pf) && await (who === 'A' ? B : A).ev(peer(n) + '.pf') === pf,
+      who + ': his presence carries his proof for TESTA (pf, 32 hex, Node\'s HMAC of his secret), the other page sees it (' + hide(pf) + ')');
+  }
 
   // Ranks (Design G): the rank slot holds a player's emblem - the server's rank for his public id, shown while the server's name for
   // that id is the name he goes by here. lobbyserve answers /api/ranks 503: each page asked once for both (ids, no secret), the slots
@@ -97,16 +140,32 @@ try {
   for (const p of [A, B]) { for (let k = 0; k < 60 && !lobbyAsks(p).length; k++) await sleep(250); await p.waitFor('!APEX._lobbyAsk || !APEX._lobbyAsk.busy', 15000).catch(() => {}); }      // (its 503 back)
   const asked = [A, B].flatMap((p) => p.requests().filter((u) => u.includes('/api/ranks')));
   ok(lobbyAsks(A).length === 1 && lobbyAsks(B).length === 1, 'A and B: the lobby asked /api/ranks once for both riders (' + lobbyAsks(A).length + ', ' + lobbyAsks(B).length + ')');
-  ok(asked.length > 0 && asked.every((u) => (new URL(u).searchParams.get('ids') || '').split(',').every((id) => UUID.test(id)) && !/secret/.test(u)), 'every /api/ranks ask: public ids only, no secret (' + asked.map((u) => u.replace(/^.*\/api\//, '')).join(' ') + ')');
+  ok(asked.length > 0 && asked.every((u) => (new URL(u).searchParams.get('ids') || '').split(',').every((id) => UUID.test(id)) && !/secret/.test(u) && !leaks(u)), 'every /api/ranks ask: public ids only, no secret, no hash of one (' + asked.map((u) => hide(u.replace(/^.*\/api\//, ''))).join(' ') + ')');
+  // the lobby's ask: code=TESTA and pf=, each rider's proof as his presence carries it, in the order of the ids
+  for (const [p, who] of [[A, 'A'], [B, 'B']]) {
+    const u = new URL(lobbyAsks(p)[0] || 'http://x/'), ids = (u.searchParams.get('ids') || '').split(','), pfs = (u.searchParams.get('pf') || '').split(',');
+    const pres = await p.ev(`${JSON.stringify(ids)}.map((id) => (AX.Online.Lobby.peers[id] || {}).pf)`);
+    ok(u.searchParams.get('code') === 'TESTA' && ids.length === 2 && pfs.length === 2 && pfs.every((x, i) => /^[0-9a-f]{32}$/.test(x) && x === pres[i]), who + ': the lobby\'s ask carries code=TESTA and each rider\'s proof from his presence, by position (' + hide(u.search) + ')');
+  }
+  // the proof in the page (localhost and 127.0.0.1: secure contexts, Web Crypto there): AX.Online.lobbyProof(code) is Node's HMAC for the
+  // same secret, id, code and day; no request carries it
+  for (const [p, who, n] of [[A, 'A (localhost)', 'Anna'], [B, 'B (127.0.0.1)', 'Bert']]) {
+    const r0 = p.requests().length, lp = await p.ev(`(async () => { if (typeof AX.Online.lobbyProof !== 'function') return { none: true }; const t = AX.Online.now(), pf = await AX.Online.lobbyProof('TESTA'), other = await AX.Online.lobbyProof('TESTB'); return { pf, other, d: Math.floor(t / 86400000) }; })()`);
+    await sleep(300); const after = p.requests().slice(r0).filter((u) => (lp.pf && u.includes(lp.pf)) || (lp.other && u.includes(lp.other)) || u.includes('TESTB'));
+    ok(!lp.none && lp.pf === proofOf(SECRET[n], 'TESTA', ID[n], lp.d) && lp.other === proofOf(SECRET[n], 'TESTB', ID[n], lp.d) && lp.other !== lp.pf && !after.length,
+      who + ': AX.Online.lobbyProof is Node\'s HMAC of his secret for the code, his id and the day (TESTA, TESTB), in no request (' + (lp.none ? 'no lobbyProof' : after.length) + ')');
+  }
   // a page's list: per row the name, the rank slot's emblem (the svg's class), text and tooltip, the svg's box in the slot, the name's left edge
   const embs = (p) => p.ev(`[...document.querySelectorAll('#mMain .lobby-panel .lb-pl')].map((r) => { const s = r.querySelector('.lb-rank'), g = s.querySelector('svg'), sb = s.getBoundingClientRect(), b = g && g.getBoundingClientRect();
     return { name: r.querySelector('.lb-name').textContent, emb: g ? g.getAttribute('class') : '', text: s.textContent, title: s.getAttribute('title') || '', w: b ? Math.round(b.width) : 0, sw: Math.round(sb.width),
       inside: !b || (b.left >= sb.left - 0.5 && b.right <= sb.right + 0.5 && b.top >= sb.top - 0.5 && b.bottom <= sb.bottom + 0.5), nameX: Math.round(r.querySelector('.lb-name').getBoundingClientRect().left) }; })`);
   for (const [p, who] of [[A, 'A'], [B, 'B']]) { const r = await embs(p); ok(r.length === 2 && r.every((x) => !x.emb && x.text === '' && !x.title), who + ': /api/ranks at 503 - both rank slots empty, no tooltip (' + JSON.stringify(r) + ')'); }
-  // a stand-in for the server: each id with the name he goes by and EXPERT. Two minutes on (the last ask's clock put back), a burst of
-  // presence syncs: one ask on each page, for both ids, and none after it
-  const stub = (p) => p.ev(`(() => { window.__names = ${JSON.stringify({ [ID.Anna]: 'Anna', [ID.Bert]: 'Bert' })}; window.__ranks = [];
-    AX.Online.ranks = async (ids) => { window.__ranks.push(ids.slice()); const players = {}; for (const id of ids) if (window.__names[id]) players[id] = { name: window.__names[id], badge: 'expert', tiers: {}, bests: {} }; return { players }; }; })()`);
+  // a stand-in for the server (SERVER above): each id with the name the server has for him - Anna and Bert EXPERT, Cora ALIEN - proven
+  // only for his own proof of this lobby. Two minutes on (the last ask's clock put back), a burst of presence syncs: one ask on each page,
+  // for both ids, and none after it
+  const SRV = { [ID.Anna]: { name: 'Anna', badge: 'expert' }, [ID.Bert]: { name: 'Bert', badge: 'expert' }, [ID.Cora]: { name: 'Cora', badge: 'alien' } };
+  const stub = (p) => p.ev(`(() => { ${SERVER} window.__srv = ${JSON.stringify(SRV)}; window.__ranks = []; window.__asks = [];
+    AX.Online.ranks = async (ids, code, pfs) => { window.__ranks.push(ids.slice()); window.__asks.push({ ids: ids.slice(), code, pfs: Array.isArray(pfs) ? pfs.slice() : null }); return window.__answerFrom(window.__srv, ids, code, pfs); }; })()`);
   const later = (p, n) => p.ev('if (APEX._lobbyAsk) APEX._lobbyAsk.t -= 121000; for (let i = 0; i < ' + n + '; i++) AX.Online.Lobby.onchange()');
   const embsIn = (p, n) => p.waitFor('document.querySelectorAll("#mMain .lobby-panel .lb-rank svg").length === ' + n, 5000).catch(() => {});
   for (const p of [A, B]) { await stub(p); await later(p, 25); }
@@ -135,14 +194,152 @@ try {
   const g8 = (await A.ev('window.__ranks')).slice(1), gr = await embs(A);
   ok(g8.length === 1 && g8[0].length === 8 && g8[0].every((id) => UUID.test(id)) && g8[0][0] === ID.Anna && g8[0][1] === ID.Bert, 'A: 13 in the list - one ask, the first 8 UUIDs, no test-<name>, no capitals (' + JSON.stringify(g8) + ')');
   ok(gr.length === 13 && gr.filter((x) => x.emb).map((x) => x.name).join() === 'Anna,Bert', 'A: an emblem at Anna and Bert only (' + gr.filter((x) => x.emb).map((x) => x.name).join() + ' of ' + gr.length + ')');
-  await A.ev(`(() => { const L = AX.Online.Lobby, st = L.ch.presenceState(), P = {}; for (const k in st) { const m = st[k][st[k].length - 1]; if (m && m.id) P[m.id] = m; }
-    P[L.meta.id] = Object.assign({}, P[L.meta.id], L.meta); L.peers = P; for (let i = 0; i < 10; i++) L.onchange(); })()`);      // (as js/net.js does on a presence sync)
+  await A.ev(RESYNC);      // (as js/net.js does on a presence sync)
   await A.waitFor('window.__ranks.length === 3 && !APEX._lobbyAsk.busy', 5000).catch(() => {});
   const g2 = (await A.ev('window.__ranks')).slice(2);
   ok(g2.length === 1 && g2[0].slice().sort().join() === both && (await embs(A)).length === 2, 'A: the two riders again - one more ask, for both (' + JSON.stringify(g2) + ')');
+  // ---- a forger (F, a third page on [::1]): Cora's id and name in his localStorage, a made-up 48-hex secret. A console hook goes in before
+  // his page runs (the first page he opens is left at once for the lobby's address). He joins: his browser makes its proof from that
+  // secret, which the server takes for none of Cora's - no emblem at Cora on A, B or his own page; Anna's and Bert's stay
+  const CON = `window.__con = []; for (const k of ['log', 'info', 'warn', 'error', 'debug', 'trace']) { const f = console[k]; console[k] = function (...a) { try { window.__con.push(k + ' ' + a.map((x) => { try { return typeof x === 'string' ? x : JSON.stringify(x); } catch (e) { return String(x); } }).join(' ')); } catch (e) { /* on */ } return f.apply(this, a); }; }`;
+  F = await openGame(srv.port, { host: '[::1]', storage: { apex_online_v1: { id: ID.Cora, secret: FAKE, name: 'Cora' } }, settings: { track: 'pass', bike: 'strada', lang: 'de' }, size: [1280, 720] });
+  await F.cdp('Page.addScriptToEvaluateOnNewDocument', { source: CON });
+  await F.cdp('Page.navigate', { url: 'http://[::1]:' + srv.port + '/index.html?lobby=TESTA' });
+  await inLobby(F, 'F'); await F.ev('void AX.Assets.hold(new Promise(() => {}))');      // (his background bikes wait)
+  const cora = JSON.stringify(ID.Cora), cut = (r) => r.map((x) => x.name + ':' + x.emb.replace('emb emb-', '')).join(', ');
+  for (const p of [A, B]) await p.waitFor('AX.Online.Lobby.list().length === 3 && window.__asks.some((a) => a.ids.includes(' + cora + ')) && !APEX._lobbyAsk.busy', 20000).catch(() => {});
+  const fpf = await F.ev('AX.Online.Lobby.meta.pf'), fd = await F.ev('Math.floor(AX.Online.now() / 86400000)');
+  ok(/^[0-9a-f]{32}$/.test(fpf || '') && fpf === proofOf(FAKE, 'TESTA', ID.Cora, fd) && !VALID.TESTA[ID.Cora].includes(fpf), 'F: his presence carries the proof his browser made from the made-up secret - none of Cora\'s (' + hide(fpf) + ')');
+  const fAsk = F.requests().filter((u) => u.includes('/api/ranks?') && u.includes(ID.Cora) && u.includes('code=')).pop() || '';
+  const fAskOk = (() => { try { const u = new URL(fAsk), ids = u.searchParams.get('ids').split(','), pfs = (u.searchParams.get('pf') || '').split(','); return u.searchParams.get('code') === 'TESTA' && pfs[ids.indexOf(ID.Cora)] === fpf; } catch (e) { return false; } })();
+  ok(fAskOk && !leaks(fAsk), 'F: his own lobby ask carries his proof at Cora\'s place, no secret (' + hide(fAsk.replace(/^.*\/api\//, '')) + ')');
+  for (const [p, who] of [[A, 'A'], [B, 'B']]) {
+    const r = await embs(p), at = (n) => r.find((x) => x.name === n) || {}, ask = await p.ev('window.__asks.filter((a) => a.ids.includes(' + cora + ')).pop() || null');
+    ok(r.length === 3 && at('Anna').emb === 'emb emb-expert' && at('Bert').emb === 'emb emb-expert' && at('Cora').emb === '' && !at('Cora').title && !!ask && ask.code === 'TESTA' && !!ask.pfs && ask.pfs[ask.ids.indexOf(ID.Cora)] === fpf,
+      who + ': the forger with Cora\'s id and name - no emblem at Cora, Anna\'s and Bert\'s stay; asked with code TESTA and his proof (' + cut(r) + ')');
+  }
+  await stub(F); await later(F, 1); await F.waitFor('window.__asks.length > 0 && !APEX._lobbyAsk.busy', 10000).catch(() => {});
+  const rf = await embs(F);
+  ok(rf.length === 3 && rf.filter((x) => x.emb).map((x) => x.name).sort().join() === 'Anna,Bert', 'F: on his own page too, no emblem at Cora (' + cut(rf) + ')');
+  const FORGED = await A.ev('JSON.stringify(' + peer('Cora') + ' || null)');      // (his presence as A has it: put into the race further down)
+  await F.ev('AX.Online.Lobby.leave()');      // (untracked: the others' lists are two again at once)
+  for (const p of [A, B]) await p.waitFor('AX.Online.Lobby.list().length === 2 && !APEX._lobbyAsk.busy', 15000).catch(() => {});
+  ok((await embs(A)).length === 2 && (await embs(B)).length === 2, 'F left the lobby: two riders on A and B again');
+  // Cora's own proofs in A's list, as her presence would carry them: her proof of another lobby (TESTB) shows nothing here, her proof of
+  // this lobby her ALIEN emblem - the emblem is the proof's, not the id's or the name's; no proof and alien in her presence: nothing
+  const coraAs = async (o) => {
+    await A.ev(`(() => { const L = AX.Online.Lobby; L.peers = Object.assign({}, L.peers, { [${cora}]: Object.assign({ id: ${cora}, name: 'Cora', bike: 'strada', joined: 9e15, st: 'lobby', ready: false, race: 0, res: null, best: null, wet: false, dev: 'keys' }, ${JSON.stringify(o)}) }); L.onchange(); })()`);
+    await A.waitFor('!APEX._lobbyAsk.busy', 5000).catch(() => {}); await sleep(150);
+    return (((await embs(A)).find((x) => x.name === 'Cora')) || { emb: '?' }).emb;
+  };
+  const c1 = await coraAs({ pf: proofOf(SECRET.Cora, 'TESTB', ID.Cora, TODAY) }), c2 = await coraAs({ pf: VALID.TESTA[ID.Cora][1] }), c3 = await coraAs({ pf: null, badge: 'alien', rank: 'alien' });
+  ok(c1 === '' && c2 === 'emb emb-alien' && c3 === '', 'A: Cora\'s own proof of another lobby - none; of this one - ALIEN; none, with alien in her presence - none (' + [c1, c2, c3].join(' | ') + ')');
+  // a pf with a comma in a presence (one that would shift the others' in the ask's pf list): it goes as none, the others' stay in place
+  const c4 = await coraAs({ pf: 'zz,' + VALID.TESTA[ID.Cora][1] }), a4 = await A.ev('window.__asks[window.__asks.length - 1]'), own = await A.ev(`[${JSON.stringify(ID.Anna)}, ${JSON.stringify(ID.Bert)}].map((id) => AX.Online.Lobby.peers[id].pf)`);
+  ok(c4 === '' && !!a4 && a4.ids.length === 3 && a4.pfs[a4.ids.indexOf(ID.Cora)] === '' && a4.pfs[a4.ids.indexOf(ID.Anna)] === own[0] && a4.pfs[a4.ids.indexOf(ID.Bert)] === own[1],
+    'A: a pf with a comma in Cora\'s presence goes as none, Anna\'s and Bert\'s stay in place; no emblem (' + (a4 ? a4.pfs.map((x) => x.length).join() : '-') + ')');
+  await A.ev(RESYNC); await A.waitFor('AX.Online.Lobby.list().length === 2 && !APEX._lobbyAsk.busy', 5000).catch(() => {});
+
+  // ---- the asks, on F (out of the lobby; a lobby TESTC put in by hand, as menu_tabs does): AX.Online.ranks answers only when told to.
+  // n0: his asks so far (the lobby before) - the asks here are n0 + 1, n0 + 2, ..
+  const n0 = await F.ev('APEX._lobbyAsk.n'), fl = (s) => F.ev(`(() => { const L = AX.Online.Lobby, ID = ${JSON.stringify(ID)}; ${s} })()`);
+  await F.ev(`(() => { ${SERVER} const L = AX.Online.Lobby, ID = ${JSON.stringify(ID)}, PF = ${JSON.stringify({ a: VALID.TESTC[ID.Anna][1], b: VALID.TESTC[ID.Bert][1] })};
+    window.__P = (id, name, j, x) => Object.assign({ id, name, bike: 'corsa', joined: j, st: 'lobby', ready: false, race: 0, res: null, best: null, wet: false, dev: 'keys' }, x);
+    window.__calls = []; window.__pend = [];
+    AX.Online.ranks = (ids, code, pfs) => new Promise((res, rej) => { window.__calls.push(ids.slice()); window.__pend.push({ res, rej, ids: ids.slice(), code, pfs: Array.isArray(pfs) ? pfs.slice() : [] }); });
+    window.__resolve = (k, srv) => { const q = window.__pend[k]; if (q) q.res(window.__answerFrom(srv, q.ids, q.code, q.pfs)); return !!q; };
+    L.status = 'in'; L.code = 'TESTC'; L.meta = window.__P(ID.Anna, 'Anna', 1, { track: 'pass', laps: 3, sky: 'violet', pf: PF.a });
+    L.peers = { [ID.Anna]: Object.assign({}, L.meta), [ID.Bert]: window.__P(ID.Bert, 'Bert', 2, { pf: PF.b, badge: 'alien', rank: 'alien' }) };
+    APEX._ui.goScr('lobby'); L.onchange(); })()`);
+  const fst = () => F.ev(`({ calls: window.__calls.map((c) => c.map((x) => x.slice(0, 2)).join('|')), busy: APEX._lobbyAsk.busy,
+    rows: [...document.querySelectorAll('#mMain .lobby-panel .lb-pl')].map((r) => r.querySelector('.lb-name').textContent + ':' + ((r.querySelector('.lb-rank svg') ? r.querySelector('.lb-rank svg').getAttribute('class') : '') || '').replace('emb emb-', '')) })`);
+  const answer = (k, srv) => F.ev('window.__resolve(' + k + ', ' + JSON.stringify(srv) + ')');
+  const S3 = (a, b, c) => Object.assign({}, a ? { [ID.Anna]: { name: 'Anna', badge: a } } : {}, b ? { [ID.Bert]: { name: 'Bert', badge: b } } : {}, c ? { [ID.Cleo]: { name: 'Cleo', badge: c } } : {});
+  let s = await fst();
+  ok(s.calls.length === 1 && s.calls[0] === 'a0|b0', 'F: one ask on the first change, for both (' + JSON.stringify(s.calls) + ')');
+  ok(s.rows.join() === 'Anna:,Bert:', 'F: no emblem before an answer - Bert\'s presence says alien, the answers of his lobby before count not here (' + s.rows + ')');
+  // a rider joins while the ask is out: no second ask until it is answered, then one for the three
+  await fl(`L.peers[ID.Cleo] = window.__P(ID.Cleo, 'Cleo', 3, { pf: ${JSON.stringify(VALID.TESTC[ID.Cleo][1])} }); for (let i = 0; i < 10; i++) L.onchange();`);
+  s = await fst(); ok(s.calls.length === 1, 'F: a rider joining while an ask is out - no second ask (' + s.calls.length + ')');
+  await answer(0, S3('expert', 'beginner')); await sleep(300); s = await fst();
+  ok(s.calls.length === 2 && s.calls[1] === 'a0|b0|c1', 'F: after the answer one ask for the three (' + JSON.stringify(s.calls) + ')');
+  ok(s.rows.join() === 'Anna:expert,Bert:beginner,Cleo:', 'F: the emblems from the answer only, the presence\'s alien ignored, drawn without a sync (' + s.rows + ')');
+  // ask 2 hangs: syncs within 2 min ask nothing; 2 min on one new ask; the hung one answering late is dropped
+  await fl('for (let i = 0; i < 20; i++) L.onchange();');
+  s = await fst(); ok(s.calls.length === 2, 'F: a hanging ask - syncs within 2 min ask nothing (' + s.calls.length + ')');
+  await fl('APEX._lobbyAsk.t -= 121000; for (let i = 0; i < 5; i++) L.onchange();');
+  s = await fst(); ok(s.calls.length === 3, 'F: a hanging ask, 2 min on - one new ask (' + s.calls.length + ')');
+  await answer(1, S3(null, 'alien')); await sleep(300); s = await fst();
+  ok(s.rows.join() === 'Anna:expert,Bert:beginner,Cleo:' && s.busy === n0 + 3, 'F: the hung ask answering late - dropped, the new one still out (' + s.rows + ', busy ' + (s.busy - n0) + ')');
+  await answer(2, S3('expert', 'intermediate', 'alien')); await sleep(300); s = await fst();
+  ok(s.rows.join() === 'Anna:expert,Bert:intermediate,Cleo:alien' && s.busy === 0 && s.calls.length === 3, 'F: the newest answer applied, nothing out, no extra ask (' + s.rows + ', busy ' + s.busy + ', ' + s.calls.length + ')');
+  // a failed ask 2 min on: what was known stays, no retry on the syncs after it
+  await fl('APEX._lobbyAsk.t -= 121000; L.onchange();');
+  await F.ev('window.__pend[3] && window.__pend[3].rej(Object.assign(new Error("http 503"), { status: 503 }))'); await sleep(300); await fl('for (let i = 0; i < 20; i++) L.onchange();');
+  s = await fst(); ok(s.calls.length === 4 && s.busy === 0 && s.rows.join() === 'Anna:expert,Bert:intermediate,Cleo:alien', 'F: a failed ask - what was known stays, no retry on syncs (' + s.calls.length + ', ' + s.rows + ')');
+  // a changed proof asks again: Bert's made from a made-up secret - no emblem from the moment it changes, none from the answer; his own
+  // proof again: asked again, his emblem back
+  await fl(`L.peers[ID.Bert].pf = ${JSON.stringify(proofOf(FAKE, 'TESTC', ID.Bert, TODAY))}; L.onchange();`);
+  s = await fst(); const gone = s.rows.join();
+  await answer(4, S3('expert', 'intermediate', 'alien')); await sleep(300); s = await fst();
+  ok(s.calls.length === 5 && gone === 'Anna:expert,Bert:,Cleo:alien' && s.rows.join() === 'Anna:expert,Bert:,Cleo:alien', 'F: Bert\'s proof changed - one new ask, no emblem at once nor from the answer (' + gone + ' / ' + s.rows + ')');
+  await fl(`L.peers[ID.Bert].pf = ${JSON.stringify(VALID.TESTC[ID.Bert][1])}; L.onchange();`);
+  await answer(5, S3('expert', 'intermediate', 'alien')); await sleep(300); s = await fst();
+  ok(s.calls.length === 6 && s.rows.join() === 'Anna:expert,Bert:intermediate,Cleo:alien', 'F: his own proof again - asked again, his emblem back (' + s.calls.length + ', ' + s.rows + ')');
+  // under another lobby's code the answers of this one show nothing (no ask: nothing else changed); back here they show again
+  await fl(`L.code = 'TESTD'; L.onchange();`); s = await fst(); const other = s.rows.join();
+  await fl(`L.code = 'TESTC'; L.onchange();`); s = await fst();
+  ok(other === 'Anna:,Bert:,Cleo:' && s.rows.join() === 'Anna:expert,Bert:intermediate,Cleo:alien' && s.calls.length === 6, 'F: under another lobby code the answers show nothing, back here they do (' + other + ' / ' + s.rows + ')');
+  // a name the server does not have for that id: no emblem, no ask
+  await fl('L.peers[ID.Cleo].name = "Cleopatra"; L.onchange();'); await sleep(200); s = await fst();
+  ok(s.rows.join() === 'Anna:expert,Bert:intermediate,Cleopatra:' && s.calls.length === 6, 'F: a name the server does not know for that id - no emblem, no ask (' + s.rows + ')');
+  // a badge that is no rank in an answer: none; a player gone from the answer loses his
+  await fl('APEX._lobbyAsk.t -= 121000; L.onchange();');
+  await answer(6, { [ID.Anna]: { name: 'Anna', badge: '<b>x</b>' }, [ID.Bert]: { name: 'Bert', badge: 'alien' } }); await sleep(300); s = await fst();
+  ok(s.rows.join() === 'Anna:,Bert:alien,Cleopatra:', 'F: a badge that is no rank shows nothing; a player gone from the answer loses his (' + s.rows + ')');
+  // out of the lobby while an ask is out, then its answer: nothing drawn, nothing out
+  await fl('APEX._lobbyAsk.t -= 121000; L.onchange();');
+  await F.ev('AX.Online.Lobby.status = "off"; window.__pend[7] && window.__pend[7].res({ players: {} })'); await sleep(300); s = await fst();
+  ok(s.busy === 0 && s.calls.length === 8, 'F: left meanwhile - the answer taken, nothing out (' + s.busy + ', ' + s.calls.length + ')');
+  // lobbyProof where it cannot be made: null - no Web Crypto (an insecure origin), an error inside, no player, no secret
+  const neg = await F.ev(`(async () => { const O = AX.Online, me = O.me, out = {}; if (typeof O.lobbyProof !== 'function') return null;
+    const sd = Object.getOwnPropertyDescriptor(Crypto.prototype, 'subtle'), dg = SubtleCrypto.prototype.digest;
+    try { Object.defineProperty(Crypto.prototype, 'subtle', { configurable: true, get: () => undefined }); out.noSubtle = await O.lobbyProof('TESTA'); } finally { Object.defineProperty(Crypto.prototype, 'subtle', sd); }
+    try { SubtleCrypto.prototype.digest = () => Promise.reject(new Error('x')); out.throws = await O.lobbyProof('TESTA'); } finally { SubtleCrypto.prototype.digest = dg; }
+    try { O.me = null; out.noMe = await O.lobbyProof('TESTA'); O.me = Object.assign({}, me, { secret: '' }); out.noSecret = await O.lobbyProof('TESTA'); } finally { O.me = me; }
+    out.again = await O.lobbyProof('TESTA'); out.d = Math.floor(O.now() / 86400000); return out; })()`);
+  ok(!!neg && neg.noSubtle === null && neg.throws === null && neg.noMe === null && neg.noSecret === null && neg.again === proofOf(FAKE, 'TESTA', ID.Cora, neg.d),
+    'F: lobbyProof null without Web Crypto, when it throws, without a player or a secret; else his HMAC (' + hide(JSON.stringify(neg)) + ')');
+  // loadMine takes the server's name for your id, saved where adopt and setName save it (id and secret untouched) - not an empty name or
+  // one that is no text, not an older ask's answer, not one for a player you no longer are
+  const lm = await F.ev(`(async () => { const O = AX.Online, r0 = O.ranks, me0 = Object.assign({}, O.me), up0 = O.up, out = {}, hold = [];
+    const say = (name) => async (ids) => ({ players: { [ids[0]]: { name, badge: 'alien', tiers: {}, bests: {} } } }), read = () => JSON.parse(localStorage.getItem('apex_online_v1'));
+    const later = (name) => (ids) => new Promise((res) => hold.push(() => res({ players: { [ids[0]]: { name, badge: 'alien', tiers: {}, bests: {} } } })));
+    try {
+      O.up = true;
+      O.ranks = say('Cora Neu'); await O.loadMine(); out.a = { me: Object.assign({}, O.me), ls: read() };
+      O.ranks = say(''); await O.loadMine(); out.b = [O.me.name, read().name];
+      O.ranks = say(42); await O.loadMine(); out.c = [O.me.name, read().name];
+      O.ranks = later('Alt'); const p1 = O.loadMine(); O.ranks = say('Neuer'); await O.loadMine(); hold.shift()(); await p1; out.d = [O.me.name, read().name];
+      O.ranks = later('Fremd'); const p2 = O.loadMine(); O.adopt({ id: ${JSON.stringify(ID.Cleo)}, secret: ${JSON.stringify(hex48('another device'))}, name: 'Cleo' }); hold.shift()(); await p2; out.e = [O.me.id, O.me.name, read().name];
+    } finally { O.ranks = r0; O.adopt(me0); O.up = up0; }
+    return out; })()`);
+  ok(!!lm && lm.a.me.name === 'Cora Neu' && lm.a.ls.name === 'Cora Neu' && lm.a.me.id === ID.Cora && lm.a.ls.id === ID.Cora && lm.a.me.secret === FAKE && lm.a.ls.secret === FAKE,
+    'F: loadMine takes the server\'s name for his id and saves it, id and secret untouched (' + (lm && lm.a.me.name) + ')');
+  ok(!!lm && lm.b.join() === 'Cora Neu,Cora Neu' && lm.c.join() === 'Cora Neu,Cora Neu', 'F: an empty name or one that is no text - kept as it was (' + (lm && [lm.b, lm.c].join(' | ')) + ')');
+  ok(!!lm && lm.d.join() === 'Neuer,Neuer', 'F: an older ask answering after a newer one - its name dropped (' + (lm && lm.d) + ')');
+  ok(!!lm && lm.e.join() === ID.Cleo + ',Cleo,Cleo', 'F: an answer for a player he no longer is - dropped (' + (lm && lm.e.slice(1)) + ')');
+  // F's console (every message since before his page ran), his page and his addresses: not his secret, not its hash, nowhere his proof but
+  // in his lobby ask. (Searched in the page: its HTML is megabytes of card pictures, too much to fetch through DevTools in one piece)
+  const hook = await F.ev('typeof window.__con === "object" && (console.debug("apex-hook"), window.__con.some((x) => x.includes("apex-hook")))');
+  const inF = await F.ev(`(() => { const K = ${JSON.stringify([FAKE, sha(FAKE), fpf || 'none'])}, con = window.__con.join('\\n'), dom = document.documentElement.outerHTML;
+    return { con: K.filter((k) => con.includes(k)).length, dom: K.filter((k) => dom.includes(k)).length, n: window.__con.length, size: dom.length }; })()`);
+  ok(hook && inF.con === 0 && inF.dom === 0 && !leaks(F.requests().join('\n')), 'F: his secret, its hash and his proof in none of his ' + inF.n + ' console messages, not in his page (' + Math.round(inF.size / 1e6) + ' MB); no secret in his ' + F.requests().length + ' addresses');
+  fErrs = F.errors(); await F.close(); F = null;
+
   // B renamed on another device: the server's name for his id is Bertie, the lobby's Bert. Two minutes on, the next ask: no emblem in
   // his row (on both pages), Anna's stays
-  for (const p of [A, B]) { await p.ev('window.__names[' + JSON.stringify(ID.Bert) + '] = "Bertie"'); await later(p, 1); }
+  for (const p of [A, B]) { await p.ev('window.__srv[' + JSON.stringify(ID.Bert) + '].name = "Bertie"'); await later(p, 1); }
   for (const p of [A, B]) await embsIn(p, 1);
   for (const [p, who] of [[A, 'A'], [B, 'B']]) {
     const r = await embs(p), an = r.find((x) => x.name === 'Anna'), be = r.find((x) => x.name === 'Bert');
@@ -275,12 +472,24 @@ try {
   // button ZUSEHEN locked; the host's START races without B, B is taken in as a spectator
   await A.waitFor('APEX.state === "race"', 300000); await B.waitFor('APEX.state === "race"', 300000);
   // Ranks: the race's results (each page) carry the same emblems before the names - Anna's; Bert's server name is another: an empty
-  // slot, the names' text as it was
+  // slot, the names' text as it was. The forger's presence (as A had it) put into the race, racing: an empty slot at Cora. Bert's name
+  // back on the server (two minutes on, the next ask): his emblem in the results too, still none at Cora
+  const resultsOf = (p) => p.ev(`(() => { APEX._ui.showResults(); return [...document.querySelectorAll('#resTable tr')].map((tr) => { const c = tr.children[1], s = c && c.querySelector('.emb-slot'), g = s && s.querySelector('svg');
+    return { name: c ? c.textContent : '', slot: !!s, emb: g ? g.getAttribute('class') : '', title: s ? s.getAttribute('title') || '' : '' }; }); })()`);
   for (const [p, who] of [[A, 'A'], [B, 'B']]) {
-    const rr = await p.ev(`(() => { APEX._ui.showResults(); return [...document.querySelectorAll('#resTable tr')].map((tr) => { const c = tr.children[1], s = c && c.querySelector('.emb-slot'), g = s && s.querySelector('svg');
-      return { name: c ? c.textContent : '', slot: !!s, emb: g ? g.getAttribute('class') : '', title: s ? s.getAttribute('title') || '' : '' }; }); })()`);
-    const an = rr.find((x) => x.name === 'Anna'), be = rr.find((x) => x.name === 'Bert');
-    ok(rr.length === 2 && !!an && an.slot && an.emb === 'emb emb-expert' && an.title === 'EXPERT' && !!be && be.slot && !be.emb && !be.title, who + ': the race\'s results - Anna\'s emblem before her name, an empty slot at Bert\'s (' + JSON.stringify(rr) + ')');
+    const n0 = await p.ev('window.__asks.length');
+    await p.ev(`(() => { const L = AX.Online.Lobby, f = ${FORGED || 'null'}; if (!f) return; APEX.net.names[f.id] = f.name; L.peers = Object.assign({}, L.peers, { [f.id]: Object.assign({}, f, { st: 'race', race: APEX.net.race }) }); L.onchange(); })()`);
+    await p.waitFor('window.__asks.length > ' + n0 + ' && !APEX._lobbyAsk.busy', 5000).catch(() => {});
+    const rr = await resultsOf(p), an = rr.find((x) => x.name === 'Anna'), be = rr.find((x) => x.name === 'Bert'), co = rr.find((x) => x.name === 'Cora');
+    ok(rr.length === 3 && !!an && an.slot && an.emb === 'emb emb-expert' && an.title === 'EXPERT' && !!be && be.slot && !be.emb && !be.title && !!co && co.slot && !co.emb && !co.title,
+      who + ': the race\'s results - Anna\'s emblem before her name, empty slots at Bert\'s (renamed) and at the forger\'s Cora (' + JSON.stringify(rr) + ')');
+  }
+  for (const p of [A, B]) { const n0 = await p.ev('window.__asks.length'); await p.ev('window.__srv[' + JSON.stringify(ID.Bert) + '].name = "Bert"'); await later(p, 1); await p.waitFor('window.__asks.length > ' + n0 + ' && !APEX._lobbyAsk.busy', 5000).catch(() => {}); }
+  for (const [p, who] of [[A, 'A'], [B, 'B']]) {
+    const rr = await resultsOf(p), at = (n) => rr.find((x) => x.name === n) || {};
+    ok(rr.length === 3 && at('Anna').emb === 'emb emb-expert' && at('Bert').emb === 'emb emb-expert' && at('Bert').title === 'EXPERT' && at('Cora').slot && !at('Cora').emb,
+      who + ': Bert\'s name back on the server - his emblem in the results too, still none at Cora (' + JSON.stringify(rr) + ')');
+    await p.ev('delete APEX.net.names[' + JSON.stringify(ID.Cora) + ']'); await p.ev(RESYNC);
   }
   await A.ev('APEX._ui.backToLobby()'); await B.ev('APEX._ui.backToLobby()');
   await inLobby(A, 'A'); await inLobby(B, 'B');
@@ -310,8 +519,9 @@ try {
   try { await B.waitFor('(APEX.state === "countdown" || APEX.state === "race") && APEX.spectate === true && APEX.net && APEX.net.race === 2', 300000); } catch (e) { /* below */ }
   ok(await B.ev('APEX.spectate === true && APEX.net && APEX.net.race === 2'), 'B: taken in as a spectator (' + await B.ev('JSON.stringify({ state: APEX.state, spectate: APEX.spectate, race: APEX.net && APEX.net.race })') + ')');
   ok(!(await A.ev('APEX._netOrder().map((r) => r.id).join()')).includes(ID.Bert), 'A: B is not in the race\'s order');
-  const errs = [A, B].flatMap((p) => p.errors()).filter((e) => !/\/api\//.test(e));
-  ok(errs.length === 0, 'no console error, /api aside (' + errs.slice(0, 3).join(' | ') + ')');
+  ok([A, B].every((p) => !leaks(p.requests().join('\n'))), 'A and B: no secret and no hash of one in any of their ' + (A.requests().length + B.requests().length) + ' addresses');
+  const errs = [A, B].flatMap((p) => p.errors()).concat(fErrs).filter((e) => !/\/api\//.test(e));
+  ok(errs.length === 0, 'no console error, /api aside (A, B and F: ' + errs.slice(0, 3).join(' | ') + ')');
 } catch (e) { bad++; console.log('FAIL ' + e.message); }
-finally { if (A) await A.close(); if (B) await B.close(); srv.stop(); }
+finally { if (A) await A.close(); if (B) await B.close(); if (F) await F.close(); srv.stop(); }
 process.exit(bad ? 1 : 0);

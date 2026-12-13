@@ -1730,23 +1730,32 @@
     L.update({ best, wet }); return true;
   }
   /* the riders' emblems in a lobby (Design G): each one's rank as the server has it, asked by his public id (GET /api/ranks), never taken
-     from the presence; shown only while the server's name for that id is the name he goes by here (an id put in under another name shows
-     none). Asked when the riders change or 2 min on, one ask at a time (one hanging for 2 min holds the next no longer), the first 8 ids
-     that are ids; no answer: no emblem, nothing said */
-  const LOBBY_BADGE = {}, LB_ASK = { key: '', t: 0, n: 0, busy: 0 }, PLAYER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;      // (id -> { name, badge, t } as answered; an id as api/_lib.js UUID)
+     from the presence. With the ask go the lobby's code and each rider's proof from his presence (pf: js/online.js lobbyProof, made in his
+     own browser from his secret, which never leaves it), and the server answers proven for each: true only where the proof is that
+     rider's own for this lobby - an id and a name copied from another rider into localStorage make none, so they show no emblem. Shown
+     only where proven, for this lobby and the very proof the rider carries now, and while the server's name for that id is the name he
+     goes by here (an id put in under another name shows none). Asked when the riders or their proofs change or 2 min on, one ask at a
+     time (one hanging for 2 min holds the next no longer), the first 8 ids that are ids; no answer: what was known stays (none before a
+     first answer), nothing said */
+  const LOBBY_BADGE = {}, LB_ASK = { key: '', t: 0, n: 0, busy: 0 }, PLAYER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, PROOF = /^[0-9a-f]{32}$/;      // (id -> { name, badge, proven, code, pf, t } as answered; an id as api/_lib.js UUID, a proof as api/ranks.js takes it)
   function lobbyBadges() {
     const L = LB(); if (L.status !== 'in') return;
-    const ids = L.list().map((q) => q.id).filter((id, i, a) => typeof id === 'string' && PLAYER_ID.test(id) && a.indexOf(id) === i).slice(0, 8), key = ids.slice().sort().join(), now = performance.now();
+    const qs = L.list().filter((q, i, a) => typeof q.id === 'string' && PLAYER_ID.test(q.id) && a.findIndex((x) => x.id === q.id) === i).slice(0, 8);
+    const ids = qs.map((q) => q.id), pfs = qs.map((q) => (typeof q.pf === 'string' && PROOF.test(q.pf) ? q.pf : '')), code = L.code;      // (anything else as no proof: a peer's comma shifts no one's)
+    const key = ids.map((id, i) => id + ':' + pfs[i]).sort().join(), now = performance.now();      // (a changed proof asks again)
     if (!ids.length || (now - LB_ASK.t < 120000 && (LB_ASK.busy || key === LB_ASK.key))) return;
     const n = ++LB_ASK.n; Object.assign(LB_ASK, { key, t: now, busy: n });
-    AX.Online.ranks(ids).then((j) => {
+    AX.Online.ranks(ids, code, pfs).then((j) => {
       if (n !== LB_ASK.n) return false;      // (a newer ask went out meanwhile: its answer counts)
       const P = (j && j.players) || {}; let moved = false;
-      for (const id of ids) {
+      ids.forEach((id, i) => {
         const p = P[id], was = LOBBY_BADGE[id];
-        if (p && typeof p.name === 'string') { if (!was || was.name !== p.name || was.badge !== (p.badge || null)) moved = true; LOBBY_BADGE[id] = { name: p.name, badge: p.badge || null, t: Date.now() }; }
-        else if (was) { delete LOBBY_BADGE[id]; moved = true; }      // (no such player on the server)
-      }
+        if (p && typeof p.name === 'string') {
+          const c = { name: p.name, badge: p.badge || null, proven: p.proven === true, code, pf: pfs[i] || null, t: Date.now() };
+          if (!was || was.name !== c.name || was.badge !== c.badge || was.proven !== c.proven || was.code !== c.code || was.pf !== c.pf) moved = true;
+          LOBBY_BADGE[id] = c;
+        } else if (was) { delete LOBBY_BADGE[id]; moved = true; }      // (no such player on the server)
+      });
       return moved;
     }, () => false).then((moved) => {      // (no answer: what was known stays)
       if (LB_ASK.busy === n) LB_ASK.busy = 0;
@@ -1755,8 +1764,9 @@
       if (moved) { if (G.state === 'menu' && MS.scr === 'lobby') renderMenu(); else if (G.state === 'results' && G.net) showResults(); }
     });
   }
-  // a rider's emblem in a lobby (his row, the race's results): his server rank, while the server's name for his id is the one he goes by here
-  const lobbyBadge = (q) => { const c = q && LOBBY_BADGE[q.id]; return c && c.name === q.name && AX.Emblem && AX.Emblem.RANKS.includes(c.badge) ? c.badge : null; };
+  // a rider's emblem in a lobby (his row, the race's results): his server rank, where the server took his proof - for this lobby, the one he
+  // carries now - and while the server's name for his id is the one he goes by here; a badge in a presence is never looked at
+  const lobbyBadge = (q) => { const c = q && LOBBY_BADGE[q.id]; return c && c.proven && c.code === LB().code && c.pf === q.pf && c.name === q.name && AX.Emblem && AX.Emblem.RANKS.includes(c.badge) ? c.badge : null; };
   // the host starts: 8 s on the server's clock, time enough for everyone to load the track
   function hostStart() {
     const L = LB(), others = L.list().filter((q) => q.id !== L.meta.id && !atResults(q));      // (one still on the results of an ended race is not in the next one)
@@ -1873,8 +1883,8 @@
     if (WARM && WARM.prep) WARM.handover = true;      // (its warm-up too, if it still settles: beginSession takes it on)
     if (G.state !== 'menu') { tapeSave(false); G.state = 'menu'; G.watchRest = false; show('results', false); show('pause', false); }
     G.spectate = watch;
-    G.net = { code: L.code, race: m.race, startAt: m.at, goAt: m.at || null, laps: Math.max(1, Math.min(20, m.laps | 0 || 3)), fins: {}, names: {}, lastSend: 0 };
-    for (const q of L.list()) G.net.names[q.id] = q.name;
+    G.net = { code: L.code, race: m.race, startAt: m.at, goAt: m.at || null, laps: Math.max(1, Math.min(20, m.laps | 0 || 3)), fins: {}, names: {}, pfs: {}, lastSend: 0 };
+    for (const q of L.list()) { G.net.names[q.id] = q.name; G.net.pfs[q.id] = q.pf; }      // (one who leaves stays in the results under these, his emblem with his proof)
     Object.assign(NE, { race: m.race, startAt: m.at || 0, capS: m.cap || raceCap(m), firstAt: null, sent: false, riders: Array.isArray(m.riders) ? m.riders.slice() : null });
     // everyone on his own grid slot: the riders' order (the same in every browser), turned by one place each race so pole goes round;
     // a spectator's parked bike behind them all
@@ -2118,7 +2128,7 @@
       const me = id === meId && !G.spectate, s = me ? (G.player ? G.player.prog : 0) : last ? last.prog : 0;
       const gone = !me && !peer, inRace = me || (peer && peer.race === n.race && peer.st === 'race') || fin != null;
       if (!inRace && !gone) continue;
-      rows.push({ id, me, name: me ? AX.Online.me.name : (peer && peer.name) || n.names[id] || (r && r.name) || '?', bike: me ? S.bike : (peer && peer.bike), fin, s, gone: gone && fin == null, ok: peer && peer.res && peer.res.race === n.race ? peer.res.ok : undefined });
+      rows.push({ id, me, name: me ? AX.Online.me.name : (peer && peer.name) || n.names[id] || (r && r.name) || '?', pf: me ? L.meta && L.meta.pf : peer ? peer.pf : n.pfs && n.pfs[id], bike: me ? S.bike : (peer && peer.bike), fin, s, gone: gone && fin == null, ok: peer && peer.res && peer.res.race === n.race ? peer.res.ok : undefined });      // (pf: lobbyBadge)
     }
     rows.sort((a, b) => (a.fin != null) !== (b.fin != null) ? (a.fin != null ? -1 : 1) : a.fin != null ? a.fin - b.fin : a.gone !== b.gone ? (a.gone ? 1 : -1) : b.s - a.s);
     return rows;
