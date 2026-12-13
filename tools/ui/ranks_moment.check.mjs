@@ -23,9 +23,9 @@
        (AX.Online.mine.bests) when faster than the record, not when slower, not when it is no number; at Alien: empty, the same height;
        no server best: this browser's records in either weather, the faster (the tiers do not depend on it: NASS chosen with a record at
        Gold in the dry -> on to Alien, not BRONZE bei ...);
-       in English; it slides with the card's other parts on a change of track; at 1280x720, 900x600, 960x540, 800x600 whole (every bike,
-       the longest texts: no time, and TEMPESTA 123.4 s from Bronze) and inside the card, the weather row inside the left column, START
-       clear; at 640x360 hidden (no room), the weather row and START in view
+       in English; it slides with the card's other parts on a change of track; at 1280x720, 900x600, 960x540, 800x600 shown and whole
+       (every bike, the longest texts: no time, and TEMPESTA 123.4 s from Bronze - a line away for want of room fails) and inside the
+       card, the weather row inside the left column, START clear; at 640x360 hidden (no room), the weather row and START in view
      - wide, low windows (1280x580, 1920x600 alone; 1280x600, 1366x600 as a guest, the host's card locked) with your place far down the
        board (DU · 12 under the top 3): the weather row's words and icons clear of the footer's keys (#mFoot) and START, the row inside the
        left column - or, where it is not even without the next goal (as before the line), the line away and the row where it stands
@@ -335,7 +335,8 @@ try {
       if (w === 640) await shot(page, 'ranks-next-640.png');
       if (h > 520) {
         // every bike with no time (BRONZE bei ...), and the widest a line gets: TEMPESTA (the longest short name) 123.4 s from Bronze (as the
-        // server's best, so on every track); a line away for want of room (game.js nextFit) counts as whole, and is named
+        // server's best, so on every track). At these sizes every line shows: one away for want of room (game.js nextFit, .tk-next.no-room)
+        // fails - it was never measured
         const wide = await page.ev(`(() => { const S = APEX._settings, b0 = S.bike, t0 = S.track, m0 = AX.Online.mine, out = [], far = [], away = [];
           const look = (tr, b) => { APEX._ms.tab = 'fahren'; APEX._ui.renderMain(); const e = document.querySelector('#mMain .tk-next'), c = document.querySelector('#mMain .tk-card').getBoundingClientRect(), r = e.getBoundingClientRect();
             if (getComputedStyle(e).display === 'none') away.push(tr + '/' + b); if (!(e.scrollWidth <= e.clientWidth + 0.5) || r.right > c.right + 0.5) out.push(tr + '/' + b + ': ' + e.textContent + ' ' + e.clientWidth + '/' + e.scrollWidth); return e.textContent; };
@@ -344,7 +345,7 @@ try {
             S.bike = 'tempesta'; AX.Online.mine = { badge: 'beginner', tiers: {}, bests: { [tr]: { tempesta: AX.Medals.times('tempesta', tr).b + 123.4 } }, t: Date.now() }; far.push(look(tr, 'tempesta 123.4 s'));
           }
           S.bike = b0; S.track = t0; AX.Online.mine = m0; APEX._ui.renderMain(); return { out, far, away }; })()`);
-        ok(!wide.out.length && wide.far.length === 3 && wide.far.every((t) => t === 'TEMPESTA · 123.4 s bis BRONZE'), w + 'x' + h + ': every bike\'s next goal whole on the real roads and the Pass (no time; TEMPESTA 123.4 s from Bronze: the widest)' + (wide.out.length ? ' (' + wide.out.join(', ') + ')' : '') + ' (' + JSON.stringify(wide.far) + (wide.away.length ? ', away for want of room: ' + wide.away.join(' ') : '') + ')');
+        ok(!wide.out.length && !wide.away.length && wide.far.length === 3 && wide.far.every((t) => t === 'TEMPESTA · 123.4 s bis BRONZE'), w + 'x' + h + ': every bike\'s next goal shown and whole on the real roads and the Pass (no time; TEMPESTA 123.4 s from Bronze: the widest)' + (wide.out.length ? ' (' + wide.out.join(', ') + ')' : '') + ' (' + JSON.stringify(wide.far) + (wide.away.length ? ', away for want of room, not measured: ' + wide.away.join(' ') : '') + ')');
       }
     }
     await size(page, 1280, 720);

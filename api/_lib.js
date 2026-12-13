@@ -112,7 +112,7 @@ function track(id) {
    game's bikes. js/medals.js: the best tier on each track over every bike and weather, the rank from those; bests: the best time per
    track and bike (either weather). A few players a request: PostgREST answers 1000 rows at the most and a player has one run per track,
    bike and weather at the most on the current prints (7 tracks x 9 bikes x 2 weathers = 126 today: 7 players a request, 882 rows), so
-   as many players a request as fit, from the counts - an 8th track or a 10th bike asks for fewer. */
+   as many players a request as fit, from the counts - an 8th track or an 11th bike asks for fewer. */
 let PRINTS = null;
 const prints = () => PRINTS || (PRINTS = Object.fromEntries(AX.TRACK_ORDER.filter((id) => AX.TRACKS[id]).map((id) => [id, track(id).hash])));      // (all tracks built: ~2 s once)
 const perAsk = () => Math.max(1, Math.floor(1000 / (Object.keys(prints()).length * Object.keys(AX.BIKES).length * 2)));
