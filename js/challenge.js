@@ -40,8 +40,8 @@
       return { index, kw, year, test: index < 0, start: midnight(monday), end: midnight(monday + 7), combo: comboOf(index) };
     },
     weather(combo) { return AX.weatherOf(combo && combo.sky); },      // 'wet' in the rain, 'dry' otherwise
-    // whether a run's track, bike and weather are the week's
-    matches(index, track, bike, weather) { const c = comboOf(index); return !!c && c.track === track && c.bike === bike && Challenge.weather(c) === weather; },
+    // whether a run's track, bike and weather are the week's (index a whole number: nothing coerced, it is the server's gate)
+    matches(index, track, bike, weather) { const c = Number.isInteger(index) && comboOf(index); return !!c && c.track === track && c.bike === bike && Challenge.weather(c) === weather; },
     // the time left (ms) in days, hours and minutes, the minutes rounded up; nothing once it is up
     left(ms) {
       if (!(ms > 0)) return { d: 0, h: 0, m: 0 };

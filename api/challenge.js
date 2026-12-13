@@ -10,12 +10,12 @@
    Any database failure (the SQL not run yet: supabase/2026-12-13-challenge.sql) answers { available: false, now, week } - the game shows
    the week all the same. Never a secret, never a player id. */
 'use strict';
-const { route, send, db, standing, AX } = require('./_lib.js');
+const { route, send, db, standing, AX, UUID } = require('./_lib.js');
 const C = require('./_challenge.js');
 const board = (week, limit) => db('rpc/apex_challenge_board', { method: 'POST', body: { p_week: week, p_limit: limit } });
 module.exports = route(['GET'], async (req, res) => {
   const q = req.query || {}, now = C.now(), week = AX.Challenge.week(now), i = week.index, cache = q.player ? 'no-store' : 'public, s-maxage=10';
-  const player = typeof q.player === 'string' && /^[0-9a-f-]{36}$/.test(q.player) ? q.player : null;
+  const player = typeof q.player === 'string' && UUID.test(q.player) ? q.player : null;      // (a real uuid only: anything else would be a 400 and a log line per request)
   const wins = C.wins();      // (never fails: {} then)
   // (the wins' own failure is kept or said before the answer goes; a 404 is the SQL not run yet, said once there)
   const off = async (e) => { await wins; if (!C.missing(e)) console.warn('challenge: not available (' + e.message + ')'); send(res, 200, { available: false, now, week }, cache); };

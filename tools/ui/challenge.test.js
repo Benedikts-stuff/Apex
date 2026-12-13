@@ -95,6 +95,8 @@ const T = {
     assert.strictEqual(C.matches(0, 'capovento', 'corsa', 'wet'), false);
     assert.strictEqual(C.matches(0, 'capovento', 'strada', 'dry'), false);
     assert.strictEqual(C.matches(16, 'capovento', 'corsa', 'dry'), true);      // (the list wraps)
+    // only a whole number is a week: nothing coerced (the server's gate)
+    for (const index of ['0', 0.5, null, undefined, [0], true, NaN, Infinity]) assert.strictEqual(C.matches(index, 'capovento', 'corsa', 'dry'), false, String(index));
   }
 };
 let bad = 0; for (const [n, f] of Object.entries(T)) { try { f(); console.log('ok   ' + n); } catch (e) { bad++; console.log('FAIL ' + n + ': ' + e.message); } }
