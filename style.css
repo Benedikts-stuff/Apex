@@ -168,6 +168,7 @@ body.playing #vignette { opacity: 0; }
 .medal .n { font-size: 10px; font-weight: 600; letter-spacing: 0.3em; }
 .medal .t { font-size: 13px; color: var(--paper); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
 .medal.g { color: var(--gold); } .medal.s { color: var(--silver); } .medal.b { color: var(--bronze); }
+.medal.a { color: var(--purple); }      /* (Alien, Design G: the purple that marks the fastest, as its emblem) */
 .m-list.horiz { flex-direction: row; gap: 34px; }
 .m-list.horiz .m-item { width: auto; padding-left: 22px; font-size: 18px; letter-spacing: 0.22em; }
 table { border-collapse: collapse; width: 100%; font-size: 14px; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; margin-bottom: 26px; }
@@ -210,6 +211,15 @@ td.fl { color: var(--purple); }
 .mm-corner .emb-slot { width: 1.3em; height: 1.3em; margin-right: 0.55em; padding: 0; border: 0; vertical-align: -0.32em; }      /* (yours, at your name in the menu's corner) */
 .res-online { margin: 14px 0 4px; font-size: 13px; letter-spacing: 0.08em; color: var(--paper-dim); }
 .res-online b { color: var(--accent); font-weight: 600; letter-spacing: 0.16em; }
+/* the moment after a verified run (Design G, game.js upHtml): a better medal on the track (its disc and name in its colour), a new rank with its
+   emblem. It plays once (.fresh); drawn again it goes on where it was (a negative delay, game.js) or stands still */
+.res-up { margin: 2px 0 10px; }
+.res-up > div { display: flex; align-items: center; gap: 0.6em; font-size: 16px; font-weight: 600; letter-spacing: 0.16em; line-height: 1.75; color: var(--paper); }
+.res-up i { flex: none; width: 0.8em; height: 0.8em; border-radius: 50%; background: currentColor; box-shadow: 0 0 12px currentColor; }
+.res-up .ru-a { color: var(--purple); } .res-up .ru-g { color: var(--gold); } .res-up .ru-s { color: var(--silver); } .res-up .ru-b { color: var(--bronze); }
+.res-up .emb-slot { width: 1.45em; height: 1.45em; margin-right: 0; vertical-align: middle; }
+.res-up.fresh { animation: resUp 1.2s cubic-bezier(0.22, 0.9, 0.3, 1) both; }
+@keyframes resUp { 0% { opacity: 0; transform: translateY(10px); } 30% { opacity: 1; transform: none; filter: brightness(1.8); } 100% { opacity: 1; transform: none; filter: none; } }
 #nameBox { z-index: 50; }
 #nameBox input { display: block; width: 320px; margin: 18px 0 10px; padding: 10px 14px; font: inherit; font-size: 22px; letter-spacing: 0.1em; text-align: left;
   color: var(--paper); background: rgba(20, 21, 24, 0.6); border: 1px solid var(--rule); border-radius: 4px; outline: none; }
@@ -563,6 +573,12 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
 .tk-facts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr); gap: 8px; margin-top: clamp(8px, 1.4vh, 18px); }
 .tk-facts span { display: block; font-size: clamp(9px, min(1.15vh, 0.78vw), 13px); font-weight: 600; letter-spacing: 0.14em; color: var(--paper-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tk-facts b { display: block; margin-top: 3px; font-size: clamp(14px, min(2.1vh, 1.35vw), 24px); font-weight: 500; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* the next medal with the chosen bike (Design G, game.js nextGoal): one line under the facts, the bike's short name dim, the medal in its colour;
+   empty at Alien, its height kept so the weather row stays where it is */
+.tk-next { min-height: 1.45em; margin-top: clamp(4px, 0.8vh, 10px); font-size: clamp(10px, min(1.4vh, 0.9vw), 14px); line-height: 1.45; font-weight: 600; letter-spacing: 0.12em;
+  color: var(--paper); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.tk-next i { font-style: normal; color: var(--paper-dim); }
+.tk-next b { font-weight: 600; } .tk-next .tn-a { color: var(--purple); } .tk-next .tn-g { color: var(--gold); } .tk-next .tn-s { color: var(--silver); } .tk-next .tn-b { color: var(--bronze); }
 .tk-card .lock-note { display: block; margin-top: clamp(6px, 1vh, 12px); text-align: center; font-style: normal; font-size: clamp(10px, 1.2vh, 13px); font-weight: 600; letter-spacing: 0.22em; color: var(--paper-dim); }
 /* its top 3 (and your place below them): four lines kept, so the weather does not move from track to track */
 .tk-card .tb { margin-top: clamp(8px, 1.3vh, 16px); padding-top: clamp(4px, 0.8vh, 10px); min-height: calc(4 * clamp(18px, 2.6vh, 28px)); border-top: 1px solid rgba(243, 239, 230, 0.12); font-variant-numeric: tabular-nums; }
@@ -650,6 +666,7 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
   .tk-card.locked .tk-map { width: 15vh; height: 15vh; } .tk-card.locked .tk-img { height: 15vh; } .tk-card .lock-note { margin-top: 3px; }      /* (a guest's card: room for its note) */
   .tk-card .tb { display: none; }
   .tk-line { display: none; }      /* (a low window: no room for the line between the name and the picture) */
+  .tk-next { display: none; }      /* (nor for the next goal under the facts: the weather row and START stay in view) */
   .bk-vis { max-height: 20vh; }
   .lobby-panel h2 { font-size: max(20px, 4.4vh); }
   .m-legal { bottom: 2px; }

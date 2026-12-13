@@ -133,6 +133,10 @@
     raceNext: 'RACE PLACE %n',
     setNameHint: 'No name yet: your times count once you have one.',
     why: { time: 'time does not match', drift: 'run drifts off', 'no finish': 'did not finish', tape: 'recording broken', level: 'assists', weather: 'weather', elec: 'electronics', events: 'recording broken', track: 'track', bike: 'bike', version: 'new version – reload the page (F5)' }, newVer: 'NEW VERSION – RELOAD THE PAGE (F5), OR THE TIME WILL NOT COUNT', devCol: 'INPUT', dev: { keys: 'KEYS', pad: 'PAD' }, devS: { keys: 'KEYS', pad: 'PAD' }, lhMark: 'SA', lhNote: 'SA = ridden with STEER ASSIST (for at least part of the run)' });
+  // the ranks (Design G): the Alien medal; the moment after a verified run (a better medal on a track: %m the medal, %t the track; a new rank);
+  // the track card's next goal with the chosen bike (%g the seconds still to find, %m the medal; no time yet: %m the medal at %t, its time)
+  Object.assign(STR.de, { alien: 'ALIEN', newBadge: 'NEUER RANG', tierOn: '%m AUF %t', toNext: '%g s bis %m', firstAt: '%m bei %t' });
+  Object.assign(STR.en, { alien: 'ALIEN', newBadge: 'NEW RANK', tierOn: '%m ON %t', toNext: '%g s to %m', firstAt: '%m at %t' });
   STR.de.ctlM.splice(2, 0, ['1 2 3 4', 'Traktion · ABS · Wheelie · Motorbremse umschalten']); STR.en.ctlM.splice(2, 0, ['1 2 3 4', 'Traction · ABS · wheelie · engine brake']);
   const S = Object.assign({ lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en', bike: 'strada', track: 'pass', mode: 'tt', laps: 3, opp: 5, diff: 1, assist: 'pro', cam: 'chase', quality: 'high', vol: 0.8, kbAssist: 'on', sky: 'violet', rec: 'off', ghost: 'on', pick: 'tt', tyrePos: 'bottom' },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
@@ -1459,6 +1463,18 @@
   // <title> (a row's text stays as it was): the rank's name is the slot's tooltip. The four ranks only: any other word in a reply draws nothing
   const embMark = (badge) => { const e = AX.Emblem && AX.Emblem.RANKS.includes(badge) ? AX.Emblem.svg(badge, false) : ''; return '<span class="emb-slot"' + (e ? ' title="' + escH(AX.Emblem.label(badge, S.lang)) + '"' : '') + '>' + e + '</span>'; };
   const mineBadge = () => (AX.Online.mine && AX.Online.mine.badge) || null;      // (your own: your lines below the rows sent, your name in the corner)
+  /* what a verified run made better (Design G): this track's tier and your rank, from your standing before and after it (AX.Online.mine, the
+     server's); null for what did not get better, both when either standing is not known. Beginner is where everyone starts: never a new rank.
+     Only the known words count (a reply's 'constructor' is nothing) */
+  const TIERS = ['b', 's', 'g', 'a'], medalName = (k) => ({ a: T.alien, g: T.gold, s: T.silver, b: T.bronze })[k] || '';
+  function standingUp(old, now, track) {
+    if (!old || !now) return { tier: null, badge: null };
+    const R = AX.Medals.RANKS, was = TIERS.indexOf((old.tiers || {})[track]), is = TIERS.indexOf((now.tiers || {})[track]);
+    return { tier: is > was ? TIERS[is] : null, badge: R.indexOf(now.badge) > Math.max(0, R.indexOf(old.badge)) ? now.badge : null };
+  }
+  // the moment's words: the medal on the track, the new rank ('GOLD AUF WALDRING', 'NEUER RANG: EXPERT')
+  const upTier = (k, track) => T.tierOn.replace('%m', medalName(k)).replace('%t', (AX.TRACKS[track] || { name: track }).name);
+  const upBadge = (b) => T.newBadge + ': ' + AX.Emblem.label(b, S.lang);
   function boardRows(rows, pick) {
     let h = '', prev = 0;
     for (const r of rows) {
@@ -1611,6 +1627,9 @@
       if (r.kept) {
         boardOf(c.track, 'all', true); boardOf(c.track, c.bike, true); c.best = Math.min(c.best, r.best / 1000); const k = r.rankAll || r.rank;
         if (r.improved && k) toast(T.lapOk + ' · ' + T.place + ' ' + k.place + ' ' + T.of + ' ' + k.of, 'purple');
+        // a better medal here or a new rank (Design G; a lap has no results screen): your standing asked again, what got better as a toast of its
+        // own once the lap's has been seen (2.3 s: one toast at a time, a second one would replace the first at once)
+        if (r.improved) { const old = O.mine, at = k ? performance.now() + 2300 : 0; O.loadMine().then((m) => { const up = standingUp(old, m, c.track), txt = [up.tier && upTier(up.tier, c.track), up.badge && upBadge(up.badge)].filter(Boolean).join(' · '); if (txt) setTimeout(() => toast(txt, 'purple', 3500), Math.max(0, at - performance.now())); }); }
       }
       chainPump();
     }, () => {
@@ -1632,6 +1651,8 @@
       if (!O.hasName()) { G.sub = { state: 'noname' }; return; }
       return O.submit(a.track, a.bike, a.time, a.tape).then((r) => {
         G.sub = { state: r.ok ? 'ok' : 'fail', r }; if (r.ok) boardOf(a.track, 'all', true);
+        // a new best: your standing asked again; what got better (a medal on this track, your rank) is the results' moment (Design G; nothing waits on it)
+        if (r.ok && r.kept && r.improved) { const u = G.sub, old = O.mine; O.loadMine().then((m) => { if (G.sub !== u) return; u.up = Object.assign(standingUp(old, m, a.track), { track: a.track }); if (u.up.tier || u.up.badge) renderSub(); }); }
         const L = O.Lobby; if (G.net && L.meta && L.meta.res && L.meta.res.race === G.net.race) L.update({ res: Object.assign({}, L.meta.res, { ok: r.ok }) });      // the lobby sees whether the server counted it
       }, () => { G.sub = { state: 'error' }; });
     }).then(() => { if (G.state === 'results') showResults(); else renderSub(); });
@@ -1646,12 +1667,24 @@
       else if (u.state === 'fail') h = T.subFail + ' (' + ((T.why || {})[u.r.reason] || u.r.reason) + ')';
       else if (u.state === 'ok') {
         const r = u.r, pl = (k) => (k ? T.place + ' ' + k.place + ' ' + T.of + ' ' + k.of : '');
-        h = '<div>' + (r.improved ? '<b>' + T.subNew + '</b>' : T.subOld.replace('%t', AX.formatTime(r.best / 1000))) + '</div><div>' + escH(AX.BIKES[S.bike].name) + ': ' + pl(r.rank) + (r.rankAll ? ' · ' + T.allB + ': ' + pl(r.rankAll) : '') + '</div>';
+        h = upHtml(u.up) + '<div>' + (r.improved ? '<b>' + T.subNew + '</b>' : T.subOld.replace('%t', AX.formatTime(r.best / 1000))) + '</div><div>' + escH(AX.BIKES[S.bike].name) + ': ' + pl(r.rank) + (r.rankAll ? ' · ' + T.allB + ': ' + pl(r.rankAll) : '') + '</div>';
         const B = boardOf(G.subArgs.track, 'all').j, mp = B && B.me && B.me.place;
         if (B && B.rows.length && !G.net) h += boardRows(B.rows, [1, 2, 3, mp - 2, mp - 1, mp, mp + 1].filter((x) => x > 0));      // (after a race with friends their table comes first)
       }
     }
     el.innerHTML = h; el.classList.toggle('hidden', !h);
+  }
+  /* the results' moment (Design G, submitRun): a better medal on the track, a new rank, with its emblem. It plays once: drawn again (a board coming
+     in, the results again) it goes on where it was or stands still. Its clock starts when the results are the screen, so an answer that came
+     before them still plays when they show */
+  const UP_MS = 1200;      // (style.css .res-up.fresh)
+  function upHtml(up) {
+    if (!up || !(up.tier || up.badge)) return '';
+    if (!up.t0 && G.state === 'results') up.t0 = performance.now();
+    const age = up.t0 ? performance.now() - up.t0 : 0, fresh = age < UP_MS;
+    return '<div class="res-up' + (fresh ? ' fresh' : '') + '"' + (fresh && age > 0 ? ' style="animation-delay: -' + Math.round(age) + 'ms"' : '') + '>' +
+      (up.tier ? '<div class="ru-tier ru-' + up.tier + '"><i></i>' + escH(upTier(up.tier, up.track)) + '</div>' : '') +
+      (up.badge ? '<div class="ru-badge">' + embMark(up.badge) + escH(upBadge(up.badge)) + '</div>' : '') + '</div>';
   }
   /* ---- online: lobbies and races with friends (js/net.js) */
   const LB = () => AX.Online.Lobby;
@@ -2179,8 +2212,8 @@
     });
   }
 
-  // medal times: a fixed percent of the par per bike and track (js/medals.js; pars from the clean AI runs of tools/circuit/ai.check.js)
-  function medalTimes(bike, track) { const m = AX.Medals.times(bike, track); return [['g', T.gold, m.g], ['s', T.silver, m.s], ['b', T.bronze, m.b]]; }
+  // medal times: a fixed percent of the par per bike and track (js/medals.js; pars from the clean AI runs of tools/circuit/ai.check.js); Alien first (Design G)
+  function medalTimes(bike, track) { const m = AX.Medals.times(bike, track); return [['a', T.alien, m.a], ['g', T.gold, m.g], ['s', T.silver, m.s], ['b', T.bronze, m.b]]; }
 
   function showResults() {
     if (G.netMenu) { leavePauseSettings(); G.netMenu = false; G.pauseScr = null; show('pause', false); sound.setDuck(1); }      // (the race's menu was open as you came in)
@@ -2212,8 +2245,7 @@
     LISTS.r.items = (G.net ? [{ label: T.backLobby, run: backToLobby }].concat(!G.spectate && !raceOver() ? [{ label: T.watchRest, run: watchRest }] : []) : [{ label: T.again, cls: 'big', run: restart }]).concat(!race && G.lastTape && G.lastTape.snap && (!G.net || (!G.spectate && raceOver())) ? [{ label: T.replay, run: startReplay }] : [],
       !race && G.sub && G.sub.state === 'noname' ? [{ label: T.subBtn, run: () => askName(() => submitRun()) }] : [], G.net ? [] : [{ label: T.toMenu, run: () => toMenu() }]);
     LISTS.r.sel = G.state === 'results' ? Math.min(LISTS.r.sel || 0, LISTS.r.items.length - 1) : 0; renderList(LISTS.r);
-    renderSub();
-    G.state = 'results'; show('results', true); show('lights', false); show('hud', false); sound.setDuck(0.45);
+    G.state = 'results'; renderSub(); show('results', true); show('lights', false); show('hud', false); sound.setDuck(0.45);      // (renderSub once the results are the screen: a moment on them starts as they show)
   }
 
   /* ------------------------------------------------------------------ menu UI: screens are short lists, driven by keys or mouse */
@@ -2357,7 +2389,17 @@
       (line ? '<div class="tk-line">' + escH(line) + '</div>' : '') +
       '<div class="tk-vis"><div class="tk-map"><canvas data-map="' + id + '" width="320" height="320"></canvas></div>' + (pic ? '<img class="tk-img" src="' + pic + '" alt="">' : '<div class="tk-img ph"></div>') + '</div>' +
       '<div class="tk-facts">' + fact(T.length, (len / 1000).toFixed(1) + ' km') + fact(T.climb, span) + fact(T.yourBest, best ? AX.formatTime(best) : '–') + '</div>' +
-      cardBoard(id) + (lk ? '<i class="lock-note">' + T.hostPicks + '</i>' : '') + '</div>';
+      '<div class="tk-next">' + nextGoal(id) + '</div>' + cardBoard(id) + (lk ? '<i class="lock-note">' + T.hostPicks + '</i>' : '') + '</div>';
+  }
+  /* the next medal with the chosen bike on this track (Design G): from your best with it - this browser's record (in the chosen weather) or the
+     server's (AX.Online.mine.bests, either weather), the faster - the seconds still to find, rounded up to a tenth; no time yet: Bronze and its
+     time; at Alien: nothing (the line keeps its height). The bike's short name first: the card shows no bike, and its best is any bike's */
+  function nextGoal(id) {
+    const r = loadRec(id, S.bike), m = AX.Online.mine, sv = m && m.bests && m.bests[id] && m.bests[id][S.bike];
+    const t = Math.min(r && Number.isFinite(r.t) && r.t > 0 ? r.t : Infinity, Number.isFinite(sv) && sv > 0 ? sv : Infinity), n = AX.Medals.next(S.bike, id, t);
+    if (!n) return '';
+    const md = '<b class="tn-' + n.tier + '">' + medalName(n.tier) + '</b>';
+    return '<i>' + bikeShort(S.bike) + ' · </i>' + (t < Infinity ? T.toNext.replace('%g', Math.max(0.1, Math.ceil((t - n.time) * 10 - 1e-6) / 10).toFixed(1)) : T.firstAt.replace('%t', AX.formatTime(n.time).slice(0, -2))).replace('%m', md);
   }
   // your best on a track: on this device with any bike (in the chosen weather, as the records are kept), or your place on the board if faster
   function ownBest(id) {
@@ -2609,7 +2651,7 @@
     keepInView();
     el.querySelectorAll('canvas[data-map]').forEach(drawRoute);
     const dir = MS.tkDir, tk = dir && el.querySelector('.tk-card, .bk-card'); MS.tkDir = 0;      // another track or bike: its card's insides slide in a little from the side it came from
-    if (tk) for (const q of tk.querySelectorAll('.tk-name, .tk-line, .tk-vis, .tk-facts, .tb, .bk-name, .bk-kind, .bk-vis, .bk-bars')) q.animate([{ transform: 'translateX(' + 14 * dir + 'px)', opacity: 0.25 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(0.22, 0.9, 0.3, 1)' });
+    if (tk) for (const q of tk.querySelectorAll('.tk-name, .tk-line, .tk-vis, .tk-facts, .tk-next, .tb, .bk-name, .bk-kind, .bk-vis, .bk-bars')) q.animate([{ transform: 'translateX(' + 14 * dir + 'px)', opacity: 0.25 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(0.22, 0.9, 0.3, 1)' });
   }
   /* FAHREN's small leaderboard (ZEITFAHREN chosen): the chosen track's board of all bikes, read-only, under the mode bar - as many places as
      the column holds, your own place at the end when it is not among them. Not a row: a click opens the big page (the board's tabs, the ghosts) */
@@ -3188,6 +3230,6 @@
       });
     }, 40);
   }
-  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._camera = camera; G._contact = CONTACT; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu, backToLobby, padStart, goScr, setTab, mainKey, navKey, renderMain, menuItems, orbitHome, pauseItems: () => LISTS.p.items, menuItem: (id) => { const it = menuItems().find((q) => q.id === id); if (it && it.run) it.run(); return !!it; } }; G._board = BOARD; /* (tools/ui: the boards as fetched; t = 0 asks again) */ G._netOrder = () => netOrder(); G._lobbyMsg = (m) => lobbyMsg(m); G._netEnd = () => ({ ne: Object.assign({}, NE), at: netEndAt(), endIn: netEndIn(), now: AX.Online.now() }); /* (hooks for tools/net/lobby-checks.md) */ G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
+  G._step = (n) => { for (let i = 0; i < n; i++) stepSim(); }; G._settings = S; G._ms = MS; G._camera = camera; G._contact = CONTACT; G._ui = { showResults, togglePause, startFromMenu, restart, startReplay, toMenu, backToLobby, padStart, goScr, setTab, mainKey, navKey, renderMain, menuItems, orbitHome, submitRun, renderSub, chainPump, standingUp, pauseItems: () => LISTS.p.items, menuItem: (id) => { const it = menuItems().find((q) => q.id === id); if (it && it.run) it.run(); return !!it; } }; G._board = BOARD; /* (tools/ui: the boards as fetched; t = 0 asks again) */ G._netOrder = () => netOrder(); G._lobbyMsg = (m) => lobbyMsg(m); G._netEnd = () => ({ ne: Object.assign({}, NE), at: netEndAt(), endIn: netEndIn(), now: AX.Online.now() }); /* (hooks for tools/net/lobby-checks.md) */ G._r = { renderer, post, camera, frame: (t) => frame(t), resetClock: () => { last = performance.now(); } };
   boot();
 })();
