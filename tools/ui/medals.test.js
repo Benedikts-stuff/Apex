@@ -1,4 +1,4 @@
-/* APEX: tests for js/medals.js (the medal times in percent of par). Runs in Node, no browser:
+/* APEX: tests for js/medals.js (the medal times in percent of a good rider's pace, the ranks from the tiers). Runs in Node, no browser:
      node tools/ui/medals.test.js        exits with 1 if any test fails */
 'use strict';
 const assert = require('node:assert'), path = require('path');
@@ -6,11 +6,47 @@ require(path.resolve(__dirname, '../../js/core.js')); require(path.resolve(__dir
 const AX = globalThis.AX, { Medals } = AX;
 const TRACKS = ['pass', 'waldring', 'waldmoto', 'capovento', 'mesaroja', 'kesselberg', 'oberjoch'];
 const T = {
-  'corsa on Capo Vento (par 82): a 80.9, g 83.7, s 88.2, b 96.4': () => assert.deepStrictEqual(Medals.times('corsa', 'capovento'), { a: 80.9, g: 83.7, s: 88.2, b: 96.4 }),
-  'tier: 80.9 is alien': () => assert.strictEqual(Medals.tier('corsa', 'capovento', 80.9), 'a'),
-  'tier: 83.7 is gold, 83.8 silver': () => { assert.strictEqual(Medals.tier('corsa', 'capovento', 83.7), 'g'); assert.strictEqual(Medals.tier('corsa', 'capovento', 83.8), 's'); },
-  'tier: 96.4 is bronze, 96.5 nothing': () => { assert.strictEqual(Medals.tier('corsa', 'capovento', 96.4), 'b'); assert.strictEqual(Medals.tier('corsa', 'capovento', 96.5), null); },
-  'tier: 81.0 is gold (just over alien)': () => assert.strictEqual(Medals.tier('corsa', 'capovento', 81.0), 'g'),
+  // a circuit: a good rider's pace is 0.85 of the AI's par (82 s -> 69.7 s), the tiers 0.93 / 1.03 / 1.12 / 1.30 of it
+  'corsa on Capo Vento (par 82, pace 69.7): a 64.8, g 71.8, s 78.1, b 90.7': () => assert.deepStrictEqual(Medals.times('corsa', 'capovento'), { a: 64.8, g: 71.8, s: 78.1, b: 90.7 }),
+  // an open road: 0.92 of par (141.5 s -> 130.18 s)
+  'corsa on the Kesselberg (par 141.5, pace 130.18): a 121.0, g 134.1, s 145.9, b 169.3': () => assert.deepStrictEqual(Medals.times('corsa', 'kesselberg'), { a: 121, g: 134.1, s: 145.9, b: 169.3 }),
+  'the Pass and Oberjoch count as open roads, the other four as circuits': () => {
+    for (const tr of ['pass', 'kesselberg', 'oberjoch']) assert.strictEqual(Medals.pace(tr), 0.92, tr);
+    for (const tr of ['waldring', 'waldmoto', 'capovento', 'mesaroja', 'a-new-circuit']) assert.strictEqual(Medals.pace(tr), 0.85, tr);
+  },
+  'tier: 64.8 is alien': () => assert.strictEqual(Medals.tier('corsa', 'capovento', 64.8), 'a'),
+  'tier: 71.8 is gold, 71.9 silver': () => { assert.strictEqual(Medals.tier('corsa', 'capovento', 71.8), 'g'); assert.strictEqual(Medals.tier('corsa', 'capovento', 71.9), 's'); },
+  'tier: 90.7 is bronze, 90.8 nothing': () => { assert.strictEqual(Medals.tier('corsa', 'capovento', 90.7), 'b'); assert.strictEqual(Medals.tier('corsa', 'capovento', 90.8), null); },
+  'tier: 64.9 is gold (just over alien)': () => assert.strictEqual(Medals.tier('corsa', 'capovento', 64.9), 'g'),
+  // the ranks (Design G): Intermediate = silver or better on 4 tracks, Expert = gold or better on 5, Alien = alien on 3
+  'rank: nothing, or bronze everywhere, is a beginner': () => {
+    assert.strictEqual(Medals.rank({}), 'beginner'); assert.strictEqual(Medals.rank(null), 'beginner');
+    assert.strictEqual(Medals.rank({ pass: 'b', waldring: 'b', waldmoto: 'b', capovento: 'b', mesaroja: 'b', kesselberg: 'b', oberjoch: 'b' }), 'beginner');
+  },
+  'rank: silver or better on 4 tracks is intermediate, on 3 not': () => {
+    assert.strictEqual(Medals.rank({ pass: 's', waldring: 'g', waldmoto: 'a', capovento: 's' }), 'intermediate');
+    assert.strictEqual(Medals.rank({ pass: 's', waldring: 'g', waldmoto: 'a', capovento: 'b' }), 'beginner');
+  },
+  'rank: gold or better on 5 tracks is expert, on 4 intermediate': () => {
+    assert.strictEqual(Medals.rank({ pass: 'g', waldring: 'g', waldmoto: 'a', capovento: 'g', mesaroja: 'a' }), 'expert');
+    assert.strictEqual(Medals.rank({ pass: 'g', waldring: 'g', waldmoto: 'a', capovento: 'g', mesaroja: 's' }), 'intermediate');
+  },
+  'rank: alien on 3 tracks is alien, whatever the rest; on 2 not': () => {
+    assert.strictEqual(Medals.rank({ pass: 'a', waldring: 'a', waldmoto: 'a' }), 'alien');
+    assert.strictEqual(Medals.rank({ pass: 'a', waldring: 'a', waldmoto: 'g', capovento: 'g', mesaroja: 'g' }), 'expert');
+  },
+  'tiers: the best tier per track over every bike and run, a time without a tier left out': () => {
+    const runs = [{ track: 'capovento', bike: 'corsa', time: 75 }, { track: 'capovento', bike: 'duetto', time: 74.0 }, { track: 'capovento', bike: 'corsa', time: 64.8 },
+      { track: 'kesselberg', bike: 'corsa', time: 160 }, { track: 'oberjoch', bike: 'corsa', time: 999 }];
+    assert.deepStrictEqual(Medals.tiers(runs), { capovento: 'a', kesselberg: 'b' });
+    assert.deepStrictEqual(Medals.tiers([]), {}); assert.deepStrictEqual(Medals.tiers(null), {});
+  },
+  'next: the next tier above a best and how far it is; none past alien': () => {
+    assert.deepStrictEqual(Medals.next('corsa', 'capovento', 72.6), { tier: 'g', time: 71.8, gap: 0.8 });
+    assert.deepStrictEqual(Medals.next('corsa', 'capovento', 95), { tier: 'b', time: 90.7, gap: 4.3 });
+    assert.deepStrictEqual(Medals.next('corsa', 'capovento', null), { tier: 'b', time: 90.7, gap: null });
+    assert.strictEqual(Medals.next('corsa', 'capovento', 64.0), null);
+  },
   'every bike has a finite par on every track': () => {
     assert.strictEqual(AX.BIKE_ORDER.length, 9);
     for (const bike of AX.BIKE_ORDER) for (const tr of TRACKS) {

@@ -1,6 +1,10 @@
-/* APEX medal times: one par time per bike and track, and every tier a fixed percent of it (the same gaps everywhere, so a
-   Gold on the Pass and one on Oberjoch ask the same of a rider). The pars are the clean AI runs of tools/circuit/ai.check.js
-   (dry, grid to line or finish, rounded up to 0.5 s; the TERRA's again after its 53 degrees of lean, 2026-12-03). No DOM: the browser loads it after core.js, Node loads it for tools/ui/medals.test.js. */
+/* APEX medal times and ranks. One par time per bike and track (the clean AI runs of tools/circuit/ai.check.js: dry, grid to line or
+   finish, rounded up to 0.5 s; the TERRA's again after its 53 degrees of lean, 2026-12-03), scaled by how fast a good rider is
+   against the AI on that kind of track (PACE), and every tier a fixed share of that pace, so a Gold on the Pass and one on Oberjoch
+   ask the same of a rider. Measured 2026-12-13 against the live boards (tools/medals/calibrate.js): the AI leaves more on the
+   table on the circuits (the best riders' bests 0.79-0.82 of par) than on the open roads (0.87-0.89).
+   The ranks (Design G): a rider's best tier on each track, any bike, any weather, any aids, counted over the tracks.
+   No DOM: the browser loads it after core.js; Node loads it for the server (api/_lib.js) and tools/ui/medals.test.js. */
 (function (root) {
   'use strict';
   const AX = root.AX;
@@ -15,16 +19,39 @@
     kesselberg: { corsa: 141.5, strada: 145, saetta: 144, fumo: 141.5, duetto: 155, supermoto: 150, rally: 166.5, terra: 154.5, tempesta: 139 },
     oberjoch: { corsa: 182.5, strada: 188, saetta: 186.5, fumo: 183, duetto: 200.5, supermoto: 189.5, rally: 212, terra: 199, tempesta: 179.5 }
   };
-  // the tiers as a share of par: Gold / Silver / Bronze round up to 0.1 s, Alien down; a time counts when t <= the threshold
-  const GAP = { g: 1.02, s: 1.075, b: 1.175 }, ALIEN = 0.9875;
+  // a good rider's pace as a share of the AI's par: the open roads, every other track (the circuits, and a new one) PACE
+  const PACE = 0.85, PACE_TRACK = { pass: 0.92, kesselberg: 0.92, oberjoch: 0.92 };
+  // the tiers as a share of that pace: Gold / Silver / Bronze round up to 0.1 s, Alien down; a time counts when t <= the threshold
+  const GAP = { a: 0.93, g: 1.03, s: 1.12, b: 1.30 };
   const up = (x) => Math.ceil(x * 10 - 1e-6) / 10, down = (x) => Math.floor(x * 10 + 1e-6) / 10;
+  const ORDER = { b: 1, s: 2, g: 3, a: 4 }, NEXT = { b: 's', s: 'g', g: 'a' };
 
   const Medals = {
-    PAR, PAR_TRACK,
+    PAR, PAR_TRACK, PACE, PACE_TRACK, GAP, ORDER,
+    RANKS: ['beginner', 'intermediate', 'expert', 'alien'],
     par(bike, track) { return (PAR_TRACK[track] && PAR_TRACK[track][bike]) || PAR[bike] || 75; },
-    times(bike, track) { const p = Medals.par(bike, track); return { a: down(p * ALIEN), g: up(p * GAP.g), s: up(p * GAP.s), b: up(p * GAP.b) }; },
+    pace(track) { return PACE_TRACK[track] || PACE; },
+    times(bike, track) { const p = Medals.par(bike, track) * Medals.pace(track); return { a: down(p * GAP.a), g: up(p * GAP.g), s: up(p * GAP.s), b: up(p * GAP.b) }; },
     // the best tier a time earns: 'a' (Alien), 'g', 's', 'b', or null
-    tier(bike, track, t) { const m = Medals.times(bike, track); return t <= m.a ? 'a' : t <= m.g ? 'g' : t <= m.s ? 's' : t <= m.b ? 'b' : null; }
+    tier(bike, track, t) { const m = Medals.times(bike, track); return t <= m.a ? 'a' : t <= m.g ? 'g' : t <= m.s ? 's' : t <= m.b ? 'b' : null; },
+    // the best tier on each track from a rider's runs [{ track, bike, time }] (any bike, weather, aids): { track: 'a'|'g'|'s'|'b' }
+    tiers(runs) {
+      const o = {};
+      for (const r of runs || []) { const k = r && Number.isFinite(r.time) ? Medals.tier(r.bike, r.track, r.time) : null; if (k && (!o[r.track] || ORDER[k] > ORDER[o[r.track]])) o[r.track] = k; }
+      return o;
+    },
+    // the rank from those tiers: Alien = alien on 3 tracks, Expert = gold or better on 5, Intermediate = silver or better on 4
+    rank(tiers) {
+      const v = Object.values(tiers || {}), n = (min) => v.filter((k) => ORDER[k] >= min).length;
+      return n(4) >= 3 ? 'alien' : n(3) >= 5 ? 'expert' : n(2) >= 4 ? 'intermediate' : 'beginner';
+    },
+    // the next tier above a best time on this bike and track, its time and how far off (s); without a time: Bronze; past Alien: null
+    next(bike, track, t) {
+      const k = Number.isFinite(t) ? Medals.tier(bike, track, t) : null, nx = k ? NEXT[k] : 'b';
+      if (!nx) return null;
+      const time = Medals.times(bike, track)[nx];
+      return { tier: nx, time, gap: Number.isFinite(t) ? Math.round((t - time) * 100) / 100 : null };
+    }
   };
   AX.Medals = Medals;
   if (typeof module !== 'undefined' && module.exports) module.exports = AX;
