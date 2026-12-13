@@ -239,6 +239,8 @@ try {
   ok(await S('pick') === 'week' && await card() !== null && await stand() === 'strada', 'keys, WOCHE with the Saetta\'s file not in: the card, the stand keeps the Strada (' + await stand() + ')');
   await unstub(); ok(await stand() === 'saetta', '... its file in: the Saetta on the stand (' + await stand() + ')');
   await page.key('ArrowLeft'); ok(await S('pick') === 'tt' && await stand() === 'strada', 'ZEITFAHREN: your Strada again (' + await stand() + ')');
+  const pb = await prev();
+  ok(/BESTENLISTE/.test(pb) && /B1/.test(pb) && /Tester/.test(pb) && !/WOCHENLISTE|W1/.test(pb), 'ZEITFAHREN\'s preview: the Pass\'s board (you 4th), not the week\'s list (' + pb.slice(0, 60) + ')');
   await stub('saetta'); await page.ev('document.querySelector("#mMain [data-pick=week]").click()');
   ok(await S('pick') === 'week' && await card() !== null && await stand() === 'strada', 'a click on WOCHE, the file not in: the card, the Strada stays (' + await stand() + ')');
   await unstub(); ok(await stand() === 'saetta', '... its file in: the Saetta (' + await stand() + ')');
