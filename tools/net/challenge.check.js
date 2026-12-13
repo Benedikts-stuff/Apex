@@ -11,13 +11,15 @@
    any other failure said and not kept.
    POST /api/run with week (api/_challenge.js C.submit), on tapes the AI rides here: a WOCHE ride of the server's week on its track, bike
    and weather goes into the week (apex_challenge_submit, with what apex_submit gets), also a circuit lap that is no best; else it says
-   why not - 'late' (another week), 'combo', 'copy' (its inputs those of a stored run within 1 s: another rider's, or his own from before
-   the week; not when the start snap or st differ, nor for another ride of the same ms), 'off' (the SQL not run), 'error' - and the run
+   why not - 'late' (another week), 'combo', 'copy' (its inputs, as the server rides them, those of one of the nearest stored runs within
+   1 s: another rider's, or his own from before the week; also when the start snap, st or the flags differ or inputs are pushed past the
+   clamp; not for another ride of the same ms), 'off' (the SQL not run), 'error' - and the run
    is answered and kept as ever. Without an integer week the answer is the usual 9 keys and nothing of the week is asked. The wins on
    /api/board rows (wins) and /api/ranks players (wins, lastWin), only a winner's, and nothing else changed when they cannot be had.
    The made-up database is strict: it answers only the functions the server calls (with exactly their parameters; apex_submit and
    apex_challenge_submit keep what they get, as the SQL does), and runs? / players? / tapes? with select, eq. / neq. / in.(..) on the
-   table's columns, gte. / lte. / lt. on a number or an ISO time, or=(..) and limit; anything else throws and fails the case. */
+   table's columns, gte. / lte. / lt. on a number or an ISO time, or=(..), order on a number column and limit (without an order the rows
+   come as they were put in); anything else throws and fails the case. */
 'use strict';
 const assert = require('node:assert');
 const fs = require('fs');
@@ -75,18 +77,20 @@ function table(name, q, rows) {
     const x = num ? Number(v) : Date.parse(v), y = (r) => (num ? Number(r[k]) : Date.parse(r[k]));
     return op === 'gte' ? (r) => y(r) >= x : op === 'lte' ? (r) => y(r) <= x : (r) => y(r) < x;
   };
-  let sel = null, lim = null;
+  let sel = null, lim = null, ord = null;
   for (const kv of (q.split('?')[1] || '').split('&')) {
     if (!kv) continue;
     const i = kv.indexOf('='), k = i > 0 ? kv.slice(0, i) : '', v = kv.slice(i + 1);
     if (k === 'select') { sel = v.split(','); if (sel.some((c) => !cols.includes(c))) no(kv); continue; }
     if (k === 'limit') { if (!/^[1-9]\d*$/.test(v)) no(kv); lim = Number(v); continue; }
+    if (k === 'order') { ord = /^(\w+)\.(asc|desc)$/.exec(v); if (!ord || NUM[ord[1]] !== 1 || !cols.includes(ord[1])) no(kv); continue; }      // (one number column, up or down)
     if (k === 'or') {      // (or=(a.op.v,b.op.v): a row any of them holds for)
       const any = ((/^\((.*)\)$/.exec(v) || no(kv))[1]).split(',').map((f) => { const d = f.indexOf('.'); return test(d > 0 ? f.slice(0, d) : '', f.slice(d + 1), kv); });
       rows = rows.filter((r) => any.some((p) => p(r))); continue;
     }
     rows = rows.filter(test(k, v, kv));
   }
+  if (ord) rows = rows.slice().sort((a, b) => (Number(a[ord[1]]) - Number(b[ord[1]])) * (ord[2] === 'asc' ? 1 : -1));      // (without an order: as they were put in)
   if (lim != null) rows = rows.slice(0, lim);
   return sel ? rows.map((r) => Object.fromEntries(sel.map((c) => [c, r[c] === undefined ? null : r[c]]))) : rows;
 }
@@ -203,8 +207,13 @@ async function post(at, who, r, o) {
 }
 const W5 = '2027-02-01T12:00:00Z', W5_START = '2027-01-31T23:00:00.000Z';      // (week 5, KW 5: the Pass, the Saetta, clear)
 const NINE = ['best', 'improved', 'kept', 'ok', 'rank', 'rankAll', 'runId', 'snaps', 'time'], NINE_WEEK = NINE.concat('week').sort();
-const copyQuery = (track, ms, pid, start) => 'runs?select=id&track=eq.' + track + '&track_hash=eq.' + PRINT[track] + '&bike=eq.' + (track === 'pass' ? 'saetta' : 'corsa')
-  + '&weather=eq.dry&time_ms=gte.' + (ms - 1000) + '&time_ms=lte.' + (ms + 1000) + '&or=(player_id.neq.' + pid + ',created_at.lt.' + start + ')&limit=10';
+// the copy check's two asks: the 5 stored runs nearest at or above the ride's ms (up to 1 s slower), the 5 nearest below it (up to 1 s faster)
+const copyQuery = (track, ms, pid, start) => {
+  const q = 'runs?select=id&track=eq.' + track + '&track_hash=eq.' + PRINT[track] + '&bike=eq.' + (track === 'pass' ? 'saetta' : 'corsa') + '&weather=eq.dry';
+  const who = '&or=(player_id.neq.' + pid + ',created_at.lt.' + start + ')';
+  return [q + '&time_ms=gte.' + ms + '&time_ms=lte.' + (ms + 1000) + who + '&order=time_ms.asc&limit=5',
+    q + '&time_ms=gte.' + (ms - 1000) + '&time_ms=lt.' + ms + who + '&order=time_ms.desc&limit=5'];
+};
 
 let bad = 0;
 const T = {
@@ -337,7 +346,7 @@ const T = {
     assert.deepStrictEqual(wk, { p_week: 5, p_player: ID.Ella, p_track: 'pass', p_bike: 'saetta', p_weather: 'dry', p_level: run.p_level, p_device: run.p_device,
       p_steer_assist: run.p_steer_assist, p_time_ms: run.p_time_ms });
     assert.deepStrictEqual([run.p_level, run.p_device, run.p_steer_assist, run.p_weather, run.p_time_ms], ['pro', 'keys', false, 'dry', t]);
-    assert.deepStrictEqual(copyCalls().map((c) => c.q), [copyQuery('pass', t, ID.Ella, W5_START)]);
+    assert.deepStrictEqual(copyCalls().map((c) => c.q), copyQuery('pass', t, ID.Ella, W5_START));
     assert.strictEqual(tapeCalls().length, 0, 'tapes asked for with no stored run near it'); assert.deepStrictEqual(said, []);
   },
   'late: a run of another week counts for none (no week RPC, no copy check), kept on the board all the same': async () => {
@@ -359,7 +368,7 @@ const T = {
       assert.deepStrictEqual(weekCalls(), []); assert.deepStrictEqual(copyCalls(), []);
     }
   },
-  'copy: another rider\'s stored tape within 1 s, also with st gone and the revs moved; his own from before the week; not one from this week, not another ride of the same ms': async () => {
+  'copy: another rider\'s stored tape within 1 s, also with st gone, the revs moved, other flags or inputs past the clamp; the nearest looked at; his own from before the week; not one from this week, not another ride of the same ms': async () => {
     const { A, B } = rec(), t = msOf(A), COPY = { index: 5, counted: false, reason: 'copy' };
     clean(); STORE = [stored('Ben', A, { time_ms: t + 400 })];
     let res = await post(W5, 'Ella', A, { week: 5 });
@@ -382,16 +391,54 @@ const T = {
     clean(); STORE = [stored('Ben', B, { time_ms: t })];
     res = await post(W5, 'Ella', A, { week: 5 });
     assert.deepStrictEqual(res.out.week, { index: 5, counted: true, improved: true, best: t, place: 1, of: 1 }); assert.strictEqual(tapeCalls().length, 1);
-    // what is the same: every input within 0.01 and the flags; a stored tape with all six inputs 0.008 off is a copy, one with the
-    // throttle 0.02 off or other flags in every step is not
+    /* what is the same: the six inputs as the server rides them (clamped to what keys and pads give), each within 0.01; never the flags.
+       A stored tape with all six inputs 0.008 off is a copy, one with the throttle 0.02 off is not; other flags in every step (the
+       wheelie bit 16, which no physics reads, or the auto hang-off), or inputs pushed past the clamp, do not make it another ride */
     const shift = (r, f) => { const p = JSON.parse(JSON.stringify(r.packed)); f(p.ch); return { packed: p, time: r.time }; };
-    for (const [why, ch, reason] of [['six inputs 0.008 off', (c) => { for (let k = 0; k < 6; k++) for (let i = 1; i < c[k].length; i += 2) c[k][i] += 0.008; }, 'copy'],
+    const past = (c) => {      // (every input at the end of its range pushed past it: the server clamps it back)
+      for (const k of [0, 4, 5]) for (let i = 1; i < c[k].length; i += 2) if (Math.abs(c[k][i]) >= 1) c[k][i] *= 3;
+      for (const k of [1, 2, 3]) for (let i = 1; i < c[k].length; i += 2) c[k][i] = c[k][i] <= 0 ? -1 : c[k][i] >= 1 ? 2 : c[k][i];
+    };
+    const VARIANTS = [['six inputs 0.008 off', (c) => { for (let k = 0; k < 6; k++) for (let i = 1; i < c[k].length; i += 2) c[k][i] += 0.008; }, 'copy'],
       ['the throttle 0.02 off', (c) => { for (let i = 1; i < c[1].length; i += 2) c[1][i] += 0.02; }, null],
-      ['other flags', (c) => { c[6] = [0, AX.packFlags({ autoHang: true })]; }, null]]) {
+      ['other flags in every step', (c) => { c[6] = [0, AX.packFlags({ autoHang: true })]; }, 'copy'],
+      ['the wheelie bit in every step', (c) => { for (let i = 1; i < c[6].length; i += 2) c[6][i] |= 16; }, 'copy'],
+      ['the brake 0 -> -1 in every step', (c) => { for (let i = 1; i < c[2].length; i += 2) if (c[2][i] === 0) c[2][i] = -1; }, 'copy'],
+      ['every input past the clamp', past, 'copy']];
+    for (const [why, ch, reason] of VARIANTS) {
       clean(); STORE = [stored('Ben', shift(A, ch))];
       res = await post(W5, 'Ella', A, { week: 5 });
       assert.deepStrictEqual(res.out.week, reason ? COPY : { index: 5, counted: true, improved: true, best: t, place: 1, of: 1 }, why); assert.strictEqual(tapeCalls().length, 1, why);
     }
+    // ... and the other way round: Ben's ride stored as it was, Ella hands it in with one of these edits - ridden again it is the same
+    // ride to the millisecond (none of them changes it), and a copy
+    for (const [why, ch] of VARIANTS.slice(3)) {
+      clean(); STORE = [stored('Ben', A)];
+      res = await post(W5, 'Ella', shift(A, ch), { week: 5 });
+      assert(res.out.ok && res.out.kept, why + ' ' + res.text); assert.strictEqual(Math.round(res.out.time * 1000), t, why);
+      assert.deepStrictEqual(res.out.week, COPY, why); assert.deepStrictEqual(weekCalls(), [], why);
+    }
+    /* the nearest stored runs are the ones looked at, 5 at or above its ms and 5 below: with 12 other rides up to 1 s faster and 6 up
+       to 0.6 s slower stored before it, the copied ride (at its very ms, as a copy rides again) is still fetched, and no other ride but
+       the nearest; without it, it counts */
+    const decoys = [];
+    for (let k = 1; k <= 12; k++) decoys.push(stored('Ben', B, { player_id: uid(100 + k), time_ms: t - 80 * k }));
+    for (let k = 1; k <= 6; k++) decoys.push(stored('Ben', B, { player_id: uid(200 + k), time_ms: t + 100 * k }));
+    const orig = stored('Ben', A), below = decoys.slice(0, 5).map((r) => r.id), above = decoys.slice(12).map((r) => r.id);
+    const fetched = () => tapeCalls().map((c) => /in\.\(([\d,]*)\)$/.exec(c.q)[1].split(',').map(Number).sort((x, y) => x - y));
+    clean(); STORE = decoys.concat(orig);
+    res = await post(W5, 'Ella', A, { week: 5 });
+    assert.deepStrictEqual(res.out.week, COPY, 'the copied ride among 18 others'); assert.deepStrictEqual(fetched(), [[orig.id].concat(above.slice(0, 4), below).sort((x, y) => x - y)]);
+    clean(); STORE = decoys.slice();
+    res = await post(W5, 'Ella', A, { week: 5 });
+    assert.deepStrictEqual(res.out.week, { index: 5, counted: true, improved: true, best: t, place: 1, of: 1 }); assert.deepStrictEqual(fetched(), [above.slice(0, 5).concat(below).sort((x, y) => x - y)]);
+    // a stored tape that cannot be read (not JSON, or no tape the server would ride) is passed over: the others near it still count
+    const unreadable = [Object.assign(stored('Ben', A, { time_ms: t + 1 }), { data: '{nope' }), Object.assign(stored('Ben', A, { time_ms: t - 1 }), { data: zipped({ n: 0 }) })];
+    clean(); STORE = unreadable.concat(stored('Cleo', A, { time_ms: t + 2 }));
+    res = await post(W5, 'Ella', A, { week: 5 }); assert.deepStrictEqual(res.out.week, COPY, 'a copy beside unreadable tapes');
+    clean(); STORE = unreadable.slice();
+    res = await post(W5, 'Ella', A, { week: 5 });
+    assert.deepStrictEqual(res.out.week, { index: 5, counted: true, improved: true, best: t, place: 1, of: 1 }, 'only unreadable tapes near it'); assert.strictEqual(tapeCalls().length, 1);
     // the same tape stored more than 1 s off, or with another bike, weather or print: not looked at
     for (const o of [{ time_ms: t + 1001 }, { time_ms: t - 1001 }, { bike: 'corsa' }, { weather: 'wet' }, { track_hash: PRINT.kesselberg }]) {
       clean(); STORE = [stored('Ben', A, o)];
@@ -431,7 +478,7 @@ const T = {
     assert.strictEqual(rpcCalls('apex_submit').length, 0); assert.strictEqual(rpcCalls('apex_challenge_submit').length, 1);
     assert.deepStrictEqual(rpcCalls('apex_challenge_submit')[0].body, { p_week: 0, p_player: ID.Ella, p_track: 'capovento', p_bike: 'corsa', p_weather: 'dry', p_level: 'pro',
       p_device: 'keys', p_steer_assist: false, p_time_ms: t });
-    assert.deepStrictEqual(copyCalls().map((c) => c.q), [copyQuery('capovento', t, ID.Ella, '2026-12-27T23:00:00.000Z')]);
+    assert.deepStrictEqual(copyCalls().map((c) => c.q), copyQuery('capovento', t, ID.Ella, '2026-12-27T23:00:00.000Z'));
     // the same lap as a best: kept, and the week's RPC gets what apex_submit gets
     clean(); res = await post(W0, 'Ella', L, Object.assign({}, lap, { best: true }));
     assert.deepStrictEqual(keys(res.out), NINE.concat('at', 'chain', 'week').sort()); assert.strictEqual(res.out.kept, true); assert.strictEqual(res.out.week.counted, true);
