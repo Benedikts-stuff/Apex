@@ -209,6 +209,25 @@ td.fl { color: var(--purple); }
 .emb-slot { display: inline-block; flex: none; width: 1em; height: 1em; margin-right: 0.45em; vertical-align: -0.14em; }
 .emb-slot svg { display: block; width: 100%; height: 100%; }
 .emb-beginner { color: var(--bronze); } .emb-intermediate { color: var(--silver); } .emb-expert { color: var(--gold); } .emb-alien { color: var(--purple); }
+/* the Alien moves (design H, js/emblems.js): its aura glows up and a wave goes out everywhere; in the medal row, at your name and in the moment the
+   head also floats, the two energy balls circle it, the head flashes and a spark comes. Transform and opacity only. One clock (--al-t, set when
+   drawn): a redraw goes on where it was. Without motion (the system's setting) it stands still */
+.emb-alien { overflow: visible; }
+.emb-alien .al-aura { transform-origin: 12px 11px; opacity: 0.25; animation: alAura 2.4s ease-in-out var(--al-t, 0s) infinite; }
+.emb-alien .al-ring { transform-origin: 12px 11px; opacity: 0; animation: alRing 2.4s cubic-bezier(0.15, 0.7, 0.3, 1) var(--al-t, 0s) infinite; }
+.emb-alien .al-flash, .emb-alien .al-spark { opacity: 0; }
+.emb-alien .al-spark { transform-origin: 20.4px 3px; }
+.medal .emb-alien .al-bob, .mm-corner .emb-alien .al-bob, .res-up .emb-alien .al-bob { animation: alBob 3s ease-in-out var(--al-t, 0s) infinite; }
+.medal .emb-alien .al-spin, .mm-corner .emb-alien .al-spin, .res-up .emb-alien .al-spin { animation: alSpin 2.6s linear var(--al-t, 0s) infinite; }
+.medal .emb-alien .al-flash, .mm-corner .emb-alien .al-flash, .res-up .emb-alien .al-flash { animation: alFlash 2.4s ease-out var(--al-t, 0s) infinite; }
+.medal .emb-alien .al-spark, .mm-corner .emb-alien .al-spark, .res-up .emb-alien .al-spark { animation: alSpark 2.4s ease-in-out var(--al-t, 0s) infinite; }
+@keyframes alAura { 0%, 100% { opacity: 0.18; transform: scale(0.92); } 35% { opacity: 0.5; transform: scale(1.04); } }
+@keyframes alRing { 0% { transform: scale(0.45); opacity: 1; } 70% { opacity: 0.35; } 100% { transform: scale(1.28); opacity: 0; } }
+@keyframes alBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-0.9px); } }
+@keyframes alSpin { to { transform: rotate(360deg); } }
+@keyframes alFlash { 0% { opacity: 0.55; } 25%, 100% { opacity: 0; } }
+@keyframes alSpark { 0%, 55%, 100% { transform: scale(0) rotate(0deg); opacity: 0; } 72% { transform: scale(1) rotate(45deg); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .emb-alien * { animation: none !important; } .emb-alien .al-ring { opacity: 0; } }
 .mm-corner .emb-slot { width: 1.3em; height: 1.3em; margin-right: 0.55em; padding: 0; border: 0; vertical-align: -0.32em; }      /* (yours, at your name in the menu's corner) */
 .res-online { margin: 14px 0 4px; font-size: 13px; letter-spacing: 0.08em; color: var(--paper-dim); }
 .res-online b { color: var(--accent); font-weight: 600; letter-spacing: 0.16em; }
