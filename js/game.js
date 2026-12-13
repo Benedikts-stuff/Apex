@@ -1475,6 +1475,8 @@
      server's); null for what did not get better, both when either standing is not known. Beginner is where everyone starts: never a new rank.
      Only the known words count (a reply's 'constructor' is nothing) */
   const TIERS = ['b', 's', 'g', 'a'], medalName = (k) => ({ a: T.alien, g: T.gold, s: T.silver, b: T.bronze })[k] || '';
+  // the rank emblem a medal tier stands for (Benedikt 13.12.: the logos in place of the medal discs, so you see which one you are riding for)
+  const tierBadge = (k) => ({ a: 'alien', g: 'expert', s: 'intermediate', b: 'beginner' })[k] || '';
   function standingUp(old, now, track) {
     if (!old || !now) return { tier: null, badge: null };
     const R = AX.Medals.RANKS, was = TIERS.indexOf((old.tiers || {})[track]), is = TIERS.indexOf((now.tiers || {})[track]);
@@ -1691,7 +1693,7 @@
     if (!up.t0 && G.state === 'results') up.t0 = performance.now();
     const age = up.t0 ? performance.now() - up.t0 : 0, fresh = age < UP_MS;
     return '<div class="res-up' + (fresh ? ' fresh' : '') + '"' + (fresh && age > 0 ? ' style="animation-delay: -' + Math.round(age) + 'ms"' : '') + '>' +
-      (up.tier ? '<div class="ru-tier ru-' + up.tier + '"><i></i>' + escH(upTier(up.tier, up.track)) + '</div>' : '') +
+      (up.tier ? '<div class="ru-tier ru-' + up.tier + '">' + embMark(tierBadge(up.tier)) + escH(upTier(up.tier, up.track)) + '</div>' : '') +
       (up.badge ? '<div class="ru-badge">' + embMark(up.badge) + escH(upBadge(up.badge)) + '</div>' : '') + '</div>';
   }
   /* ---- online: lobbies and races with friends (js/net.js) */
@@ -2279,7 +2281,7 @@
         if (!prev) { dl.textContent = T.firstRun; dl.classList.add('new'); }
         else if (tf < prev) { dl.textContent = T.newBest + '  −' + (prev - tf).toFixed(3); dl.classList.add('new'); }
         else { dl.textContent = '+' + (tf - prev).toFixed(3) + '  ' + T.toBest; dl.classList.add('up'); }
-        $('resMedals').innerHTML = medalTimes(S.bike, S.track).map(([c, n, mt]) => '<div class="medal ' + c + (tf <= mt ? ' got' : '') + '"><div class="disc"></div><div class="n">' + n + '</div><div class="t">' + AX.formatTime(mt) + '</div></div>').join('');
+        $('resMedals').innerHTML = medalTimes(S.bike, S.track).map(([c, n, mt]) => '<div class="medal ' + c + (tf <= mt ? ' got' : '') + '"><div class="logo">' + AX.Emblem.svg(tierBadge(c), false) + '</div><div class="n">' + n + '</div><div class="t">' + AX.formatTime(mt) + '</div></div>').join('');
       }
     } else {
       $('resTitle').textContent = (me + 1) + '. ' + T.place;

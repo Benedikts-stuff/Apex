@@ -5,10 +5,11 @@
    Checks (DE unless said, 1280x720 unless said):
      - standingUp(old, now, track): what got better (this track's tier, the rank), nulls when nothing did, old or now unknown, or a word
        that is no tier or rank (a Beginner is where everyone starts: never a new rank)
-     - the results take the screen as before (the HUD and the start lights hidden); their medal row: four discs ALIEN GOLD SILBER BRONZE
-       (EN: ALIEN GOLD SILVER BRONZE), ALIEN in the purple, each lit when the time reaches it, the other three as before
+     - the results take the screen as before (the HUD and the start lights hidden); their medal row: four tiers ALIEN GOLD SILBER BRONZE
+       (EN: ALIEN GOLD SILVER BRONZE), ALIEN in the purple, each lit when the time reaches it, the other three as before; each tier as the
+       rank emblem it stands for (Alien, Expert, Intermediate, Beginner: Benedikt 13.12., the logos in place of the discs), no disc left
      - an open road's run (the Pass), kept and a new best, your standing before intermediate with silver there, after it expert with gold:
-       one .res-up on the results, GOLD AUF SCHWARZHORNPASS and NEUER RANG: EXPERT with the expert emblem (no <title>), in view with the
+       one .res-up on the results, GOLD AUF SCHWARZHORNPASS (with the expert emblem, Gold's) and NEUER RANG: EXPERT with the expert emblem (no <title>), in view with the
        buttons; it plays when it comes in; drawn again (the results again, a board coming in) it stays one and goes on where it was or
        stands still, never from the start again; an answer that comes while the results are not shown yet plays once they are; at
        900x600 and 640x360 its lines whole, the buttons in view; in English GOLD ON SCHWARZHORNPASS, NEW RANK: EXPERT
@@ -113,10 +114,11 @@ try {
     ok(su.fromOdd === '{"tier":null,"badge":"expert"}', 'standingUp: from an unknown rank to expert counts as new (' + su.fromOdd + ')');
   } catch (e) { ok(false, 'standingUp: callable (' + (e && e.message).slice(0, 200) + ')'); }
 
-  // ---- the results' medal row: four discs, ALIEN first
+  // ---- the results' medal row: four tiers as their emblems, ALIEN first
   const medals = (tf) => page.ev(`(() => { const S = APEX._settings; S.track = 'pass'; S.bike = 'corsa'; S.mode = 'tt'; APEX.lastFinish = ${tf}; APEX.prevBestT = 0; APEX.sub = null; APEX.subArgs = null;
     document.getElementById('menu').classList.add('hidden'); APEX._ui.showResults();
-    return [...document.querySelectorAll('#resMedals .medal')].map((m) => ({ k: [...m.classList].filter((c) => c !== 'medal' && c !== 'got').join(' '), got: m.classList.contains('got'), n: m.querySelector('.n').textContent, t: m.querySelector('.t').textContent, color: getComputedStyle(m).color })); })()`);
+    return [...document.querySelectorAll('#resMedals .medal')].map((m) => ({ k: [...m.classList].filter((c) => c !== 'medal' && c !== 'got').join(' '), got: m.classList.contains('got'), n: m.querySelector('.n').textContent, t: m.querySelector('.t').textContent, color: getComputedStyle(m).color,
+      emb: [...((m.querySelector('.logo svg') || {}).classList || [])].find((c) => c !== 'emb' && c.startsWith('emb-')) || null, disc: !!m.querySelector('.disc') })); })()`);
   // the results take the screen as before: the HUD and the start lights go (a ride's are on as it ends)
   const scr = await page.ev(`(() => { const S = APEX._settings; S.track = 'pass'; S.bike = 'corsa'; S.mode = 'tt'; APEX.lastFinish = ${M.g}; APEX.prevBestT = 0; APEX.sub = null; APEX.subArgs = null;
     for (const id of ['hud', 'lights']) document.getElementById(id).classList.remove('hidden'); document.getElementById('menu').classList.add('hidden'); APEX._ui.showResults();
@@ -128,15 +130,16 @@ try {
     const md = await medals(tf), F = await page.ev('[AX.formatTime(' + M.a + '), AX.formatTime(' + M.g + '), AX.formatTime(' + M.s + '), AX.formatTime(' + M.b + ')]');
     ok(md.map((m) => m.k).join(' ') === 'a g s b' && md.map((m) => m.n).join(' ') === 'ALIEN GOLD SILBER BRONZE' && md.map((m) => m.t).join(' ') === F.join(' '), tag + ': four discs ALIEN GOLD SILBER BRONZE with their times (' + JSON.stringify(md.map((m) => m.k + ':' + m.n + ':' + m.t)) + ')');
     ok(md.length === 4 && md.every((m) => m.color === COL[m.k]), tag + ': ALIEN in the purple, the others in their colours (' + md.map((m) => m.k + ' ' + m.color).join(', ') + ')');
-    ok(md.length === 4 && md.every((m) => m.got === (tf <= M[m.k])), tag + ': each disc lit when the time reaches it (' + md.map((m) => m.k + ':' + m.got).join(' ') + ')');
+    ok(md.length === 4 && md.every((m) => m.got === (tf <= M[m.k])), tag + ': each tier lit when the time reaches it (' + md.map((m) => m.k + ':' + m.got).join(' ') + ')');
+    ok(md.map((m) => m.emb).join(' ') === 'emb-alien emb-expert emb-intermediate emb-beginner' && md.every((m) => !m.disc), tag + ': each tier as its emblem (Alien, Expert, Intermediate, Beginner), no disc left (' + md.map((m) => m.k + ':' + m.emb + (m.disc ? '+disc' : '')).join(' ') + ')');
   }
   await page.ev('APEX._ui.toMenu()'); await sleep(300);
 
   // ---- an open road's run: the moment on the results
   const RUN = (t, improved) => JSON.stringify({ ok: true, time: t, kept: true, improved, best: Math.round(t * 1000), runId: 'r' + Math.round(t * 1000), snaps: 2, rank: { place: 2, of: 5 }, rankAll: { place: 2, of: 5 } });
   const T1 = Math.round((M.g - 0.2) * 1000) / 1000;
-  const UPREAD = `(() => { const e = [...document.querySelectorAll('#resOnline .res-up')], u = e[0], tier = u && u.querySelector('.ru-tier'), bd = u && u.querySelector('.ru-badge'), svg = bd && bd.querySelector('svg'), a = u ? u.getAnimations() : [], r = u && u.getBoundingClientRect(), L = document.getElementById('rList').getBoundingClientRect(), on = document.getElementById('resOnline');
-    return { n: e.length, tier: tier ? tier.textContent : null, badge: bd ? bd.textContent : null, emb: svg ? [...svg.classList].find((k) => k !== 'emb' && k.startsWith('emb-')) || null : null, titles: u ? u.querySelectorAll('title').length : 0,
+  const UPREAD = `(() => { const e = [...document.querySelectorAll('#resOnline .res-up')], u = e[0], tier = u && u.querySelector('.ru-tier'), bd = u && u.querySelector('.ru-badge'), svg = bd && bd.querySelector('svg'), tsvg = tier && tier.querySelector('svg'), a = u ? u.getAnimations() : [], r = u && u.getBoundingClientRect(), L = document.getElementById('rList').getBoundingClientRect(), on = document.getElementById('resOnline');
+    return { n: e.length, tier: tier ? tier.textContent : null, badge: bd ? bd.textContent : null, emb: svg ? [...svg.classList].find((k) => k !== 'emb' && k.startsWith('emb-')) || null : null, temb: tsvg ? [...tsvg.classList].find((k) => k !== 'emb' && k.startsWith('emb-')) || null : null, titles: u ? u.querySelectorAll('title').length : 0,
       anims: a.length, progress: a[0] ? a[0].effect.getComputedTiming().progress : null, t0: APEX.sub && APEX.sub.up ? APEX.sub.up.t0 || null : null, age: APEX.sub && APEX.sub.up && APEX.sub.up.t0 ? performance.now() - APEX.sub.up.t0 : null,
       first: !!u && on.firstElementChild === u, inView: !!r && r.top >= 0 && r.bottom <= innerHeight && L.bottom <= innerHeight + 0.5, rest: on.textContent.includes('NEUE BESTZEIT IN DER BESTENLISTE') }; })()`;
   const setup = (before, after, run) => page.ev(`(() => { const S = APEX._settings; S.track = 'pass'; S.bike = 'corsa'; S.mode = 'tt'; AX.Online.mine = ${before}; window.__ranks = ${after}; window.__run = ${run};
@@ -155,7 +158,7 @@ try {
     await page.ev('window.__release()');
     await page.waitFor('window.__lmDone > ' + lm0 + ' && document.querySelector("#resOnline .res-up")', 10000).catch(() => {});
     const u1 = await page.ev(UPREAD);
-    ok(u1.n === 1 && u1.tier === 'GOLD AUF SCHWARZHORNPASS' && u1.badge === 'NEUER RANG: EXPERT' && u1.emb === 'emb-expert' && !u1.titles, 'open road: one moment, GOLD AUF SCHWARZHORNPASS and NEUER RANG: EXPERT with the expert emblem, no <title> (' + JSON.stringify(u1) + ')');
+    ok(u1.n === 1 && u1.tier === 'GOLD AUF SCHWARZHORNPASS' && u1.badge === 'NEUER RANG: EXPERT' && u1.emb === 'emb-expert' && u1.temb === 'emb-expert' && !u1.titles, 'open road: one moment, GOLD AUF SCHWARZHORNPASS with Gold\'s emblem (expert) and NEUER RANG: EXPERT with the expert emblem, no <title> (' + JSON.stringify(u1) + ')');
     ok(u1.first && u1.rest && u1.inView, 'open road: the moment first in the online part, above NEUE BESTZEIT, in view with the buttons (' + JSON.stringify(u1) + ')');
     ok(u1.t0 != null && (u1.age >= UP_MS || (u1.anims === 1 && u1.progress != null && Math.abs(u1.progress - u1.age / UP_MS) < 0.15)), 'open road: it plays from the moment it comes in (' + JSON.stringify({ anims: u1.anims, progress: u1.progress, age: u1.age && Math.round(u1.age) }) + ')');
     // drawn again 400 ms into it (a board coming in; its clock set back here, as the results' photo alone takes seconds in a software renderer): it goes on where it was

@@ -161,10 +161,11 @@ body.playing #vignette { opacity: 0; }
 .medals:empty { display: none; }
 .medal { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; opacity: 0.38; }
 .medal.got { opacity: 1; }
-.medal .disc { width: 34px; height: 34px; border-radius: 50%; border: 1px solid currentColor; display: flex; align-items: center; justify-content: center; }
-.medal.got .disc { background: currentColor; box-shadow: 0 0 18px currentColor; }
-.medal .disc::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
-.medal.got .disc::after { background: rgba(0, 0, 0, 0.25); }
+/* each tier as the rank emblem it stands for (game.js tierBadge: Alien, Gold = Expert, Silber = Intermediate, Bronze = Beginner), lit with a glow once
+   the time reaches it */
+.medal .logo { width: clamp(34px, 6.4vh, 48px); height: clamp(34px, 6.4vh, 48px); }      /* (34 px, the old disc's size, where the window is low) */
+.medal .logo svg { display: block; width: 100%; height: 100%; }
+.medal.got .logo svg { filter: drop-shadow(0 0 7px currentColor); }
 .medal .n { font-size: 10px; font-weight: 600; letter-spacing: 0.3em; }
 .medal .t { font-size: 13px; color: var(--paper); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
 .medal.g { color: var(--gold); } .medal.s { color: var(--silver); } .medal.b { color: var(--bronze); }
@@ -207,15 +208,14 @@ td.fl { color: var(--purple); }
    stay in line; the colour is the svg's own (your row's or the podium's colour does not tint it) */
 .emb-slot { display: inline-block; flex: none; width: 1em; height: 1em; margin-right: 0.45em; vertical-align: -0.14em; }
 .emb-slot svg { display: block; width: 100%; height: 100%; }
-.emb-beginner { color: var(--paper-dim); } .emb-intermediate { color: var(--silver); } .emb-expert { color: var(--gold); } .emb-alien { color: var(--purple); }
+.emb-beginner { color: var(--bronze); } .emb-intermediate { color: var(--silver); } .emb-expert { color: var(--gold); } .emb-alien { color: var(--purple); }
 .mm-corner .emb-slot { width: 1.3em; height: 1.3em; margin-right: 0.55em; padding: 0; border: 0; vertical-align: -0.32em; }      /* (yours, at your name in the menu's corner) */
 .res-online { margin: 14px 0 4px; font-size: 13px; letter-spacing: 0.08em; color: var(--paper-dim); }
 .res-online b { color: var(--accent); font-weight: 600; letter-spacing: 0.16em; }
-/* the moment after a verified run (Design G, game.js upHtml): a better medal on the track (its disc and name in its colour), a new rank with its
+/* the moment after a verified run (Design G, game.js upHtml): a better medal on the track (the emblem it stands for, its name in its colour), a new rank with its
    emblem. It plays once (.fresh); drawn again it goes on where it was (a negative delay, game.js) or stands still */
 .res-up { margin: 2px 0 10px; }
 .res-up > div { display: flex; align-items: center; gap: 0.6em; font-size: 16px; font-weight: 600; letter-spacing: 0.16em; line-height: 1.75; color: var(--paper); }
-.res-up i { flex: none; width: 0.8em; height: 0.8em; border-radius: 50%; background: currentColor; box-shadow: 0 0 12px currentColor; }
 .res-up .ru-a { color: var(--purple); } .res-up .ru-g { color: var(--gold); } .res-up .ru-s { color: var(--silver); } .res-up .ru-b { color: var(--bronze); }
 .res-up .emb-slot { width: 1.45em; height: 1.45em; margin-right: 0; vertical-align: middle; }
 .res-up.fresh { animation: resUp 1.2s cubic-bezier(0.22, 0.9, 0.3, 1) both; }
