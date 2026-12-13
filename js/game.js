@@ -1433,14 +1433,15 @@
   function restart() { tapeSave(false); sound.click(); beginSession(); }
   /* ---- online: leaderboard (js/online.js, api/) */
   const escH = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  // leaderboards as the server last sent them, per track and bike ('all': every bike); fetched again after 30 s or when asked
+  // leaderboards as the server last sent them, per track and bike ('all': every bike); fetched again after 30 s or when asked. pid: the player
+  // the board was asked for (its own row, 'me', is his; null: none) - after a transfer the old player's until it is fetched again
   const BOARD = {};
   function boardOf(track, bike, fresh) {
     const k = track + '|' + bike, e = BOARD[k] || (BOARD[k] = {});
     if (e.loading || (!fresh && e.t && performance.now() - e.t < 30000)) return e;
-    e.loading = true; const O = AX.Online;
-    O.check().then((up) => (up ? O.board(track, bike) : Promise.reject(new Error('offline'))))
-      .then((j) => { e.j = j; e.err = null; }, (er) => { e.err = er.message === 'offline' ? 'offline' : 'error'; })
+    e.loading = true; const O = AX.Online; let pid = null;
+    O.check().then((up) => { if (!up) return Promise.reject(new Error('offline')); pid = (O.me && O.me.id) || null; return O.board(track, bike); })
+      .then((j) => { e.j = j; e.pid = pid; e.err = null; }, (er) => { e.err = er.message === 'offline' ? 'offline' : 'error'; })
       .then(() => { e.loading = false; e.t = performance.now(); if (G.state === 'menu') { if (lobbyBest()) return; renderMenu(); } else if (G.state === 'results') renderSub(); });
     return e;
   }
@@ -1464,10 +1465,12 @@
   const embMark = (badge) => { const e = AX.Emblem && AX.Emblem.RANKS.includes(badge) ? AX.Emblem.svg(badge, false) : ''; return '<span class="emb-slot"' + (e ? ' title="' + escH(AX.Emblem.label(badge, S.lang)) + '"' : '') + '>' + e + '</span>'; };
   const mineBadge = () => (AX.Online.mine && AX.Online.mine.badge) || null;      // (your own, as the server last said it: your name in the corner)
   // your own on a board: your standing's emblem while it is known (AX.Online.mine, asked afresh - the board's standings can be a minute old, so
-  // right after NEUER RANG its row of yours still has the old one), else as the board sent your own row. rowBadge: a row's (yours by that rule);
-  // ownBadge: your line below the rows (rows: the board's rows, for its own row's emblem)
-  const rowBadge = (r) => (r.me && AX.Online.mine ? mineBadge() : r.badge);
-  const ownBadge = (rows) => (AX.Online.mine ? mineBadge() : ((rows || []).find((r) => r.me) || {}).badge || null);
+  // right after NEUER RANG its row of yours still has the old one), else as the board sent your own row. Only on a board asked for you (e: its
+  // BOARD entry, e.pid): after a transfer the old player's board keeps his own row's emblem until it is fetched again. rowBadge: a row's (yours
+  // by that rule); ownBadge: your line below the rows (the board's own row's emblem)
+  const mineOn = (e) => !!(AX.Online.mine && e && AX.Online.me && e.pid === AX.Online.me.id);
+  const rowBadge = (r, e) => (r.me && mineOn(e) ? mineBadge() : r.badge);
+  const ownBadge = (e) => (mineOn(e) ? mineBadge() : (((e && e.j && e.j.rows) || []).find((r) => r.me) || {}).badge || null);
   /* what a verified run made better (Design G): this track's tier and your rank, from your standing before and after it (AX.Online.mine, the
      server's); null for what did not get better, both when either standing is not known. Beginner is where everyone starts: never a new rank.
      Only the known words count (a reply's 'constructor' is nothing) */
@@ -1480,12 +1483,12 @@
   // the moment's words: the medal on the track, the new rank ('GOLD AUF WALDRING', 'NEUER RANG: EXPERT')
   const upTier = (k, track) => T.tierOn.replace('%m', medalName(k)).replace('%t', (AX.TRACKS[track] || { name: track }).name);
   const upBadge = (b) => T.newBadge + ': ' + AX.Emblem.label(b, S.lang);
-  function boardRows(rows, pick) {
+  function boardRows(rows, pick, e) {      // (e: the board's BOARD entry - rowBadge)
     let h = '', prev = 0;
     for (const r of rows) {
       if (pick && !pick.includes(r.place)) continue;
       if (pick && r.place > prev + 1) h += '<tr class="gap"><td></td><td>⋯</td><td></td><td></td></tr>';
-      h += '<tr class="' + (r.me ? 'me' : '') + '"><td>' + r.place + '</td><td>' + embMark(rowBadge(r)) + escH(r.name) + '</td><td class="bk">' + bikeShort(r.bike) + wetMark(r) + '</td><td class="t">' + AX.formatTime(r.time) + '</td></tr>'; prev = r.place;
+      h += '<tr class="' + (r.me ? 'me' : '') + '"><td>' + r.place + '</td><td>' + embMark(rowBadge(r, e)) + escH(r.name) + '</td><td class="bk">' + bikeShort(r.bike) + wetMark(r) + '</td><td class="t">' + AX.formatTime(r.time) + '</td></tr>'; prev = r.place;
     }
     return '<table class="board">' + h + '</table>';
   }
@@ -1510,14 +1513,14 @@
       if (!pick.includes(r.place)) continue;
       if (r.place > prev + 1) rows += '<tr class="gap"><td colspan="7">⋯</td></tr>';
       const dv = r.steerAssist === true ? T.devS : T.dev;      // (with the LENKHILFE mark: the device's short name)
-      rows += '<tr class="' + (r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : '') + '"><td class="c0">' + r.place + '</td><td class="c1">' + embMark(rowBadge(r)) + escH(r.name) + '</td><td class="c2">' + escH((AX.BIKES[r.bike] || { name: r.bike }).name) + wetMark(r) + lhMark(r, true) + '</td><td class="c3">' + (lv[r.level] || '') +
+      rows += '<tr class="' + (r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : '') + '"><td class="c0">' + r.place + '</td><td class="c1">' + embMark(rowBadge(r, e)) + escH(r.name) + '</td><td class="c2">' + escH((AX.BIKES[r.bike] || { name: r.bike }).name) + wetMark(r) + lhMark(r, true) + '</td><td class="c3">' + (lv[r.level] || '') +
         '</td><td class="c6">' + (dv[r.device] || dv.keys) + lhMark(r) + '</td><td class="c4">' + AX.formatTime(r.time) + '</td><td class="c5">' + (r.place === 1 ? '' : '+' + (r.time - t1).toFixed(3)) + '</td></tr>';
       prev = r.place; lh = lh || r.steerAssist === true;
     }
     const th = T.cols.map((c, i) => '<th class="c' + i + '">' + (i === 4 && lapB ? T.bestLap : c) + '</th>'); th.splice(4, 0, '<th class="c6">' + T.devCol + '</th>');      // (the device after the assists)
     h += boardTable(th.join(''), rows, track + '|' + bike);
     if (lh) h += '<p class="bb-msg lhnote">' + escH(T.lhNote) + '</p>';      // (what LH means, once a row on the board carries it)
-    if (mp && !B.rows.some((r) => r.me)) h += '<div class="bb-me"><div>' + embMark(ownBadge(B.rows)) + T.youMark + ' · ' + T.place + ' ' + mp + ' ' + T.of + ' ' + B.me.of + '</div><span>' + AX.formatTime(B.me.time) + '</span></div>';
+    if (mp && !B.rows.some((r) => r.me)) h += '<div class="bb-me"><div>' + embMark(ownBadge(e)) + T.youMark + ' · ' + T.place + ' ' + mp + ' ' + T.of + ' ' + B.me.of + '</div><span>' + AX.formatTime(B.me.time) + '</span></div>';
     if (!AX.Online.hasName()) h += '<p class="bb-msg hint">' + T.setNameHint + '</p>';
     return h + '</div>';
   }
@@ -1673,8 +1676,8 @@
       else if (u.state === 'ok') {
         const r = u.r, pl = (k) => (k ? T.place + ' ' + k.place + ' ' + T.of + ' ' + k.of : '');
         h = upHtml(u.up) + '<div>' + (r.improved ? '<b>' + T.subNew + '</b>' : T.subOld.replace('%t', AX.formatTime(r.best / 1000))) + '</div><div>' + escH(AX.BIKES[S.bike].name) + ': ' + pl(r.rank) + (r.rankAll ? ' · ' + T.allB + ': ' + pl(r.rankAll) : '') + '</div>';
-        const B = boardOf(G.subArgs.track, 'all').j, mp = B && B.me && B.me.place;
-        if (B && B.rows.length && !G.net) h += boardRows(B.rows, [1, 2, 3, mp - 2, mp - 1, mp, mp + 1].filter((x) => x > 0));      // (after a race with friends their table comes first)
+        const e = boardOf(G.subArgs.track, 'all'), B = e.j, mp = B && B.me && B.me.place;
+        if (B && B.rows.length && !G.net) h += boardRows(B.rows, [1, 2, 3, mp - 2, mp - 1, mp, mp + 1].filter((x) => x > 0), e);      // (after a race with friends their table comes first)
       }
     }
     el.innerHTML = h; el.classList.toggle('hidden', !h);
@@ -2483,8 +2486,8 @@
     const e = boardOf(id, 'all'), B = e.j, line = (cls, a, b, c) => '<div class="' + cls + '"><b>' + a + '</b><span>' + b + '</span><i>' + c + '</i></div>';
     let h = '';
     if (B) {
-      h = B.rows.slice(0, 3).map((r) => line('tb-row' + (r.me ? ' me' : ''), r.place, embMark(rowBadge(r)) + escH(r.name), AX.formatTime(r.time))).join('') || '<div class="tb-empty">' + T.emptyB + '</div>';
-      if (B.me && B.me.place > 3) h += line('tb-me', T.youMark + ' · ' + B.me.place, embMark(ownBadge(B.rows)), AX.formatTime(B.me.time));
+      h = B.rows.slice(0, 3).map((r) => line('tb-row' + (r.me ? ' me' : ''), r.place, embMark(rowBadge(r, e)) + escH(r.name), AX.formatTime(r.time))).join('') || '<div class="tb-empty">' + T.emptyB + '</div>';
+      if (B.me && B.me.place > 3) h += line('tb-me', T.youMark + ' · ' + B.me.place, embMark(ownBadge(e)), AX.formatTime(B.me.time));
     } else if (e.err) h = '<div class="tb-empty">' + T.offline + '</div>';
     else h = '<div class="tb-row ph"></div>'.repeat(3);
     return '<div class="tb">' + h + '</div>';
@@ -2715,8 +2718,8 @@
     if (!B) return msg(e.err ? T.subErr : T.loadingB);
     const cnt = B.riders != null ? B.riders : B.rows.length;
     if (!cnt) return msg(T.emptyB);
-    const line = (r) => tr((r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : ''), r.place, embMark(rowBadge(r)) + escH(r.name), (r.bike ? bikeShort(r.bike) : '') + wetMark(r), r.time);
-    const me = B.rows.find((r) => r.me) || (B.me && B.me.place ? { place: B.me.place, name: T.youMark, bike: B.me.bike, time: B.me.time, me: true, badge: ownBadge(B.rows) } : null);      // (below the rows sent: no bike from the server, your own emblem)
+    const line = (r) => tr((r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : ''), r.place, embMark(rowBadge(r, e)) + escH(r.name), (r.bike ? bikeShort(r.bike) : '') + wetMark(r), r.time);
+    const me = B.rows.find((r) => r.me) || (B.me && B.me.place ? { place: B.me.place, name: T.youMark, bike: B.me.bike, time: B.me.time, me: true, badge: ownBadge(e) } : null);      // (below the rows sent: no bike from the server, your own emblem)
     const gap = '<tr class="gap"><td colspan="4">⋯</td></tr>';
     const body = !me || me.place <= n || n < 3 ? B.rows.slice(0, n).map(line).join('') : B.rows.slice(0, n - 2).map(line).join('') + gap + line(me);
     return head(T.board, (B.rows.length >= 50 ? cnt + '+' : cnt) + ' ' + (cnt === 1 ? T.rider1 : T.riders)) + '<table class="fb-tab"><tbody>' + body + '</tbody></table>';

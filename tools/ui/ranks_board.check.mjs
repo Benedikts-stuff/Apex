@@ -2,8 +2,9 @@
    docs/superpowers/plans/2026-12-13-raenge.md). The real game in headless Chrome (sound off); the server is a stand-in inside the page:
    /api/config answers; /api/board answers nine rows whose badges are 'alien', 'expert', null, 'beginner', yours ('intermediate', place 5:
    the board's standings are a minute old), none at all (a server from before the ranks), 'legend' (a badge this game does not know),
-   'intermediate' and 'constructor' (a word every object answers to) - on Waldring your place is 77 of 80 instead, far below the rows sent;
-   /api/ranks answers your id as expert.
+   'intermediate' (Other's, place 8) and 'constructor' (a word every object answers to) - on Waldring your place is 77 of 80 instead, far
+   below the rows sent; the own row ('me') is the asking player's (player=: yours, or Other's at 8 once he is the player), and the boards
+   can be held until the check lets them answer; /api/ranks answers your id as expert, Other's as alien.
    Checks (DE, 1280x720, 900x600, 640x360):
      - ZEITFAHREN's board (.pg-board), FAHREN's small board (.fb-prev), the track card's top 3 (.tk-card .tb, where the window has room
        for it) and the results board (#resOnline table.board): one .emb-slot per row, svg.emb-<badge> exactly where the row has a known
@@ -18,6 +19,10 @@
      - AX.Online.loadMine: an answer for a player you no longer are (a transfer meanwhile) or for an older ask is dropped, an error keeps
        what was known, an answer without you knows nothing, no server or no player asks nothing; a transfer taken in the menu shows the
        new player's emblem; /api/ranks is asked with public ids only, never a secret
+     - after a transfer the boards asked for the old player show until they are fetched again (held here): their own row is still his -
+       with the board's emblem (intermediate) on FAHREN's small board, the card's DU line, ZEITFAHREN and the results' board, never the new
+       player's standing (alien); fetched again for the new player, his own row (Other, 8) carries his standing's emblem, the old one's
+       row (5) the board's
      - AX.Online.setName (O.api stood in for): a new player is a beginner at once; a rename keeps what was known (the same object)
      - no secret (yours, the transfer's, the new player's) in any address the page asked for, in the page or on the network, nor in any
        console message
@@ -39,7 +44,7 @@ const OTHER = '7e57a11e-2222-4333-8444-955566667777', OTHER_SECRET = 'b2'.repeat
 const NEW_ID = '5e1f0a2b-3333-4444-8555-966677778888', NEW_SECRET = 'a1'.repeat(24);      // (a player made by setName in the page)
 // the rows of every board by place: [name, badge]; undefined: no field (a server from before the ranks), 'legend' and 'constructor': words the
 // game does not know as a rank (the second one a property every object has); yours (5) as the board's standings had it a minute ago
-const ROWS = [['Ace', 'alien'], ['Bea', 'expert'], ['Cid', null], ['Dot', 'beginner'], [NAME, 'intermediate'], ['Old', undefined], ['Neu', 'legend'], ['Ida', 'intermediate'], ['Zed', 'constructor']];
+const ROWS = [['Ace', 'alien'], ['Bea', 'expert'], ['Cid', null], ['Dot', 'beginner'], [NAME, 'intermediate'], ['Old', undefined], ['Neu', 'legend'], ['Other', 'intermediate'], ['Zed', 'constructor']];
 const KNOWN = ['beginner', 'intermediate', 'expert', 'alien'], LABEL = { 'emb-beginner': 'BEGINNER', 'emb-intermediate': 'INTERMEDIATE', 'emb-expert': 'EXPERT', 'emb-alien': 'ALIEN' };
 // the emblem a row should carry: as the board's row says - yours with your standing's (expert) while it is known: on the Pass your row (5), on
 // Waldring your place pinned at 77 (place 5 is Eva there); with none known (/api/ranks failing) yours as the board's row says (intermediate)
@@ -47,6 +52,7 @@ const rowWant = (place) => (ROWS[place - 1] && KNOWN.includes(ROWS[place - 1][1]
 const want = (place) => (place === 5 ? 'emb-expert' : rowWant(place)), wantFar = (place) => (place === 77 ? 'emb-expert' : rowWant(place)), wantNoMine = rowWant;
 const STAND_IN = (ranks) => `(() => {
   const real = window.fetch.bind(window); window.__asked = []; window.__ranksMode = ${JSON.stringify(ranks)};
+  window.__holdBoards = false; window.__held = []; window.__releaseBoards = () => { const h = window.__held.splice(0); h.forEach((f) => f()); return h.length; };
   const json = (o, st) => Promise.resolve(new Response(JSON.stringify(o), { status: st || 200, headers: { 'Content-Type': 'application/json' } }));
   const ROWS = ${JSON.stringify(ROWS)}, NAME = ${JSON.stringify(NAME)}, RANK = { ${JSON.stringify(ME)}: 'expert', ${JSON.stringify(OTHER)}: 'alien' };
   window.fetch = (u, o) => {
@@ -61,10 +67,13 @@ const STAND_IN = (ranks) => `(() => {
       return json({ players });
     }
     if (s.includes('/api/board')) {
-      const q = new URL(s, location.href).searchParams, track = q.get('track'), far = track === 'waldring';      // (Waldring: your place far below the rows sent)
-      const rows = ROWS.map(([name, badge], i) => Object.assign({ place: i + 1, runId: track + (i + 1), name: far && name === NAME ? 'Eva' : name, me: !far && name === NAME, bike: ['corsa', 'strada', 'duetto'][i % 3],
+      // (Waldring: your place far below the rows sent; the own row is the asking player's - Other's at 8 once he is the player)
+      const q = new URL(s, location.href).searchParams, track = q.get('track'), far = track === 'waldring', other = q.get('player') === ${JSON.stringify(OTHER)};
+      const answer = () => { const rows = ROWS.map(([name, badge], i) => Object.assign({ place: i + 1, runId: track + (i + 1), name: far && name === NAME ? 'Eva' : name, me: other ? name === 'Other' : !far && name === NAME, bike: ['corsa', 'strada', 'duetto'][i % 3],
         weather: i === 3 ? 'wet' : 'dry', device: 'keys', steerAssist: false, level: 'pro', time: 70 + i * 1.25, when: '2026-12-13' }, badge === undefined ? {} : { badge }));
-      return json({ track, bike: q.get('bike'), riders: far ? 80 : rows.length, me: far ? { place: 77, of: 80, time: 99.9, runId: 'w77' } : { place: 5, of: rows.length, time: 75, runId: track + 5 }, rows });
+        return new Response(JSON.stringify({ track, bike: q.get('bike'), riders: far ? 80 : rows.length, me: other ? { place: 8, of: rows.length, time: 78.75, runId: track + 8 } : far ? { place: 77, of: 80, time: 99.9, runId: 'w77' } : { place: 5, of: rows.length, time: 75, runId: track + 5 }, rows }), { status: 200, headers: { 'Content-Type': 'application/json' } }); };
+      if (window.__holdBoards) return new Promise((res) => window.__held.push(() => res(answer())));      // (held: they answer when window.__releaseBoards() says so)
+      return Promise.resolve(answer());
     }
     if (s.includes('/api/')) return Promise.reject(new TypeError('offline'));
     return real(u, o);
@@ -174,12 +183,15 @@ try {
   await fahren(page, 'pass');
 
   // ---- the results board (an open road's verified run)
-  await page.ev(`(() => { APEX._settings.track = 'pass'; APEX._settings.mode = 'tt'; APEX.subArgs = { track: 'pass', bike: 'corsa', time: 75 };
-    APEX.sub = { state: 'ok', r: { ok: true, time: 75, kept: true, improved: true, best: 75000, rank: { place: 5, of: 8 }, rankAll: { place: 5, of: 8 } } };
-    document.getElementById('menu').classList.add('hidden'); APEX._ui.showResults(); })()`);
-  await page.waitFor('document.querySelectorAll("#resOnline table.board tr").length >= 5', 10000).catch(() => {});
-  judge('the results board', await page.ev(READ('#resOnline table.board tr', 'td:first-child')));
-  await page.ev('APEX._ui.toMenu()'); await sleep(300);
+  const resultsBoard = async (tag, expect) => {
+    await page.ev(`(() => { APEX._settings.track = 'pass'; APEX._settings.mode = 'tt'; APEX.subArgs = { track: 'pass', bike: 'corsa', time: 75 };
+      APEX.sub = { state: 'ok', r: { ok: true, time: 75, kept: true, improved: true, best: 75000, rank: { place: 5, of: 8 }, rankAll: { place: 5, of: 8 } } };
+      document.getElementById('menu').classList.add('hidden'); APEX._ui.showResults(); })()`);
+    await page.waitFor('document.querySelectorAll("#resOnline table.board tr").length >= 5', 10000).catch(() => {});
+    judge(tag, await page.ev(READ('#resOnline table.board tr', 'td:first-child')), expect);
+    await page.ev('APEX._ui.toMenu()'); await sleep(300);
+  };
+  await resultsBoard('the results board');
 
   // ---- AX.Online.loadMine: what it keeps, what it drops, when it asks
   const u = await page.ev(`(async () => {
@@ -207,7 +219,12 @@ try {
   ok(u.off === null && u.noMe === null && u.asked === 0, 'loadMine: no server or no player of your own: null, nothing asked (' + JSON.stringify([u.off, u.noMe, u.asked]) + ')');
   ok(u.back === 'expert', 'loadMine: your standing back (' + u.back + ')');
 
-  // ---- a transfer taken in the menu: the new player's emblem at the name
+  // ---- a transfer taken in the menu: the new player's emblem at the name. The Pass's board as asked for you (your row 5 its own), then
+  // the boards held: asked again for the new player, they answer only when told
+  const ownRow = (name) => '(() => { const e = APEX._board["pass|all"]; return !!(e && !e.loading && e.j && e.j.rows.some((r) => r.me && r.name === ' + JSON.stringify(name) + ')); })()';
+  await fahren(page, 'pass'); await page.ev('APEX._board["pass|all"].t = 0; APEX._ui.renderMain(); true');
+  await page.waitFor(ownRow(NAME), 10000);
+  await page.ev('window.__holdBoards = true; true');
   const link = '#me=' + Buffer.from(JSON.stringify({ id: OTHER, secret: OTHER_SECRET, name: 'Other' })).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   await page.ev('location.hash = ' + JSON.stringify(link));
   await page.waitFor('(() => { const b = document.getElementById("nameBox"); return !!b && !b.classList.contains("hidden") && b.classList.contains("take"); })()', 10000);
@@ -215,6 +232,26 @@ try {
   await page.waitFor('AX.Online.me.id === ' + JSON.stringify(OTHER) + ' && document.querySelector("#mMain .mm-corner [data-corner] .emb-slot svg.emb-alien")', 10000).catch(() => {});
   const tc = await page.ev(CORNER);
   ok(!!tc && tc.text === 'NAME · Other' && tc.emb === 'emb-alien', 'a transfer taken: the corner shows the new player\'s emblem (' + JSON.stringify(tc) + ')');
+  // the board not fetched again yet: its own row is still the old player's (5) - with the board's emblem (intermediate) on every board and
+  // the card's DU line, never the new player's standing (alien)
+  const hold = await page.ev('(() => { const e = APEX._board["pass|all"]; return { loading: !!e.loading, held: window.__held.length, own: (e.j.rows.find((r) => r.me) || {}).name, mine: AX.Online.mine && AX.Online.mine.badge }; })()');
+  ok(hold.loading && hold.held > 0 && hold.own === NAME && hold.mine === 'alien', 'a transfer taken: the Pass\'s board asked again for the new player (held), the old one shown meanwhile; the new standing known (' + JSON.stringify(hold) + ')');
+  const boards = async (tag, expect, du) => {
+    await fahren(page, 'pass'); await sleep(200);
+    judge(tag + ': FAHREN\'s small board', await page.ev(READ('#mRight .fb-prev tbody tr', '.c0')), expect);
+    const me = await page.ev(embOf('#mMain .tk-card .tb .tb-me'));
+    ok(!!me && me.n === 1 && me.emb === du[1] && me.text.startsWith('DU · ' + du[0]), tag + ': the card\'s own line (DU · ' + du[0] + ') with ' + du[1] + ' (' + JSON.stringify(me) + ')');
+    await page.ev('APEX._ui.goScr("tt")');
+    await page.waitFor('document.querySelectorAll(".pg-board .bb-scroll tbody tr").length >= 8', 10000);
+    judge(tag + ': ZEITFAHREN\'s board', await page.ev(READ('.pg-board .bb-scroll tbody tr', '.c0')), expect);
+    await resultsBoard(tag + ': the results board', expect);
+  };
+  await boards('after the transfer, the boards not fetched again', rowWant, [5, 'emb-intermediate']);
+  // fetched again for the new player: his own row (8) with his standing's emblem (alien), the old player's row (5) with the board's
+  await page.ev('window.__holdBoards = false; window.__releaseBoards(); true');
+  await page.waitFor(ownRow('Other'), 10000).catch(() => {});
+  await boards('fetched again for the new player', (place) => (place === 8 ? 'emb-alien' : rowWant(place)), [8, 'emb-alien']);
+  await fahren(page, 'pass');
 
   // ---- AX.Online.setName (the server's answer stood in for by O.api): a new player is a beginner at once, a rename keeps what was known
   const sn = await page.ev(`(async () => {
