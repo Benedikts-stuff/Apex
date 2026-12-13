@@ -1,8 +1,10 @@
-/* APEX: tests for js/medals.js (the medal times in percent of a good rider's pace, the ranks from the tiers). Runs in Node, no browser:
+/* APEX: tests for js/medals.js (the medal times in percent of a good rider's pace, the ranks from the tiers) and js/emblems.js (an emblem
+   and its name for the four ranks only). Runs in Node, no browser:
      node tools/ui/medals.test.js        exits with 1 if any test fails */
 'use strict';
 const assert = require('node:assert'), path = require('path');
 require(path.resolve(__dirname, '../../js/core.js')); require(path.resolve(__dirname, '../../js/medals.js'));
+globalThis.window = globalThis; require(path.resolve(__dirname, '../../js/emblems.js'));      // (a page's script: AX from window)
 const AX = globalThis.AX, { Medals } = AX;
 const TRACKS = ['pass', 'waldring', 'waldmoto', 'capovento', 'mesaroja', 'kesselberg', 'oberjoch'];
 const T = {
@@ -64,6 +66,21 @@ const T = {
       assert(Number.isFinite(p), 'tempesta on ' + tr); assert.strictEqual(Medals.par('tempesta', tr), p);
       for (const bike of AX.BIKE_ORDER.filter((b) => b !== 'tempesta')) assert(p < Medals.par(bike, tr), 'tempesta ' + p + ' not below ' + bike + ' ' + Medals.par(bike, tr) + ' on ' + tr);
     }
+  },
+  // the emblems (js/emblems.js): the four ranks drawn and named, in both languages; any other word - one every object answers to as well - nothing
+  'emblems: the four ranks, each an svg of its own and its name': () => {
+    for (const k of AX.Emblem.RANKS) {
+      assert(AX.Emblem.svg(k).startsWith('<svg class="emb emb-' + k + '" ') && AX.Emblem.svg(k).includes('<title>' + k.toUpperCase() + '</title>'), k);
+      assert(!AX.Emblem.svg(k, false).includes('<title>'), k + ' without its title');
+      for (const lang of ['de', 'en', undefined, 'fr']) assert.strictEqual(AX.Emblem.label(k, lang), k.toUpperCase(), k + ' in ' + lang);
+    }
+  },
+  'emblems: a word that is no rank - constructor, __proto__, toString, hasOwnProperty, legend - draws and names nothing': () => {
+    for (const k of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf', 'legend', '', null, undefined]) {
+      assert.strictEqual(AX.Emblem.svg(k), '', 'svg ' + k); assert.strictEqual(AX.Emblem.svg(k, false), '', 'svg ' + k + ', false');
+      assert.strictEqual(AX.Emblem.label(k), '', 'label ' + k); assert.strictEqual(AX.Emblem.label(k, 'en'), '', 'label ' + k + ', en');
+    }
+    for (const lang of ['constructor', '__proto__', 'toString']) assert.strictEqual(AX.Emblem.label('expert', lang), 'EXPERT', 'a language that is none: ' + lang);
   }
 };
 let bad = 0; for (const [n, f] of Object.entries(T)) { try { f(); console.log('ok   ' + n); } catch (e) { bad++; console.log('FAIL ' + n + ': ' + e.message); } }

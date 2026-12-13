@@ -12,6 +12,8 @@
        buttons; it plays when it comes in; drawn again (the results again, a board coming in) it stays one and goes on where it was or
        stands still, never from the start again; an answer that comes while the results are not shown yet plays once they are; at
        900x600 and 640x360 its lines whole, the buttons in view; in English GOLD ON SCHWARZHORNPASS, NEW RANK: EXPERT
+     - your own row on the results' board with your emblem as the server's standing now says it (expert), though the board's row is a
+       minute old (intermediate): AX.Online.mine is fresher than /api/board's standings
      - no better standing -> no moment; /api/ranks failing (503) -> no moment, your standing as it was, no error; a run that is no new best
        asks nothing
      - a circuit's lap (Waldring), kept and a new best, gold there now and expert: the lap's own toast (BESTENLISTE · Platz 3 von 9) is
@@ -19,11 +21,18 @@
      - the track card's next goal (.tk-next) for the chosen bike: no time -> its Bronze and the time; this browser's record over Gold ->
        the gap rounded up to 0.1 s (0.8 s bis GOLD); slower than Bronze -> the seconds to Bronze; the server's best
        (AX.Online.mine.bests) when faster than the record, not when slower, not when it is no number; at Alien: empty, the same height;
-       in English; it slides with the card's other parts on a change of track; at 1280x720, 900x600, 960x540 whole (every bike, the
-       longest text) and inside the card, the weather row inside the left column, START clear; at 640x360 hidden (no room), the weather
-       row and START in view
+       no server best: this browser's records in either weather, the faster (the tiers do not depend on it: NASS chosen with a record at
+       Gold in the dry -> on to Alien, not BRONZE bei ...);
+       in English; it slides with the card's other parts on a change of track; at 1280x720, 900x600, 960x540, 800x600 whole (every bike,
+       the longest texts: no time, and TEMPESTA 123.4 s from Bronze) and inside the card, the weather row inside the left column, START
+       clear; at 640x360 hidden (no room), the weather row and START in view
+     - wide, low windows (1280x580, 1920x600 alone; 1280x600, 1366x600 as a guest, the host's card locked) with your place far down the
+       board (DU · 12 under the top 3): the weather row's words and icons clear of the footer's keys (#mFoot) and START, the row inside the
+       left column - or, where it is not even without the next goal (as before the line), the line away and the row where it stands
+       without it, never lower; at 1280x720 the line shows
      - /api/ranks asked with your public id alone, no secret in any address, no exception in the page
-   SHOTS=dir writes ranks-moment-1280.png and ranks-moment-640.png (the results with the moment), ranks-next-1280.png and ranks-next-640.png (FAHREN).
+   SHOTS=dir writes ranks-moment-1280.png and ranks-moment-640.png (the results with the moment), ranks-next-1280.png and ranks-next-640.png (FAHREN),
+   ranks-next-du12-1280x580.png and ranks-next-guest-1366x600.png (the wide, low windows).
      node tools/ui/ranks_moment.check.mjs < /dev/null   (exit 1 if a check fails) */
 import fs from 'fs';
 import path from 'path';
@@ -53,6 +62,10 @@ const STAND_IN = `(() => {
     if (s.includes('/api/run')) { window.__runs++; return window.__run ? json(window.__run) : json({ error: 'no answer set' }, 500); }
     if (s.includes('/api/board')) {
       const q = new URL(s, location.href).searchParams, track = q.get('track');
+      if (window.__far) {      // (your place far down: six rows without you, you 12th of 40)
+        const rows = ['Ace', 'Bea', 'Cid', 'Dot', 'Eli', 'Fay'].map((name, i) => ({ place: i + 1, runId: track + (i + 1), name, me: false, bike: 'corsa', weather: 'dry', device: 'keys', steerAssist: false, level: 'pro', time: 60 + i * 2.5, when: '2026-12-13', badge: 'expert' }));
+        return json({ track, bike: q.get('bike'), riders: 40, me: { place: 12, of: 40, time: 90, runId: track + 12 }, rows });
+      }
       const rows = ROWS.map(([name, badge], i) => ({ place: i + 1, runId: track + (i + 1), name, me: name === ${JSON.stringify(NAME)}, bike: 'corsa', weather: 'dry', device: 'keys', steerAssist: false, level: 'pro', time: 60 + i * 2.5, when: '2026-12-13', badge }));
       return json({ track, bike: q.get('bike'), riders: rows.length, me: { place: 3, of: rows.length, time: 65, runId: track + 3 }, rows });
     }
@@ -158,6 +171,10 @@ try {
     await sleep(200);
     const u3 = await page.ev(UPREAD);
     ok(u3.n === 1 && u3.tier === u1.tier && u3.badge === u1.badge && u3.anims === 0, 'a board coming in later: one moment, standing still, not played again (' + JSON.stringify([u3.n, u3.anims, u3.progress]) + ')');
+    // your own row on the results' board: the emblem your standing has now (expert), not the board's row a minute old (intermediate)
+    const own = await page.ev(`(() => { const rows = [...document.querySelectorAll('#resOnline table.board tr')].filter((r) => r.querySelector('.emb-slot')), em = (r) => { const s = r.querySelector('.emb-slot svg'); return s ? [...s.classList].find((k) => k !== 'emb' && k.startsWith('emb-')) : null; };
+      const me = rows.find((r) => r.classList.contains('me')); return { me: me ? em(me) : 'no own row', board: ((APEX._board['pass|all'].j || { rows: [] }).rows.find((r) => r.me) || {}).badge, others: rows.filter((r) => r !== me).map((r) => em(r) || '-').join(' ') }; })()`);
+    ok(own.me === 'emb-expert' && own.board === 'intermediate' && own.others === 'emb-alien emb-expert -', 'the results\' board: your own row with the emblem your standing has now (expert, the board\'s row says intermediate), the others as their rows say (' + JSON.stringify(own) + ')');
     await shot(page, 'ranks-moment-1280.png');
     // smaller windows: the buttons in view, each line of the moment whole on one line, inside the results' column
     for (const [w, h] of [[900, 600], [640, 360]]) {
@@ -277,6 +294,19 @@ try {
     await rec(M.a - 0.1); await server(M.a + 3);
     const rb = await page.ev(CARD);
     ok(rb.text === '', 'the next goal at Alien here, the server\'s best slower: still empty (' + JSON.stringify(rb.text) + ')');
+    // no server best (offline, nothing known): this browser's records in either weather, the faster - the tiers do not depend on the weather (spec G)
+    const recW = (dry, wet) => page.ev(`(() => { const S = APEX._settings; for (const [x, t] of [['dry', ${dry}], ['wet', ${wet}]]) { const k = AX.recKey(S.track, S.bike, x, () => ''); if (t > 0) localStorage.setItem(k, JSON.stringify({ t, v: 6 })); else localStorage.removeItem(k); } return true; })()`);
+    const toAlien = 'CORSA · ' + (Math.ceil((M.g - M.a) * 10 - 1e-6) / 10).toFixed(1) + ' s bis ALIEN';
+    for (const [tag, sky, dry, wet, want] of [
+      ['NASS chosen, a record at Gold in the dry only', 'rain', M.g, 0, toAlien],
+      ['ABENDSONNE chosen, a record 0.71 s over Gold in the wet only', 'violet', 0, M.g + 0.71, 'CORSA · 0.8 s bis GOLD'],
+      ['NASS chosen, both: the faster, the dry one', 'rain', M.g + 0.71, M.s + 0.79, 'CORSA · 0.8 s bis GOLD'],
+      ['ABENDSONNE chosen, both: the faster, the wet one', 'violet', M.s + 0.79, M.g, toAlien]]) {
+      await recW(dry, wet); await page.ev('AX.Online.mine = null; APEX._settings.sky = ' + JSON.stringify(sky) + '; true');
+      const r = await page.ev(CARD);
+      ok(r.text === want, 'the next goal without a server best, ' + tag + ': ' + JSON.stringify(want) + ' (' + JSON.stringify(r.text) + ')');
+    }
+    await recW(0, 0); await page.ev('APEX._settings.sky = "violet"; true');
     await rec(M.g + 0.71); await server(undefined);
     // English
     await page.ev('APEX._settings.lang = "en"; APEX._ui.goScr("main")');
@@ -295,7 +325,7 @@ try {
     ok(sl[0] >= 1 && sl[1] >= 1, 'a change of track: the next goal slides in with the facts (' + JSON.stringify(sl) + ')');
     await sleep(400);
     // sizes: whole and inside the card, the weather row in the column, START clear; the longest text of every bike
-    for (const [w, h] of [[1280, 720], [900, 600], [960, 540], [640, 360]]) {
+    for (const [w, h] of [[1280, 720], [900, 600], [960, 540], [800, 600], [640, 360]]) {
       await size(page, w, h);
       await rec(M.g + 0.71);
       const r = await page.ev(CARD);
@@ -304,15 +334,57 @@ try {
       if (w === 1280) await shot(page, 'ranks-next-1280.png');
       if (w === 640) await shot(page, 'ranks-next-640.png');
       if (h > 520) {
-        const wide = await page.ev(`(() => { const S = APEX._settings, b0 = S.bike, t0 = S.track, m0 = AX.Online.mine, out = []; AX.Online.mine = null;
-          for (const tr of ['oberjoch', 'kesselberg', 'pass']) for (const b of AX.BIKE_ORDER) { S.track = tr; S.bike = b; APEX._ms.tab = 'fahren'; APEX._ui.renderMain(); const e = document.querySelector('#mMain .tk-next'), c = document.querySelector('#mMain .tk-card').getBoundingClientRect(), r = e.getBoundingClientRect();
-            if (!(e.scrollWidth <= e.clientWidth + 0.5) || r.right > c.right + 0.5) out.push(tr + '/' + b + ': ' + e.textContent + ' ' + e.clientWidth + '/' + e.scrollWidth); }
-          S.bike = b0; S.track = t0; AX.Online.mine = m0; APEX._ui.renderMain(); return out; })()`);
-        ok(!wide.length, w + 'x' + h + ': every bike\'s next goal whole on the real roads and the Pass (no time: the longest text)' + (wide.length ? ' (' + wide.join(', ') + ')' : ''));
+        // every bike with no time (BRONZE bei ...), and the widest a line gets: TEMPESTA (the longest short name) 123.4 s from Bronze (as the
+        // server's best, so on every track); a line away for want of room (game.js nextFit) counts as whole, and is named
+        const wide = await page.ev(`(() => { const S = APEX._settings, b0 = S.bike, t0 = S.track, m0 = AX.Online.mine, out = [], far = [], away = [];
+          const look = (tr, b) => { APEX._ms.tab = 'fahren'; APEX._ui.renderMain(); const e = document.querySelector('#mMain .tk-next'), c = document.querySelector('#mMain .tk-card').getBoundingClientRect(), r = e.getBoundingClientRect();
+            if (getComputedStyle(e).display === 'none') away.push(tr + '/' + b); if (!(e.scrollWidth <= e.clientWidth + 0.5) || r.right > c.right + 0.5) out.push(tr + '/' + b + ': ' + e.textContent + ' ' + e.clientWidth + '/' + e.scrollWidth); return e.textContent; };
+          for (const tr of ['oberjoch', 'kesselberg', 'pass']) {
+            for (const b of AX.BIKE_ORDER) { S.track = tr; S.bike = b; AX.Online.mine = null; look(tr, b); }
+            S.bike = 'tempesta'; AX.Online.mine = { badge: 'beginner', tiers: {}, bests: { [tr]: { tempesta: AX.Medals.times('tempesta', tr).b + 123.4 } }, t: Date.now() }; far.push(look(tr, 'tempesta 123.4 s'));
+          }
+          S.bike = b0; S.track = t0; AX.Online.mine = m0; APEX._ui.renderMain(); return { out, far, away }; })()`);
+        ok(!wide.out.length && wide.far.length === 3 && wide.far.every((t) => t === 'TEMPESTA · 123.4 s bis BRONZE'), w + 'x' + h + ': every bike\'s next goal whole on the real roads and the Pass (no time; TEMPESTA 123.4 s from Bronze: the widest)' + (wide.out.length ? ' (' + wide.out.join(', ') + ')' : '') + ' (' + JSON.stringify(wide.far) + (wide.away.length ? ', away for want of room: ' + wide.away.join(' ') : '') + ')');
       }
     }
     await size(page, 1280, 720);
   } catch (e) { ok(false, 'the track card: ran through (' + (e && e.message).slice(0, 300) + ')'); }
+
+  // ---- wide, low windows: the next goal never pushes the weather row onto the footer's keys or out of the left column. Your place far down the
+  // board (DU · 12 under the top 3), alone and as a guest (a lobby of four put into the page, no channel: the host's card, locked, with its note)
+  const LOBBY4 = `(() => { const L = AX.Online.Lobby;
+    const P = (id, name, bike, x) => Object.assign({ id, name, bike, joined: 0, st: 'lobby', ready: false, race: 0, best: null, wet: false, dev: 'keys' }, x);
+    const ps = [P('p1', 'Maximilian Huber', 'duetto', { joined: 1, best: 101234, wet: true, dev: 'ps', track: 'pass', laps: 3, sky: 'violet' }), P('p2', ${JSON.stringify(NAME)}, 'saetta', { joined: 2, ready: true, best: 99999, wet: true, dev: 'xbox' }),
+      P('p3', 'Annegret Schulze', 'duetto', { joined: 3, watch: true, dev: 'switch' }), P('p4', 'Ottokar Brennecke', 'saetta', { joined: 4, dev: 'generic', best: 75500, wet: true })];
+    L.status = 'in'; L.code = 'TESTA'; L.meta = Object.assign({}, ps[0]); L.peers = {}; for (const p of ps) L.peers[p.id] = p; APEX._ms.endedRace = 0; APEX._ui.goScr('lobby');
+    L.meta = Object.assign({}, L.peers.p2); APEX._ui.renderMain(); return !L.isHost(); })()`;
+  const LEAVE = '(() => { const L = AX.Online.Lobby; L.status = "off"; L.code = null; L.meta = null; L.peers = {}; APEX._ui.goScr("main"); return true; })()';
+  // the weather row as drawn (away: with the next goal forced out of the page, to know where the row stands without it): inside the left column,
+  // its words and icons against the footer's keys (each hint: its keys and word) and START, in the window
+  const ROOM = (away) => `(() => { let s = document.getElementById('__away'); if (${away} && !s) { s = document.createElement('style'); s.id = '__away'; s.textContent = '#mMain .tk-next { display: none !important; }'; document.head.appendChild(s); } if (!${away} && s) s.remove();
+    APEX._ms.tab = 'fahren'; APEX._ms.row = 'start'; APEX._ui.renderMain();
+    const vis = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none', R = (e) => e.getBoundingClientRect(), over = (a, b) => a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5;
+    const e = document.querySelector('#mMain .tk-next'), wx = document.querySelector('#mMain .mm-weather'), foot = document.getElementById('mFoot'), du = document.querySelector('#mMain .tk-card .tb .tb-me');
+    const rw = R(wx), rl = R(document.getElementById('mLeft')), rs = R(document.querySelector('#mMain .act-start'));
+    const marks = [...wx.querySelectorAll('em, .wx-i')].map(R).filter((r) => r.width > 0 && r.height > 0), keys = vis(foot) ? [...foot.querySelectorAll('span, kbd')].map(R).filter((r) => r.width > 0 && r.height > 0) : [];
+    return { shown: vis(e) && R(e).height > 0, du: du ? du.textContent : null, locked: !!document.querySelector('#mMain .tk-card.locked .lock-note'), wxB: Math.round(rw.bottom * 10) / 10, colB: Math.round(rl.bottom * 10) / 10,
+      footT: vis(foot) ? Math.round(R(foot).top * 10) / 10 : null, inCol: rw.bottom <= rl.bottom + 0.5, keysHit: marks.some((a) => keys.some((b) => over(a, b))), startClear: !over(rw, rs), inWin: rw.top >= 0 && rw.bottom <= innerHeight }; })()`;
+  try {
+    await page.ev('window.__far = true; for (const k in APEX._board) APEX._board[k].t = 0; const S = APEX._settings; S.track = "pass"; S.bike = "tempesta"; S.sky = "violet"; AX.Online.mine = null; APEX._ui.goScr("main"); true');
+    await page.waitFor('(() => { const B = APEX._board["pass|all"]; return !!(B && B.j && B.j.me && B.j.me.place === 12); })()', 15000);
+    for (const [who, w, h] of [['solo', 1280, 580], ['solo', 1920, 600], ['guest', 1280, 600], ['guest', 1366, 600], ['solo', 1280, 720], ['guest', 1280, 720]]) {
+      await size(page, w, h);
+      await page.ev(who === 'guest' ? LOBBY4 : LEAVE);
+      const r0 = await page.ev(ROOM(true)), r = await page.ev(ROOM(false)), tag = w + 'x' + h + ' ' + who + ': ';
+      ok(/^DU · 12/.test(r.du || '') && (who === 'solo' || r.locked), tag + 'your place under the top 3 (' + JSON.stringify(r.du) + ')' + (who === 'guest' ? ', the host\'s card locked with its note' : ''));
+      ok(!r.keysHit && r.startClear && r.inWin, tag + 'the weather row\'s words and icons clear of the footer\'s keys and START, in the window (' + JSON.stringify(r) + ')');
+      ok(r.inCol || (!r0.inCol && !r.shown && Math.abs(r.wxB - r0.wxB) <= 0.5), tag + 'the weather row inside the left column - or, where it is not even without the next goal, the line away and the row where it stands without it (' + JSON.stringify({ drawn: r, without: r0 }) + ')');
+      if (h === 720) ok(r.shown && r.inCol, tag + 'the next goal shows, the weather row inside the left column (' + JSON.stringify(r) + ')');
+      if (shots && who === 'solo' && w === 1280 && h === 580) await shot(page, 'ranks-next-du12-1280x580.png');
+      if (shots && who === 'guest' && w === 1366) await shot(page, 'ranks-next-guest-1366x600.png');
+    }
+  } catch (e) { ok(false, 'wide, low windows: ran through (' + (e && e.message).slice(0, 300) + ')'); }
+  finally { try { await page.ev(LEAVE); await page.ev('window.__far = false; for (const k in APEX._board) APEX._board[k].t = 0; APEX._settings.bike = "corsa"; true'); await size(page, 1280, 720); } catch (e) { /* as it is */ } }
 
   // ---- what was asked: public ids only
   const asked = await page.ev('window.__asked.slice()'), rk = asked.filter((s) => s.includes('/api/ranks'));

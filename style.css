@@ -356,6 +356,9 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
 .pg-board table.bigboard .c0 { width: clamp(40px, 5.4vh, 80px); padding-left: clamp(6px, 0.8vw, 14px); }
 .pg-board table.bigboard td.c0 { font-size: clamp(11px, 1.4vh, 20px); font-weight: 400; color: var(--paper-faint); }
 .pg-board table.bigboard td.c1 { max-width: none; font-weight: 400; }
+/* the server's board (it has the bike tabs; the local one's c1 is the bike): FAHRER over the names, which begin after the emblems' slot (1.45 em of
+   a row's letters) - and so clear of PLATZ, which runs past its narrow column */
+.pg-board .bb-tabs ~ .bb-thead th.c1 { padding-left: calc(1.45 * clamp(13px, 1.75vh, 25px)); }
 .pg-board table.bigboard .c2 { width: 22%; } .pg-board table.bigboard .c3 { width: 12%; } .pg-board table.bigboard .c6 { width: 12%; }
 .pg-board table.bigboard td.c2, .pg-board table.bigboard td.c3, .pg-board table.bigboard td.c6 { font-size: clamp(9px, 1.05vh, 15px); letter-spacing: 0.2em; color: var(--paper-faint); }
 .pg-board table.bigboard .c4 { width: clamp(88px, 11.5vh, 170px); text-align: right; }
@@ -578,6 +581,7 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
    empty at Alien, its height kept so the weather row stays where it is */
 .tk-next { min-height: 1.45em; margin-top: clamp(4px, 0.8vh, 10px); font-size: clamp(10px, min(1.4vh, 0.9vw), 14px); line-height: 1.45; font-weight: 600; letter-spacing: 0.12em;
   color: var(--paper); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.tk-next.no-room { display: none; }      /* (a wide, low window: it would push the weather row out of the column or onto the footer's keys, game.js nextFit) */
 .tk-next i { font-style: normal; color: var(--paper-dim); }
 .tk-next b { font-weight: 600; } .tk-next .tn-a { color: var(--purple); } .tk-next .tn-g { color: var(--gold); } .tk-next .tn-s { color: var(--silver); } .tk-next .tn-b { color: var(--bronze); }
 .tk-card .lock-note { display: block; margin-top: clamp(6px, 1vh, 12px); text-align: center; font-style: normal; font-size: clamp(10px, 1.2vh, 13px); font-weight: 600; letter-spacing: 0.22em; color: var(--paper-dim); }
@@ -653,7 +657,8 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
 @media (max-width: 900px) {
   .mm-col .mm-modes span { font-size: 9px; letter-spacing: 0.02em; padding-left: 2px; padding-right: 2px; }
   .tk-facts span { white-space: normal; letter-spacing: 0.08em; }
-  .mm-corner { gap: 0 12px; font-size: 10px; letter-spacing: 0.1em; } .mm-corner span { padding: 2px 0; }
+  .mm-corner { gap: 0 12px; font-size: 10px; letter-spacing: 0.04em; } .mm-corner span { padding: 2px 0; }
+  .mm-corner .emb-slot { width: 1em; height: 1em; margin-right: 0.3em; vertical-align: -0.14em; }      /* (your emblem a size smaller, the letters closer: a 16-character name and its emblem on one line beside START, 640 px) */
   .mm-corner .corner-note { font-size: 9px; }
   .m-legal { gap: 12px; font-size: 8px; letter-spacing: 0.1em; }
   .lb-pl { grid-template-columns: 2.2em 0 minmax(0, 1fr); }      /* (the rank's emblem folded away: no room for it; a name too long beside GASTGEBER and its state: they go to the next line) */

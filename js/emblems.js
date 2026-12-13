@@ -17,15 +17,18 @@
   };
   const LABEL = { de: { beginner: 'BEGINNER', intermediate: 'INTERMEDIATE', expert: 'EXPERT', alien: 'ALIEN' } };
   LABEL.en = LABEL.de;      // (the same words in both languages: they are the ranks' names)
+  // a table's own entry only: a word every object answers to ('constructor', '__proto__', 'toString') is no rank and no language
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
   AX.Emblem = {
     RANKS: ['beginner', 'intermediate', 'expert', 'alien'],
     // the badge as an inline <svg> (class "emb emb-<rank>", its colour from style.css); '' for an unknown rank
     svg(rank, title) {
-      const d = SHAPES[rank]; if (!d) return '';
+      const d = own(SHAPES, rank) ? SHAPES[rank] : ''; if (!d) return '';
       const t = title === false ? '' : '<title>' + AX.Emblem.label(rank) + '</title>';
       return '<svg class="emb emb-' + rank + '" viewBox="0 0 24 24" aria-hidden="' + (title === false) + '" focusable="false">' + t + d + '</svg>';
     },
-    label(rank, lang) { const L = LABEL[lang] || LABEL.de; return L[rank] || ''; }
+    // the rank's name ('' for an unknown rank); a language this file does not know: German
+    label(rank, lang) { const L = own(LABEL, lang) ? LABEL[lang] : LABEL.de; return own(L, rank) ? L[rank] : ''; }
   };
 })();

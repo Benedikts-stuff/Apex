@@ -1,21 +1,29 @@
 /* APEX: the rank emblems (Design G) beside the names on every leaderboard and at your own name (Task 3 of
    docs/superpowers/plans/2026-12-13-raenge.md). The real game in headless Chrome (sound off); the server is a stand-in inside the page:
-   /api/config answers; /api/board answers nine rows whose badges are 'alien', 'expert', null, 'beginner', yours ('expert', place 5),
-   none at all (a server from before the ranks), 'legend' (a badge this game does not know), 'intermediate' and 'constructor' (a word every
-   object answers to) - on Waldring your place is 77 of 80 instead, far below the rows sent; /api/ranks answers your id as expert.
+   /api/config answers; /api/board answers nine rows whose badges are 'alien', 'expert', null, 'beginner', yours ('intermediate', place 5:
+   the board's standings are a minute old), none at all (a server from before the ranks), 'legend' (a badge this game does not know),
+   'intermediate' and 'constructor' (a word every object answers to) - on Waldring your place is 77 of 80 instead, far below the rows sent;
+   /api/ranks answers your id as expert.
    Checks (DE, 1280x720, 900x600, 640x360):
      - ZEITFAHREN's board (.pg-board), FAHREN's small board (.fb-prev), the track card's top 3 (.tk-card .tb, where the window has room
        for it) and the results board (#resOnline table.board): one .emb-slot per row, svg.emb-<badge> exactly where the row has a known
-       badge, the slots' left edges in one line and of one width (names aligned), a row's text unchanged by the emblem (no <title>), the
-       rank's name as the slot's tooltip, a row with an emblem no taller than one without
-     - the corner's NAME item: svg.emb-expert before the name (a 16-character one), whole, in the window, clear of START
+       badge - your own row with your standing's (AX.Online.mine: expert), fresher than the board's -, the slots' left edges in one line
+       and of one width (names aligned), a row's text unchanged by the emblem (no <title>), the rank's name as the slot's tooltip, a row
+       with an emblem no taller than one without
+     - ZEITFAHREN's header: PLATZ clear of FAHRER, FAHRER over the names (after the emblems' slot)
+     - the corner's NAME item: svg.emb-expert before the name (a 16-character one), on one line, whole, in the window, clear of START;
+       FAHREN's small board keeps your place
      - your own lines outside the top rows - the track card's DU line, ZEITFAHREN's .bb-me, FAHREN's pinned own row - carry your
        emblem (AX.Online.mine); your place beyond the rows sent: FAHREN's small board draws (no bikeShort(undefined) any more)
      - AX.Online.loadMine: an answer for a player you no longer are (a transfer meanwhile) or for an older ask is dropped, an error keeps
        what was known, an answer without you knows nothing, no server or no player asks nothing; a transfer taken in the menu shows the
        new player's emblem; /api/ranks is asked with public ids only, never a secret
+     - AX.Online.setName (O.api stood in for): a new player is a beginner at once; a rename keeps what was known (the same object)
+     - no secret (yours, the transfer's, the new player's) in any address the page asked for, in the page or on the network, nor in any
+       console message
    A second page, /api/ranks answering 503 (then never answering): no emblem at the name, AX.Online.mine null, the boards' emblems as
-   the board rows say, empty slots on your own lines, no error.
+   the board rows say (yours too), your own lines with the board's own row's emblem (intermediate), no error.
+   (AX.Emblem's lookups themselves: tools/ui/medals.test.js.)
    SHOTS=dir writes ranks-fahren-<w>.png, ranks-zeitfahren-<w>.png (1280, 640) and ranks-far-fahren.png, ranks-far-zeitfahren.png (1280).
      node tools/ui/ranks_board.check.mjs < /dev/null   (exit 1 if a check fails) */
 import fs from 'fs';
@@ -28,11 +36,15 @@ const shots = process.env.SHOTS;
 const shot = async (page, name) => { if (!shots) return; fs.mkdirSync(shots, { recursive: true }); await sleep(400); await page.shot(path.join(shots, name)); };
 const ME = '0b5a4c1e-1111-4222-8333-944455556666', SECRET = 'c0ffee12'.repeat(6), NAME = 'Wolfgang-Amadeus';      // (16 characters: the longest name)
 const OTHER = '7e57a11e-2222-4333-8444-955566667777', OTHER_SECRET = 'b2'.repeat(24);
+const NEW_ID = '5e1f0a2b-3333-4444-8555-966677778888', NEW_SECRET = 'a1'.repeat(24);      // (a player made by setName in the page)
 // the rows of every board by place: [name, badge]; undefined: no field (a server from before the ranks), 'legend' and 'constructor': words the
-// game does not know as a rank (the second one a property every object has)
-const ROWS = [['Ace', 'alien'], ['Bea', 'expert'], ['Cid', null], ['Dot', 'beginner'], [NAME, 'expert'], ['Old', undefined], ['Neu', 'legend'], ['Ida', 'intermediate'], ['Zed', 'constructor']];
+// game does not know as a rank (the second one a property every object has); yours (5) as the board's standings had it a minute ago
+const ROWS = [['Ace', 'alien'], ['Bea', 'expert'], ['Cid', null], ['Dot', 'beginner'], [NAME, 'intermediate'], ['Old', undefined], ['Neu', 'legend'], ['Ida', 'intermediate'], ['Zed', 'constructor']];
 const KNOWN = ['beginner', 'intermediate', 'expert', 'alien'], LABEL = { 'emb-beginner': 'BEGINNER', 'emb-intermediate': 'INTERMEDIATE', 'emb-expert': 'EXPERT', 'emb-alien': 'ALIEN' };
-const want = (place) => (place === 77 ? 'emb-expert' : ROWS[place - 1] && KNOWN.includes(ROWS[place - 1][1]) ? 'emb-' + ROWS[place - 1][1] : null);      // (77: your own place on Waldring, your own emblem)
+// the emblem a row should carry: as the board's row says - yours with your standing's (expert) while it is known: on the Pass your row (5), on
+// Waldring your place pinned at 77 (place 5 is Eva there); with none known (/api/ranks failing) yours as the board's row says (intermediate)
+const rowWant = (place) => (ROWS[place - 1] && KNOWN.includes(ROWS[place - 1][1]) ? 'emb-' + ROWS[place - 1][1] : null);
+const want = (place) => (place === 5 ? 'emb-expert' : rowWant(place)), wantFar = (place) => (place === 77 ? 'emb-expert' : rowWant(place)), wantNoMine = rowWant;
 const STAND_IN = (ranks) => `(() => {
   const real = window.fetch.bind(window); window.__asked = []; window.__ranksMode = ${JSON.stringify(ranks)};
   const json = (o, st) => Promise.resolve(new Response(JSON.stringify(o), { status: st || 200, headers: { 'Content-Type': 'application/json' } }));
@@ -81,10 +93,16 @@ function judge(tag, rows, expect = want) {
 // the corner's NAME item: its text, the emblem and where it stands, whole and in the window, clear of START, the right column above the corner
 const CORNER = `(() => { const it = [...document.querySelectorAll('#mMain .mm-corner [data-corner]')].find((e) => e.textContent.startsWith('NAME')); if (!it) return null;
   const s = it.querySelector('.emb-slot'), svg = s && s.querySelector('svg'), r = it.getBoundingClientRect(), st = document.querySelector('#mMain .act-start').getBoundingClientRect(), c = it.parentElement.getBoundingClientRect(), col = document.getElementById('mRight');
+  const rg = document.createRange(), tn = [...it.childNodes].find((n) => n.nodeType === 3); if (tn) rg.selectNodeContents(tn);      // (its words' lines: one rect a line)
   return { text: it.textContent, emb: svg ? [...svg.classList].find((k) => k !== 'emb' && k.startsWith('emb-')) || null : null, first: !!s && it.firstChild === s, tip: s ? s.getAttribute('title') : null, titles: it.querySelectorAll('title').length,
     whole: it.scrollWidth <= it.clientWidth + 0.5, inWin: r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5,
     clear: !(r.left < st.right - 0.5 && r.right > st.left + 0.5 && r.top < st.bottom - 0.5 && r.bottom > st.top + 0.5), above: !col || col.getBoundingClientRect().bottom <= c.top + 0.5,
+    lines: tn ? new Set([...rg.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top))).size : 0,
     sh: s ? Math.round(s.getBoundingClientRect().height * 10) / 10 : 0, ih: Math.round(r.height * 10) / 10 }; })()`;
+// ZEITFAHREN's header: the words' boxes (PLATZ, FAHRER: a range's, the letters' own spacing included) and where the first row's name begins (after its emblem's slot)
+const HEAD = `(() => { const th = [...document.querySelectorAll('.pg-board .bb-thead th')], box = (n) => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); };
+  const td = document.querySelector('.pg-board .bb-scroll tbody tr:not(.gap) td.c1'), nm = td && [...td.childNodes].find((n) => n.nodeType === 3); if (th.length < 2 || !nm) return null;
+  const a = box(th[0]), b = box(th[1]); return { words: th[0].textContent + ' / ' + th[1].textContent, gap: Math.round((b.left - a.right) * 10) / 10, head: Math.round(b.left * 10) / 10, name: Math.round(box(nm).left * 10) / 10 }; })()`;
 const embOf = (sel) => `(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const svg = e.querySelector('.emb-slot svg');
   return { text: e.textContent, n: e.querySelectorAll('.emb-slot').length, emb: svg ? [...svg.classList].find((k) => k !== 'emb' && k.startsWith('emb-')) || null : null, titles: e.querySelectorAll('title').length,
     shown: getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 0 }; })()`;
@@ -116,7 +134,10 @@ try {
     const c = await page.ev(CORNER);
     ok(!!c && c.text === 'NAME · ' + NAME && c.emb === 'emb-expert' && c.first && c.tip === 'EXPERT' && !c.titles, tag + 'the corner: your emblem (expert) before your name, the text as before (' + JSON.stringify(c) + ')');
     ok(!!c && c.whole && c.inWin && c.clear && c.above, tag + 'the corner\'s NAME item whole, in the window, clear of START, the right column above it (' + JSON.stringify(c) + ')');
-    judge(tag + 'FAHREN\'s small board', await page.ev(READ('#mRight .fb-prev tbody tr', '.c0')));
+    ok(!!c && c.lines === 1, tag + 'the corner\'s NAME item on one line, the emblem and the 16 characters (' + JSON.stringify(c && { lines: c.lines, ih: c.ih }) + ')');
+    const prev = await page.ev(READ('#mRight .fb-prev tbody tr', '.c0'));
+    ok(prev.some((r) => r.place === 5 && /^5/.test(r.text)), tag + 'FAHREN\'s small board keeps your place (5) (' + prev.map((r) => r.place).join(' ') + ')');
+    judge(tag + 'FAHREN\'s small board', prev);
     const tb = await page.ev(embOf('#mMain .tk-card .tb'));
     if (tb && tb.shown) {
       judge(tag + 'the track card\'s top 3', await page.ev(READ('#mMain .tk-card .tb .tb-row', 'b')));
@@ -127,6 +148,8 @@ try {
     await page.ev('APEX._ui.goScr("tt")');
     await page.waitFor('document.querySelectorAll(".pg-board .bb-scroll tbody tr").length >= 8', 10000);
     judge(tag + 'ZEITFAHREN\'s board', await page.ev(READ('.pg-board .bb-scroll tbody tr', '.c0')));
+    const hd = await page.ev(HEAD);
+    ok(!!hd && hd.gap >= 4 && Math.abs(hd.head - hd.name) <= 1, tag + 'ZEITFAHREN\'s header: PLATZ clear of FAHRER, FAHRER over the names (' + JSON.stringify(hd) + ')');
     if (w !== 900) await shot(page, 'ranks-zeitfahren-' + w + '.png');
   }
   await size(page, 1280, 720);
@@ -136,7 +159,7 @@ try {
     await fahren(page, 'waldring'); await sleep(200);
     const rows = await page.ev(READ('#mRight .fb-prev tbody tr', '.c0')), last = rows[rows.length - 1] || {};
     ok(last.place === 77 && /DU/.test(last.text) && last.emb === 'emb-expert', 'Waldring: FAHREN\'s small board draws, your place 77 pinned at its end with your emblem (' + JSON.stringify(last) + ')');
-    judge('Waldring: FAHREN\'s small board', rows);
+    judge('Waldring: FAHREN\'s small board', rows, wantFar);
     const me = await page.ev(embOf('#mMain .tk-card .tb .tb-me'));
     ok(!!me && me.emb === 'emb-expert' && /^DU · 77/.test(me.text), 'Waldring: the track card\'s own line (77) with your emblem (' + JSON.stringify(me) + ')');
     await shot(page, 'ranks-far-fahren.png');
@@ -145,7 +168,7 @@ try {
     const bm = await page.ev(BBME);
     ok(!!bm && bm.emb === 'emb-expert' && /DU/.test(bm.text) && /77/.test(bm.text) && !bm.titles, 'Waldring: ZEITFAHREN\'s own line carries your emblem (' + JSON.stringify(bm) + ')');
     ok(!!bm && bm.start && bm.end && bm.order && bm.timeBig, 'Waldring: ZEITFAHREN\'s own line: the emblem at its start, the time (in its own size) at its end (' + JSON.stringify(bm) + ')');
-    judge('Waldring: ZEITFAHREN\'s board', await page.ev(READ('.pg-board .bb-scroll tbody tr', '.c0')));
+    judge('Waldring: ZEITFAHREN\'s board', await page.ev(READ('.pg-board .bb-scroll tbody tr', '.c0')), wantFar);
     await shot(page, 'ranks-far-zeitfahren.png');
   } catch (e) { ok(false, 'Waldring: drawn without an exception (' + (e && e.message) + ')'); }
   await fahren(page, 'pass');
@@ -193,14 +216,33 @@ try {
   const tc = await page.ev(CORNER);
   ok(!!tc && tc.text === 'NAME · Other' && tc.emb === 'emb-alien', 'a transfer taken: the corner shows the new player\'s emblem (' + JSON.stringify(tc) + ')');
 
+  // ---- AX.Online.setName (the server's answer stood in for by O.api): a new player is a beginner at once, a rename keeps what was known
+  const sn = await page.ev(`(async () => {
+    const O = AX.Online, api0 = O.api, me0 = O.me, mine0 = O.mine, out = { asked: [] };
+    try {
+      O.api = (p, body) => { out.asked.push(p + (body && body.player ? ' (as the player)' : '')); return p === 'player' ? Promise.resolve(Object.assign({ id: ${JSON.stringify(NEW_ID)}, name: body.name }, body.player ? {} : { secret: ${JSON.stringify(NEW_SECRET)} })) : api0.call(O, p, body); };
+      O.me = null; O.mine = null;
+      await O.setName('Neuling'); const m1 = O.mine; out.first = m1 && JSON.stringify({ badge: m1.badge, tiers: m1.tiers, bests: m1.bests }); out.player = !!O.me && O.me.id === ${JSON.stringify(NEW_ID)} && O.me.secret === ${JSON.stringify(NEW_SECRET)};
+      await O.setName('Neuling Zwei'); out.same = O.mine === m1; out.renamed = O.me.name; out.kept = O.me.secret === ${JSON.stringify(NEW_SECRET)};
+    } catch (e) { out.err = String(e && e.message); }
+    finally { O.api = api0; O.me = me0; O.mine = mine0; try { localStorage.setItem('apex_online_v1', JSON.stringify(me0)); } catch (e) { /* private mode */ } }
+    return out; })()`);
+  ok(!sn.err && sn.first === JSON.stringify({ badge: 'beginner', tiers: {}, bests: {} }) && sn.player, 'setName, a new player: a beginner at once (' + JSON.stringify(sn) + ')');
+  ok(!sn.err && sn.same && sn.renamed === 'Neuling Zwei' && sn.kept && sn.asked.join() === 'player,player (as the player)', 'setName, a rename: asked as the player, the same standing (the very object), the secret kept (' + JSON.stringify(sn) + ')');
+
   // ---- what was asked: public ids only
   const asked = await page.ev('window.__asked.slice()'), rk = asked.filter((s) => s.includes('/api/ranks'));
   ok(rk.length >= 2 && rk.every((s) => new RegExp('/api/ranks\\?ids=(' + ME + '|' + OTHER + ')$').test(s)), '/api/ranks asked with your public id alone (' + rk.join(' ') + ')');
   ok(!asked.some((s) => s.includes(SECRET) || s.includes(OTHER_SECRET)), 'no secret in any request\'s address');
+  // (the secrets as they are kept, and the transfer link's own form of one)
+  const SECRETS = [SECRET, OTHER_SECRET, NEW_SECRET, link.slice(4)], net = page.requests(), logs = page.logs();
+  ok(net.length > 0 && !net.some((u) => SECRETS.some((s) => u.includes(s))), 'no secret in the address of any request on the network (' + net.length + ' requests)');
+  ok(!logs.some((m) => SECRETS.some((s) => m.includes(s))), 'no secret in any console message (' + logs.length + ' messages)');
   ok(!exceptions(page).length, 'no exception in the page (' + exceptions(page).join(' | ') + ')');
   await page.close(); page = null;
 
-  // ---- /api/ranks answers 503, then not at all: no emblem at the name, the boards as their rows say, no error
+  // ---- /api/ranks answers 503, then not at all: no emblem at the name, the boards as their rows say (your own row too), your own lines with
+  // the board's own row's emblem, no error
   page = await openGame(srv.port, { settings: { track: 'pass', bike: 'corsa', lang: 'de', bbike: 'all', pick: 'tt', mode: 'tt' }, size: [1280, 720], storage: { apex_online_v1: { id: ME, secret: SECRET, name: NAME } } });
   await page.cdp('Page.addScriptToEvaluateOnNewDocument', { source: STAND_IN(503) });
   await page.reload(); await sleep(300);
@@ -212,16 +254,17 @@ try {
     await fahren(page, 'pass'); await sleep(200);
     const c = await page.ev(CORNER), mine = await page.ev('AX.Online.mine');
     ok(mine === null && !!c && c.text === 'NAME · ' + NAME && !c.emb && c.whole, mode + ': no emblem at your name, the item as before, AX.Online.mine null (' + JSON.stringify(c) + ')');
-    judge(mode + ': FAHREN\'s small board', await page.ev(READ('#mRight .fb-prev tbody tr', '.c0')));
-    judge(mode + ': the track card\'s top 3', await page.ev(READ('#mMain .tk-card .tb .tb-row', 'b')));
+    judge(mode + ': FAHREN\'s small board', await page.ev(READ('#mRight .fb-prev tbody tr', '.c0')), wantNoMine);
+    judge(mode + ': the track card\'s top 3', await page.ev(READ('#mMain .tk-card .tb .tb-row', 'b')), wantNoMine);
     const me = await page.ev(embOf('#mMain .tk-card .tb .tb-me'));
-    ok(!!me && me.n === 1 && !me.emb && /^DU · 5/.test(me.text), mode + ': the track card\'s own line: an empty slot (' + JSON.stringify(me) + ')');
+    ok(!!me && me.n === 1 && me.emb === 'emb-intermediate' && /^DU · 5/.test(me.text) && !me.titles, mode + ': the track card\'s own line with the board\'s own row\'s emblem, intermediate (' + JSON.stringify(me) + ')');
     await page.ev('APEX._ui.goScr("tt")');
     await page.waitFor('document.querySelectorAll(".pg-board .bb-scroll tbody tr").length >= 8', 10000);
-    judge(mode + ': ZEITFAHREN\'s board', await page.ev(READ('.pg-board .bb-scroll tbody tr', '.c0')));
+    judge(mode + ': ZEITFAHREN\'s board', await page.ev(READ('.pg-board .bb-scroll tbody tr', '.c0')), wantNoMine);
   }
   const errs = page.errors().filter((e) => !/favicon/i.test(e));
   ok(!errs.length, '503 / no answer: no error in the page (' + errs.join(' | ').slice(0, 300) + ')');
+  ok(!page.requests().some((u) => u.includes(SECRET)) && !page.logs().some((m) => m.includes(SECRET)), '503 / no answer: your secret in no request on the network, no console message');
 } catch (e) { ok(false, 'ran through: ' + (e && e.message)); }
 finally { try { if (page) await page.close(); } catch (e) { /* closed */ } srv.stop(); }
 console.log(fails ? fails + ' FAIL' : 'ranks board checks passed');

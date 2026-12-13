@@ -152,7 +152,7 @@
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } };
   const printMemo = {};      // a real road's and a kerbed circuit's (Capo Vento, Mesa Roja) records are keyed by its track print (AX.recKey): the print of the built track, which the menu builds anyway (thumbTrack), so this is the earliest point it exists
   const recKey = (track, bike, weather) => AX.recKey(track, bike, weather, (id) => printMemo[id] || (printMemo[id] = AX.trackPrint(thumbTrack(id))));   // v2: the pass was re-routed, old records and ghosts no longer fit
-  const loadRec = (track, bike) => { try { return JSON.parse(localStorage.getItem(recKey(track, bike, AX.weatherOf(S.sky)))); } catch (e) { return null; } };
+  const loadRec = (track, bike, weather = AX.weatherOf(S.sky)) => { try { return JSON.parse(localStorage.getItem(recKey(track, bike, weather))); } catch (e) { return null; } };      // (the chosen weather's unless told)
   const DIFF = [{ base: 0.855, spread: 0.035 }, { base: 0.9, spread: 0.035 }, { base: 0.94, spread: 0.032 }, { base: 0.975, spread: 0.028 }];
 
   /* ------------------------------------------------------------------ renderer */
@@ -1462,7 +1462,12 @@
   // one (no rank, an older server, one this game does not know) an empty slot of the same width, so the names stay in line. The svg has no
   // <title> (a row's text stays as it was): the rank's name is the slot's tooltip. The four ranks only: any other word in a reply draws nothing
   const embMark = (badge) => { const e = AX.Emblem && AX.Emblem.RANKS.includes(badge) ? AX.Emblem.svg(badge, false) : ''; return '<span class="emb-slot"' + (e ? ' title="' + escH(AX.Emblem.label(badge, S.lang)) + '"' : '') + '>' + e + '</span>'; };
-  const mineBadge = () => (AX.Online.mine && AX.Online.mine.badge) || null;      // (your own: your lines below the rows sent, your name in the corner)
+  const mineBadge = () => (AX.Online.mine && AX.Online.mine.badge) || null;      // (your own, as the server last said it: your name in the corner)
+  // your own on a board: your standing's emblem while it is known (AX.Online.mine, asked afresh - the board's standings can be a minute old, so
+  // right after NEUER RANG its row of yours still has the old one), else as the board sent your own row. rowBadge: a row's (yours by that rule);
+  // ownBadge: your line below the rows (rows: the board's rows, for its own row's emblem)
+  const rowBadge = (r) => (r.me && AX.Online.mine ? mineBadge() : r.badge);
+  const ownBadge = (rows) => (AX.Online.mine ? mineBadge() : ((rows || []).find((r) => r.me) || {}).badge || null);
   /* what a verified run made better (Design G): this track's tier and your rank, from your standing before and after it (AX.Online.mine, the
      server's); null for what did not get better, both when either standing is not known. Beginner is where everyone starts: never a new rank.
      Only the known words count (a reply's 'constructor' is nothing) */
@@ -1480,7 +1485,7 @@
     for (const r of rows) {
       if (pick && !pick.includes(r.place)) continue;
       if (pick && r.place > prev + 1) h += '<tr class="gap"><td></td><td>⋯</td><td></td><td></td></tr>';
-      h += '<tr class="' + (r.me ? 'me' : '') + '"><td>' + r.place + '</td><td>' + embMark(r.badge) + escH(r.name) + '</td><td class="bk">' + bikeShort(r.bike) + wetMark(r) + '</td><td class="t">' + AX.formatTime(r.time) + '</td></tr>'; prev = r.place;
+      h += '<tr class="' + (r.me ? 'me' : '') + '"><td>' + r.place + '</td><td>' + embMark(rowBadge(r)) + escH(r.name) + '</td><td class="bk">' + bikeShort(r.bike) + wetMark(r) + '</td><td class="t">' + AX.formatTime(r.time) + '</td></tr>'; prev = r.place;
     }
     return '<table class="board">' + h + '</table>';
   }
@@ -1505,14 +1510,14 @@
       if (!pick.includes(r.place)) continue;
       if (r.place > prev + 1) rows += '<tr class="gap"><td colspan="7">⋯</td></tr>';
       const dv = r.steerAssist === true ? T.devS : T.dev;      // (with the LENKHILFE mark: the device's short name)
-      rows += '<tr class="' + (r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : '') + '"><td class="c0">' + r.place + '</td><td class="c1">' + embMark(r.badge) + escH(r.name) + '</td><td class="c2">' + escH((AX.BIKES[r.bike] || { name: r.bike }).name) + wetMark(r) + lhMark(r, true) + '</td><td class="c3">' + (lv[r.level] || '') +
+      rows += '<tr class="' + (r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : '') + '"><td class="c0">' + r.place + '</td><td class="c1">' + embMark(rowBadge(r)) + escH(r.name) + '</td><td class="c2">' + escH((AX.BIKES[r.bike] || { name: r.bike }).name) + wetMark(r) + lhMark(r, true) + '</td><td class="c3">' + (lv[r.level] || '') +
         '</td><td class="c6">' + (dv[r.device] || dv.keys) + lhMark(r) + '</td><td class="c4">' + AX.formatTime(r.time) + '</td><td class="c5">' + (r.place === 1 ? '' : '+' + (r.time - t1).toFixed(3)) + '</td></tr>';
       prev = r.place; lh = lh || r.steerAssist === true;
     }
     const th = T.cols.map((c, i) => '<th class="c' + i + '">' + (i === 4 && lapB ? T.bestLap : c) + '</th>'); th.splice(4, 0, '<th class="c6">' + T.devCol + '</th>');      // (the device after the assists)
     h += boardTable(th.join(''), rows, track + '|' + bike);
     if (lh) h += '<p class="bb-msg lhnote">' + escH(T.lhNote) + '</p>';      // (what LH means, once a row on the board carries it)
-    if (mp && !B.rows.some((r) => r.me)) h += '<div class="bb-me"><div>' + embMark(mineBadge()) + T.youMark + ' · ' + T.place + ' ' + mp + ' ' + T.of + ' ' + B.me.of + '</div><span>' + AX.formatTime(B.me.time) + '</span></div>';
+    if (mp && !B.rows.some((r) => r.me)) h += '<div class="bb-me"><div>' + embMark(ownBadge(B.rows)) + T.youMark + ' · ' + T.place + ' ' + mp + ' ' + T.of + ' ' + B.me.of + '</div><span>' + AX.formatTime(B.me.time) + '</span></div>';
     if (!AX.Online.hasName()) h += '<p class="bb-msg hint">' + T.setNameHint + '</p>';
     return h + '</div>';
   }
@@ -2305,6 +2310,7 @@
     if (G.hintName) $('hint').innerHTML = hintHtml(G.hintName);
     document.querySelectorAll('#menu [data-hint], #nameBox [data-hint], #pause [data-hint]').forEach((el) => { if (el.innerHTML) el.innerHTML = hintHtml(el.dataset.hint); });
     if (G.state === 'menu' && MS.scr === 'controls') { renderControls(); fitSub(); }      // (the controls page's pad column: the symbols of the pad in the hand)
+    if (G.state === 'menu' && $('mMain').classList.contains('shell')) nextFit();      // (the footer's keys for the pad: another height, the next goal's room)
   }
   function activeList() { return G.state === 'menu' ? LISTS.m : G.state === 'paused' || G.netMenu ? LISTS.p : LISTS.r; }
   function curOpt(it) { return it.opts.find((o) => String(o[0]) === String(S[it.k])) || it.opts[0]; }
@@ -2429,12 +2435,13 @@
       '<div class="tk-facts">' + fact(T.length, (len / 1000).toFixed(1) + ' km') + fact(T.climb, span) + fact(T.yourBest, best ? AX.formatTime(best) : '–') + '</div>' +
       '<div class="tk-next">' + nextGoal(id) + '</div>' + cardBoard(id) + (lk ? '<i class="lock-note">' + T.hostPicks + '</i>' : '') + '</div>';
   }
-  /* the next medal with the chosen bike on this track (Design G): from your best with it - this browser's record (in the chosen weather) or the
-     server's (AX.Online.mine.bests, either weather), the faster - the seconds still to find, rounded up to a tenth; no time yet: Bronze and its
-     time; at Alien: nothing (the line keeps its height). The bike's short name first: the card shows no bike, and its best is any bike's */
+  /* the next medal with the chosen bike on this track (Design G): from your best with it - this browser's records (dry and wet: a tier does not
+     depend on the weather) or the server's (AX.Online.mine.bests, either weather), the fastest - the seconds still to find, rounded up to a tenth;
+     no time yet: Bronze and its time; at Alien: nothing (the line keeps its height). The bike's short name first: the card shows no bike, and its
+     best is any bike's */
   function nextGoal(id) {
-    const r = loadRec(id, S.bike), m = AX.Online.mine, sv = m && m.bests && m.bests[id] && m.bests[id][S.bike];
-    const t = Math.min(r && Number.isFinite(r.t) && r.t > 0 ? r.t : Infinity, Number.isFinite(sv) && sv > 0 ? sv : Infinity), n = AX.Medals.next(S.bike, id, t);
+    const m = AX.Online.mine, sv = m && m.bests && m.bests[id] && m.bests[id][S.bike], time = (x) => (Number.isFinite(x) && x > 0 ? x : Infinity);
+    const t = Math.min(...['dry', 'wet'].map((w) => time((loadRec(id, S.bike, w) || {}).t)), time(sv)), n = AX.Medals.next(S.bike, id, t);
     if (!n) return '';
     const md = '<b class="tn-' + n.tier + '">' + medalName(n.tier) + '</b>';
     return '<i>' + bikeShort(S.bike) + ' · </i>' + (t < Infinity ? T.toNext.replace('%g', Math.max(0.1, Math.ceil((t - n.time) * 10 - 1e-6) / 10).toFixed(1)) : T.firstAt.replace('%t', AX.formatTime(n.time).slice(0, -2))).replace('%m', md);
@@ -2471,8 +2478,8 @@
     const e = boardOf(id, 'all'), B = e.j, line = (cls, a, b, c) => '<div class="' + cls + '"><b>' + a + '</b><span>' + b + '</span><i>' + c + '</i></div>';
     let h = '';
     if (B) {
-      h = B.rows.slice(0, 3).map((r) => line('tb-row' + (r.me ? ' me' : ''), r.place, embMark(r.badge) + escH(r.name), AX.formatTime(r.time))).join('') || '<div class="tb-empty">' + T.emptyB + '</div>';
-      if (B.me && B.me.place > 3) h += line('tb-me', T.youMark + ' · ' + B.me.place, embMark(mineBadge()), AX.formatTime(B.me.time));
+      h = B.rows.slice(0, 3).map((r) => line('tb-row' + (r.me ? ' me' : ''), r.place, embMark(rowBadge(r)) + escH(r.name), AX.formatTime(r.time))).join('') || '<div class="tb-empty">' + T.emptyB + '</div>';
+      if (B.me && B.me.place > 3) h += line('tb-me', T.youMark + ' · ' + B.me.place, embMark(ownBadge(B.rows)), AX.formatTime(B.me.time));
     } else if (e.err) h = '<div class="tb-empty">' + T.offline + '</div>';
     else h = '<div class="tb-row ph"></div>'.repeat(3);
     return '<div class="tb">' + h + '</div>';
@@ -2684,7 +2691,7 @@
     el.innerHTML = tabs + (lob && MS.tab === 'garage' ? lobbyStrip() : '') + '<div id="mLeft" class="mm-col">' + left + '</div><div id="mRight" class="mm-col">' + right + '</div>' + start + corner;
     if (lob && MS.row === 'corner' && (cn[MS.corner] || [])[2] === 'copy') { const c = el.querySelector('.lb-copy'); if (c) c.classList.add('on'); }
     if (lob) { const fh = MS.row === 'corner' && (cn[MS.corner - 1] || [])[2] === 'copy' ? 'navLobbyCorner' : 'navLobby'; if ($('mFoot').dataset.hint !== fh) setFoot('mFoot', fh); }      // (the corner's first item on FAHREN: Left reaches LINK KOPIEREN)
-    cornerFit(); fitPreview();
+    cornerFit(); fitPreview(); nextFit();
     for (const [k, y] of keep) { const p = el.querySelector('.mm-col > [data-k="' + k + '"]'); if (p) p.scrollTop = y; }
     keepInView();
     el.querySelectorAll('canvas[data-map]').forEach(drawRoute);
@@ -2703,8 +2710,8 @@
     if (!B) return msg(e.err ? T.subErr : T.loadingB);
     const cnt = B.riders != null ? B.riders : B.rows.length;
     if (!cnt) return msg(T.emptyB);
-    const line = (r) => tr((r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : ''), r.place, embMark(r.badge) + escH(r.name), (r.bike ? bikeShort(r.bike) : '') + wetMark(r), r.time);
-    const me = B.rows.find((r) => r.me) || (B.me && B.me.place ? { place: B.me.place, name: T.youMark, bike: B.me.bike, time: B.me.time, me: true, badge: mineBadge() } : null);      // (below the rows sent: no bike from the server, your own emblem)
+    const line = (r) => tr((r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : ''), r.place, embMark(rowBadge(r)) + escH(r.name), (r.bike ? bikeShort(r.bike) : '') + wetMark(r), r.time);
+    const me = B.rows.find((r) => r.me) || (B.me && B.me.place ? { place: B.me.place, name: T.youMark, bike: B.me.bike, time: B.me.time, me: true, badge: ownBadge(B.rows) } : null);      // (below the rows sent: no bike from the server, your own emblem)
     const gap = '<tr class="gap"><td colspan="4">⋯</td></tr>';
     const body = !me || me.place <= n || n < 3 ? B.rows.slice(0, n).map(line).join('') : B.rows.slice(0, n - 2).map(line).join('') + gap + line(me);
     return head(T.board, (B.rows.length >= 50 ? cnt + '+' : cnt) + ' ' + (cnt === 1 ? T.rider1 : T.riders)) + '<table class="fb-tab"><tbody>' + body + '</tbody></table>';
@@ -2719,7 +2726,17 @@
   }
   // the corner's height for the right column, which ends above it (style.css --corner-h: in a narrow window the corner wraps upward)
   function cornerFit() { const el = $('mMain'), c = el.querySelector('.mm-corner'); if (c) { el.style.setProperty('--corner-h', c.offsetHeight + 'px'); $('menu').style.setProperty('--corner-h', c.offsetHeight + 'px'); } }      // (on #menu too: a real road's credits stand over the corner, style.css)
-  window.addEventListener('resize', () => { if (G.state === 'menu' && $('mMain').classList.contains('shell')) { cornerFit(); keepInView(); } });
+  /* the track card's next goal (.tk-next) only where it leaves the weather row its room: in a wide, low window the line would push the row out of
+     the left column or onto the footer's keys (#mFoot, while it is shown) - there it goes (.no-room), and comes back once there is room (drawn
+     again, a resize, the footer's keys changed). Shown first, then measured; in a window so low that style.css leaves it out (max-height: 520px)
+     there is nothing to measure */
+  function nextFit() {
+    const el = $('mMain'), e = el.querySelector('.tk-card .tk-next'), wx = el.querySelector('.mm-weather'), col = $('mLeft'); if (!e || !wx || !col) return;
+    e.classList.remove('no-room'); if (!e.offsetHeight) return;
+    const b = wx.getBoundingClientRect().bottom, f = $('mFoot');
+    if (b > col.getBoundingClientRect().bottom + 0.5 || (f.offsetHeight > 0 && b > f.getBoundingClientRect().top + 0.5)) e.classList.add('no-room');
+  }
+  window.addEventListener('resize', () => { if (G.state === 'menu' && $('mMain').classList.contains('shell')) { cornerFit(); nextFit(); keepInView(); } });
   // a panel taller than its column (a small window) scrolls: the focused row (the host's chosen player) in view in it, nothing else moved
   function keepInView() {
     let f = $('mMain').querySelector('.mm-col [data-row].focus, .mm-col .lb-copy.on'); if (!f) return;

@@ -1,10 +1,11 @@
 /* APEX: headless Chrome harness for the UI checks. The real game in headless Chrome driven over CDP (sound off: vol 0 in
    apex3_settings before the page loads, and --mute-audio).
      const srv = await startServer({ lobby }); const page = await openGame(srv.port, { settings, query, host, cpu, net });
-     page.ev(expr) / reload() / key(code) / pad(state|[states]|null) / shot(file) / waitFor(expr, ms) / requests() / close();   srv.stop()
+     page.ev(expr) / reload() / key(code) / pad(state|[states]|null) / shot(file) / waitFor(expr, ms) / requests() / logs() / close();   srv.stop()
    openGame's `file: true` opens index.html from file:// (no server; port unused); `size` ([w, h], default [640, 360]) is the window; `storage` ({ key: value }) goes into localStorage before the page loads (e.g. apex_online_v1: a player with a name);
    requests() lists the URLs the page asked for so far (CDP Network.requestWillBeSent); errors() the console's errors so far (an uncaught
-   exception, console.error, a failed load such as a 404: CDP Runtime and Log), as text.
+   exception, console.error, a failed load such as a 404: CDP Runtime and Log), as text; logs() every console message so far, of any
+   level (console.*, a log entry, an exception), as text with its arguments (CDP's own, as JSON).
    Needs python3 and Chrome: CHROME=<path>, else the usual place on macOS or /usr/bin/google-chrome. */
 import { spawn } from 'child_process';
 import fs from 'fs';
@@ -40,11 +41,11 @@ export async function openGame(port, { settings = {}, query = '', host = 'localh
     let tgt; for (let k = 0; k < 60 && !tgt; k++) { await sleep(300); try { tgt = (await (await fetch('http://127.0.0.1:' + dbg + '/json')).json()).find((t) => t.type === 'page'); } catch (e) { /* not up yet */ } }
     if (!tgt) throw new Error('no Chrome');
     ws = new WebSocket(tgt.webSocketDebuggerUrl); await new Promise((r) => { ws.onopen = r; });
-    let id = 0; const pend = new Map(), reqs = [], errs = [];
+    let id = 0; const pend = new Map(), reqs = [], errs = [], logs = [];
     ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); } else if (d.method === 'Network.requestWillBeSent') reqs.push(d.params.request.url);
-      else if (d.method === 'Runtime.exceptionThrown') errs.push('exception: ' + ((d.params.exceptionDetails.exception || {}).description || d.params.exceptionDetails.text));
-      else if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') errs.push('console.error: ' + d.params.args.map((a) => a.value != null ? a.value : a.description).join(' '));
-      else if (d.method === 'Log.entryAdded' && d.params.entry.level === 'error') errs.push(d.params.entry.source + ': ' + d.params.entry.text + (d.params.entry.url ? ' ' + d.params.entry.url : '')); };
+      else if (d.method === 'Runtime.exceptionThrown') { errs.push('exception: ' + ((d.params.exceptionDetails.exception || {}).description || d.params.exceptionDetails.text)); logs.push('exception: ' + JSON.stringify(d.params.exceptionDetails)); }
+      else if (d.method === 'Runtime.consoleAPICalled') { if (d.params.type === 'error') errs.push('console.error: ' + d.params.args.map((a) => a.value != null ? a.value : a.description).join(' ')); logs.push('console.' + d.params.type + ': ' + JSON.stringify(d.params.args)); }
+      else if (d.method === 'Log.entryAdded') { if (d.params.entry.level === 'error') errs.push(d.params.entry.source + ': ' + d.params.entry.text + (d.params.entry.url ? ' ' + d.params.entry.url : '')); logs.push(d.params.entry.level + ' ' + d.params.entry.source + ': ' + d.params.entry.text + (d.params.entry.url ? ' ' + d.params.entry.url : '')); } };
     const send = (method, params = {}) => new Promise((r) => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
     const ev = async (expr) => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 600)); return r.result.result.value; };
     await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable'); await send('Log.enable');
@@ -75,6 +76,7 @@ export async function openGame(port, { settings = {}, query = '', host = 'localh
       },
       requests: () => reqs.slice(),
       errors: () => errs.slice(),
+      logs: () => logs.slice(),
       close: async () => cleanup(),
     };
     return page;
