@@ -13,7 +13,7 @@ function isPublic(rel) {
   if (rel.split('/').some((p) => p.startsWith('.') || p === '')) return false;
   if (NEVER.test(rel)) return false;
   if (/^js\/.+\.js$/.test(rel) || /^tracks\/[^/]+\.js$/.test(rel)) return true;
-  if (/^assets\/(pack|bike)_[^/]+\.js$/.test(rel)) return true;
+  if (/^assets\/[^/]+\.js$/.test(rel)) return true;      // (the packs, the bikes, the garage: every script at the top of assets/)
   if (/^assets\/tracks\/[^/]+\.(webp|jpg|jpeg)$/.test(rel)) return true;
   return false;
 }

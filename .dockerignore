@@ -8,8 +8,7 @@
 !three.min.js
 !CREDITS.md
 !assets/tracks
-!assets/pack_*.js
-!assets/bike_*.js
+!assets/*.js
 !tracks
 !js
 !api

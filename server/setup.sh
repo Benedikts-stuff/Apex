@@ -68,8 +68,7 @@ if [ ! -d "$REPO/.git" ]; then
   git clone -q --filter=blob:none --no-checkout --depth 1 --branch main "$GIT_URL" "$REPO"
 fi
 git -C "$REPO" config core.sshCommand "$GIT_SSH_COMMAND"
-git -C "$REPO" sparse-checkout set --no-cone /index.html /impressum.html /datenschutz.html /credits.html /style.css /three.min.js /CREDITS.md \
-  /.dockerignore /js/ /tracks/ /assets/tracks/ '/assets/pack_*.js' '/assets/bike_*.js' /api/ /server/
+git -C "$REPO" sparse-checkout set --no-cone --stdin < "$HERE/sparse.txt"
 git -C "$REPO" checkout -q main
 echo "Stand: $(git -C "$REPO" log -1 --format='%h %s' | cut -c1-90)"
 

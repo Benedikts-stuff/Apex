@@ -15,6 +15,8 @@ NEW=$(git -C "$REPO" rev-parse FETCH_HEAD)
 OLD=$(cat "$STATE/live" 2>/dev/null || true)
 if [ "$NEW" = "$OLD" ] && [ "${1:-}" != "--force" ]; then exit 0; fi
 echo "deploy ${OLD:0:12} -> ${NEW:0:12}"
+# what the copy holds comes from the commit itself (server/sparse.txt): a new kind of game file needs no setup.sh again
+git -C "$REPO" show FETCH_HEAD:server/sparse.txt | git -C "$REPO" sparse-checkout set --no-cone --stdin
 git -C "$REPO" reset -q --hard FETCH_HEAD
 
 docker build -q -f "$REPO/server/Dockerfile" -t "apex:${NEW:0:12}" "$REPO" >/dev/null

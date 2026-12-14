@@ -1,0 +1,14 @@
+/index.html
+/impressum.html
+/datenschutz.html
+/credits.html
+/style.css
+/three.min.js
+/CREDITS.md
+/.dockerignore
+/js/
+/tracks/
+/assets/tracks/
+/assets/*.js
+/api/
+/server/

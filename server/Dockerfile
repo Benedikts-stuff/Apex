@@ -5,7 +5,7 @@ FROM node:24-alpine AS build
 WORKDIR /app
 COPY index.html impressum.html datenschutz.html credits.html style.css three.min.js CREDITS.md ./
 COPY assets/tracks ./assets/tracks
-COPY assets/pack_*.js assets/bike_*.js ./assets/
+COPY assets/*.js ./assets/
 COPY tracks ./tracks
 COPY js ./js
 COPY api ./api

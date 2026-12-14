@@ -113,7 +113,7 @@ const T = {
     }
   },
   'the bikes, the worlds and the track pictures load (what js/assets.js asks for)': async () => {
-    for (const f of fs.readdirSync(path.join(ROOT, 'assets')).filter((f) => /^(bike|pack)_.*\.js$/.test(f)).map((f) => 'assets/' + f)
+    for (const f of fs.readdirSync(path.join(ROOT, 'assets')).filter((f) => f.endsWith('.js')).map((f) => 'assets/' + f)
       .concat(fs.readdirSync(path.join(ROOT, 'tracks')).filter((f) => f.endsWith('.js')).map((f) => 'tracks/' + f))
       .concat(fs.readdirSync(path.join(ROOT, 'assets/tracks')).map((f) => 'assets/tracks/' + f))) {
       const r = await get('/' + f + '?v=1', { headers: { 'Accept-Encoding': 'gzip' } });
