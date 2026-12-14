@@ -3,7 +3,7 @@
    Chrome (sound off). The page's clock starts at Saturday 19.12.2026 13:00 UTC (KW 51, whatever day the check runs: localStorage __at;
    __shift and window.__dt move it). The server is a stand-in inside the page: /api/challenge answers the week of window.__setWeek(index, into) - its
    clock 'into' ms past the week's start (13 h unless said) - and can be held from the page's load on (localStorage __holdWk, let go by
-   window.__relWk); /api/run keeps each body (window.__bodies) and answers window.__run; /api/ranks your standing as window.__ranks says it;
+   window.__relWk); /api/player held the same way (localStorage __holdPl, window.__relPl); /api/run keeps each body (window.__bodies) and answers window.__run; /api/ranks your standing as window.__ranks says it;
    /api/player makes a new player; /api/board an empty board; /api/config answers; anything else of /api/ fails as a network error.
    tracks/kesselberg.world.js answers 404 while window.__noWorld is set. Your own: the Pass, the Strada, golden hour (WOCHE chosen); a player
    with a name.
@@ -27,7 +27,9 @@
        rides; the answer let go within 3 s: the server's KW 51. Held and never let go: after 3 s the browser's own week
      - nameless and online: START opens the name box (its hint the usual one: Esc: abbrechen); a name starts the ride (its laps count: a
        chain); START again nameless, Escape: the box closes and nothing rides - the menu on WOCHE as before START, S and apex3_settings your
-       own, G.week null (WOCHE needs a name, Benedikt 14.12.)
+       own, G.week null (WOCHE needs a name, Benedikt 14.12.). A late answer (/api/player held): Enter, Esc, then the name saved - the
+       name is yours, nothing rides; Enter, Esc, START again, the first name saved - the second box stays open, nothing rides. The online
+       check not answered yet (AX.Online.up null) when the week's 3 s are over: the name box, not the ride
      - no secret in any request or log, no exception in the page
    SHOTS=dir writes week-ride-results.png (the results with PLATZ 1 DER WOCHE).
      node tools/ui/week_ride.check.mjs < /dev/null   (exit 1 if a check fails) */
@@ -61,7 +63,9 @@ const INIT = `(() => {
       if (localStorage.getItem('__holdWk')) return new Promise((r) => { window.__relWk = () => { window.__relWk = null; r(answer()); }; });
       return Promise.resolve(answer());
     }
-    if (s.includes('/api/player')) { const b = JSON.parse(o.body); return json({ id: ${JSON.stringify(NEW)}, secret: ${JSON.stringify(NEW_SECRET)}, name: b.name }); }
+    if (s.includes('/api/player')) { const b = JSON.parse(o.body), answer = () => res({ id: ${JSON.stringify(NEW)}, secret: ${JSON.stringify(NEW_SECRET)}, name: b.name });
+      if (localStorage.getItem('__holdPl')) return new Promise((r) => { window.__relPl = () => { window.__relPl = null; r(answer()); }; });
+      return json({ id: ${JSON.stringify(NEW)}, secret: ${JSON.stringify(NEW_SECRET)}, name: b.name }); }
     if (s.includes('/api/run')) { window.__bodies.push(JSON.parse(o.body)); return window.__run ? json(window.__run) : json({ error: 'no answer set' }, 500); }
     if (s.includes('/api/ranks')) { const ids = (new URL(s, location.href).searchParams.get('ids') || '').split(','), players = {};
       for (const id of ids) if (AX.Online.me && id === AX.Online.me.id) players[id] = Object.assign({ name: AX.Online.me.name }, JSON.parse(JSON.stringify(window.__ranks)));
@@ -295,6 +299,49 @@ try {
   ok(await mine() === OWN && after === before && JSON.parse(after).pick === 'week' && await page.ev('APEX.wkBack') == null, '... the menu on WOCHE as before START: S and apex3_settings your own, G.wkBack null (' + await mine() + ', ' + after.slice(0, 80) + ')');
   const nm = await page.ev('JSON.stringify({ me: AX.Online.me, named: AX.Online.hasName() })');
   ok(nm === JSON.stringify({ me: null, named: false }), '... still nameless (' + nm + ')');
+
+  // ---- a late answer: the name saved after Esc does not start the ride
+  const typeName = (v) => page.ev(`(() => { const i = document.getElementById("nameIn"); i.value = ${JSON.stringify(v)}; i.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true })); })()`);
+  const esc = () => page.ev('document.getElementById("nameIn").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }))');
+  const quiet = async () => await page.ev('APEX.state') === 'menu' && await week() === null && !(await started()) && await page.ev('APEX.wkBack') == null && await mine() === OWN;
+  await page.ev('localStorage.setItem("__holdPl", "1")');
+  await enterStart();
+  await typeName('Spaet');
+  const h1 = await page.ev('document.getElementById("nameHint").textContent');
+  await esc();
+  ok(h1 === '…' && await page.ev('APEX.nameOpen === false && typeof window.__relPl === "function"'), 'a late answer: Enter (the hint …, the name asked), Esc closes the box (' + h1 + ')');
+  await page.ev('window.__relPl()');
+  await page.waitFor('AX.Online.hasName()', 5000).catch(() => {});
+  await sleep(1500);      // (time for a ride that should not start)
+  ok(await page.ev('AX.Online.me && AX.Online.me.name') === 'Spaet' && await page.ev('APEX.nameOpen === false') && await quiet(),
+    '... the name saved after Esc: the name is yours, nothing rides (G.state ' + await page.ev('APEX.state') + ', G.week ' + await week() + ')');
+  const back = async () => { if (await page.ev('APEX.state !== "menu" || !!APEX.week || !document.getElementById("loading").classList.contains("hidden")')) await toMenu(); };      // (a failed case leaves the next one the menu)
+  await back(); await page.ev('AX.Online.me = null');
+  await enterStart();
+  await typeName('Erster');
+  await esc();
+  await enterStart();
+  ok(await page.ev('APEX.nameOpen === true && !document.getElementById("nameBox").classList.contains("hidden")') && await week() === null, 'Enter, Esc, START again: a second name box');
+  await page.ev('window.__relPl()');
+  await page.waitFor('AX.Online.hasName()', 5000).catch(() => {});
+  await sleep(1500);
+  ok(await page.ev('AX.Online.me && AX.Online.me.name') === 'Erster' && await page.ev('APEX.nameOpen === true && !document.getElementById("nameBox").classList.contains("hidden")') && await quiet(),
+    '... the first name saved: the second box stays open, nothing rides (nameOpen ' + await page.ev('APEX.nameOpen') + ', G.week ' + await week() + ')');
+  await esc();
+  await sleep(500);
+  ok(await page.ev('APEX.nameOpen === false') && await quiet(), '... its Esc: closed, nothing rides');
+  await back(); await page.ev('localStorage.removeItem("__holdPl"); if (APEX.nameOpen) document.getElementById("nameIn").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
+
+  // ---- the online check not answered yet: after the week's 3 s the name box, not the ride
+  await page.ev('localStorage.setItem("__holdWk", "1"); AX.Online.me = null; AX.Online.up = null; APEX._week.j = null; APEX._week.t = 0');
+  await enterStart();
+  await page.waitFor('APEX.nameOpen === true || !!APEX.week', 5000).catch(() => {});
+  ok(await page.ev('APEX.nameOpen === true && !document.getElementById("nameBox").classList.contains("hidden")') && await week() === null && !(await started()),
+    'AX.Online.up null after the 3 s: the name box, nothing rides (G.week ' + await week() + ')');
+  await esc();
+  await sleep(500);
+  ok(await page.ev('APEX.nameOpen === false') && await quiet(), '... its Esc: closed, nothing rides');
+  await back(); await page.ev('localStorage.removeItem("__holdWk"); AX.Online.up = true; window.__relWk && window.__relWk()');
 
   // ---- health
   await collect();

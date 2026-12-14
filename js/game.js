@@ -1528,13 +1528,13 @@
     S.mode = 'tt'; G.boardGhost = null; save(); startFromMenu();
   }
   /* WOCHE's START, alone (mainStart: START, the pad's Start, Enter). Online before the week's first answer it is asked for and waited on, 3 s at
-     the most (weekWait); online without a name the name box first - the ride starts on a name, its Esc leaves the menu as it was (WOCHE needs a
-     name: Benedikt 14.12.). Then the week by the server's clock (weekNow: past the week's end the next one) */
+     the most (weekWait); online (or not known yet) without a name the name box first - the ride starts on a name, its Esc leaves the menu as
+     it was (WOCHE needs a name: Benedikt 14.12.). Then the week by the server's clock (weekNow: past the week's end the next one) */
   function weekStart() {
     if (MS.wkWait) return;      // (a START already waiting for the week)
     const O = AX.Online, here = () => G.state === 'menu' && !menuLocked() && !G.nameOpen && S.pick === 'week' && (MS.scr === 'main' || MS.scr === 'week');      // (still the menu's WOCHE, never a lobby's: not left meanwhile)
     const go = () => { if (here()) weekApply(weekNow()); };
-    const named = () => { if (!here()) return; if (O.up && !O.hasName()) askName(go); else go(); };
+    const named = () => { if (!here()) return; if (O.up !== false && !O.hasName()) askName(go); else go(); };      // (online not known yet counts as online: only offline rides nameless)
     if (O.up !== false && !WEEK.j) weekWait(named); else named();
   }
   // the week's first answer waited on: its ask (or the one under way) or 3 s, whichever comes first, START reading LADE … meanwhile; then then()
@@ -1655,7 +1655,8 @@
       askName(() => { for (const k in BOARD) BOARD[k].t = 0; renderMenu(); }, true);
     });
   }
-  // (then: what a name set goes on with; Esc only closes it)
+  // (then: what a name set goes on with; Esc only closes it. box.tk: this opening's token, 0 once closed)
+  let nameTk = 0;
   function askName(then, welcome) {
     let box = $('nameBox');
     if (!box) {
@@ -1674,12 +1675,15 @@
         if (e.key !== 'Enter') return;
         if (box.mode === 'code') { const c = AX.Online.Lobby.cleanCode($('nameIn').value); if (!c) { $('nameHint').textContent = T.codeErr; return; } const f = box.then; closeName(); if (f) f(c); return; }
         const v = $('nameIn').value.trim(); if (v.length < 2) return;
-        $('nameHint').textContent = '…'; const first = !AX.Online.hasName();      // (a new player: his wins start at none seen)
-        AX.Online.setName(v).then(() => { if (first) winSeen(0); const f = box.then; for (const k in BOARD) BOARD[k].t = 0; WEEK.t = 0; closeName(); if (f) f(); }, () => { $('nameHint').textContent = T.nameErr; });
+        $('nameHint').textContent = '…'; const first = !AX.Online.hasName(), tk = box.tk;      // (a new player: his wins start at none seen)
+        // a late answer (the box closed by Esc meanwhile, or another one open) only keeps the name: it closes nothing and goes on with nothing
+        const still = () => box.tk === tk && G.nameOpen;
+        AX.Online.setName(v).then(() => { if (first) winSeen(0); for (const k in BOARD) BOARD[k].t = 0; WEEK.t = 0; if (!still()) { if (G.state === 'menu' && !G.nameOpen) renderMenu(); return; } const f = box.then; closeName(); if (f) f(); },
+          () => { if (still()) $('nameHint').textContent = T.nameErr; });
       });
     }
     box.mode = 'name'; $('nameIn').maxLength = 16; $('nameIn').readOnly = false; box.classList.remove('take', 'win'); $('nameArt').innerHTML = ''; $('nameHint').removeAttribute('data-hint');
-    box.then = then; $('nameKick').textContent = welcome ? T.welcome : T.board; $('nameAsk').textContent = T.nameAsk; $('nameWhy').textContent = T.nameWhy;
+    box.then = then; box.tk = ++nameTk; $('nameKick').textContent = welcome ? T.welcome : T.board; $('nameAsk').textContent = T.nameAsk; $('nameWhy').textContent = T.nameWhy;
     $('nameHint').textContent = welcome ? T.nameHint.split(' · ')[0] + ' · ' + T.nameLater : T.nameHint; $('nameIn').value = (AX.Online.me && AX.Online.me.name) || '';
     box.classList.remove('hidden'); G.nameOpen = true; $('nameIn').focus(); setTimeout(() => $('nameIn').focus(), 30);
   }
@@ -1720,7 +1724,7 @@
     closeName(); if (f) f(yes);
   }
   // (the field and the box keep no secret once closed: the link shown, or the other player's that was asked about)
-  function closeName() { const box = $('nameBox'); if (box) { box.classList.add('hidden'); box.me = null; $('nameIn').value = ''; } G.nameOpen = false; if (G.state === 'menu') renderMenu(); }
+  function closeName() { const box = $('nameBox'); if (box) { box.classList.add('hidden'); box.me = null; box.tk = 0; $('nameIn').value = ''; } G.nameOpen = false; if (G.state === 'menu') renderMenu(); }
   /* the win moment (WOCHE): 'SIEG IN KW n' once per new weekly win, in the name box. The wins are the server's (O.mine); this browser keeps only
      what it has shown (apex3_wins_seen: the player and his wins then). After every loadMine with an answer: nothing seen yet, or another
      player's (a transfer) - written silently; more - the moment. Fewer than seen are never written: an answer leaves the wins out also when
