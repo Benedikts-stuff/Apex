@@ -1,5 +1,5 @@
 # What Vercel does not need to serve the game: everything but index.html and the pages it links (impressum, datenschutz, credits), style.css,
-# three.min.js, js/, tracks/, assets/pack_*.js, assets/bike_*.js, assets/garage.js and assets/tracks/ (the menu's track pictures).
+# three.min.js, js/, tracks/, assets/pack_*.js, assets/bike_*.js and assets/tracks/ (the menu's track pictures).
 # tools/ui/deploy.test.js checks every file the page loads against these rules.
 # (the /api functions, once there, load js/ too)
 aufnahmen/
@@ -10,7 +10,6 @@ _alpha_backup/
 assets/*
 !assets/pack_*.js
 !assets/bike_*.js
-!assets/garage.js
 !assets/tracks
 *.pdf
 *.mp3
