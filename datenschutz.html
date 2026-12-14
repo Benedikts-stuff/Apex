@@ -10,17 +10,171 @@ html, body { overflow: auto; user-select: text; height: auto; min-height: 100%; 
 .legal { max-width: 720px; margin: 0 auto; padding: 8vh 24px 10vh; }
 .legal .brand-mark { font-size: 34px; }
 .legal h1 { margin: 6vh 0 18px; font-size: 14px; font-weight: 600; letter-spacing: 0.34em; color: var(--paper-dim); }
-.legal p { font-size: 15px; line-height: 1.6; color: var(--paper); }
-.legal .todo { padding: 14px 16px; border: 1px dashed var(--accent); border-radius: 5px; color: var(--accent); }
-.legal a { display: inline-block; margin-top: 6vh; font-size: 12px; font-weight: 600; letter-spacing: 0.26em; color: var(--paper); text-decoration: none; border-bottom: 1px solid var(--accent); padding-bottom: 3px; }
+.legal h2 { margin: 4vh 0 10px; font-size: 12px; font-weight: 600; letter-spacing: 0.26em; color: var(--paper-dim); }
+.legal p, .legal li { font-size: 15px; line-height: 1.6; color: var(--paper); }
+.legal ul { padding-left: 20px; margin: 0 0 12px; }
+.legal li { margin-bottom: 10px; }
+.legal code { font-size: 13px; word-break: break-word; }
+.legal p a, .legal li a { color: var(--paper); border-bottom: 1px solid var(--accent); text-decoration: none; word-break: break-word; }
+.legal a.back { display: inline-block; margin-top: 6vh; font-size: 12px; font-weight: 600; letter-spacing: 0.26em; color: var(--paper); text-decoration: none; border-bottom: 1px solid var(--accent); padding-bottom: 3px; }
 </style>
 </head>
 <body>
 <main class="legal">
   <div class="brand-mark">APEX</div>
   <h1>DATENSCHUTZERKL&Auml;RUNG</h1>
-  <p class="todo">Text folgt (Generator)</p>
-  <a href="index.html">&larr; ZUM SPIEL</a>
+
+  <p>Diese Seite erkl&auml;rt, welche Daten beim Spielen von APEX anfallen, wohin sie gehen, warum, wie lange sie bleiben und welche Rechte du hast.</p>
+
+  <h2>1. VERANTWORTLICHER</h2>
+  <p>Benedikt Engel<br>c/o Online-Impressum #11797<br>Europaring 90<br>53757 Sankt Augustin<br>Deutschland</p>
+  <p>E-Mail-Adresse und zweiter Kontaktweg stehen im <a href="impressum.html">Impressum</a>. APEX ist ein privates Projekt. Einen Datenschutzbeauftragten gibt es nicht, er ist daf&uuml;r nicht vorgeschrieben.</p>
+
+  <h2>2. IN K&Uuml;RZE</h2>
+  <ul>
+    <li><b>Keine Cookies.</b> Weder das Spiel noch der Server setzen Cookies.</li>
+    <li><b>Kein Konto, keine E-Mail-Adresse, kein Passwort.</b> F&uuml;r die Bestenlisten w&auml;hlst du nur einen Namen. Dein Browser bekommt daf&uuml;r eine zuf&auml;llige Kennung und einen geheimen Schl&uuml;ssel.</li>
+    <li><b>Kein Tracking, keine Werbung.</b> Es sind keine Werbe- oder Analysedienste Dritter eingebunden.</li>
+    <li><b>Statistik ohne Cookies.</b> Besuche werden mit GoatCounter gez&auml;hlt, das auf dem eigenen Server l&auml;uft (Abschnitt 6).</li>
+    <li><b>Ohne Namen keine Bestenlisten-Daten.</b> Erst wenn du einen Namen w&auml;hlst, werden deine L&auml;ufe gespeichert und auf den Bestenlisten ver&ouml;ffentlicht. Die technischen Protokolle und die Statistik (Abschnitte 3 und 6) gibt es auch ohne Namen.</li>
+  </ul>
+
+  <h2>3. HOSTING UND SERVER</h2>
+  <p><b>Eigener Server.</b> APEX l&auml;uft unter apex.tablexai.de auf einem gemieteten Server der netcup GmbH (Karlsruhe) in einem Rechenzentrum in Deutschland. Dort laufen der Webserver (nginx), die Server-Funktionen des Spiels und die Statistik (GoatCounter).</p>
+  <p>Bei jedem Aufruf schickt dein Browser technisch notwendig deine IP-Adresse, die angefragte Adresse und die Kennung deines Browsers (User-Agent) mit. Der Webserver schreibt dazu ein Zugriffsprotokoll mit:</p>
+  <ul>
+    <li>einer gek&uuml;rzten IP-Adresse (bei IPv4 wird der letzte Teil durch 0 ersetzt, bei IPv6 bleiben nur die ersten drei Bl&ouml;cke),</li>
+    <li>Zeitpunkt, Anfrageart und aufgerufenem Pfad (ohne die Parameter nach dem &bdquo;?&ldquo;),</li>
+    <li>Statuscode, &uuml;bertragener Datenmenge und Antwortzeit,</li>
+    <li>dem vollst&auml;ndigen User-Agent (Browser und Betriebssystem).</li>
+  </ul>
+  <p>Ein Fehlerprotokoll h&auml;lt Warnungen und Fehler fest. Diese Eintr&auml;ge k&ouml;nnen die vollst&auml;ndige IP-Adresse und die vollst&auml;ndige angefragte Adresse enthalten. Dasselbe gilt f&uuml;r Aufrufe &uuml;ber unverschl&uuml;sseltes http://, die nur auf https:// weitergeleitet werden. Die Protokolle werden jeden Tag in einer neuen Datei fortgesetzt. Alte Dateien l&ouml;scht das Betriebssystem nach etwa zwei Wochen, sp&auml;testens nach 15 Tagen. Die Server-Funktionen des Spiels selbst protokollieren keine Anfragen, nur Fehlermeldungen ohne IP-Adresse.</p>
+  <p><b>Zwischenspeicher.</b> Damit die Bestenlisten auch bei vielen Spielern schnell bleiben, h&auml;lt der Webserver &ouml;ffentliche Antworten kurz vor: Bestenlisten etwa 10 Sekunden, Geister (Abschnitt 5) bis zu einem Tag.</p>
+  <p><b>Schutz vor Missbrauch.</b> Damit niemand die Bestenlisten mit Anfragen &uuml;berflutet, z&auml;hlt der Server, wie oft eine Adresse L&auml;ufe einreicht oder neue Spieler anlegt. Daf&uuml;r wird aus deiner IP-Adresse mit einem geheimen Zusatzwert ein gek&uuml;rzter Hashwert gebildet, also eine Art Fingerabdruck, aus dem sich die IP-Adresse nicht zur&uuml;ckrechnen l&auml;sst. Gespeichert wird nur dieser Hashwert mit dem Zeitpunkt, nie die IP-Adresse selbst. Ebenso z&auml;hlt der Server, wie oft ein Spieler L&auml;ufe einreicht oder seinen Namen &auml;ndert; diese Eintr&auml;ge enthalten die Spieler-ID (Abschnitt 5) und den Zeitpunkt. Alle diese Eintr&auml;ge werden in der Regel innerhalb von etwa einem Tag automatisch gel&ouml;scht.</p>
+  <p><b>Vercel (fr&uuml;here Adresse).</b> Solange die fr&uuml;here Adresse apex-jet-nu.vercel.app noch erreichbar ist, wird das Spiel dort zus&auml;tzlich von der Vercel Inc. (USA) ausgeliefert. Die Server-Funktionen laufen dort in Frankfurt am Main und nutzen dieselbe Datenbank. Vercel verarbeitet dabei deine IP-Adresse und f&uuml;hrt nach eigenen Angaben Protokolle der Server-Funktionen (unter anderem Pfad, Parameter der Adresse und User-Agent), die je nach Tarif zwischen einer Stunde und einigen Tagen aufbewahrt werden. Vercels eigene Statistik-Werkzeuge sind nicht eingebunden, und Besuche dort werden nicht gez&auml;hlt. Die Adresse soll abgeschaltet werden.</p>
+
+  <h2>4. IM BROWSER GESPEICHERTE DATEN</h2>
+  <p>APEX speichert einige Dinge im lokalen Speicher deines Browsers (localStorage), damit das Spiel sich deine Einstellungen und Bestzeiten merkt. Diese Daten bleiben auf deinem Ger&auml;t, bis du sie l&ouml;schst. Gesendet wird nur, was unten ausdr&uuml;cklich steht.</p>
+  <ul>
+    <li><code>apex3_settings</code>: deine Einstellungen und die zuletzt gew&auml;hlte Auswahl im Men&uuml; (Sprache, Motorrad, Strecke, Modus, Runden, Gegner, Fahrhilfen, Kamera, Grafik, Lautst&auml;rke, Wetter, Vibration und &auml;hnliches). Wird nicht als Ganzes gesendet. Einzelne Werte stecken in dem, was du selbst online schickst (etwa das Motorrad in einer Lobby).</li>
+    <li><code>apex2_best_&hellip;</code>: deine pers&ouml;nliche Bestzeit je Strecke, Motorrad und Wetter, mit dem Geist (der Aufzeichnung deiner Fahrt) und den Zwischenzeiten. Wird nicht gesendet.</li>
+    <li><code>apex_online_v1</code>: nur wenn du einen Namen gew&auml;hlt hast: deine zuf&auml;llige Spieler-ID, dein geheimer Schl&uuml;ssel und dein Name. Damit wei&szlig; der Server, dass ein Lauf von dir kommt. Wie diese Werte verwendet werden, steht in Abschnitt 5.</li>
+    <li><code>apex3_wins_seen</code>: deine Spieler-ID und wie viele Wochensiege dieser Browser schon gefeiert hat. Wird nicht gesendet.</li>
+    <li><code>skipgc</code>: nur wenn du die Statistik f&uuml;r deinen Browser abgeschaltet hast (Abschnitt 6). Wird nicht gesendet.</li>
+  </ul>
+  <p>Au&szlig;erdem merkt sich der Sitzungsspeicher (sessionStorage) bis zum Schlie&szlig;en des Tabs zwei Kleinigkeiten: <code>apex_name_asked</code> (die Frage nach deinem Namen wurde schon gezeigt) und <code>apex_phone_ok</code> (der Hinweis f&uuml;r Handys wurde weggeklickt). Beides wird nicht gesendet.</p>
+  <p><b>L&ouml;schen:</b> Im Spiel gibt es dazu keinen eigenen Knopf. Du l&ouml;schst die Daten &uuml;ber die Einstellungen deines Browsers (&bdquo;Websitedaten l&ouml;schen&ldquo; f&uuml;r apex.tablexai.de). Die Daten gelten je Adresse: apex.tablexai.de und apex-jet-nu.vercel.app haben getrennte Speicher. Achtung: Wenn du <code>apex_online_v1</code> l&ouml;schst, kannst du deinen Spieler nicht mehr nutzen. Dein Name und deine L&auml;ufe auf dem Server bleiben davon unber&uuml;hrt (zum L&ouml;schen dort siehe Abschnitt 12).</p>
+  <p><b>Auf anderem Ger&auml;t weiterfahren.</b> Auf Wunsch kopiert das Spiel einen Link in die Zwischenablage, der ID, Schl&uuml;ssel und Namen enth&auml;lt. Diese Angaben stehen im Teil hinter dem &bdquo;#&ldquo;, den der Browser nicht an den Server schickt. Beim &Ouml;ffnen entfernt das Spiel ihn sofort aus der Adresszeile. Wer diesen Link hat, f&auml;hrt als du: Gib ihn nicht weiter.</p>
+
+  <h2>5. ONLINE: BESTENLISTEN, GEISTER, WOCHEN-CHALLENGE, LOBBYS</h2>
+  <p><b>Dein Spieler.</b> Wenn du einen Namen w&auml;hlst, legt der Server einen Spieler an: eine zuf&auml;llige ID, deinen Namen (2 bis 16 Zeichen, gepr&uuml;ft gegen eine Liste beleidigender W&ouml;rter) und einen geheimen Schl&uuml;ssel. Der Schl&uuml;ssel geht einmal an deinen Browser zur&uuml;ck. Auf dem Server wird nur sein Hashwert gespeichert, nicht der Schl&uuml;ssel selbst. Deinen Namen kannst du im Spiel jederzeit &auml;ndern.</p>
+  <p><b>Deine L&auml;ufe.</b> Hast du einen Namen, schickt das Spiel jedes beendete Zeitfahren auf einer Stra&szlig;e und beim Zeitfahren auf einer Rennstrecke jede Runde an den Server, zusammen mit deiner ID und deinem Schl&uuml;ssel. Rennen gegen KI-Gegner und Rennen in einer Lobby werden nicht gesendet. Der Server f&auml;hrt den Lauf mit der Spielphysik nach und pr&uuml;ft so die Zeit. Gespeichert werden:</p>
+  <ul>
+    <li>Strecke, Motorrad, Zeit, Wetter, Datum,</li>
+    <li>Schwierigkeit und Fahrhilfen (Traktionskontrolle, ABS, Wheelie-Kontrolle, Motorbremse, Lenkhilfe),</li>
+    <li>ob du mit Tastatur oder Gamepad gefahren bist (nur &bdquo;Tastatur&ldquo; oder &bdquo;Pad&ldquo;, kein Ger&auml;temodell),</li>
+    <li>die Aufzeichnung des Laufs (deine Eingaben und Positionen &uuml;ber die Zeit). Daraus wird der Geist, gegen den andere fahren k&ouml;nnen.</li>
+  </ul>
+  <p>Gespeichert wird nur dein bester Lauf je Strecke, Motorrad und Wetter auf der aktuellen Fassung der Strecke. Ein besserer ersetzt den alten. Wird eine Strecke &uuml;berarbeitet, bleiben deine L&auml;ufe auf der alten Fassung mit ihren Geistern gespeichert, erscheinen aber nicht mehr auf den Bestenlisten.</p>
+  <p><b>Was &ouml;ffentlich ist.</b> Jeder, der APEX &ouml;ffnet, sieht auf den Bestenlisten deinen Namen mit Zeit, Motorrad, Schwierigkeit, Fahrhilfen, Wetter, Eingabeger&auml;t (Tastatur/Pad), Datum und deinen Abzeichen (Rang, Wochensiege, Rekordkrone). Jeder kann den Geist eines gelisteten Laufs mit deinem Namen laden. Deine Spieler-ID zeigen die Bestenlisten nicht. Wer deine Spieler-ID kennt (zum Beispiel aus einer Lobby), kann beim Server deinen Namen, deinen Rang, deine Medaillen je Strecke, deine Bestzeiten je Strecke und Motorrad und deine Wochensiege abrufen. Namen sind nicht eindeutig: Mehrere Spieler k&ouml;nnen denselben Namen tragen.</p>
+  <p><b>Eigener Platz.</b> Beim Laden der Bestenlisten, der Wochen-Challenge und deiner Abzeichen schickt das Spiel deine Spieler-ID in der Adresse mit, damit dein eigener Platz angezeigt werden kann. Den Schl&uuml;ssel schickt es dabei nicht mit.</p>
+  <p><b>Wochen-Challenge (WOCHE).</b> F&auml;hrst du die Strecke der Woche, wird dein bester Lauf der Woche zus&auml;tzlich in der Wochenliste gespeichert (Woche, Strecke, Motorrad, Wetter, Schwierigkeit, Eingabeger&auml;t, Lenkhilfe, Zeit). Die Wochenliste und der Sieger der Vorwoche sind &ouml;ffentlich.</p>
+  <p><b>Lobbys.</b> F&uuml;r Rennen mit Freunden verbindet sich dein Browser direkt mit dem Echtzeitdienst von Supabase. Wer denselben f&uuml;nfstelligen Lobby-Code kennt, sieht in der Lobby:</p>
+  <ul>
+    <li>deine Spieler-ID und deinen Namen,</li>
+    <li>Motorrad, Strecke, Runden, Wetter und ob du mit Tastatur oder welcher Gamepad-Art (PlayStation, Switch, Xbox, sonstiges) f&auml;hrst,</li>
+    <li>deinen Status (bereit, f&auml;hrt, schaut zu) und deine Ergebnisse,</li>
+    <li>w&auml;hrend des Rennens laufend Position, Tempo und Eingaben deines Motorrads,</li>
+    <li>einen Nachweis, dass du der echte Inhaber deines Namens bist. Dieser ist aus deinem Schl&uuml;ssel abgeleitet und gilt nur f&uuml;r diese Lobby und wenige Tage (der Server erkennt ihn am Vortag, am Tag selbst und am Folgetag an). Der Schl&uuml;ssel selbst geht nie in die Lobby.</li>
+  </ul>
+  <p>Damit neben den Namen die Abzeichen der Fahrer erscheinen, fragt dein Browser in einer Lobby den Server von APEX nach ihrem Rang. Dabei stehen in der Adresse die Spieler-IDs und Nachweise von bis zu acht Fahrern der Lobby, der Lobby-Code und die Strecke. So gehen auch deine ID und dein Nachweis &uuml;ber die Browser der anderen Fahrer an den Server.</p>
+  <p>Diese Lobby-Daten werden nicht in der Datenbank gespeichert. Sie bestehen nur, solange du in der Lobby bist. Supabase verarbeitet f&uuml;r die Verbindung deine IP-Adresse und deinen User-Agent (Abschnitt 7).</p>
+  <p><b>Wo die Daten liegen.</b> Die Datenbank betreibt Supabase f&uuml;r mich als Auftragsverarbeiter. Vertragspartner ist nach Angaben von Supabase die Supabase Pte. Ltd. (Singapur), unterst&uuml;tzt von der Supabase, Inc. (USA). Die Datenbank liegt in einem Rechenzentrum von Amazon Web Services in Frankfurt am Main (Region eu-central-1). Dein Browser spricht au&szlig;er f&uuml;r Lobbys nicht direkt mit der Datenbank, sondern nur mit den Server-Funktionen von APEX. Supabase sieht bei diesen Anfragen nur den Server, nicht deine IP-Adresse. In der Datenbank gibt es keine Spalte f&uuml;r IP-Adressen oder User-Agents.</p>
+
+  <h2>6. STATISTIK (GOATCOUNTER)</h2>
+  <p>Um zu wissen, wie viele Menschen APEX spielen und woher sie kommen, z&auml;hlt APEX Besuche der Spielseite mit <a href="https://www.goatcounter.com" target="_blank" rel="noopener">GoatCounter</a>. GoatCounter l&auml;uft auf dem eigenen Server. Die Daten gehen an keinen Dritten. Es werden keine Cookies gesetzt und f&uuml;r das Z&auml;hlen nichts auf deinem Ger&auml;t gespeichert.</p>
+  <p>Beim Laden der Spielseite schickt dein Browser einmal an die eigene Adresse <code>/count</code>: die Seite, von der du kommst (Referrer), den Seitentitel, die Bildschirmbreite, einen Hinweis, ob ein automatisiertes Programm die Seite &ouml;ffnet, und die Parameter der Adresse nach dem &bdquo;?&ldquo; (zum Beispiel einen Lobby-Code). Von diesen Parametern beh&auml;lt GoatCounter nur Kampagnen-Angaben wie <code>utm_source</code> oder <code>utm_campaign</code>. Dazu kommen wie bei jedem Aufruf IP-Adresse, User-Agent und die Spracheinstellung deines Browsers.</p>
+  <p>Gespeichert werden nur zusammengefasste Z&auml;hlungen: Herkunftsseite, Browser und Betriebssystem (aus dem User-Agent abgeleitet, nicht der User-Agent selbst), Bildschirmgr&ouml;&szlig;e, Sprache (aus der Spracheinstellung deines Browsers) und Land (aus der IP-Adresse abgeleitet). Die IP-Adresse wird nicht gespeichert. Damit ein Besucher nicht mehrfach gez&auml;hlt wird, verkn&uuml;pft GoatCounter IP-Adresse und User-Agent im Arbeitsspeicher mit einer zuf&auml;lligen Nummer. Diese Verkn&uuml;pfung verf&auml;llt 8 Stunden nach deinem letzten Besuch. Wird GoatCounter neu gestartet, legt es sie f&uuml;r die Dauer des Neustarts auf dem Server ab und l&ouml;scht sie beim Start wieder.</p>
+  <p>Gez&auml;hlt wird nur die Spielseite, nicht Impressum, Datenschutz oder Credits, und nicht die Adresse bei Vercel. Die zusammengefassten Z&auml;hlungen werden ohne feste Frist aufbewahrt. Sie lassen keinen R&uuml;ckschluss auf dich zu.</p>
+  <p><b>Abschalten:</b> &Ouml;ffne <a href="index.html#toggle-goatcounter">apex.tablexai.de/#toggle-goatcounter</a>. Dann merkt sich dein Browser im localStorage (<code>skipgc</code>), dass er nicht gez&auml;hlt werden soll. Ein erneuter Aufruf derselben Adresse schaltet das Z&auml;hlen wieder ein.</p>
+
+  <h2>7. INHALTE VON DRITTEN</h2>
+  <p>Das Spiel l&auml;dt seine Dateien und Bibliotheken vom eigenen Server und nutzt nur die Schriften deines Systems. Fremde Server kommen nur ins Spiel, wenn du eine Lobby &ouml;ffnest:</p>
+  <ul>
+    <li><b>jsDelivr</b> (cdn.jsdelivr.net, betrieben von der Volentio JSD Limited, England), ersatzweise <b>unpkg</b> (unpkg.com): Beim ersten Betreten einer Lobby l&auml;dt dein Browser von dort die Programmbibliothek von Supabase. Der Anbieter erh&auml;lt dabei wie bei jedem Abruf deine IP-Adresse, deinen User-Agent und gegebenenfalls die Adresse der Spielseite. Diese Netze haben Server weltweit, auch au&szlig;erhalb der EU. Mit diesen Anbietern habe ich keinen Vertrag.</li>
+    <li><b>Supabase</b> (ggqhxbnxbvsxgnznatow.supabase.co): die Echtzeitverbindung der Lobby (Abschnitt 5). Supabase und der vorgeschaltete Netzwerkdienst Cloudflare, Inc. (USA), der f&uuml;r Supabase als Unterauftragsverarbeiter arbeitet, erhalten deine IP-Adresse und deinen User-Agent. Supabase verarbeitet sie in meinem Auftrag und h&auml;lt sie in seinen Protokollen nach eigenen Angaben je nach Tarif 1 Tag (kostenloser Tarif) oder 7 Tage (Pro-Tarif) vor (Abschnitt 10).</li>
+  </ul>
+  <p>Sonst werden keine Inhalte Dritter geladen: keine Web-Schriften, keine Karten, keine Videos, keine Werbung, keine sozialen Netzwerke.</p>
+
+  <h2>8. LINKS NACH AUSSEN</h2>
+  <p>Die Seiten Credits und Impressum verlinken auf andere Websites, zum Beispiel Sketchfab, CGTrader, Creative Commons, OpenStreetMap, geodaten.bayern.de, Mapillary, GitHub und Online-Impressum. Diese Seiten werden erst aufgerufen, wenn du einen Link anklickst. Dann gelten die Datenschutzbestimmungen ihrer Betreiber.</p>
+
+  <h2>9. ZWECKE UND RECHTSGRUNDLAGEN</h2>
+  <ul>
+    <li><b>Auslieferung der Seite, Server-Protokolle, Zwischenspeicher, Missbrauchsschutz</b> (Abschnitt 3): ein stabiler, sicherer Betrieb. Rechtsgrundlage ist mein berechtigtes Interesse nach Art. 6 Abs. 1 lit. f DSGVO.</li>
+    <li><b>Speichern im Browser</b> (Abschnitt 4): Das Speichern und Auslesen auf deinem Ger&auml;t ist unbedingt erforderlich, damit das Spiel die von dir gew&uuml;nschten Funktionen bietet (Einstellungen, Bestzeiten, dein Spieler, das Abschalten der Statistik). Grundlage ist &sect; 25 Abs. 2 Nr. 2 TDDDG. Die weitere Verarbeitung st&uuml;tzt sich auf Art. 6 Abs. 1 lit. b DSGVO.</li>
+    <li><b>Online-Funktionen</b> (Abschnitt 5): Spieler, Bestenlisten, Geister, Wochen-Challenge und Lobbys, einschlie&szlig;lich der Ver&ouml;ffentlichung von Name und Zeiten, die zu diesen Funktionen geh&ouml;rt. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO (Bereitstellung der Funktionen, die du nutzt). Die Pr&uuml;fung der L&auml;ufe gegen Betrug st&uuml;tzt sich zus&auml;tzlich auf Art. 6 Abs. 1 lit. f DSGVO (faire Bestenlisten).</li>
+    <li><b>Statistik</b> (Abschnitt 6): zu wissen, wie viele Menschen das Spiel nutzen und wie sie es finden. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO. Das Z&auml;hlskript speichert nichts auf deinem Ger&auml;t, liest aber aus deinem Browser die Bildschirmbreite und ob er von einem Programm ferngesteuert wird. Dieses Auslesen st&uuml;tze ich auf &sect; 25 Abs. 2 Nr. 2 TDDDG. Du kannst das Z&auml;hlen jederzeit abschalten (Abschnitt 6).</li>
+    <li><b>Laden der Lobby-Bibliothek</b> (Abschnitt 7): damit die Lobby, die du &ouml;ffnest, ihre Echtzeitverbindung aufbauen kann. Die Bibliothek kommt aus einem weltweiten Auslieferungsnetz, mit einer zweiten Adresse als Ausweichweg. Rechtsgrundlage ist mein berechtigtes Interesse nach Art. 6 Abs. 1 lit. f DSGVO.</li>
+    <li><b>Vercel</b> (Abschnitt 3): Betrieb der fr&uuml;heren Adresse bis zur Abschaltung. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO.</li>
+    <li><b>E-Mails an mich</b>: Ich verwende deine Nachricht und Adresse nur, um dein Anliegen zu bearbeiten. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO, bei Anfragen zu deinen Rechten Art. 6 Abs. 1 lit. c DSGVO.</li>
+  </ul>
+
+  <h2>10. SPEICHERDAUER</h2>
+  <ul>
+    <li><b>Zugriffs- und Fehlerprotokoll des Webservers:</b> etwa zwei Wochen, sp&auml;testens 15 Tage.</li>
+    <li><b>Fehlermeldungen der Server-Funktionen:</b> ohne IP-Adresse, begrenzt auf eine feste Gr&ouml;&szlig;e. &Auml;ltere Meldungen werden &uuml;berschrieben.</li>
+    <li><b>Missbrauchsschutz (Hashwert der IP-Adresse, Z&auml;hler je Spieler-ID):</b> in der Regel bis etwa einen Tag.</li>
+    <li><b>Zwischenspeicher:</b> Bestenlisten Sekunden, Geister bis zu einem Tag.</li>
+    <li><b>Spieler (ID, Name, Hashwert des Schl&uuml;ssels):</b> bis zur L&ouml;schung auf deine Anfrage. Es gibt keine automatische L&ouml;schung, damit Bestenlisten und Wochenlisten dauerhaft bestehen bleiben.</li>
+    <li><b>L&auml;ufe und Geister:</b> bis sie durch einen besseren Lauf derselben Strecke (in derselben Fassung), desselben Motorrads und desselben Wetters ersetzt werden, sonst bis zur L&ouml;schung auf deine Anfrage. L&auml;ufe auf einer &auml;lteren Fassung einer Strecke werden nicht mehr ersetzt und bleiben bis zur L&ouml;schung auf deine Anfrage.</li>
+    <li><b>Wochen-Challenge:</b> ein Eintrag je Woche bis zur L&ouml;schung auf deine Anfrage.</li>
+    <li><b>Lobby-Daten:</b> nur w&auml;hrend du in der Lobby bist.</li>
+    <li><b>Statistik:</b> Verkn&uuml;pfung von IP-Adresse und User-Agent bis 8 Stunden nach dem letzten Besuch. Zusammengefasste Z&auml;hlungen ohne feste Frist.</li>
+    <li><b>Daten in deinem Browser:</b> bis du sie l&ouml;schst. Sitzungsspeicher bis zum Schlie&szlig;en des Tabs.</li>
+    <li><b>Vercel-Protokolle:</b> nach Angaben von Vercel je nach Tarif zwischen einer Stunde und einigen Tagen.</li>
+    <li><b>Protokolle von Supabase (Lobby-Verbindung):</b> nach Angaben von Supabase je nach Tarif 1 Tag (kostenloser Tarif) oder 7 Tage (Pro-Tarif).</li>
+    <li><b>E-Mails an mich:</b> bis dein Anliegen erledigt ist, danach l&ouml;sche ich sie. Anfragen zu deinen Rechten bewahre ich zum Nachweis bis zu drei Jahre auf.</li>
+  </ul>
+
+  <h2>11. EMPF&Auml;NGER UND DRITTL&Auml;NDER</h2>
+  <ul>
+    <li><b>netcup GmbH</b>, Karlsruhe (Deutschland): Hosting des Servers.</li>
+    <li><b>Supabase</b> (Supabase Pte. Ltd., Singapur, mit der Supabase, Inc., USA): Datenbank und Lobby-Echtzeitdienst, als mein Auftragsverarbeiter. Die Datenbank liegt in Frankfurt am Main (Amazon Web Services). Die Verbindungen laufen &uuml;ber Cloudflare, Inc. (USA), einen Unterauftragsverarbeiter von Supabase.</li>
+    <li><b>Vercel Inc.</b> (USA): Auslieferung der fr&uuml;heren Adresse, Server-Funktionen in Frankfurt am Main, bis zur Abschaltung.</li>
+    <li><b>jsDelivr</b> (Volentio JSD Limited, England) <b>und unpkg</b>: Auslieferung der Lobby-Bibliothek, nur beim Betreten einer Lobby.</li>
+    <li><b>Google</b> (Gmail): Mein E-Mail-Postfach liegt bei Gmail. Wenn du mir schreibst, verarbeitet Google deine Nachricht und deine Adresse.</li>
+    <li><b>Online-Impressum</b>: stellt meine Postanschrift (c/o) und das Kontaktformular bereit. Was du in das Formular eingibst, geht an diesen Anbieter und von dort an mich.</li>
+    <li><b>Andere Spieler und Besucher</b>: Sie sehen, was in Abschnitt 5 als &ouml;ffentlich beschrieben ist.</li>
+  </ul>
+  <p><b>&Uuml;bermittlung in Drittl&auml;nder.</b> Auch wenn die Daten in Frankfurt verarbeitet werden, l&auml;sst sich ein Zugriff aus L&auml;ndern au&szlig;erhalb der EU nicht ausschlie&szlig;en. Daf&uuml;r gilt:</p>
+  <ul>
+    <li><b>Supabase</b> (Singapur und USA, mit Cloudflare): Grundlage der &Uuml;bermittlung nach Singapur und in die USA sind die EU-Standardvertragsklauseln (Art. 46 Abs. 2 lit. c DSGVO, Beschluss (EU) 2021/914), die Teil des Auftragsverarbeitungsvertrags von Supabase sind. Den Vertrag ver&ouml;ffentlicht Supabase unter <a href="https://supabase.com/legal/dpa" target="_blank" rel="noopener">supabase.com/legal/dpa</a>.</li>
+    <li><b>Vercel</b> (USA): Vercel Inc. ist nach eigenen Angaben nach dem EU-US Data Privacy Framework zertifiziert. Grundlage ist der Angemessenheitsbeschluss der EU-Kommission vom 10. Juli 2023 (Art. 45 DSGVO).</li>
+    <li><b>Google</b> (USA): Google LLC ist nach eigenen Angaben nach dem EU-US Data Privacy Framework zertifiziert. Grundlage ist derselbe Angemessenheitsbeschluss.</li>
+    <li><b>jsDelivr und unpkg</b>: Diese Netze betreiben Server weltweit, sodass deine IP-Adresse auch au&szlig;erhalb der EU verarbeitet werden kann. F&uuml;r diese Abrufe kann ich weder einen Angemessenheitsbeschluss noch Garantien nach Art. 46 DSGVO nennen. Wenn du das vermeiden willst, betritt keine Lobby.</li>
+  </ul>
+  <p>Ob ein Unternehmen nach dem Data Privacy Framework zertifiziert ist, kannst du unter <a href="https://www.dataprivacyframework.gov" target="_blank" rel="noopener">dataprivacyframework.gov</a> nachsehen.</p>
+
+  <h2>12. DEINE RECHTE</h2>
+  <p>Du hast das Recht auf Auskunft &uuml;ber deine Daten (Art. 15 DSGVO), auf Berichtigung (Art. 16), auf L&ouml;schung (Art. 17), auf Einschr&auml;nkung der Verarbeitung (Art. 18) und auf Daten&uuml;bertragbarkeit (Art. 20).</p>
+  <p><b>Widerspruch (Art. 21 DSGVO):</b> Soweit eine Verarbeitung auf meinem berechtigten Interesse beruht (Art. 6 Abs. 1 lit. f), kannst du ihr aus Gr&uuml;nden, die sich aus deiner besonderen Situation ergeben, jederzeit widersprechen. Schreib mir dazu eine E-Mail (Adresse im <a href="impressum.html">Impressum</a>). Ich verarbeite die Daten dann nicht mehr, es sei denn, ich kann zwingende schutzw&uuml;rdige Gr&uuml;nde nachweisen, die deine Interessen, Rechte und Freiheiten &uuml;berwiegen, oder die Verarbeitung dient der Geltendmachung, Aus&uuml;bung oder Verteidigung von Rechtsanspr&uuml;chen. Die Statistik kannst du au&szlig;erdem selbst abschalten (Abschnitt 6).</p>
+  <p><b>So geht es praktisch:</b></p>
+  <ul>
+    <li><b>Name &auml;ndern:</b> direkt im Spiel &uuml;ber deinen Namen in der Ecke des Men&uuml;s.</li>
+    <li><b>Daten im Browser l&ouml;schen:</b> &uuml;ber die Einstellungen deines Browsers (Abschnitt 4).</li>
+    <li><b>Spieler und L&auml;ufe auf dem Server l&ouml;schen, Auskunft:</b> Daf&uuml;r gibt es im Spiel noch keine Funktion. Schreib mir eine E-Mail (Adresse im <a href="impressum.html">Impressum</a>) mit deinem Spielernamen. Weil Namen, Zeiten und Strecken &ouml;ffentlich sind, beweisen sie nicht, dass der Spieler dir geh&ouml;rt. Ich antworte dir deshalb mit einem Codewort. &Auml;ndere deinen Namen im Spiel f&uuml;r kurze Zeit in dieses Codewort. Das kann nur der Browser, der deinen Schl&uuml;ssel hat. So sehe ich, welcher Spieler deiner ist. Schick mir niemals den Link zum Weiterfahren auf einem anderen Ger&auml;t (Abschnitt 4), denn er enth&auml;lt deinen Schl&uuml;ssel. Danach gebe ich dir Auskunft oder l&ouml;sche deinen Spieler von Hand in der Datenbank. Beim L&ouml;schen werden auch alle deine L&auml;ufe, Geister und Wochen-Eintr&auml;ge gel&ouml;scht. Bereits zwischengespeicherte Geister k&ouml;nnen danach noch bis zu einem Tag abrufbar sein. L&ouml;sche die Daten im Browser erst, wenn ich die L&ouml;schung best&auml;tigt habe, sonst kannst du nicht mehr nachweisen, dass der Spieler deiner ist. Danach l&ouml;sche sie aber (Abschnitt 4), sonst versucht das Spiel weiter, L&auml;ufe f&uuml;r den gel&ouml;schten Spieler zu senden, und das schl&auml;gt fehl. Wenn du danach wieder einen Namen w&auml;hlst, bekommst du einen neuen Spieler.</li>
+  </ul>
+  <p><b>Beschwerde:</b> Du kannst dich bei einer Datenschutz-Aufsichtsbeh&ouml;rde beschweren, zum Beispiel bei der Beh&ouml;rde deines Wohnorts.</p>
+
+  <h2>13. FREIWILLIGKEIT, KEINE AUTOMATISIERTEN ENTSCHEIDUNGEN</h2>
+  <p>Du musst keine Daten angeben. APEX l&auml;sst sich ohne Namen spielen, dann ohne Bestenlisten-Eintrag, Wochen-Challenge und Lobbys. F&uuml;r diese Online-Funktionen brauchst du einen Namen, und deine L&auml;ufe werden wie in Abschnitt 5 beschrieben gespeichert und ver&ouml;ffentlicht.</p>
+  <p>Es gibt keine automatisierte Entscheidungsfindung und kein Profiling im Sinne von Art. 22 DSGVO. Der Server pr&uuml;ft L&auml;ufe nur automatisch darauf, ob sie mit der Spielphysik zusammenpassen, bevor sie auf die Bestenliste kommen.</p>
+
+  <h2>14. STAND</h2>
+  <p>Dezember 2026</p>
+
+  <a class="back" href="index.html">&larr; ZUM SPIEL</a>
 </main>
 </body>
 </html>

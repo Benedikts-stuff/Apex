@@ -41,7 +41,12 @@ try {
     } }
   { const r = spawnSync(process.execPath, [path.join(ROOT, 'tools/ui/deploy.test.js')], { encoding: 'utf8' });
     ok(r.status === 0, 'the legal pages, the credits page and every other file the page loads survive .vercelignore (tools/ui/deploy.test.js)' + (r.status ? '\n' + r.stdout : '')); }
-  for (const f of ['impressum.html', 'datenschutz.html']) { const r = await fetch('http://127.0.0.1:' + srv.port + '/' + f); const t = await r.text(); ok(r.ok && t.includes('Text folgt') && t.includes('index.html') && t.includes('style.css'), f + ' is served, with the placeholder, the look and a link back'); }
+  // the legal texts (LAUNCH_CHECKLIST section 2, 14.12.): real text, no placeholder; the Impressum as on benedikt-engel.me/imprint, the privacy text naming every data flow
+  const LEGAL = { 'impressum.html': ['Benedikt Engel', '&sect; 5 DDG', 'Europaring 90', '53757 Sankt Augustin', 'mailto:', 'datenschutz.html'],
+    'datenschutz.html': ['Benedikt Engel', 'Europaring 90', 'Supabase', 'GoatCounter', 'localStorage', 'impressum.html'] };
+  for (const [f, need] of Object.entries(LEGAL)) { const r = await fetch('http://127.0.0.1:' + srv.port + '/' + f); const t = await r.text();
+    ok(r.ok && !/Text folgt|class="todo"/.test(t) && t.includes('href="index.html"') && t.includes('style.css'), f + ' is served, with real text (no placeholder), the look and a link back');
+    const miss = need.filter((k) => !t.includes(k)); ok(!miss.length, f + ' names ' + need.join(', ') + (miss.length ? ' (missing: ' + miss.join(', ') + ')' : '')); }
   page = await openGame(srv.port, { settings: { track: 'waldring', bike: 'corsa', pick: 'tt', lang: 'de' }, size: [1280, 720] });
   await page.waitFor('window.APEX && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")', 120000);
   ok(await page.ev('document.getElementById("phone").classList.contains("hidden")'), 'no phone notice on a desktop page');
