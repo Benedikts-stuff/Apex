@@ -86,8 +86,8 @@
   Object.assign(STR.en, { lbReadyMark: 'ready ✓', lbWatchWait: 'WATCHING', devName: { keys: 'Keyboard', xbox: 'Xbox controller', ps: 'PlayStation controller', switch: 'Switch controller', generic: 'Controller' } });
   // continue on another device (a link with your player in its fragment). Copy by hand: Cmd C on a Mac, Ctrl C elsewhere
   const COPY_KEY = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || '') ? '⌘C' : null;
-  Object.assign(STR.de, { trItem: 'AUF ANDEREM GERÄT WEITERFAHREN', trTake: 'Als %n weiterfahren? Die Zeiten dieses Browsers gehen verloren.', trWarn: 'Wer diesen Link hat, fährt unter deinem Namen.', trYes: 'JA', trNo: 'NEIN', trKick: 'WEITERFAHREN', trHint: 'Deine Zeiten hängen an diesem Browser.', trShowNav: [[COPY_KEY || 'Strg C', 'KOPIEREN'], ['Enter', 'OK'], ['Esc', 'ZU']], trShowNavPad: [['{confirm}', 'OK'], ['{back}', 'ZU']], trNav: [['← →', 'WÄHLEN'], ['Enter', 'OK'], ['Esc', 'NEIN']], trNavPad: [['D-Pad', 'WÄHLEN'], ['{confirm}', 'OK'], ['{back}', 'NEIN']] });
-  Object.assign(STR.en, { trItem: 'CONTINUE ON ANOTHER DEVICE', trTake: 'Continue as %n? The times of this browser will be lost.', trWarn: 'Whoever has this link rides under your name.', trYes: 'YES', trNo: 'NO', trKick: 'CONTINUE', trHint: 'Your times are tied to this browser.', trShowNav: [[COPY_KEY || 'Ctrl C', 'COPY'], ['Enter', 'OK'], ['Esc', 'CLOSE']], trShowNavPad: [['{confirm}', 'OK'], ['{back}', 'CLOSE']], trNav: [['← →', 'SELECT'], ['Enter', 'OK'], ['Esc', 'NO']], trNavPad: [['D-Pad', 'SELECT'], ['{confirm}', 'OK'], ['{back}', 'NO']] });
+  Object.assign(STR.de, { trItem: 'AUF ANDEREM GERÄT WEITERFAHREN', trTake: 'Als %n weiterfahren? Die Zeiten dieses Browsers gehen verloren.', trWarn: 'Wer diesen Link hat, fährt unter deinem Namen.', trYes: 'JA', trNo: 'NEIN', trKick: 'WEITERFAHREN', trHint: 'Deine Zeiten hängen an diesem Browser.', saveT: 'SICHERE DEINEN FORTSCHRITT', saveHint: 'Deine Zeiten liegen nur in diesem Browser. Der Link unter %i (Menü unten) hebt sie auf.', saveToast: 'Sichere deinen Fortschritt: Menü unten, %i', trShowNav: [[COPY_KEY || 'Strg C', 'KOPIEREN'], ['Enter', 'OK'], ['Esc', 'ZU']], trShowNavPad: [['{confirm}', 'OK'], ['{back}', 'ZU']], trNav: [['← →', 'WÄHLEN'], ['Enter', 'OK'], ['Esc', 'NEIN']], trNavPad: [['D-Pad', 'WÄHLEN'], ['{confirm}', 'OK'], ['{back}', 'NEIN']] });
+  Object.assign(STR.en, { trItem: 'CONTINUE ON ANOTHER DEVICE', trTake: 'Continue as %n? The times of this browser will be lost.', trWarn: 'Whoever has this link rides under your name.', trYes: 'YES', trNo: 'NO', trKick: 'CONTINUE', trHint: 'Your times are tied to this browser.', saveT: 'SAVE YOUR PROGRESS', saveHint: 'Your times live only in this browser. The link under %i (bottom of the menu) keeps them.', saveToast: 'Save your progress: bottom of the menu, %i', trShowNav: [[COPY_KEY || 'Ctrl C', 'COPY'], ['Enter', 'OK'], ['Esc', 'CLOSE']], trShowNavPad: [['{confirm}', 'OK'], ['{back}', 'CLOSE']], trNav: [['← →', 'SELECT'], ['Enter', 'OK'], ['Esc', 'NO']], trNavPad: [['D-Pad', 'SELECT'], ['{confirm}', 'OK'], ['{back}', 'NO']] });
   Object.assign(STR.de, { replay: 'WIEDERHOLUNG', replayHint: [['C', 'Kamera'], ['Esc', 'beenden']], replayHintNet: [['← →', 'Fahrer'], ['C', 'Kamera'], ['Esc', 'beenden']] }); Object.assign(STR.en, { replay: 'REPLAY', replayHint: [['C', 'Camera'], ['Esc', 'Stop']], replayHintNet: [['← →', 'Rider'], ['C', 'Camera'], ['Esc', 'Stop']] });
   Object.assign(STR.de, { board: 'BESTENLISTE', allBikes: 'ALLE BIKES',
     nameSet: 'NAME FESTLEGEN', nameAsk: 'Dein Name für die Bestenliste', nameHint: '2 bis 16 Zeichen · Enter: OK · Esc: abbrechen', nameErr: 'Das ging nicht. Anderer Name, oder keine Verbindung?',
@@ -1792,6 +1792,7 @@
       if (r.kept) {
         boardOf(c.track, 'all', true); boardOf(c.track, c.bike, true); c.best = Math.min(c.best, r.best / 1000); const k = r.rankAll || r.rank;
         if (r.improved && k && !wkUp && !late) toast(T.lapOk + ' · ' + T.place + ' ' + k.place + ' ' + T.of + ' ' + k.of, 'purple');
+        if (saveOnce()) setTimeout(() => toast(T.saveToast.replace('%i', T.trItem), '', 6000), 5000);      // (after the lap's toast and a better standing's)
         // a better medal here or a new rank (Design G; a lap has no results screen): your standing asked again, what got better as a toast of its
         // own once the lap's has been seen (2.3 s: one toast at a time, a second one would replace the first at once)
         if (r.improved) { const old = O.mine, at = k || wkUp || late ? performance.now() + 2300 : 0; O.loadMine().then((m) => { mineWins(); const up = standingUp(old, m, c.track), txt = [up.tier && upTier(up.tier, c.track), up.badge && upBadge(up.badge)].filter(Boolean).join(' · '); if (txt) setTimeout(() => toast(txt, 'purple', 3500), Math.max(0, at - performance.now())); }); }
@@ -1807,6 +1808,8 @@
     for (let i = 0; i < g.lead && !G.ghostRep.done; i++) G.ghostRep.step();      // up to its line; the step running now takes it across
     const gb = G.ghostRep.b; gb._px = gb.x; gb._pz = gb.z; gb._py = gb.y; gb._pyaw = gb.yaw; gb._plean = gb.lean; gb._ppitch = gb.pitch;
   }
+  // „Sichere deinen Fortschritt“: true once per browser, the first time the board keeps a time of yours (the transfer link keeps it all)
+  function saveOnce() { try { if (localStorage.getItem('apex_save_hint')) return false; localStorage.setItem('apex_save_hint', '1'); return true; } catch (e) { return false; } }
   // a finished time trial to the leaderboard: the server rides the tape again; the result screen shows what came of it
   function submitRun() {
     const a = G.subArgs, O = AX.Online; if (!a) return;
@@ -1815,7 +1818,7 @@
       if (!up) { G.sub = { state: 'off' }; return; }
       if (!O.hasName()) { G.sub = { state: 'noname' }; return; }
       return O.submit(a.track, a.bike, a.time, a.tape, a.week).then((r) => {
-        G.sub = { state: r.ok ? 'ok' : 'fail', r }; if (r.ok) boardOf(a.track, 'all', true);
+        G.sub = { state: r.ok ? 'ok' : 'fail', r, save: !!(r.ok && r.kept && saveOnce()) }; if (r.ok) boardOf(a.track, 'all', true);
         if (r.ok && r.week && r.week.counted && r.week.improved) weekOf(true);      // (a WOCHE ride with a better place: the week's list asked again)
         // a new best: your standing asked again; what got better (a medal on this track, your rank) is the results' moment (Design G; nothing waits on it)
         if (r.ok && r.kept && r.improved) { const u = G.sub, old = O.mine; O.loadMine().then((m) => { mineWins(); if (G.sub !== u) return; u.up = Object.assign(standingUp(old, m, a.track), { track: a.track }); if (u.up.tier || u.up.badge) renderSub(); }); }
@@ -1834,6 +1837,7 @@
       else if (u.state === 'ok') {
         const r = u.r, pl = (k) => (k ? T.place + ' ' + k.place + ' ' + T.of + ' ' + k.of : '');
         h = upHtml(u.up) + weekLine(r.week, G.subArgs.wkTest === true) + '<div>' + (r.improved ? '<b>' + T.subNew + '</b>' : T.subOld.replace('%t', AX.formatTime(r.best / 1000))) + '</div><div>' + escH(AX.BIKES[S.bike].name) + ': ' + pl(r.rank) + (r.rankAll ? ' · ' + T.allB + ': ' + pl(r.rankAll) : '') + '</div>';
+        if (u.save) h += '<div><b>' + T.saveT + '</b> ' + escH(T.saveHint.replace('%i', T.trItem)) + '</div>';
         const e = boardOf(G.subArgs.track, 'all'), B = e.j, mp = B && B.me && B.me.place;
         if (B && B.rows.length && !G.net) h += boardRows(B.rows, [1, 2, 3, mp - 2, mp - 1, mp, mp + 1].filter((x) => x > 0), e);      // (after a race with friends their table comes first)
       }
