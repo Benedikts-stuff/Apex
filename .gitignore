@@ -48,3 +48,6 @@ blender/renders/*_old.json
 blender/renders/duetto_export.json
 blender/renders/supermoto_export.json
 blender/renders/rider_export.json
+
+# a saved web page, not part of the game
+/Google Style Guides*.html
