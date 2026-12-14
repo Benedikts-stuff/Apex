@@ -34,7 +34,7 @@ never fetches map data itself. Design: `docs/superpowers/specs/2026-11-24-real-h
     node tools/realroad/test/terrain_shader_same.check.js [baseline-rev]                  # the old tracks' terrain shader is unchanged
     node tools/phys/run.js alt --check                                                    # the old tracks ride bit for bit as before
 
-`terrain_shader_same.check.js` compares against the given revision (default 330d54f while it exists, else the merge-base with main).
+`terrain_shader_same.check.js` compares against the given revision (default 10c8390 while it exists, else the merge-base with main).
 The other `*.check.js` files (ground, world, dressing) are run by hand the same way: `node tools/realroad/test/<name>.check.js`.
 
 Browser checks: `python3 serve.py 8651`, set `vol: 0` in `localStorage.apex3_settings`, start a race on the Kesselberg, then paste

@@ -141,7 +141,7 @@ function check(id, K) {
   // falling away behind it; a retaining wall's foot is the road's ditch, not the cut it holds. Part E: and rock faces (3), out to
   // bar + 0.6, the foot of the face: no grass bank of the DEM's smeared cliff in front of the rock)
   // across, easing in over the first and last 2 samples of a run (weights 1/3, 2/3). Every other sample-side keeps the ground of
-  // 3e18e56 exactly (g0: its groundAt, copied here); the barrier line (bar) itself is untouched
+  // 39ca3b6 exactly (g0: its groundAt, copied here); the barrier line (bar) itself is untouched
   {
     const sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
     const g0 = (i, d) => {

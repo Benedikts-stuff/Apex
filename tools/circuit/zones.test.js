@@ -34,7 +34,7 @@ function ztestDef(full) {
 }
 module.exports = { ztestDef };
 
-/* the hashes of the bare ztest (no new fields) built by the code before Task 3 (commit 19cdbc3): run in a scratch script that loads
+/* the hashes of the bare ztest (no new fields) built by the code before Task 3 (commit c65f74c): run in a scratch script that loads
    lib.js, then that commit's js/track.js over it, registers ztestDef(false) and prints bareHashes(new AX.Track('ztest')) */
 const crypto = require('crypto');
 const hashArr = (a) => crypto.createHash('sha1').update(Buffer.from(Float64Array.from(a).buffer)).digest('hex').slice(0, 16);
@@ -46,7 +46,7 @@ function bareHashes(t) {
 module.exports.bareHashes = bareHashes;
 const BARE = { py: '322175cd6cdc060b', ld: '31a964f44fbfc32e', kerb0: '0af1e87dc7d066ee', kerb1: '47d9dc573fa31a14', kerbWd0: 'ffd025f945999e53',
   kerbWd1: 'cdd3101663583906', bar0: 'd74bcfd5af060735', bar1: '6106dcfc05d55a3c', g00: '4ff2e85202f23980', g01: '53c92d26a4bca9dd', g10: '5fe3d17b062b5991',
-  g11: '4ff9f9498c28ac02', barType0: 'cdf2ec555d7092cf', barType1: '9ad275ce906b930d' };      // (from commit 19cdbc3's track.js, see above)
+  g11: '4ff9f9498c28ac02', barType0: 'cdf2ec555d7092cf', barType1: '9ad275ce906b930d' };      // (from commit c65f74c's track.js, see above)
 
 if (require.main === module) {
   let fails = 0;

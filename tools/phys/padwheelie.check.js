@@ -1,8 +1,8 @@
 /* Wheelies as they really go (Benedikt, 2026-11-30): the higher the front, the less the engine has to lift, so the faster it climbs -
    held wide open it runs away and loops; a skilled rider rides it on the throttle and the rear brake, and creeping a little past the
    tipping point (pBal = atan2(cgB, cgH)) the rear brake still saves it; braking in a wheelie brings the front down fast. History: before, the front reached the tipping point 0.13 -
-   0.24 s after 20 degrees, too fast for anyone; a catch that never let it go over (3888a9d) took the skill away; heavy damping
-   (a42d1f3) made it climb at an even pace - not like a wheelie.
+   0.24 s after 20 degrees, too fast for anyone; a catch that never let it go over (1231420) took the skill away; heavy damping
+   (c59bd27) made it climb at an even pace - not like a wheelie.
      node tools/phys/padwheelie.check.js */
 'use strict';
 const assert = require('assert');

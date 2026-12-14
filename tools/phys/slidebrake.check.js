@@ -1,9 +1,9 @@
-/* Braking in a slide, by the slide angle (Benedikt, 2026-11-30): upright and straight the brakes bite 10 % harder than before b0636ea;
+/* Braking in a slide, by the slide angle (Benedikt, 2026-11-30): upright and straight the brakes bite 10 % harder than before 68f3a16;
    with the rear stepping out the bike slows less than it would straight - 5 % at a slide angle of about 5 degrees, growing to 15 % from
    20 degrees on (a slightly smearing rear still helps; one standing right across only scrubs). What slows it along its path counts:
    the brakes along the bike and the sliding tyre's sideways force together (bike.brkAlong), against what braking straight would give
    at this lean (bike.brkRef). Before: the slide got its sideways force on top of full braking and braked 5 - 17 % HARDER than straight;
-   a flat 46 % less braking (b0636ea) felt like ice.
+   a flat 46 % less braking (68f3a16) felt like ice.
    The runs are the catalogue's keysBrake (tools/phys/manoeuvres.js): keys, no aids, full brake from 30 m/s; 'held' steers into it and
    holds it, 'taps' taps the steering.
      node tools/phys/slidebrake.check.js */
@@ -12,7 +12,7 @@ const assert = require('assert');
 const L = require('./lib.js'), DEG = L.DEG;
 const { M } = require('./manoeuvres.js');
 const BIKES = ['corsa', 'strada', 'saetta', 'fumo', 'duetto', 'supermoto', 'rally', 'terra'];
-const STRAIGHT = { corsa: 14.2, strada: 14.6, saetta: 14.6, fumo: 13.7, duetto: 14.5, supermoto: 15.8, rally: 14.5, terra: 14.0 };      // before (1b57923); the TERRA came later: its straight braking / 1.1
+const STRAIGHT = { corsa: 14.2, strada: 14.6, saetta: 14.6, fumo: 13.7, duetto: 14.5, supermoto: 15.8, rally: 14.5, terra: 14.0 };      // before (0b2615c); the TERRA came later: its straight braking / 1.1
 const KEYS = { analog: false, steerAnalog: false, leanAssist: true, autoHang: true };
 const loss = (deg) => { const s = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }; return 0.05 * s(0.5, 5, deg) + 0.10 * s(5, 20, deg); };
 

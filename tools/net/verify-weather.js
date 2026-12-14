@@ -41,7 +41,7 @@ const T = {
     assert.strictEqual(b.weather, 'dry'); assert.strictEqual(R.snaps, F.snaps);
     assert(Math.abs(R.time - F.time) < 1e-9, 'time ' + R.time);
     assert.strictEqual(b.x, F.end.x); assert.strictEqual(b.z, F.end.z); assert.strictEqual(b.speed, F.end.speed);
-    const v = verify(tr, 'corsa', F.packed, null); assert.strictEqual(v.ok, false); assert.strictEqual(v.reason, 'no finish');      // (as at bdb427c: the 40 s ride does not reach the top)
+    const v = verify(tr, 'corsa', F.packed, null); assert.strictEqual(v.ok, false); assert.strictEqual(v.reason, 'no finish');      // (as at fee6b2b: the 40 s ride does not reach the top)
   },
   'wet tape verifies wet': () => {
     assert.strictEqual(wetPass.packed.weather, 'wet');

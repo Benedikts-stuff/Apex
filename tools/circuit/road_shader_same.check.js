@@ -4,13 +4,13 @@
 // level), dirt on and off, the real road's dash. Also the program's cache key, the uniforms and the material's own settings.
 // Then, on the working tree only: apron false / 0 is the same as undefined, and an apron changes the loop road's shader (aAp, vAp).
 // Sand (the canyon's drifts, roadMat's 9th argument): without it (undefined, null, false) every case above, with and without an
-// apron, is byte-identical to SAND_BASE (0c94bda, the last commit before the sand); sand on an open road changes nothing (it is a
+// apron, is byte-identical to SAND_BASE (18dc8b6, the last commit before the sand); sand on an open road changes nothing (it is a
 // circuit's); sand on a loop road adds aSd / vSd / vPw and uT and gets its own cache key, dry and at every wet level.
-// Usage: node tools/circuit/road_shader_same.check.js [baseline-rev]      (default 1f5576d: the spec commit, before Task 6, while that
+// Usage: node tools/circuit/road_shader_same.check.js [baseline-rev]      (default fdf2a29: the spec commit, before Task 6, while that
 // commit still exists, else the merge-base with main - as tools/realroad/test/terrain_shader_same.check.js does)
 'use strict';
 const assert = require('assert'), cp = require('child_process'), fs = require('fs'), path = require('path');
-const root = path.resolve(__dirname, '../..'), base = process.argv[2] || (() => { try { cp.execFileSync('git', ['cat-file', '-e', '1f5576d^{commit}'], { cwd: root, stdio: 'ignore' }); return '1f5576d'; } catch (e) { return cp.execFileSync('git', ['merge-base', 'main', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(); } })();
+const root = path.resolve(__dirname, '../..'), base = process.argv[2] || (() => { try { cp.execFileSync('git', ['cat-file', '-e', 'fdf2a29^{commit}'], { cwd: root, stdio: 'ignore' }); return 'fdf2a29'; } catch (e) { return cp.execFileSync('git', ['merge-base', 'main', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(); } })();
 const srcOf = (rev) => (rev === 'work' ? fs.readFileSync(path.join(root, 'js/passstyle.js'), 'utf8') : cp.execFileSync('git', ['show', rev + ':js/passstyle.js'], { cwd: root, encoding: 'utf8', maxBuffer: 1e8 }));
 
 // roadMat and what it reads from around it (WETQ, MIRB), cut out of the source and built with stubs: every colour and shared
@@ -60,7 +60,7 @@ for (const wet of [null, WET('high')]) {
 }
 console.log('with an apron: the loop road gets aAp and its own cache key, dry and wet: ok');
 // sand: pinned against the last commit before it (when that commit exists: else skipped, with a note)
-const SAND_BASE = '0c94bda', hasSB = (() => { try { cp.execFileSync('git', ['cat-file', '-e', SAND_BASE + '^{commit}'], { cwd: root, stdio: 'ignore' }); return true; } catch (e) { return false; } })();
+const SAND_BASE = '18dc8b6', hasSB = (() => { try { cp.execFileSync('git', ['cat-file', '-e', SAND_BASE + '^{commit}'], { cwd: root, stdio: 'ignore' }); return true; } catch (e) { return false; } })();
 const SAND = { col: { hex: '#c4a974' }, wind: [0.7071, 0.7071] };
 if (hasSB) {
   const SB = loadRoadMat(srcOf(SAND_BASE)); let k = 0;

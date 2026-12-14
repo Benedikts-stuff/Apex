@@ -1,7 +1,7 @@
 // Task 11g fix: the terrain shader text the old tracks and the ring get must be byte-identical to the baseline (before the rock colouring).
 // Builds terrainMat's shader strings (THREE and the shared GLSL stubbed) for real = false and 'ring' from both versions and compares.
 // Usage: node tools/realroad/test/terrain_shader_same.check.js [baseline-rev]
-// The baseline is the argument; without one it is 330d54f (the last commit before the rock colouring) while that commit still exists,
+// The baseline is the argument; without one it is 10c8390 (the last commit before the rock colouring) while that commit still exists,
 // else the merge-base with main (which, after a squash merge, is the merged state: the shaders then should be identical to it).
 // Note: main from before this branch has the old ring shader (no forest canopy), so against it the 'ring' case differs on purpose.
 // (Task 7b) The 'ring' shader (the real roads' 20 m ring) now also has the tree line and the snow by real altitude (ALPINE_RING and
@@ -12,12 +12,12 @@
 // fragment shader now ends in #include <fog_fragment>, so real=false is checked to keep the shared haze untouched, and for 'ring'
 // the copy (the rock greyed by psGrey, the haze mix cut by psKeep, once) is turned back into the include before the comparison.
 const assert = require('assert'), cp = require('child_process'), fs = require('fs'), path = require('path');
-const root = path.resolve(__dirname, '../../..'), base = process.argv[2] || (() => { try { cp.execFileSync('git', ['cat-file', '-e', '330d54f^{commit}'], { cwd: root, stdio: 'ignore' }); return '330d54f'; } catch (e) { return cp.execFileSync('git', ['merge-base', 'main', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(); } })();
+const root = path.resolve(__dirname, '../../..'), base = process.argv[2] || (() => { try { cp.execFileSync('git', ['cat-file', '-e', '10c8390^{commit}'], { cwd: root, stdio: 'ignore' }); return '10c8390'; } catch (e) { return cp.execFileSync('git', ['merge-base', 'main', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(); } })();
 const srcOf = (rev) => (rev === 'work' ? fs.readFileSync(path.join(root, 'js/passstyle.js'), 'utf8') : cp.execFileSync('git', ['show', rev + ':js/passstyle.js'], { cwd: root, encoding: 'utf8', maxBuffer: 1e8 }));
 // (Task 7 of the circuits) terrainMat(box, wet, real, alt, look): a circuit's look (js/passstyle.js LOOKS, def.look) brings its own palette
 // and the surf where its sea meets the cliffs. Without a look (undefined or null), dry and wet, the shader must be byte-identical to the
-// baseline; with one it differs and has its own cache key. build(src, real, look, wet). That baseline is d492c60 (the commit before the
-// looks; it has the wet argument, 330d54f has not) while it exists, else the merge-base with main
+// baseline; with one it differs and has its own cache key. build(src, real, look, wet). That baseline is 82f4a1c (the commit before the
+// looks; it has the wet argument, 10c8390 has not) while it exists, else the merge-base with main
 // the shared haze chunk as the stub has it: only its mix line matters (js/passstyle.js hazeKeep looks for it)
 const FOG = '/*HAZE*/ gl_FragColor.rgb = mix(gl_FragColor.rgb, hzC, clamp(hzF, 0.0, 0.86)); /*END*/';
 function build(src, real, look, wet) {
@@ -69,7 +69,7 @@ for (const real of [false, 'ring']) {
 const r1 = build(w0, true); assert(/vRock/.test(r1) && r1 !== build(w0, false)); console.log('real=true differs (has the rock block): ok');
 // (Task 7 of the circuits) no look is the old shader, dry and wet; a look changes the palette, adds the surf only with a sea, keys its own program
 {
-  const bL = srcOf((() => { try { cp.execFileSync('git', ['cat-file', '-e', 'd492c60^{commit}'], { cwd: root, stdio: 'ignore' }); return 'd492c60'; } catch (e) { return cp.execFileSync('git', ['merge-base', 'main', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(); } })());
+  const bL = srcOf((() => { try { cp.execFileSync('git', ['cat-file', '-e', '82f4a1c^{commit}'], { cwd: root, stdio: 'ignore' }); return '82f4a1c'; } catch (e) { return cp.execFileSync('git', ['merge-base', 'main', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(); } })());
   const LOOK = { id: 'coast', pal: { gDeep: 'L_gDeep', gWarm: 'L_gWarm', gDry: 'L_gDry', earth: 'L_earth', forestFloor: 'L_forestFloor', rock: 'L_rock', rockLight: 'L_rockLight' }, sea: -12 };
   for (const wet of [0, 1]) {
     const x = build(bL, false, undefined, wet), keyOf = (j) => JSON.parse(j)[2];
@@ -94,17 +94,17 @@ const r1 = build(w0, true); assert(/vRock/.test(r1) && r1 !== build(w0, false));
   console.log('GLSL_GROUND = groundGLSL(P): identical to the baseline (' + gW.length + ' chars): ok');
 }
 // (Task 8 of the circuits) the canyon (a look with bands) must not change the coast: its shader text, dry and wet, with its sea and without,
-// is the one of 8faa606 (the coast before the canyon came) while that commit exists, else the merge-base with main. The canyon's own:
+// is the one of 3d4da00 (the coast before the canyon came) while that commit exists, else the merge-base with main. The canyon's own:
 // the banded rock (bandC) in place of the plain rock, its own palette and cache key, no surf; no other look or none has bandC
 {
-  const bC = srcOf((() => { try { cp.execFileSync('git', ['cat-file', '-e', '8faa606^{commit}'], { cwd: root, stdio: 'ignore' }); return '8faa606'; } catch (e) { return cp.execFileSync('git', ['merge-base', 'main', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(); } })());
+  const bC = srcOf((() => { try { cp.execFileSync('git', ['cat-file', '-e', '3d4da00^{commit}'], { cwd: root, stdio: 'ignore' }); return '3d4da00'; } catch (e) { return cp.execFileSync('git', ['merge-base', 'main', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(); } })());
   const PAL = { gDeep: 'L_gDeep', gWarm: 'L_gWarm', gDry: 'L_gDry', earth: 'L_earth', forestFloor: 'L_forestFloor', rock: 'L_rock', rockLight: 'L_rockLight' };
   const COAST = { id: 'coast', pal: PAL, sea: -12 }, CANYON = { id: 'canyon', pal: { ...PAL, band1: 'L_band1', band2: 'L_band2', bandPale: 'L_bandPale' }, sea: null, bands: true };
   let n = 0;
   for (const wet of [0, 1]) {
     for (const sea of [-12, null]) for (const bands of [undefined, false]) {
       const x = build(bC, false, { ...COAST, sea }, wet), y = build(w0, false, { ...COAST, sea, bands }, wet);
-      assert.strictEqual(y, x, 'the coast\'s shader (sea ' + sea + ', bands ' + bands + ', wet=' + wet + ') must be the one of 8faa606'); assert(!/bandC/.test(y)); n++;
+      assert.strictEqual(y, x, 'the coast\'s shader (sea ' + sea + ', bands ' + bands + ', wet=' + wet + ') must be the one of 3d4da00'); assert(!/bandC/.test(y)); n++;
     }
     const z = build(w0, false, CANYON, wet), keyOf = (j) => JSON.parse(j)[2];
     assert(/vec3 bandC\(vec3 w, float rk\)/.test(z) && /g = mix\(g, bandC\(vW, rk\), steep\);/.test(z), 'the canyon has the banded rock');
@@ -113,6 +113,6 @@ const r1 = build(w0, true); assert(/vRock/.test(r1) && r1 !== build(w0, false));
     assert(!/uSeaY/.test(z), 'no surf without a sea'); assert.strictEqual(keyOf(z), 'ps-terrain5-canyon' + (wet ? '-wet' : ''));
     for (const none of [undefined, null]) assert(!/bandC/.test(build(w0, false, none, wet)), 'no look has no bands');
   }
-  console.log('look coast: identical to 8faa606 (' + n + ' cases: dry and wet, with and without its sea); look canyon: banded rock, own palette and keys: ok');
+  console.log('look coast: identical to 3d4da00 (' + n + ' cases: dry and wet, with and without its sea); look canyon: banded rock, own palette and keys: ok');
 }
 console.log('terrain shader same ok');
