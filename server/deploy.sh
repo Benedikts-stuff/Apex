@@ -21,7 +21,7 @@ docker build -q -f "$REPO/server/Dockerfile" -t "apex:${NEW:0:12}" "$REPO" >/dev
 compose() { docker compose -f "$REPO/server/docker-compose.yml" "$@"; }
 answers() {      # the container on port $1 answers /api/time (its API workers are up) within 90 s
   for _ in $(seq 1 90); do
-    if curl -fsS -o /dev/null --max-time 2 "http://127.0.0.1:$1/api/time"; then return 0; fi
+    if curl -fs -o /dev/null --max-time 2 "http://127.0.0.1:$1/api/time"; then return 0; fi
     sleep 1
   done
   return 1
