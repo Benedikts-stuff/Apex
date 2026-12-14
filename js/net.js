@@ -1,10 +1,10 @@
-/* APEX — online: private lobbies and races with friends (Supabase Realtime, see ONLINE_PLAN.md).
+/* APEX — online: lobbies (private, or public on the ONLINE page: AX.Online.Lobbies below) and races together (Supabase Realtime, see ONLINE_PLAN.md).
    One realtime channel per lobby, 'apex-lobby-CODE':
    - presence: who is there, with name, bike, ready, where they are (lobby / race) and their result, and their best (ms, their own server
      best on the lobby track with that bike, any weather; wet: it was in the wet; null: none), and their proof for this lobby (pf:
      js/online.js lobbyProof, made from their secret, which never leaves their browser; the server checks it for the emblems,
      api/ranks.js; null where the browser could not make one). The host is whoever came first;
-     if he leaves, the next one is host. The host's presence also carries the lobby's track, laps and sky.
+     if he leaves, the next one is host. The host's presence also carries the lobby's track, laps and sky, and pub: listed on the ONLINE page.
    - broadcast 'm': { k: 'start', race, at, track, laps, sky } from the host · { k: 's', r, d } a rider's state, several times a second ·
      { k: 'fin', race, time } a rider in the finish · { k: 'kick', id } from the host: that one leaves the lobby (again whenever he comes
      back) · { k: 'end', race, at } from the host, once: the race is over (45 s after the first finisher, or its cap - js/lobbyrules.js),
@@ -101,6 +101,51 @@
     // how many states a second each rider sends: the free plan carries about 100 messages a second, each one counted per receiver
     // the send rate: racers send, everyone else in the lobby (spectators too) only receives (js/netrec.js)
     hz() { const ps = Object.values(L.peers), n = Math.max(2, ps.length), racers = Math.max(1, ps.filter((p) => p.st === 'race').length); return AX.NetRec ? AX.NetRec.hz(racers, n) : Math.max(3, Math.min(10, Math.floor(90 / (n * (n - 1))))); }
+  };
+
+  /* the public lobbies (design F): one channel for everyone, 'apex-lobbies'. The host of a public lobby tracks its entry there
+     (announce: { code, host, track, sky, laps, players, max, state, ver, t }, js/lobbylist.js); the ONLINE page reads them while it is
+     open (browse). The channel is joined while either is wanted and left when neither is: an open browser costs one of the free plan's
+     connections only while it looks or hosts. Presence key: your id. One step at a time (a queue), so a quick open and close never
+     leaves a channel behind; a dropped channel is joined again 5 s on while it is still wanted. */
+  const D = O.Lobbies = {
+    ch: null, state: {}, status: 'off', browsing: false, entry: null, sent: '', onchange: null, q: Promise.resolve(),
+    // the entries as shown (checked, filtered by nothing): fallback is the word for a host whose name does not pass
+    list(fallback) { return AX.LobbyList.fromPresence(D.state, AX.PHYSICS, (t) => !!(AX.TRACKS && AX.TRACKS[t]), fallback); },
+    browse(on) { if (D.browsing === !!on) return; D.browsing = !!on; D.run(); },
+    // your public lobby's entry, or null: none (private, a guest, out of the lobby)
+    announce(e) { const k = e ? JSON.stringify(e) : ''; if (k === (D.entry ? JSON.stringify(D.entry) : '')) return; D.entry = e ? Object.assign({}, e) : null; D.run(); },
+    run() { D.q = D.q.then(D.step, D.step); return D.q; },
+    async step() {
+      const need = D.browsing || !!D.entry;
+      if (!need) {
+        const ch = D.ch; D.ch = null; D.state = {}; D.sent = ''; D.status = 'off';
+        if (ch && client) { try { await ch.untrack(); } catch (e) { /* gone anyway */ } try { await client.removeChannel(ch); } catch (e) { /* gone anyway */ } if (D.onchange) D.onchange(); }
+        return;
+      }
+      if (!D.ch) {
+        let c; try { c = await realtime(); } catch (e) { D.status = 'error'; if (D.onchange) D.onchange(); return; }
+        const key = (O.me && O.me.id) || ('v' + Math.random().toString(36).slice(2));
+        const ch = c.channel('apex-lobbies', { config: { presence: { key } } }); D.ch = ch; D.status = 'joining'; D.sent = '';
+        ch.on('presence', { event: 'sync' }, () => { if (ch !== D.ch) return; D.state = ch.presenceState(); if (D.onchange) D.onchange(); });
+        const ok = await new Promise((res) => {
+          let done = false; const end = (v) => { if (!done) { done = true; res(v); } };
+          ch.subscribe((s) => {
+            if (s === 'SUBSCRIBED') end(true);
+            else if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT' || s === 'CLOSED') {
+              end(false);
+              if (ch === D.ch && D.status === 'in') { D.ch = null; D.state = {}; D.status = 'error'; if (D.onchange) D.onchange(); setTimeout(() => D.run(), 5000); }
+            }
+          });
+          setTimeout(() => end(false), 15000);
+        });
+        if (ch !== D.ch) return;
+        if (!ok) { D.ch = null; D.status = 'error'; try { await c.removeChannel(ch); } catch (e) { /* gone anyway */ } if (D.onchange) D.onchange(); setTimeout(() => { if (D.browsing || D.entry) D.run(); }, 5000); return; }
+        D.status = 'in'; if (D.onchange) D.onchange();
+      }
+      const k = D.entry ? JSON.stringify(D.entry) : '';
+      if (k !== D.sent) { try { if (D.entry) await D.ch.track(D.entry); else await D.ch.untrack(); D.sent = k; } catch (e) { setTimeout(() => D.run(), 5000); } }      // (not sent: again 5 s on)
+    }
   };
 
   /* a rider's state, as it goes over the wire: numbers rounded, one flat array */

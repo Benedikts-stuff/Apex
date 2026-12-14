@@ -448,7 +448,7 @@ try {
   await page.ev('[...document.querySelectorAll("#mMain .mm-corner [data-corner]")].find((e) => e.textContent === "EINSTELLUNGEN").click()');
   ok(await page.ev('APEX._ms.scr') === 'settings', 'a click on EINSTELLUNGEN: the settings');
   await page.ev('document.querySelector("#mPin .m-item:last-child").click()'); ok(await page.ev('APEX._ms.scr') === 'lobby', 'its ZURÜCK: the lobby (' + await page.ev('APEX._ms.scr') + ')');
-  await page.ev('APEX._ms.row = "corner"; APEX._ms.corner = 2; APEX._ui.renderMain()');
+  await page.ev('APEX._ms.row = "corner"; APEX._ms.corner = APEX._ui.menuItems().filter((it) => ["pub", "copy"].includes(it.id)).length + 1; APEX._ui.renderMain()');      // (STEUERUNG: after the head's stops - the host's switch, LINK KOPIEREN - and EINSTELLUNGEN)
   await page.key('ArrowRight'); ok(await litC() === 'VERLASSEN', 'Right: VERLASSEN');
   await page.key('KeyQ'); ok(await tab() === 'garage' && await row() === 'corner' && await litC() === 'VERLASSEN', 'Q in the corner: GARAGE, VERLASSEN still chosen');
   ok(await cornerTxt() === 'EINSTELLUNGEN|STEUERUNG|VERLASSEN', 'GARAGE: the same corner (' + await cornerTxt() + ')');

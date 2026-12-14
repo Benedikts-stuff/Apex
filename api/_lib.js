@@ -65,28 +65,17 @@ async function player(p) {
   if (!rows || !rows.length || rows[0].secret_hash !== sha(p.secret)) throw httpErr(401, 'player');
   return rows[0];
 }
-// a name as it may stand on the board: 2-16 printable characters, single spaces, nothing from the list below
+// a name as it may stand on the board: 2-16 printable characters, single spaces, no word from the list (js/names.js)
 function cleanName(n) {
   n = String(n || '').normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f<>]/g, '').replace(/\s+/g, ' ').trim();
   if (n.length < 2 || n.length > 16) throw httpErr(400, 'name');
   if (rude(n)) throw httpErr(400, 'name');
   return n;
 }
-/* names nobody should find on a public leaderboard: slurs, insults, Nazi words (German and English). Looked for inside the
-   name once it is folded - lower case, accents off, digits and signs read as the letters they stand in for, doubled letters
-   single, everything else dropped - so 'N4Z1', 'H.i.t.l.e.r' or 'Fuuuck' do not get through. Kept to words that rarely sit
-   inside an ordinary name. */
-const RUDE = ['nigger', 'niger', 'niga', 'neger', 'faget', 'fagot', 'kike', 'chink', 'retard', 'whore', 'cunt', 'fuck', 'motherfuck',
-  'nazi', 'hitler', 'heilhit', 'siegheil', 'judensau', 'holocaust', 'hurensohn', 'hurenson', 'fotze', 'wichser', 'misgeburt',
-  'spast', 'schwuchtel', 'kanake', 'kanacke', 'bimbo', 'tunte', 'arschloch', 'schlampe', 'penis', 'vagina', 'pussy', 'porn',
-  // 15.12. (tools/net/names.check.js): what got through before
-  'fick', 'fck', 'bitch', 'bastard', 'nutte', 'pimmel', 'titten', 'asshole', 'auschwitz', 'behindert', 'killyourself', 'wixer'];
-const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', 8: 'b', 9: 'g', '@': 'a', '$': 's', '!': 'i', '|': 'i', '+': 't' };
-function rude(n) {
-  const f = n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[0-9@$!|+]/g, (c) => LEET[c])
-    .replace(/[^a-z]/g, '').replace(/(.)\1+/g, '$1');
-  return RUDE.some((w) => f.includes(w.replace(/(.)\1+/g, '$1')));
-}
+// names nobody should find on a public leaderboard (slurs, insults, Nazi words): the list and its folding are shared with the game,
+// which shows other riders' names from a lobby or the public lobby list only when they pass (js/names.js)
+require('../js/names.js');
+const rude = AX.Names.rude;
 
 /* how often one player or one address may ask for the expensive things (a run ridden again, a new player): a counter in the
    database (supabase/schema.sql, apex_hit), since every request may land on another server instance. Should that function not

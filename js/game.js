@@ -101,13 +101,16 @@
     confirm: 'BESTÄTIGEN', confirmNote: 'Übernimmt die Änderungen und geht zurück, die Grafik wird auf einmal geladen. ZURÜCK verwirft sie.', confirmSet: 'Übernimmt die Änderungen und geht zurück. ZURÜCK verwirft sie.', dropNote: 'Verwirft die Änderungen: alles wieder wie vorher.', confirmNone: 'Zurück zum Menü.', pendNote: 'Wird geladen, sobald du BESTÄTIGEN wählst.', pendNoteG: 'Wird übernommen, sobald du BESTÄTIGEN wählst.', confirmNoteG: 'Übernimmt die Änderungen und geht zurück; bei der Grafik die Auflösung sofort, alles andere ab dem nächsten Start. ZURÜCK verwirft sie.', confirmNoneG: 'Zurück zum Pausenmenü.',
     noTime: 'Noch keine Zeit', localHead: 'OFFLINE · DEINE BESTZEITEN', localNote: 'Die Bestenliste aller Spieler gibt es nur online.',
     bestLap: 'BESTE RUNDE', range: 'HÖHE',
-    friendsShort: 'MULTIPLAYER', nameShort: 'NAME',
+    friendsShort: 'ONLINE', nameShort: 'NAME',
     chainBroken: 'Die Runden zählen erst nach einem Neustart wieder für die Bestenliste', chainLost: 'Keine Verbindung: Die Runden zählen erst nach einem Neustart wieder für die Bestenliste.', lapOk: 'BESTENLISTE',
-    friends: 'MULTIPLAYER',
+    friends: 'ONLINE',
     joinL: 'LOBBY BEITRETEN', codeAsk: 'Code der Lobby', codeWhy: 'Fünf Zeichen, zum Beispiel KXQ7R. Mit dem Link deines Freundes geht es auch direkt.',
+    olCode: 'MIT CODE BEITRETEN', olOpen: 'LOBBY ERÖFFNEN', olOpenPub: 'EIGENE ÖFFENTLICHE LOBBY ERÖFFNEN', olHead: 'ÖFFENTLICHE LOBBYS', olEmpty: 'Gerade keine offene Lobby.', olNone: 'Keine Lobby passt zu den Filtern.',
+    olLoading: 'Lobbys werden geholt …', olFail: 'Die Liste ist gerade nicht erreichbar.', olTrack: 'STRECKE', olSky: 'WETTER', olAll: 'ALLE', olFree: 'FREIE PLÄTZE', olWaiting: 'WARTET', olFull: 'voll', olRider: 'Fahrer',
+    lbPub: 'ÖFFENTLICH', lbPriv: 'PRIVAT', lbMakePub: 'ÖFFENTLICH MACHEN', lbMakePriv: 'PRIVAT MACHEN',
     codeHint: 'Enter: OK · Esc: abbrechen', codeErr: 'Das ist kein gültiger Code.', lobby: 'LOBBY', lbReady: 'BEREIT', lbUnready: 'DOCH NICHT BEREIT', lbStart: 'START', lbCopy: 'LINK KOPIEREN', lbCopied: 'Link kopiert.',
     lbLeave: 'VERLASSEN', lbHost: 'GASTGEBER', lbWait: 'wartet', lbInRace: 'im Rennen', watching: 'ZUSCHAUEN', viewers1: '1 SCHAUT ZU', viewersN: '%n SCHAUEN ZU', lbWatchRace: 'RENNEN ANSEHEN', watchRest: 'DEN ANDEREN ZUSEHEN', lbWatch: 'ZUSCHAUEN', lbUnwatch: 'DOCH MITFAHREN', lbWatches: 'schaut zu', lbNoRiders: 'Niemand fährt mit: mindestens einer muss bereit sein.', lbJoining: 'Verbinde …', lbFail: 'Keine Verbindung zur Lobby. Später noch mal versuchen.',
-    lbFull: 'Die Lobby ist voll (4 Fahrer).', lbAlone: 'Schick den Link an deine Freunde. Du kannst auch allein starten.', lbNotReady: 'Noch nicht alle bereit.', lbAllReady: 'Alle bereit. Der Gastgeber startet.',
+    lbFull: 'Die Lobby ist voll (4 Fahrer).', lbAlone: 'Schick den Link an deine Freunde. Du kannst auch allein starten.', lbAlonePub: 'Öffentlich: Wer ONLINE öffnet, sieht deine Lobby. Du kannst auch allein starten.', lbNotReady: 'Noch nicht alle bereit.', lbAllReady: 'Alle bereit. Der Gastgeber startet.',
     lbHostStart: 'Alle bereit. Du startest mit START.', lbHostWait: 'Du bist Gastgeber. Sobald alle bereit sind, startest du.', lbRacing: 'Gerade läuft ein Rennen. Danach geht es zusammen weiter.',
     netRiding: 'fährt noch', netGone: 'raus', toLobby: 'ZUR LOBBY', netMenuNote: 'Das Rennen läuft weiter, auch mit offenem Menü.', netHead: 'MULTIPLAYER-RENNEN', netNotCounted: 'nicht gewertet',
     welcome: 'WILLKOMMEN BEI APEX', nameWhy: 'Unter diesem Namen stehen deine Zeiten in der Bestenliste. Deine Freunde sehen ihn dort.', nameLater: 'Enter: OK · Esc: später',
@@ -123,13 +126,16 @@
     confirm: 'CONFIRM', confirmNote: 'Takes the changes and goes back, loading the graphics all at once. BACK drops them.', confirmSet: 'Takes the changes and goes back. BACK drops them.', dropNote: 'Drops the changes: everything as it was.', confirmNone: 'Back to the menu.', pendNote: 'Loads once you choose CONFIRM.', pendNoteG: 'Taken over once you choose CONFIRM.', confirmNoteG: 'Takes the changes and goes back; of the graphics the resolution at once, the rest from the next start. BACK drops them.', confirmNoneG: 'Back to the pause menu.',
     noTime: 'No time yet', localHead: 'OFFLINE · YOUR BEST TIMES', localNote: 'The leaderboard of all players is online only.',
     bestLap: 'BEST LAP', range: 'ELEVATION',
-    friendsShort: 'MULTIPLAYER', nameShort: 'NAME',
+    friendsShort: 'ONLINE', nameShort: 'NAME',
     chainBroken: 'Your laps count for the leaderboard again after a restart', chainLost: 'No connection: your laps count for the leaderboard again after a restart.', lapOk: 'LEADERBOARD',
-    friends: 'MULTIPLAYER',
+    friends: 'ONLINE',
     joinL: 'JOIN A LOBBY', codeAsk: 'Lobby code', codeWhy: 'Five characters, like KXQ7R. Your friend’s link takes you straight in as well.',
+    olCode: 'JOIN WITH CODE', olOpen: 'OPEN A LOBBY', olOpenPub: 'OPEN YOUR OWN PUBLIC LOBBY', olHead: 'PUBLIC LOBBIES', olEmpty: 'No open lobby right now.', olNone: 'No lobby matches the filters.',
+    olLoading: 'Fetching lobbies …', olFail: 'The list is not reachable right now.', olTrack: 'TRACK', olSky: 'WEATHER', olAll: 'ALL', olFree: 'FREE PLACES', olWaiting: 'WAITING', olFull: 'full', olRider: 'Rider',
+    lbPub: 'PUBLIC', lbPriv: 'PRIVATE', lbMakePub: 'MAKE PUBLIC', lbMakePriv: 'MAKE PRIVATE',
     codeHint: 'Enter: OK · Esc: cancel', codeErr: 'That is not a valid code.', lobby: 'LOBBY', lbReady: 'READY', lbUnready: 'NOT READY', lbStart: 'START', lbCopy: 'COPY LINK', lbCopied: 'Link copied.',
     lbLeave: 'LEAVE', lbHost: 'HOST', lbWait: 'waiting', lbInRace: 'racing', watching: 'WATCHING', viewers1: '1 WATCHING', viewersN: '%n WATCHING', lbWatchRace: 'WATCH RACE', watchRest: 'WATCH THE OTHERS', lbWatch: 'WATCH', lbUnwatch: 'RACE INSTEAD', lbWatches: 'watching', lbNoRiders: 'Nobody is racing: at least one rider must be ready.', lbJoining: 'Connecting …', lbFail: 'No connection to the lobby. Try again later.',
-    lbFull: 'The lobby is full (4 riders).', lbAlone: 'Send the link to your friends. You can also start alone.', lbNotReady: 'Not everyone is ready yet.', lbAllReady: 'Everyone is ready. The host starts.',
+    lbFull: 'The lobby is full (4 riders).', lbAlone: 'Send the link to your friends. You can also start alone.', lbAlonePub: 'Public: anyone on the ONLINE page sees your lobby. You can also start alone.', lbNotReady: 'Not everyone is ready yet.', lbAllReady: 'Everyone is ready. The host starts.',
     lbHostStart: 'Everyone is ready. Press START.', lbHostWait: 'You are the host. Once everyone is ready, you start.', lbRacing: 'A race is on. You go on together after it.',
     netRiding: 'riding', netGone: 'left', toLobby: 'TO THE LOBBY', netMenuNote: 'The race goes on, menu or not.', netHead: 'MULTIPLAYER RACE', netNotCounted: 'not counted',
     welcome: 'WELCOME TO APEX', nameWhy: 'Your times go on the leaderboard under this name. Your friends see it there.', nameLater: 'Enter: OK · Esc: later',
@@ -1548,7 +1554,7 @@
     const end = () => { if (MS.wkWait !== n) return; MS.wkWait = 0; if (G.state === 'menu') renderMenu(); then(); };
     Promise.race([WEEK.p, new Promise((r) => setTimeout(r, 3000))]).then(end, end);
   }
-  const startWord = () => (MS.wkWait && S.pick === 'week' ? T.wkWait : T.start);      // (START's word: LADE … while WOCHE's START waits for the week)
+  const startWord = () => (MS.wkWait && S.pick === 'week' ? T.wkWait : MS.scr === 'friends' ? T.olOpen : T.start);      // (ONLINE's big button opens a lobby)      // (START's word: LADE … while WOCHE's START waits for the week)
   const bikeShort = (id) => escH((AX.BIKES[id] || { name: id }).name.split(' ')[0]);
   // rows as table lines; 'pick' (a list of places) leaves gaps as a line of dots
   const wetMark = (r) => (r.weather === 'wet' ? ' <span class="wet">' + T.wetMark + '</span>' : '');      // (dry is the default and stays unmarked)
@@ -1899,12 +1905,13 @@
   /* ---- online: lobbies and races with friends (js/net.js) */
   const LB = () => AX.Online.Lobby;
   function needName(then) { if (AX.Online.hasName()) then(); else askName(then); }
-  function createLobby() { needName(() => joinLobby(LB().newCode(), true)); }
+  // a lobby of your own: private, unless opened public (the ONLINE page's empty list); the host switches it in the lobby's head (setPub)
+  function createLobby(pub) { needName(() => joinLobby(LB().newCode(), { pub: pub === true })); }
   // (no name in the meta: L.join takes AX.Online.me.name after its awaits - the server's name when askMine's answer came meanwhile, a rename
   // on another device)
-  function joinLobby(code) {
+  function joinLobby(code, opt) {
     MS.lobbyMsg = T.lbJoining; MS.lobbyNote = ''; MS.kicked = new Set(); MS.kickAsk = null; MS.endedRace = 0; if (G.state !== 'menu') toMenu('lobby'); else { dropStart(); goScr('lobby'); }      // (a START of your own still loading does not begin over the lobby)
-    LB().join(code, { bike: S.bike, track: S.track, laps: S.laps || 3, sky: S.sky, dev: curDev() }).then(() => {
+    LB().join(code, { bike: S.bike, track: S.track, laps: S.laps || 3, sky: S.sky, dev: curDev(), pub: !!(opt && opt.pub) }).then(() => {
       MS.lobbyMsg = ''; pubDev(); pubName(); try { history.replaceState(null, '', location.pathname + '?lobby=' + code); } catch (e) { /* file:// */ }      // (pubDev / pubName: a device changed, or the server's name came, while joining)
       if (G.state === 'menu' && MS.scr === 'lobby') renderMenu();      // (the row you are on stays)
     }, () => { MS.lobbyMsg = LB().full ? T.lbFull : T.lbFail; if (G.state === 'menu') renderMenu(); });
@@ -2120,15 +2127,29 @@
   }
   function lobbyChanged() {
     const L = LB(), h = L.peers[L.host()];
-    kickAgain(); if (NE.race) netFins(); netEndMissed(); lobbyBadges();      // (the riders' emblems: asked only when the riders changed or 2 min on)
-    // the lobby's track, laps and sky are the host's; a new host (the old one left) carries them on
-    if (h && L.meta && h.id !== L.meta.id && h.track && (h.track !== L.meta.track || (h.laps || 3) !== (L.meta.laps || 3) || (h.sky || 'violet') !== (L.meta.sky || 'violet'))) { L.update({ track: h.track, laps: h.laps || 3, sky: h.sky || 'violet' }); return; }
+    lobbyAnnounce(); kickAgain(); if (NE.race) netFins(); netEndMissed(); lobbyBadges();      // (the riders' emblems: asked only when the riders changed or 2 min on)
+    // the lobby's track, laps, sky and whether it is public are the host's; a new host (the old one left) carries them on
+    if (h && L.meta && h.id !== L.meta.id && h.track && (h.track !== L.meta.track || (h.laps || 3) !== (L.meta.laps || 3) || (h.sky || 'violet') !== (L.meta.sky || 'violet') || !!h.pub !== !!L.meta.pub)) { L.update({ track: h.track, laps: h.laps || 3, sky: h.sky || 'violet', pub: !!h.pub }); return; }
     followLobby(); if (MS.prep) prepGo(false);
     if (L.full) { L.full = false; MS.lobbyMsg = T.lbFull; }
     if (lobbyBest()) return;      // (your best on the lobby's track with your bike: its update has drawn the lobby again)
     if (G.state === 'menu' && MS.scr === 'lobby') renderMenu();
     else if (G.state === 'results' && G.net) showResults();
   }
+  /* the public lobbies (design F): the host of a public lobby keeps its entry on the ONLINE page's list (js/net.js AX.Online.Lobbies,
+     checked on the other side by js/lobbylist.js); anyone else, a private lobby or none: no entry. On every change of the lobby (its
+     riders, a race, the host's track, sky, laps or pub) - js/net.js sends it only when it changed */
+  function lobbyAnnounce() {
+    const L = LB(), D = AX.Online.Lobbies; if (!D) return;
+    if (!inLobby() || !L.meta || !L.isHost() || !L.meta.pub) { D.announce(null); return; }
+    const list = L.list();
+    D.announce({ code: L.code, host: L.meta.name || '', track: L.track() || S.track, sky: L.meta.sky || S.sky, laps: lobbyLaps(), players: list.length, max: AX.LobbyList.MAX,
+      state: list.some(racing) ? 'race' : 'lobby', ver: AX.PHYSICS, t: Math.min(...list.map((q) => +q.joined || 0)) });
+  }
+  // the host makes his lobby public or private (the head's switch, the corner's item)
+  function setPub(on) { const L = LB(); if (!inLobby() || !L.meta || !L.isHost()) return; L.update({ pub: !!on }); }
+  // a name from another browser (a presence, the public list) as it may be shown here: through the word filter (js/names.js)
+  const shownName = (n) => AX.Names.shown(n, T.olRider);
   // a guest rides the host's track under the host's sky: both become his own settings as soon as the lobby says so. The world is
   // built when the host presses START (lobbyPrep), not on every pick, and the start waits until everyone has it (a track takes 10 s
   // and more). The quality stays his own: it is his machine's. The host's own choices are his track row (pickTrack) and the settings.
@@ -2266,7 +2287,7 @@
   function remoteFor(id) {
     G.remote = G.remote || {}; let r = G.remote[id]; if (r) return r;
     const peer = LB().peers[id] || {}, spec = AX.BIKES[peer.bike] || AX.BIKES[S.bike], k = 1 + (hashId(id) % (AX.RIDERS.length - 1));
-    const rider = Object.assign({}, AX.RIDERS[k], { name: peer.name || (G.net && G.net.names[id]) || '?' });
+    const rider = Object.assign({}, AX.RIDERS[k], { name: shownName(peer.name || (G.net && G.net.names[id])) });
     const b = new AX.Bike(spec, G.track, { assist: AX.ASSISTS.ai, isPlayer: false, weather: G.player ? G.player.weather : AX.weatherOf(S.sky) }); b.rider = rider;
     const vis = AX.Models.buildBike(spec, rider, { env: G.world.env, rain: G.world.wet, batch: false }); G.world.scene.add(vis.root); if (G.world.styled) AX.PassStyle.tameBike(vis.root); vis.root.visible = false; vis.rider.group.visible = false;
     const tag = document.createElement('div'); tag.className = 'net-tag'; tag.textContent = rider.name; $('hud').appendChild(tag);
@@ -2356,14 +2377,14 @@
     const now = performance.now(); if (G.netTowerT && now - G.netTowerT < 250) return; G.netTowerT = now;
     let el = $('netTower'); if (!el) { el = document.createElement('div'); el.id = 'netTower'; $('hud').appendChild(el); }
     const rows = netOrder(), lead = rows[0];
-    el.innerHTML = rows.map((r, i) => '<div class="' + (r.me ? 'me' : '') + (G.watch && r.id === G.watch ? ' watch' : '') + '"><b>' + (i + 1) + '</b><span>' + escH(r.name) + '</span><i>' + (r.fin != null ? AX.formatTime(r.fin) : r.gone ? T.netGone : i === 0 ? '' : Math.round(lead.s - r.s) > 0 ? '−' + Math.round(lead.s - r.s) + ' m' : '') + '</i></div>').join('');
+    el.innerHTML = rows.map((r, i) => '<div class="' + (r.me ? 'me' : '') + (G.watch && r.id === G.watch ? ' watch' : '') + '"><b>' + (i + 1) + '</b><span>' + escH(r.me ? r.name : shownName(r.name)) + '</span><i>' + (r.fin != null ? AX.formatTime(r.fin) : r.gone ? T.netGone : i === 0 ? '' : Math.round(lead.s - r.s) > 0 ? '−' + Math.round(lead.s - r.s) + ' m' : '') + '</i></div>').join('');
   }
   function netResults() {
     const rows = netOrder(), mine = rows.findIndex((r) => r.me), fin = rows.filter((r) => r.fin != null), lead = fin[0];
     $('resSub').textContent = T.netHead + ' · ' + AX.TRACKS[S.track].name;
     $('resTitle').textContent = rows[mine] && rows[mine].fin != null ? (mine + 1) + '. ' + T.place : '–';
     const any = rows.some((r) => lobbyWins(r));      // (a winner among them: chMark)
-    $('resTable').innerHTML = rows.map((r, i) => '<tr class="' + (r.me ? 'me' : '') + '"><td>' + (r.fin != null ? i + 1 : '') + '</td><td>' + named(embMark(lobbyBadge(r)) + chMark(lobbyWins(r), any), r.name, lobbyCrown(r)) + (r.ok === false ? ' <small>(' + T.netNotCounted + ')</small>' : '') +
+    $('resTable').innerHTML = rows.map((r, i) => '<tr class="' + (r.me ? 'me' : '') + '"><td>' + (r.fin != null ? i + 1 : '') + '</td><td>' + named(embMark(lobbyBadge(r)) + chMark(lobbyWins(r), any), r.me ? r.name : shownName(r.name), lobbyCrown(r)) + (r.ok === false ? ' <small>(' + T.netNotCounted + ')</small>' : '') +
       '</td><td class="bk">' + escH((AX.BIKES[r.bike] || { name: '' }).name) + '</td><td class="t">' + (r.fin != null ? (r === lead ? AX.formatTime(r.fin) : '+' + (r.fin - lead.fin).toFixed(3)) : r.gone ? T.netGone : G.net.ended ? T.netDnf : T.netRiding) + '</td></tr>').join('');
     const tf = G.lastFinish, dl = $('resDelta'); if (tf) { dl.textContent = AX.formatTime(tf); dl.classList.add('up'); }
   }
@@ -2604,6 +2625,7 @@
   function goScr(s) {
     const from = MS.scr; MS.scr = s;
     if (from === 'settings' && s !== 'settings') dropGfx();
+    if (AX.Online.Lobbies) AX.Online.Lobbies.browse(s === 'friends');      // (the public lobbies' channel only while ONLINE is open)
     if (s === 'main') { if (from === 'settings' || from === 'controls') MS.row = 'corner'; else if (UP[from] === 'main') { MS.tab = 'fahren'; MS.row = 'mode'; } else MS.row = 'start'; }      // (back where you were: the corner, or the mode row on FAHREN)
     if (s === 'tt' || s === 'week' || s === 'friends') { S.pick = s; save(); MS.prow = 0; MS.pcol = {}; }
     if (s === 'lobby' && (from === 'settings' || from === 'controls')) MS.row = 'corner';      // (back from the corner's settings or controls: the corner, its item, the tab as it was)
@@ -2818,14 +2840,59 @@
   /* a mode's page, drawn like the main screen: its rows (buttons), the same START, a back arrow top left */
   const PAGES = { tt: 1, week: 1, friends: 1 };
   function pageRows(scr) {
-    if (scr === 'friends') return [{ items: [{ label: T.joinL, run: () => askCode((c) => needName(() => joinLobby(c))) }] }];
+    if (scr === 'friends') return onlineRows();
     if (scr === 'week') return [];      // (WOCHE's page: its list and START)
     const B = boardOf(S.track, 'all').j || {}, top = B.rows && B.rows[0], ahead = B.me && B.me.place > 1 && B.rows ? B.rows.find((r) => r.place === B.me.place - 1) : null, it = [];
     if (top && !(B.me && B.me.place === 1)) it.push({ label: T.raceRec + ' · ' + escH(top.name) + wetMark(top), run: () => raceGhost(top) });
     if (ahead && ahead !== top) it.push({ label: T.raceNext.replace('%n', ahead.place) + ' · ' + escH(ahead.name) + wetMark(ahead), run: () => raceGhost(ahead) });
     return it.length ? [{ items: it }] : [];
   }
+  /* ONLINE (design F): MIT CODE BEITRETEN, the filters (track, weather: Enter / a click steps through ALLE and each; free places,
+     waiting: on / off), then a row per public lobby you can join - full ones are drawn below them, not rows; none at all: a row that
+     opens a public lobby of your own. The big button opens a private one (mainStart) */
+  const OLF = { track: null, sky: null, free: false, waiting: false };
+  const olStep = (list, v) => { const l = [null].concat(list), i = l.indexOf(v); return l[(i + 1) % l.length]; };
+  function onlineLists() {
+    const D = AX.Online.Lobbies, all = AX.LobbyList.sort(D ? D.list(T.olRider) : []), shown = AX.LobbyList.filter(all, OLF);
+    return { all, shown, open: shown.filter((e) => !AX.LobbyList.full(e)), full: shown.filter((e) => AX.LobbyList.full(e)) };
+  }
+  function onlineRows() {
+    const re = () => renderMain(), { all, open } = onlineLists();
+    const rows = [{ items: [{ label: T.olCode, run: () => askCode((c) => needName(() => joinLobby(c))) }] },
+      { cls: 'ol-filters', items: [
+        { label: T.olTrack + ' <b>' + (OLF.track ? escH(trackName(OLF.track)) : T.olAll) + '</b>', run: () => { OLF.track = olStep(MENU_TRACKS, OLF.track); re(); } },
+        { label: T.olSky + ' <b>' + (OLF.sky ? T['wx' + SKIES.indexOf(OLF.sky)] : T.olAll) + '</b>', run: () => { OLF.sky = olStep(SKIES, OLF.sky); re(); } },
+        { label: T.olFree, on: OLF.free, run: () => { OLF.free = !OLF.free; re(); } },
+        { label: T.olWaiting, on: OLF.waiting, run: () => { OLF.waiting = !OLF.waiting; re(); } }] }];
+    for (const e of open) rows.push({ lobby: e, items: [{ label: '', run: () => needName(() => joinLobby(e.code)) }] });
+    if (!all.length) rows.push({ items: [{ label: T.olOpenPub, run: () => createLobby(true) }] });
+    return rows;
+  }
+  // a public lobby's line: host, track, weather, riders n / 4, its state (a full one: voll, not chosen)
+  function olLine(e, i, focus) {
+    const st = AX.LobbyList.full(e) ? T.olFull : e.state === 'race' ? T.lbInRace : T.lbWait;
+    return '<div class="ol-row' + (i < 0 ? ' full' : '') + (focus ? ' focus' : '') + '"' + (i < 0 ? '' : ' data-pb="' + i + ':0"') + ' data-code="' + e.code + '">' +
+      '<span class="ol-host">' + escH(e.host) + '</span><span class="ol-track">' + escH(trackName(e.track)) + '</span><span class="ol-sky">' + WX_ICON[e.sky] + '<em>' + T['wx' + SKIES.indexOf(e.sky)] + '</em></span>' +
+      '<span class="ol-n">' + e.players + ' / ' + e.max + '</span><span class="ol-st ' + (AX.LobbyList.full(e) ? 'full' : e.state) + '">' + st + '</span></div>';
+  }
+  function renderOnline(el) {
+    const rows = pageRows('friends'), n = rows.length, D = AX.Online.Lobbies, L = onlineLists();
+    if (MS.olCode) { const i = rows.findIndex((r) => r.lobby && r.lobby.code === MS.olCode); if (i >= 0) MS.prow = i; }      // (the list moved under you: the focus stays on its lobby)
+    MS.prow = clamp(MS.prow == null ? 0 : MS.prow, 0, n); MS.pcol = MS.pcol || {}; MS.olCode = rows[MS.prow] && rows[MS.prow].lobby ? rows[MS.prow].lobby.code : null;
+    const btns = (r, i) => { const f = MS.prow === i, c = clamp(MS.pcol[i] || 0, 0, r.items.length - 1); MS.pcol[i] = c;
+      return '<div class="mm-row pg-row' + (r.cls ? ' ' + r.cls : '') + (f ? ' focus' : '') + '">' + r.items.map((b, j) => '<div class="pbtn' + (f && j === c ? ' on' : '') + (b.on ? ' sel' : '') + '" data-pb="' + i + ':' + j + '">' + b.label + '</div>').join('') + '</div>'; };
+    let list = '';
+    rows.forEach((r, i) => { if (r.lobby) list += olLine(r.lobby, i, MS.prow === i); });
+    for (const e of L.full) list += olLine(e, -1, false);
+    const last = rows[n - 1], mine = last && !last.lobby && n > 2 ? n - 1 : -1;      // (the empty list's own button)
+    const msg = !D || D.status === 'error' ? T.olFail : D.status !== 'in' && !L.all.length ? T.olLoading : !L.all.length ? T.olEmpty : !L.shown.length ? T.olNone : '';
+    const card = '<div class="pg-board ol-board"><div class="card ol-list"><div class="bb-head"><div><div class="k">' + T.olHead + '</div></div><div class="bb-cnt">' + (L.all.length ? L.shown.length + ' / ' + L.all.length : '') + '</div></div>' +
+      (list ? '<div class="ol-rows">' + list + '</div>' : '') + (msg ? '<p class="bb-msg">' + msg + '</p>' : '') + (mine >= 0 ? btns(last, mine).replace('pg-row', 'pg-row ol-mine') : '') + '</div></div>';
+    el.innerHTML = '<div class="pg-wrap ol-wrap">' + btns(rows[0], 0) + btns(rows[1], 1) + card + '</div><div class="act-start' + (MS.prow === n ? ' focus' : '') + (Array.from(startWord()).length > 10 ? ' long' : '') + '" data-start="1">' + startWord() + '</div>';
+    const fo = el.querySelector('.ol-row.focus'); if (fo) { const b = fo.closest('.ol-rows'), r = fo.getBoundingClientRect(), p = b.getBoundingClientRect(); if (r.top < p.top) b.scrollTop -= p.top - r.top; else if (r.bottom > p.bottom) b.scrollTop += r.bottom - p.bottom; }      // (the chosen lobby in view in its box)
+  }
   function renderPage() {
+    if (MS.scr === 'friends') { renderOnline($('mMain')); return; }
     const el = $('mMain'), rows = pageRows(MS.scr), n = rows.length; MS.prow = clamp(MS.prow == null ? 0 : MS.prow, 0, n); MS.pcol = MS.pcol || {};
     let h = MS.scr === 'tt' || MS.scr === 'week' ? '<div class="pg-board"></div>' : '';
     rows.forEach((r, i) => { const f = MS.prow === i, c = clamp(MS.pcol[i] || 0, 0, r.items.length - 1); MS.pcol[i] = c;
@@ -2896,7 +2963,7 @@
   function pageKey(code) {
     const rows = pageRows(MS.scr), n = rows.length, r = rows[MS.prow];
     const up = code === 'ArrowUp' || code === 'KeyW', down = code === 'ArrowDown' || code === 'KeyS', left = code === 'ArrowLeft' || code === 'KeyA', right = code === 'ArrowRight' || code === 'KeyD';
-    if (up || down) { MS.prow = clamp(MS.prow + (up ? -1 : 1), 0, n); sound.click(); renderMain(); return true; }
+    if (up || down) { MS.prow = clamp(MS.prow + (up ? -1 : 1), 0, n); MS.olCode = null; sound.click(); renderMain(); return true; }      // (ONLINE: the focus follows the keys, not the lobby it was on)
     if ((left || right) && r && r.items.length > 1) { MS.pcol[MS.prow] = ((MS.pcol[MS.prow] || 0) + (left ? -1 : 1) + r.items.length) % r.items.length; sound.click(); renderMain(); return true; }
     if (MS.scr === 'tt' && (code === 'PageUp' || code === 'PageDown')) { stepBoardBike(code === 'PageUp' ? -1 : 1); return true; }      // (the pad's LB / RB)
     if ((left || right) && MS.scr === 'tt') { stepBoardBike(left ? -1 : 1); return true; }
@@ -2950,12 +3017,12 @@
     }
     const sl = lob ? lobbyStartLabel() : startWord();      // (one box whatever it says: a long label has its letters closer, style.css .long)
     const start = '<div class="act-start' + fo('start') + (Array.from(sl).length > 10 ? ' long' : '') + (lob && (!inLobby() || watchWaits()) ? ' locked' : '') + '" data-row="start" data-start="1">' + sl + '</div>';
-    // (the lobby's LINK KOPIEREN is the corner's first stop but stands in the panel's head: not drawn here)
-    const corner = '<div class="mm-corner' + fo('corner') + '" data-row="corner">' + cn.map((c, i) => (c[2] === 'copy' ? '' : '<span data-corner="' + i + '" class="' + (i === MS.corner ? 'on' : '') + '">' + (c[3] || '') + escH(c[0]) + '</span>')).join('') + (cn.some((c) => c[1] === copyTransfer) ? '<div class="corner-note">' + escH(T.trHint) + '</div>' : '') + '</div>';
+    // (the lobby's LINK KOPIEREN - and the host's switch PRIVAT / ÖFFENTLICH before it - are the corner's first stops but stand in the panel's head: not drawn here)
+    const corner = '<div class="mm-corner' + fo('corner') + '" data-row="corner">' + cn.map((c, i) => (c[2] === 'copy' || c[2] === 'pub' ? '' : '<span data-corner="' + i + '" class="' + (i === MS.corner ? 'on' : '') + '">' + (c[3] || '') + escH(c[0]) + '</span>')).join('') + (cn.some((c) => c[1] === copyTransfer) ? '<div class="corner-note">' + escH(T.trHint) + '</div>' : '') + '</div>';
     const keep = [...el.querySelectorAll('.mm-col > [data-k]')].map((p) => [p.dataset.k, p.scrollTop]);      // (the page is drawn anew on every key: a panel that scrolls keeps its place)
     el.classList.add('shell');
     el.innerHTML = tabs + (lob && MS.tab === 'garage' ? lobbyStrip() : '') + '<div id="mLeft" class="mm-col">' + left + '</div><div id="mRight" class="mm-col">' + right + '</div>' + start + corner;
-    if (lob && MS.row === 'corner' && (cn[MS.corner] || [])[2] === 'copy') { const c = el.querySelector('.lb-copy'); if (c) c.classList.add('on'); }
+    if (lob && MS.row === 'corner') { const id = (cn[MS.corner] || [])[2], c = id === 'copy' ? el.querySelector('.lb-copy') : id === 'pub' ? el.querySelector('.lb-pub') : null; if (c) c.classList.add('on'); }      // (the head's LINK KOPIEREN and the host's switch: the corner's first stops)
     if (lob) { const fh = MS.row === 'corner' && (cn[MS.corner - 1] || [])[2] === 'copy' ? 'navLobbyCorner' : 'navLobby'; if ($('mFoot').dataset.hint !== fh) setFoot('mFoot', fh); }      // (the corner's first item on FAHREN: Left reaches LINK KOPIEREN)
     cornerFit(); fitPreview(); nextFit();
     for (const [k, y] of keep) { const p = el.querySelector('.mm-col > [data-k="' + k + '"]'); if (p) p.scrollTop = y; }
@@ -3020,7 +3087,7 @@
   window.addEventListener('resize', () => { if (G.state === 'menu' && $('mMain').classList.contains('shell')) { cornerFit(); nextFit(); keepInView(); } });
   // a panel taller than its column (a small window) scrolls: the focused row (the host's chosen player) in view in it, nothing else moved
   function keepInView() {
-    let f = $('mMain').querySelector('.mm-col [data-row].focus, .mm-col .lb-copy.on'); if (!f) return;
+    let f = $('mMain').querySelector('.mm-col [data-row].focus, .mm-col .lb-copy.on, .mm-col .lb-pub.on'); if (!f) return;
     f = f.querySelector('.lb-pl.on') || f; const p = f.closest('.mm-col > [data-k]'); if (!p || p.scrollHeight <= p.clientHeight + 1) return;
     const r = f.getBoundingClientRect(), b = p.getBoundingClientRect();
     if (r.top < b.top) p.scrollTop -= b.top - r.top + 6; else if (r.bottom > b.bottom) p.scrollTop += r.bottom - b.bottom + 6;
@@ -3047,7 +3114,7 @@
      leave last (the lobby's own items, menuItems; watching has its row in the panel). [label, run, id] */
   function lobbyCorner() {
     const own = menuItems().map((it) => [it.label, it.run, it.id]), by = (id) => own.filter((c) => c[2] === id);
-    return (MS.tab === 'fahren' ? by('copy') : []).concat(cornerItems().filter((c) => c[2] === 'settings' || c[2] === 'controls'), by('leave'));
+    return (MS.tab === 'fahren' ? by('pub').concat(by('copy')) : []).concat(cornerItems().filter((c) => c[2] === 'settings' || c[2] === 'controls'), by('leave'));
   }
   // START in the lobby: a race already on - watch it; the host's START; a guest's READY (again: not ready)
   function lobbyGo() {
@@ -3083,7 +3150,7 @@
   function lobbyStrip() {
     const L = LB(), me = L.meta, list = inLobby() && me ? L.list() : [];
     return '<div class="lb-strip" data-strip="1" title="' + escH(T.tabFahren) + '"><span class="k">' + T.lobby + '</span><b>' + escH(L.code || '–') + '</b>' + list.map((q) => { const s = plState(q);
-      return '<i class="lb-dot ' + s.dot + (q.id === me.id ? ' me' : '') + '" title="' + escH((q.name || '?') + ' · ' + s.txt) + '">' + escH(initials(q.name)) + '</i>'; }).join('') + '</div>';
+      return '<i class="lb-dot ' + s.dot + (q.id === me.id ? ' me' : '') + '" title="' + escH(shownName(q.name) + ' · ' + s.txt) + '">' + escH(initials(shownName(q.name))) + '</i>'; }).join('') + '</div>';
   }
   /* FAHREN's right column in a lobby: its head (riders, the code, LINK KOPIEREN), the laps, a row per player - his
      device, his rank's emblem (the server's: lobbyBadge; the slot stays empty without one, so the names stay in line), his weekly winner's
@@ -3091,7 +3158,9 @@
      under the name his bike and best (NASS) - and the watching row */
   function lobbyPanel() {
     const L = LB(), me = L.meta, inn = inLobby() && me, list = inn ? L.list() : [], host = L.host();
-    let h = '<div class="mm-row lobby-panel" data-k="lobby"><div class="k">' + T.lobby + (inn ? ' · ' + list.length + ' / 4 ' + T.riders : '') + '</div><div class="lb-head"><h2>' + escH(L.code || '–') + '</h2>' +
+    const pub = !!(me && me.pub), hostMe = inn && L.isHost();      // (public or private: the host's switch in the head, the word for a guest)
+    let h = '<div class="mm-row lobby-panel" data-k="lobby"><div class="k">' + T.lobby + (inn && !hostMe ? ' · ' + (pub ? T.lbPub : T.lbPriv) : '') + (inn ? ' · ' + list.length + ' / 4 ' + T.riders : '') + '</div><div class="lb-head"><h2>' + escH(L.code || '–') + '</h2>' +
+      (hostMe ? '<span class="lb-pub' + (pub ? ' is' : '') + '" data-pub="1" role="switch" aria-checked="' + pub + '"><i class="sw"></i>' + T.lbPub + '</span>' : '') +
       (inn ? '<span class="lb-copy" data-copy="1">' + T.lbCopy + '</span>' : '') + '</div>';
     if (!inn) return h + '<p class="lb-msg">' + escH(MS.lobbyMsg || T.lbJoining) + '</p></div>';
     if (!thumbTrack(L.track() || S.track).open) h += '<div class="mm-row mm-modes lb-laps' + (onRow('laps') ? ' focus' : '') + (hostPicks() ? ' locked' : '') + '" data-row="laps"><i>' + T.laps + '</i>' +
@@ -3103,13 +3172,13 @@
       return '<div class="lb-pl' + (q.id === me.id ? ' me' : '') + (q === sel ? ' on' : '') + '" data-pl="' + escH(q.id) + '">' +
         '<span class="lb-dev" data-dev="' + d + '"' + (d ? ' title="' + escH(T.devName[d]) + '"' : '') + '>' + (d ? devIcon(d) : '') + '</span>' +
         '<span class="lb-rank"' + (b ? ' title="' + escH(AX.Emblem.label(b, S.lang)) + '"' : '') + '>' + (b ? AX.Emblem.svg(b, false) : '') + '</span>' +
-        '<div class="lb-body"><div class="lb-l1">' + chMark(lobbyWins(q), any) + '<span class="lb-name">' + escH(q.name || '?') + '</span>' + crownMark(lobbyCrown(q)) + (q.id === host ? '<em class="lb-host">' + T.lbHost + '</em>' : '') + '<i class="lb-state ' + s.cls + '">' + s.txt + '</i></div>' +
+        '<div class="lb-body"><div class="lb-l1">' + chMark(lobbyWins(q), any) + '<span class="lb-name">' + escH(shownName(q.name)) + '</span>' + crownMark(lobbyCrown(q)) + (q.id === host ? '<em class="lb-host">' + T.lbHost + '</em>' : '') + '<i class="lb-state ' + s.cls + '">' + s.txt + '</i></div>' +
         '<div class="lb-l2"><span class="lb-bike">' + escH((AX.BIKES[q.bike] || { name: '' }).name) + '</span><span class="lb-best">' + (q.best ? AX.formatTime(q.best / 1000) + (q.wet ? '<span class="wet">' + T.wetMark + '</span>' : '') : '–') + '</span></div></div>' +
         acts.map((a, j) => '<span class="pbtn" data-pa="' + j + '">' + escH(a.label) + '</span>').join('') + '</div>';
     }).join('') + '</div>';
     h += '<div class="mm-row lb-watch' + (onRow('watch') ? ' focus' : '') + '" data-row="watch"><span class="pbtn' + (onRow('watch') ? ' on' : '') + '" data-watch="1">' + (me.watch ? T.lbUnwatch : T.lbWatch) + '</span></div>';
     const rest = list.filter((q) => q.id !== me.id && !atResults(q)), allReady = rest.every((q) => q.ready || q.id === host || q.watch || q.st === 'watch');      // (the host and one who watches count as ready, as in the list and hostStart)
-    const msg = MS.lobbyNote || (list.some(racing) ? T.lbRacing : !rest.length ? T.lbAlone : L.isHost() ? (allReady ? T.lbHostStart : T.lbHostWait) : allReady ? T.lbAllReady : T.lbNotReady);
+    const msg = MS.lobbyNote || (list.some(racing) ? T.lbRacing : !rest.length ? (me.pub ? T.lbAlonePub : T.lbAlone) : L.isHost() ? (allReady ? T.lbHostStart : T.lbHostWait) : allReady ? T.lbAllReady : T.lbNotReady);
     return h + '<p class="lb-msg">' + escH(msg) + '</p></div>';
   }
   // a sideways two-finger swipe on a trackpad over the track or bike card: the next or previous one
@@ -3188,7 +3257,7 @@
       const tab = e.target.closest('.pg-board [data-bike]'); if (tab) { sound.init(); sound.click(); S.bbike = tab.dataset.bike; save(); loadBoard(); return; }
       const pb = e.target.closest('[data-pb]'), st = e.target.closest('[data-start]'); sound.init();
       const rows = pageRows(MS.scr);
-      if (pb) { const [i, j] = pb.dataset.pb.split(':').map(Number); MS.prow = i; MS.pcol[i] = j; sound.click(); rows[i].items[j].run(); }
+      if (pb) { const [i, j] = pb.dataset.pb.split(':').map(Number); MS.prow = i; MS.olCode = null; MS.pcol[i] = j; sound.click(); rows[i].items[j].run(); }
       else if (st) { MS.prow = rows.length; sound.click(); mainStart(); }
       return;
     }
@@ -3196,6 +3265,7 @@
     const tb = e.target.closest('[data-tab]'); if (tb) { sound.init(); setTab(tb.dataset.tab); return; }
     if (lob && e.target.closest('[data-strip]')) { sound.init(); setTab('fahren'); return; }      // (GARAGE's lobby strip: the lobby is on FAHREN)
     if (lob && e.target.closest('[data-copy]')) { sound.init(); sound.click(); copyLink(); return; }
+    if (lob && e.target.closest('[data-pub]')) { sound.init(); sound.click(); setPub(!(LB().meta && LB().meta.pub)); return; }
     if (e.target.closest('.locked')) return;      // (in a lobby a guest's track, weather and laps are the host's)
     if (e.target.closest('[data-prev]')) { sound.init(); sound.click(); MS.row = 'mode'; goScr(S.pick === 'week' ? 'week' : 'tt'); return; }      // (the small board: its big page, as Enter on ZEITFAHREN; the week's list: the week's page)
     const oc = e.target.closest('[data-oc]');
@@ -3224,6 +3294,7 @@
       const it = [host ? { id: 'start', label: T.lbStart, run: hostStart } : { id: 'ready', label: me.ready ? T.lbUnready : T.lbReady, run: () => { if (!me.watch) L.update({ ready: !me.ready }); } },      // (one who watches: nothing, as his big button - his watching row takes it back)
         { id: 'watch', label: me.watch ? T.lbUnwatch : T.lbWatch, run: () => L.update({ watch: !me.watch, ready: false }) }];
       if (raceOn()) it.unshift({ id: 'watchrace', label: T.lbWatchRace, run: joinWatch });      // a race is on: watch it now instead of waiting
+      if (host) it.push({ id: 'pub', label: me.pub ? T.lbMakePriv : T.lbMakePub, run: () => setPub(!me.pub) });      // (the host's switch, drawn in the head)
       it.push({ id: 'copy', label: T.lbCopy, run: copyLink }, { id: 'leave', label: T.lbLeave, run: leaveLobby });
       return it;
     }
@@ -3337,6 +3408,7 @@
   function initUI() {
     S.vol = Math.round(S.vol * 10) / 10;
     AX.Online.Lobby.onchange = lobbyChanged; AX.Online.Lobby.onmsg = lobbyMsg; setInterval(lobbyTick, 500);
+    AX.Online.Lobbies.onchange = () => { if (G.state === 'menu' && MS.scr === 'friends' && !G.nameOpen) renderMenu(); };      // (the public lobbies came or went: ONLINE draws its list again)
     $('mMain').addEventListener('click', mainClick); $('pList').addEventListener('click', pauseAidsClick); initSwipe(); $('mBack').addEventListener('click', () => { sound.init(); sound.click(); goBack(); });
     TRACK_PICS.forEach(trackPic);      // (every track's picture loads once, beside the boot's files: browsing the cards finds each one there)
     window.addEventListener('resize', () => { if (G.state === 'menu' && MS.scr === 'settings') noteHold(LISTS.m); if (G.pauseScr === 'settings') noteHold(LISTS.p); fitSub(); for (const L of [LISTS.m, LISTS.p]) listInView(L, false); });

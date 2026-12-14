@@ -804,3 +804,32 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
 .m-pin .m-item, .m-pin .m-item.sel { width: auto; transform: none; }      /* (no step to the right: ZURÜCK sits at the edge) */
 .m-pin .m-item.act-go, .m-pin .m-item.small { margin-top: 0; }
 @media (max-height: 560px) { .m-pin .m-item.act-go { font-size: 19px; } .m-pin .m-item { padding-top: 4px; padding-bottom: 4px; } }
+/* ONLINE (design F): MIT CODE BEITRETEN, the filters, the public lobbies in the board's card - a line each: host, track, weather,
+   riders, state; a full one dimmed and not chosen; the chosen one as the board's own line (js/game.js renderOnline). Nothing moves */
+.ol-filters .pbtn { padding: 0.8em 1.4em; font-size: clamp(11px, 1.3vh, 15px); }
+.ol-filters .pbtn b { margin-left: 0.6em; font-weight: 600; color: var(--paper-dim); }
+.ol-filters .pbtn.sel { border-color: rgba(233, 162, 59, 0.55); background: rgba(233, 162, 59, 0.12); }
+.ol-filters .pbtn.sel::before { content: '✓ '; color: var(--accent); }
+.ol-board .ol-rows { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-top: clamp(12px, 2vh, 26px); scrollbar-width: thin; scrollbar-color: rgba(243, 239, 230, 0.16) transparent; }
+.ol-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(0, 1fr) auto minmax(5.5em, auto); align-items: center; gap: clamp(8px, 1.2vw, 20px);
+  padding: clamp(7px, 1.2vh, 16px) clamp(6px, 0.8vw, 14px); font-size: var(--bb-row); letter-spacing: 0.04em; border-bottom: 1px solid rgba(243, 239, 230, 0.055); border-left: 2px solid transparent; cursor: pointer; }
+.ol-row:last-child { border-bottom: none; }
+.ol-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ol-row:hover { background: rgba(243, 239, 230, 0.04); }
+.ol-row.focus { background: rgba(233, 162, 59, 0.08); border-left-color: var(--accent); }
+.ol-row.focus .ol-host { color: var(--accent); }
+.ol-row.full { cursor: default; opacity: 0.45; } .ol-row.full:hover { background: none; }
+.ol-row .ol-track, .ol-row .ol-sky, .ol-row .ol-st { font-size: clamp(9px, 1.05vh, 15px); letter-spacing: 0.2em; color: var(--paper-faint); text-transform: uppercase; }
+.ol-row .ol-sky { display: flex; align-items: center; gap: 0.6em; } .ol-row .ol-sky em { font-style: normal; overflow: hidden; text-overflow: ellipsis; }
+.ol-row .ol-sky .wx-i { width: 1.9em; height: 1.9em; flex: 0 0 auto; }
+.ol-row .ol-n { font-variant-numeric: tabular-nums; font-weight: 300; }
+.ol-row .ol-st { text-align: right; } .ol-row .ol-st.lobby { color: #8fd18f; }
+.ol-board .ol-mine { margin-top: clamp(12px, 2vh, 24px); justify-content: center; }
+@media (max-width: 760px) { .ol-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto; } .ol-row .ol-sky em { display: none; } }
+/* the host's switch in the lobby's head: PRIVAT (off) / ÖFFENTLICH (on), the corner's first stop before LINK KOPIEREN */
+.lb-pub { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 0.7em; padding: 4px 0; font-size: clamp(9px, min(1.2vh, calc(var(--col) / 34)), 13px); font-weight: 600; letter-spacing: 0.18em;
+  color: var(--paper-faint); white-space: nowrap; cursor: pointer; border-bottom: 1px solid transparent; transition: color 0.15s, border-color 0.15s; }
+.lb-pub .sw { position: relative; width: 2.3em; height: 1.25em; border-radius: 1em; background: rgba(243, 239, 230, 0.16); transition: background 0.15s; }
+.lb-pub .sw::after { content: ''; position: absolute; top: 0.18em; left: 0.18em; width: 0.9em; height: 0.9em; border-radius: 50%; background: var(--paper-dim); transition: left 0.15s, background 0.15s; }
+.lb-pub.is { color: var(--paper); } .lb-pub.is .sw { background: rgba(233, 162, 59, 0.55); } .lb-pub.is .sw::after { left: 1.22em; background: var(--paper); }
+.lb-pub:hover, .lb-pub.on { color: var(--paper); border-bottom-color: var(--accent); }

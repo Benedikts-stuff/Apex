@@ -7,7 +7,7 @@
    as a network error (all of /api/ with localStorage __offline). Settings: the Pass, the Strada, golden hour, ZEITFAHREN (not in the settings
    lib.mjs puts back at every load: a reload keeps a saved WOCHE); a player with a name.
    Checks (DE unless said):
-     - the modes: ZEITFAHREN WOCHE RENNEN MULTIPLAYER (EN: TIME TRIAL WEEKLY RACE MULTIPLAYER), from 1280x720 up each whole and all on one line
+     - the modes: ZEITFAHREN WOCHE RENNEN ONLINE (EN: TIME TRIAL WEEKLY RACE ONLINE; design F, 14.12.), from 1280x720 up each whole and all on one line
      - keys and pad: Right from ZEITFAHREN is WOCHE; Up / Down walk mode, START, the corner; Enter the week's page, Escape back on the mode
        row; the pad's Start on the page starts the ride (the loading screen, or the menu left)
      - the card (KW 51): KW 51, TESTWOCHE, CAPO VENTO, the Saetta, KLAR, noch 6 T 11 h, TESTWOCHEN ZÄHLEN NICHT; your own track, bike and
@@ -155,9 +155,9 @@ try {
 
   // ---- the modes
   ok(await S('pick') === 'tt' && await mine() === OWN, 'it opens on ZEITFAHREN with your Pass, Strada and golden hour (' + await S('pick') + ', ' + await mine() + ')');
-  ok(await modes() === 'ZEITFAHREN WOCHE RENNEN MULTIPLAYER', 'the modes read ZEITFAHREN WOCHE RENNEN MULTIPLAYER (' + await modes() + ')');
+  ok(await modes() === 'ZEITFAHREN WOCHE RENNEN ONLINE', 'the modes read ZEITFAHREN WOCHE RENNEN ONLINE (' + await modes() + ')');
   await page.ev('APEX._settings.lang = "en"; APEX._ui.goScr("main")');
-  ok(await modes() === 'TIME TRIAL WEEKLY RACE MULTIPLAYER', 'EN: TIME TRIAL WEEKLY RACE MULTIPLAYER (' + await modes() + ')');
+  ok(await modes() === 'TIME TRIAL WEEKLY RACE ONLINE', 'EN: TIME TRIAL WEEKLY RACE ONLINE (' + await modes() + ')');
   for (const [w, h] of [[1280, 720], [1440, 900], [1920, 1080], [2560, 1440]]) {
     await size(w, h);
     for (const lang of ['de', 'en']) {
