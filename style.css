@@ -256,6 +256,15 @@ td.fl { color: var(--purple); }
 .res-up .emb-slot { width: 1.45em; height: 1.45em; margin-right: 0; vertical-align: middle; }
 .res-up.fresh { animation: resUp 1.2s cubic-bezier(0.22, 0.9, 0.3, 1) both; }
 @keyframes resUp { 0% { opacity: 0; transform: translateY(10px); } 30% { opacity: 1; transform: none; filter: brightness(1.8); } 100% { opacity: 1; transform: none; filter: none; } }
+/* a counted WOCHE ride's week line (game.js weekLine): the week's emblem you would win (js/champ.js, its big drawing at a middle size) left of
+   the place, a small line under it. Faded and grey as a target below place 1 and in a test week. Still: its rays do not turn here */
+.res-wk { display: flex; align-items: center; gap: 12px; margin: 4px 0 6px; }
+.res-wk .wk-emb { flex: none; display: block; width: clamp(30px, 7.4vh, 54px); height: clamp(30px, 7.4vh, 54px); }
+.res-wk .champ-big { display: block; width: 100%; height: 100%; overflow: visible; }
+.res-wk .ch-rays { animation: none; }
+.res-wk.dim .champ-big { opacity: 0.35; filter: grayscale(0.75); }
+.res-wk .wk-rt { display: flex; flex-direction: column; min-width: 0; }
+.res-wk .wk-rt i { font-style: normal; font-size: 11px; line-height: 1.4; letter-spacing: 0.1em; color: var(--paper-dim); }
 #nameBox { z-index: 50; }
 #nameBox input { display: block; width: 320px; margin: 18px 0 10px; padding: 10px 14px; font: inherit; font-size: 22px; letter-spacing: 0.1em; text-align: left;
   color: var(--paper); background: rgba(20, 21, 24, 0.6); border: 1px solid var(--rule); border-radius: 4px; outline: none; }

@@ -145,11 +145,11 @@
   Object.assign(STR.en, { modeWeek: 'WEEKLY', wkKw: 'WEEK %n', wkTest: 'TEST WEEK', wkBike: 'BIKE', wkSky: 'WEATHER', wkChange: 'CHANGES', wkLeft: '%s left', wkDay: 'd', wkPrev: 'WINNER WEEK %n', wkFirstWeek: 'FIRST WEEK OF THE SEASON',
     wkNoWinner: 'NO WINNER · FEWER THAN 3 RIDERS', wkTestNote: 'TEST WEEKS DO NOT COUNT', wkOnline: 'THE WEEKLY LIST IS ONLINE ONLY', wkOff: 'NOT AVAILABLE RIGHT NOW', wkEmpty: 'NO TIME THIS WEEK YET', wkList: 'WEEKLY LIST' });
   // WOCHE's ride: the results' kicker (%n the week), the week's line on the results and the laps' toasts (%p your place of %n), START waiting for the week
-  // (wkNameHint: the name box before WOCHE's ride - Esc there rides without a name, it does not cancel)
-  Object.assign(STR.de, { wkKicker: 'WOCHE · KW %n', wkFirst: 'PLATZ 1 DER WOCHE', wkPlace: 'WOCHE · Platz %p von %n', wkLate: 'NEUE WOCHE · DIESE ZEIT ZÄHLT NUR IN DER BESTENLISTE', wkOffRes: 'WOCHENLISTE GERADE NICHT VERFÜGBAR', wkWait: 'LADE …',
-    wkNameHint: '2 bis 16 Zeichen · Enter: OK · Esc: ohne Namen fahren' });
-  Object.assign(STR.en, { wkKicker: 'WEEKLY · WEEK %n', wkFirst: 'NO. 1 OF THE WEEK', wkPlace: 'WEEK · Place %p of %n', wkLate: 'NEW WEEK · THIS TIME COUNTS ON THE BOARD ONLY', wkOffRes: 'WEEKLY LIST NOT AVAILABLE RIGHT NOW', wkWait: 'LOADING …',
-    wkNameHint: '2 to 16 characters · Enter: OK · Esc: ride without a name' });
+  Object.assign(STR.de, { wkKicker: 'WOCHE · KW %n', wkFirst: 'PLATZ 1 DER WOCHE', wkPlace: 'WOCHE · Platz %p von %n', wkLate: 'NEUE WOCHE · DIESE ZEIT ZÄHLT NUR IN DER BESTENLISTE', wkOffRes: 'WOCHENLISTE GERADE NICHT VERFÜGBAR', wkWait: 'LADE …' });
+  Object.assign(STR.en, { wkKicker: 'WEEKLY · WEEK %n', wkFirst: 'NO. 1 OF THE WEEK', wkPlace: 'WEEK · Place %p of %n', wkLate: 'NEW WEEK · THIS TIME COUNTS ON THE BOARD ONLY', wkOffRes: 'WEEKLY LIST NOT AVAILABLE RIGHT NOW', wkWait: 'LOADING …' });
+  // the week's emblem on the results of a counted WOCHE ride (weekLine): the line under it, place 1 / any other place / a test week
+  Object.assign(STR.de, { wkHold: 'Bleibst du bis Montag vorn, gehört es dir.', wkChase: 'Wer am Montag vorn liegt, bekommt es.', wkTestRes: 'TESTWOCHE · ZÄHLT NICHT' });
+  Object.assign(STR.en, { wkHold: 'Stay ahead until Monday and it is yours.', wkChase: 'Whoever leads on Monday gets it.', wkTestRes: 'TEST WEEK · DOES NOT COUNT' });
   Object.assign(STR.de, { wkWin: 'SIEG IN KW %n', wkStage: 'NEUE STUFE: %s', wkOk: 'OK' });
   Object.assign(STR.en, { wkWin: 'WIN IN WEEK %n', wkStage: 'NEW STAGE: %s', wkOk: 'OK' });
   STR.de.ctlM.splice(2, 0, ['1 2 3 4', 'Traktion · ABS · Wheelie · Motorbremse umschalten']); STR.en.ctlM.splice(2, 0, ['1 2 3 4', 'Traction · ABS · wheelie · engine brake']);
@@ -547,7 +547,7 @@
   function onSummit(tf) {
     G.lastFinish = tf; tapeSave(true, tf);
     if (G.net) { const at = AX.Online.now(); G.net.fins[AX.Online.Lobby.meta ? AX.Online.Lobby.meta.id : 'me'] = tf; netFin(G.net.race, at); AX.Online.Lobby.send({ k: 'fin', race: G.net.race, time: tf, at }); AX.Online.Lobby.update({ res: { race: G.net.race, time: tf, at } }); }
-    if (S.mode !== 'race' && !G.net && G.track.open && G.lastTape && G.lastTape.snap) { G.subArgs = { track: S.track, bike: S.bike, time: tf, tape: G.lastTape, week: weekTag() }; submitRun(); }      // (week: a WOCHE ride's, for the week's list too)
+    if (S.mode !== 'race' && !G.net && G.track.open && G.lastTape && G.lastTape.snap) { G.subArgs = { track: S.track, bike: S.bike, time: tf, tape: G.lastTape, week: weekTag(), wkTest: !!(G.week && G.week.test) }; submitRun(); }      // (week: a WOCHE ride's, for the week's list too; wkTest: it was a test week, for the results' emblem)
     if (!G.fastest || tf < G.fastest) { G.fastest = tf; G.fastestBike = G.player; }
     const old = G.best && G.best.t;
     if (S.mode !== 'race' && !G.net && G.track.open && (!old || tf < old)) {      // (on a circuit the best is a lap; a race or lobby race's total is not a time trial record)
@@ -1528,13 +1528,13 @@
     S.mode = 'tt'; G.boardGhost = null; save(); startFromMenu();
   }
   /* WOCHE's START, alone (mainStart: START, the pad's Start, Enter). Online before the week's first answer it is asked for and waited on, 3 s at
-     the most (weekWait); online without a name the name box first - the ride starts on a name and on its cancel too (then its laps do not count,
-     an open road's time can still be sent from the results). Then the week by the server's clock (weekNow: past the week's end the next one) */
+     the most (weekWait); online without a name the name box first - the ride starts on a name, its Esc leaves the menu as it was (WOCHE needs a
+     name: Benedikt 14.12.). Then the week by the server's clock (weekNow: past the week's end the next one) */
   function weekStart() {
     if (MS.wkWait) return;      // (a START already waiting for the week)
     const O = AX.Online, here = () => G.state === 'menu' && !menuLocked() && !G.nameOpen && S.pick === 'week' && (MS.scr === 'main' || MS.scr === 'week');      // (still the menu's WOCHE, never a lobby's: not left meanwhile)
     const go = () => { if (here()) weekApply(weekNow()); };
-    const named = () => { if (!here()) return; if (O.up && !O.hasName()) { askName(go, false, go); $('nameHint').textContent = T.wkNameHint; } else go(); };
+    const named = () => { if (!here()) return; if (O.up && !O.hasName()) askName(go); else go(); };
     if (O.up !== false && !WEEK.j) weekWait(named); else named();
   }
   // the week's first answer waited on: its ask (or the one under way) or 3 s, whichever comes first, START reading LADE … meanwhile; then then()
@@ -1655,8 +1655,8 @@
       askName(() => { for (const k in BOARD) BOARD[k].t = 0; renderMenu(); }, true);
     });
   }
-  // (then: what a name set goes on with; cancel: what Esc goes on with besides closing it - WOCHE's START rides on without a name)
-  function askName(then, welcome, cancel) {
+  // (then: what a name set goes on with; Esc only closes it)
+  function askName(then, welcome) {
     let box = $('nameBox');
     if (!box) {
       box = document.createElement('div'); box.id = 'nameBox'; box.className = 'screen overlay';
@@ -1670,7 +1670,7 @@
           else if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) { e.preventDefault(); box.sel = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? 0 : 1; takeDraw(); }
           return;
         }
-        if (e.key === 'Escape') { const c = box.cancel; closeName(); if (c) c(); return; }
+        if (e.key === 'Escape') { closeName(); return; }
         if (e.key !== 'Enter') return;
         if (box.mode === 'code') { const c = AX.Online.Lobby.cleanCode($('nameIn').value); if (!c) { $('nameHint').textContent = T.codeErr; return; } const f = box.then; closeName(); if (f) f(c); return; }
         const v = $('nameIn').value.trim(); if (v.length < 2) return;
@@ -1679,7 +1679,7 @@
       });
     }
     box.mode = 'name'; $('nameIn').maxLength = 16; $('nameIn').readOnly = false; box.classList.remove('take', 'win'); $('nameArt').innerHTML = ''; $('nameHint').removeAttribute('data-hint');
-    box.then = then; box.cancel = cancel || null; $('nameKick').textContent = welcome ? T.welcome : T.board; $('nameAsk').textContent = T.nameAsk; $('nameWhy').textContent = T.nameWhy;
+    box.then = then; $('nameKick').textContent = welcome ? T.welcome : T.board; $('nameAsk').textContent = T.nameAsk; $('nameWhy').textContent = T.nameWhy;
     $('nameHint').textContent = welcome ? T.nameHint.split(' · ')[0] + ' · ' + T.nameLater : T.nameHint; $('nameIn').value = (AX.Online.me && AX.Online.me.name) || '';
     box.classList.remove('hidden'); G.nameOpen = true; $('nameIn').focus(); setTimeout(() => $('nameIn').focus(), 30);
   }
@@ -1720,7 +1720,7 @@
     closeName(); if (f) f(yes);
   }
   // (the field and the box keep no secret once closed: the link shown, or the other player's that was asked about)
-  function closeName() { const box = $('nameBox'); if (box) { box.classList.add('hidden'); box.me = null; box.cancel = null; $('nameIn').value = ''; } G.nameOpen = false; if (G.state === 'menu') renderMenu(); }
+  function closeName() { const box = $('nameBox'); if (box) { box.classList.add('hidden'); box.me = null; $('nameIn').value = ''; } G.nameOpen = false; if (G.state === 'menu') renderMenu(); }
   /* the win moment (WOCHE): 'SIEG IN KW n' once per new weekly win, in the name box. The wins are the server's (O.mine); this browser keeps only
      what it has shown (apex3_wins_seen: the player and his wins then). After every loadMine with an answer: nothing seen yet, or another
      player's (a transfer) - written silently; more - the moment. Fewer than seen are never written: an answer leaves the wins out also when
@@ -1819,7 +1819,7 @@
       else if (u.state === 'fail') h = T.subFail + ' (' + ((T.why || {})[u.r.reason] || u.r.reason) + ')';
       else if (u.state === 'ok') {
         const r = u.r, pl = (k) => (k ? T.place + ' ' + k.place + ' ' + T.of + ' ' + k.of : '');
-        h = upHtml(u.up) + weekLine(r.week) + '<div>' + (r.improved ? '<b>' + T.subNew + '</b>' : T.subOld.replace('%t', AX.formatTime(r.best / 1000))) + '</div><div>' + escH(AX.BIKES[S.bike].name) + ': ' + pl(r.rank) + (r.rankAll ? ' · ' + T.allB + ': ' + pl(r.rankAll) : '') + '</div>';
+        h = upHtml(u.up) + weekLine(r.week, G.subArgs.wkTest === true) + '<div>' + (r.improved ? '<b>' + T.subNew + '</b>' : T.subOld.replace('%t', AX.formatTime(r.best / 1000))) + '</div><div>' + escH(AX.BIKES[S.bike].name) + ': ' + pl(r.rank) + (r.rankAll ? ' · ' + T.allB + ': ' + pl(r.rankAll) : '') + '</div>';
         const e = boardOf(G.subArgs.track, 'all'), B = e.j, mp = B && B.me && B.me.place;
         if (B && B.rows.length && !G.net) h += boardRows(B.rows, [1, 2, 3, mp - 2, mp - 1, mp, mp + 1].filter((x) => x > 0), e);      // (after a race with friends their table comes first)
       }
@@ -1828,11 +1828,19 @@
   }
   /* the week's answer to a WOCHE run or lap (api/run.js week): your place in the week, PLATZ 1 DER WOCHE when you lead it. On the results its line
      comes right after the moment: the place (the lead in bold), a time from after the week's end, the list not there; nothing for a run that is
-     not the week's combination or a copy of another's tape */
+     not the week's combination or a copy of another's tape. A counted one has the week's emblem beside it (Benedikt 14.12.): the one you would
+     hold with this week won (your wins + 1), whole on place 1, faded as a target below it and in a test week (test: the week ridden was one),
+     with its line under the place. A still drawing: no turning rays here (style.css .res-wk) */
   const wkPlace = (w) => (w.place === 1 ? T.wkFirst : T.wkPlace.replace('%p', w.place).replace('%n', w.of));
-  function weekLine(w) {
+  function weekLine(w, test) {
     if (!w) return '';
-    if (w.counted) return '<div>' + (w.place === 1 ? '<b>' + T.wkFirst + '</b>' : wkPlace(w)) + '</div>';
+    if (w.counted) {
+      const C = AX.Champ, n = winsOf(AX.Online.mine && AX.Online.mine.wins) + 1, lead = w.place === 1 && !test;
+      const pl = w.place === 1 ? '<b>' + T.wkFirst + '</b>' : wkPlace(w);
+      if (!C) return '<div>' + pl + '</div>';
+      return '<div class="res-wk' + (lead ? '' : ' dim') + '"><span class="wk-emb" title="' + escH(C.name(C.stage(n), S.lang)) + '">' + C.svg(n) + '</span><span class="wk-rt"><span>' + pl + '</span><i>' +
+        (test ? T.wkTestRes : w.place === 1 ? T.wkHold : T.wkChase) + '</i></span></div>';
+    }
     return w.reason === 'late' ? '<div>' + T.wkLate + '</div>' : w.reason === 'off' || w.reason === 'error' ? '<div>' + T.wkOffRes + '</div>' : '';
   }
   /* the results' moment (Design G, submitRun): a better medal on the track, a new rank, with its emblem. It plays once: drawn again (a board coming

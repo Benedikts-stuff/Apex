@@ -25,8 +25,9 @@
        2.2 s or more later; two late laps: one warn toast
      - START waits: online, the week's first answer held, the clock two days ahead (the browser alone: KW 52): START reads LADE …, nothing
        rides; the answer let go within 3 s: the server's KW 51. Held and never let go: after 3 s the browser's own week
-     - nameless and online: START opens the name box (its hint: Esc: ohne Namen fahren); a name starts the ride (its laps count: a chain); START again nameless, Escape: the
-       ride starts too, its laps do not count (no chain)
+     - nameless and online: START opens the name box (its hint the usual one: Esc: abbrechen); a name starts the ride (its laps count: a
+       chain); START again nameless, Escape: the box closes and nothing rides - the menu on WOCHE as before START, S and apex3_settings your
+       own, G.week null (WOCHE needs a name, Benedikt 14.12.)
      - no secret in any request or log, no exception in the page
    SHOTS=dir writes week-ride-results.png (the results with PLATZ 1 DER WOCHE).
      node tools/ui/week_ride.check.mjs < /dev/null   (exit 1 if a check fails) */
@@ -260,8 +261,9 @@ try {
   ok(await mine() === OWN && await startLabel() === 'START', '... dropped: your own back, START reads START');
   // held and never let go: after 3 s the browser's own week
   await page.ev('localStorage.setItem("__holdWk", "1"); APEX._week.j = null; APEX._week.t = 0');
-  await enterStart(); await sleep(1500);
-  ok(await startLabel() === 'LADE …' && await week() === null, 'held again: LADE … after 1.5 s');
+  const t0 = Date.now(); await enterStart(); await sleep(1500);
+  const hl = await startLabel(), hw = await week();
+  ok(hl === 'LADE …' && hw === null, 'held again: LADE … after 1.5 s (' + hl + ', ' + hw + ', ' + (Date.now() - t0) + ' ms)');
   await page.waitFor('!!APEX.week', 4000).catch(() => {});
   ok(JSON.parse(await week() || '{}').index === -1 && await cur() === 'mesaroja,terra,violet', '... never answered: after 3 s the browser\'s own week, KW 52 (' + await week() + ')');
   await toMenu();
@@ -275,7 +277,7 @@ try {
   await enterStart();
   ok(await page.ev('APEX.nameOpen === true && !document.getElementById("nameBox").classList.contains("hidden")') && await week() === null && !(await started()), 'nameless and online: START opens the name box, nothing rides yet');
   const hint = await page.ev('document.getElementById("nameHint").textContent');
-  ok(hint === '2 bis 16 Zeichen · Enter: OK · Esc: ohne Namen fahren', '... its hint says Esc rides without a name, not that it cancels (' + hint + ')');
+  ok(hint === '2 bis 16 Zeichen · Enter: OK · Esc: abbrechen', '... its hint is the usual one: Esc cancels (' + hint + ')');
   await page.ev('(() => { const i = document.getElementById("nameIn"); i.value = "Neuling"; i.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true })); })()');
   await page.waitFor('!!APEX.week', 10000).catch(() => {});
   ok(await page.ev('AX.Online.me && AX.Online.me.name') === 'Neuling' && JSON.parse(await week() || '{}').index === -2 && await started(), 'a name: the ride of KW 51 starts (' + await week() + ')');
@@ -284,11 +286,15 @@ try {
   await page.ev('AX.Online.me = null');
   await enterStart();
   ok(await page.ev('APEX.nameOpen === true') && await week() === null, 'nameless again: the name box');
+  const before = await page.ev('JSON.stringify({ scr: APEX._ms.scr, tab: APEX._ms.tab, row: APEX._ms.row, pick: APEX._settings.pick, mode: APEX._settings.mode, stored: localStorage.getItem("apex3_settings") })');
   await page.ev('document.getElementById("nameIn").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }))');
-  ok(await page.ev('APEX.nameOpen === false') && JSON.parse(await week() || '{}').index === -2 && await started(), 'Escape: the box closes and the ride of KW 51 starts (' + await week() + ')');
-  ok(await ride(page) === 'riding' && await page.ev('APEX.chain === null'), '... its laps do not count (no chain)');
-  await toMenu();
-  ok(await mine() === OWN, '... and toMenu gives your own back (' + await mine() + ')');
+  await sleep(1500);      // (time for a ride that should not start)
+  const after = await page.ev('JSON.stringify({ scr: APEX._ms.scr, tab: APEX._ms.tab, row: APEX._ms.row, pick: APEX._settings.pick, mode: APEX._settings.mode, stored: localStorage.getItem("apex3_settings") })');
+  ok(await page.ev('APEX.nameOpen === false && document.getElementById("nameBox").classList.contains("hidden")') && await week() === null && await page.ev('APEX.state') === 'menu' && !(await started()),
+    'Escape: the box closes, nothing rides (G.state menu, G.week null, no loading screen)');
+  ok(await mine() === OWN && after === before && JSON.parse(after).pick === 'week' && await page.ev('APEX.wkBack') == null, '... the menu on WOCHE as before START: S and apex3_settings your own, G.wkBack null (' + await mine() + ', ' + after.slice(0, 80) + ')');
+  const nm = await page.ev('JSON.stringify({ me: AX.Online.me, named: AX.Online.hasName() })');
+  ok(nm === JSON.stringify({ me: null, named: false }), '... still nameless (' + nm + ')');
 
   // ---- health
   await collect();
