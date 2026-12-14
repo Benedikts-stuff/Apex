@@ -52,9 +52,10 @@ try {
   ok(await page.ev('document.getElementById("phone").classList.contains("hidden")'), 'no phone notice on a desktop page');
   const links = await page.ev(`Array.from(document.querySelectorAll('#mLegal a')).map((a) => ({ t: a.textContent, h: a.getAttribute('href'), tg: a.target, rel: a.rel, vis: a.getBoundingClientRect().width > 0 && a.getBoundingClientRect().bottom <= innerHeight }))`);
   const shown = links.filter((l) => l.vis);
-  ok(links.length === 6 && shown.length === 3 && shown[0].t === 'IMPRESSUM' && shown[1].t === 'DATENSCHUTZ' && shown[2].t === 'CREDITS' && shown[2].h === 'credits.html' && shown.every((l) => l.tg === '_blank' && l.rel.includes('noopener')), 'the main screen shows IMPRESSUM, DATENSCHUTZ and CREDITS as links opening in a new tab');
   // DISCORD and KONTAKT: only once their address is filled in (CONTACT in js/game.js; RELEASE_PLAN, Phase 4) - no dead link before
   const contact = await page.ev('JSON.stringify(APEX._contact)'), C = JSON.parse(contact);
+  const legal3 = shown.slice(0, 3);      // (then DISCORD, KONTAKT - a mailto, no new tab - and SPENDEN, those filled in)
+  ok(links.length === 6 && shown.length === 3 + [C.discord, C.mail, C.donate].filter(Boolean).length && legal3[0].t === 'IMPRESSUM' && legal3[1].t === 'DATENSCHUTZ' && legal3[2].t === 'CREDITS' && legal3[2].h === 'credits.html' && legal3.every((l) => l.tg === '_blank' && l.rel.includes('noopener')), 'the main screen shows IMPRESSUM, DATENSCHUTZ and CREDITS as links opening in a new tab, then the filled-in contacts');
   ok(links[3].t === 'DISCORD' && links[3].vis === !!C.discord && links[4].t === 'KONTAKT' && links[4].vis === !!C.mail && links[5].t === 'SPENDEN' && links[5].vis === !!C.donate, 'DISCORD, KONTAKT and SPENDEN are shown exactly when their address is filled in (' + contact + ')');
   ok(await page.ev('document.getElementById("resDonate").classList.contains("hidden")') === !C.donate, 'the results screen has its SPENDEN link exactly when the donation page is filled in');
   if (!C.discord || !C.mail || !C.donate || !C.site) process.stderr.write('WARN not filled in yet in CONTACT (js/game.js), so not shown: ' + [!C.discord && 'DISCORD', !C.mail && 'KONTAKT', !C.donate && 'SPENDEN', !C.site && 'the address on the photos (site)'].filter(Boolean).join(', ') + '\n');

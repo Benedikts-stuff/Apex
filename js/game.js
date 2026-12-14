@@ -2600,7 +2600,7 @@
      filled in yet, and that link is not shown at all (the footer's lgDis / lgMail / lgDon stay hidden, the settings page leaves the item
      out, the results screen has no SPENDEN, a photo carries no address) - no dead link goes out.
      tools/ui/legal.check.mjs checks both ways (APEX._contact) and warns while one is empty */
-  const CONTACT = { site: '', donate: '', discord: '', mail: '', impressum: 'impressum.html' };
+  const CONTACT = { site: '', donate: '', discord: '', mail: 'apex.moto.game@gmail.com', impressum: 'impressum.html' };
   AX.CONTACT = CONTACT;
   const openMail = () => { location.href = 'mailto:' + CONTACT.mail; };
   // the corner alone: [label, run, id, html before the label (the name: your emblems, once the server has said them)]. Settings and controls are
