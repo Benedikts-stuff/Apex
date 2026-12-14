@@ -1,0 +1,8 @@
+[Unit]
+Description=APEX: one request to the Supabase database, so the free project never sleeps (it pauses after ~7 quiet days)
+After=docker.service
+
+[Service]
+Type=oneshot
+# the leaderboard of the Pass, straight from a game container (not nginx's cache): a real query in the database
+ExecStart=/bin/sh -c 'curl -fsS -o /dev/null --max-time 30 "http://127.0.0.1:8650/api/board?track=pass&bike=all" || curl -fsS -o /dev/null --max-time 30 "http://127.0.0.1:8651/api/board?track=pass&bike=all"'

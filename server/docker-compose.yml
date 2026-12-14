@@ -1,0 +1,38 @@
+# APEX on the root server: two copies of the game container (a and b, so a deploy restarts one at a time and nginx sends the
+# requests to the other meanwhile) and GoatCounter (statistics without cookies). Every port on 127.0.0.1 only: nginx is the door.
+#   docker compose -f server/docker-compose.yml up -d        (server/deploy.sh does this)
+# The secrets: in APEX_ENV_FILE (default /etc/apex/apex.env, outside the repo; server/ANLEITUNG.md).
+name: apex
+x-apex: &apex
+  image: ${APEX_IMAGE:-apex:live}
+  restart: unless-stopped
+  env_file: ${APEX_ENV_FILE:-/etc/apex/apex.env}
+  environment:
+    APEX_RUN_WORKERS: "3"
+    APEX_API_WORKERS: "2"
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  stop_grace_period: 70s      # a time being ridden again may take up to 60 s (vercel.json maxDuration)
+  mem_limit: 2g
+  logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+services:
+  apex-a:
+    <<: *apex
+    ports: ["127.0.0.1:${APEX_PORT_A:-8650}:8080"]
+  apex-b:
+    <<: *apex
+    ports: ["127.0.0.1:${APEX_PORT_B:-8651}:8080"]
+  goatcounter:
+    image: arp242/goatcounter:2.7.0
+    restart: unless-stopped
+    command: ["serve", "-automigrate", "-listen", ":8080"]
+    ports: ["127.0.0.1:${GOATCOUNTER_PORT:-8660}:8080"]
+    volumes: ["goatcounter-data:/home/goatcounter/goatcounter-data"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+volumes:
+  goatcounter-data: {}

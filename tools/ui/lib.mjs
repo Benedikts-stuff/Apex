@@ -23,7 +23,10 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function startServer({ lobby = false } = {}) {
   for (let tries = 0; tries < 5; tries++) {
     const port = 8700 + Math.floor(Math.random() * 200);
-    const proc = spawn('python3', [path.join(ROOT, lobby ? 'tools/lobbyserve.py' : 'serve.py'), String(port)], { stdio: 'ignore' });
+    // APEX_SERVE=node: the game from server/server.js, as on the root server (cache headers, compression, the API in workers)
+    const proc = !lobby && process.env.APEX_SERVE === 'node'
+      ? spawn(process.execPath, [path.join(ROOT, 'server/server.js')], { stdio: 'ignore', env: Object.assign({}, process.env, { APEX_PORT: String(port) }) })
+      : spawn('python3', [path.join(ROOT, lobby ? 'tools/lobbyserve.py' : 'serve.py'), String(port)], { stdio: 'ignore' });
     let up = false, gone = false; proc.on('exit', () => { gone = true; });
     for (let k = 0; k < 80 && !up && !gone; k++) { await sleep(250); try { await fetch('http://127.0.0.1:' + port + '/'); up = !gone; } catch (e) { /* starting */ } }
     if (up) { await sleep(300); if (!gone) return { port, stop: () => proc.kill('SIGKILL') }; }

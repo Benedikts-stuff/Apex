@@ -1,0 +1,17 @@
+# APEX - the build context of server/Dockerfile: only the game, the API and the server (everything else stays out of the image)
+*
+!index.html
+!impressum.html
+!datenschutz.html
+!credits.html
+!style.css
+!three.min.js
+!CREDITS.md
+!assets/tracks
+!assets/pack_*.js
+!assets/bike_*.js
+!tracks
+!js
+!api
+!server
+server/test.js

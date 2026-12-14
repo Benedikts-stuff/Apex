@@ -1,0 +1,9 @@
+[Unit]
+Description=APEX: deploy origin/main when it changed (server/deploy.sh)
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/apex-deploy
+TimeoutStartSec=15min
