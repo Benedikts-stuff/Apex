@@ -1,8 +1,9 @@
 /* APEX: the garage behind the menu (menu redesign, Task 3). No track world stands behind the menu any more: a dark room with the
    bike on a rear paddock stand, the rider seated on it, and a camera that turns round it only when asked (mouse wheel, a drag,
    the pad's right stick), damped, never by itself.
-   The room is a placeholder (floor, walls, a warm spot on the bike) until the Blender garage comes (Task 8): that one brings the
-   same two anchors, `stand` (the floor point under the bike's middle) and `cam` (what the camera looks at), so only the source changes.
+   The room is the Blender garage (Task 8: tools/blender_garage.py, packed into assets/garage.js by tools/pack_garage.py) with its two
+   anchors, `stand` (the floor point under the bike's middle) and `cam` (what the camera looks at); its lights are made here (the
+   export carries none). The placeholder room (floor, walls, a warm spot on the bike) only stands in when that file did not come.
    The bike is a visual only (AX.Models.buildBike, no physics bike): it is turned about its front tyre's contact point until the
    rear tyre hangs 3 cm over the floor (standLift), and the stand is shaped to reach its rear axle.
    The math at the top runs in Node too (tools/ui/garage.test.js); the rest needs THREE and the game's models. */
@@ -71,6 +72,28 @@
     const cam = new T.Object3D(); cam.name = 'cam'; cam.position.set(0.3, 0.8, 0); g.add(cam);      // (today's look target: a little ahead of the bike's middle, 0.8 m up)
     return g;
   }
+  /* the Blender garage: its meshes (one per material, casting no shadow: the lamp housings hang over the bike) and anchors, lit as
+     its renders were (the garage_lights reference in tools/blender_garage.py): two warm spots over the stand, the bike the brightest
+     thing in the picture, the hall dim and cool from above; the lamps' own glass (G_lamp) glows, unlit */
+  function blenderRoom() {
+    const T = root.THREE, g = new T.Group(); g.name = 'garage';
+    const glow = new T.MeshBasicMaterial({ color: lin(0xffe2bc) }); glow.name = 'G_lamp';
+    const inst = AX.Assets.instance('garage', { cast: false, receive: true, material: (m) => (m.name === 'G_lamp' ? glow : m) });
+    inst.traverse((q) => { if (q.isMesh && q.material.metalness > 0.3) q.userData.garageMetal = true; });
+    g.add(inst);
+    const A = AX.GARAGE_ANCHORS || {};
+    for (const [k, d] of [['stand', [0, 0, 0]], ['cam', [0.3, 0.8, 0]]]) { const o = new T.Object3D(); o.name = k; o.position.fromArray(A[k] || d); g.add(o); }
+    const warm = new T.Color(1.0, 0.8, 0.6), cool = new T.Color(0.86, 0.9, 1.0);      // (linear)
+    g.add(new T.HemisphereLight(cool, lin(0x16171a), GLOOK.room), new T.AmbientLight(new T.Color(1.0, 0.92, 0.82), GLOOK.walls));      // (the ambient: the wall lamps' faint warmth everywhere)
+    const spot = (x, z, k, shadow) => {
+      const l = new T.SpotLight(warm, k, 0, 0.54, 0.55, 1); l.position.set(x, 4.85, z); l.target.position.set(0, 0.5, 0); g.add(l, l.target);
+      if (shadow) { l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.camera.near = 2; l.shadow.camera.far = 8; l.shadow.bias = -0.0004; l.shadow.normalBias = 0.02; }
+    };
+    spot(1.4, 1.1, GLOOK.keyA, true); spot(-1.2, -1.0, GLOOK.keyB, false);
+    const fill = new T.DirectionalLight(cool, GLOOK.fill); fill.position.set(-3, 6, -2); fill.target.position.set(0, 0, 0); g.add(fill, fill.target);      // the ceiling's light on the walls and props
+    return g;
+  }
+  const GLOOK = { room: 0.6, walls: 0.3, keyA: 2.4, keyB: 1.4, fill: 0.5 };
   // the bare stage when the room itself cannot be built: the two anchors and a light, so the menu still comes (with the bike on it)
   function emptyStage() {
     const T = root.THREE, g = new T.Group(); g.name = 'garage'; g.add(new T.HemisphereLight(0xffffff, 0x202022, 1.1));
@@ -78,22 +101,19 @@
     return g;
   }
   /* the garage group into the scene: the Blender garage once there is one (Task 8: a model 'garage' with its anchors in
-     AX.GARAGE_ANCHORS = { stand: [x, y, z], cam: [x, y, z] }), else the placeholder room; if that fails too, the bare stage. It never
+     AX.GARAGE_ANCHORS = { stand: [x, y, z], cam: [x, y, z] }, assets/garage.js), else the placeholder room; if that fails too, the bare stage. It never
      throws: the boot goes on to the menu whatever happens here. opts.renderer: for the room's reflections */
   function build(scene, opts) {
     const T = root.THREE; opts = opts || {};
     if (group) { if (group.parent !== scene) scene.add(group); return Promise.resolve(); }
     const warn = (what, e) => console.warn('[garage] ' + what, e);
     try {
-      const inst = AX.Assets && AX.Assets.has('garage') ? AX.Assets.instance('garage') : null;
-      if (inst) {
-        group = new T.Group(); group.name = 'garage'; group.add(inst);
-        for (const k of ['stand', 'cam']) { const o = new T.Object3D(), a = (AX.GARAGE_ANCHORS || {})[k]; o.name = k; if (a) o.position.fromArray(a); group.add(o); }
-      }
+      if (AX.Assets && AX.Assets.has('garage')) group = blenderRoom();
     } catch (e) { warn('the garage model', e); group = null; }
     if (!group) try { group = placeholder(); } catch (e) { warn('the placeholder room', e); group = emptyStage(); }
     anchors = { stand: group.getObjectByName('stand'), cam: group.getObjectByName('cam') };
     try { env = makeEnv(opts.renderer); } catch (e) { warn('the reflections', e); env = null; }
+    if (env) group.traverse((q) => { if (q.isMesh && q.userData.garageMetal) { q.material.envMap = env; q.material.envMapIntensity = 0.35; } });      // (the room's steel and chrome)
     scene.background = lin(0x111214); scene.add(group); group.updateMatrixWorld(true);
     return Promise.resolve();
   }
@@ -153,7 +173,7 @@
   }
 
   AX.Garage = {
-    WHEEL_RAD, DRAG_RAD, STICK_RAD, START, orbitStep, camPose, standLift, build, show, setBike,
+    GLOOK, WHEEL_RAD, DRAG_RAD, STICK_RAD, START, orbitStep, camPose, standLift, build, show, setBike,
     get bike() { return cur ? cur.vis : null; },
     get id() { return cur ? cur.id : null; },      // the bike on the stand (the menu's pick once its file is in)
     get shown() { return !!group && group.visible; },
