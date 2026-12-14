@@ -31,11 +31,11 @@ Spiel-Container ──> Supabase (wie bisher, dieselbe Datenbank)
    ```
    Beim ersten Mal hält es an zwei Stellen an. Danach startest du es einfach noch einmal.
    - **Deploy-Schlüssel:** Das Skript zeigt einen Schlüssel (`ssh-ed25519 …`). Trag ihn auf GitHub ein: Repo → Settings → Deploy keys → Add deploy key, Titel `apex-server`. „Allow write access“ bleibt **aus**. Damit kann der Server das Repo nur lesen.
-   - **Geheimnisse:** Öffne `/etc/apex/apex.env` mit `nano /etc/apex/apex.env` und trag die Werte aus Vercel ein (Projekt → Settings → Environment Variables):
-     - `SUPABASE_URL`
-     - `SUPABASE_SECRET_KEY` (oder den alten `SUPABASE_SERVICE_ROLE_KEY`, dann mit diesem Namen)
-     - `CHAIN_SECRET`: genau der Wert aus Vercel. Ist dort keiner gesetzt, bleibt die Zeile leer.
-     - `SUPABASE_PUBLISHABLE_KEY`: nicht geheim, aber die Lobbys brauchen ihn.
+   - **Geheimnisse:** Öffne `/etc/apex/apex.env` mit `nano /etc/apex/apex.env` und trag die Werte aus Vercel ein (Projekt → Settings → Environment Variables), **unter denselben Namen wie dort** (`api/_lib.js` liest sie mit und ohne `APEX_`):
+     - `APEX_SUPABASE_URL`
+     - `APEX_SUPABASE_SECRET_KEY` (oder `APEX_SUPABASE_SERVICE_ROLE_KEY`)
+     - `APEX_SUPABASE_PUBLISHABLE_KEY`: nicht geheim, aber die Lobbys brauchen ihn.
+     - `APEX_CHAIN_SECRET` nur, wenn er in Vercel steht. Sonst nimmt der Server den Secret Key, wie auf Vercel.
 3. **Fertig, wenn das Skript „Fertig: https://apex.tablexai.de“ meldet.**
    - Zugang zur Statistik: `cat /etc/apex/goatcounter-admin`
    - Nach dem ersten Login das Passwort ändern (Settings → Password) und gern auch die E-Mail.

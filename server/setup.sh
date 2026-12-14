@@ -31,12 +31,13 @@ install -d -m 700 "$ETC"
 if [ ! -f "$ETC/apex.env" ]; then
   install -m 600 /dev/null "$ETC/apex.env"
   cat > "$ETC/apex.env" <<'ENV'
-# APEX - die Werte aus Vercel (Projekt -> Settings -> Environment Variables). Nur root kann diese Datei lesen. Nie ins Repo.
-SUPABASE_URL=
-SUPABASE_SECRET_KEY=
-CHAIN_SECRET=
-# nicht geheim, aber nötig für die Lobbys (Realtime im Browser):
-SUPABASE_PUBLISHABLE_KEY=
+# APEX - die Werte aus Vercel (Projekt -> Settings -> Environment Variables), unter denselben Namen. Nur root kann diese Datei lesen. Nie ins Repo.
+APEX_SUPABASE_URL=
+APEX_SUPABASE_SECRET_KEY=
+# nicht geheim, aber nötig für die Lobbys (Realtime im Browser), /api/config gibt ihn aus:
+APEX_SUPABASE_PUBLISHABLE_KEY=
+# nur falls in Vercel gesetzt (sonst nimmt api/_chain.js den Secret Key, wie auf Vercel):
+# APEX_CHAIN_SECRET=
 ENV
   echo "angelegt (leer)"
 else
@@ -104,7 +105,7 @@ nginx -t
 systemctl reload nginx
 
 say "6. Erster Start"
-if ! grep -q '^SUPABASE_SECRET_KEY=.\+' "$ETC/apex.env"; then
+if ! grep -Eq '^(APEX_)?SUPABASE_(SECRET_KEY|SERVICE_ROLE_KEY)=.+' "$ETC/apex.env"; then
   stop "Noch leer: $ETC/apex.env. Bitte die Werte aus Vercel eintragen (nano $ETC/apex.env), dann setup.sh noch einmal starten."
 fi
 /usr/local/sbin/apex-deploy --force
