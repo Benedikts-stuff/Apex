@@ -99,9 +99,8 @@ html, body { overflow: auto; user-select: text; height: auto; min-height: 100%; 
   <p><b>Abschalten:</b> &Ouml;ffne <a href="index.html#toggle-goatcounter">apex.tablexai.de/#toggle-goatcounter</a>. Dann merkt sich dein Browser im localStorage (<code>skipgc</code>), dass er nicht gez&auml;hlt werden soll. Ein erneuter Aufruf derselben Adresse schaltet das Z&auml;hlen wieder ein.</p>
 
   <h2>7. INHALTE VON DRITTEN</h2>
-  <p>Das Spiel l&auml;dt seine Dateien und Bibliotheken vom eigenen Server und nutzt nur die Schriften deines Systems. Fremde Server kommen nur ins Spiel, wenn du eine Lobby &ouml;ffnest:</p>
+  <p>Das Spiel l&auml;dt alle seine Dateien und Bibliotheken vom eigenen Server, auch die Programmbibliothek von Supabase f&uuml;r die Lobbys, und nutzt nur die Schriften deines Systems. Ein fremder Server kommt nur ins Spiel, wenn du eine Lobby &ouml;ffnest:</p>
   <ul>
-    <li><b>jsDelivr</b> (cdn.jsdelivr.net, betrieben von der Volentio JSD Limited, England), ersatzweise <b>unpkg</b> (unpkg.com): Beim ersten Betreten einer Lobby l&auml;dt dein Browser von dort die Programmbibliothek von Supabase. Der Anbieter erh&auml;lt dabei wie bei jedem Abruf deine IP-Adresse, deinen User-Agent und gegebenenfalls die Adresse der Spielseite. Diese Netze haben Server weltweit, auch au&szlig;erhalb der EU. Mit diesen Anbietern habe ich keinen Vertrag.</li>
     <li><b>Supabase</b> (ggqhxbnxbvsxgnznatow.supabase.co): die Echtzeitverbindung der Lobby (Abschnitt 5). Supabase und der vorgeschaltete Netzwerkdienst Cloudflare, Inc. (USA), der f&uuml;r Supabase als Unterauftragsverarbeiter arbeitet, erhalten deine IP-Adresse und deinen User-Agent. Supabase verarbeitet sie in meinem Auftrag und h&auml;lt sie in seinen Protokollen nach eigenen Angaben je nach Tarif 1 Tag (kostenloser Tarif) oder 7 Tage (Pro-Tarif) vor (Abschnitt 10).</li>
   </ul>
   <p>Sonst werden keine Inhalte Dritter geladen: keine Web-Schriften, keine Karten, keine Videos, keine Werbung, keine sozialen Netzwerke.</p>
@@ -115,7 +114,6 @@ html, body { overflow: auto; user-select: text; height: auto; min-height: 100%; 
     <li><b>Speichern im Browser</b> (Abschnitt 4): Das Speichern und Auslesen auf deinem Ger&auml;t ist unbedingt erforderlich, damit das Spiel die von dir gew&uuml;nschten Funktionen bietet (Einstellungen, Bestzeiten, dein Spieler, das Abschalten der Statistik). Grundlage ist &sect; 25 Abs. 2 Nr. 2 TDDDG. Die weitere Verarbeitung st&uuml;tzt sich auf Art. 6 Abs. 1 lit. b DSGVO.</li>
     <li><b>Online-Funktionen</b> (Abschnitt 5): Spieler, Bestenlisten, Geister, Wochen-Challenge und Lobbys, einschlie&szlig;lich der Ver&ouml;ffentlichung von Name und Zeiten, die zu diesen Funktionen geh&ouml;rt. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO (Bereitstellung der Funktionen, die du nutzt). Die Pr&uuml;fung der L&auml;ufe gegen Betrug st&uuml;tzt sich zus&auml;tzlich auf Art. 6 Abs. 1 lit. f DSGVO (faire Bestenlisten).</li>
     <li><b>Statistik</b> (Abschnitt 6): zu wissen, wie viele Menschen das Spiel nutzen und wie sie es finden. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO. Das Z&auml;hlskript speichert nichts auf deinem Ger&auml;t, liest aber aus deinem Browser die Bildschirmbreite und ob er von einem Programm ferngesteuert wird. Dieses Auslesen st&uuml;tze ich auf &sect; 25 Abs. 2 Nr. 2 TDDDG. Du kannst das Z&auml;hlen jederzeit abschalten (Abschnitt 6).</li>
-    <li><b>Laden der Lobby-Bibliothek</b> (Abschnitt 7): damit die Lobby, die du &ouml;ffnest, ihre Echtzeitverbindung aufbauen kann. Die Bibliothek kommt aus einem weltweiten Auslieferungsnetz, mit einer zweiten Adresse als Ausweichweg. Rechtsgrundlage ist mein berechtigtes Interesse nach Art. 6 Abs. 1 lit. f DSGVO.</li>
     <li><b>Vercel</b> (Abschnitt 3): Betrieb der fr&uuml;heren Adresse bis zur Abschaltung. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO.</li>
     <li><b>E-Mails an mich</b>: Ich verwende deine Nachricht und Adresse nur, um dein Anliegen zu bearbeiten. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO, bei Anfragen zu deinen Rechten Art. 6 Abs. 1 lit. c DSGVO.</li>
   </ul>
@@ -142,7 +140,6 @@ html, body { overflow: auto; user-select: text; height: auto; min-height: 100%; 
     <li><b>netcup GmbH</b>, Karlsruhe (Deutschland): Hosting des Servers.</li>
     <li><b>Supabase</b> (Supabase Pte. Ltd., Singapur, mit der Supabase, Inc., USA): Datenbank und Lobby-Echtzeitdienst, als mein Auftragsverarbeiter. Die Datenbank liegt in Frankfurt am Main (Amazon Web Services). Die Verbindungen laufen &uuml;ber Cloudflare, Inc. (USA), einen Unterauftragsverarbeiter von Supabase.</li>
     <li><b>Vercel Inc.</b> (USA): Auslieferung der fr&uuml;heren Adresse, Server-Funktionen in Frankfurt am Main, bis zur Abschaltung.</li>
-    <li><b>jsDelivr</b> (Volentio JSD Limited, England) <b>und unpkg</b>: Auslieferung der Lobby-Bibliothek, nur beim Betreten einer Lobby.</li>
     <li><b>Google</b> (Gmail): Mein E-Mail-Postfach liegt bei Gmail. Wenn du mir schreibst, verarbeitet Google deine Nachricht und deine Adresse.</li>
     <li><b>Online-Impressum</b>: stellt meine Postanschrift (c/o) und das Kontaktformular bereit. Was du in das Formular eingibst, geht an diesen Anbieter und von dort an mich.</li>
     <li><b>Andere Spieler und Besucher</b>: Sie sehen, was in Abschnitt 5 als &ouml;ffentlich beschrieben ist.</li>
@@ -152,7 +149,6 @@ html, body { overflow: auto; user-select: text; height: auto; min-height: 100%; 
     <li><b>Supabase</b> (Singapur und USA, mit Cloudflare): Grundlage der &Uuml;bermittlung nach Singapur und in die USA sind die EU-Standardvertragsklauseln (Art. 46 Abs. 2 lit. c DSGVO, Beschluss (EU) 2021/914), die Teil des Auftragsverarbeitungsvertrags von Supabase sind. Den Vertrag ver&ouml;ffentlicht Supabase unter <a href="https://supabase.com/legal/dpa" target="_blank" rel="noopener">supabase.com/legal/dpa</a>.</li>
     <li><b>Vercel</b> (USA): Vercel Inc. ist nach eigenen Angaben nach dem EU-US Data Privacy Framework zertifiziert. Grundlage ist der Angemessenheitsbeschluss der EU-Kommission vom 10. Juli 2023 (Art. 45 DSGVO).</li>
     <li><b>Google</b> (USA): Google LLC ist nach eigenen Angaben nach dem EU-US Data Privacy Framework zertifiziert. Grundlage ist derselbe Angemessenheitsbeschluss.</li>
-    <li><b>jsDelivr und unpkg</b>: Diese Netze betreiben Server weltweit, sodass deine IP-Adresse auch au&szlig;erhalb der EU verarbeitet werden kann. F&uuml;r diese Abrufe kann ich weder einen Angemessenheitsbeschluss noch Garantien nach Art. 46 DSGVO nennen. Wenn du das vermeiden willst, betritt keine Lobby.</li>
   </ul>
   <p>Ob ein Unternehmen nach dem Data Privacy Framework zertifiziert ist, kannst du unter <a href="https://www.dataprivacyframework.gov" target="_blank" rel="noopener">dataprivacyframework.gov</a> nachsehen.</p>
 

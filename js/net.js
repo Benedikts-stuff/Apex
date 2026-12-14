@@ -10,12 +10,13 @@
      back) · { k: 'end', race, at } from the host, once: the race is over (45 s after the first finisher, or its cap - js/lobbyrules.js),
      whoever is still riding is out. The start also carries cap (s), the race's hard limit.
    Everyone rides his own bike in his own browser; the others are drawn from their states. Nothing collides.
-   The realtime library (supabase-js) comes from a CDN the first time a lobby is opened. */
+   The realtime library (supabase-js) comes from our own server (js/vendor/supabase.js, the npm package's UMD file) the first time a
+   lobby is opened - no CDN, so no player's address goes to a third party for it (datenschutz.html). */
 (function (root) {
   'use strict';
   const AX = root.AX, O = AX.Online;
-  // a fixed version: what the lobbies were tested with, not whatever 2.x the CDN serves today
-  const SB_VER = '2.119.2', LIBS = ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@' + SB_VER + '/dist/umd/supabase.js', 'https://unpkg.com/@supabase/supabase-js@' + SB_VER + '/dist/umd/supabase.js'];
+  // a fixed version, what the lobbies were tested with: a new one is a new file in js/vendor/ and a new SB_VER here
+  const SB_VER = '2.119.2', LIBS = ['js/vendor/supabase.js?v=' + SB_VER];
   const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';      // no O/0, I/1
   const MAX = 4;
   let client = null, offset = 0, synced = false;
