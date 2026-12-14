@@ -25,6 +25,7 @@ const HOST = process.env.APEX_HOST || '127.0.0.1', PORT = +process.env.APEX_PORT
 const ROUTES = ['run', 'board', 'ghost', 'player', 'ranks', 'challenge', 'config', 'time'];
 const LIMIT = { run: 60000 }, LIMIT_DEFAULT = 30000;      // ms a function may take (vercel.json: run.js 60 s)
 const MAX_BODY = 4.5 * 1024 * 1024;      // Vercel's request body limit
+const NO_API = process.env.APEX_NO_API === '1';      // the files only, /api/* 404 (as serve.py: the UI checks in tools/ui ride offline)
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
 /* ---------------- the files */
@@ -152,7 +153,7 @@ const server = http.createServer((req, res) => {
   try { u = new URL(req.url, 'http://x'); } catch (e) { res.writeHead(400); return res.end(); }      // (the files have plain names: no decoding)
   if (u.pathname === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }); return res.end('ok ' + RUNS.busy() + ' ' + REST.busy() + '\n'); }
   const a = /^\/api\/([a-z]+)\/?$/.exec(u.pathname);
-  if (a && ROUTES.includes(a[1])) return serveApi(req, res, a[1]).catch((e) => { log('api error: ' + e.message); if (!res.headersSent) { res.writeHead(500); res.end(); } });
+  if (a && ROUTES.includes(a[1]) && !NO_API) return serveApi(req, res, a[1]).catch((e) => { log('api error: ' + e.message); if (!res.headersSent) { res.writeHead(500); res.end(); } });
   if (u.pathname.startsWith('/api/')) { res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ error: 'not found' })); }
   serveFile(req, res, u);
 });
