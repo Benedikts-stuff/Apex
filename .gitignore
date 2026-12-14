@@ -25,3 +25,26 @@ blender/renders/terra_*.png
 blender/renders/terra_export_started.json
 # the briefs' screenshot and sound folders (terra-shots/: ~20 MB of PNGs and wavs)
 docs/superpowers/briefs/*/
+
+# local tool folders
+.claude/
+.superpowers/
+
+# manufacturer manuals and data sheets: reference only, not ours to publish
+/*.pdf
+# local media: screen recordings and music for a video edit (Motorsound_vorher_nachher.mp3 stays tracked)
+*.mov
+*.mp4
+/*.mp3
+
+# offroad sample models (third-party downloads; _stash/rally/blender_rally.py reads the KTM 450 EXC from here): stay local like assets/examples/
+assets/offroad/
+
+# working renders, reference views and Blender run logs (renders already tracked stay tracked; a new one that matters goes in with git add -f)
+blender/renders/*.png
+blender/renders/ref/
+blender/renders/*.txt
+blender/renders/*_old.json
+blender/renders/duetto_export.json
+blender/renders/supermoto_export.json
+blender/renders/rider_export.json
