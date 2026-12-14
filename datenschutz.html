@@ -95,7 +95,7 @@ html, body { overflow: auto; user-select: text; height: auto; min-height: 100%; 
   <p>Um zu wissen, wie viele Menschen APEX spielen und woher sie kommen, z&auml;hlt APEX Besuche der Spielseite mit <a href="https://www.goatcounter.com" target="_blank" rel="noopener">GoatCounter</a>. GoatCounter l&auml;uft auf dem eigenen Server. Die Daten gehen an keinen Dritten. Es werden keine Cookies gesetzt und f&uuml;r das Z&auml;hlen nichts auf deinem Ger&auml;t gespeichert.</p>
   <p>Beim Laden der Spielseite schickt dein Browser einmal an die eigene Adresse <code>/count</code>: die Seite, von der du kommst (Referrer), den Seitentitel, die Bildschirmbreite, einen Hinweis, ob ein automatisiertes Programm die Seite &ouml;ffnet, und die Parameter der Adresse nach dem &bdquo;?&ldquo; (zum Beispiel einen Lobby-Code). Von diesen Parametern beh&auml;lt GoatCounter nur Kampagnen-Angaben wie <code>utm_source</code> oder <code>utm_campaign</code>. Dazu kommen wie bei jedem Aufruf IP-Adresse, User-Agent und die Spracheinstellung deines Browsers.</p>
   <p>Gespeichert werden nur zusammengefasste Z&auml;hlungen: Herkunftsseite, Browser und Betriebssystem (aus dem User-Agent abgeleitet, nicht der User-Agent selbst), Bildschirmgr&ouml;&szlig;e, Sprache (aus der Spracheinstellung deines Browsers) und Land (aus der IP-Adresse abgeleitet). Die IP-Adresse wird nicht gespeichert. Damit ein Besucher nicht mehrfach gez&auml;hlt wird, verkn&uuml;pft GoatCounter IP-Adresse und User-Agent im Arbeitsspeicher mit einer zuf&auml;lligen Nummer. Diese Verkn&uuml;pfung verf&auml;llt 8 Stunden nach deinem letzten Besuch. Wird GoatCounter neu gestartet, legt es sie f&uuml;r die Dauer des Neustarts auf dem Server ab und l&ouml;scht sie beim Start wieder.</p>
-  <p>Gez&auml;hlt wird nur die Spielseite, nicht Impressum, Datenschutz oder Credits. Die zusammengefassten Z&auml;hlungen werden ohne feste Frist aufbewahrt. Sie lassen keinen R&uuml;ckschluss auf dich zu.</p>
+  <p>Gez&auml;hlt wird nur die Spielseite, nicht Impressum, Datenschutz oder Credits. Die Z&auml;hlungen werden zwei Jahre (730 Tage) aufbewahrt und danach automatisch gel&ouml;scht. Sie lassen keinen R&uuml;ckschluss auf dich zu.</p>
   <p><b>Abschalten:</b> &Ouml;ffne <a href="index.html#toggle-goatcounter">apex.tablexai.de/#toggle-goatcounter</a>. Dann merkt sich dein Browser im localStorage (<code>skipgc</code>), dass er nicht gez&auml;hlt werden soll. Ein erneuter Aufruf derselben Adresse schaltet das Z&auml;hlen wieder ein.</p>
 
   <h2>7. INHALTE VON DRITTEN</h2>
@@ -127,7 +127,7 @@ html, body { overflow: auto; user-select: text; height: auto; min-height: 100%; 
     <li><b>L&auml;ufe und Geister:</b> bis sie durch einen besseren Lauf derselben Strecke (in derselben Fassung), desselben Motorrads und desselben Wetters ersetzt werden, sonst bis zur L&ouml;schung auf deine Anfrage. L&auml;ufe auf einer &auml;lteren Fassung einer Strecke werden nicht mehr ersetzt und bleiben bis zur L&ouml;schung auf deine Anfrage.</li>
     <li><b>Wochen-Challenge:</b> ein Eintrag je Woche bis zur L&ouml;schung auf deine Anfrage.</li>
     <li><b>Lobby-Daten:</b> nur w&auml;hrend du in der Lobby bist.</li>
-    <li><b>Statistik:</b> Verkn&uuml;pfung von IP-Adresse und User-Agent bis 8 Stunden nach dem letzten Besuch. Zusammengefasste Z&auml;hlungen ohne feste Frist.</li>
+    <li><b>Statistik:</b> Verkn&uuml;pfung von IP-Adresse und User-Agent bis 8 Stunden nach dem letzten Besuch. Z&auml;hlungen zwei Jahre (730 Tage).</li>
     <li><b>Daten in deinem Browser:</b> bis du sie l&ouml;schst. Sitzungsspeicher bis zum Schlie&szlig;en des Tabs.</li>
     <li><b>Protokolle von Supabase (Lobby-Verbindung):</b> nach Angaben von Supabase je nach Tarif 1 Tag (kostenloser Tarif) oder 7 Tage (Pro-Tarif).</li>
     <li><b>E-Mails an mich:</b> bis dein Anliegen erledigt ist, danach l&ouml;sche ich sie. Anfragen zu deinen Rechten bewahre ich zum Nachweis bis zu drei Jahre auf.</li>
@@ -135,7 +135,7 @@ html, body { overflow: auto; user-select: text; height: auto; min-height: 100%; 
 
   <h2>11. EMPF&Auml;NGER UND DRITTL&Auml;NDER</h2>
   <ul>
-    <li><b>netcup GmbH</b>, Karlsruhe (Deutschland): Hosting des Servers.</li>
+    <li><b>netcup GmbH</b>, Karlsruhe (Deutschland): Hosting des Servers, als mein Auftragsverarbeiter mit einem Vertrag zur Auftragsverarbeitung nach Art. 28 DSGVO.</li>
     <li><b>Supabase</b> (Supabase Pte. Ltd., Singapur, mit der Supabase, Inc., USA): Datenbank und Lobby-Echtzeitdienst, als mein Auftragsverarbeiter. Die Datenbank liegt in Frankfurt am Main (Amazon Web Services). Die Verbindungen laufen &uuml;ber Cloudflare, Inc. (USA), einen Unterauftragsverarbeiter von Supabase.</li>
     <li><b>Google</b> (Gmail): Mein E-Mail-Postfach liegt bei Gmail. Wenn du mir schreibst, verarbeitet Google deine Nachricht und deine Adresse.</li>
     <li><b>Online-Impressum</b>: stellt meine Postanschrift (c/o) und das Kontaktformular bereit. Was du in das Formular eingibst, geht an diesen Anbieter und von dort an mich.</li>
@@ -143,7 +143,7 @@ html, body { overflow: auto; user-select: text; height: auto; min-height: 100%; 
   </ul>
   <p><b>&Uuml;bermittlung in Drittl&auml;nder.</b> Auch wenn die Daten in Frankfurt verarbeitet werden, l&auml;sst sich ein Zugriff aus L&auml;ndern au&szlig;erhalb der EU nicht ausschlie&szlig;en. Daf&uuml;r gilt:</p>
   <ul>
-    <li><b>Supabase</b> (Singapur und USA, mit Cloudflare): Grundlage der &Uuml;bermittlung nach Singapur und in die USA sind die EU-Standardvertragsklauseln (Art. 46 Abs. 2 lit. c DSGVO, Beschluss (EU) 2021/914), die Teil des Auftragsverarbeitungsvertrags von Supabase sind. Den Vertrag ver&ouml;ffentlicht Supabase unter <a href="https://supabase.com/legal/dpa" target="_blank" rel="noopener">supabase.com/legal/dpa</a>.</li>
+    <li><b>Supabase</b> (Singapur und USA, mit Cloudflare): Grundlage der &Uuml;bermittlung nach Singapur und in die USA sind die EU-Standardvertragsklauseln (Art. 46 Abs. 2 lit. c DSGVO, Beschluss (EU) 2021/914), die Teil des Auftragsverarbeitungsvertrags von Supabase sind. Dieser Vertrag (Data Processing Addendum) ist Teil der Nutzungsbedingungen von Supabase und gilt damit f&uuml;r APEX. Supabase ver&ouml;ffentlicht ihn unter <a href="https://supabase.com/legal/customer-resources/data-processing-addendum" target="_blank" rel="noopener">supabase.com/legal/customer-resources/data-processing-addendum</a>.</li>
     <li><b>Google</b> (USA): Google LLC ist nach eigenen Angaben nach dem EU-US Data Privacy Framework zertifiziert. Grundlage ist derselbe Angemessenheitsbeschluss.</li>
   </ul>
   <p>Ob ein Unternehmen nach dem Data Privacy Framework zertifiziert ist, kannst du unter <a href="https://www.dataprivacyframework.gov" target="_blank" rel="noopener">dataprivacyframework.gov</a> nachsehen.</p>
