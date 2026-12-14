@@ -1,7 +1,7 @@
 /* APEX: the garage behind the menu (menu redesign, Task 3). No track world stands behind the menu any more: a dark room with the
    bike on a rear paddock stand, the rider seated on it, and a camera that turns round it only when asked (mouse wheel, a drag,
    the pad's right stick), damped, never by itself.
-   The room is the Blender garage (Task 8: tools/blender_garage.py, packed into assets/garage.js by tools/pack_garage.py) with its two
+   The room is the Blender garage (Task 8: tools/blender_garage.py, packed into assets/pack_garage.js by tools/pack_garage.py) with its two
    anchors, `stand` (the floor point under the bike's middle) and `cam` (what the camera looks at); its lights are made here (the
    export carries none). The placeholder room (floor, walls, a warm spot on the bike) only stands in when that file did not come.
    The bike is a visual only (AX.Models.buildBike, no physics bike): it is turned about its front tyre's contact point until the
@@ -101,7 +101,7 @@
     return g;
   }
   /* the garage group into the scene: the Blender garage once there is one (Task 8: a model 'garage' with its anchors in
-     AX.GARAGE_ANCHORS = { stand: [x, y, z], cam: [x, y, z] }, assets/garage.js), else the placeholder room; if that fails too, the bare stage. It never
+     AX.GARAGE_ANCHORS = { stand: [x, y, z], cam: [x, y, z] }, assets/pack_garage.js), else the placeholder room; if that fails too, the bare stage. It never
      throws: the boot goes on to the menu whatever happens here. opts.renderer: for the room's reflections */
   function build(scene, opts) {
     const T = root.THREE; opts = opts || {};
