@@ -85,14 +85,15 @@ function table(name, q, rows) {
     const i = kv.indexOf('='), k = i > 0 ? kv.slice(0, i) : '', v = kv.slice(i + 1);
     if (k === 'select') { sel = v.split(','); if (sel.some((c) => !cols.includes(c))) no(kv); continue; }
     if (k === 'limit') { if (!/^[1-9]\d*$/.test(v)) no(kv); lim = Number(v); continue; }
-    if (k === 'order') { ord = /^(\w+)\.(asc|desc)$/.exec(v); if (!ord || NUM[ord[1]] !== 1 || !cols.includes(ord[1])) no(kv); continue; }      // (one number column, up or down)
+    if (k === 'order') { ord = v.split(',').map((o) => /^(\w+)\.(asc|desc)$/.exec(o)); if (ord.some((o, j) => !o || !cols.includes(o[1]) || !(NUM[o[1]] === 1 || (j > 0 && o[1] === 'created_at')))) no(kv); continue; }      // (a number column, up or down; then created_at as the records order, api/_records.js)
     if (k === 'or') {      // (or=(a.op.v,b.op.v): a row any of them holds for)
       const any = ((/^\((.*)\)$/.exec(v) || no(kv))[1]).split(',').map((f) => { const d = f.indexOf('.'); return test(d > 0 ? f.slice(0, d) : '', f.slice(d + 1), kv); });
       rows = rows.filter((r) => any.some((p) => p(r))); continue;
     }
     rows = rows.filter(test(k, v, kv));
   }
-  if (ord) rows = rows.slice().sort((a, b) => (Number(a[ord[1]]) - Number(b[ord[1]])) * (ord[2] === 'asc' ? 1 : -1));      // (without an order: as they were put in)
+  const key = (r, c) => (c === 'created_at' ? Date.parse(r[c]) : Number(r[c]));
+  if (ord) rows = rows.slice().sort((a, b) => { for (const o of ord) { const d = (key(a, o[1]) - key(b, o[1])) * (o[2] === 'asc' ? 1 : -1); if (d) return d; } return 0; });      // (without an order: as they were put in)
   if (lim != null) rows = rows.slice(0, lim);
   return sel ? rows.map((r) => Object.fromEntries(sel.map((c) => [c, r[c] === undefined ? null : r[c]]))) : rows;
 }

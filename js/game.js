@@ -139,6 +139,7 @@
   Object.assign(STR.en, { alien: 'ALIEN', newBadge: 'NEW RANK', tierOn: '%m ON %t', toNext: '%g s to %m', firstAt: '%m at %t' });
   // the weekly winner's emblem (WOCHE): its slot's tooltip, the wins (%n)
   Object.assign(STR.de, { chWins: '%n WOCHENSIEGE', chWin1: '1 WOCHENSIEG' }); Object.assign(STR.en, { chWins: '%n WEEKLY WINS', chWin1: '1 WEEKLY WIN' });
+  Object.assign(STR.de, { recTop: 'Streckenrekord', recWet: 'Rekord bei Nässe', recWetLine: 'Rekord nass' }); Object.assign(STR.en, { recTop: 'Track record', recWet: 'Wet record', recWetLine: 'Wet record' });
   // WOCHE, the weekly challenge: its mode, the week's card (%n the week; %s the time to the change, wkDay the days' unit: '3 T 4 h'), its list
   Object.assign(STR.de, { modeWeek: 'WOCHE', wkKw: 'KW %n', wkTest: 'TESTWOCHE', wkBike: 'BIKE', wkSky: 'WETTER', wkChange: 'WECHSEL', wkLeft: 'noch %s', wkDay: 'T', wkPrev: 'SIEGER KW %n', wkFirstWeek: 'ERSTE WOCHE DER SAISON',
     wkNoWinner: 'KEIN SIEGER · WENIGER ALS 3 FAHRER', wkTestNote: 'TESTWOCHEN ZÄHLEN NICHT', wkOnline: 'DIE WOCHENLISTE GILT NUR ONLINE', wkOff: 'GERADE NICHT VERFÜGBAR', wkEmpty: 'NOCH KEINE ZEIT IN DIESER WOCHE', wkList: 'WOCHENLISTE' });
@@ -1573,6 +1574,15 @@
   const ownWins = () => (AX.Online.mine && AX.Online.mine.wins) || 0;      // (yours, as the server last said them: your name in the corner)
   const rowWins = (r, e) => (r.me && mineOn(e) ? ownWins() : winsOf(r.wins));
   const ownLineWins = (e) => (mineOn(e) ? ownWins() : winsOf((((e && e.j && e.j.rows) || []).find((r) => r.me) || {}).wins));
+  /* the record crown (Benedikt 14.12.): after the name, never before it (the rank's and the winner's emblems stand there) - gold on the
+     track's record over every bike and weather, NASS blue on the wet record; a row is the run the server names (a board's rec, api/board.js:
+     on a bike's board too), a lobby rider by his proven crown for the lobby's track (lobbyCrown). Still, no animation. 'both': the two */
+  const CROWN = '<svg viewBox="0 0 16 12" aria-hidden="true" focusable="false"><path d="M1.2 9.4 0.6 2.6l4.2 3.2L8 .6l3.2 5.2 4.2-3.2-.6 6.8z"/><rect x="1.2" y="10" width="13.6" height="1.8" rx=".5"/></svg>';
+  const crownMark = (k) => (k === 'both' ? crownMark('top') + crownMark('wet') : k === 'top' || k === 'wet' ? '<span class="crown crown-' + k + '" title="' + escH(k === 'top' ? T.recTop : T.recWet) + '">' + CROWN + '</span>' : '');
+  // the emblems, the name and its crown: with a crown all three in a line of their own (.nmr) where the name alone gives way to a narrow
+  // column (its ellipsis), so the crown is never cut; without one as ever
+  const named = (slots, name, k) => (k ? '<span class="nmr">' + slots + '<span class="nm">' + escH(name) + '</span>' + crownMark(k) + '</span>' : slots + escH(name));
+  const rowCrown = (r, e) => { const R = e && e.j && e.j.rec; return !R || r.runId == null ? '' : r.runId === R.top ? 'top' : R.wet && r.runId === R.wet.runId ? 'wet' : ''; };
   /* what a verified run made better (Design G): this track's tier and your rank, from your standing before and after it (AX.Online.mine, the
      server's); null for what did not get better, both when either standing is not known. Beginner is where everyone starts: never a new rank.
      Only the known words count (a reply's 'constructor' is nothing) */
@@ -1593,7 +1603,7 @@
     for (const r of rows) {
       if (pick && !pick.includes(r.place)) continue;
       if (pick && r.place > prev + 1) h += '<tr class="gap"><td></td><td>⋯</td><td></td><td></td></tr>';
-      h += '<tr class="' + (r.me ? 'me' : '') + '"><td>' + r.place + '</td><td>' + embMark(rowBadge(r, e)) + chMark(rowWins(r, e), any) + escH(r.name) + '</td><td class="bk">' + bikeShort(r.bike) + wetMark(r) + '</td><td class="t">' + AX.formatTime(r.time) + '</td></tr>'; prev = r.place;
+      h += '<tr class="' + (r.me ? 'me' : '') + '"><td>' + r.place + '</td><td>' + named(embMark(rowBadge(r, e)) + chMark(rowWins(r, e), any), r.name, rowCrown(r, e)) + '</td><td class="bk">' + bikeShort(r.bike) + wetMark(r) + '</td><td class="t">' + AX.formatTime(r.time) + '</td></tr>'; prev = r.place;
     }
     return '<table class="board">' + h + '</table>';
   }
@@ -1620,7 +1630,7 @@
       if (!pick.includes(r.place)) continue;
       if (r.place > prev + 1) rows += '<tr class="gap"><td colspan="7">⋯</td></tr>';
       const dv = r.steerAssist === true ? T.devS : T.dev;      // (with the LENKHILFE mark: the device's short name)
-      rows += '<tr class="' + (r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : '') + '"><td class="c0">' + r.place + '</td><td class="c1">' + embMark(rowBadge(r, e)) + chMark(rowWins(r, e), any) + escH(r.name) + '</td><td class="c2">' + escH((AX.BIKES[r.bike] || { name: r.bike }).name) + wetMark(r) + lhMark(r, true) + '</td><td class="c3">' + (lv[r.level] || '') +
+      rows += '<tr class="' + (r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : '') + '"><td class="c0">' + r.place + '</td><td class="c1">' + named(embMark(rowBadge(r, e)) + chMark(rowWins(r, e), any), r.name, rowCrown(r, e)) + '</td><td class="c2">' + escH((AX.BIKES[r.bike] || { name: r.bike }).name) + wetMark(r) + lhMark(r, true) + '</td><td class="c3">' + (lv[r.level] || '') +
         '</td><td class="c6">' + (dv[r.device] || dv.keys) + lhMark(r) + '</td><td class="c4">' + AX.formatTime(r.time) + '</td><td class="c5">' + (r.place === 1 ? '' : '+' + (r.time - t1).toFixed(3)) + '</td></tr>';
       prev = r.place; lh = lh || r.steerAssist === true;
     }
@@ -1920,17 +1930,17 @@
     const L = LB(); if (L.status !== 'in') return;
     const qs = L.list().filter((q, i, a) => typeof q.id === 'string' && PLAYER_ID.test(q.id) && a.findIndex((x) => x.id === q.id) === i).slice(0, 8);
     const ids = qs.map((q) => q.id), pfs = qs.map((q) => (typeof q.pf === 'string' && PROOF.test(q.pf) ? q.pf : '')), code = L.code;      // (anything else as no proof: a peer's comma shifts no one's)
-    const key = ids.map((id, i) => id + ':' + pfs[i]).sort().join(), now = performance.now();      // (a changed proof asks again)
+    const tr = L.track() || S.track, key = ids.map((id, i) => id + ':' + pfs[i]).sort().join() + '|' + tr, now = performance.now();      // (a changed proof or track asks again)
     if (!ids.length || (now - LB_ASK.t < 120000 && (LB_ASK.busy || key === LB_ASK.key))) return;
     const n = ++LB_ASK.n; Object.assign(LB_ASK, { key, t: now, busy: n });
-    AX.Online.ranks(ids, code, pfs).then((j) => {
+    AX.Online.ranks(ids, code, pfs, tr).then((j) => {
       if (n !== LB_ASK.n) return false;      // (a newer ask went out meanwhile: its answer counts)
       const P = (j && j.players) || {}; let moved = false;
       ids.forEach((id, i) => {
         const p = P[id], was = LOBBY_BADGE[id];
         if (p && typeof p.name === 'string') {
-          const c = { name: p.name, badge: p.badge || null, wins: winsOf(p.wins), proven: p.proven === true, code, pf: pfs[i] || null, t: Date.now() };
-          if (!was || was.name !== c.name || was.badge !== c.badge || was.wins !== c.wins || was.proven !== c.proven || was.code !== c.code || was.pf !== c.pf) moved = true;
+          const c = { name: p.name, badge: p.badge || null, wins: winsOf(p.wins), crown: ['top', 'wet', 'both'].includes(p.crown) ? p.crown : null, track: tr, proven: p.proven === true, code, pf: pfs[i] || null, t: Date.now() };
+          if (!was || was.name !== c.name || was.badge !== c.badge || was.wins !== c.wins || was.crown !== c.crown || was.track !== c.track || was.proven !== c.proven || was.code !== c.code || was.pf !== c.pf) moved = true;
           LOBBY_BADGE[id] = c;
         } else if (was) { delete LOBBY_BADGE[id]; moved = true; }      // (no such player on the server)
       });
@@ -1948,6 +1958,7 @@
   const lobbyProven = (q) => { const c = q && LOBBY_BADGE[q.id]; return c && c.proven && c.code === LB().code && c.pf === q.pf && c.name === q.name ? c : null; };
   const lobbyBadge = (q) => { const c = lobbyProven(q); return c && AX.Emblem && AX.Emblem.RANKS.includes(c.badge) ? c.badge : null; };
   const lobbyWins = (q) => { const c = lobbyProven(q); return c ? c.wins : 0; };      // (his weekly wins, under the same conditions: chMark)
+  const lobbyCrown = (q) => { const c = lobbyProven(q); return c && c.track === (LB().track() || S.track) ? c.crown : null; };      // (his record crown on the lobby's track, the same conditions: crownMark)
   // the host starts: 8 s on the server's clock, time enough for everyone to load the track
   function hostStart() {
     const L = LB(), others = L.list().filter((q) => q.id !== L.meta.id && !atResults(q));      // (one still on the results of an ended race is not in the next one)
@@ -2325,7 +2336,7 @@
     $('resSub').textContent = T.netHead + ' · ' + AX.TRACKS[S.track].name;
     $('resTitle').textContent = rows[mine] && rows[mine].fin != null ? (mine + 1) + '. ' + T.place : '–';
     const any = rows.some((r) => lobbyWins(r));      // (a winner among them: chMark)
-    $('resTable').innerHTML = rows.map((r, i) => '<tr class="' + (r.me ? 'me' : '') + '"><td>' + (r.fin != null ? i + 1 : '') + '</td><td>' + embMark(lobbyBadge(r)) + chMark(lobbyWins(r), any) + escH(r.name) + (r.ok === false ? ' <small>(' + T.netNotCounted + ')</small>' : '') +
+    $('resTable').innerHTML = rows.map((r, i) => '<tr class="' + (r.me ? 'me' : '') + '"><td>' + (r.fin != null ? i + 1 : '') + '</td><td>' + named(embMark(lobbyBadge(r)) + chMark(lobbyWins(r), any), r.name, lobbyCrown(r)) + (r.ok === false ? ' <small>(' + T.netNotCounted + ')</small>' : '') +
       '</td><td class="bk">' + escH((AX.BIKES[r.bike] || { name: '' }).name) + '</td><td class="t">' + (r.fin != null ? (r === lead ? AX.formatTime(r.fin) : '+' + (r.fin - lead.fin).toFixed(3)) : r.gone ? T.netGone : G.net.ended ? T.netDnf : T.netRiding) + '</td></tr>').join('');
     const tf = G.lastFinish, dl = $('resDelta'); if (tf) { dl.textContent = AX.formatTime(tf); dl.classList.add('up'); }
   }
@@ -2657,8 +2668,10 @@
     let h = '';
     if (B) {
       const meLine = B.me && B.me.place > 3, any = B.rows.slice(0, 3).some((r) => rowWins(r, e)) || !!(meLine && ownLineWins(e));      // (a winner shown: chMark)
-      h = B.rows.slice(0, 3).map((r) => line('tb-row' + (r.me ? ' me' : ''), r.place, embMark(rowBadge(r, e)) + chMark(rowWins(r, e), any) + escH(r.name), AX.formatTime(r.time))).join('') || '<div class="tb-empty">' + T.emptyB + '</div>';
+      h = B.rows.slice(0, 3).map((r) => line('tb-row' + (r.me ? ' me' : ''), r.place, named(embMark(rowBadge(r, e)) + chMark(rowWins(r, e), any), r.name, rowCrown(r, e)), AX.formatTime(r.time))).join('') || '<div class="tb-empty">' + T.emptyB + '</div>';
       if (meLine) h += line('tb-me', T.youMark + ' · ' + B.me.place, embMark(ownBadge(e)) + chMark(ownLineWins(e), any), AX.formatTime(B.me.time));
+      const w = B.rec && B.rec.wet;      // (the wet record, when it is not among the 3: its holder is named nowhere else on the card)
+      if (w && typeof w.name === 'string' && Number.isFinite(w.time) && !B.rows.slice(0, 3).some((r) => r.runId === w.runId)) h += line('tb-rec', crownMark('wet'), T.recWetLine + ': ' + escH(w.name), AX.formatTime(w.time));
     } else if (e.err) h = '<div class="tb-empty">' + T.offline + '</div>';
     else h = '<div class="tb-row ph"></div>'.repeat(3);
     return '<div class="tb">' + h + '</div>';
@@ -2938,7 +2951,7 @@
     if (!cnt) return msg(T.emptyB);
     const me = B.rows.find((r) => r.me) || (B.me && B.me.place ? { place: B.me.place, name: T.youMark, bike: B.me.bike, time: B.me.time, me: true, badge: ownBadge(e), wins: ownLineWins(e) } : null);      // (below the rows sent: no bike from the server, your own emblems)
     const pin = me && me.place > n && n >= 3, shown = pin ? B.rows.slice(0, n - 2).concat([me]) : B.rows.slice(0, n), any = shown.some((r) => rowWins(r, e));      // (pin: your place after a gap; any: a winner shown, chMark)
-    const line = (r) => tr((r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : ''), r.place, embMark(rowBadge(r, e)) + chMark(rowWins(r, e), any) + escH(r.name), (r.bike ? bikeShort(r.bike) : '') + wetMark(r), r.time);
+    const line = (r) => tr((r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : ''), r.place, named(embMark(rowBadge(r, e)) + chMark(rowWins(r, e), any), r.name, rowCrown(r, e)), (r.bike ? bikeShort(r.bike) : '') + wetMark(r), r.time);
     const gap = '<tr class="gap"><td colspan="4">⋯</td></tr>';
     const body = pin ? shown.slice(0, -1).map(line).join('') + gap + line(me) : shown.map(line).join('');
     return head(T.board, (B.rows.length >= 50 ? cnt + '+' : cnt) + ' ' + (cnt === 1 ? T.rider1 : T.riders)) + '<table class="fb-tab"><tbody>' + body + '</tbody></table>';
@@ -3063,7 +3076,7 @@
       return '<div class="lb-pl' + (q.id === me.id ? ' me' : '') + (q === sel ? ' on' : '') + '" data-pl="' + escH(q.id) + '">' +
         '<span class="lb-dev" data-dev="' + d + '"' + (d ? ' title="' + escH(T.devName[d]) + '"' : '') + '>' + (d ? devIcon(d) : '') + '</span>' +
         '<span class="lb-rank"' + (b ? ' title="' + escH(AX.Emblem.label(b, S.lang)) + '"' : '') + '>' + (b ? AX.Emblem.svg(b, false) : '') + '</span>' +
-        '<div class="lb-body"><div class="lb-l1">' + chMark(lobbyWins(q), any) + '<span class="lb-name">' + escH(q.name || '?') + '</span>' + (q.id === host ? '<em class="lb-host">' + T.lbHost + '</em>' : '') + '<i class="lb-state ' + s.cls + '">' + s.txt + '</i></div>' +
+        '<div class="lb-body"><div class="lb-l1">' + chMark(lobbyWins(q), any) + '<span class="lb-name">' + escH(q.name || '?') + '</span>' + crownMark(lobbyCrown(q)) + (q.id === host ? '<em class="lb-host">' + T.lbHost + '</em>' : '') + '<i class="lb-state ' + s.cls + '">' + s.txt + '</i></div>' +
         '<div class="lb-l2"><span class="lb-bike">' + escH((AX.BIKES[q.bike] || { name: '' }).name) + '</span><span class="lb-best">' + (q.best ? AX.formatTime(q.best / 1000) + (q.wet ? '<span class="wet">' + T.wetMark + '</span>' : '') : '–') + '</span></div></div>' +
         acts.map((a, j) => '<span class="pbtn" data-pa="' + j + '">' + escH(a.label) + '</span>').join('') + '</div>';
     }).join('') + '</div>';

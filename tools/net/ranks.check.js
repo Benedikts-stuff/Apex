@@ -13,6 +13,9 @@
    under his id (an id and a name copied into localStorage), another rider's proof, a made-up or malformed pf: false; a code that is no
    lobby code: false for all; no code: no proven field, the answer as before. Each pf goes with its id by position: a pair whose id is
    no id goes with its pf, an id again keeps its first pair. The secret's hash never leaves the server (no answer, no log).
+   The record crown (api/_records.js, Benedikt 14.12.): the record over every bike and weather and the wet record on a track as it is now
+   (a tie to the earlier run, kept 10 s, a failure not), the board's rec (on a bike's board too; the wet record's name from players when
+   it is not among the rows; none when the records fail) and /api/ranks' crown with a track.
    The made-up database is strict: select and eq. / neq. / in.(..) on the table's columns, applied to its rows; any other parameter,
    operator or column throws - a filter the server adds is either applied (and the fixtures say whether it drops a run that counts)
    or fails the check. */
@@ -98,16 +101,20 @@ const COLS = { runs: ['id', 'player_id', 'track', 'track_hash', 'bike', 'level',
   players: ['id', 'name', 'secret_hash', 'created_at'] };
 function table(name, q, rows) {
   const cols = COLS[name], no = (kv) => { throw new Error('the made-up database does not model ' + name + '?..' + kv + ' (in ' + q + ')'); };
-  let sel = null;
+  let sel = null, order = false, lim = null;
   for (const kv of (q.split('?')[1] || '').split('&')) {
     if (!kv) continue;
     const i = kv.indexOf('='), k = i > 0 ? kv.slice(0, i) : '', v = kv.slice(i + 1);
     if (k === 'select') { sel = v.split(','); if (sel.some((c) => !cols.includes(c))) no(kv); continue; }
+    if (name === 'runs' && k === 'order' && v === 'time_ms.asc,created_at.asc') { order = true; continue; }      // (the records' order, api/_records.js: that one only)
+    if (name === 'runs' && k === 'limit' && v === '1' && /[?&]order=/.test(q)) { lim = 1; continue; }      // (with it, one row)
     const m = /^(eq|neq|in)\.(.*)$/.exec(v); if (!cols.includes(k) || !m) no(kv);
     const list = m[1] === 'in' ? ((/^\((.*)\)$/.exec(m[2]) || no(kv))[1]).split(',') : [m[2]];
     if (LAX && name === 'runs' && k === 'track_hash') continue;      // (a database that hands back every print as well)
     rows = rows.filter((r) => (m[1] === 'neq') !== list.includes(String(r[k])));
   }
+  if (order) rows = rows.slice().sort((a, b) => a.time_ms - b.time_ms || String(a.created_at || '').localeCompare(String(b.created_at || '')));
+  if (lim) rows = rows.slice(0, lim);
   return sel ? rows.map((r) => Object.fromEntries(sel.map((c) => [c, r[c] === undefined ? null : r[c]]))) : rows;
 }
 global.fetch = async (url, o) => {
@@ -126,11 +133,13 @@ global.fetch = async (url, o) => {
   if (q === 'rpc/apex_board') return ok(boardRows);
   return ok(null);
 };
-const runsCalls = () => calls.filter((c) => c.q.startsWith('runs?'));
+const runsCalls = () => calls.filter((c) => c.q.startsWith('runs?') && !c.q.includes('&order='));      // (the standings' requests; the records' order: recCalls)
+const recCalls = () => calls.filter((c) => c.q.startsWith('runs?') && c.q.includes('&order='));
 const hashCalls = () => calls.filter((c) => c.q.startsWith('players?') && c.q.includes('secret_hash'));
 const MANY = Array.from({ length: 7 }, (_, i) => uid(301 + i));      // (the players of the 11-bike case)
 const ALL = [GOLD, MIXED, STALE, NONE, INTER, AIDS, RUNNER, NOBODY, ...HEAVY, ...MANY];
-const clean = () => { if (typeof lib.forget === 'function') for (const id of ALL) lib.forget(id); calls = []; LAX = false; FAIL_RUNS = false; cut = false; };
+const Rec = require('../../api/_records.js');
+const clean = () => { Rec.forget(); if (typeof lib.forget === 'function') for (const id of ALL) lib.forget(id); calls = []; LAX = false; FAIL_RUNS = false; cut = false; };
 const resOf = () => ({ headers: {}, setHeader(k, v) { this.headers[k] = v; }, end(t) { this.out = JSON.parse(t); } });
 async function call(api, method, query, body) { const res = resOf(); await api({ method, query, body, headers: {} }, res); return res; }
 const ranksApi = () => { assert(ranksMod.api, 'api/ranks.js: ' + ranksMod.why); return ranksMod.api; };
@@ -422,8 +431,63 @@ const T = {
     assert.deepStrictEqual(Object.keys(res.out).sort(), ['best', 'improved', 'kept', 'ok', 'rank', 'rankAll', 'runId', 'snaps', 'time']);
     assert.deepStrictEqual(res.out.rank, { place: 3, of: 9 }); assert.deepStrictEqual(res.out.rankAll, { place: 3, of: 9 });
     calls = []; await lib.standing([RUNNER, GOLD]); assert.deepStrictEqual(runsCalls().map((c) => idsIn(c.q, 'player_id')), [[RUNNER]]);
+  },
+  /* the record crown (Benedikt 14.12.): the runs of these tests alone in the table (withRuns), on waldring; ids 900+ */
+  'records(): the record over every bike and weather and the wet record, on the track as it is now; a tie to the earlier; kept 10 s, a failure not': async () => {
+    await withRuns(CROWN_RUNS, async () => {
+      clean(); const R = await Rec.records('waldring');
+      assert.deepStrictEqual(R, { top: { runId: 902, playerId: GOLD, bike: 'saetta', time: 61.5 }, wet: { runId: 905, playerId: MIXED, bike: 'strada', time: 66 } });
+      assert.strictEqual(recCalls().length, 2); await Rec.records('waldring'); assert.strictEqual(recCalls().length, 2, 'not kept');
+      const now = Date.now; try { Date.now = () => now() + 11000; await Rec.records('waldring'); assert.strictEqual(recCalls().length, 4, 'kept past 10 s'); } finally { Date.now = now; }
+      assert.deepStrictEqual(await Rec.records('pass'), { top: null, wet: null });
+      clean(); FAIL_RUNS = true; await assert.rejects(Rec.records('waldring')); FAIL_RUNS = false; assert((await Rec.records('waldring')).top, 'a failure kept');
+    });
+  },
+  'crownOf: top, wet, both, null; a wet run that is the record is one crown (top)': async () => {
+    const R = { top: { runId: 1, playerId: GOLD }, wet: { runId: 2, playerId: MIXED } };
+    assert.strictEqual(Rec.crownOf(R, GOLD), 'top'); assert.strictEqual(Rec.crownOf(R, MIXED), 'wet'); assert.strictEqual(Rec.crownOf(R, INTER), null);
+    assert.strictEqual(Rec.crownOf({ top: R.top, wet: { runId: 3, playerId: GOLD } }, GOLD), 'both');
+    assert.strictEqual(Rec.crownOf({ top: R.top, wet: R.top }, GOLD), 'top'); assert.strictEqual(Rec.crownOf({ top: null, wet: null }, GOLD), null); assert.strictEqual(Rec.crownOf(null, GOLD), null);
+  },
+  'GET /api/board: rec - the record\'s run id, the wet record with its name (from the rows, else from players), on a bike\'s board too; none when the records fail': async () => {
+    await withRuns(CROWN_RUNS, async () => {
+      clean(); boardRows = [brow(1, GOLD, 'Goldie', 'saetta', { run_id: 902 }), brow(2, MIXED, 'Mixed', 'strada', { run_id: 905, weather: 'wet' })];
+      let res = await call(boardApi, 'GET', { track: 'waldring', bike: 'all' });
+      assert.deepStrictEqual(res.out.rec, { top: 902, wet: { runId: 905, name: 'Mixed', bike: 'strada', time: 66 } });
+      clean(); boardRows = [brow(1, INTER, 'Inter', 'duetto', { run_id: 950 })];
+      res = await call(boardApi, 'GET', { track: 'waldring', bike: 'duetto' });
+      assert.deepStrictEqual(res.out.rec, { top: 902, wet: { runId: 905, name: 'Mixed', bike: 'strada', time: 66 } }, 'not from players');
+      assert.strictEqual(res.out.rows[0].runId, 950);
+      clean(); FAIL_RUNS = true; const warn = console.warn; console.warn = () => {};
+      try { res = await call(boardApi, 'GET', { track: 'waldring', bike: 'all' }); } finally { console.warn = warn; FAIL_RUNS = false; }
+      assert.strictEqual(res.statusCode, 200); assert(!('rec' in res.out), 'rec without records');
+    });
+    await withRuns(CROWN_RUNS.map((r) => (r.id === 905 ? Object.assign({}, r, { time_ms: 61000 }) : r)), async () => {      // (the wet run is the record)
+      clean(); boardRows = []; const res = await call(boardApi, 'GET', { track: 'waldring', bike: 'all' });
+      assert.deepStrictEqual(res.out.rec, { top: 905, wet: null });
+    });
+  },
+  'GET /api/ranks with track: crown for the record holders (top, wet, both), none for the rest; no crown without a track or with one that is none': async () => {
+    await withRuns(CROWN_RUNS.concat([{ id: 910, player_id: GOLD, track: 'waldring', track_hash: PRINT.waldring, bike: 'duetto', time_ms: 70000, weather: 'wet', created_at: '2026-12-02' }]), async () => {
+      clean(); let res = await ask({ ids: [GOLD, MIXED, INTER].join(','), track: 'waldring' });
+      assert.strictEqual(res.out.players[GOLD].crown, 'top'); assert.strictEqual(res.out.players[MIXED].crown, 'wet'); assert(!('crown' in res.out.players[INTER]));
+      for (const t of [undefined, 'nowhere', 'constructor', '__proto__']) { clean(); res = await ask(Object.assign({ ids: GOLD }, t ? { track: t } : {})); assert.strictEqual(res.statusCode, 200); assert(!('crown' in res.out.players[GOLD]), String(t)); }
+      clean(); res = await ask({ ids: [GOLD, MIXED].join(','), track: 'waldring', code: 'ABCDE', pf: ',' }); assert.strictEqual(res.out.players[GOLD].crown, 'top'); assert.strictEqual(res.out.players[GOLD].proven, false);
+    });
+    await withRuns(CROWN_RUNS.concat([{ id: 911, player_id: GOLD, track: 'waldring', track_hash: PRINT.waldring, bike: 'duetto', time_ms: 64000, weather: 'wet', created_at: '2026-12-02' }]), async () => {
+      clean(); const res = await ask({ ids: GOLD, track: 'waldring' }); assert.strictEqual(res.out.players[GOLD].crown, 'both');
+    });
   }
 };
+// the record tests' runs on waldring: GOLD's 61.5 dry record (902), a tie by INTER later (903), an older print's faster run (901), MIXED's 66 wet (905)
+const CROWN_RUNS = [
+  { id: 901, player_id: INTER, track: 'waldring', track_hash: 'old-print', bike: 'corsa', time_ms: 50000, weather: 'dry', created_at: '2026-11-01' },
+  { id: 902, player_id: GOLD, track: 'waldring', track_hash: PRINT.waldring, bike: 'saetta', time_ms: 61500, weather: 'dry', created_at: '2026-12-01' },
+  { id: 903, player_id: INTER, track: 'waldring', track_hash: PRINT.waldring, bike: 'corsa', time_ms: 61500, weather: 'dry', created_at: '2026-12-05' },
+  { id: 904, player_id: NONE, track: 'pass', track_hash: PRINT.pass + 'x', bike: 'corsa', time_ms: 40000, weather: 'wet', created_at: '2026-12-01' },
+  { id: 905, player_id: MIXED, track: 'waldring', track_hash: PRINT.waldring, bike: 'strada', time_ms: 66000, weather: 'wet', created_at: '2026-12-03' },
+  { id: 906, player_id: INTER, track: 'waldring', track_hash: PRINT.waldring, bike: 'strada', time_ms: 67000, weather: 'wet', created_at: '2026-12-01' }];
+async function withRuns(list, f) { const was = RUNS.splice(0, RUNS.length, ...list.map((r) => Object.assign({ level: 'pro', device: 'keys', steer_assist: false }, r))); try { await f(); } finally { RUNS.splice(0, RUNS.length, ...was); } }
 (async () => {
   for (const [n, f] of Object.entries(T)) { try { await f(); console.log('ok   ' + n); } catch (e) { bad++; console.log('FAIL ' + n + ': ' + e.message); } }
   console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);

@@ -72,7 +72,7 @@
     challenge() { return O.api('challenge' + (O.me && O.me.id ? '?player=' + encodeURIComponent(O.me.id) : '')); },
     // the ranks (Design G) of a few players by their public ids: { players: { id: { name, badge, tiers, bests } } } (never a secret).
     // A lobby asks with its code and each rider's proof (pfs, by position with the ids): then each player answered says proven as well
-    ranks(ids, code, pfs) { return O.api('ranks?ids=' + ids.map(encodeURIComponent).join(',') + (code != null ? '&code=' + encodeURIComponent(code) + '&pf=' + ids.map((id, i) => encodeURIComponent((pfs && pfs[i]) || '')).join(',') : '')); },
+    ranks(ids, code, pfs, track) { return O.api('ranks?ids=' + ids.map(encodeURIComponent).join(',') + (code != null ? '&code=' + encodeURIComponent(code) + '&pf=' + ids.map((id, i) => encodeURIComponent((pfs && pfs[i]) || '')).join(',') : '') + (track ? '&track=' + encodeURIComponent(track) : '')); },      // (track: the lobby's, for the record crown)
     /* the lobby proof (api/ranks.js): that this browser holds the secret of its id, for one lobby and one day, without the secret leaving
        it - the first 32 hex of HMAC-SHA256 under the secret's SHA-256 (hex, as the server keeps it) of 'apex-lobby|' + code + '|' + id +
        '|' + day (whole days on the lobby's clock, AX.Online.now). It goes into the lobby presence (js/net.js); an id and a name copied from
