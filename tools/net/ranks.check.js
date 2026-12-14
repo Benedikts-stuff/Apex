@@ -120,6 +120,7 @@ function table(name, q, rows) {
 global.fetch = async (url, o) => {
   const q = String(url).replace('http://db.test/rest/v1/', ''), body = o && o.body ? JSON.parse(o.body) : null; calls.push({ q, body });
   const ok = (ans) => ({ ok: true, status: 200, text: async () => JSON.stringify(ans) });
+  if (q.startsWith('runs?select=id&') && q.includes('&time_ms=gte.')) return ok([]);      // (POST /api/run's copy check, api/_copy.js: no stored run near it here; tools/net/copy.check.js checks it)
   if (q.startsWith('runs?')) {
     if (FAIL_RUNS) return { ok: false, status: 500, text: async () => '{"message":"boom"}' };
     let rows = table('runs', q, RUNS);

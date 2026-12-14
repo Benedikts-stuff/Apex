@@ -10,58 +10,15 @@
    - a verified ride handed in in WOCHE (POST /api/run with week): C.submit() writes it into the week (apex_challenge_submit) if it is
      the server's week, the week's track, bike and weather, and no copy of a stored run (below). */
 'use strict';
-const zlib = require('zlib');
 const { AX, db } = require('./_lib.js');
-const { readTape, MAX_STEPS } = require('./_verify.js');
+const Copy = require('./_copy.js');
 const KEEP_MS = 600000, SETTLE_MS = 120000;
 let kept = null, missingAt = null, warned = false;      // kept: { before, t, v }, the wins of the weeks before `before`, asked at t
 
-/* the copy check: /api/ghost hands out every stored tape, and a tape is bound to no player (api/_verify.js), so a rider could hand in
-   another's ride as his own and win a week with it. A week's ride is held against the stored runs of its track (as it is now), bike and
-   weather that are at most 1 s faster or slower: other riders', and his own from before this week (the week counts only rides of this
-   week) - the nearest of them, 5 at or above its time and 5 below it (a copy rides again to its original's very ms; any 10 of the runs
-   within the second around it could leave the original out on a full board). Where its inputs agree with one in 95 % of its steps or more, it is a
-   copy: not counted for the week (on the board it stays). Compared is what the server rides (api/_verify.js readTape: every input
-   clamped to what keys and pads can give), the six inputs each within 0.01 from each tape's first step, over the steps it rode of the
-   ride handed in (verify and verifyLap stop at the line: a copy can put any number of steps after it, with any inputs, without changing
-   the ride; nor do those of the stored tape count). The steer of a step on the keys with LENKHILFE (flags: leanAssist, neither analog
-   bit - the default on the keys) is compared by its direction only: the physics rides only that (js/input.js leanAssist takes its sign;
-   its size is read only in a slide, js/physics.js), so every key press of another's tape scaled to 0.5 rides the same ride. Honest keys
-   give +-1 or 0 anyway; a slide's size taken as alike is the safe side. Otherwise not the flags: the wheelie bit is read by no physics,
-   and the others say how the inputs were given (a pad, the assists), not what they were - another rider's inputs are copied whatever
-   they are given with. Nor the positions (st) or the start (snap). A copy can change all of those, or push an input past its clamp,
-   without changing the ride. A bot or a much changed copy is not caught (the spec's known limit). */
-const NEAR = 0.01, SAME = 0.95, EACH_SIDE = 5;
-const unpack = (d) => (d.startsWith('gz:') ? JSON.parse(zlib.gunzipSync(Buffer.from(d.slice(3), 'base64')).toString('utf8')) : JSON.parse(d));      // (as api/ghost.js: stored compressed, or as plain JSON)
-const ridden = (packed) => readTape(packed, MAX_STEPS);      // (every step's inputs as the server rides them; null if it will not do)
-// a stored tape as ridden; null if it cannot be read (then it is passed over: one bad tape does not make every ride near it an 'error')
-const storedTape = (d) => { try { return ridden(unpack(d)); } catch (e) { return null; } };
-// step i's steer as the physics rides it: on the keys with LENKHILFE (flags 4 of the low three) only its direction, else as it is
-const steerOf = (t, i) => (((t.fl[i] | 0) & 7) === 4 ? Math.sign(t.inp[6 * i]) : t.inp[6 * i]);
-// the share of the first `steps` of a's steps (those the server rode) that b has the same six inputs in
-function agree(a, b, steps) {
-  let k = 0;
-  for (let i = 0, m = Math.min(steps, b.n); i < m; i++) {
-    let same = Math.abs(steerOf(a, i) - steerOf(b, i)) <= NEAR;
-    for (let j = 6 * i + 1; same && j < 6 * i + 6; j++) same = Math.abs(a.inp[j] - b.inp[j]) <= NEAR;
-    if (same) k++;
-  }
-  return k / steps;
-}
-// o as C.submit has it (its track, bike and weather the week's: nothing else goes into the request), start the week's (ms)
-async function copied(o, start) {
-  const q = 'runs?select=id&track=eq.' + o.track + '&track_hash=eq.' + o.hash + '&bike=eq.' + o.bike + '&weather=eq.' + o.weather;
-  const who = '&or=(player_id.neq.' + o.pid + ',created_at.lt.' + new Date(start).toISOString() + ')';
-  const [up, down] = await Promise.all([      // (the nearest first: the runs_board index walks time_ms out from the ride's own)
-    db(q + '&time_ms=gte.' + o.timeMs + '&time_ms=lte.' + (o.timeMs + 1000) + who + '&order=time_ms.asc&limit=' + EACH_SIDE),
-    db(q + '&time_ms=gte.' + (o.timeMs - 1000) + '&time_ms=lt.' + o.timeMs + who + '&order=time_ms.desc&limit=' + EACH_SIDE)]);
-  const ids = (up || []).concat(down || []).map((r) => r && r.id).filter(Number.isSafeInteger);
-  if (!ids.length) return false;
-  const mine = ridden(o.tape), steps = o.steps;      // (neither can fail: verify() rode it, and steps is how far)
-  if (!mine || !Number.isInteger(steps) || steps < 1 || steps > mine.n) throw new Error('the tape or its ridden steps cannot be read');
-  const tapes = await db('tapes?select=run_id,data&run_id=in.(' + ids.join(',') + ')') || [];
-  return tapes.some((t) => { const b = storedTape(t && t.data); return !!b && agree(mine, b, steps) >= SAME; });
-}
+/* the copy check (api/_copy.js, shared with the board in api/run.js): a week's ride is held against the nearest stored runs of its track,
+   bike and weather within 1 s - other riders', and his own from before this week (the week counts only rides of this week). A copy is
+   not counted for the week. */
+const copied = (o, start) => Copy.copied(o, start);
 
 const C = module.exports = {
   now: () => Date.now(),      // (the server's clock; tools/net/challenge.check.js puts in its own)

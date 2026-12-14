@@ -110,7 +110,7 @@
     welcome: 'WILLKOMMEN BEI APEX', nameWhy: 'Unter diesem Namen stehen deine Zeiten in der Bestenliste. Deine Freunde sehen ihn dort.', nameLater: 'Enter: OK · Esc: später',
     raceNext: 'GEGEN PLATZ %n FAHREN',
     setNameHint: 'Noch ohne Namen: deine Zeiten zählen erst mit Namen.',
-    why: { time: 'Zeit passt nicht', drift: 'Lauf weicht ab', 'no finish': 'nicht im Ziel', tape: 'Aufzeichnung fehlerhaft', level: 'Fahrhilfen', weather: 'Wetter', elec: 'Elektronik', events: 'Aufzeichnung fehlerhaft', track: 'Strecke', bike: 'Bike', version: 'neue Version – Seite neu laden (F5)' }, newVer: 'NEUE VERSION – SEITE NEU LADEN (F5), SONST ZÄHLT DIE ZEIT NICHT', devCol: 'GERÄT', dev: { keys: 'TASTATUR', pad: 'CONTROLLER' }, devS: { keys: 'TAST.', pad: 'PAD' }, lhMark: 'LH', lhNote: 'LH = mit LENKHILFE gefahren (zumindest zeitweise)' });
+    why: { time: 'Zeit passt nicht', drift: 'Lauf weicht ab', 'no finish': 'nicht im Ziel', tape: 'Aufzeichnung fehlerhaft', level: 'Fahrhilfen', weather: 'Wetter', elec: 'Elektronik', events: 'Aufzeichnung fehlerhaft', track: 'Strecke', bike: 'Bike', version: 'neue Version – Seite neu laden (F5)', copy: 'gleiche Eingaben wie die Fahrt eines anderen Fahrers' }, newVer: 'NEUE VERSION – SEITE NEU LADEN (F5), SONST ZÄHLT DIE ZEIT NICHT', devCol: 'GERÄT', dev: { keys: 'TASTATUR', pad: 'CONTROLLER' }, devS: { keys: 'TAST.', pad: 'PAD' }, lhMark: 'LH', lhNote: 'LH = mit LENKHILFE gefahren (zumindest zeitweise)' });
   Object.assign(STR.en, { board: 'LEADERBOARD', allBikes: 'ALL BIKES',
     nameSet: 'SET NAME', nameAsk: 'Your name for the leaderboard', nameHint: '2 to 16 characters · Enter: OK · Esc: cancel', nameErr: 'That did not work. Another name, or no connection?',
     raceRec: 'RACE #1', offline: 'The leaderboard is online only, on the game’s website.', loadingB: 'Loading …', emptyB: 'No times yet. Set the first!', credits: 'Map © OpenStreetMap contributors (ODbL) · DEM © Bayerische Vermessungsverwaltung (CC BY 4.0) · Copernicus DEM · Street imagery © Mapillary (CC BY-SA 4.0)',
@@ -132,7 +132,7 @@
     welcome: 'WELCOME TO APEX', nameWhy: 'Your times go on the leaderboard under this name. Your friends see it there.', nameLater: 'Enter: OK · Esc: later',
     raceNext: 'RACE PLACE %n',
     setNameHint: 'No name yet: your times count once you have one.',
-    why: { time: 'time does not match', drift: 'run drifts off', 'no finish': 'did not finish', tape: 'recording broken', level: 'assists', weather: 'weather', elec: 'electronics', events: 'recording broken', track: 'track', bike: 'bike', version: 'new version – reload the page (F5)' }, newVer: 'NEW VERSION – RELOAD THE PAGE (F5), OR THE TIME WILL NOT COUNT', devCol: 'INPUT', dev: { keys: 'KEYS', pad: 'PAD' }, devS: { keys: 'KEYS', pad: 'PAD' }, lhMark: 'SA', lhNote: 'SA = ridden with STEER ASSIST (for at least part of the run)' });
+    why: { time: 'time does not match', drift: 'run drifts off', 'no finish': 'did not finish', tape: 'recording broken', level: 'assists', weather: 'weather', elec: 'electronics', events: 'recording broken', track: 'track', bike: 'bike', version: 'new version – reload the page (F5)', copy: 'same inputs as another rider\'s run' }, newVer: 'NEW VERSION – RELOAD THE PAGE (F5), OR THE TIME WILL NOT COUNT', devCol: 'INPUT', dev: { keys: 'KEYS', pad: 'PAD' }, devS: { keys: 'KEYS', pad: 'PAD' }, lhMark: 'SA', lhNote: 'SA = ridden with STEER ASSIST (for at least part of the run)' });
   // the ranks (Design G): the Alien medal; the moment after a verified run (a better medal on a track: %m the medal, %t the track; a new rank);
   // the track card's next goal with the chosen bike (%g the seconds still to find, %m the medal; no time yet: %m the medal at %t, its time)
   Object.assign(STR.de, { alien: 'ALIEN', newBadge: 'NEUER RANG', tierOn: '%m AUF %t', toNext: '%g s bis %m', firstAt: '%m bei %t' });
@@ -1789,6 +1789,8 @@
       const wk = r.week, wkUp = !!(wk && wk.counted && wk.improved), late = !!(wk && wk.reason === 'late' && !c.late);
       if (wkUp) { toast(wkPlace(wk), wk.place === 1 ? 'purple' : ''); weekOf(true); }
       else if (late) { c.late = true; toast(T.wkLate, 'warn'); }
+      // a best lap with another rider's inputs (api/_copy.js): not written, said calmly; the session goes on
+      if (r.copy) toast(T.subFail + ' (' + T.why.copy + ')', 'warn');
       if (r.kept) {
         boardOf(c.track, 'all', true); boardOf(c.track, c.bike, true); c.best = Math.min(c.best, r.best / 1000); const k = r.rankAll || r.rank;
         if (r.improved && k && !wkUp && !late) toast(T.lapOk + ' · ' + T.place + ' ' + k.place + ' ' + T.of + ' ' + k.of, 'purple');
