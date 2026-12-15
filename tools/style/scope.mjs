@@ -35,7 +35,6 @@ export const NOT_YET = [
   'js/input.js',
   'js/physics.js',
   'js/replay.js',
-  'goatcounter-dashboard/**',
 ];
 
 /**
