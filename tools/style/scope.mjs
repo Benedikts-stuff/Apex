@@ -27,15 +27,7 @@ export const IGNORE = [
  * Files still in their old style, taken in one by one. Empty once done.
  * @const {!Array<string>}
  */
-export const NOT_YET = [
-  // The physics files: hashed whole into the physics fingerprint (api/_lib.js
-  // PHYSICS), so they move over last, in one go with js/physv.js.
-  'js/core.js',
-  'js/track.js',
-  'js/input.js',
-  'js/physics.js',
-  'js/replay.js',
-];
+export const NOT_YET = [];
 
 /**
  * The tools that apply the style, which are already in it.
