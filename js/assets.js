@@ -6,8 +6,8 @@
  * meshes, one per material, with node transforms baked in. That keeps
  * instancing and shadows cheap.
  *
- * The bikes come one file each (assets/bike_<variant>.js,
- * tools/pack_bikes.py): only the one you ride is loaded before the menu, the
+ * The bikes come one file each (assets/bike_<variant>.js, built by the
+ * private pack tools): only the one you ride is loaded before the menu, the
  * others behind it (loadBike, ensureBike), pausing while START waits for a
  * file (hold). Each file comes by fetch, its bytes counted for the loading
  * screen's progress (script; sizes in js/sizes.js).
@@ -15,7 +15,7 @@
  * Bikes and rider are meshopt-compressed (EXT_meshopt_compression, decoded by
  * js/vendor/meshopt_decoder.js); their positions, normals and colours come as
  * small integers (KHR_mesh_quantization). The bikes' models come sealed
- * (unseal; tools/pack_seal.py).
+ * (unseal).
  */
 (function(root) {
 'use strict';
@@ -39,7 +39,7 @@ function b64ToBuf(b64) {
   }
   return u.buffer;
 }
-/* seal: begin - a bike's models come sealed (tools/pack_seal.py): XORed
+/* seal: begin - a bike's models come sealed (by the pack tools): XORed
    with a keystream (sfc32 seeded by cyrb128 of SEAL and the model's name),
    so its file holds no plain glTF (the CGTrader Royalty Free licence,
    21A.3). unseal opens the bytes in place. tools/ui/packs.test.js runs the

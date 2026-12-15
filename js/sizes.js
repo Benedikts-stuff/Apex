@@ -1,5 +1,5 @@
 /* APEX: the size in bytes of the files loaded while the game runs, for the loading screen's progress. Written by
-   tools/sizes.js (node tools/sizes.js after tools/pack_bikes.py or a track bake); do not edit. */
+   tools/sizes.js (node tools/sizes.js after a bike pack or a track bake); do not edit. */
 (function (root) { root.AX = root.AX || {}; root.AX.FILE_SIZES = {
   'assets/bike_corsa600.js': 3090791,
   'assets/bike_duetto.js': 1919096,

@@ -2,8 +2,8 @@
  * @fileoverview Writes js/sizes.js: the size in bytes of every file the game
  * loads while it runs (a bike, assets/bike_<v>.js; a real track's ground,
  * tracks/<id>.world.js), so the loading screen can show how much of them is
- * in (js/game.js loading()). Run it again after tools/pack_bikes.py or a
- * track bake:
+ * in (js/game.js loading()). Run it again after a bike pack or a track
+ * bake:
  *
  *     node tools/sizes.js          write js/sizes.js
  *     node tools/sizes.js --check  exit 1 if js/sizes.js does not match the
@@ -28,7 +28,7 @@ for (const f of files) {
 }
 const text =
     '/* APEX: the size in bytes of the files loaded while the game runs, for the loading screen\'s progress. Written by\n' +
-    '   tools/sizes.js (node tools/sizes.js after tools/pack_bikes.py or a track bake); do not edit. */\n' +
+    '   tools/sizes.js (node tools/sizes.js after a bike pack or a track bake); do not edit. */\n' +
     '(function (root) { root.AX = root.AX || {}; root.AX.FILE_SIZES = ' +
     JSON.stringify(sizes, null, 2).replace(/"/g, '\'') +
     '; })(typeof globalThis !== \'undefined\' ? globalThis : window);\n';

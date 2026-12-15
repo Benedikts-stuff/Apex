@@ -1,22 +1,25 @@
 /**
- * @fileoverview Tests that the bike packs are sealed (tools/pack_seal.py,
- * unseal in js/assets.js; required by the CGTrader Royalty Free licence,
- * 21A.3).
+ * @fileoverview Tests that the bike packs are sealed (unseal in js/assets.js;
+ * required by the CGTrader Royalty Free licence, 21A.3). The packs are built
+ * and sealed by pack_bikes.py / pack_seal.py, kept outside this repo.
  *
  * - Every model in every assets/bike_*.js is marked "enc": 1, as the loader
  *   sees it (the file run as the browser runs it).
  * - None is a glTF as stored: the bytes under its base64 hold no "glTF" magic,
  *   no JSON chunk tag where a glb has it, no glTF JSON.
  * - The unseal in js/assets.js opens each into a valid glb (magic, version 2,
- *   length, chunks, a JSON chunk that parses), and that JSON is the model's
- *   own: nodes, meshes and materials named as in blender/bike_<model>.glb,
- *   the export it was packed from.
- * - Round trip: the opened glb sealed again by tools/pack_seal.py (what
- *   tools/pack_bikes.py writes) gives the pack's line exactly.
+ *   length, chunks, a JSON chunk that parses), and, where the export it was
+ *   packed from is on disk (blender/bike_<model>.glb; the SAETTA's are not
+ *   in the repo), that JSON is the model's own: nodes, meshes and materials
+ *   named as in the export.
+ * - Test vectors: unseal gives the bytes pack_seal.py gives for a few model
+ *   names and inputs (made with it, kept here), so loader and sealer agree.
+ * - Round trip: the opened glb sealed again and written as pack_bikes.py
+ *   writes a line gives the pack's line exactly.
  * - Unseal is quick: the time to open each pack in Node is printed (the
  *   largest, assets/bike_gp.js, must stay under 60 ms).
  *
- * Needs Node, and python3 for the round trip. Exits with 1 if any test fails:
+ * Needs Node. Exits with 1 if any test fails:
  *     node tools/ui/packs.test.js
  */
 'use strict';
@@ -24,7 +27,6 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const {execFileSync} = require('child_process');
 const ROOT = path.resolve(__dirname, '../..');
 const files = fs.readdirSync(path.join(ROOT, 'assets'))
                   .filter((f) => /^bike_[a-z0-9]+\.js$/.test(f))
@@ -132,8 +134,10 @@ const T = {
       }
     }
   },
-  'unseal opens each into a valid glb, its JSON the model\'s own (as exported from Blender)':
+  'unseal opens each into a valid glb, its JSON the model\'s own (as exported from Blender, where the export is on disk)':
       () => {
+        let all = 0;
+        let compared = 0;
         for (const f of files) {
           for (const [k, e] of Object.entries(packs[f])) {
             const j = glbJSON(open(e.glb, k));
@@ -141,42 +145,64 @@ const T = {
                 path.join(ROOT, 'blender', 'bike_' + k.slice(5) + '.glb');
             assert.strictEqual(
                 j.asset && j.asset.version, '2.0', k + ': asset.version');
-            assert.ok(fs.existsSync(from), k + ': no ' + from);
+            all++;
+            if (!fs.existsSync(from)) continue;
+            compared++;
             assert.deepStrictEqual(
                 names(j), names(glbJSON(new Uint8Array(fs.readFileSync(from)))),
                 k + ': its nodes, meshes or materials are not those of ' +
                     path.basename(from));
           }
         }
+        console.log(
+            '     ' + all + ' models opened, ' + compared +
+            ' compared with their export on disk');
       },
-  'the round trip: opened, then sealed by tools/pack_seal.py, gives each line of the pack':
+  'unseal gives pack_seal.py\'s bytes (fixed test vectors)': () => {
+    // [model name, input, output of pack_seal.seal(input, name)], hex; made
+    // with pack_seal.py and the SEAL in js/assets.js. A new key or cipher
+    // needs new vectors from the private pack tools.
+    const V = [
+      [
+        'bike/test_body',
+        '0000000000000000000000000000000000000000000000000000000000000000',
+        '2b3c459aaf7a722da21ae8ae28680d173d6e22da9f40511789bbf3df593dc49b',
+      ],
+      ['bike/gp_body', '676c544602000000', '2118aa2659a20359'],
+      [
+        'bike/rr_wheelF',
+        '0b30557a9fc4e90e33587da2c7',
+        '212640422d33f7161deda0ab3c',
+      ],
+      ['bike/terra_tele', '41504558', '8c0fbb9d'],
+      ['bike/fumo_body', '78', '4e'],
+    ];
+    for (const [name, inp, out] of V) {
+      const b = Buffer.from(inp, 'hex');
+      const u = new Uint8Array(new ArrayBuffer(b.length));
+      u.set(b);
+      unseal(u, name);
+      assert.strictEqual(Buffer.from(u).toString('hex'), out, name);
+    }
+  },
+  'the round trip: opened, sealed again and written as a pack line, gives each line of the pack':
       () => {
-        const plain = {};
-        const lines = {};
+        let n = 0;
         for (const f of files) {
-          for (const [k, e] of Object.entries(packs[f])) {
-            plain[k] = Buffer.from(open(e.glb, k)).toString('base64');
-          }
           for (const l of fs.readFileSync(path.join(ROOT, 'assets', f), 'utf8')
                    .split('\n')) {
             const m = /^P\.models\["([^"]+)"\]/.exec(l);
-            if (m) lines[m[1]] = l;
+            if (!m) continue;
+            const k = m[1];
+            const u = open(packs[f][k].glb, k);
+            unseal(u, k);
+            const line = 'P.models["' + k + '"]={"glb":"' +
+                Buffer.from(u).toString('base64') + '","enc":1};';
+            assert.ok(line === l, k + ': the line differs from the pack\'s');
+            n++;
           }
         }
-        const py =
-            'import base64, json, sys\nsys.path.insert(0, sys.argv[1])\nimport pack_seal\n' +
-            'd = json.load(sys.stdin)\njson.dump({k: pack_seal.line(k, base64.b64decode(v)) for k, v in d.items()}, sys.stdout)';
-        const out = JSON.parse(
-            execFileSync(
-                'python3', ['-I', '-c', py, path.join(ROOT, 'tools')],
-                {input: JSON.stringify(plain), maxBuffer: 1 << 28})
-                .toString());
-        assert.strictEqual(Object.keys(out).length, Object.keys(lines).length);
-        for (const k of Object.keys(lines)) {
-          assert.ok(
-              out[k] === lines[k],
-              k + ': pack_seal.line differs from the pack\'s line');
-        }
+        assert.ok(n >= 90, n + ' lines');
       },
   'unseal and seal are one XOR: twice gives the bytes back, any length': () => {
     for (const n of [0, 1, 2, 3, 4, 5, 7, 8, 1001]) {

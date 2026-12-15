@@ -7,7 +7,7 @@ name, roundel or model badge, an own livery, and far lighter than the source. Bu
            pieces, the livery; stage 2a: an own slip-on, the rack off) -> 'rig' (measure what the game's rig needs into
            blender/renders/terra_export.json, copied into js/models.js SPRUNG.terra)
   EXPORT   bake AO into vertex colours and export the assemblies to blender/bike_terra_<assembly>.glb (body, front, fork, wheelF, wheelR, swing,
-           tele, shockU, shockL, spring; about 25 s, inside the MCP call), then python3 tools/pack_bikes.py terra
+           tele, shockU, shockL, spring; about 25 s, inside the MCP call), then pack_bikes.py terra (private pack tools)
   SHOTS    views to render into blender/renders/<PREFIX>_<view>.png (Eevee, neutral studio): side, sideL, front, rear, q1 (front 3/4),
            q3 (rear 3/4, right: the slip-on), q3L (rear 3/4, left: the Paralever), tank (the tank side close up), face (the head, head-on), tail / tailR
            (the tail close, left / right rear 3/4), tailU (the tail from below), rearC (the tail straight from behind, close), exhaust_logo (the slip-on's
@@ -1284,7 +1284,7 @@ if 'rig' in STAGES:
 # ------------------------------------------------------------------ bake AO into vertex colours and export the game's assemblies (blender/bike_terra_<asm>.glb)
 # body: terra_body, the panels (terra_p_*, not the fender), the headlight unit (terra_hl*), the slip-on (terra_slip*); fork: the sliders and the
 # fender; wheelF / wheelR moved onto their axles; front, swing, tele, spring as they are; the shock split across its axis into shockU (the body,
-# on the frame eye) and shockL (the shaft's end, on the swingarm eye). Then: python3 tools/pack_bikes.py terra
+# on the frame eye) and shockL (the shaft's end, on the swingarm eye). Then: pack_bikes.py terra (private pack tools)
 if EXPORT:
     import json
     open(OUT + 'renders/terra_export_started.json', 'w').write(json.dumps({'stages': STAGES}))      # (the glbs are newer than this file when done)
