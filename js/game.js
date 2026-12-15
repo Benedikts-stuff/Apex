@@ -4464,7 +4464,10 @@ function updateHUD(dt) {
     } else {
       const lp = G.watch ? Math.floor((vw.prog || 0) / t.length) : p.lap;
       const nl = G.net ? G.net.laps : S.laps;
-      hud.rem.innerHTML =
+      // A time trial on a circuit has no last lap: the lap counts on, with
+      // no total (the laps setting is the race's).
+      hud.rem.innerHTML = !race && !G.net ?
+          T.lap + '<b>' + Math.max(1, lp + 1) + '</b>' :
           T.lap + '<b>' + clamp(lp + 1, 1, nl) + ' / ' + nl + '</b>';
     }
     // A lobby race: from the first finisher on, the seconds until it ends.
