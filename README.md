@@ -4,6 +4,8 @@ A free 3D motorcycle hotlap game that runs in the browser, nothing to install: n
 Ride against your own ghost and the ghosts on the online leaderboards, earn medals and a rank, take on the weekly challenge, race AI riders or friends in an online lobby.
 Played at https://apex-moto.online; locally, double-click `start.command` (it serves the game on localhost:8642). Chrome, Edge or Safari work best.
 
+**Feedback:** bugs and ideas go to GitHub Issues (the Issues tab of this repo).
+
 ## Showcase
 These pictures keep the look of the game for the time after it went offline (all taken in the game itself, December 2026).
 
