@@ -209,8 +209,10 @@ const rude = AX.Names.rude;
 // ridden again, a new player): a counter in the database (supabase/schema.sql,
 // apex_hit), since every request may land on another server instance. If that
 // function is not there yet (the SQL not run again since it came), the limit is
-// skipped and said once in the log; the game keeps working.
-const SALT = env('CHAIN_SECRET') || env('SUPABASE_SECRET_KEY') || 'apex';
+// skipped and said once in the log; the game keeps working. The addresses are
+// hashed with the server's own secret; with none set, ipKey refuses (503)
+// rather than hash with a salt anyone could read here.
+const SALT = env('CHAIN_SECRET') || env('SUPABASE_SECRET_KEY');
 const ipOf = (req) => String(
     (req.headers &&
      (req.headers['x-real-ip'] ||
@@ -221,8 +223,13 @@ const ipOf = (req) => String(
  * itself is never stored.
  * @param {!Object} req The request.
  * @return {string} 24 hex characters.
+ * @throws {!Error} 503 when the server has no secret (CHAIN_SECRET or
+ *     SUPABASE_SECRET_KEY) to salt it with.
  */
-const ipKey = (req) => sha('apex-ip:' + SALT + ':' + ipOf(req)).slice(0, 24);
+const ipKey = (req) => {
+  if (!SALT) throw httpErr(503, 'no server secret');
+  return sha('apex-ip:' + SALT + ':' + ipOf(req)).slice(0, 24);
+};
 let hitMissing = false;
 /**
  * Counts a hit against a rate limit (apex_hit); skipped when the function is

@@ -11,8 +11,10 @@
  */
 'use strict';
 const crypto = require('crypto');
-const {env, PHYSICS} = require('./_lib.js');
+const {env, PHYSICS, httpErr} = require('./_lib.js');
 
+// The server's own secret. With none set nothing is signed or read (make
+// throws 503, read gives null, ok is false): never a key anyone could know.
 const KEY = env('CHAIN_SECRET') || env('SUPABASE_SECRET_KEY') ||
     env('SUPABASE_SERVICE_ROLE_KEY') || env('SUPABASE_JWT_SECRET');
 // A session's token lasts six hours after its last lap.
@@ -22,8 +24,11 @@ const b64 = (buf) => Buffer.from(buf)
                          .replace(/\+/g, '-')
                          .replace(/\//g, '_')
                          .replace(/=+$/, '');
-const sign = (s) =>
-    b64(crypto.createHmac('sha256', 'apex-chain:' + KEY).update(s).digest());
+const sign = (s) => {
+  if (!KEY) throw httpErr(503, 'chain');
+  return b64(
+      crypto.createHmac('sha256', 'apex-chain:' + KEY).update(s).digest());
+};
 
 /**
  * Makes a signed token for the next lap.
@@ -31,6 +36,7 @@ const sign = (s) =>
  *     player, the track and its print, and the bike.
  * @param {*} state Where the server's bike stood (verifyLap's next).
  * @return {string} The token: base64url body, '.', base64url HMAC-SHA256.
+ * @throws {!Error} 503 when the server has no secret to sign with.
  */
 function make(who, state) {
   const body = b64(JSON.stringify(Object.assign(
