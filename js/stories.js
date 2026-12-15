@@ -28,10 +28,10 @@
       }
     },
     capovento: {
-      line: { de: 'Ein Rundkurs auf den Klippen, mit Leuchtturm und Hafen.', en: 'A cliff-top circuit with a lighthouse and a harbour.' },
+      line: { de: 'Ein Rundkurs direkt am Meer, mit Leuchtturm und Hafen.', en: 'A seaside circuit with a lighthouse and a harbour.' },
       story: {
-        de: 'Hoch über dem Meer und immer im Wind, der ihr den Namen gibt. Auf der langen Geraden geht es über die Kuppe am Leuchtturm Il Faro, wo die Schnellen kurz das Vorderrad heben. Oben auf Il Tuffo bremst man vor einer blinden Kuppe, dann stürzt die Straße ab – und unten am Hafen kürzt Il Porto über die Randsteine ab, wer sich traut.',
-        en: 'High above the sea and always in the wind that gives it its name. The long straight runs over the crest at the Il Faro lighthouse, where the fast bikes lift their front wheel for a moment. On Il Tuffo you brake before a blind crest, then the road plunges – and down at the harbour, Il Porto can be cut over the kerbs, if you dare.'
+        de: 'Direkt am Meer und immer im Wind, der ihr den Namen gibt. Auf der langen Geraden geht es über die Kuppe am Leuchtturm Il Faro, wo die Schnellen kurz das Vorderrad heben. Oben auf Il Tuffo bremst man vor einer blinden Kuppe, dann stürzt die Straße ab – und unten am Hafen kürzt Il Porto über die Randsteine ab, wer sich traut.',
+        en: 'Right by the sea and always in the wind that gives it its name. The long straight runs over the crest at the Il Faro lighthouse, where the fast bikes lift their front wheel for a moment. On Il Tuffo you brake before a blind crest, then the road plunges – and down at the harbour, Il Porto can be cut over the kerbs, if you dare.'
       }
     },
     mesaroja: {
