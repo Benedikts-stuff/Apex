@@ -363,6 +363,7 @@ Object.assign(STR.de, {
   datenschutz: 'DATENSCHUTZ',
   creditsPage: 'CREDITS',
   discord: 'DISCORD',
+  feedback: 'FEEDBACK',
   kontakt: 'KONTAKT',
   donate: 'SPENDEN',
   resDonate: '♥ APEX UNTERSTÜTZEN',
@@ -374,6 +375,7 @@ Object.assign(STR.en, {
   datenschutz: 'PRIVACY',
   creditsPage: 'CREDITS',
   discord: 'DISCORD',
+  feedback: 'FEEDBACK',
   kontakt: 'CONTACT',
   donate: 'DONATE',
   resDonate: '♥ SUPPORT APEX',
@@ -8813,12 +8815,13 @@ const modeLabel = (m) => ({
 // A new tab: the game keeps running as it is.
 const openLegal = (page) => window.open(page, '_blank', 'noopener');
 // Where players reach the maker, and the Impressum. Fill in the real Discord
-// invite (https://discord.gg/...), the contact address (name@domain), the
-// donation page (https://ko-fi.com/...) and the game's own address (the
-// domain without https://, e.g. apexmoto.de; it is printed on the photo
-// point's pictures, js/photo.js) here and nowhere else, when the game is
-// ready. Empty means not filled in yet, and that link
-// is not shown at all (the footer's lgDis / lgMail / lgDon stay hidden, the
+// invite (https://discord.gg/...), the feedback page (the GitHub Issues of
+// the public repo, https://github.com/<owner>/<repo>/issues), the contact
+// address (name@domain), the donation page (https://ko-fi.com/...) and the
+// game's own address (the domain without https://, e.g. apexmoto.de; it is
+// printed on the photo point's pictures, js/photo.js) here and nowhere else,
+// when the game is ready. Empty means not filled in yet, and that link is not
+// shown at all (the footer's lgDis / lgFb / lgMail / lgDon stay hidden, the
 // settings page leaves the item out, the results screen has no SPENDEN, a
 // photo carries no address): no dead link goes out.
 // tools/ui/legal.check.mjs checks both ways (APEX._contact) and warns while
@@ -8827,6 +8830,7 @@ const CONTACT = {
   site: 'apex-moto.online',
   donate: '',
   discord: '',
+  feedback: '',
   mail: 'apex.moto.game@gmail.com',
   impressum: 'impressum.html',
 };
@@ -10961,6 +10965,13 @@ function menuItems() {
           run: () => openLegal(CONTACT.discord),
         }] :
                           [],
+        CONTACT.feedback ? [{
+          id: 'feedback',
+          label: T.feedback,
+          cls: 'small',
+          run: () => openLegal(CONTACT.feedback),
+        }] :
+                           [],
         CONTACT.mail ?
             [{id: 'kontakt', label: T.kontakt, cls: 'small', run: openMail}] :
             [],
@@ -11171,16 +11182,19 @@ function applyLang() {
   $('lgDat').textContent = T.datenschutz;
   $('lgCred').textContent = T.creditsPage;
   $('lgDis').textContent = T.discord;
+  $('lgFb').textContent = T.feedback;
   $('lgMail').textContent = T.kontakt;
   $('lgDon').textContent = T.donate;
   $('resDonate').textContent = T.resDonate;
   $('lgImp').href = CONTACT.impressum;
   $('lgDis').href = CONTACT.discord || '#';
+  $('lgFb').href = CONTACT.feedback || '#';
   $('lgMail').href = CONTACT.mail ? 'mailto:' + CONTACT.mail : '#';
   $('lgDon').href = CONTACT.donate || '#';
   $('resDonate').href = CONTACT.donate || '#';
   // A CONTACT entry not filled in yet: no link.
   show('lgDis', !!CONTACT.discord);
+  show('lgFb', !!CONTACT.feedback);
   show('lgMail', !!CONTACT.mail);
   show('lgDon', !!CONTACT.donate);
   show('resDonate', !!CONTACT.donate);

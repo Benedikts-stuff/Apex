@@ -173,33 +173,40 @@ try {
   const links = await page.ev(
       `Array.from(document.querySelectorAll('#mLegal a')).map((a) => ({ t: a.textContent, h: a.getAttribute('href'), tg: a.target, rel: a.rel, vis: a.getBoundingClientRect().width > 0 && a.getBoundingClientRect().bottom <= innerHeight }))`);
   const shown = links.filter((l) => l.vis);
-  // DISCORD, KONTAKT and SPENDEN: only once their address is filled in (CONTACT
-  // in js/game.js), no dead link before.
+  // DISCORD, FEEDBACK, KONTAKT and SPENDEN: only once their address is filled
+  // in (CONTACT in js/game.js), no dead link before.
   const contact = await page.ev('JSON.stringify(APEX._contact)');
   const C = JSON.parse(contact);
-  // Then DISCORD, KONTAKT (a mailto, no new tab) and SPENDEN, those filled in.
+  // Then DISCORD, FEEDBACK, KONTAKT (a mailto, no new tab) and SPENDEN, those
+  // filled in.
   const legal3 = shown.slice(0, 3);
-  ok(links.length === 6 &&
+  ok(links.length === 7 &&
          shown.length ===
-             3 + [C.discord, C.mail, C.donate].filter(Boolean).length &&
+             3 +
+                 [C.discord, C.feedback, C.mail, C.donate]
+                     .filter(Boolean)
+                     .length &&
          legal3[0].t === 'IMPRESSUM' && legal3[1].t === 'DATENSCHUTZ' &&
          legal3[2].t === 'CREDITS' && legal3[2].h === 'credits.html' &&
          legal3.every((l) => l.tg === '_blank' && l.rel.includes('noopener')),
      'the main screen shows IMPRESSUM, DATENSCHUTZ and CREDITS as links opening in a new tab, then the filled-in contacts');
   ok(links[3].t === 'DISCORD' && links[3].vis === !!C.discord &&
-         links[4].t === 'KONTAKT' && links[4].vis === !!C.mail &&
-         links[5].t === 'SPENDEN' && links[5].vis === !!C.donate,
-     'DISCORD, KONTAKT and SPENDEN are shown exactly when their address is filled in (' +
+         links[4].t === 'FEEDBACK' && links[4].vis === !!C.feedback &&
+         links[4].tg === '_blank' && links[4].rel.includes('noopener') &&
+         links[5].t === 'KONTAKT' && links[5].vis === !!C.mail &&
+         links[6].t === 'SPENDEN' && links[6].vis === !!C.donate,
+     'DISCORD, FEEDBACK (a new tab), KONTAKT and SPENDEN are shown exactly when their address is filled in (' +
          contact + ')');
   ok(await page.ev(
          'document.getElementById("resDonate").classList.contains("hidden")') ===
          !C.donate,
      'the results screen has its SPENDEN link exactly when the donation page is filled in');
-  if (!C.discord || !C.mail || !C.donate || !C.site) {
+  if (!C.discord || !C.feedback || !C.mail || !C.donate || !C.site) {
     process.stderr.write(
         'WARN not filled in yet in CONTACT (js/game.js), so not shown: ' +
         [
           !C.discord && 'DISCORD',
+          !C.feedback && 'FEEDBACK',
           !C.mail && 'KONTAKT',
           !C.donate && 'SPENDEN',
           !C.site && 'the address on the photos (site)',
@@ -220,6 +227,11 @@ try {
   if (C.discord) {
     ok(/^https:\/\/discord\.gg\/\w+$/.test(C.discord),
        'DISCORD is an invite link (' + C.discord + ')');
+  }
+  if (C.feedback) {
+    ok(/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues(\/new\S*)?$/.test(
+           C.feedback),
+       'FEEDBACK is the GitHub Issues page (' + C.feedback + ')');
   }
   if (C.mail) {
     ok(/^[^@\s:]+@[^@\s]+\.[a-z]{2,}$/i.test(C.mail) &&
@@ -247,20 +259,26 @@ try {
   const has = (id) => page.ev(
       `!!APEX._ui.menuItems().find((i) => i.id === ${JSON.stringify(id)})`);
   ok(await has('discord') === !!C.discord &&
+         await has('feedback') === !!C.feedback &&
          await has('kontakt') === !!C.mail &&
          await has('donate') === !!C.donate,
-     'the settings page has DISCORD, KONTAKT and SPENDEN exactly when their address is filled in');
+     'the settings page has DISCORD, FEEDBACK, KONTAKT and SPENDEN exactly when their address is filled in');
   // Filled in (here with test addresses): the links come, open the right
   // place, and the foot still fits at 1280x720, 900x600 and 640x360, on a
   // real road whose credits line shares the foot.
   await page.ev(
-      `Object.assign(APEX._contact, { discord: 'https://discord.gg/apextest', mail: 'kontakt@example.com', donate: 'https://ko-fi.com/apextest' }); APEX._settings.track = 'kesselberg'; APEX._ui.goScr('settings')`);
+      `Object.assign(APEX._contact, { discord: 'https://discord.gg/apextest', feedback: 'https://github.com/example/apex/issues', mail: 'kontakt@example.com', donate: 'https://ko-fi.com/apextest' }); APEX._settings.track = 'kesselberg'; APEX._ui.goScr('settings')`);
   await sleep(200);
   const dis = await page.ev(
       `(() => { let opened = null; const o = window.open; window.open = (u, t) => { opened = [u, t]; return null; }; const r = APEX._ui.menuItem('discord'); window.open = o; return [r, opened]; })()`);
   ok(dis[0] && dis[1][0] === 'https://discord.gg/apextest' &&
          dis[1][1] === '_blank',
      'filled in: the settings page has DISCORD, opening the invite in a new tab');
+  const fb = await page.ev(
+      `(() => { let opened = null; const o = window.open; window.open = (u, t) => { opened = [u, t]; return null; }; const r = APEX._ui.menuItem('feedback'); window.open = o; return [r, opened]; })()`);
+  ok(fb[0] && fb[1][0] === 'https://github.com/example/apex/issues' &&
+         fb[1][1] === '_blank',
+     'filled in: the settings page has FEEDBACK, opening the GitHub Issues in a new tab');
   ok(await has('kontakt'), 'and KONTAKT');
   for (const [w, h] of [[1280, 720], [900, 600], [640, 360]]) {
     await page.cdp(
@@ -275,18 +293,19 @@ try {
       const hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
       return { n: as.length, texts: as.map((a) => a.textContent), hrefs: as.map((a) => a.getAttribute('href')), inside: r.every((b) => b.left >= -0.5 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5),
         apart: r.every((b, i) => !i || b.left >= r[i - 1].right + 4), credits: !!q, clear: tx.every((x) => r.every((b) => !hit(x, b))) }; })()`);
-    ok(f.n === 6 &&
+    ok(f.n === 7 &&
            f.texts.join() ===
-               'IMPRESSUM,DATENSCHUTZ,CREDITS,DISCORD,KONTAKT,SPENDEN' &&
+               'IMPRESSUM,DATENSCHUTZ,CREDITS,DISCORD,FEEDBACK,KONTAKT,SPENDEN' &&
            f.hrefs[3] === 'https://discord.gg/apextest' &&
-           f.hrefs[4] === 'mailto:kontakt@example.com' &&
-           f.hrefs[5] === 'https://ko-fi.com/apextest',
+           f.hrefs[4] === 'https://github.com/example/apex/issues' &&
+           f.hrefs[5] === 'mailto:kontakt@example.com' &&
+           f.hrefs[6] === 'https://ko-fi.com/apextest',
        w + 'x' + h +
-           ', filled in: the foot shows all six links, DISCORD the invite, KONTAKT a mailto, SPENDEN the donation page (' +
+           ', filled in: the foot shows all seven links, DISCORD the invite, FEEDBACK the GitHub Issues, KONTAKT a mailto, SPENDEN the donation page (' +
            f.texts.join(' ') + ')');
     ok(f.inside && f.apart && f.credits && f.clear,
        w + 'x' + h +
-           ': all six in the window, apart, and clear of the real road\'s credits line (' +
+           ': all seven in the window, apart, and clear of the real road\'s credits line (' +
            JSON.stringify(f) + ')');
     if (shots) {
       await page.shot(path.join(shots, 'merge3-footer-contact-' + w + '.png'));
