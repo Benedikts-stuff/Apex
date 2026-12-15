@@ -44,7 +44,9 @@ function filesOf(args) {
  */
 function hashOf(files) {
   const h = crypto.createHash('sha256');
-  for (const f of files) h.update(fs.readFileSync(path.join(ROOT, f)));
+  for (const f of files) {
+    h.update(fs.readFileSync(path.join(ROOT, f)));
+  }
   return h.digest('hex');
 }
 

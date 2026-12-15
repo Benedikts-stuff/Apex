@@ -1,43 +1,127 @@
-/* APEX: rider profiles for the AI from your own runs.   node tools/phys/profiles.js
-   Every finished run in aufnahmen/ (also one folder deep, build 111 and later) is laid along the track: where across the road the bike
-   was (d) and how fast (v), every DS metres. Bits after a crash or a restart onto the road are left out and filled from the neighbours.
-   Per bike the best runs are kept one by one (a rider each: his line, his pace) - written to js/profiles.js for the AI (js/ai.js). */
+/**
+ * @fileoverview APEX: rider profiles for the AI from your own runs.
+ *
+ *     node tools/phys/profiles.js
+ *
+ * Every finished dry run in aufnahmen/ (also one folder deep, build 111 and
+ * later) is laid along the track: where across the road the bike was (d) and
+ * how fast (v), every DS metres. Bits after a crash or a restart onto the road
+ * are left out and filled from the neighbours. Per bike the best KEEP runs are
+ * kept one by one (a rider each: his line, his pace), written to
+ * js/profiles.js for the AI (js/ai.js).
+ */
 'use strict';
-const fs = require('fs'), path = require('path');
-const L = require('./lib.js'); const { AX } = L;
-const DS = 2, KEEP = 5, dir = path.resolve(__dirname, '../../aufnahmen'), out = path.resolve(__dirname, '../../js/profiles.js');
-const files = []; const seen = new Set();
-for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-  if (e.isFile() && e.name.endsWith('.json')) files.push(e.name);
-  else if (e.isDirectory()) for (const x of fs.readdirSync(path.join(dir, e.name))) if (x.endsWith('.json')) files.push(path.join(e.name, x));
+const fs = require('fs');
+const path = require('path');
+const L = require('./lib.js');
+const {AX} = L;
+// DS: sample spacing along the track [m]; KEEP: runs kept per track and bike.
+const DS = 2;
+const KEEP = 5;
+const dir = path.resolve(__dirname, '../../aufnahmen');
+const out = path.resolve(__dirname, '../../js/profiles.js');
+// The recordings, also one folder deep; seen: a file name counts once.
+const files = [];
+const seen = new Set();
+for (const e of fs.readdirSync(dir, {withFileTypes: true})) {
+  if (e.isFile() && e.name.endsWith('.json')) {
+    files.push(e.name);
+  } else if (e.isDirectory()) {
+    for (const x of fs.readdirSync(path.join(dir, e.name))) {
+      if (x.endsWith('.json')) files.push(path.join(e.name, x));
+    }
+  }
 }
 const runs = {};
 for (const f of files) {
-  const base = path.basename(f); if (seen.has(base)) continue; seen.add(base);
-  const j = JSON.parse(fs.readFileSync(path.join(dir, f))); if (!j.done || !(+j.build >= 111) || !AX.BIKES[j.bike]) continue;
-  if (j.weather && j.weather !== 'dry') continue;      // a wet run is no dry style (the AI scales the dry speeds for the wet itself)
-  const t = L.track(j.track), n = j.stFields.length, F = {}; j.stFields.forEach((k, i) => (F[k] = i)); const per = j.stEvery;
-  const NB = Math.ceil(t.n * t.ds / DS), sd = new Float64Array(NB), sv = new Float64Array(NB), cnt = new Float64Array(NB);
-  const bad = (j.events || []).filter((e) => e.type !== 'elec').map((e) => e.t);       // crashes and restarts: 2 s before and 3 s after each are not riding
+  const base = path.basename(f);
+  if (seen.has(base)) continue;
+  seen.add(base);
+  const j = JSON.parse(fs.readFileSync(path.join(dir, f)));
+  if (!j.done || !(+j.build >= 111) || !AX.BIKES[j.bike]) continue;
+  // A wet run is no dry style (the AI scales the dry speeds for the wet
+  // itself).
+  if (j.weather && j.weather !== 'dry') continue;
+  const t = L.track(j.track);
+  const n = j.stFields.length;
+  const F = {};
+  j.stFields.forEach((k, i) => (F[k] = i));
+  const per = j.stEvery;
+  const NB = Math.ceil(t.n * t.ds / DS);
+  const sd = new Float64Array(NB);
+  const sv = new Float64Array(NB);
+  const cnt = new Float64Array(NB);
+  // Crashes and restarts: 2 s before and 3 s after each are not riding.
+  const bad = (j.events || []).filter((e) => e.type !== 'elec').map((e) => e.t);
   let idx = -1;
   for (let q = 0; q * n < j.st.length; q++) {
-    const r = q * n, tt = q * per / 120, x = j.st[r + F.x], z = j.st[r + F.z];
-    if (bad.some((b) => tt >= b - 2 && tt < b + 3)) continue;      // (and the 2 s that led there: not a line to copy)
-    idx = t.nearest(x, z, idx); const d = t.lateral(idx, x, z); if (Math.abs(d) > t.hw + 0.3) continue;
-    const s = idx * t.ds + t.along(idx, x, z), k = Math.floor(s / DS); if (k < 0 || k >= NB) continue;
-    sd[k] += d; sv[k] += j.st[r + F.speed]; cnt[k]++;
+    const r = q * n;
+    const tt = q * per / 120;
+    const x = j.st[r + F.x];
+    const z = j.st[r + F.z];
+    // The 2 s that led to a crash are not a line to copy either.
+    if (bad.some((b) => tt >= b - 2 && tt < b + 3)) continue;
+    // Off the road (more than 0.3 m past its half width) does not count.
+    idx = t.nearest(x, z, idx);
+    const d = t.lateral(idx, x, z);
+    if (Math.abs(d) > t.hw + 0.3) continue;
+    const s = idx * t.ds + t.along(idx, x, z);
+    const k = Math.floor(s / DS);
+    if (k < 0 || k >= NB) continue;
+    sd[k] += d;
+    sv[k] += j.st[r + F.speed];
+    cnt[k]++;
   }
-  // fill the gaps from the neighbours on either side
-  const d = [], v = []; let last = -1;
-  for (let k = 0; k < NB; k++) if (cnt[k]) { d[k] = sd[k] / cnt[k]; v[k] = sv[k] / cnt[k]; if (last >= 0 && k - last > 1) for (let m = last + 1; m < k; m++) { const a = (m - last) / (k - last); d[m] = d[last] + (d[k] - d[last]) * a; v[m] = v[last] + (v[k] - v[last]) * a; } last = k; }
-  const first = d.findIndex((x) => x != null); for (let k = 0; k < NB; k++) { if (d[k] == null) { d[k] = k < first ? d[first] : d[last]; v[k] = k < first ? v[first] : v[last]; } }
-  const key = j.track + '/' + j.bike; (runs[key] = runs[key] || []).push({ run: base.replace(/^apex_lauf_|\.json$/g, ''), time: +j.time.toFixed(3), d: d.map((x) => Math.round(x * 100) / 100), v: v.map((x) => Math.round(x * 10) / 10) });
+  // Fill the gaps from the neighbours on either side (linear in between; the
+  // ends take the first / last sample).
+  const d = [];
+  const v = [];
+  let last = -1;
+  for (let k = 0; k < NB; k++) {
+    if (cnt[k]) {
+      d[k] = sd[k] / cnt[k];
+      v[k] = sv[k] / cnt[k];
+      if (last >= 0 && k - last > 1) {
+        for (let m = last + 1; m < k; m++) {
+          const a = (m - last) / (k - last);
+          d[m] = d[last] + (d[k] - d[last]) * a;
+          v[m] = v[last] + (v[k] - v[last]) * a;
+        }
+      }
+      last = k;
+    }
+  }
+  const first = d.findIndex((x) => x != null);
+  for (let k = 0; k < NB; k++) {
+    if (d[k] == null) {
+      d[k] = k < first ? d[first] : d[last];
+      v[k] = k < first ? v[first] : v[last];
+    }
+  }
+  const key = j.track + '/' + j.bike;
+  (runs[key] = runs[key] || []).push({
+    run: base.replace(/^apex_lauf_|\.json$/g, ''),
+    time: +j.time.toFixed(3),
+    d: d.map((x) => Math.round(x * 100) / 100),
+    v: v.map((x) => Math.round(x * 10) / 10),
+  });
 }
+// Per track and bike, the KEEP fastest runs.
 const P = {};
 for (const key of Object.keys(runs)) {
-  const [tr, bk] = key.split('/'); const list = runs[key].sort((a, b) => a.time - b.time).slice(0, KEEP);
-  (P[tr] = P[tr] || {})[bk] = list; console.log(key, list.map((r) => r.time).join(' '));
+  const [tr, bk] = key.split('/');
+  const list = runs[key].sort((a, b) => a.time - b.time).slice(0, KEEP);
+  (P[tr] = P[tr] || {})[bk] = list;
+  console.log(key, list.map((r) => r.time).join(' '));
 }
-fs.writeFileSync(out, '/* APEX: your runs as rider profiles for the AI - generated by tools/phys/profiles.js from aufnahmen/, do not edit.\n   Per track and bike, the best finished runs: d = across the road [m], v = speed [m/s], every ' + DS + ' m from the bottom. */\n' +
-  '(function (root) { root.AX.PROFILES_DS = ' + DS + '; root.AX.PROFILES = ' + JSON.stringify(P) + '; })(typeof window !== \'undefined\' ? window : globalThis);\n');
-console.log('written', path.relative(process.cwd(), out), (fs.statSync(out).size / 1024).toFixed(0) + ' KB');
+// The generated file; its header comment is in the string below.
+fs.writeFileSync(
+    out,
+    '/* APEX: your runs as rider profiles for the AI - generated by tools/phys/profiles.js from aufnahmen/, do not edit.\n   Per track and bike, the best finished runs: d = across the road [m], v = speed [m/s], every ' +
+        DS + ' m from the bottom. */\n' +
+        '(function (root) { root.AX.PROFILES_DS = ' + DS +
+        '; root.AX.PROFILES = ' + JSON.stringify(P) +
+        '; })(typeof window !== \'undefined\' ? window : globalThis);\n');
+console.log(
+    'written', path.relative(process.cwd(), out),
+    (fs.statSync(out).size / 1024).toFixed(0) + ' KB');

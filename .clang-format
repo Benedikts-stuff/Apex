@@ -2,3 +2,6 @@
 # Checked and applied with `npm run style` / `npm run style:fix` (tools/style/check.mjs).
 BasedOnStyle: Google
 Language: JavaScript
+# Imports stay in the order they are written: an ES module's imports run in
+# that order, so sorting them could change what the code does.
+SortIncludes: Never

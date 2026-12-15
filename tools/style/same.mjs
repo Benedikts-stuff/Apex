@@ -73,9 +73,13 @@ const BODIES = {
 function split(list) {
   const out = [];
   for (const s of list) {
-    if (s.type === 'VariableDeclaration' && s.declarations.length > 1) {
-      for (const d of s.declarations) {
-        out.push({...s, declarations: [d]});
+    const decl = s.type === 'ExportNamedDeclaration' ? s.declaration : s;
+    if (decl && decl.type === 'VariableDeclaration' &&
+        decl.declarations.length > 1) {
+      // (`export const a = 1, b = 2;` splits into one export per variable)
+      for (const d of decl.declarations) {
+        const one = {...decl, declarations: [d]};
+        out.push(decl === s ? one : {...s, declaration: one});
       }
     } else {
       out.push(s);
@@ -120,10 +124,14 @@ export function norm(node) {
     if (typeof n.bigint === 'string') delete n.value;
   }
   if (LISTS[n.type]) n[LISTS[n.type]] = split(n[LISTS[n.type]]);
-  for (const k of BODIES[n.type] || []) n[k] = unbrace(n[k]);
+  for (const k of BODIES[n.type] || []) {
+    n[k] = unbrace(n[k]);
+  }
   if (n.type === 'VariableDeclaration' && n.kind === 'const') n.kind = 'let';
   const out = {};
-  for (const k of Object.keys(n)) out[k] = norm(n[k]);
+  for (const k of Object.keys(n)) {
+    out[k] = norm(n[k]);
+  }
   return out;
 }
 
@@ -192,7 +200,7 @@ for (const f of files) {
   try {
     old = execFileSync('git', ['show', rev + ':' + f], {
             cwd: ROOT,
-            maxBuffer: 1 << 28
+            maxBuffer: 1 << 28,
           }).toString();
   } catch (e) {
     console.log('new  ' + f);

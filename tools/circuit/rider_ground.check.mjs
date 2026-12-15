@@ -1,75 +1,230 @@
-/* APEX: the rider never goes into the ground you see (Task 12: "der Fahrer versinkt bei voller Schräglage teilweise im Boden").
-   The real game in headless Chrome (sound off: vol 0 before the page loads, and --mute-audio): the AI rides a lap of each track on each
-   bike; every second frame every drawn vertex of the rider (the limbs and joints of AX.RiderBatch, the torso, the helmet, the boots
-   and the knee sliders) lower than 25 cm over the road is put against the surface drawn under it - the road ribbons (psRoad,
-   psRoadPartner), the edge skirt, the ground meshes and the fine ground (world.surf), triangle by triangle.
-     node tools/circuit/rider_ground.check.mjs [track:bike ...]      (default: the four circuits and the pass, two bikes on Capo Vento)
-   Then a sweep at the lean limit: every 20 m of the lap, in the middle of the road and 0.8 m in from either edge, leaned either way
-   as far as the bike goes and the rider's weight adds (maxLean + 9 degrees), hung off: the pose settled (js/models.js syncBike, 30
-   frames) and measured the same way; each pose also holding up a front that slips away (saveK 1: the elbow goes down to the road,
-   js/models.js elbowReach - in a lap the AI hardly ever gets there), and once on the brakes turning in, the inside leg off the peg.
-   Fails if a part of the rider lies more than TOL inside that surface (on a circuit; TOL_PASS on the pass), or if a knee slider or an
-   elbow or a boot that is down (rig.kneeDown, rig.elbowDown, rig.footDown: its scrape line is drawn) does not touch it (its mean
-   more than TOUCH from it). The bike itself is listed, not judged (its tyres sit 1.4 cm into the
-   ribbon by design: the bike stands on the road's height + 6 mm, the ribbon is drawn 2 cm over it; the exhaust's flame is left out).
-   The pass's ribbon is one quad from barrier to barrier (js/passstyle.js): it parts from the road's height by up to 1 cm in its
-   hairpins, and the knee slider, which touches the road's height + 2 cm, goes that far into it there - hence TOL_PASS 1.2 cm.
-   Then the lean ramp (__rgRamp: no joint jumps over 1-3 frames, JUMP) and the same ramp paused mid-swell (__rgPause: syncBike with
-   dt 0, as a paused game calls it - no joint moves while paused, HELD, and the swell goes on from there without a kick, JUMP).
-   Needs python3 (serve.py) and Chrome: CHROME=<path>, else the usual place on macOS or /usr/bin/google-chrome. Runs 3 at a time. */
-import { startServer, openGame } from '../ui/lib.mjs';
-const TOL = 0.005, TOL_PASS = 0.012, TOUCH = 0.005, JUMP = 0.015, HELD = 0.0001;      // [m] (JUMP: a jump over 1-3 frames, kickOf; a contact made or let go at a quick lean scores up to ~1.1 cm; HELD: what a joint may move while the game is paused)
-const ARGS = process.argv.slice(2).filter((a) => !a.startsWith('--')), PAIRS = ARGS.length ? ARGS : ['capovento:duetto', 'capovento:corsa', 'mesaroja:duetto', 'waldring:duetto', 'waldmoto:supermoto', 'pass:duetto'];
+/**
+ * @fileoverview Checks that the rider never goes into the ground you see.
+ *
+ * Runs the real game in headless Chrome (sound off: vol 0 before the page
+ * loads, and --mute-audio). The AI rides a lap of each track on each bike.
+ * Every second frame, every drawn vertex of the rider (the limbs and joints of
+ * AX.RiderBatch, the torso, the helmet, the boots and the knee sliders) lower
+ * than 25 cm over the road is put against the surface drawn under it: the road
+ * ribbons (psRoad, psRoadPartner), the edge skirt, the ground meshes and the
+ * fine ground (world.surf), triangle by triangle.
+ *
+ * Usage:
+ *     node tools/circuit/rider_ground.check.mjs [track:bike ...]
+ *     node tools/circuit/rider_ground.check.mjs --self-test
+ * Default pairs: the four circuits and the pass, two bikes on Capo Vento.
+ * --self-test runs only the self-test of the kick measure (no Chrome).
+ * RG_DUMP=1 prints, per joint, the frame-by-frame moves around its worst kick.
+ *
+ * Then a sweep at the lean limit: every 20 m of the lap, in the middle of the
+ * road and 0.8 m in from either edge, leaned either way as far as the bike goes
+ * and the rider's weight adds (maxLean + 9 degrees), hung off. The pose is
+ * settled (js/models.js syncBike, 30 frames) and measured the same way. Each
+ * pose is also held with a front that slips away (saveK 1: the elbow goes down
+ * to the road, js/models.js elbowReach; in a lap the AI hardly ever gets
+ * there), and once on the brakes turning in, the inside leg off the peg.
+ *
+ * Fails if a part of the rider lies more than TOL inside that surface (on a
+ * circuit; TOL_PASS on the pass), or if a knee slider, elbow or boot that is
+ * down (rig.kneeDown, rig.elbowDown, rig.footDown: its scrape line is drawn)
+ * does not touch it (its mean more than TOUCH from it).
+ * The bike itself is listed, not judged: its tyres sit 1.4 cm into the ribbon
+ * by design (the bike stands on the road's height + 6 mm, the ribbon is drawn
+ * 2 cm over it). The exhaust's flame is left out.
+ * The pass's ribbon is one quad from barrier to barrier (js/passstyle.js): it
+ * parts from the road's height by up to 1 cm in its hairpins, and the knee
+ * slider, which touches the road's height + 2 cm, goes that far into it there;
+ * hence TOL_PASS 1.2 cm.
+ *
+ * Then the lean ramp (__rgRamp: no joint jumps over 1-3 frames, JUMP) and the
+ * same ramp paused mid-swell (__rgPause: syncBike with dt 0, as a paused game
+ * calls it; no joint moves while paused, HELD, and the swell goes on from there
+ * without a kick, JUMP).
+ *
+ * Needs python3 (serve.py) and Chrome: CHROME=<path>, else the usual place on
+ * macOS or /usr/bin/google-chrome. Runs 3 at a time.
+ */
+import {startServer, openGame} from '../ui/lib.mjs';
+// Limits [m]. JUMP: a jump over 1-3 frames (kickOf); a contact made or let go
+// at a quick lean scores up to ~1.1 cm. HELD: what a joint may move while the
+// game is paused.
+const TOL = 0.005;
+const TOL_PASS = 0.012;
+const TOUCH = 0.005;
+const JUMP = 0.015;
+const HELD = 0.0001;
+const ARGS = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const PAIRS = ARGS.length ? ARGS : [
+  'capovento:duetto',
+  'capovento:corsa',
+  'mesaroja:duetto',
+  'waldring:duetto',
+  'waldmoto:supermoto',
+  'pass:duetto',
+];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/* the kick (see __rgRamp): has a joint jumped - over one, two or three frames (m)? Its path before frame f (the parabola through its
-   positions at f - 4, f - 2 and f) and its path after f + m (through f + m, f + m + 2, f + m + 4) are carried into the m frames
-   between (and so are the straight lines through the two frames on either side of the gap); the kick is how close they come there. A joint whose move only changes - it lands on the road, leaves it, turns
-   round, swells, speeds up as it slides - has the two meet in between: about 0. A jump of S puts them S apart, whatever the drift.
-   From frame `from` on (the pose has settled). Returns { kick, m, frame } */
+/**
+ * The kick (see __rgRamp): has a joint jumped over one, two or three frames
+ * (m)? Its path before frame f (the parabola through its positions at f - 4,
+ * f - 2 and f) and its path after f + m (through f + m, f + m + 2, f + m + 4)
+ * are carried into the m frames between, and so are the straight lines through
+ * the two frames on either side of the gap; the kick is how close they come
+ * there. A joint whose move only changes (it lands on the road, leaves it,
+ * turns round, swells, speeds up as it slides) has the two meet in between:
+ * about 0. A jump of S puts them S apart, whatever the drift.
+ * @param {!Array<number>} P The joint's positions, x, y, z per frame [m].
+ * @param {number} from First frame to judge (the pose has settled).
+ * @return {{kick: number, m: number, frame: number}} The largest kick [m], the
+ *     gap it was found over (frames) and the frame before the gap.
+ */
 function kickOf(P, from) {
-  const n = P.length / 3, at = (f, c) => P[f * 3 + c]; let best = { kick: 0, m: 1, frame: -1 };
-  for (const m of [1, 2, 3]) for (let f = from + 4; f + m + 4 < n; f++) {
-    let close = 1e9, near = 1e9;
-    for (let t = 0; t <= m + 1e-9; t += 0.25) {
-      let d2 = 0, e2 = 0;
-      for (let c = 0; c < 3; c++) {
-        const b0 = at(f, c), b2 = at(f - 2, c), b4 = at(f - 4, c), vb = (3 * b0 - 4 * b2 + b4) / 4, ab = (b0 - 2 * b2 + b4) / 4;
-        const a0 = at(f + m, c), a2 = at(f + m + 2, c), a4 = at(f + m + 4, c), va = (-3 * a0 + 4 * a2 - a4) / 4, aa = (a0 - 2 * a2 + a4) / 4, u = t - m;
-        d2 += (b0 + vb * t + ab * t * t / 2 - (a0 + va * u + aa * u * u / 2)) ** 2;
-        e2 += (b0 + (b0 - at(f - 1, c)) * t - (a0 + (at(f + m + 1, c) - a0) * u)) ** 2;      // (and the straight lines through the frames right at the gap)
+  const n = P.length / 3;
+  const at = (f, c) => P[f * 3 + c];
+  let best = {kick: 0, m: 1, frame: -1};
+  for (const m of [1, 2, 3]) {
+    for (let f = from + 4; f + m + 4 < n; f++) {
+      let close = 1e9;
+      let near = 1e9;
+      for (let t = 0; t <= m + 1e-9; t += 0.25) {
+        let d2 = 0;
+        let e2 = 0;
+        for (let c = 0; c < 3; c++) {
+          const b0 = at(f, c);
+          const b2 = at(f - 2, c);
+          const b4 = at(f - 4, c);
+          const vb = (3 * b0 - 4 * b2 + b4) / 4;
+          const ab = (b0 - 2 * b2 + b4) / 4;
+          const a0 = at(f + m, c);
+          const a2 = at(f + m + 2, c);
+          const a4 = at(f + m + 4, c);
+          const va = (-3 * a0 + 4 * a2 - a4) / 4;
+          const aa = (a0 - 2 * a2 + a4) / 4;
+          const u = t - m;
+          d2 +=
+              (b0 + vb * t + ab * t * t / 2 - (a0 + va * u + aa * u * u / 2)) **
+              2;
+          // The straight lines through the frames right at the gap.
+          e2 += (b0 + (b0 - at(f - 1, c)) * t -
+                 (a0 + (at(f + m + 1, c) - a0) * u)) **
+              2;
+        }
+        close = Math.min(close, Math.sqrt(d2));
+        near = Math.min(near, Math.sqrt(e2));
       }
-      close = Math.min(close, Math.sqrt(d2)); near = Math.min(near, Math.sqrt(e2));
+      // A jump shows in both; a contact a frame or two beyond the gap spoils
+      // only the wider one.
+      close = Math.min(close, near);
+      if (close > best.kick) best = {kick: close, m, frame: f};
     }
-    close = Math.min(close, near);      // (a jump shows in both; a contact a frame or two beyond the gap spoils only the wider one)
-    if (close > best.kick) best = { kick: close, m, frame: f };
   }
   return best;
 }
-const moveOf = (P, from) => { let d = 0; for (let f = from + 1; f < P.length / 3; f++) d = Math.max(d, Math.hypot(P[f * 3] - P[f * 3 - 3], P[f * 3 + 1] - P[f * 3 - 2], P[f * 3 + 2] - P[f * 3 - 1])); return d; };
-/* self-test of the kick on made-up paths (140 frames): a jump of 3 or 10 cm over 1, 2 or 3 frames, alone or on a drift of 5 cm a
-   frame, must be caught; the lean ramp's own shapes must not - an eased swell of 30 cm over 15 frames (the eased reach), an eased
-   ramp of 1 m over 45 frames, a move that turns round or stops at once (a joint landing on the road), a joint set off by a contact
-   (0.9 to 4 cm a frame at once, then slowing: the knee as the dangling leg's knee meets the road), and a knee sliding out ever
-   faster as the bike comes up (the hold on the road goes as 1 / sin lean) that then lifts off */
+// The largest move of a joint in one frame from frame `from` on [m].
+const moveOf = (P, from) => {
+  let d = 0;
+  for (let f = from + 1; f < P.length / 3; f++) {
+    d = Math.max(
+        d,
+        Math.hypot(
+            P[f * 3] - P[f * 3 - 3], P[f * 3 + 1] - P[f * 3 - 2],
+            P[f * 3 + 2] - P[f * 3 - 1]));
+  }
+  return d;
+};
+/**
+ * Self-test of the kick on made-up paths (140 frames). A jump of 3 or 10 cm
+ * over 1, 2 or 3 frames, alone or on a drift of 5 cm a frame, must be caught.
+ * The lean ramp's own shapes must not be: an eased swell of 30 cm over 15
+ * frames (the eased reach), an eased ramp of 1 m over 45 frames, a move that
+ * turns round or stops at once (a joint landing on the road), a joint set off
+ * by a contact (0.9 to 4 cm a frame at once, then slowing: the dangling leg's
+ * knee meeting the road), and a knee sliding out ever faster as the bike comes
+ * up (the hold on the road goes as 1 / sin lean) that then lifts off.
+ * @return {{ok: boolean, lines: !Array<string>}} Whether every case came out
+ *     as wanted, and one report line per case.
+ */
 function selfTest() {
-  const path = (fn) => { const P = []; for (let f = 0; f < 140; f++) P.push(fn(f), 0, 0); return P; };
-  const vel = (vs) => { const P = []; let x = [0, 0, 0]; for (let f = 0; f < 140; f++) { const v = vs(f); x = x.map((q, i) => q + v[i]); P.push(...x); } return P; };
-  const step = (f0, len, S) => (f) => S * Math.min(1, Math.max(0, (f - f0 + 1) / len));      // (len moves of S / len each, the first one into frame f0)
-  const ease = (f0, len, S) => (f) => { const v = Math.min(1, Math.max(0, (f - f0) / len)); return S * v * v * (3 - 2 * v); };
+  const path = (fn) => {
+    const P = [];
+    for (let f = 0; f < 140; f++) {
+      P.push(fn(f), 0, 0);
+    }
+    return P;
+  };
+  const vel = (vs) => {
+    const P = [];
+    let x = [0, 0, 0];
+    for (let f = 0; f < 140; f++) {
+      const v = vs(f);
+      x = x.map((q, i) => q + v[i]);
+      P.push(...x);
+    }
+    return P;
+  };
+  // len moves of S / len each, the first one into frame f0.
+  const step = (f0, len, S) => (f) =>
+      S * Math.min(1, Math.max(0, (f - f0 + 1) / len));
+  const ease = (f0, len, S) => (f) => {
+    const v = Math.min(1, Math.max(0, (f - f0) / len));
+    return S * v * v * (3 - 2 * v);
+  };
   const cases = [];
-  for (const S of [0.03, 0.1]) for (const len of [1, 2, 3]) for (const drift of [0, 0.05]) cases.push([S * 100 + ' cm jump over ' + len + ' frame(s)' + (drift ? ' on a 5 cm/frame drift' : ''), path((f) => step(60, len, S)(f) + drift * f), true]);
-  cases.push(['eased swell 30 cm over 15 frames', path(ease(50, 15, 0.3)), false], ['eased ramp 1 m over 45 frames', path(ease(30, 45, 1)), false],
-    ['turns round at once, 4 cm a frame', path((f) => f < 70 ? 0.04 * f : 0.04 * 70 - 0.04 * (f - 70)), false], ['lands and stops, 4 cm a frame', path((f) => 0.04 * Math.min(f, 70)), false],
-    ['set off by a contact', vel((f) => [f < 57 ? 0.009 : 0.0405 * Math.pow(0.85, f - 57), 0, 0]), false],
-    ['slides out ever faster, then lifts off', vel((f) => f < 112 ? [0, 0, 0.0094 * Math.pow(1.13, f - 102)] : f === 112 ? [0, 0.0184, 0.0202] : [0, 0.038, 0]), false]);
-  let ok = true; const lines = [];
-  for (const [name, P, want] of cases) { const k = kickOf(P, 22), hit = k.kick > JUMP; if (hit !== want) ok = false; lines.push((hit === want ? 'ok   ' : 'FAIL ') + 'self-test: ' + name + ': kick ' + (k.kick * 100).toFixed(1) + ' cm (scale ' + k.m + ')' + (want ? ', caught' : ', passes')); }
-  return { ok, lines };
+  for (const S of [0.03, 0.1]) {
+    for (const len of [1, 2, 3]) {
+      for (const drift of [0, 0.05]) {
+        cases.push([
+          S * 100 + ' cm jump over ' + len + ' frame(s)' +
+              (drift ? ' on a 5 cm/frame drift' : ''),
+          path((f) => step(60, len, S)(f) + drift * f),
+          true,
+        ]);
+      }
+    }
+  }
+  cases.push(
+      ['eased swell 30 cm over 15 frames', path(ease(50, 15, 0.3)), false],
+      ['eased ramp 1 m over 45 frames', path(ease(30, 45, 1)), false],
+      [
+        'turns round at once, 4 cm a frame',
+        path((f) => f < 70 ? 0.04 * f : 0.04 * 70 - 0.04 * (f - 70)),
+        false,
+      ],
+      [
+        'lands and stops, 4 cm a frame',
+        path((f) => 0.04 * Math.min(f, 70)),
+        false,
+      ],
+      [
+        'set off by a contact',
+        vel((f) => [f < 57 ? 0.009 : 0.0405 * Math.pow(0.85, f - 57), 0, 0]),
+        false,
+      ],
+      [
+        'slides out ever faster, then lifts off',
+        vel((f) => f < 112 ? [0, 0, 0.0094 * Math.pow(1.13, f - 102)] :
+                f === 112  ? [0, 0.0184, 0.0202] :
+                             [0, 0.038, 0]),
+        false,
+      ]);
+  let ok = true;
+  const lines = [];
+  for (const [name, P, want] of cases) {
+    const k = kickOf(P, 22);
+    const hit = k.kick > JUMP;
+    if (hit !== want) ok = false;
+    lines.push(
+        (hit === want ? 'ok   ' : 'FAIL ') + 'self-test: ' + name + ': kick ' +
+        (k.kick * 100).toFixed(1) + ' cm (scale ' + k.m + ')' +
+        (want ? ', caught' : ', passes'));
+  }
+  return {ok, lines};
 }
 
-// the probe that runs in the page: the drawn surface in 1 m cells, the rider's drawn parts, and per frame the deepest point of each part
-const SETUP = `(() => { const G = APEX, w = G.world, T = THREE, cells = new Map(), tri = [], v = new T.Vector3();
+// The probe that runs in the page: the drawn surface in 1 m cells, the
+// rider's drawn parts, and per frame the deepest point of each part.
+const SETUP =
+    `(() => { const G = APEX, w = G.world, T = THREE, cells = new Map(), tri = [], v = new T.Vector3();
   w.scene.traverse((o) => {
     if (!o.isMesh || o.isInstancedMesh || !o.visible) return; const n = o.name;
     const k = n === 'psRoad' ? 'road' : n === 'psRoadPartner' ? 'partner road' : n === 'psEdgeSkirt' ? 'edge skirt' : (o.material === w.terrainMat && n !== 'psFine' && n !== 'psCoarse') ? 'ground' : null; if (!k) return;
@@ -119,7 +274,8 @@ const SETUP = `(() => { const G = APEX, w = G.world, T = THREE, cells = new Map(
       if (q.lab === 'rider kneepuck:slider') knee = Math.max(knee, worst);
       if (q.arm >= 0) arm[q.arm] = Math.max(arm[q.arm], worst);
       if (q.lab === 'rider boot' || q.lab === 'rider boot:slider') boot = Math.max(boot, worst);
-      const r = res.parts[q.lab] || (res.parts[q.lab] = { max: -1e9, over: 0, frames: 0 }); r.frames++; if (worst > ${TOL}) r.over++;
+      const r = res.parts[q.lab] || (res.parts[q.lab] = { max: -1e9, over: 0, frames: 0 }); r.frames++; if (worst > ${
+        TOL}) r.over++;
       if (worst > r.max) { const j = t.nearest(wx, wz, b.idx); r.max = worst; r.at = { s: +(b.idx * t.ds).toFixed(1), lat: +t.lateral(j, wx, wz).toFixed(2), lean: +(Math.abs(b.lean) * 57.3).toFixed(1), surf: wk }; }
     }
     if ((rig.kneeDown[0] || rig.kneeDown[1]) && knee > -1e8) stat(res.kneeDown, knee);
@@ -201,72 +357,228 @@ const SETUP = `(() => { const G = APEX, w = G.world, T = THREE, cells = new Map(
   };
   return parts.length; })()`;
 
+/**
+ * Rides one track on one bike in its own page: the lap, the lean-limit sweep,
+ * the lean ramp and the paused ramp.
+ * @param {string} pair The track and bike, as 'track:bike'.
+ * @param {number} port The port of the local game server.
+ * @return {!Promise<{pair: string, res: !Object}>} The probe's results.
+ */
 async function run(pair, port) {
   const [track, bike] = pair.split(':');
-  const page = await openGame(port, { host: '127.0.0.1', settings: { lang: 'de', quality: 'high', bike, cam: 'chase', mode: 'tt', track, sky: 'violet', assist: 'sport' } });
+  const page = await openGame(port, {
+    host: '127.0.0.1',
+    settings: {
+      lang: 'de',
+      quality: 'high',
+      bike,
+      cam: 'chase',
+      mode: 'tt',
+      track,
+      sky: 'violet',
+      assist: 'sport',
+    },
+  });
   const ev = page.ev;
   try {
-    await page.waitFor('window.APEX && APEX._ready && APEX.state === "menu"', 600000);      // (the menu stands in the garage: the world is built at START)
-    const set = JSON.parse(await ev('JSON.stringify({ vol: APEX._settings.vol, track: APEX._settings.track, bike: APEX._settings.bike })'));
-    if (set.vol !== 0 || set.track !== track) throw new Error('settings not taken: ' + JSON.stringify(set));
-    await ev('(() => { const G = APEX; G._manual = true; G._noRender = true; G._ui.startFromMenu(); })()');
-    for (let k = 0; k < 1200; k++) { await sleep(500); if (await ev('APEX.state === "countdown" || APEX.state === "race"')) break; }      // (START builds the world now: up to 10 min on a busy machine)
-    if (await ev('APEX.track.id') !== track) throw new Error('START built another track: ' + await ev('APEX.track.id'));
-    await ev('(() => { const G = APEX; G.ai[0] = new AX.AIRider(G.player, G.track, 0.97, 5); G.ai[0].react = 0; G.player.assist = AX.ASSISTS.ai; G.lightsT = G.goT - 0.02; })()');
+    // The menu stands in the garage: the world is built at START.
+    await page.waitFor(
+        'window.APEX && APEX._ready && APEX.state === "menu"', 600000);
+    const set = JSON.parse(await ev(
+        'JSON.stringify({ vol: APEX._settings.vol, track: APEX._settings.track, bike: APEX._settings.bike })'));
+    if (set.vol !== 0 || set.track !== track) {
+      throw new Error('settings not taken: ' + JSON.stringify(set));
+    }
+    await ev(
+        '(() => { const G = APEX; G._manual = true; G._noRender = true; G._ui.startFromMenu(); })()');
+    // START builds the world: up to 10 min on a busy machine.
+    for (let k = 0; k < 1200; k++) {
+      await sleep(500);
+      if (await ev('APEX.state === "countdown" || APEX.state === "race"')) {
+        break;
+      }
+    }
+    if (await ev('APEX.track.id') !== track) {
+      throw new Error(
+          'START built another track: ' + await ev('APEX.track.id'));
+    }
+    await ev(
+        '(() => { const G = APEX; G.ai[0] = new AX.AIRider(G.player, G.track, 0.97, 5); G.ai[0].react = 0; G.player.assist = AX.ASSISTS.ai; G.lightsT = G.goT - 0.02; })()');
     await ev(SETUP);
-    // one lap (or to the end of an open road): frames as the game draws them, 60 Hz, the probe every second one
+    // One lap (or to the end of an open road): frames as the game draws them,
+    // 60 Hz, the probe every second one.
     for (let k = 0; k < 600; k++) {
-      const st = await ev('(() => { const G = APEX; for (let q = 0; q < 60; q++) { window.__rgT = (window.__rgT || performance.now()) + 16.7; G._r.frame(window.__rgT); if (q % 2 === 0) __rgProbe(__rg); } return { lap: G.player.lap, st: G.state }; })()');
+      const st = await ev(
+          '(() => { const G = APEX; for (let q = 0; q < 60; q++) { window.__rgT = (window.__rgT || performance.now()) + 16.7; G._r.frame(window.__rgT); if (q % 2 === 0) __rgProbe(__rg); } return { lap: G.player.lap, st: G.state }; })()');
       if (st.lap > 1 || (st.st !== 'race' && st.st !== 'countdown')) break;
     }
     await ev('__rgSweep()');
-    const ramp = await ev('__rgRamp()'), pause = await ev('__rgPause()');
-    const res = JSON.parse(await ev('JSON.stringify({ ride: __rg, sweep: __rgSweepRes })')); res.ramp = ramp; res.pause = pause; return { pair, res };
-  } finally { await page.close(); }
+    const ramp = await ev('__rgRamp()');
+    const pause = await ev('__rgPause()');
+    const res = JSON.parse(
+        await ev('JSON.stringify({ ride: __rg, sweep: __rgSweepRes })'));
+    res.ramp = ramp;
+    res.pause = pause;
+    return {pair, res};
+  } finally {
+    await page.close();
+  }
 }
 
-const ST = selfTest(); ST.lines.forEach((l) => console.log(l)); if (!ST.ok) { console.log('the kick misses or flags what it should not: no runs'); process.exit(1); }
+const ST = selfTest();
+ST.lines.forEach((l) => console.log(l));
+if (!ST.ok) {
+  console.log('the kick misses or flags what it should not: no runs');
+  process.exit(1);
+}
 if (process.argv.includes('--self-test')) process.exit(0);
-const srv = await startServer(), port = srv.port;
+const srv = await startServer();
+const port = srv.port;
 let bad = 0;
 try {
-  const out = []; const queue = PAIRS.slice();
-  await Promise.all([0, 1, 2].map(async () => { while (queue.length) { const p = queue.shift(); try { out.push(await run(p, port)); } catch (e) { out.push({ pair: p, err: e.message }); } } }));
+  const out = [];
+  const queue = PAIRS.slice();
+  await Promise.all([0, 1, 2].map(async () => {
+    while (queue.length) {
+      const p = queue.shift();
+      try {
+        out.push(await run(p, port));
+      } catch (e) {
+        out.push({pair: p, err: e.message});
+      }
+    }
+  }));
   out.sort((a, b) => PAIRS.indexOf(a.pair) - PAIRS.indexOf(b.pair));
   const cm = (v) => (v * 100).toFixed(1) + ' cm';
-  for (const { pair, res: R, err } of out) {
-    if (err) { bad++; console.log('FAIL ' + pair + ': ' + err); continue; }
+  for (const {pair, res: R, err} of out) {
+    if (err) {
+      bad++;
+      console.log('FAIL ' + pair + ': ' + err);
+      continue;
+    }
     const tol = pair.startsWith('pass:') ? TOL_PASS : TOL;
-    for (const [what, res] of [['ride', R.ride], ['lean-limit sweep', R.sweep]]) {
-      const rider = Object.entries(res.parts).filter(([k]) => k.startsWith('rider')).sort((a, b) => b[1].max - a[1].max), worst = rider[0];
-      const touch = (k) => (k.n ? cm(k.sum / k.n) + ' into it on the mean (' + cm(k.min) + ' ... ' + cm(k.max) + ')' : '-');
-      const okDeep = !worst || worst[1].max <= tol, okTouch = [res.kneeDown, res.elbowDown, res.footDown].every((k) => !k.n || Math.abs(k.sum / k.n) <= TOUCH);
+    for (const [what, res] of [
+             ['ride', R.ride], ['lean-limit sweep', R.sweep]]) {
+      const rider = Object.entries(res.parts)
+                        .filter(([k]) => k.startsWith('rider'))
+                        .sort((a, b) => b[1].max - a[1].max);
+      const worst = rider[0];
+      const touch = (k) =>
+          (k.n ? cm(k.sum / k.n) + ' into it on the mean (' + cm(k.min) +
+                   ' ... ' + cm(k.max) + ')' :
+                 '-');
+      const okDeep = !worst || worst[1].max <= tol;
+      const okTouch = [
+        res.kneeDown,
+        res.elbowDown,
+        res.footDown,
+      ].every((k) => !k.n || Math.abs(k.sum / k.n) <= TOUCH);
       if (!okDeep || !okTouch) bad++;
-      console.log((okDeep && okTouch ? 'ok   ' : 'FAIL ') + pair + ' ' + what + ' (' + res.frames + ' poses): deepest rider part ' + (worst ? worst[0] + ' ' + cm(worst[1].max) + ' into the ground ' + JSON.stringify(worst[1].at) + ' (max ' + cm(tol) + ')' : '-') +
-        '; knee slider down ' + res.kneeDown.n + 'x, ' + touch(res.kneeDown) + '; elbow down ' + res.elbowDown.n + 'x, ' + touch(res.elbowDown) + '; boot down ' + res.footDown.n + 'x, ' + touch(res.footDown));
-      for (const [k, r] of rider.slice(1, 4)) console.log('       ' + k + ' ' + cm(r.max) + ' ' + JSON.stringify(r.at));
-      const bk = res.parts['bike (all parts)']; if (bk) console.log('       (bike, not judged: ' + cm(bk.max) + ' ' + JSON.stringify(bk.at) + ')');
+      console.log(
+          (okDeep && okTouch ? 'ok   ' : 'FAIL ') + pair + ' ' + what + ' (' +
+          res.frames + ' poses): deepest rider part ' +
+          (worst ? worst[0] + ' ' + cm(worst[1].max) + ' into the ground ' +
+                   JSON.stringify(worst[1].at) + ' (max ' + cm(tol) + ')' :
+                   '-') +
+          '; knee slider down ' + res.kneeDown.n + 'x, ' + touch(res.kneeDown) +
+          '; elbow down ' + res.elbowDown.n + 'x, ' + touch(res.elbowDown) +
+          '; boot down ' + res.footDown.n + 'x, ' + touch(res.footDown));
+      for (const [k, r] of rider.slice(1, 4)) {
+        console.log(
+            '       ' + k + ' ' + cm(r.max) + ' ' + JSON.stringify(r.at));
+      }
+      const bk = res.parts['bike (all parts)'];
+      if (bk) {
+        console.log(
+            '       (bike, not judged: ' + cm(bk.max) + ' ' +
+            JSON.stringify(bk.at) + ')');
+      }
     }
     const RM = {};
-    for (const c of R.ramp) for (const key in c.hist) {
-      const nm = key.slice(0, -1), k = kickOf(c.hist[key], 22), d = moveOf(c.hist[key], 22), r = RM[nm] || (RM[nm] = { kick: 0, d: 0 });
-      if (k.kick > r.kick) { r.kick = k.kick; r.at = { ...c.at, side: +key.slice(-1), frame: k.frame, scale: k.m }; r.P = c.hist[key]; }
-      if (d > r.d) { r.d = d; r.dAt = { ...c.at, side: +key.slice(-1) }; }
+    for (const c of R.ramp) {
+      for (const key in c.hist) {
+        const nm = key.slice(0, -1);
+        const k = kickOf(c.hist[key], 22);
+        const d = moveOf(c.hist[key], 22);
+        const r = RM[nm] || (RM[nm] = {kick: 0, d: 0});
+        if (k.kick > r.kick) {
+          r.kick = k.kick;
+          r.at = {...c.at, side: +key.slice(-1), frame: k.frame, scale: k.m};
+          r.P = c.hist[key];
+        }
+        if (d > r.d) {
+          r.d = d;
+          r.dAt = {...c.at, side: +key.slice(-1)};
+        }
+      }
     }
-    const okRamp = Object.values(RM).every((r) => r.kick <= JUMP); if (!okRamp) bad++;
-    if (process.env.RG_DUMP) for (const [n, r] of Object.entries(RM)) { const P = r.P, rows = []; for (let f = Math.max(1, r.at.frame - 6); f < Math.min(P.length / 3, r.at.frame + 10); f++) rows.push(f + ': ' + [0, 1, 2].map((q) => ((P[f * 3 + q] - P[f * 3 + q - 3]) * 100).toFixed(2)).join(' ')); console.log('  dump ' + n + ' ' + JSON.stringify(r.at) + '\n    ' + rows.join('\n    ')); }
-    for (const r of Object.values(RM)) delete r.P;
-    // the pause: nothing moves while paused, and the swell goes on from where it stood (the path without the paused frames: no kick)
-    const PS = { held: 0, heldAt: null, kick: 0, kickAt: null, speed: 0 };
+    const okRamp = Object.values(RM).every((r) => r.kick <= JUMP);
+    if (!okRamp) bad++;
+    if (process.env.RG_DUMP) {
+      for (const [n, r] of Object.entries(RM)) {
+        const P = r.P;
+        const rows = [];
+        for (let f = Math.max(1, r.at.frame - 6);
+             f < Math.min(P.length / 3, r.at.frame + 10); f++) {
+          rows.push(
+              f + ': ' +
+              [
+                0,
+                1,
+                2,
+              ].map((q) => ((P[f * 3 + q] - P[f * 3 + q - 3]) * 100).toFixed(2))
+                  .join(' '));
+        }
+        console.log(
+            '  dump ' + n + ' ' + JSON.stringify(r.at) + '\n    ' +
+            rows.join('\n    '));
+      }
+    }
+    for (const r of Object.values(RM)) {
+      delete r.P;
+    }
+    // The pause: nothing moves while paused, and the swell goes on from where
+    // it stood (the path without the paused frames: no kick).
+    const PS = {held: 0, heldAt: null, kick: 0, kickAt: null, speed: 0};
     for (const c of R.pause) {
-      if (c.held > PS.held) { PS.held = c.held; PS.heldAt = { ...c.at, ...c.heldAt }; }
+      if (c.held > PS.held) {
+        PS.held = c.held;
+        PS.heldAt = {...c.at, ...c.heldAt};
+      }
       PS.speed = Math.max(PS.speed, c.speed);
-      for (const key in c.hist) { const k = kickOf(c.hist[key], 22); if (k.kick > PS.kick) { PS.kick = k.kick; PS.kickAt = { ...c.at, joint: key, frame: k.frame, scale: k.m }; } }
+      for (const key in c.hist) {
+        const k = kickOf(c.hist[key], 22);
+        if (k.kick > PS.kick) {
+          PS.kick = k.kick;
+          PS.kickAt = {...c.at, joint: key, frame: k.frame, scale: k.m};
+        }
+      }
     }
-    const okPause = PS.held <= HELD && PS.kick <= JUMP; if (!okPause) bad++;
-    console.log((okPause ? 'ok   ' : 'FAIL ') + pair + ' paused mid-swell (' + R.pause.length + ' runs, 9 pauses of 6 frames each, the reach moving at up to ' + cm(PS.speed) + '/s as they came): moved while paused at most ' + (PS.held * 1000).toFixed(2) + ' mm ' + (PS.heldAt ? JSON.stringify(PS.heldAt) + ' ' : '') + '(max ' + (HELD * 1000).toFixed(1) + ' mm); going on, kick at most ' + cm(PS.kick) + ' ' + JSON.stringify(PS.kickAt) + ' (max ' + cm(JUMP) + ')');
-    console.log((okRamp ? 'ok   ' : 'FAIL ') + pair + ' lean ramp at 60 Hz (' + R.ramp.length + ' runs): ' + Object.entries(RM).map(([n, r]) => n + ' moves at most ' + cm(r.d) + ' a frame, kick at most ' + cm(r.kick) + ' ' + JSON.stringify(r.at)).join('; ') + ' (max kick ' + cm(JUMP) + ', over 1, 2 or 3 frames)');
+    const okPause = PS.held <= HELD && PS.kick <= JUMP;
+    if (!okPause) bad++;
+    console.log(
+        (okPause ? 'ok   ' : 'FAIL ') + pair + ' paused mid-swell (' +
+        R.pause.length +
+        ' runs, 9 pauses of 6 frames each, the reach moving at up to ' +
+        cm(PS.speed) + '/s as they came): moved while paused at most ' +
+        (PS.held * 1000).toFixed(2) + ' mm ' +
+        (PS.heldAt ? JSON.stringify(PS.heldAt) + ' ' : '') + '(max ' +
+        (HELD * 1000).toFixed(1) + ' mm); going on, kick at most ' +
+        cm(PS.kick) + ' ' + JSON.stringify(PS.kickAt) + ' (max ' + cm(JUMP) +
+        ')');
+    console.log(
+        (okRamp ? 'ok   ' : 'FAIL ') + pair + ' lean ramp at 60 Hz (' +
+        R.ramp.length + ' runs): ' +
+        Object.entries(RM)
+            .map(
+                ([n, r]) => n + ' moves at most ' + cm(r.d) +
+                    ' a frame, kick at most ' + cm(r.kick) + ' ' +
+                    JSON.stringify(r.at))
+            .join('; ') +
+        ' (max kick ' + cm(JUMP) + ', over 1, 2 or 3 frames)');
   }
-} finally { srv.stop(); }
+} finally {
+  srv.stop();
+}
 console.log(bad ? bad + ' run(s) with the rider in the ground' : 'all ok');
 process.exit(bad ? 1 : 0);
