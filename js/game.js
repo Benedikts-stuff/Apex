@@ -210,7 +210,7 @@ const STR = {
     finish: 'FINISH',
     place: 'PLACE',
     fastest: 'FASTEST LAP',
-    newBest: 'NEW BEST LAP',
+    newBest: 'NEW BEST TIME',
     lastLap: 'FINAL LAP',
     wheelie: 'WHEELIE',
     crash_lowside: 'LOWSIDE',
@@ -911,7 +911,7 @@ Object.assign(STR.en, {
   nameWhy:
       'Your times go on the leaderboard under this name. Your friends see it there.',
   nameLater: 'Enter: OK · Esc: later',
-  raceNext: 'RACE PLACE %n',
+  raceNext: 'RACE #%n',
   setNameHint: 'No name yet: your times count once you have one.',
   why: {
     time: 'time does not match',

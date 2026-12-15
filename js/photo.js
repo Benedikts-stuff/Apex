@@ -55,6 +55,65 @@ function spotFor(t) {
   };
 }
 
+// The lens height over the tripod's ground [m]: LENS_MIN as a rule, up to
+// LENS_MAX where tall grass between the lens and the corner would stand in
+// the picture (at the Kesselberg's hairpin 4 the tufts on the bank edge hid
+// the bike from 2.1 m). LENS_PAD: headroom over a tuft's top for its sway.
+const LENS_MIN = 2.1;
+const LENS_MAX = 6;
+const LENS_PAD = 0.3;
+
+/**
+ * The lowest lens height from which the view down to the road at the firing
+ * point clears every grass tuft and flower in between. The corridor widens
+ * towards the corner (0.5 m + 2.5 m per unit of the way) for a bike off the
+ * centre line; the last 5 % (the road edge round the bike) do not count.
+ * Tools: tools/realroad/test/photo.test.js.
+ * @param {!Object} world The world (its styleChunks hold the grass).
+ * @return {number} The lens height over spot.y [m].
+ */
+function lensFor(world) {
+  const chunks = world.styleChunks;
+  if (!chunks) return LENS_MIN;
+  const [fx, fz] = spot.look;
+  const len = Math.hypot(fx - spot.x, fz - spot.z);
+  if (len < 1) return LENS_MIN;
+  const ux = (fx - spot.x) / len;
+  const uz = (fz - spot.z) / len;
+  let need = LENS_MIN;
+  // All of a chunk's tufts (cap), not just the ones the game draws from where
+  // its camera is now (im.count).
+  const scan = (im, cap) => {
+    // The tuft's height in its own units, times each instance's y scale.
+    const pos = im.geometry.attributes.position;
+    let top = 0;
+    for (let k = 0; k < pos.count; k++) {
+      top = Math.max(top, pos.getY(k));
+    }
+    const e = im.instanceMatrix.array;
+    for (let k = 0; k < cap; k++) {
+      const o = k * 16;
+      const qx = e[o + 12] - spot.x;
+      const qz = e[o + 14] - spot.z;
+      const s = (qx * ux + qz * uz) / len;
+      if (s <= 0.02 || s >= 0.95) continue;
+      if (Math.abs(qx * uz - qz * ux) > 0.5 + 2.5 * s) continue;
+      const y =
+          e[o + 13] + Math.hypot(e[o + 4], e[o + 5], e[o + 6]) * top + LENS_PAD;
+      // The line from the lens down to the road passes over y at s.
+      need = Math.max(need, (y - spot.road * s) / (1 - s) - spot.y);
+    }
+  };
+  for (const c of chunks) {
+    if (Math.hypot(c.x - spot.x, c.z - spot.z) > (c.hd || 30) + len + 5) {
+      continue;
+    }
+    scan(c.im, c.cap || c.im.count);
+    if (c.fim) scan(c.fim, c.fcap || c.fim.count);
+  }
+  return Math.min(LENS_MAX, need);
+}
+
 /**
  * Builds the tripod and the camera on it with the world, and resets the
  * run's pictures. A track without a photo point clears the last one's spot.
@@ -75,6 +134,10 @@ function place(world, t, surf) {
   const gb = new GeoBuilder();
   const y = surf(spot.x, spot.z).y;
   spot.y = y;
+  // The road at the firing point, and the lens height: worked out on the
+  // first frame, when the grass stands (lensFor).
+  spot.road = surf(spot.look[0], spot.look[1]).y;
+  spot.lens = null;
   // Three legs from the head down to the ground.
   for (let k = 0; k < 3; k++) {
     const a = k / 3 * Math.PI * 2 + 0.4;
@@ -124,9 +187,9 @@ function place(world, t, surf) {
  *     has drawn the shadow map, which game.js then reuses.
  */
 function frame(G, camera, post, renderer) {
-  if (!spot || !G.player || G.state !== 'race' || spot.track !== G.track.id) {
-    return;
-  }
+  if (!spot || !G.player || spot.track !== G.track.id) return;
+  if (spot.lens === null && G.world) spot.lens = lensFor(G.world);
+  if (G.state !== 'race') return;
   const p = G.player;
   const i = p.idx;
   const n = G.track.n;
@@ -144,10 +207,11 @@ function frame(G, camera, post, renderer) {
   const d1 = (spot.fire - i + n) % n;
   // Crossed the firing line just now?
   if (!(d0 > 0 && d0 < 40 && (d1 === 0 || d1 > n - 40))) return;
-  // The lens 2.1 m over the grass, a little above the rider, aimed a little
-  // ahead of the bike; the field of view (7..34 degrees) is chosen so the
-  // bike fills about a third of the frame whatever the distance.
-  cam.position.set(spot.x, spot.y + 2.1, spot.z);
+  // The lens 2.1 m (or more, lensFor) over the ground, a little above the
+  // rider, aimed a little ahead of the bike; the field of view (7..34
+  // degrees) is chosen so the bike fills about a third of the frame whatever
+  // the distance.
+  cam.position.set(spot.x, spot.y + (spot.lens || LENS_MIN), spot.z);
   const tx = p.x + Math.cos(p.yaw) * 0.9;
   const tz = p.z + Math.sin(p.yaw) * 0.9;
   const dist = Math.hypot(tx - spot.x, tz - spot.z);
@@ -290,6 +354,11 @@ AX.Photo = {
   reset,
   get best() {
     return best;
+  },
+  // The lens height over the tripod's ground [m] (null before the first
+  // frame on its track), for the checks.
+  get lens() {
+    return spot ? spot.lens : null;
   },
 };
 })();

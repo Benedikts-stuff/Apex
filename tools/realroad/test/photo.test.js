@@ -165,3 +165,68 @@ function check(id) {
 for (const id of ['kesselberg', 'oberjoch']) {
   check(id);
 }
+
+// (3) The lens height: 2.1 m with no grass in the way, lifted just so far
+// that the view down to the road at the firing point clears a tall tuft
+// half way (plus 0.3 m of headroom), and never past 6 m.
+{
+  const t = new AX.Track('kesselberg');
+  const added = [];
+  const world = {scene: {add: (m) => added.push(m)}};
+  const surf = (x, z) => ({
+    y: t.groundAt(t.nearest(x, z, -1), t.lateral(t.nearest(x, z, -1), x, z)),
+  });
+  const i0 = Math.round(t.def.photo.fire / t.ds);
+  const fx = t.px[i0];
+  const fz = t.pz[i0];
+  const road = surf(fx, fz).y;
+  // A chunk of one tuft 1 high in its own units, scaled sy, at (x, y, z).
+  const chunk = (x, y, z, sy) => {
+    const e = new Float32Array(16);
+    e[0] = e[10] = e[15] = 1;
+    e[5] = sy;
+    e[12] = x;
+    e[13] = y;
+    e[14] = z;
+    const pos = {count: 2, getY: (k) => k};
+    return {
+      x,
+      z,
+      hd: 2,
+      cap: 1,
+      im: {geometry: {attributes: {position: pos}}, instanceMatrix: {array: e}},
+    };
+  };
+  const lensWith = (chunks) => {
+    AX.Photo.place(world, t, surf);
+    const G = {
+      state: 'countdown',
+      track: t,
+      player: {idx: 0},
+      world: {styleChunks: chunks},
+    };
+    AX.Photo.frame(G, null, null, null);
+    return AX.Photo.lens;
+  };
+  assert.strictEqual(lensWith(undefined), 2.1, 'no grass at all');
+  const tri = added[added.length - 1].position;
+  const mid = (s) => [tri.x + (fx - tri.x) * s, tri.z + (fz - tri.z) * s];
+  const [mx, mz] = mid(0.5);
+  assert.strictEqual(lensWith([]), 2.1, 'no tufts');
+  // A low tuft half way: nothing to clear.
+  assert.strictEqual(lensWith([chunk(mx, tri.y - 3, mz, 0.5)]), 2.1);
+  // A tall one: lens at ((top + 0.3) - road / 2) * 2 over the tripod.
+  const top = (tri.y + road) / 2 + 1.5;
+  const want = (top + 0.3 - road * 0.5) / 0.5 - tri.y;
+  const got = lensWith([chunk(mx, top - 1, mz, 1)]);
+  assert.ok(want > 2.1 && Math.abs(got - want) < 1e-3, got + ' vs ' + want);
+  // The same tuft 10 m off the line, out of the picture: no lift.
+  const ox = mx + (fz - tri.z) / Math.hypot(fx - tri.x, fz - tri.z) * 10;
+  const oz = mz - (fx - tri.x) / Math.hypot(fx - tri.x, fz - tri.z) * 10;
+  assert.strictEqual(lensWith([chunk(ox, top - 1, oz, 1)]), 2.1);
+  // A tree-high one: capped at 6 m.
+  assert.strictEqual(lensWith([chunk(mx, top - 1, mz, 30)]), 6);
+  console.log(
+      'photo ok lens (2.1 m clear, ' + got.toFixed(2) +
+      ' m over a tall tuft half way, 6 m cap)');
+}
