@@ -80,7 +80,15 @@ export default [
       'no-with': 'error',
       'no-new-wrappers': 'error',
       // 7 JSDoc on the public surface, with Closure types.
-      'jsdoc/require-jsdoc': ['error', {require: {}, contexts: PUBLIC}],
+      'jsdoc/require-jsdoc': [
+        'error',
+        {
+          require: {FunctionDeclaration: false},
+          contexts: PUBLIC,
+          // (a fix would only add an empty block, which says nothing)
+          enableFixer: false,
+        },
+      ],
       'jsdoc/valid-types': 'error',
       'jsdoc/check-param-names': 'error',
       'jsdoc/require-param-type': 'error',

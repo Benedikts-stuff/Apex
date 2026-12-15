@@ -28,8 +28,6 @@ export const IGNORE = [
  * @const {!Array<string>}
  */
 export const NOT_YET = [
-  'api/**',
-  'server/**',
   'tools/**',
   'js/**',
   'goatcounter-dashboard/**',
