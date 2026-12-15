@@ -1,9 +1,82 @@
-# APEX — Motorcycle Racing (v0.2 rebuild)
+# APEX — motorcycle hotlaps in the browser
 
-Top-down motorcycle racing in the browser, in the spirit of Circuit Superstars, but on two wheels.
-Open `index.html` (or double-click `start.command`). Nothing to install and no server needed. Chrome, Edge or Safari work best.
+A free 3D motorcycle hotlap game that runs in the browser, nothing to install: nine bikes, chase, helmet and more cameras, a fictional mountain pass, four circuits and two real roads, the Kesselberg and the Oberjoch.
+Ride against your own ghost and the ghosts on the online leaderboards, earn medals and a rank, take on the weekly challenge, race AI riders or friends in an online lobby.
+Played at https://apex-moto.online; locally, double-click `start.command` (it serves the game on localhost:8642). Chrome, Edge or Safari work best.
 
-The previous alpha is untouched in `_alpha_backup/`.
+## Showcase
+These pictures keep the look of the game for the time after it went offline (all taken in the game itself, December 2026).
+
+### Bikes
+<table>
+<tr>
+<td align="center"><img src="docs/showcase/bike-corsa.jpg" width="280" alt="CORSA 600"><br><b>CORSA 600</b><br>Supersport, 599 cc inline four</td>
+<td align="center"><img src="docs/showcase/bike-strada.jpg" width="280" alt="STRADA V4"><br><b>STRADA V4</b><br>Superbike, 998 cc V4</td>
+<td align="center"><img src="docs/showcase/bike-saetta.jpg" width="280" alt="SAETTA 1000"><br><b>SAETTA 1000</b><br>Superbike, 999 cc inline four</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/showcase/bike-fumo.jpg" width="280" alt="FUMO 500"><br><b>FUMO 500</b><br>500 GP two-stroke, V4</td>
+<td align="center"><img src="docs/showcase/bike-tempesta.jpg" width="280" alt="TEMPESTA GP"><br><b>TEMPESTA GP</b><br>GP prototype, 1000 cc V4</td>
+<td align="center"><img src="docs/showcase/bike-duetto.jpg" width="280" alt="DUETTO 1200"><br><b>DUETTO 1200</b><br>Naked twin, 1198 cc V-twin</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/showcase/bike-supermoto.jpg" width="280" alt="MOTARD 450"><br><b>MOTARD 450</b><br>Supermoto, 449 cc single</td>
+<td align="center"><img src="docs/showcase/bike-rally.jpg" width="280" alt="RALLY 450"><br><b>RALLY 450</b><br>Rally bike, 450 cc single</td>
+<td align="center"><img src="docs/showcase/bike-terra.jpg" width="280" alt="TERRA 1250"><br><b>TERRA 1250</b><br>Adventure, 1254 cc boxer twin</td>
+</tr>
+</table>
+
+### Tracks
+<table>
+<tr>
+<td align="center"><img src="docs/showcase/ride-pass.jpg" width="420" alt="Schwarzhornpass"><br><b>SCHWARZHORNPASS</b><br>Ten hairpins to the summit, forest and evening sun in between.<br><sub>STRADA V4 in a hairpin by the dry-stone wall, leaves whirling up</sub></td>
+<td align="center"><img src="docs/showcase/ride-waldring.jpg" width="420" alt="Waldring"><br><b>WALDRING</b><br>A circuit in the same forest as the pass, mostly turning left.<br><sub>DUETTO 1200 leaned over the red and white kerb</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/showcase/ride-waldmoto.jpg" width="420" alt="Waldring Motard"><br><b>WALDRING MOTARD</b><br>Tarmac, dirt and a little jump.<br><sub>MOTARD 450 on the dirt section, dust flying</sub></td>
+<td align="center"><img src="docs/showcase/ride-capovento.jpg" width="420" alt="Capo Vento"><br><b>CAPO VENTO</b><br>A seaside circuit with a lighthouse and a harbour.<br><sub>SAETTA 1000 at 183 km/h by the sea, evening sun over the water</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/showcase/ride-mesaroja.jpg" width="420" alt="Mesa Roja"><br><b>MESA ROJA</b><br>A circuit through a red sandstone canyon.<br><sub>TEMPESTA GP in a right-hander below the red buttes</sub></td>
+<td align="center"><img src="docs/showcase/ride-kesselberg.jpg" width="420" alt="Kesselberg"><br><b>KESSELBERG</b><br>The old mountain road from the Kochelsee up to the Walchensee.<br><sub>FUMO 500 in a bend, stone wall and chevron signs</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/showcase/ride-oberjoch.jpg" width="420" alt="Oberjoch"><br><b>OBERJOCH</b><br>The Jochstraße: from Bad Hindelang up to Oberjoch.<br><sub>TERRA 1250 on the pass road, Alpine peaks in the evening light</sub></td>
+<td></td>
+</tr>
+</table>
+
+### Riding
+<table>
+<tr>
+<td align="center"><img src="docs/showcase/ride-wet.jpg" width="420" alt="Wet weather"><br><b>After the rain (wet)</b><br>Waldring: a mirror-wet road, sun glare and spray</td>
+<td align="center"><img src="docs/showcase/ride-helmet.jpg" width="420" alt="Helmet cam"><br><b>Helmet cam</b><br>Mesa Roja over the cockpit, the rock arch ahead</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/showcase/ride-race.jpg" width="420" alt="Race"><br><b>Race</b><br>Against 7 AI riders on Capo Vento, mid-pack with the standings</td>
+<td align="center"><img src="docs/showcase/ride-corner.jpg" width="420" alt="Mid-corner HUD"><br><b>Mid-corner</b><br>CORSA 600 at full lean on Mesa Roja: tyre gauge, speed and gear</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/showcase/ride-week.jpg" width="420" alt="Weekly challenge ride"><br><b>Weekly challenge, week 2</b><br>FUMO 500 leaned over at the Waldring, two-stroke smoke behind</td>
+<td></td>
+</tr>
+</table>
+
+### Screens
+<table>
+<tr>
+<td align="center"><img src="docs/showcase/screen-fahren.jpg" width="420" alt="Main menu"><br><b>FAHREN (ride)</b><br>Track card for Capo Vento with top 3, the leaderboard, the SAETTA on its stand</td>
+<td align="center"><img src="docs/showcase/screen-board.jpg" width="420" alt="Leaderboard"><br><b>Leaderboard</b><br>Schwarzhornpass: rank emblems, gold record crown, blue crown for the wet record</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/showcase/screen-woche.jpg" width="420" alt="Weekly challenge"><br><b>WOCHE (weekly challenge)</b><br>Week 2: Waldring, FUMO 500, evening sun; last week's winner and the week's list</td>
+<td align="center"><img src="docs/showcase/screen-result.jpg" width="420" alt="Result"><br><b>Result</b><br>Time trial on the Schwarzhornpass: medal row, gold, the leaderboard</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/showcase/screen-online.jpg" width="420" alt="Online lobby"><br><b>Online lobby</b><br>Lobby code, four riders with bike, device, best time and ready state</td>
+<td></td>
+</tr>
+</table>
 
 ## Controls
 | | Keyboard | Gamepad |
@@ -120,6 +193,50 @@ Everything the game's rig needs to know about them (pivots, linkage, chain, pipe
 - **Trail braking**: a light-to-medium front brake while leaned turns the bike in quicker and tighter; a handful of brake stands it up.
 - Black lines only come from real wheelspin, a sliding or a locked rear.
 - Assists: *Voll/Full* catches everything; *Sport* is raw (highsides, loop-outs, tucks, going over the bars); *Aus/Off* is raw too, but with ~5° more lean, ~5% more side grip, easier slides, harder-biting trail braking and ~15% more room before a slide or over-lean throws you off. With keys only, the rider instinctively rolls off before a loop and eases the lever before going over, unless the weight is thrown that way.
+
+## Taking it offline
+Shutting the server down takes the game off the web, but the players' data stays at Supabase and the domain keeps running until it lapses, so do all of the steps below. The names are the ones `server/setup.sh` and `server/ANLEITUNG.md` set up.
+
+**1. Root server** (as root on `tablexai.de`). Stop the timers first, or `apex-deploy` starts the containers again within 2 minutes:
+```bash
+# stop the auto-deploy (every 2 min) and the daily Supabase keep-alive, and remove them
+systemctl disable --now apex-deploy.timer apex-keepalive.timer
+rm /etc/systemd/system/apex-deploy.{service,timer} /etc/systemd/system/apex-keepalive.{service,timer} /usr/local/sbin/apex-deploy
+systemctl daemon-reload
+# stop and remove the compose project "apex": game containers apex-a/apex-b, goatcounter, dashboard;
+# -v also deletes the volume goatcounter-data (the statistics)
+docker compose -f /opt/apex/repo/server/docker-compose.yml down -v
+# remove the images (game versions apex:*, the dashboard, GoatCounter)
+docker image ls apex --format 'apex:{{.Tag}}' | xargs -r docker image rm -f
+docker image rm -f apex-dashboard:live arp242/goatcounter:2.7.0
+# remove the nginx vhosts (the game, the stats host, the forwarding of the old names) and reload nginx
+rm -f /etc/nginx/sites-enabled/apex.conf /etc/nginx/sites-available/apex.conf /etc/nginx/sites-enabled/apex-old.conf /etc/nginx/sites-available/apex-old.conf
+nginx -t && systemctl reload nginx
+# delete the certificates (new names, and the old names' one), so certbot stops renewing them
+certbot delete --cert-name apex-moto.online
+certbot delete --cert-name apex.tablexai.de
+# delete secrets, dashboard key, GoatCounter login, repo copy, deploy state, nginx cache and the deploy key
+rm -rf /etc/apex /opt/apex /var/lib/apex /var/cache/nginx/apex /root/.ssh/apex_deploy /root/.ssh/apex_deploy.pub
+```
+Then on GitHub: repo → Settings → Deploy keys → delete `apex-server`.
+
+**2. Supabase.** Delete the project (Project Settings → General → Delete project). If the project has to stay, delete the data instead: `delete from public.players;` takes `runs`, `tapes` and `challenge_runs` with it (`on delete cascade`), then `delete from public.hits;`. The privacy text (`datenschutz.html`, section 10) keeps players, runs, ghosts and weekly entries only until the player deletes himself; with the game gone nobody can, so they have to go with it.
+
+**3. Vercel.** Delete the paused project (Project → Settings → Delete Project).
+
+**4. Domain and DNS.** At IONOS, remove the A records for `apex-moto.online`, `www.apex-moto.online` and `stats.apex-moto.online` and cancel the domain (or let it lapse). On `tablexai.de`, remove the records for `apex.tablexai.de` and `stats.tablexai.de` only: the root server itself lives there.
+
+**5. What stays.** The GitHub repo with this README and the showcase above is the record of the game.
+
+**Optional: a goodbye page instead of nothing.** `goodbye/` is a finished static page (German, with a short English line): "APEX IST BEENDET", a thank-you, the tracks and bikes from the showcase, and its own Impressum and Datenschutz. No scripts, no cookies, no statistics, nothing from other servers; 1 MB in all. `server/nginx/goodbye.conf` serves it on the game's address: every old link shows the page, the old API answers 410. To use it, do step 1 with two changes (keep `apex.conf` and the certificate `apex-moto.online`), then:
+```bash
+# from the Mac, in the repo: copy the page to the server
+scp -r goodbye root@tablexai.de:/var/www/apex-goodbye
+# on the server: the goodbye vhost in place of the game's (same name and certificate), then check and reload nginx
+sed -e 's/__HOST__/apex-moto.online/g' -e 's/__CERT__/apex-moto.online/g' /root/goodbye.conf > /etc/nginx/sites-available/apex.conf
+nginx -t && systemctl reload nginx
+```
+(`/root/goodbye.conf` is `server/nginx/goodbye.conf`, copied over with `scp server/nginx/goodbye.conf root@tablexai.de:/root/` before step 1 deletes `/opt/apex`.) The stats host `stats.apex-moto.online` goes with the old vhost; remove its DNS record. Keep the domain as long as the page should stay up; the certificate renews itself as before. The goodbye page's Datenschutz text describes only the page and its server logs, so it stays true once Supabase and the statistics are gone.
 
 ## Files
 `js/core.js` data and helpers · `assets.js` model loader · `track.js` circuits and racing line · `stories.js` a short story for each track (the card's line, the loading screen's text) · `physics.js` bike model · `ai.js` AI riders · `models.js` 3D bikes and riders · `world.js` environment · `pass.js` the mountain pass world · `fx.js` tyre marks, particles, post-processing · `audio.js` sound · `soundlab.html` engine sound test page · `garage.js` the garage behind the menu (room, stand, camera) · `menunav.js` the menu's rows and tabs · `pad.js` controller families and their symbols · `rumble.js` controller vibration (black lines, slides and how close to a crash, kerbs per wheel, grass, landings, crashes) · `medals.js` medal times (a par per bike and track), tiers and ranks · `emblems.js` the four rank emblems (SVG) · `challenge.js` the weekly challenge's weeks and combinations · `champ.js` the weekly-win emblems (SVG) · `lobbyrules.js` when a lobby race ends · `sizes.js` file sizes for the loading bar (written by `tools/sizes.js`) · `warm.js` when the loading screen may go (the warm-up until the frames are steady) · `game.js` game flow, camera, HUD, menus.
