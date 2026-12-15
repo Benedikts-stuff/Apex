@@ -1,0 +1,18 @@
+{
+  "name": "apex",
+  "private": true,
+  "description": "Development tools only (code style). The game, api/ and server/ load none of these.",
+  "scripts": {
+    "style": "node tools/style/check.mjs",
+    "style:fix": "node tools/style/check.mjs --fix"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@stylistic/eslint-plugin": "6.1.0",
+    "acorn": "8.19.2",
+    "clang-format-node": "4.0.6",
+    "eslint": "10.17.0",
+    "eslint-plugin-jsdoc": "65.8.3",
+    "globals": "17.15.0"
+  }
+}

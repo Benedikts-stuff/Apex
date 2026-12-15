@@ -1,0 +1,4 @@
+# Google JavaScript style (https://google.github.io/styleguide/jsguide.html), via clang-format.
+# Checked and applied with `npm run style` / `npm run style:fix` (tools/style/check.mjs).
+BasedOnStyle: Google
+Language: JavaScript

@@ -242,6 +242,21 @@ nginx -t && systemctl reload nginx
 `js/core.js` data and helpers · `assets.js` model loader · `track.js` circuits and racing line · `stories.js` a short story for each track (the card's line, the loading screen's text) · `physics.js` bike model · `ai.js` AI riders · `models.js` 3D bikes and riders · `world.js` environment · `pass.js` the mountain pass world · `fx.js` tyre marks, particles, post-processing · `audio.js` sound · `soundlab.html` engine sound test page · `garage.js` the garage behind the menu (room, stand, camera) · `menunav.js` the menu's rows and tabs · `pad.js` controller families and their symbols · `rumble.js` controller vibration (black lines, slides and how close to a crash, kerbs per wheel, grass, landings, crashes) · `medals.js` medal times (a par per bike and track), tiers and ranks · `emblems.js` the four rank emblems (SVG) · `challenge.js` the weekly challenge's weeks and combinations · `champ.js` the weekly-win emblems (SVG) · `lobbyrules.js` when a lobby race ends · `sizes.js` file sizes for the loading bar (written by `tools/sizes.js`) · `warm.js` when the loading screen may go (the warm-up until the frames are steady) · `game.js` game flow, camera, HUD, menus.
 `api/` the online parts, 8 functions: `run.js` hand in a lap · `board.js` the boards · `ghost.js` a board entry's tape · `player.js` a new or renamed player · `ranks.js` the ranks · `challenge.js` the weekly challenge's board (with `_challenge.js`, its checks and wins) · `config.js` what the browser may know · `time.js` the server's clock; helpers `_verify.js` (the server's re-ride), `_copy.js` (another rider's stored tape handed in as your own is refused as `copy`, for the board and the week) and `_lib.js`.
 
+## Code style
+The JavaScript follows the [Google JavaScript Style Guide](https://google.github.io/styleguide/jsguide.html): clang-format
+does the layout (`.clang-format`), ESLint the rest (`eslint.config.mjs`). Both are development tools only; the game has no
+build step and loads none of them.
+```bash
+npm install          # once: clang-format and ESLint into node_modules/
+npm run style        # check every file in scope
+npm run style:fix    # apply the style (layout, braces, const, one variable per declaration)
+node tools/style/same.mjs --rev=HEAD   # prove a style change kept the code the same (syntax trees)
+```
+Deliberate deviations from the guide: the game's files stay classic scripts that hang their API on the namespace `AX`
+(they run from `file://` and in Node for the checks), not ES or Closure modules; `==` stays where it is written. Not in
+scope: `three.min.js`, `js/vendor/`, and files written by tools (`assets/*.js`, `tracks/*.road.js`, `js/physv.js`,
+`js/sizes.js`, `js/profiles.js`); see `tools/style/scope.mjs`.
+
 ## Known gaps / next steps
 - The online 1v1 from the alpha (PeerJS) is not wired into the rebuild yet.
 - No tyre wear, fuel or pit stops yet (Circuit Superstars has these).
