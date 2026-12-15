@@ -51,6 +51,15 @@
       const name = j.name.normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f<>]/g, '').replace(/\s+/g, ' ').trim();
       return name.length >= 1 && name.length <= 16 ? { id: j.id, secret: j.secret, name } : null;
     },
+    /* delete your player on the server (SPIELER LÖSCHEN, the settings page: api/player.js deletes him with his runs, ghosts and weekly
+       rides); then this browser forgets him (apex_online_v1) and you ride as a guest. A player the server no longer has (deleted on
+       another device) is forgotten the same; any failure throws and keeps him. The local times of this browser stay */
+    async remove() {
+      if (!(O.me && O.me.id && O.me.secret)) return null;
+      const id = O.me.id, j = await O.api('player', { player: { id, secret: O.me.secret }, delete: true });
+      if (O.me && O.me.id === id) { O.me = null; O.mine = null; try { localStorage.removeItem(KEY); } catch (e) { /* private mode */ } }
+      return j;
+    },
     adopt(me) { O.me = { id: me.id, secret: me.secret, name: me.name }; O.mine = null; try { localStorage.setItem(KEY, JSON.stringify(O.me)); } catch (e) { /* private mode */ } return O.me; },
     // a finished time trial: the server rides its tape again and keeps your best per track and bike; it is told the physics ridden
     // (AX.PHYSICS): from other physics than its own it answers 'version' instead of riding it

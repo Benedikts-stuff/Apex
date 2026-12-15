@@ -1,9 +1,30 @@
-/* POST /api/player { name }                       -> a new player: { id, secret, name } (the browser keeps id and secret)
-   POST /api/player { name, player: { id, secret } } -> the same player, renamed */
+/* POST /api/player { name }                         -> a new player: { id, secret, name } (the browser keeps id and secret)
+   POST /api/player { name, player: { id, secret } }   -> the same player, renamed
+   POST /api/player { player: { id, secret }, delete: true } -> the player deleted (SPIELER LÖSCHEN, the settings page): { deleted: true },
+     or { deleted: false } when there is no such player (deleted already, on another device). The players row goes; the database takes
+     his runs, their tapes (the ghosts) and his weekly rides with it (supabase/schema.sql: on delete cascade), so his weekly wins are
+     counted without him. His rate-limit rows (hits 'name:<id>', 'run:<id>') go as well, and this worker forgets what it kept of him
+     (his standing, the record crowns, the weekly wins; the other workers' copies run out within their 60 s, 10 s and 10 min, and show
+     nothing of him meanwhile: no answer names an id without its players row). A wrong secret: 401, nothing deleted. */
 'use strict';
 const crypto = require('crypto');
-const { route, send, db, sha, player, cleanName, limit, ipKey } = require('./_lib.js');
+const { route, send, db, sha, UUID, httpErr, player, cleanName, limit, ipKey, forget } = require('./_lib.js');
+const Rec = require('./_records.js');
+const C = require('./_challenge.js');
+async function remove(res, p) {
+  if (!p || typeof p.id !== 'string' || !UUID.test(p.id) || typeof p.secret !== 'string' || p.secret.length < 20) throw httpErr(401, 'player');
+  const rows = await db('players?select=id,secret_hash&id=eq.' + p.id);
+  if (!rows || !rows.length) return send(res, 200, { deleted: false });
+  const h = sha(p.secret);
+  if (rows[0].secret_hash !== h) throw httpErr(401, 'player');
+  await db('players?id=eq.' + p.id + '&secret_hash=eq.' + h, { method: 'DELETE', prefer: 'return=minimal' });
+  try { await db('hits?key=in.(' + ['name:', 'run:'].map((k) => '%22' + k + p.id + '%22').join(',') + ')', { method: 'DELETE', prefer: 'return=minimal' }); }
+  catch (e) { console.warn('player deleted, his rate-limit rows not (' + e.message + '): they run out within the hour'); }
+  forget(p.id); Rec.forget(); C.forgetWins();
+  send(res, 200, { deleted: true });
+}
 module.exports = route(['POST'], async (req, res, body) => {
+  if (body.delete === true) return remove(res, body.player);
   const name = cleanName(body.name);
   if (body.player) {
     const p = await player(body.player);

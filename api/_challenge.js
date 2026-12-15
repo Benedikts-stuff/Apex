@@ -68,5 +68,6 @@ const C = module.exports = {
     }
     return { index: w.index, counted: true, improved: k.o_improved, best: k.o_best_ms, place: k.o_rank, of: k.o_total };
   },
-  reset() { kept = null; missingAt = null; warned = false; }      // (for the checks)
+  reset() { kept = null; missingAt = null; warned = false; },      // (for the checks)
+  forgetWins() { kept = null; }      // (a player deleted, api/player.js: his wins are counted again without him)
 };

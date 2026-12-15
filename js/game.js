@@ -88,6 +88,9 @@
   const COPY_KEY = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || '') ? '⌘C' : null;
   Object.assign(STR.de, { trItem: 'AUF ANDEREM GERÄT WEITERFAHREN', trTake: 'Als %n weiterfahren? Die Zeiten dieses Browsers gehen verloren.', trWarn: 'Wer diesen Link hat, fährt unter deinem Namen.', trYes: 'JA', trNo: 'NEIN', trKick: 'WEITERFAHREN', trHint: 'Deine Zeiten hängen an diesem Browser.', saveT: 'SICHERE DEINEN FORTSCHRITT', saveHint: 'Deine Zeiten liegen nur in diesem Browser. Der Link unter %i (Menü unten) hebt sie auf.', saveToast: 'Sichere deinen Fortschritt: Menü unten, %i', trShowNav: [[COPY_KEY || 'Strg C', 'KOPIEREN'], ['Enter', 'OK'], ['Esc', 'ZU']], trShowNavPad: [['{confirm}', 'OK'], ['{back}', 'ZU']], trNav: [['← →', 'WÄHLEN'], ['Enter', 'OK'], ['Esc', 'NEIN']], trNavPad: [['D-Pad', 'WÄHLEN'], ['{confirm}', 'OK'], ['{back}', 'NEIN']] });
   Object.assign(STR.en, { trItem: 'CONTINUE ON ANOTHER DEVICE', trTake: 'Continue as %n? The times of this browser will be lost.', trWarn: 'Whoever has this link rides under your name.', trYes: 'YES', trNo: 'NO', trKick: 'CONTINUE', trHint: 'Your times are tied to this browser.', saveT: 'SAVE YOUR PROGRESS', saveHint: 'Your times live only in this browser. The link under %i (bottom of the menu) keeps them.', saveToast: 'Save your progress: bottom of the menu, %i', trShowNav: [[COPY_KEY || 'Ctrl C', 'COPY'], ['Enter', 'OK'], ['Esc', 'CLOSE']], trShowNavPad: [['{confirm}', 'OK'], ['{back}', 'CLOSE']], trNav: [['← →', 'SELECT'], ['Enter', 'OK'], ['Esc', 'NO']], trNavPad: [['D-Pad', 'SELECT'], ['{confirm}', 'OK'], ['{back}', 'NO']] });
+  // SPIELER LÖSCHEN (the settings page, with a name of your own and no lobby): the question in the transfer box, then api/player.js deletes him
+  Object.assign(STR.de, { delItem: 'SPIELER LÖSCHEN', delKick: 'SPIELER LÖSCHEN', delAsk: '%n löschen?', delWhy: 'Name, Online-Zeiten, Geister und Wochen-Ergebnisse werden vom Server gelöscht. Das lässt sich nicht rückgängig machen. Die Zeiten in diesem Browser bleiben.', delDone: 'Spieler gelöscht. Du fährst jetzt als Gast.', delErr: 'Löschen hat nicht geklappt. Versuch es später noch einmal oder schreib an KONTAKT.' });
+  Object.assign(STR.en, { delItem: 'DELETE PLAYER', delKick: 'DELETE PLAYER', delAsk: 'Delete %n?', delWhy: 'Your name, online times, ghosts and weekly results are deleted from the server. This cannot be undone. The times in this browser stay.', delDone: 'Player deleted. You now ride as a guest.', delErr: 'Deleting did not work. Try again later or write to CONTACT.' });
   Object.assign(STR.de, { replay: 'WIEDERHOLUNG', replayHint: [['C', 'Kamera'], ['Esc', 'beenden']], replayHintNet: [['← →', 'Fahrer'], ['C', 'Kamera'], ['Esc', 'beenden']] }); Object.assign(STR.en, { replay: 'REPLAY', replayHint: [['C', 'Camera'], ['Esc', 'Stop']], replayHintNet: [['← →', 'Rider'], ['C', 'Camera'], ['Esc', 'Stop']] });
   Object.assign(STR.de, { board: 'BESTENLISTE', allBikes: 'ALLE BIKES',
     nameSet: 'NAME FESTLEGEN', nameAsk: 'Dein Name für die Bestenliste', nameHint: '2 bis 16 Zeichen · Enter: OK · Esc: abbrechen', nameErr: 'Das ging nicht. Anderer Name, oder keine Verbindung?',
@@ -1692,7 +1695,7 @@
           () => { if (still()) $('nameHint').textContent = T.nameErr; });
       });
     }
-    box.mode = 'name'; $('nameIn').maxLength = 16; $('nameIn').readOnly = false; box.classList.remove('take', 'win'); $('nameArt').innerHTML = ''; $('nameHint').removeAttribute('data-hint');
+    box.mode = 'name'; box.del = false; $('nameIn').maxLength = 16; $('nameIn').readOnly = false; box.classList.remove('take', 'win'); $('nameArt').innerHTML = ''; $('nameHint').removeAttribute('data-hint');
     box.then = then; box.tk = ++nameTk; $('nameKick').textContent = welcome ? T.welcome : T.board; $('nameAsk').textContent = T.nameAsk; $('nameWhy').textContent = T.nameWhy;
     $('nameHint').textContent = welcome ? T.nameHint.split(' · ')[0] + ' · ' + T.nameLater : T.nameHint; $('nameIn').value = (AX.Online.me && AX.Online.me.name) || '';
     box.classList.remove('hidden'); G.nameOpen = true; $('nameIn').focus(); setTimeout(() => $('nameIn').focus(), 30);
@@ -1707,6 +1710,23 @@
     askName(null); const box = $('nameBox'); box.mode = 'take'; box.then = then; box.me = me; box.sel = 1; box.classList.add('take'); $('nameIn').value = '';
     $('nameKick').textContent = T.trKick; $('nameAsk').textContent = T.trTake.replace('%n', me.name); $('nameWhy').textContent = '';
     $('nameHint').dataset.hint = 'trNav'; $('nameHint').innerHTML = hintHtml('trNav'); takeDraw();
+  }
+  // SPIELER LÖSCHEN: the transfer box's question (box.del), NEIN until chosen otherwise; JA deletes him on the server, then he is a guest here
+  function askDelete() {
+    const O = AX.Online; if (!O.hasName()) return;
+    askName(null); const box = $('nameBox'); box.mode = 'take'; box.del = true; box.then = null; box.sel = 1; box.classList.add('take'); $('nameIn').value = '';
+    $('nameKick').textContent = T.delKick; $('nameAsk').textContent = T.delAsk.replace('%n', O.me.name); $('nameWhy').textContent = T.delWhy;
+    $('nameHint').dataset.hint = 'trNav'; $('nameHint').innerHTML = hintHtml('trNav'); takeDraw();
+  }
+  let delBusy = false;
+  function delPlayer() {
+    const box = $('nameBox'), tk = box.tk; if (delBusy) return; delBusy = true; $('nameHint').removeAttribute('data-hint'); $('nameHint').textContent = '…';
+    AX.Online.remove().then(() => {
+      delBusy = false; try { localStorage.removeItem(WINS_SEEN); } catch (e) { /* private mode */ }
+      for (const k in BOARD) BOARD[k].t = 0; WEEK.t = 0; MS.lobbyNote = '';
+      if (box.tk === tk && G.nameOpen) closeName(); else if (G.state === 'menu' && !G.nameOpen) renderMenu();
+      toast(T.delDone);
+    }, () => { delBusy = false; if (box.tk === tk && G.nameOpen) $('nameHint').textContent = T.delErr; });
   }
   // the link where it can be read and copied by hand (the clipboard refused it: a pad press in Firefox / Safari, plain http, no permission)
   function showLink(l) {
@@ -1730,7 +1750,8 @@
     [T.trYes, T.trNo].forEach((t, i) => { const b = document.createElement('div'); b.className = 'pbtn' + (box.sel === i ? ' on' : ''); b.textContent = t; b.onclick = () => takeAnswer(i === 0); el.appendChild(b); });
   }
   function takeAnswer(yes) {
-    const box = $('nameBox'), f = box.then; if (yes) { AX.Online.adopt(box.me); for (const k in BOARD) BOARD[k].t = 0; WEEK.t = 0; MS.lobbyNote = ''; askMine(); }      // (adopt forgets the old player's standing)
+    const box = $('nameBox'), f = box.then; if (box.del) { if (yes) delPlayer(); else closeName(); return; }
+    if (yes) { AX.Online.adopt(box.me); for (const k in BOARD) BOARD[k].t = 0; WEEK.t = 0; MS.lobbyNote = ''; askMine(); }      // (adopt forgets the old player's standing)
     closeName(); if (f) f(yes);
   }
   // (the field and the box keep no secret once closed: the link shown, or the other player's that was asked about)
@@ -3209,6 +3230,7 @@
     // (the time trial and friends pages draw through pageRows / renderPage, never this list)
     if (scr === 'settings') return settingsRows(false).concat([{ id: 'impressum', label: T.impressum, cls: 'small', run: () => openLegal(CONTACT.impressum) }, { id: 'datenschutz', label: T.datenschutz, cls: 'small', run: () => openLegal('datenschutz.html') }, { id: 'credits', label: T.creditsPage, cls: 'small', run: () => openLegal('credits.html') }],
       CONTACT.discord ? [{ id: 'discord', label: T.discord, cls: 'small', run: () => openLegal(CONTACT.discord) }] : [], CONTACT.mail ? [{ id: 'kontakt', label: T.kontakt, cls: 'small', run: openMail }] : [], CONTACT.donate ? [{ id: 'donate', label: T.donate, cls: 'small', run: () => openLegal(CONTACT.donate) }] : [],      // (not filled in yet: not there)
+      O.up && O.hasName() && (LB().status === 'off' || LB().status === 'error') ? [{ id: 'delete', label: T.delItem, cls: 'small', run: askDelete }] : [],      // (SPIELER LÖSCHEN: not under a live lobby presence)
       [{ id: 'confirm', label: T.confirm, cls: 'act-go' + (pendingSet() ? ' pend' : ''), pin: true, note: confirmNote(false), run: confirmSettings },      // (CONFIRM and BACK stay under the list that scrolls)
         { id: 'back', label: T.back, cls: 'small', pin: true, note: dropNote, run: () => goScr(menuHome()) }]);
     return [{ label: T.back, cls: 'small', run: () => goScr(menuHome()) }];
