@@ -13,7 +13,7 @@
    - A leaves: B is host, the lobby stays public under Bert (C's list); B makes it private: gone from C's list.
    - A name put into the lobby's presence by hand that does not pass the filter: Fahrer in the list.
    - C, on an empty list, opens his own public lobby with its button: in, public, listed.
-   Writes online-{empty,list,lobby-host,lobby-guest}.png with SHOTS=dir.
+   Writes online-{empty,list,filter,lobby-host,lobby-guest}.png with SHOTS=dir.
    node tools/ui/online_browser.check.mjs */
 import { startServer, openGame, sleep } from './lib.mjs';
 import path from 'path';
@@ -124,6 +124,10 @@ try {
     await forge(B, 'f-s1', Object.assign({}, base, { code: 'KXQ7R', host: 'Max', track: 'capovento', sky: 'blue', players: 4, state: 'lobby', t: 5 }));
     await forge(B, 'f-s2', Object.assign({}, base, { code: 'MNP34', host: 'Lea', track: 'oberjoch', sky: 'rain', players: 3, state: 'race', t: 6 }));
     await until(B, `document.querySelectorAll('#mMain .ol-row').length === 3`); await B.shot(path.join(shots, 'online-list.png'));
+    // FREIE PLÄTZE on: Max's full one goes
+    await B.ev('document.querySelectorAll("#mMain .ol-filters .pbtn")[2].click()');
+    await until(B, `document.querySelectorAll('#mMain .ol-row').length === 2`); await B.shot(path.join(shots, 'online-filter.png'));
+    await B.ev('document.querySelectorAll("#mMain .ol-filters .pbtn")[2].click()');
     await unforge(B, 'f-s1'); await unforge(B, 'f-s2'); await until(B, `document.querySelectorAll('#mMain .ol-row').length === 1`);
   }
 
