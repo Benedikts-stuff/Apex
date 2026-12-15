@@ -4,7 +4,7 @@ restyled into a bike of our own - own side panels and nose, own livery, no makes
   STAGES   'base' (read the .atlo, set it in game space at its real size) -> 'body' (the restyled bodywork and livery) -> 'rig' (measure what the
            game's rig needs: blender/renders/rr_export.json, copied into js/models.js SPRUNG.rr)
   EXPORT   True: bake AO into vertex colours and export the game's assemblies to blender/bike_rr_<assembly>.glb (needs 'base' and 'body'); then
-           python3 ../Apex-private/pack-tools/pack_bikes.py rr   (the private pack tools, from the APEX root)
+           python3 <path to Apex-private>/pack-tools/pack_bikes.py rr   (the private pack tools; from the APEX root, or APEX_ROOT=<checkout>)
   SHOTS    preview views to render into blender/renders/<PREFIX>_<view>.png
   ROOT     the checkout to read from and write into (default: the main checkout); SRC: the .atlo (default ROOT + assets/...)
   SPONSORS False: the bike without its SBK livery (the sponsors' lettering and the silencer's APEX badge); ADPOS / LOGO_AT move them

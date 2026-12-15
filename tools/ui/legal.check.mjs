@@ -7,10 +7,11 @@
  *   TERRA) alike with its GARAGE card's credit line.
  * - Their links sit in the main screen's foot (new tab, noopener) and on the
  *   settings page.
- * - DISCORD, KONTAKT and SPENDEN (also on the results screen) join them only
- *   once their address is filled in (CONTACT, APEX._contact; empty: hidden,
- *   no dead link). Filled in, all six fit the foot at 1280x720, 900x600 and
- *   640x360 beside a real road's credits line.
+ * - DISCORD, FEEDBACK (the repo's GitHub Issues), KONTAKT and SPENDEN (also
+ *   on the results screen) join them only once their address is filled in
+ *   (CONTACT, APEX._contact; empty: hidden, no dead link). Filled in, all
+ *   seven fit the foot at 1280x720, 900x600 and 640x360 beside a real road's
+ *   credits line.
  * - The notice on phones shows for a coarse pointer without a pad (a touch
  *   answers it), but not on a desktop page.
  *
