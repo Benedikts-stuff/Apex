@@ -78,7 +78,9 @@ function cleanName(n) {
    inside an ordinary name. */
 const RUDE = ['nigger', 'niger', 'niga', 'neger', 'faget', 'fagot', 'kike', 'chink', 'retard', 'whore', 'cunt', 'fuck', 'motherfuck',
   'nazi', 'hitler', 'heilhit', 'siegheil', 'judensau', 'holocaust', 'hurensohn', 'hurenson', 'fotze', 'wichser', 'misgeburt',
-  'spast', 'schwuchtel', 'kanake', 'kanacke', 'bimbo', 'tunte', 'arschloch', 'schlampe', 'penis', 'vagina', 'pussy', 'porn'];
+  'spast', 'schwuchtel', 'kanake', 'kanacke', 'bimbo', 'tunte', 'arschloch', 'schlampe', 'penis', 'vagina', 'pussy', 'porn',
+  // 15.12. (tools/net/names.check.js): what got through before
+  'fick', 'fck', 'bitch', 'bastard', 'nutte', 'pimmel', 'titten', 'asshole', 'auschwitz', 'behindert', 'killyourself', 'wixer'];
 const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', 8: 'b', 9: 'g', '@': 'a', '$': 's', '!': 'i', '|': 'i', '+': 't' };
 function rude(n) {
   const f = n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[0-9@$!|+]/g, (c) => LEET[c])
