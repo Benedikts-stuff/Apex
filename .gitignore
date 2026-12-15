@@ -54,3 +54,6 @@ blender/renders/rider_export.json
 
 # development tools (npm i: clang-format, ESLint; see package.json)
 node_modules/
+
+# the itch upload, built from docs/itch/wrapper
+docs/itch/*.zip

@@ -145,6 +145,7 @@ try {
       'Supabase',
       'GoatCounter',
       'localStorage',
+      'itch.io',
       'impressum.html',
     ],
   };

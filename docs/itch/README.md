@@ -2,23 +2,32 @@
 
 Everything for the itch.io page: cover candidates, screenshots, the page text, the form answers and the upload (a wrapper that frames the live game). Nothing here is uploaded yet; the itch account and every click there are Benedikt's.
 
-## Open decisions (Benedikt)
+## Decisions (15.12.2026)
 
-1. **Cover:** `cover/1-duetto-oberjoch.jpg` (recommended: two riders side by side, reads at 315x250) or one of the others in `cover/`. All 1260x1000; itch shows 630x500 on the page and 315x250 in listings.
-2. **How the game runs on itch** (recommended: the live wrapper):
-   - **Live wrapper** (`wrapper/index.html`): frames https://apex-moto.online. Leaderboards, WEEKLY and lobbies work, and itch always shows the current game. Tested in Chrome in itch's exact iframe nesting: menu, API, Supabase realtime, storage and keyboard work; gamepad and fullscreen are allowed by the frame policies (not tested with a real pad or real fullscreen). itch players get their own player (browser storage is split by site). Safari keeps framed storage only until it quits, so Safari gets a card that opens the game in its own tab (with "play here anyway").
-   - **Offline zip:** the 73 files of `server/public.js list()` (24 MB) run cleanly from itch's sub-path; leaderboards, WEEKLY and lobbies say "online only". Needs a small offline switch first (no /api request, no GoatCounter beacon, a note naming apex-moto.online) and a new upload with every update.
-   - **Link only:** itch does not list pages that only link elsewhere, so nobody finds it there.
-3. **AI disclosure:** itch asks for it, and the honest answer is **yes** (code, text, and the tools that built graphics and sound; leafo: LLM-written code counts). Please confirm that no image generator (Midjourney etc.) was used. The description carries a line on who did what (last paragraph): check the wording.
-4. **Community:** Comments (recommended; one thread) or Disabled.
-5. **Datenschutz:** with the live wrapper, datenschutz.html must say that the game can also be played embedded on itch.io (itch's page and its frame, storage under itch's site, GoatCounter sees itch as the referrer). To be written once the route is chosen.
+- **Cover:** `cover/1-duetto-oberjoch.jpg`.
+- **The game runs as the live wrapper** (`wrapper/index.html`): it frames https://apex-moto.online, so leaderboards, WEEKLY and lobbies work and itch always shows the current game. Tested in Chrome in itch's own iframe nesting (menu, API, Supabase realtime, storage, keyboard; gamepad and fullscreen allowed by the frame policies). itch players get their own player (browser storage is split by site). Safari keeps framed storage only until it quits, so Safari gets a card that opens the game in its own tab, with "play here anyway".
+- **AI disclosure: yes** (Code, Text & Dialog, Graphics, Sound). The description's last paragraph says who did what.
+- **Community:** Comments.
+- **Datenschutz:** section 3 "Spielen auf itch.io" (and itch in section 11).
 
-## Upload (live wrapper)
+Not taken: an offline zip of the game (no leaderboards, WEEKLY or lobbies, a new upload with every update) and a link-only page (itch does not list those).
 
-1. Zip `wrapper/index.html` on its own (`cd docs/itch/wrapper && zip apex-itch.zip index.html`).
-2. Kind of project: **HTML**. Upload the zip, tick "This file will be played in the browser".
-3. Embed options: viewport **1280 x 720**, **Fullscreen button** on, **Click to launch** (not automatic), **Mobile friendly** off (no touch controls), scrollbars off.
-4. Before going public: open the page as Restricted/Draft once in Chrome and Safari, with a pad: menu, a lap, the pad, fullscreen.
+## Step by step (Benedikt, in the itch account)
+
+1. **Zip the wrapper:** `cd docs/itch/wrapper && zip ../apex-itch.zip index.html` (the zip holds only index.html).
+2. **Create new project** on itch.io:
+   - Title, Project URL and Short description: see "Title, URL, tagline" below.
+   - Classification **Games**, Kind of project **HTML**, Release status **Released**, Pricing **No payments**.
+   - **Uploads:** `apex-itch.zip`, tick **"This file will be played in the browser"**.
+   - **Embed options:** **Embed in page**, manually set size **1280 x 720**; **Mobile friendly** off; **Automatically start on page load** off (it loads about 33 MB); **Fullscreen button** on; **Enable scrollbars** off; SharedArrayBuffer off.
+   - **Details:** Description (paste the section below), Genre **Racing**, Tags, AI disclosure, Custom noun empty, Community **Comments**.
+   - **Cover image:** `cover/1-duetto-oberjoch.jpg`. **Screenshots:** in the order below.
+   - **Visibility:** **Draft**. Save.
+3. **Test the draft** (the edit page links to it while it is a draft):
+   - **Chrome:** "Run game", wait for the menu, ride one lap with the keyboard. Click once into the game first if keys do nothing. Then the pad (menu and a lap), rumble, and itch's fullscreen button (bottom right of the frame).
+   - **Safari:** the card "PLAY ON APEX-MOTO.ONLINE" must show; the button opens the game in a new tab.
+   - Look at the page itself: cover, screenshots, description and the links to Datenschutz and Impressum.
+4. **Go public** at the public start (around 28.12.): Visibility **Public**, save.
 
 ## Screenshots
 
