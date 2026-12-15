@@ -127,7 +127,7 @@ try {
        'the legal pages, the credits page and every other file the page loads survive .vercelignore (tools/ui/deploy.test.js)' +
            (r.status ? '\n' + r.stdout : ''));
   }
-  // The legal texts (LAUNCH_CHECKLIST section 2): real text, no placeholder;
+  // The legal texts: real text, no placeholder;
   // the Impressum as on benedikt-engel.me/imprint, the privacy text naming
   // every data flow.
   const LEGAL = {
@@ -174,7 +174,7 @@ try {
       `Array.from(document.querySelectorAll('#mLegal a')).map((a) => ({ t: a.textContent, h: a.getAttribute('href'), tg: a.target, rel: a.rel, vis: a.getBoundingClientRect().width > 0 && a.getBoundingClientRect().bottom <= innerHeight }))`);
   const shown = links.filter((l) => l.vis);
   // DISCORD, KONTAKT and SPENDEN: only once their address is filled in (CONTACT
-  // in js/game.js; RELEASE_PLAN, Phase 4), no dead link before.
+  // in js/game.js), no dead link before.
   const contact = await page.ev('JSON.stringify(APEX._contact)');
   const C = JSON.parse(contact);
   // Then DISCORD, KONTAKT (a mailto, no new tab) and SPENDEN, those filled in.

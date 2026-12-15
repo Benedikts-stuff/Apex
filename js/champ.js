@@ -3,8 +3,8 @@
  * number of weekly wins in it, in five stages by wins (1, 2, 3, 5, 8:
  * SMARAGD, SAPHIR, TOPAS, DIAMANT, DEMON).
  *
- * The drawings follow the approved design
- * (docs/superpowers/specs/2026-12-13-wochensieger-emblem.html): a big one as
+ * The drawings follow the approved design (in the private planning notes):
+ * a big one as
  * inline SVG (the week's card, the win moment) and its own small, crisp one
  * for list rows, as an <img> with an SVG data URL. So a row gets no text from
  * it and no rank emblem's class (emb*: the code takes those for the rank).

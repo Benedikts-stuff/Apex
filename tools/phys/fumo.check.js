@@ -1,6 +1,5 @@
 /**
- * @fileoverview FUMO 500 physics checks
- * (docs/superpowers/specs/2026-11-29-fumo-500-design.md).
+ * @fileoverview FUMO 500 physics checks.
  *
  * Proves: the two-stroke's narrow power band; the strongest bike in the game
  * (against the Saetta); weak engine braking; a steering damper that calms the

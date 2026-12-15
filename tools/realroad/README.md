@@ -1,7 +1,7 @@
 # realroad: bake real roads into the game
 
 Offline tool. It fetches road line, elevation and land cover for one real road and writes files the game reads; the game
-never fetches map data itself. Design: `docs/superpowers/specs/2026-11-24-real-hillclimb-roads-design.md`.
+never fetches map data itself. The design is in the private planning notes.
 
     python3 -m venv tools/realroad/.venv
     tools/realroad/.venv/bin/pip install -r tools/realroad/requirements.txt

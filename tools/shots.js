@@ -2,8 +2,8 @@
  * @fileoverview Picture tool: one browser session, many pictures of the real
  * game (the AI rides the pass).
  *
- * Used for the before/after pictures and the jitter sequences of
- * GRAFIK_PLAN.md. Needs Playwright and Chrome, like psgame.js.
+ * Used for the before/after pictures and the jitter sequences of the
+ * graphics plan. Needs Playwright and Chrome, like psgame.js.
  *
  *     node tools/shots.js OUTDIR '<json spec>' [GAMEDIR]
  *

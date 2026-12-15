@@ -1,6 +1,6 @@
 /**
  * @fileoverview APEX online: lobbies and races together over Supabase
- * Realtime (see ONLINE_PLAN.md). A lobby is private, or public on the ONLINE
+ * Realtime. A lobby is private, or public on the ONLINE
  * page (AX.Online.Lobbies below).
  *
  * One realtime channel per lobby, 'apex-lobby-CODE':

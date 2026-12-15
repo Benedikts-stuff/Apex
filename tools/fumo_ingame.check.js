@@ -1,6 +1,6 @@
 /**
  * @fileoverview Checks the FUMO 500 in the game
- * (docs/superpowers/plans/2026-11-29-fumo-500.md, Task 4).
+ * (Task 4 of its plan in the private planning notes).
  *
  * It loads, has four exhaust ends where the model has them
  * (blender/renders/fumo_export.json), its steering damper strokes as the bars

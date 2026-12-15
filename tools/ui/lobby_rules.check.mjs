@@ -1,6 +1,6 @@
 /**
- * @fileoverview Checks the lobby's rules (Design E, Task 10 of
- * docs/superpowers/plans/2026-11-30-phase1-haerten.md).
+ * @fileoverview Checks the lobby's rules (Design E, Task 10 of the phase 1
+ * plan).
  *
  * Three browsers in one lobby (tools/lobbyserve.py, no Supabase), each its own
  * origin: A (localhost) first, the host; B (127.0.0.1) and C ([::1]) guests.

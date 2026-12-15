@@ -2,7 +2,7 @@
  * @fileoverview UI check: the weekly winner's emblem (WOCHE, js/champ.js) in a
  * second slot right after the rank emblem, wherever the rank emblem stands.
  *
- * Plan: docs/superpowers/plans/2026-12-13-wochen-challenge.md (Task 6).
+ * Plan: the weekly challenge plan (Task 6), in the private planning notes.
  *
  * Runs the real game in headless Chrome (tools/ui/lib.mjs, sound off; needs
  * python3 and Chrome, CHROME=<path> otherwise the usual place). The server is

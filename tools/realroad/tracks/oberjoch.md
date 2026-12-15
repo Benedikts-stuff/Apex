@@ -1,6 +1,6 @@
 # Oberjoch (B 308, Bad Hindelang to Oberjoch): start, finish and photo corner
 
-Picked from OSM data and the Jochpass Memorial route; the design is in `docs/superpowers/specs/2026-11-25-oberjoch-design.md`
+Picked from OSM data and the Jochpass Memorial route; the design is in the private planning notes
 (section "Decisions"). s = metres along the baked line from its first point, side = outside of the corner as seen riding
 uphill (-1 left, +1 right). The game starts the race at sample 70 and finishes at n - 150, so the raced stretch is s 70 to
 5266 (5.20 km). s is accurate to about 20 m. (25.11.2026: the line start moved 90 m up the road, so every s here is 90 m less

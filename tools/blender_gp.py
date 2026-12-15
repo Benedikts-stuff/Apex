@@ -1,5 +1,5 @@
 """APEX TEMPESTA GP - a modern MotoGP prototype with wings: the bodywork shells of a CC BY 4.0 model on the game's own STRADA V4 chassis
-(docs/superpowers/specs/2026-12-01-gp-bike-design.md; livery reference blender/ref/gp/livery.png). No make's badges or lettering are copied.
+(design in the private planning notes; livery reference blender/ref/gp/livery.png, kept local). No make's badges or lettering are copied.
 
 It stands on the Strada's chassis: tools/blender_sport.py builds frame, swingarm, linkage, shock, fork, wheels, brakes ('chassis'), the V4 with its
 exhaust, cooling and final drive ('engine') and the clip-ons, dash and rearsets ('controls') into a scene of this bike's own; then this script builds:

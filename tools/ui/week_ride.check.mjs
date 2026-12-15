@@ -2,7 +2,7 @@
  * @fileoverview Checks riding the week (WOCHE): START rides the week's track,
  * bike and weather as a time trial, your own settings come back after it, and
  * the times go to the server with the week's index (Task 8 of
- * docs/superpowers/plans/2026-12-13-wochen-challenge.md).
+ * the weekly challenge plan).
  *
  * Runs the real game in headless Chrome (sound off). The page's clock starts at
  * Saturday 19.12.2026 13:00 UTC (KW 51) whatever day the check runs

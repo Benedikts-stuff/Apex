@@ -1,6 +1,6 @@
 /**
  * @fileoverview Checks the one-time 'SIEG IN KW n' moment (WOCHE; Task 9 of
- * docs/superpowers/plans/2026-12-13-wochen-challenge.md).
+ * the weekly challenge plan).
  *
  * The real game runs in headless Chrome (sound off). The server is a stand-in
  * inside the page: /api/config answers, /api/board answers no rows,

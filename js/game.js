@@ -8817,7 +8817,7 @@ const openLegal = (page) => window.open(page, '_blank', 'noopener');
 // donation page (https://ko-fi.com/...) and the game's own address (the
 // domain without https://, e.g. apexmoto.de; it is printed on the photo
 // point's pictures, js/photo.js) here and nowhere else, when the game is
-// ready (LAUNCH_CHECKLIST.md). Empty means not filled in yet, and that link
+// ready. Empty means not filled in yet, and that link
 // is not shown at all (the footer's lgDis / lgMail / lgDon stay hidden, the
 // settings page leaves the item out, the results screen has no SPENDEN, a
 // photo carries no address): no dead link goes out.

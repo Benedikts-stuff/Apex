@@ -1,6 +1,6 @@
 /**
  * @fileoverview APEX hosting: the game on its own server instead of Vercel
- * (RELEASE_PLAN item 6). One small Node process, no dependencies.
+ * (the release plan's item 6). One small Node process, no dependencies.
  *
  * - The game files (server/public.js says which), from memory, compressed
  *   ahead (br, gzip: server/precompress.js), with the cache rules vercel.json

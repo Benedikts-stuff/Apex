@@ -3,7 +3,7 @@
  * results, a better medal or a new rank after a verified run (on the results;
  * on a circuit, where a lap has no results, a toast), and the next goal on
  * FAHREN's track card. Design G, Task 4 of
- * docs/superpowers/plans/2026-12-13-raenge.md.
+ * the ranks plan.
  *
  * Runs the game in headless Chrome (sound off) through ./lib.mjs, which needs
  * python3 and Chrome (CHROME=<path>). The server is a stand-in inside the

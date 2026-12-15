@@ -1,6 +1,6 @@
 /**
  * @fileoverview Check: the rank emblems beside the names on every leaderboard
- * and at your own name (Task 3 of docs/superpowers/plans/2026-12-13-raenge.md).
+ * and at your own name (Task 3 of the ranks plan).
  *
  * The real game runs in headless Chrome (sound off). The server is a stand-in
  * inside the page:

@@ -7,7 +7,7 @@
  * ...), a real key turns it back, a pad that is not the standard mapping gives
  * one toast (T.padOdd) and generic symbols, and a pad at index 1 with input
  * drives the bike while index 0 is idle. The design is section D of
- * docs/superpowers/specs/2026-11-30-phase1-haerten-design.md.
+ * the phase 1 design (private planning notes).
  *
  * Headless Chrome draws a few frames a second, so the tool drives the frames
  * itself, 60 to the second (G._manual, G._noRender): 200 ms is 12 of them.

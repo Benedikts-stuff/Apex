@@ -1,5 +1,5 @@
 /**
- * @fileoverview Checks the record crown (RELEASE_PLAN item 4) in the real
+ * @fileoverview Checks the record crown (the release plan's item 4) in the real
  * game in headless Chrome (sound off).
  *
  * The crown sits after the name, never before it: gold on the track's record

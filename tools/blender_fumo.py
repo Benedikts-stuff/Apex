@@ -1,5 +1,5 @@
 """APEX FUMO 500 - a 500 two-stroke GP racer of the early nineties, modelled after Benedikt's photos of an NSR 500 replica
-(blender/ref/fumo/1-12.webp; docs/superpowers/specs/2026-11-29-fumo-500-design.md). No make's badges or lettering are copied.
+(blender/ref/fumo/1-12.webp, kept local; the design is in the private planning notes). No make's badges or lettering are copied.
 
 It stands on the Corsa 600's chassis: tools/blender_sport.py builds frame, swingarm, linkage, shock, fork, wheels, brakes ('chassis'), the crankcase,
 gearbox, final drive, radiator, rearsets and wiring ('engine') and the clip-ons and controls ('controls') into a scene of this bike's own; then the

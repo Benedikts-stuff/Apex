@@ -1,6 +1,6 @@
 /**
  * @fileoverview Checks the weekly winner's emblem (js/champ.js; Task 5 of
- * docs/superpowers/plans/2026-12-13-wochen-challenge.md) in the real game page
+ * the weekly challenge plan) in the real game page
  * (headless Chrome, sound off).
  *
  * Checks:

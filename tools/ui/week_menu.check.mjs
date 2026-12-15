@@ -1,6 +1,6 @@
 /**
  * @fileoverview Checks WOCHE in the menu, FAHREN's fourth mode (Task 7 of
- * docs/superpowers/plans/2026-12-13-wochen-challenge.md): its card of the
+ * the weekly challenge plan): its card of the
  * week (the server's week; a card of its own, no row, nothing to pick on it),
  * its list in the right column and on a page of its own, and the week's bike
  * on the stand.

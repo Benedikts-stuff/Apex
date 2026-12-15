@@ -1,6 +1,6 @@
 /**
  * @fileoverview Check: the TEMPESTA GP in the game
- * (docs/superpowers/plans/2026-12-01-tempesta-gp.md, Task 4).
+ * (Task 4 of its plan in the private planning notes).
  *
  * Headless Chrome (tools/ui/lib.mjs, sound off), 1280x720:
  * (a) it is in AX.BIKE_ORDER, right after the FUMO;

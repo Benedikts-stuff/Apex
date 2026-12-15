@@ -1,7 +1,7 @@
 /**
  * @fileoverview Checks the public lobbies and the ONLINE page.
  *
- * Design: docs/superpowers/specs/2026-12-14-server-browser-design.md.
+ * Design: in the private planning notes.
  * Three browsers on tools/lobbyserve.py (no Supabase): A (Anna, localhost),
  * B (Bert, 127.0.0.1), C (Cleo, [::1]).
  * - FAHREN's mode chip reads ONLINE and opens the page: MIT CODE BEITRETEN,

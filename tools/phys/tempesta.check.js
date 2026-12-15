@@ -1,6 +1,5 @@
 /**
- * @fileoverview TEMPESTA GP physics checks
- * (docs/superpowers/specs/2026-12-01-gp-bike-design.md).
+ * @fileoverview TEMPESTA GP physics checks.
  *
  * Proves: the fastest bike in the game; wings that hold the front down at
  * speed (spec.aero); a launch that the SPORT electronics keep from looping
