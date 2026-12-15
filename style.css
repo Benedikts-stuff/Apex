@@ -825,6 +825,8 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
 .ol-row .ol-n { font-variant-numeric: tabular-nums; font-weight: 300; }
 .ol-row .ol-st { text-align: right; } .ol-row .ol-st.lobby { color: #8fd18f; }
 .ol-board .ol-mine { margin-top: clamp(12px, 2vh, 24px); justify-content: center; }
+/* the boards drop their small heading under 520 px high (their h2 names them); the list has no h2, so it keeps its own */
+@media (max-height: 520px) { .pg-board.ol-board .k { display: block; } }
 @media (max-width: 760px) { .ol-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto; } .ol-row .ol-sky em { display: none; } }
 /* the host's switch in the lobby's head: PRIVAT (off) / ÖFFENTLICH (on), the corner's first stop before LINK KOPIEREN */
 .lb-pub { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 0.7em; padding: 4px 0; font-size: clamp(9px, min(1.2vh, calc(var(--col) / 34)), 13px); font-weight: 600; letter-spacing: 0.18em;
