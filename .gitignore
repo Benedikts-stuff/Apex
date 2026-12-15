@@ -32,7 +32,7 @@ docs/superpowers/briefs/*/
 
 # manufacturer manuals and data sheets: reference only, not ours to publish
 /*.pdf
-# local media: screen recordings and music for a video edit (Motorsound_vorher_nachher.mp3 stays tracked)
+# local media: screen recordings and music for a video edit
 *.mov
 *.mp4
 /*.mp3
@@ -40,7 +40,7 @@ docs/superpowers/briefs/*/
 # offroad sample models (third-party downloads; _stash/rally/blender_rally.py reads the KTM 450 EXC from here): stay local like assets/examples/
 assets/offroad/
 
-# working renders, reference views and Blender run logs (renders already tracked stay tracked; a new one that matters goes in with git add -f)
+# working renders, reference views and Blender run logs (all local; the export JSONs stay tracked)
 blender/renders/*.png
 blender/renders/ref/
 blender/renders/*.txt
@@ -57,3 +57,50 @@ node_modules/
 
 # the itch upload, built from docs/itch/wrapper
 docs/itch/*.zip
+
+# local only, kept out of the public repo and its history (copies of the licence-bound ones in the private repo,
+# Apex-private/raw-assets): old and shelved work, screenshots, reference pictures, raw third-party models and CAD
+# parts, unsealed SAETTA exports, the sampled SAETTA voice
+_stash/
+_alpha_backup/
+screenshots/
+blender/ref/
+assets/amaturen/
+assets/examples/
+assets/*.atlo
+assets/snd_saetta.js
+blender/bike_rr_*.glb
+/Duetto_*.png
+/Motorsound_vorher_nachher.mp3
+# and the old Blender working files and exports that leave the history for their size (the current bikes' exports stay)
+blender/bike.blend
+blender/props.blend
+blender/pass_test.blend
+blender/Hut_baked.png
+blender/Barn_baked.png
+blender/prop_*.glb
+blender/bike_strada_*.glb
+blender/bike_corsa_*.glb
+blender/bike_super_*.glb
+
+# the planning documents (private planning notes)
+/RELEASE_PLAN.md
+/LAUNCH_CHECKLIST.md
+/PHYSIK_PLAN.md
+/GRAFIK_PLAN.md
+/PERFORMANCE_PLAN.md
+/ONLINE_PLAN.md
+docs/superpowers/
+
+# secrets: never in the repo
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+apex.env
+goatcounter-admin
+goatcounter-api-key
