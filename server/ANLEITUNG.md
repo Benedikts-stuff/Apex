@@ -9,6 +9,7 @@ Browser ──HTTPS──> nginx (Zertifikat von certbot)
                     ├─ apex.tablexai.de        -> Spiel-Container a (127.0.0.1:8650) und b (127.0.0.1:8651)
                     │    └─ /count             -> GoatCounter (127.0.0.1:8660)
                     └─ stats.tablexai.de       -> GoatCounter (Statistik-Seite mit Login)
+                         └─ /dashboard/        -> Statistik-Dashboard (127.0.0.1:8661), hell, nur mit GoatCounter-Login
 Spiel-Container ──> Supabase (wie bisher, dieselbe Datenbank)
 ```
 
@@ -90,6 +91,25 @@ Spiel-Container ──> Supabase (wie bisher, dieselbe Datenbank)
 - **Wo:** https://stats.tablexai.de (Login, siehe oben). Das Spiel zählt über seine eigene Adresse (`/count`). Kein Dritter bekommt etwas.
 - **Lokal** (localhost) wird nicht gezählt.
 - **Das nginx-Protokoll** schreibt nur gekürzte Adressen (IPv4 ohne den letzten Teil) und keine Query-Strings. Debian löscht es nach 14 Tagen.
+
+## Statistik-Dashboard
+
+Die helle Kachel-Ansicht der Statistik: **https://stats.tablexai.de/dashboard/**
+
+- **Was es ist:** ein eigenes kleines Projekt im Repo (`goatcounter-dashboard/`, mit eigener README, später als eigenes GitHub-Projekt gedacht). Es läuft als Container `dashboard` neben GoatCounter.
+- **Wer es sieht:** nur wer bei GoatCounter angemeldet ist. Das Dashboard fragt GoatCounter, ob der Login-Cookie gilt. Ohne Login zeigt es nur „Bitte anmelden“ und holt keine Zahlen. Ein zweites Passwort gibt es nicht.
+- **Woher die Zahlen kommen:** aus der GoatCounter-API, mit einem Schlüssel, der nur lesen darf (Statistik und Seiten-Einstellungen). `setup.sh` legt ihn einmal an und speichert ihn in `/etc/apex/dashboard/goatcounter-api-key` (nur root). Der Schlüssel bleibt auf dem Server, der Browser bekommt nur die fertigen Zahlen.
+- **Was gezählt wird, ändert sich nicht:** Das Dashboard liest nur, was GoatCounter schon hat. Es lädt nichts von fremden Servern (keine Schriften, keine CDNs).
+- **Zeitzone:** Europe/Berlin (in `server/docker-compose.yml`).
+- **Neuer Schlüssel** (z. B. wenn du den alten in GoatCounter unter Settings → API gelöscht hast):
+  ```bash
+  rm /etc/apex/dashboard/goatcounter-api-key && bash /opt/apex/repo/server/setup.sh apex.tablexai.de stats.tablexai.de
+  ```
+- **Protokoll:**
+  ```bash
+  docker compose -f /opt/apex/repo/server/docker-compose.yml logs --tail 50 dashboard
+  ```
+- **Updates** kommen wie beim Spiel von selbst mit jedem Push auf `main`.
 
 ## Eigene Domain später
 

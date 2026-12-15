@@ -9,7 +9,7 @@
 #   4. /usr/local/sbin/apex-deploy and the timers apex-deploy (every 2 min) and apex-keepalive (daily Supabase ping)
 #   5. a certificate for both hosts (certbot) and the nginx vhosts (server/nginx/apex.conf)
 #   6. the first deploy: image and the two game containers (GoatCounter starts in 5, with its site and a random password in
-#      /etc/apex/goatcounter-admin), all on 127.0.0.1
+#      /etc/apex/goatcounter-admin, and a read-only API key for the dashboard in /etc/apex/dashboard), all on 127.0.0.1
 # It stops with a German note where it needs you (deploy key, secrets) - fix that and run it again.
 set -euo pipefail
 HOST=${1:?"Aufruf: bash setup.sh <spiel-host> <statistik-host>"}
@@ -96,6 +96,25 @@ if ! $GC exec -T goatcounter goatcounter db show site -find "$STATS" >/dev/null 
   $GC restart goatcounter >/dev/null
   echo "Statistik-Seite angelegt, Zugang in $ETC/goatcounter-admin"
 fi
+# the dashboard's read-only API key (reads statistics and the site's settings, nothing else), made once, kept root-only. GoatCounter's
+# command line knows no "read statistics" right yet, so it is added by its number (64; 8 = read sites).
+install -d -m 700 "$ETC/dashboard"
+DKEY="$ETC/dashboard/goatcounter-api-key"
+if [ ! -s "$DKEY" ]; then
+  GCU=$($GC exec -T goatcounter goatcounter db query -format csv "select u.user_id from users u join sites s on s.site_id = u.site_id where s.cname = '$STATS' order by u.user_id limit 1" | sed -n 2p | tr -d '\r')
+  [ -n "$GCU" ] || stop "Kein GoatCounter-Konto für $STATS gefunden."
+  $GC exec -T goatcounter goatcounter db create apitoken -name apex-dashboard -user "$GCU" -perm site_read >/dev/null
+  $GC exec -T goatcounter goatcounter db query "update api_tokens set permissions = 72 where name = 'apex-dashboard'" >/dev/null
+  install -m 600 /dev/null "$DKEY"
+  $GC exec -T goatcounter goatcounter db query -format csv "select token from api_tokens where name = 'apex-dashboard' order by api_token_id desc limit 1" | sed -n 2p | tr -d '\r' > "$DKEY"
+  [ -s "$DKEY" ] || stop "Der API-Schlüssel für das Dashboard ließ sich nicht anlegen."
+  echo "API-Schlüssel für das Dashboard angelegt ($DKEY, nur root)"
+fi
+if curl -fs -o /dev/null --max-time 5 -H "Host: $STATS" -H @<(printf 'Authorization: Bearer %s\n' "$(cat "$DKEY")") "http://127.0.0.1:8660/api/v0/stats/total?start=$(date -u +%Y-%m-%d)T00:00:00Z"; then
+  echo "Dashboard-Schlüssel: GoatCounter nimmt ihn an"
+else
+  echo "Achtung: GoatCounter nimmt den Dashboard-Schlüssel nicht an ($DKEY löschen und setup.sh noch einmal starten)"
+fi
 install -d -m 755 /var/cache/nginx/apex
 chown www-data: /var/cache/nginx/apex
 sed -e "s/__HOST__/$HOST/g" -e "s/__STATS__/$STATS/g" -e "s/__CERT__/$CERT/g" "$HERE/nginx/apex.conf" > /etc/nginx/sites-available/apex.conf
@@ -114,3 +133,4 @@ systemctl start apex-keepalive.service && echo "Supabase-Ping: ok"
 say "Fertig: https://$HOST"
 docker compose -f "$REPO/server/docker-compose.yml" ps --format '{{.Name}}  {{.Status}}  {{.Ports}}'
 echo "Statistik: https://$STATS - Anmeldung und Passwort: cat $ETC/goatcounter-admin (nur root)"
+echo "Dashboard: https://$STATS/dashboard/ (nach der Anmeldung bei GoatCounter)"

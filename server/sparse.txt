@@ -12,3 +12,5 @@
 /assets/*.js
 /api/
 /server/
+/goatcounter-dashboard/
+!/goatcounter-dashboard/docs/

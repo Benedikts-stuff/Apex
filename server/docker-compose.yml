@@ -1,5 +1,6 @@
 # APEX on the root server: two copies of the game container (a and b, so a deploy restarts one at a time and nginx sends the
-# requests to the other meanwhile) and GoatCounter (statistics without cookies). Every port on 127.0.0.1 only: nginx is the door.
+# requests to the other meanwhile), GoatCounter (statistics without cookies) and its dashboard (goatcounter-dashboard/, at
+# <stats host>/dashboard/). Every port on 127.0.0.1 only: nginx is the door.
 #   docker compose -f server/docker-compose.yml up -d        (server/deploy.sh does this)
 # The secrets: in APEX_ENV_FILE (default /etc/apex/apex.env, outside the repo; server/ANLEITUNG.md).
 name: apex
@@ -33,6 +34,28 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 512m
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+  # the bright statistics page (goatcounter-dashboard/, its own project): reads GoatCounter's API with a read-only key that
+  # setup.sh makes and keeps in /etc/apex/dashboard (root only, hence root in here - without any capability, read-only). Only
+  # someone logged in to GoatCounter sees it (it checks GoatCounter's session cookie).
+  dashboard:
+    build: ../goatcounter-dashboard
+    image: apex-dashboard:live
+    restart: unless-stopped
+    user: "0:0"
+    environment:
+      GOATCOUNTER_URL: http://goatcounter:8080
+      GOATCOUNTER_API_KEY_FILE: /run/apex-dashboard/goatcounter-api-key
+      DASHBOARD_BASE: /dashboard
+      DASHBOARD_TITLE: APEX
+      DASHBOARD_LANG: de
+      DASHBOARD_TZ: Europe/Berlin
+    volumes: ["${APEX_DASHBOARD_DIR:-/etc/apex/dashboard}:/run/apex-dashboard:ro"]
+    ports: ["127.0.0.1:${DASHBOARD_PORT:-8661}:8080"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
     logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
 volumes:
   goatcounter-data: {}

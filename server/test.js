@@ -133,7 +133,7 @@ const T = {
   },
   'nothing outside the game is served': async () => {
     for (const p of ['/tools/smoke.js', '/api/_lib.js', '/api/run.js', '/RELEASE_PLAN.md', '/LAUNCH_CHECKLIST.md', '/.git/config', '/.gitignore', '/server/server.js',
-      '/supabase/schema.sql', '/serve.py', '/vercel.json', '/blender/renders/terra_export.json', '/js/../RELEASE_PLAN.md', '/%2e%2e/etc/passwd', '/assets/offroad/x', '/api/_verify', '/api/nope'])
+      '/supabase/schema.sql', '/serve.py', '/vercel.json', '/blender/renders/terra_export.json', '/js/../RELEASE_PLAN.md', '/%2e%2e/etc/passwd', '/assets/offroad/x', '/api/_verify', '/api/nope', '/goatcounter-dashboard/server.js', '/goatcounter-dashboard/README.md'])
       assert.strictEqual((await get(p)).status, 404, p);
     assert.strictEqual((await post('/index.html', {})).status, 405);
   },

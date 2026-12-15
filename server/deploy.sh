@@ -40,6 +40,8 @@ docker tag "apex:${NEW:0:12}" apex:live
 compose up -d apex-a && answers 8650 || back
 compose up -d apex-b && answers 8651 || back
 compose up -d goatcounter
+# the statistics dashboard: built from goatcounter-dashboard/; a failure here does not hold up the game
+compose up -d --build dashboard >/dev/null 2>&1 || echo "the statistics dashboard did not start (docker compose -f $REPO/server/docker-compose.yml logs dashboard)" >&2
 echo "$NEW" > "$STATE/live"
 
 # the 3 newest images kept (a way back), the older ones removed
