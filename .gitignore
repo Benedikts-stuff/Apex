@@ -60,7 +60,8 @@ docs/itch/*.zip
 
 # local only, kept out of the public repo and its history (copies of the licence-bound ones in the private repo,
 # Apex-private/raw-assets): old and shelved work, screenshots, reference pictures, raw third-party models and CAD
-# parts, unsealed SAETTA exports, the sampled SAETTA voice
+# parts, every bike's unsealed Blender exports (they hold licensed geometry; the sealed packs are the game's copy), the
+# sampled SAETTA voice
 _stash/
 _alpha_backup/
 screenshots/
@@ -69,19 +70,16 @@ assets/amaturen/
 assets/examples/
 assets/*.atlo
 assets/snd_saetta.js
-blender/bike_rr_*.glb
+blender/bike_*.glb
 /Duetto_*.png
 /Motorsound_vorher_nachher.mp3
-# and the old Blender working files and exports that leave the history for their size (the current bikes' exports stay)
+# and the old Blender working files and exports that leave the history for their size (old bike exports: blender/bike_*.glb above)
 blender/bike.blend
 blender/props.blend
 blender/pass_test.blend
 blender/Hut_baked.png
 blender/Barn_baked.png
 blender/prop_*.glb
-blender/bike_strada_*.glb
-blender/bike_corsa_*.glb
-blender/bike_super_*.glb
 
 # the planning documents (private planning notes)
 /RELEASE_PLAN.md

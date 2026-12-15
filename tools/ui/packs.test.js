@@ -9,9 +9,10 @@
  *   no JSON chunk tag where a glb has it, no glTF JSON.
  * - The unseal in js/assets.js opens each into a valid glb (magic, version 2,
  *   length, chunks, a JSON chunk that parses), and, where the export it was
- *   packed from is on disk (blender/bike_<model>.glb; the SAETTA's are not
- *   in the repo), that JSON is the model's own: nodes, meshes and materials
- *   named as in the export.
+ *   packed from is on disk (blender/bike_<model>.glb; the exports are kept
+ *   outside the public repo, so in a fresh clone this part is skipped), that
+ *   JSON is the model's own: nodes, meshes and materials named as in the
+ *   export.
  * - Test vectors: unseal gives the bytes pack_seal.py gives for a few model
  *   names and inputs (made with it, kept here), so loader and sealer agree.
  * - Round trip: the opened glb sealed again and written as pack_bikes.py
