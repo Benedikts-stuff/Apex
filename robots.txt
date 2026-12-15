@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /count
+
+Sitemap: https://apex-moto.online/sitemap.xml

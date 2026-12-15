@@ -20,6 +20,9 @@ const ROOT_FILES = new Set([
   'three.min.js',
   'CREDITS.md',
   'tracks/LICENSE-DATA.md',
+  'robots.txt',
+  'sitemap.xml',
+  'og.jpg',
 ]);
 // Never public anywhere below the folders that follow, as in .vercelignore.
 const NEVER = /\.(md|py|html|png|pdf|mp3|wav|blend|blend1|command|map)$/i;
@@ -72,6 +75,8 @@ const TYPES = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.json': 'application/json; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
 };
 /**
  * @param {string} rel A file's path.
@@ -83,7 +88,7 @@ const typeOf = (rel) =>
  * @param {string} rel A file's path.
  * @return {boolean} Whether it is text worth compressing.
  */
-const compressible = (rel) => /\.(html|js|css|md|json)$/i.test(rel);
+const compressible = (rel) => /\.(html|js|css|md|json|txt|xml)$/i.test(rel);
 module.exports = {
   isPublic,
   list,

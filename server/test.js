@@ -304,6 +304,25 @@ const T = {
               f + ' not compressed');
         }
       },
+  'robots.txt, sitemap.xml and the link preview og.jpg are served with their types; the sitemap names the site and robots.txt points to it':
+      async () => {
+        const r = await get('/robots.txt');
+        assert.strictEqual(r.status, 200);
+        assert(/^text\/plain/.test(r.h['content-type']), r.h['content-type']);
+        assert(/Sitemap: https:\/\/apex-moto\.online\/sitemap\.xml/.test(
+            r.raw.toString()));
+        const m = await get('/sitemap.xml');
+        assert.strictEqual(m.status, 200);
+        assert(/xml/.test(m.h['content-type']), m.h['content-type']);
+        assert(
+            m.raw.toString().includes('<loc>https://apex-moto.online/</loc>'));
+        const o = await get('/og.jpg');
+        assert.strictEqual(o.status, 200);
+        assert.strictEqual(o.h['content-type'], 'image/jpeg');
+        const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+        assert(html.includes(
+            '<meta property="og:image" content="https://apex-moto.online/og.jpg">'));
+      },
   'the pages are asked for again; no compression asked: none sent; an unchanged file answers 304':
       async () => {
         for (const p

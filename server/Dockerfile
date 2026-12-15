@@ -3,7 +3,7 @@
 # Only what the game and api/ need goes in (the .dockerignore at the root lets nothing else into the build).
 FROM node:24-alpine AS build
 WORKDIR /app
-COPY index.html impressum.html datenschutz.html credits.html style.css three.min.js CREDITS.md ./
+COPY index.html impressum.html datenschutz.html credits.html style.css three.min.js CREDITS.md robots.txt sitemap.xml og.jpg ./
 COPY assets/tracks ./assets/tracks
 COPY assets/*.js ./assets/
 COPY tracks ./tracks

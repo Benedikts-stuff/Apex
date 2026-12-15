@@ -5,6 +5,9 @@
 /style.css
 /three.min.js
 /CREDITS.md
+/robots.txt
+/sitemap.xml
+/og.jpg
 /.dockerignore
 /js/
 /tracks/
