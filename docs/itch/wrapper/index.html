@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<!--
+  APEX on itch.io: the whole upload. itch serves this file from its own
+  host (html-classic.itch.zone) in an iframe on the itch page; it frames the
+  live game, so leaderboards, WEEKLY and lobbies work and the game is always
+  the current one. Zip this file alone and upload it as the HTML build.
+
+  Safari keeps a framed site's storage only until the browser quits, so a
+  player there would come back as a new player each time (name prompt, old
+  board entries orphaned). Safari gets a card that opens the game in its own
+  tab instead, and a small link to play here anyway.
+
+  Focus: itch calls focus() on its iframe after "Run game"; a cross-origin
+  frame only gets the keys after contentWindow.focus() (deferred), so the
+  wrapper passes the focus on.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APEX - Motorcycle Hotlaps</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #0c0c10; }
+  #apex { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+  #card { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    font-family: "Avenir Next", "Helvetica Neue", Arial, sans-serif; color: #f3efe6; text-align: center;
+    background: radial-gradient(ellipse at center, #1d1d24 0%, #0c0c10 75%); }
+  #card .in { max-width: 520px; padding: 24px; }
+  #card h1 { margin: 0 0 6px; font-weight: 400; font-size: 64px; letter-spacing: 0.42em; padding-left: 0.42em; }
+  #card .sub { margin: 0 0 28px; font-size: 13px; letter-spacing: 0.38em; color: rgba(243,239,230,0.85); }
+  #card .sub::before { content: ""; display: inline-block; width: 32px; height: 2px; background: #e9a23b;
+    vertical-align: middle; margin-right: 12px; }
+  #card p { margin: 0 0 24px; font-size: 15px; line-height: 1.5; color: rgba(243,239,230,0.8); }
+  #card a.go { display: inline-block; padding: 14px 34px; background: #e9a23b; color: #14141a;
+    font-weight: 600; letter-spacing: 0.2em; text-decoration: none; border-radius: 3px; }
+  #card button { margin-top: 18px; background: none; border: 0; color: rgba(243,239,230,0.55);
+    font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="card"><div class="in">
+  <h1>APEX</h1>
+  <div class="sub">MOTORCYCLE HOTLAPS</div>
+  <p id="why"></p>
+  <a class="go" id="go" href="https://apex-moto.online/" target="_blank" rel="noopener"></a><br>
+  <button id="here" type="button"></button>
+</div></div>
+<script>
+  (function () {
+    var SITE = 'https://apex-moto.online/';
+    var ua = navigator.userAgent;
+    var safari = /AppleWebKit/.test(ua) &&
+        !/Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS/.test(ua);
+    var de = /^de\b/i.test(navigator.language || '');
+    var card = document.getElementById('card');
+
+    function play() {
+      card.style.display = 'none';
+      var f = document.createElement('iframe');
+      f.id = 'apex';
+      f.title = 'APEX';
+      f.src = SITE;
+      f.allow = 'fullscreen; gamepad; autoplay; clipboard-write';
+      f.allowFullscreen = true;
+      document.body.appendChild(f);
+      // Keys go to the focused frame: pass itch's focus on to the game.
+      var give = function () { try { f.contentWindow.focus(); } catch (e) {} };
+      window.addEventListener('focus', function () { setTimeout(give, 0); });
+      document.addEventListener('pointerdown', give);
+      setTimeout(give, 0);
+    }
+
+    if (!safari) { play(); return; }
+    document.getElementById('why').textContent = de ?
+        'Safari vergisst hier im Rahmen deinen Spieler, sobald du den Browser schließt. ' +
+        'Spiel APEX deshalb auf seiner eigenen Seite: dort bleiben Name, Zeiten und Fortschritt.' :
+        'Inside this frame Safari forgets your player as soon as you quit the browser. ' +
+        'Play APEX on its own site instead: your name, times and progress stay there.';
+    document.getElementById('go').textContent = de ? 'AUF APEX-MOTO.ONLINE SPIELEN' : 'PLAY ON APEX-MOTO.ONLINE';
+    document.getElementById('here').textContent = de ? 'Trotzdem hier spielen' : 'Play here anyway';
+    document.getElementById('here').onclick = play;
+    card.style.display = 'flex';
+  })();
+</script>
+</body>
+</html>
