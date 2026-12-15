@@ -81,7 +81,7 @@ function ztestDef(full) {
 module.exports = {ztestDef};
 
 // BARE below: the hashes of the bare ztest (no new fields) built by the code
-// before the zones (commit c65f74c). Made by a scratch script that loads
+// before the zones (commit a4ba932). Made by a scratch script that loads
 // lib.js, then that commit's js/track.js over it, registers ztestDef(false)
 // and prints bareHashes(new AX.Track('ztest')).
 const crypto = require('crypto');

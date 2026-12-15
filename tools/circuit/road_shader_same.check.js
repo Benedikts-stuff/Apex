@@ -19,7 +19,7 @@
  *
  * Usage:
  *     node tools/circuit/road_shader_same.check.js [baseline-rev]
- * The baseline defaults to fdf2a29 (before the apron) while that commit still
+ * The baseline defaults to 06d4545 (before the apron) while that commit still
  * exists, else the merge-base with main, as
  * tools/realroad/test/terrain_shader_same.check.js does.
  */
@@ -32,9 +32,9 @@ const root = path.resolve(__dirname, '../..');
 const base = process.argv[2] || (() => {
                try {
                  cp.execFileSync(
-                     'git', ['cat-file', '-e', 'fdf2a29^{commit}'],
+                     'git', ['cat-file', '-e', '06d4545^{commit}'],
                      {cwd: root, stdio: 'ignore'});
-                 return 'fdf2a29';
+                 return '06d4545';
                } catch (e) {
                  return cp
                      .execFileSync(
@@ -173,7 +173,7 @@ console.log(
     'with an apron: the loop road gets aAp and its own cache key, dry and wet: ok');
 // Sand: pinned against the last commit before it (when that commit exists;
 // else skipped, with a note).
-const SAND_BASE = '18dc8b6';
+const SAND_BASE = 'fcb3019';
 const hasSB = (() => {
   try {
     cp.execFileSync(

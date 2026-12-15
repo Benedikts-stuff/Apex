@@ -8,7 +8,7 @@
  *
  *     node tools/realroad/test/terrain_shader_same.check.js [baseline-rev]
  *
- * The baseline is the argument; without one it is 10c8390 (the last commit
+ * The baseline is the argument; without one it is f6e8fcf (the last commit
  * before the rock colouring) while that commit exists, else the merge-base
  * with main (after a squash merge that is the merged state, and the shaders
  * should then be identical to it). Main from before this branch has the old
@@ -39,9 +39,9 @@ const root = path.resolve(__dirname, '../../..');
 const base = process.argv[2] || (() => {
                try {
                  cp.execFileSync(
-                     'git', ['cat-file', '-e', '10c8390^{commit}'],
+                     'git', ['cat-file', '-e', 'f6e8fcf^{commit}'],
                      {cwd: root, stdio: 'ignore'});
-                 return '10c8390';
+                 return 'f6e8fcf';
                } catch (e) {
                  return cp
                      .execFileSync(
@@ -60,8 +60,8 @@ const srcOf = (rev) =>
 // (js/passstyle.js LOOKS, def.look) brings its own palette and the surf where
 // its sea meets the cliffs. Without a look (undefined or null), dry and wet,
 // the shader must be byte-identical to the baseline; with one it differs and
-// has its own cache key. That baseline is 82f4a1c (the commit before the
-// looks; it has the wet argument, 10c8390 has not) while it exists, else the
+// has its own cache key. That baseline is a3943fc (the commit before the
+// looks; it has the wet argument, f6e8fcf has not) while it exists, else the
 // merge-base with main.
 
 // The shared haze chunk as the stub has it: only its mix line matters
@@ -228,9 +228,9 @@ console.log('real=true differs (has the rock block): ok');
   const bL = srcOf((() => {
     try {
       cp.execFileSync(
-          'git', ['cat-file', '-e', '82f4a1c^{commit}'],
+          'git', ['cat-file', '-e', 'a3943fc^{commit}'],
           {cwd: root, stdio: 'ignore'});
-      return '82f4a1c';
+      return 'a3943fc';
     } catch (e) {
       return cp
           .execFileSync(
@@ -309,7 +309,7 @@ console.log('real=true differs (has the rock block): ok');
       ' chars): ok');
 }
 // The canyon (a look with bands) must not change the coast: its shader text,
-// dry and wet, with its sea and without, is the one of 3d4da00 (the coast
+// dry and wet, with its sea and without, is the one of eae2411 (the coast
 // before the canyon came) while that commit exists, else the merge-base with
 // main. The canyon's own: the banded rock (bandC) in place of the plain rock,
 // its own palette and cache key, no surf; no other look (nor none) has bandC.
@@ -317,9 +317,9 @@ console.log('real=true differs (has the rock block): ok');
   const bC = srcOf((() => {
     try {
       cp.execFileSync(
-          'git', ['cat-file', '-e', '3d4da00^{commit}'],
+          'git', ['cat-file', '-e', 'eae2411^{commit}'],
           {cwd: root, stdio: 'ignore'});
-      return '3d4da00';
+      return 'eae2411';
     } catch (e) {
       return cp
           .execFileSync(
@@ -353,7 +353,7 @@ console.log('real=true differs (has the rock block): ok');
         assert.strictEqual(
             y, x,
             'the coast\'s shader (sea ' + sea + ', bands ' + bands +
-                ', wet=' + wet + ') must be the one of 3d4da00');
+                ', wet=' + wet + ') must be the one of eae2411');
         assert(!/bandC/.test(y));
         n++;
       }
@@ -378,7 +378,7 @@ console.log('real=true differs (has the rock block): ok');
     }
   }
   console.log(
-      'look coast: identical to 3d4da00 (' + n +
+      'look coast: identical to eae2411 (' + n +
       ' cases: dry and wet, with and without its sea); look canyon: banded rock, own palette and keys: ok');
 }
 console.log('terrain shader same ok');

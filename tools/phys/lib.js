@@ -3,7 +3,7 @@
  *
  * An "engine" is how a bike is built and put on the road; the manoeuvres only
  * talk to this small interface. There is one, 'alt' (js/physics.js); a second
- * one can be added next to it to compare (see git history up to 664e4f7).
+ * one can be added next to it to compare (see git history up to f265356).
  */
 'use strict';
 const path = require('path');
