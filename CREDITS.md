@@ -36,4 +36,11 @@ English: "Map © OpenStreetMap contributors (ODbL) · DEM © Bayerische Vermessu
 
 The same credits are shown in the game on `credits.html`, linked as CREDITS next to IMPRESSUM and DATENSCHUTZ in the main menu's footer and in the settings.
 
-Bought-in CAD parts: the clip-on lever assembly and brake discs from `assets/amaturen` and `assets/examples/BreakDisk` (used by `tools/blender_parts.py` and `tools/blender_sport.py`; the source files are kept outside the public repo, only the meshes derived from them are in the bikes) - licence also open, Benedikt is checking.
+CAD parts (free CGTrader models, used by `tools/blender_parts.py` and `tools/blender_sport.py`, brought to size and thinned out for the bikes' levers and brake discs):
+
+| Source | Licence | What the game derives from it |
+|---|---|---|
+| "Left Clip On Assem1XT" (#96052, https://www.cgtrader.com/free-3d-models/industrial/other/left-clip-on-assem1xt) and "Clip-On hydraulic brake actuator" (#96057, https://www.cgtrader.com/free-3d-models/industrial/tool/clip-on) by brent-scott (CGTrader; files in `assets/amaturen`, kept outside the public repo) | CGTrader Royalty Free License (no AI) | The clip-on lever assembly: master cylinder, lever and reservoir on the bikes' bars and clip-ons. |
+| "Brembo brake disc 320mm" by marcopetrosino (CGTrader, https://www.cgtrader.com/free-3d-models/vehicle/motorcycle/brembo-brake-disc-320mm; files in `assets/examples/BreakDisk`, kept outside the public repo) | CGTrader Royalty Free License (no AI) | The floating brake discs. |
+
+Their source files are kept outside the public repo. In the game the meshes derived from them are only in the sealed bike packs (`assets/bike_*.js`); the bikes' unsealed Blender exports (`blender/bike_*.glb`), which hold them, are kept outside the public repo too.
