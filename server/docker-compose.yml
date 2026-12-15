@@ -50,7 +50,7 @@ services:
       DASHBOARD_TITLE: APEX
       DASHBOARD_LANG: de
       DASHBOARD_TZ: Europe/Berlin
-      DASHBOARD_OWN_HOSTS: apex.tablexai.de      # a click from the Impressum back to the game is no source
+      DASHBOARD_OWN_HOSTS: apex-moto.online,apex.tablexai.de      # a click from the Impressum back to the game is no source
     volumes: ["${APEX_DASHBOARD_DIR:-/etc/apex/dashboard}:/run/apex-dashboard:ro"]
     ports: ["127.0.0.1:${DASHBOARD_PORT:-8661}:8080"]
     read_only: true

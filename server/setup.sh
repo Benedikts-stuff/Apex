@@ -1,19 +1,25 @@
 #!/bin/bash
 # APEX - set the root server up for the game (once; running it again is safe and changes only what is missing or changed).
 # As root, from a copy of the repo's server/ folder:
-#   bash setup.sh <game host> <stats host>          e.g.  bash setup.sh apex.tablexai.de stats.tablexai.de
+#   bash setup.sh <game host> <stats host> [<old game host> <old stats host>]
+#     e.g.  bash setup.sh apex-moto.online stats.apex-moto.online apex.tablexai.de stats.tablexai.de
+#   The old names (a move to a new domain): they send everyone to the new ones (301), the statistics site is renamed (its counts stay).
+#   www.<game host> sends to <game host> when it is in the DNS.
 # What it does (server/ANLEITUNG.md explains each step):
 #   1. /etc/apex/apex.env, the secrets file (root only), with empty entries if it is not there yet - you fill it in yourself
 #   2. a read-only deploy key for GitHub (/root/.ssh/apex_deploy) - you add its public half to the repo once
 #   3. a sparse, shallow copy of the repo in /opt/apex/repo (only the game, api/ and server/)
 #   4. /usr/local/sbin/apex-deploy and the timers apex-deploy (every 2 min) and apex-keepalive (daily Supabase ping)
-#   5. a certificate for both hosts (certbot) and the nginx vhosts (server/nginx/apex.conf)
+#   5. a certificate for the hosts (certbot) and the nginx vhosts (server/nginx/apex.conf; apex-old.conf for the old names)
 #   6. the first deploy: image and the two game containers (GoatCounter starts in 5, with its site and a random password in
 #      /etc/apex/goatcounter-admin, and a read-only API key for the dashboard in /etc/apex/dashboard), all on 127.0.0.1
 # It stops with a German note where it needs you (deploy key, secrets) - fix that and run it again.
 set -euo pipefail
 HOST=${1:?"Aufruf: bash setup.sh <spiel-host> <statistik-host>"}
 STATS=${2:?"Aufruf: bash setup.sh <spiel-host> <statistik-host>"}
+OLD_HOST=${3:-}
+OLD_STATS=${4:-}
+if [ -n "$OLD_HOST" ] && [ -z "$OLD_STATS" ]; then echo "Aufruf: bash setup.sh <spiel-host> <statistik-host> [<alter spiel-host> <alter statistik-host>]" >&2; exit 2; fi
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=/opt/apex/repo
 ETC=/etc/apex
@@ -79,14 +85,29 @@ systemctl daemon-reload
 
 say "5. Zertifikat und nginx für $HOST und $STATS"
 CERT=$HOST
-if [ ! -f "/etc/letsencrypt/live/$CERT/fullchain.pem" ] || ! openssl x509 -in "/etc/letsencrypt/live/$CERT/fullchain.pem" -noout -text | grep -q "DNS:$STATS"; then
-  certbot certonly --nginx --non-interactive --keep-until-expiring --expand --cert-name "$CERT" -d "$HOST" -d "$STATS"
+NAMES=("$HOST" "$STATS")
+if getent ahostsv4 "www.$HOST" >/dev/null 2>&1; then NAMES+=("www.$HOST"); fi      # (www only when the DNS has it, else certbot fails)
+NEED=0
+[ -f "/etc/letsencrypt/live/$CERT/fullchain.pem" ] || NEED=1
+for n in "${NAMES[@]}"; do [ "$NEED" = 1 ] || openssl x509 -in "/etc/letsencrypt/live/$CERT/fullchain.pem" -noout -text | grep -q "DNS:$n\b" || NEED=1; done
+if [ "$NEED" = 1 ]; then
+  certbot certonly --nginx --non-interactive --keep-until-expiring --expand --cert-name "$CERT" $(printf -- '-d %s ' "${NAMES[@]}")
 fi
+echo "Zertifikat für: ${NAMES[*]}"
 # the statistics site exists before nginx shows the stats host (GoatCounter's first-run form is open to anyone until then):
 # a random password, only in a root-only file; change it after the first login
 GC="docker compose -f $REPO/server/docker-compose.yml"
 $GC up -d goatcounter
 for _ in $(seq 1 30); do $GC exec -T goatcounter goatcounter db test >/dev/null 2>&1 && break; sleep 1; done
+# a move: the statistics site gets the new name (the same site, its counts, users and API keys stay), never a second empty one
+if [ -n "$OLD_STATS" ] && ! $GC exec -T goatcounter goatcounter db show site -find "$STATS" >/dev/null 2>&1 \
+   && $GC exec -T goatcounter goatcounter db show site -find "$OLD_STATS" >/dev/null 2>&1; then
+  $GC exec -T goatcounter goatcounter db update site -find "$OLD_STATS" -vhost "$STATS" >/dev/null
+  $GC restart goatcounter >/dev/null
+  for _ in $(seq 1 30); do $GC exec -T goatcounter goatcounter db test >/dev/null 2>&1 && break; sleep 1; done
+  [ -f "$ETC/goatcounter-admin" ] && sed -i -e "s#$OLD_STATS#$STATS#g" "$ETC/goatcounter-admin"
+  echo "Statistik-Seite umbenannt: $OLD_STATS -> $STATS (die Zählungen bleiben)"
+fi
 if ! $GC exec -T goatcounter goatcounter db show site -find "$STATS" >/dev/null 2>&1; then
   PW=$(openssl rand -base64 18)
   $GC exec -T goatcounter goatcounter db create site -vhost "$STATS" -user.email "admin@$STATS" -user.password "$PW" >/dev/null
@@ -119,6 +140,15 @@ install -d -m 755 /var/cache/nginx/apex
 chown www-data: /var/cache/nginx/apex
 sed -e "s/__HOST__/$HOST/g" -e "s/__STATS__/$STATS/g" -e "s/__CERT__/$CERT/g" "$HERE/nginx/apex.conf" > /etc/nginx/sites-available/apex.conf
 ln -sf /etc/nginx/sites-available/apex.conf /etc/nginx/sites-enabled/apex.conf
+# the old names send to the new ones, with their own (old) certificate, which certbot keeps renewing
+if [ -n "$OLD_HOST" ]; then
+  OLDCERT=$OLD_HOST
+  [ -f "/etc/letsencrypt/live/$OLDCERT/fullchain.pem" ] || stop "Kein Zertifikat für die alte Adresse $OLD_HOST gefunden (/etc/letsencrypt/live/$OLDCERT)."
+  sed -e "s/__HOST__/$HOST/g" -e "s/__STATS__/$STATS/g" -e "s/__OLDHOST__/$OLD_HOST/g" -e "s/__OLDSTATS__/$OLD_STATS/g" -e "s/__OLDCERT__/$OLDCERT/g" \
+    "$HERE/nginx/apex-old.conf" > /etc/nginx/sites-available/apex-old.conf
+  ln -sf /etc/nginx/sites-available/apex-old.conf /etc/nginx/sites-enabled/apex-old.conf
+  echo "Weiterleitung: $OLD_HOST -> $HOST, $OLD_STATS -> $STATS"
+fi
 nginx -t
 systemctl reload nginx
 
@@ -134,3 +164,4 @@ say "Fertig: https://$HOST"
 docker compose -f "$REPO/server/docker-compose.yml" ps --format '{{.Name}}  {{.Status}}  {{.Ports}}'
 echo "Statistik: https://$STATS - Anmeldung und Passwort: cat $ETC/goatcounter-admin (nur root)"
 echo "Dashboard: https://$STATS/dashboard/ (nach der Anmeldung bei GoatCounter)"
+[ -z "$OLD_HOST" ] || echo "Die alten Adressen $OLD_HOST und $OLD_STATS leiten auf die neuen weiter."
