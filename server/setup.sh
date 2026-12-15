@@ -77,6 +77,17 @@ git -C "$REPO" config core.sshCommand "$GIT_SSH_COMMAND"
 git -C "$REPO" sparse-checkout set --no-cone --stdin < "$HERE/sparse.txt"
 git -C "$REPO" checkout -q main
 echo "Stand: $(git -C "$REPO" log -1 --format='%h %s' | cut -c1-90)"
+# started from the repo copy itself (bash /opt/apex/repo/server/setup.sh): first bring the copy to origin/main and run the newest
+# setup.sh - run right after a push, before apex-deploy has fetched it, it was the old one (15.12.: the old names were not known yet)
+if [ "$HERE" = "$REPO/server" ] && [ -z "${APEX_SETUP_FRESH:-}" ]; then
+  git -C "$REPO" fetch -q --depth 1 origin main
+  if [ "$(git -C "$REPO" rev-parse HEAD)" != "$(git -C "$REPO" rev-parse FETCH_HEAD)" ]; then
+    git -C "$REPO" show FETCH_HEAD:server/sparse.txt | git -C "$REPO" sparse-checkout set --no-cone --stdin
+    git -C "$REPO" reset -q --hard FETCH_HEAD
+    echo "Repo-Kopie auf $(git -C "$REPO" log -1 --format=%h) gebracht, setup.sh startet neu"
+    exec env APEX_SETUP_FRESH=1 bash "$REPO/server/setup.sh" "$@"
+  fi
+fi
 
 say "4. Deploy-Skript und Timer"
 install -m 755 "$HERE/deploy.sh" /usr/local/sbin/apex-deploy
