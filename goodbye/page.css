@@ -1,0 +1,29 @@
+/* APEX goodbye page: the game's colours and type (style.css), nothing else. */
+:root {
+  --paper: #f3efe6; --paper-dim: rgba(243, 239, 230, 0.58); --rule: rgba(243, 239, 230, 0.22); --accent: #e9a23b;
+  --font: "Avenir Next", "Avenir", "Segoe UI Variable Text", "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #15171a; color: var(--paper); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 9vh 24px 8vh; }
+.brand-mark { font-size: 54px; font-weight: 300; letter-spacing: 0.42em; line-height: 1; }
+h1 { margin: 5vh 0 22px; font-size: 14px; font-weight: 600; letter-spacing: 0.34em; color: var(--paper-dim); display: flex; align-items: center; gap: 12px; }
+h1::before { content: ""; width: 28px; height: 1px; background: var(--accent); }
+h2 { margin: 8vh 0 18px; font-size: 12px; font-weight: 600; letter-spacing: 0.34em; color: var(--paper-dim); }
+.lead { max-width: 720px; font-size: 17px; line-height: 1.65; margin: 0 0 14px; }
+.en { max-width: 720px; font-size: 14px; line-height: 1.6; color: var(--paper-dim); margin: 22px 0 0; }
+.grid { display: grid; gap: 14px; }
+.grid.two { grid-template-columns: repeat(2, 1fr); }
+.grid.three { grid-template-columns: repeat(3, 1fr); }
+figure { margin: 0; }
+figure img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; border: 1px solid var(--rule); background: #1d1f22; }
+figcaption { margin-top: 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.26em; color: var(--paper-dim); }
+footer { margin-top: 10vh; padding-top: 22px; border-top: 1px solid var(--rule); display: flex; gap: 28px; }
+footer a, .legal a.back { font-size: 12px; font-weight: 600; letter-spacing: 0.26em; color: var(--paper); text-decoration: none; border-bottom: 1px solid var(--accent); padding-bottom: 3px; }
+@media (max-width: 720px) { .grid.two, .grid.three { grid-template-columns: 1fr; } .brand-mark { font-size: 40px; } }
+
+/* Impressum and Datenschutz */
+.legal { max-width: 720px; }
+.legal p, .legal li { font-size: 15px; line-height: 1.6; }
+.legal p a { color: var(--paper); border-bottom: 1px solid var(--accent); text-decoration: none; word-break: break-word; }
+.legal a.back { display: inline-block; margin-top: 6vh; }
