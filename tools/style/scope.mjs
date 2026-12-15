@@ -28,7 +28,13 @@ export const IGNORE = [
  * @const {!Array<string>}
  */
 export const NOT_YET = [
-  'js/**',
+  // The physics files: hashed whole into the physics fingerprint (api/_lib.js
+  // PHYSICS), so they move over last, in one go with js/physv.js.
+  'js/core.js',
+  'js/track.js',
+  'js/input.js',
+  'js/physics.js',
+  'js/replay.js',
   'goatcounter-dashboard/**',
 ];
 

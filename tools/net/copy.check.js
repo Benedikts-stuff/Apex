@@ -76,9 +76,6 @@ const COLS = {
   tapes: ['run_id', 'data'],
   players: ['id', 'name', 'secret_hash'],
 };
-/**
- *
- */
 function table(name, q, rows) {
   const cols = COLS[name];
   const no = (kv) => {
@@ -212,9 +209,6 @@ const copyCalls = () =>
 // of a circuit's first lap. keys: as a player on the keys with LENKHILFE (the
 // default), the steer key held (+-1) the way the road bends.
 const H = 1 / 120;
-/**
- *
- */
 function record(trackId, bike, pace, seed, keys) {
   const t = lib.track(trackId).t;
   const b = new AX.Bike(
@@ -319,9 +313,6 @@ const ridesTo = (r) => {
   assert(v.ok, JSON.stringify(v));
   return Math.round(v.time * 1000);
 };
-/**
- *
- */
 async function post(who, r, o) {
   const res = {
     headers: {},
@@ -596,7 +587,9 @@ const T = {
     assert(
         /copy: 'same inputs as another rider\\'s run'/.test(g),
         'no English word for copy');
-    assert(/if \(r\.copy\) toast\(/.test(g), 'a copied best lap is not said');
+    assert(
+        /if \(r\.copy\)\s*\{?\s*toast\(/.test(g),
+        'a copied best lap is not said');
   },
 };
 (async () => {

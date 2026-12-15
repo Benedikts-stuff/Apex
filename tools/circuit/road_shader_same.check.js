@@ -50,17 +50,30 @@ const srcOf = (rev) =>
              'git', ['show', rev + ':js/passstyle.js'],
              {cwd: root, encoding: 'utf8', maxBuffer: 1e8}));
 
+/**
+ * Where a line starting with the given code is in a source, whatever its
+ * indentation (the baseline and the working tree are laid out differently).
+ * @param {string} src
+ * @param {string} code
+ * @param {number=} from Search from here.
+ * @return {number} The start of that line, or -1.
+ */
+function lineAt(src, code, from = 0) {
+  const re = new RegExp(
+      '^[ \\t]*' + code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'mg');
+  re.lastIndex = from;
+  const m = re.exec(src);
+  return m ? m.index : -1;
+}
+
 // roadMat and what it reads from around it (WETQ, MIRB), cut out of the
 // source up to the protected '// dry-stone wall' line and built with stubs:
 // every colour and shared chunk becomes a marker string, so the comparison
 // sees the shader's own text.
-/**
- *
- */
 function loadRoadMat(src) {
-  const a = src.indexOf('  const WETQ');
-  const b = src.indexOf('  function roadMat');
-  const c = src.indexOf('\n  // dry-stone wall', b);
+  const a = lineAt(src, 'const WETQ');
+  const b = lineAt(src, 'function roadMat');
+  const c = lineAt(src, 'let STONE_TEX', b);
   assert(a > 0 && b > a && c > b, 'markers');
   const P = new Proxy({}, {
     get: (_, k) => ({toString: () => 'P_' + String(k), r: 'P_' + String(k)}),
@@ -88,9 +101,6 @@ const SH = () => ({
 });
 // One JSON string per material: [vertex shader, fragment shader, uniform
 // names, program cache key, material params].
-/**
- *
- */
 function build(roadMat, args) {
   const m = roadMat(...args);
   const sh = SH();

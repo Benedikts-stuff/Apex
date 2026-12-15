@@ -349,13 +349,15 @@ const ask = (port, method, p, body) => new Promise((ok, no) => {
                  of ['delItem', 'delKick', 'delAsk', 'delWhy', 'delDone',
                      'delErr']) {
           assert.ok(
-              new RegExp('STR\\.de, \\{[^\\n]*\\b' + k + ': \'').test(g) &&
-                  new RegExp('STR\\.en, \\{[^\\n]*\\b' + k + ': \'').test(g),
+              new RegExp('STR\\.de,\\s*\\{[^}]*\\b' + k + ':\\s*\'').test(g) &&
+                  new RegExp('STR\\.en,\\s*\\{[^}]*\\b' + k + ':\\s*\'')
+                      .test(g),
               k);
         }
         assert.match(
             g,
-            /O\.up && O\.hasName\(\) && \(LB\(\)\.status === 'off' \|\| LB\(\)\.status === 'error'\) \? \[\{ id: 'delete'/);
+            // (whitespace-tolerant: the code's layout is clang-format's)
+            /O\.up\s*&&\s*O\.hasName\(\)\s*&&\s*\(LB\(\)\.status === 'off' \|\|\s*LB\(\)\.status === 'error'\)\s*\?\s*\[\{\s*id: 'delete'/);
         assert.match(
             fs.readFileSync(path.join(ROOT, 'js/online.js'), 'utf8'),
             /delete: true/);

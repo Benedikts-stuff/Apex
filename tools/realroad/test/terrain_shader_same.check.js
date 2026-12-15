@@ -69,6 +69,22 @@ const srcOf = (rev) =>
 const FOG =
     '/*HAZE*/ gl_FragColor.rgb = mix(gl_FragColor.rgb, hzC, clamp(hzF, 0.0, 0.86)); /*END*/';
 /**
+ * Where a line starting with the given code is in a source, whatever its
+ * indentation (the baseline and the working tree are laid out differently).
+ * @param {string} src
+ * @param {string} code
+ * @param {number=} from Search from here.
+ * @return {number} The start of that line, or -1.
+ */
+function lineAt(src, code, from = 0) {
+  const re = new RegExp(
+      '^[ \\t]*' + code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'mg');
+  re.lastIndex = from;
+  const m = re.exec(src);
+  return m ? m.index : -1;
+}
+
+/**
  * Builds terrainMat from a version of js/passstyle.js with THREE and the
  * shared GLSL stubbed, and returns its shader text.
  * @param {string} src The source of js/passstyle.js.
@@ -78,12 +94,12 @@ const FOG =
  * @return {string} JSON of [vertex shader, fragment shader, cache key].
  */
 function build(src, real, look, wet) {
-  const a = src.indexOf('  const ROCK_BAND');
-  const c = src.indexOf('  function terrainMat');
-  const d = src.indexOf('  function roadMat');
+  const a = lineAt(src, 'const ROCK_BAND');
+  const c = lineAt(src, 'function terrainMat');
+  const d = lineAt(src, 'function roadMat');
   // A baseline from before the canopy constants moved above terrainMat (main)
   // has none.
-  let b = src.indexOf('  const CANOPY');
+  let b = lineAt(src, 'const CANOPY');
   if (b < 0 || b > c) b = c;
   assert(b > 0 && c >= b && d > c, 'markers');
   const rockDefs = a > 0 && a < b ? src.slice(a, b) : '';
@@ -267,12 +283,12 @@ console.log('real=true differs (has the rock block): ok');
   // GLSL_GROUND = groundGLSL(P) must be the baseline's GLSL_GROUND string
   // byte for byte.
   const groundOf = (src) => {
-    const fn = src.indexOf('  const groundGLSL = ');
-    const a = fn >= 0 ? fn : src.indexOf('  const GLSL_GROUND = `');
+    const fn = lineAt(src, 'const groundGLSL = ');
+    const a = fn >= 0 ? fn : lineAt(src, 'const GLSL_GROUND = `');
     const e = src.indexOf('`;', a) + 2;
     if (fn >= 0) {
       assert(
-          src.includes('  const GLSL_GROUND = groundGLSL(P);'),
+          lineAt(src, 'const GLSL_GROUND = groundGLSL(P);') >= 0,
           'GLSL_GROUND must be groundGLSL(P)');
     }
     const code = src.slice(a, e) +

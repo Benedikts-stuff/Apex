@@ -210,8 +210,9 @@ for (const id of ids) {
     }
     const ps =
         require('fs').readFileSync(path.join(JS, 'passstyle.js'), 'utf8');
-    ok(worst === L - 8 && /const S = AX\.trackUtil\.COARSE, st = 20/.test(ps) &&
-           /TN\.seaFar\(x, z,/.test(ps),
+    ok(worst === L - 8 &&
+           /const S = AX\.trackUtil\.COARSE[,;]\s*(const )?st = 20/.test(ps) &&
+           /TN\.seaFar\(\s*x, z,/.test(ps),
        id + ' edge',
        n3 + ' edge vertices x land heights: the highest ' + worst +
            ' (sea floor ' + (L - 8) +
