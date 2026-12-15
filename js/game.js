@@ -8830,7 +8830,7 @@ const CONTACT = {
   site: 'apex-moto.online',
   donate: '',
   discord: '',
-  feedback: '',
+  feedback: 'https://github.com/Benedikts-stuff/Apex/issues',
   mail: 'apex.moto.game@gmail.com',
   impressum: 'impressum.html',
 };
