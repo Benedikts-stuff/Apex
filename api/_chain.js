@@ -17,6 +17,7 @@ const {env, PHYSICS, httpErr} = require('./_lib.js');
 // throws 503, read gives null, ok is false): never a key anyone could know.
 const KEY = env('CHAIN_SECRET') || env('SUPABASE_SECRET_KEY') ||
     env('SUPABASE_SERVICE_ROLE_KEY') || env('SUPABASE_JWT_SECRET');
+let keySaid = false;
 // A session's token lasts six hours after its last lap.
 const LIFE = 6 * 3600 * 1000;
 const b64 = (buf) => Buffer.from(buf)
@@ -25,7 +26,14 @@ const b64 = (buf) => Buffer.from(buf)
                          .replace(/\//g, '_')
                          .replace(/=+$/, '');
 const sign = (s) => {
-  if (!KEY) throw httpErr(503, 'chain');
+  if (!KEY) {
+    // Said once in the log: route() logs no errors that carry a status.
+    if (!keySaid) {
+      keySaid = true;
+      console.error('apex: no server secret: circuit lap chains answer 503');
+    }
+    throw httpErr(503, 'chain');
+  }
   return b64(
       crypto.createHmac('sha256', 'apex-chain:' + KEY).update(s).digest());
 };

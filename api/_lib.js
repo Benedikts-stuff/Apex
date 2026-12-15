@@ -210,9 +210,13 @@ const rude = AX.Names.rude;
 // apex_hit), since every request may land on another server instance. If that
 // function is not there yet (the SQL not run again since it came), the limit is
 // skipped and said once in the log; the game keeps working. The addresses are
-// hashed with the server's own secret; with none set, ipKey refuses (503)
-// rather than hash with a salt anyone could read here.
-const SALT = env('CHAIN_SECRET') || env('SUPABASE_SECRET_KEY');
+// hashed with the server's own secret (the same ones the database key and the
+// chain accept); with none set, ipKey refuses (503) rather than hash with a
+// salt anyone could read here, and says so once in the log (route() logs no
+// errors that carry a status).
+const SALT = env('CHAIN_SECRET') || env('SUPABASE_SECRET_KEY') ||
+    env('SUPABASE_SERVICE_ROLE_KEY');
+let saltSaid = false;
 const ipOf = (req) => String(
     (req.headers &&
      (req.headers['x-real-ip'] ||
@@ -223,11 +227,19 @@ const ipOf = (req) => String(
  * itself is never stored.
  * @param {!Object} req The request.
  * @return {string} 24 hex characters.
- * @throws {!Error} 503 when the server has no secret (CHAIN_SECRET or
- *     SUPABASE_SECRET_KEY) to salt it with.
+ * @throws {!Error} 503 when the server has no secret (CHAIN_SECRET,
+ *     SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY) to salt it with.
  */
 const ipKey = (req) => {
-  if (!SALT) throw httpErr(503, 'no server secret');
+  if (!SALT) {
+    if (!saltSaid) {
+      saltSaid = true;
+      console.error(
+          'apex: no server secret (CHAIN_SECRET, SUPABASE_SECRET_KEY or ' +
+          'SUPABASE_SERVICE_ROLE_KEY): new players and runs answer 503');
+    }
+    throw httpErr(503, 'no server secret');
+  }
   return sha('apex-ip:' + SALT + ':' + ipOf(req)).slice(0, 24);
 };
 let hitMissing = false;
