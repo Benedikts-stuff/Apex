@@ -3242,6 +3242,15 @@ const RB = AX.RiderBatch = {
     if (im) return im;
     im = new THREE.InstancedMesh(this.geos[key], this.mat, this.cap * 4);
     im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    // Never filled (the shadow pass draws no colour), but it must be there:
+    // it shares this.mat with the drawn instances, and three.js r128 keeps
+    // one current program per material without checking instanceColor when
+    // it draws. renderer.compile() (START from the menu on the same world)
+    // goes through hidden objects too; a shadow-only piece without colours
+    // met last left the limbs drawn without theirs: arms, legs and boots
+    // plain white for the rest of the session (tools/ui/rider_colour).
+    im.instanceColor = new THREE.InstancedBufferAttribute(
+        new Float32Array(this.cap * 4 * 3), 3);
     im.count = 0;
     im.castShadow = true;
     im.receiveShadow = false;
