@@ -952,13 +952,15 @@ Object.assign(STR.en, {
 // The ranks: the Alien medal; the moment after a verified run (a better
 // medal on a track: %m the medal, %t the track; a new rank); the track
 // card's next goal with the chosen bike (%g the seconds still to find, %m
-// the medal; no time yet: %m the medal at %t, its time).
+// the medal; no time yet: %m the medal at %t, its time; the top medal
+// already won: %m it, so the line does not just vanish).
 Object.assign(STR.de, {
   alien: 'ALIEN',
   newBadge: 'NEUER RANG',
   tierOn: '%m AUF %t',
   toNext: '%g s bis %m',
   firstAt: '%m bei %t',
+  topTier: '%m geholt',
 });
 Object.assign(STR.en, {
   alien: 'ALIEN',
@@ -966,6 +968,7 @@ Object.assign(STR.en, {
   tierOn: '%m ON %t',
   toNext: '%g s to %m',
   firstAt: '%m at %t',
+  topTier: '%m earned',
 });
 // The tooltips on a board: the rank emblem before a name (%r the rank) and
 // the medal of a time beside it (%m the medal), so the two are told apart.
@@ -9006,7 +9009,7 @@ function trackCardMain(id) {
 // fastest time with it: this browser's records (dry and wet: a tier does not
 // depend on the weather) or the server's (AX.Online.mine.bests, either
 // weather). Shows the seconds still to find, rounded up to a tenth; no time
-// yet: Bronze and its time; at Alien: nothing (the line keeps its height).
+// yet: Bronze and its time; at Alien: that it is won (topTier).
 // The bike's short name comes first: the card shows no bike, and its best is
 // any bike's.
 function nextGoal(id) {
@@ -9017,10 +9020,17 @@ function nextGoal(id) {
       ...['dry', 'wet'].map((w) => time((loadRec(id, S.bike, w) || {}).t)),
       time(sv));
   const n = AX.Medals.next(S.bike, id, t);
-  if (!n) return '';
   // (the disc the boards give a time with this medal: medalMark)
-  const md = '<b class="tn-' + n.tier + '"><span class="md-slot md-' + n.tier +
-      '"></span>' + medalName(n.tier) + '</b>';
+  const disc = (k) => '<b class="tn-' + k + '"><span class="md-slot md-' + k +
+      '"></span>' + medalName(k) + '</b>';
+  if (!n) {
+    // No medal left to chase: the top one is won. Say so instead of nothing.
+    const k = t < Infinity ? AX.Medals.tier(S.bike, id, t) : null;
+    return k ? '<i>' + bikeShort(S.bike) + ' · </i>' +
+            T.topTier.replace('%m', disc(k)) :
+               '';
+  }
+  const md = disc(n.tier);
   return '<i>' + bikeShort(S.bike) + ' · </i>' +
       (t < Infinity ?
            T.toNext.replace(

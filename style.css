@@ -411,7 +411,8 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
 .pg-board .bb-me.gap > span { margin-right: calc(clamp(70px, 9vh, 130px) + clamp(8px, 1.2vw, 20px) - clamp(6px, 0.8vw, 14px)); }
 .pg-board .bb-me .emb-slot { width: 1.45em; height: 1.45em; margin-right: 0.6em; vertical-align: -0.4em; }      /* (your emblem as big as the rows' above: this line's letters are smaller) */
 .pg-board .bb-me .ch-slot { width: 1.8em; height: 1.45em; margin-right: 0.5em; vertical-align: -0.4em; }      /* (your weekly wins as big as the rows' too) */
-.pg-board .bb-thead, .pg-board .bb-scroll { scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: rgba(243, 239, 230, 0.16) transparent; }
+.pg-board .bb-thead, .pg-board .bb-scroll, .pg-board .bb-me { scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: rgba(243, 239, 230, 0.16) transparent; }
+.pg-board .bb-me { overflow: hidden; }      /* (your line keeps the rows' scrollbar lane too: with classic scrollbars, Windows or Chrome 159 headless, it sat 11 px right of the rows' times) */
 .pg-board .bb-thead { flex: 0 0 auto; overflow: hidden; } .pg-board .bb-head + .bb-thead { margin-top: clamp(16px, 2.8vh, 34px); }
 .pg-board .bb-scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .pg-board .bb-scroll.down { -webkit-mask-image: linear-gradient(#000 calc(100% - min(40px, 22%)), transparent); mask-image: linear-gradient(#000 calc(100% - min(40px, 22%)), transparent); }
@@ -658,7 +659,7 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
 .tk-facts span { display: block; font-size: clamp(9px, min(1.15vh, 0.78vw), 13px); font-weight: 600; letter-spacing: 0.14em; color: var(--paper-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tk-facts b { display: block; margin-top: 3px; font-size: clamp(14px, min(2.1vh, 1.35vw), 24px); font-weight: 500; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* the next medal with the chosen bike (Design G, game.js nextGoal): one line under the facts, the bike's short name dim, the medal in its colour;
-   empty at Alien, its height kept so the weather row stays where it is */
+   at Alien: ALIEN geholt, the same height, so the weather row stays where it is */
 .tk-next { min-height: 1.45em; margin-top: clamp(4px, 0.8vh, 10px); font-size: clamp(10px, min(1.4vh, 0.9vw), 14px); line-height: 1.45; font-weight: 600; letter-spacing: 0.12em;
   color: var(--paper); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .tk-next.no-room { display: none; }      /* (a wide, low window: it would push the weather row out of the column or onto the footer's keys, game.js nextFit) */

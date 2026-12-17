@@ -45,9 +45,9 @@
  *     rounded up to 0.1 s (0.8 s bis GOLD); slower than Bronze -> the seconds
  *     to Bronze. The server's best (AX.Online.mine.bests) counts when faster
  *     than the record, not when slower, not when it is no number. At Alien:
- *     empty, the same height. No server best: this browser's records in
- *     either weather, the faster (the tiers do not depend on the weather:
- *     NASS chosen with a record at Gold in the dry -> on to Alien, not
+ *     CORSA · ALIEN geholt with its disc, the same height. No server best: this
+ * browser's records in either weather, the faster (the tiers do not depend on
+ * the weather: NASS chosen with a record at Gold in the dry -> on to Alien, not
  *     BRONZE bei ...). In English too. It slides with the card's other parts
  *     on a change of track. At 1280x720, 900x600, 960x540 and 800x600: shown
  *     and whole for every bike and the longest texts (no time; TEMPESTA
@@ -735,15 +735,17 @@ try {
     await rec(M.a - 0.1);
     await server(undefined);
     const ra = await page.ev(CARD);
-    ok(!ra.missing && ra.text === '' && ra.shown && hText != null &&
+    ok(!ra.missing && ra.text === 'CORSA · ALIEN geholt' &&
+           ra.medal === 'tn-a' && ra.shown && hText != null &&
            Math.abs(ra.h - hText) <= 0.5,
-       'the next goal at Alien: empty, the same height (' +
-           JSON.stringify({h: ra.h, hText, text: ra.text}) + ')');
+       'the next goal at Alien: ALIEN geholt with its disc, the same height (' +
+           JSON.stringify({h: ra.h, hText, text: ra.text, medal: ra.medal}) +
+           ')');
     await rec(M.a - 0.1);
     await server(M.a + 3);
     const rb = await page.ev(CARD);
-    ok(rb.text === '',
-       'the next goal at Alien here, the server\'s best slower: still empty (' +
+    ok(rb.text === 'CORSA · ALIEN geholt',
+       'the next goal at Alien here, the server\'s best slower: still ALIEN geholt (' +
            JSON.stringify(rb.text) + ')');
     // No server best (offline, nothing known): this browser's records in
     // either weather, the faster; the tiers do not depend on the weather

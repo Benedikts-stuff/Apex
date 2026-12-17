@@ -49,7 +49,8 @@
  * - No exception in the page.
  *
  * SHOTS=dir writes medal-fahren-<w>.png and medal-zeitfahren-<w>.png (1440,
- * 1280) and medal-woche-1280.png. Exits 1 if a check fails:
+ * 1280), medal-woche-1280.png and medal-alien-card.png. Exits 1 if a check
+ * fails:
  *
  *     node tools/ui/board_medal.check.mjs < /dev/null
  */
@@ -382,6 +383,20 @@ try {
   ok(!!c && c.tier === 's',
      'Waldring, your CORSA best on the server: the card\'s DU line Silver (' +
          JSON.stringify(c) + ')');
+  // The top medal won (an Alien time with the chosen CORSA): the card's next
+  // line says so with its disc instead of vanishing.
+  await page.ev(
+      'AX.Online.mine.bests.waldring = { corsa: AX.Medals.times(\'corsa\', \'waldring\').a - 0.3 }; true');
+  await fahren(page, 'waldring');
+  await sleep(300);
+  const top = await page.ev(
+      `(() => { const e = document.querySelector('#mMain .tk-card .tk-next'), b = e && e.querySelector('b'), d = b && b.querySelector('.md-slot');
+      return e ? { text: e.textContent.trim(), tier: d ? d.className : '', b: b ? b.textContent.trim() : '' } : null; })()`);
+  ok(!!top && top.b === 'ALIEN' && /md-a/.test(top.tier) &&
+         /ALIEN geholt$/.test(top.text),
+     'Waldring, an Alien time on the CORSA: the card says ALIEN geholt with the purple disc (' +
+         JSON.stringify(top) + ')');
+  await shot(page, 'medal-alien-card.png');
   await page.ev('delete AX.Online.mine.bests.waldring; true');
   // This browser's CORSA record on Waldring is that time: all bikes know it.
   await page.ev(
