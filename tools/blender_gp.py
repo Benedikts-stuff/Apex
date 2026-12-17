@@ -171,7 +171,21 @@ for s in (-1, 1):
     upv = Vector(V(U[0], U[1], 0)).normalized(); g3_ = lambda w: (w.x, w.z, -w.y)
     rod('resv%d' % s, g3_(b0), g3_(b0 + upv * 0.030), [0.0115, 0.012, 0.012, 0.012], M_resv2, 'front', seg=12)
     rod('resvcap%d' % s, g3_(b0 + upv * 0.030), g3_(b0 + upv * 0.036), [0.0128, 0.0128, 0.011], X_resvcap, 'front', seg=12)
-    rod('resvbr%d' % s, sp(TOP - 0.001, s * (RESV[1] - 0.004), OFFSET + 0.010), g3_(b0 + upv * 0.006 - Vector(V(N[0], N[1], 0)).normalized() * 0.006), 0.0035, X_mach, 'front', seg=8)
+    # its mount: a flat machined strap up the pot's back, held by a band round the pot, its foot on a pad screwed onto the clamp's top. (It was a
+    # round 7 mm post from the pot's foot straight down into the plate: dark with the baked shade, from the saddle it read as the hose going
+    # through the clamp - Benedikt, 17.12. The hose itself leaves the pot's foot forward, round the clamp's front edge, as since 02.12.)
+    px_, py_ = OFFSET + RESV[2], s * RESV[1]
+    h0_, h1_ = TOP + 0.0012, TOP + RESV[0] + 0.012                              # the strap, 2 mm thick, its face on the pot's back (r 12 mm)
+    parts_ = [plate('resvbr%d' % s, [(h0_, py_ - 0.0055), (h1_, py_ - 0.0045), (h1_, py_ + 0.0045), (h0_, py_ + 0.0055)], 0.002, X_mach, 'front',
+                    origin=sp(0.0, 0.0, px_ - 0.013), ex=(U[0], U[1], 0), ey=(0, 0, 1), bevel=0),
+              plate('resvpad%d' % s, [(px_ - 0.025, py_ - 0.007), (px_ - 0.008, py_ - 0.007), (px_ - 0.008, py_ + 0.007), (px_ - 0.025, py_ + 0.007)], 0.002, X_mach, 'front',
+                    origin=sp(SY), ex=(N[0], N[1], 0), ey=(0, 0, 1), off=-(TU2 / 2 + 0.0007), bevel=0),                 # (-: up) on the top, 1.7 mm high
+              spin('resvpadscrew%d' % s, sp(TOP + 0.0017, py_, px_ - 0.019), sp(TOP + 0.0027, py_, px_ - 0.019), [(0.0, 0.0034), (1.0, 0.0029), (1.0, 0.0)], X_mach, 'front', seg=6),
+              spin('resvband%d' % s, g3_(b0 + upv * 0.004), g3_(b0 + upv * 0.012), [(0.0, 0.0119), (0.0, 0.0142), (1.0, 0.0142), (1.0, 0.0119)], X_mach, 'front', seg=8)]      # (no bevels, few segments: bike_gp.js <= 3.3 MB)
+    _bj = bmesh.new()                                                           # one mesh per side (each extra mesh costs the pack its own streams)
+    for o_ in parts_: _bj.from_mesh(o_.data)
+    _bj.to_mesh(parts_[0].data); _bj.free()
+    for o_ in parts_[1:]: drop(o_)
     if s in CLIPF:
         mc = CLIPF[s] @ Vector((0.072, -s * 0.032, 0.006))                    # the master cylinder's top, in the clip-on's frame
         # the line leaves the pot's foot and goes down past the clamp's edge, not through the plate (it did, straight down to the master
@@ -411,7 +425,7 @@ if 'body' in STAGES:
             if o:
                 b_ = bmesh.new(); b_.from_mesh(o.data); bmesh.ops.dissolve_limit(b_, angle_limit=math.radians(0.5), verts=b_.verts[:], edges=b_.edges[:])
                 bmesh.ops.triangulate(b_, faces=b_.faces[:]); b_.to_mesh(o.data); b_.free()
-        for nm, ratio in (('t_under', 0.3), ('n_face', 0.4), ('liner', 0.5), ('loom', 0.4)):      # (loom 0.4: room for the reservoir lines' longer way round the clamp, 02.12.)
+        for nm, ratio in (('t_under', 0.24), ('n_face', 0.4), ('liner', 0.5), ('loom', 0.32)):      # (loom 0.4: room for the reservoir lines' longer way round the clamp, 02.12.; loom 0.32, t_under 0.24: for the reservoirs' strap mounts, 17.12.)
             o = scene.objects.get(OBJPRE + nm)
             if o:
                 md = o.modifiers.new('d', 'DECIMATE'); md.ratio = ratio
