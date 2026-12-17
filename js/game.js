@@ -396,6 +396,19 @@ Object.assign(STR.en, {
   tyreNote:
       'The bar that turns red just before the tyre lets go: bottom centre or top centre, closer to the road ahead.',
 });
+// The TASTENLEGENDE row (settingsRows): AUS hides the rows of keys (the
+// menus' and the pause's footers, the hint at a run's start and in a replay,
+// the keys in a box such as the transfer's), see applyLegend.
+Object.assign(STR.de, {
+  legendOf: 'TASTENLEGENDE',
+  legendNote:
+      'Die Zeile mit den Tasten unten links in den Menüs, in der Pause und beim Start eines Laufs. AUS blendet sie aus.',
+});
+Object.assign(STR.en, {
+  legendOf: 'CONTROLS LEGEND',
+  legendNote:
+      'The row of keys at the bottom left of the menus, in the pause and at the start of a run. OFF hides it.',
+});
 // The GEIST row (settingsRows).
 Object.assign(STR.de, {
   ghostNote:
@@ -1063,6 +1076,7 @@ const S = Object.assign(
       sky: 'violet',
       rec: 'off',
       ghost: 'on',
+      legend: 'on',
       pick: 'tt',
       tyrePos: 'bottom',
     },
@@ -11111,6 +11125,13 @@ function settingsRows(inGame) {
       note: () => T.tyreNote,
     },
     {
+      k: 'legend',
+      label: T.legendOf,
+      opts: [['on', T.on], ['off', T.off]],
+      note: () => T.legendNote,
+      after: () => applyLegend(),
+    },
+    {
       k: 'rec',
       label: S.lang === 'de' ? 'AUFZEICHNUNG' : 'RECORD RUNS',
       opts: [['off', T.off], ['on', T.on]],
@@ -11173,6 +11194,10 @@ function settingsRows(inGame) {
     }
     return it;
   });
+}
+// TASTENLEGENDE AUS: style.css hides the rows of keys (body.no-legend).
+function applyLegend() {
+  document.body.classList.toggle('no-legend', S.legend === 'off');
 }
 function applyLang() {
   T = STR[S.lang] || STR.de;
@@ -12096,6 +12121,7 @@ function boot() {
   // No world at boot: no 'building', no real road's credits.
   initUI();
   applyLang();
+  applyLegend();
   resize();
   phoneNotice();
   $('loadText').textContent = T.fetching;

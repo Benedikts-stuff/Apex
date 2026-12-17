@@ -835,3 +835,6 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
 .lb-pub .sw::after { content: ''; position: absolute; top: 0.18em; left: 0.18em; width: 0.9em; height: 0.9em; border-radius: 50%; background: var(--paper-dim); transition: left 0.15s, background 0.15s; }
 .lb-pub.is { color: var(--paper); } .lb-pub.is .sw { background: rgba(233, 162, 59, 0.55); } .lb-pub.is .sw::after { left: 1.22em; background: var(--paper); }
 .lb-pub:hover, .lb-pub.on { color: var(--paper); border-bottom-color: var(--accent); }
+/* TASTENLEGENDE AUS (settings): no rows of keys, in the menus, the pause, a
+   run's start and a replay, and in a box only where it shows keys (data-hint). */
+body.no-legend #hint, body.no-legend #mFoot, body.no-legend #mKeys, body.no-legend #pKeys, body.no-legend #nameHint[data-hint] { display: none !important; }

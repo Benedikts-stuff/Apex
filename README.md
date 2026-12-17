@@ -99,7 +99,7 @@ The main mode is now a hill climb on a fictional Swiss-style pass: 2.3 km, 145 m
 - **Time trial** (default): start lights, then ride to the summit against your ghost, with a live delta and distance-to-summit/altitude in the HUD.
 - **Race**: same climb against AI riders.
 - **Cameras** (C): chase (default), helmet cam, top-down.
-- Defaults: Strada V4, assists full (new riders; a saved choice stays), steer assist on, graphics high. The old circuits are still in the menu.
+- Defaults: Strada V4, assists full (new riders; a saved choice stays), steer assist on, graphics high, the controls legend on (the rows of keys in the menus, the pause and at a run's start; settings *Tastenlegende / Controls legend* hides them). The old circuits are still in the menu.
 - **Look**: golden-hour light with crisp shadows, slate asphalt, haze that thins toward the ridges, low-poly clouds, and leaves that fall from the golden trees, lie on the road and whirl up behind the bike. Two skies in the settings (*Himmel / Sky*): **violet** dusk (default) and a **blue** late afternoon; each brings its own light and haze.
 - **Graphics levels** (settings): High (default) renders the screen's own pixels (up to 2x, with a pixel budget for 4K/5K screens), full grass and leaves; Medium up to 1.5x with three quarters of the grass and half the leaves; Low at 1x with half the grass, a smaller shadow map and no leaves. If frames run long, the game lowers the resolution by itself.
 
