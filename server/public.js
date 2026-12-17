@@ -23,6 +23,12 @@ const ROOT_FILES = new Set([
   'robots.txt',
   'sitemap.xml',
   'og.jpg',
+  // The site icon (tab, search results, home screen).
+  'favicon.ico',
+  'favicon.svg',
+  'favicon-96.png',
+  'favicon-192.png',
+  'apple-touch-icon.png',
   // The about pages (search engines read these; the game is one canvas).
   'about.html',
   'kesselberg.html',
@@ -83,6 +89,9 @@ const TYPES = {
   '.webp': 'image/webp',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.svg': 'image/svg+xml',
   '.json': 'application/json; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
   '.xml': 'application/xml; charset=utf-8',
@@ -97,7 +106,7 @@ const typeOf = (rel) =>
  * @param {string} rel A file's path.
  * @return {boolean} Whether it is text worth compressing.
  */
-const compressible = (rel) => /\.(html|js|css|md|json|txt|xml)$/i.test(rel);
+const compressible = (rel) => /\.(html|js|css|md|json|txt|xml|svg)$/i.test(rel);
 module.exports = {
   isPublic,
   list,

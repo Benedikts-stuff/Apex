@@ -323,6 +323,72 @@ const T = {
         assert(html.includes(
             '<meta property="og:image" content="https://apex-moto.online/og.jpg">'));
       },
+  'the site icon is a file at the root (Google shows no data: icon), in the sizes its name says, linked from every page':
+      async () => {
+        // A PNG's size from its IHDR; an .ico's from its directory.
+        const png = (b) => {
+          assert.strictEqual(
+              b.subarray(1, 4).toString('latin1'), 'PNG', 'not a PNG');
+          return [b.readUInt32BE(16), b.readUInt32BE(20)];
+        };
+        const want = {
+          'favicon.ico': 'image/x-icon',
+          'favicon.svg': 'image/svg+xml',
+          'favicon-96.png': 'image/png',
+          'favicon-192.png': 'image/png',
+          'apple-touch-icon.png': 'image/png',
+        };
+        for (const [f, type] of Object.entries(want)) {
+          const r = await get('/' + f);
+          assert.strictEqual(r.status, 200, f);
+          assert.strictEqual(r.h['content-type'], type, f);
+          // No ?v= on them: a changed icon must not sit in a cache.
+          assert.strictEqual(
+              r.h['cache-control'], 'public, max-age=0, must-revalidate', f);
+          assert(r.raw.length <= 8 * 1024, f + ' over 8 KB');
+          const n = /-(\d+)\.png$/.exec(f);
+          if (n) assert.deepStrictEqual(png(r.raw), [+n[1], +n[1]], f);
+        }
+        assert.deepStrictEqual(
+            png((await get('/apple-touch-icon.png')).raw), [180, 180]);
+        const ico = (await get('/favicon.ico')).raw;
+        assert.strictEqual(ico.readUInt16LE(2), 1, 'favicon.ico: no icon');
+        const sizes = [];
+        for (let i = 0; i < ico.readUInt16LE(4); i++) {
+          const e = 6 + 16 * i;
+          sizes.push(ico[e] || 256);
+          // Each entry an RGBA PNG (colour type 6), as its 32 bpp says:
+          // some ico readers take no palette PNG there.
+          const p = ico.subarray(
+              ico.readUInt32LE(e + 12),
+              ico.readUInt32LE(e + 12) + ico.readUInt32LE(e + 8));
+          assert.deepStrictEqual(png(p), [ico[e], ico[e]], 'favicon.ico entry');
+          assert.strictEqual(ico.readUInt16LE(e + 6), 32, 'favicon.ico bpp');
+          assert.strictEqual(p[25], 6, 'favicon.ico entry not RGBA');
+        }
+        assert.deepStrictEqual(sizes, [16, 32, 48], 'favicon.ico sizes');
+        const svg = (await get('/favicon.svg')).raw.toString();
+        assert(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"'));
+        for (const p
+                 of ['index.html', 'about.html', 'kesselberg.html',
+                     'oberjoch.html', 'credits.html', 'impressum.html',
+                     'datenschutz.html']) {
+          const html = (await get('/' + p)).raw.toString();
+          assert(
+              html.includes(
+                  '<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">'),
+              p + ' links favicon.ico');
+          assert(
+              html.includes(
+                  '<link rel="icon" href="favicon.svg" type="image/svg+xml">'),
+              p + ' links favicon.svg');
+          assert(
+              html.includes(
+                  '<link rel="apple-touch-icon" href="apple-touch-icon.png">'),
+              p + ' links apple-touch-icon.png');
+          assert(!/<link rel="icon" href="data:/.test(html), p + ' data: icon');
+        }
+      },
   'the about pages (about, kesselberg, oberjoch), their look and pictures are served and in the sitemap; index.html carries its VideoGame JSON-LD':
       async () => {
         const m = (await get('/sitemap.xml')).raw.toString();
