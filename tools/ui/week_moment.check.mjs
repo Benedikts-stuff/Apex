@@ -12,10 +12,10 @@
  *
  * Checks:
  * - Two visits: a boot with wins 0 and nothing seen writes seen {ME, 0}, no
- *   box. A reload with wins 1, lastWin 0 shows #nameBox.win with
+ *   box. A reload with wins 1, lastWin 2 shows #nameBox.win with
  *   svg.champ-big.champ-s1, SIEG IN KW 53 and NEUE STUFE: SMARAGD. Enter
  *   closes it, seen {ME, 1}. A reload after that: no box.
- * - Stages: seen 1, wins 2, lastWin 3: SIEG IN KW 3 and NEUE STUFE: SAPHIR;
+ * - Stages: seen 1, wins 2, lastWin 5: SIEG IN KW 3 and NEUE STUFE: SAPHIR;
  *   seen 3, wins 4: no stage line.
  * - No false moments: nothing seen and wins 3 (no box, seen {ME, 3}); seen for
  *   another id (no box, rewritten); seen 2 and wins 1, or an answer without
@@ -159,7 +159,7 @@ try {
   ok(same(await seen(A), ME, 0) && await A.ev(SHUT),
      'a first boot with wins 0: seen { ME, 0 }, no box (' +
          JSON.stringify(await seen(A)) + ')');
-  await visit(A, {wins: 1, lastWin: 0});
+  await visit(A, {wins: 1, lastWin: 2});
   await A.waitFor(BOX, 5000).catch(() => {});
   let r = await A.ev(READ);
   ok(await A.ev(BOX), 'wins 1 after seen 0: #nameBox.win open');
@@ -180,12 +180,12 @@ try {
   ok(await A.ev(SHUT) && !(await A.ev('APEX.nameOpen')) &&
          same(await seen(A), ME, 1),
      'Enter closes it, seen { ME, 1 } (' + JSON.stringify(await seen(A)) + ')');
-  await visit(A, {wins: 1, lastWin: 0});
+  await visit(A, {wins: 1, lastWin: 2});
   ok(await A.ev(SHUT) && same(await seen(A), ME, 1),
      'a reload after that: no box');
 
   // ---- stages
-  await visit(A, {wins: 2, lastWin: 3}, {id: ME, wins: 1});
+  await visit(A, {wins: 2, lastWin: 5}, {id: ME, wins: 1});
   await A.waitFor(BOX, 5000).catch(() => {});
   r = await A.ev(READ);
   ok(await A.ev(BOX) && r.ask === 'SIEG IN KW 3' &&
@@ -196,7 +196,7 @@ try {
   await A.waitFor(SHUT, 3000).catch(() => {});
   ok(await A.ev(SHUT) && same(await seen(A), ME, 2),
      'Escape closes it, seen { ME, 2 }');
-  await visit(A, {wins: 4, lastWin: 5}, {id: ME, wins: 3});
+  await visit(A, {wins: 4, lastWin: 7}, {id: ME, wins: 3});
   await A.waitFor(BOX, 5000).catch(() => {});
   r = await A.ev(READ);
   ok(await A.ev(BOX) && r.ask === 'SIEG IN KW 5' && r.why === '' &&
@@ -207,11 +207,11 @@ try {
   await A.waitFor(SHUT, 3000).catch(() => {});
 
   // ---- no false moments
-  await visit(A, {wins: 3, lastWin: 2}, null);
+  await visit(A, {wins: 3, lastWin: 4}, null);
   ok(await A.ev(SHUT) && same(await seen(A), ME, 3),
      'nothing seen, wins 3: no box, seen { ME, 3 } (' +
          JSON.stringify(await seen(A)) + ')');
-  await visit(A, {wins: 3, lastWin: 2}, {id: OTHER, wins: 0});
+  await visit(A, {wins: 3, lastWin: 4}, {id: OTHER, wins: 0});
   ok(await A.ev(SHUT) && same(await seen(A), ME, 3),
      'seen for another id: no box, rewritten (' +
          JSON.stringify(await seen(A)) + ')');
@@ -219,7 +219,7 @@ try {
   // them and leaves them out, as for a player without any): the seen mark is
   // never lowered, so the wins back again bring no moment and no false
   // NEUE STUFE.
-  await visit(A, {wins: 1, lastWin: 2}, {id: ME, wins: 2});
+  await visit(A, {wins: 1, lastWin: 4}, {id: ME, wins: 2});
   ok(await A.ev(SHUT) && same(await seen(A), ME, 2),
      'seen 2, wins 1: no box, seen kept at 2 (' +
          JSON.stringify(await seen(A)) + ')');
@@ -227,7 +227,7 @@ try {
   ok(await A.ev(SHUT) && same(await seen(A), ME, 2),
      'seen 2, an answer without wins: no box, seen kept at 2 (' +
          JSON.stringify(await seen(A)) + ')');
-  await visit(A, {wins: 2, lastWin: 2});
+  await visit(A, {wins: 2, lastWin: 4});
   await A.waitFor(BOX, 2500).catch(() => {});
   ok(await A.ev(SHUT) && same(await seen(A), ME, 2),
      'then wins 2 again: no box (' + JSON.stringify(await seen(A)) + ')');
@@ -237,7 +237,7 @@ try {
      '/api/ranks answering 500: nothing written, no box');
 
   // ---- pad and keys: no #nameBox before the moment (held), then the pad
-  await visit(A, {wins: 1, lastWin: 0, hold: true}, {id: ME, wins: 0});
+  await visit(A, {wins: 1, lastWin: 2, hold: true}, {id: ME, wins: 0});
   ok(!(await A.ev('!!document.getElementById("nameBox")')),
      'a named player: no #nameBox before the moment');
   await A.ev('window.__release()');
@@ -263,7 +263,7 @@ try {
   ok(await A.ev(SHUT) && !(await A.ev('APEX.nameOpen')) &&
          same(await seen(A), ME, 1),
      'pad A closes it; APEX.nameOpen false');
-  await visit(A, {wins: 1, lastWin: 0}, {id: ME, wins: 0});
+  await visit(A, {wins: 1, lastWin: 2}, {id: ME, wins: 0});
   await A.waitFor(BOX, 5000).catch(() => {});
   ok(await A.ev(BOX), 'seeded again: the box');
   await press(A, 1);
@@ -272,7 +272,7 @@ try {
      'pad B closes it; APEX.nameOpen false');
 
   // ---- deferred: the loading screen, the lobby
-  await visit(A, {wins: 1, lastWin: 0, hold: true}, {id: ME, wins: 0});
+  await visit(A, {wins: 1, lastWin: 2, hold: true}, {id: ME, wins: 0});
   await A.ev('document.getElementById("loading").classList.remove("hidden")');
   await A.ev('window.__release()');
   await A.waitFor('AX.Online.mine', 5000);
@@ -285,7 +285,7 @@ try {
      'the loading screen gone: the box');
   await keyIn(A, 'Enter');
   await A.waitFor(SHUT, 3000).catch(() => {});
-  await visit(A, {wins: 1, lastWin: 0, hold: true}, {id: ME, wins: 0});
+  await visit(A, {wins: 1, lastWin: 2, hold: true}, {id: ME, wins: 0});
   await A.ev('APEX._ui.goScr("lobby")');
   await A.ev('window.__release()');
   await A.waitFor('AX.Online.mine', 5000);
@@ -323,7 +323,7 @@ try {
   ok(same(await seen(B), NEW, 0),
      'a new player\'s name: seen { NEW, 0 } (' + JSON.stringify(await seen(B)) +
          ')');
-  await visit(B, {wins: 1, lastWin: 0});
+  await visit(B, {wins: 1, lastWin: 2});
   await B.waitFor(BOX, 5000).catch(() => {});
   r = await B.ev(READ);
   ok(await B.ev(BOX) && r.ask === 'WIN IN WEEK 53' &&

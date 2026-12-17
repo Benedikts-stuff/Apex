@@ -31,10 +31,11 @@
  *   the corner; Enter opens the week's page, Escape goes back to the mode row;
  *   the pad's Start on the page starts the ride (the loading screen, or the
  *   menu left)
- * - the card (KW 51): KW 51, TESTWOCHE, CAPO VENTO, the Saetta, KLAR,
- *   noch 6 T 11 h, TESTWOCHEN ZÄHLEN NICHT; your own track, bike and weather
- *   untouched, in S and stored; week 0: KW 53, ERSTE WOCHE DER SAISON;
- *   week 2: SIEGER KW 1 with the winner's name, time and big emblem
+ * - the card (KW 51, week 0): KW 51, CAPO VENTO, the Saetta, KLAR,
+ *   noch 6 T 11 h, ERSTE WOCHE DER SAISON, no TESTWOCHE; your own track,
+ *   bike and weather untouched, in S and stored; a test week (index -1,
+ *   KW 50): TESTWOCHE, TESTWOCHEN ZÄHLEN NICHT, no winner;
+ *   week 4: SIEGER KW 1 with the winner's name, time and big emblem
  *   (svg.champ-big.champ-s1), or KEIN SIEGER · WENIGER ALS 3 FAHRER; a real
  *   road's week (Kesselberg): its sources in #mCredits
  * - the card takes no input: a sideways wheel over it leaves the track and
@@ -125,7 +126,7 @@ const INIT = `(() => {
     if (s.includes('/api/config')) return json({ physics: window.AX && AX.PHYSICS });
     if (s.includes('/api/challenge')) {
       window.__asked.push(s); if (window.__fail) return net();
-      if (!window.__week) window.__setWeek(-2, { rows: window.__rows(30), me: { place: 77, of: 80, time: 99.5 }, of: 80 });
+      if (!window.__week) window.__setWeek(0, { rows: window.__rows(30), me: { place: 77, of: 80, time: 99.5 }, of: 80 });
       const w = window.__week; return json(Object.assign({}, w.body, { now: w.srv + (Date.now() - w.set) }));
     }
     if (s.includes('/api/board')) {
@@ -142,7 +143,7 @@ const INIT = `(() => {
 const DEF =
     '{ rows: __rows(30), me: { place: 77, of: 80, time: 99.5 }, of: 80 }';
 const WIN2 = (name, wins) =>
-    `{ rows: __rows(8), of: 8, prev: { index: 1, kw: 1, combo: AX.Challenge.at(1).combo, of: 5, winner: { name: ${
+    `{ rows: __rows(8), of: 8, prev: { index: 3, kw: 1, combo: AX.Challenge.at(3).combo, of: 5, winner: { name: ${
         JSON.stringify(
             name)}, time: 75.432, badge: 'expert', wins: ${wins} } } }`;
 // Page helpers (menu_tabs.check.mjs's __t9): start() lists what overlaps
@@ -369,16 +370,18 @@ try {
      'back in the menu, WOCHE still chosen');
 
   // ---- the card
-  await setWeek(-2, DEF);
+  await setWeek(0, DEF);
   let c = await card();
   const sae = await page.ev('AX.BIKES.saetta.name');
   for (const t
-           of ['KW 51', 'TESTWOCHE', 'CAPO VENTO', sae, 'KLAR', 'noch 6 T 11 h',
-               'TESTWOCHEN ZÄHLEN NICHT']) {
+           of ['KW 51', 'CAPO VENTO', sae, 'KLAR', 'noch 6 T 11 h',
+               'ERSTE WOCHE DER SAISON']) {
     ok(c && c.includes(t),
        'KW 51: the card says ' + t +
            (c && c.includes(t) ? '' : ' (' + c + ')'));
   }
+  ok(c && !c.includes('TESTWOCHE'),
+     'KW 51 is week 0: no TESTWOCHE on the card (' + c + ')');
   ok(await mine() === OWN,
      '... and your track, bike and weather are still yours, in S and stored (' +
          await mine() + ')');
@@ -388,32 +391,35 @@ try {
          kinds.img && kinds.left && !kinds.weather,
      'the card: .wk-card, no row, no data-track / data-step, the route of capovento and its picture, [data-wk-left], no weather row (' +
          JSON.stringify(kinds) + ')');
-  await setWeek(0, '{ rows: __rows(3), of: 3 }');
+  await setWeek(-1, '{ rows: __rows(3), of: 3 }');
   c = await card();
-  ok(c.includes('KW 53') && c.includes('ERSTE WOCHE DER SAISON'),
-     'week 0: KW 53, ERSTE WOCHE DER SAISON (' + c + ')');
-  await setWeek(2, WIN2('Siegerin', 1));
+  ok(c.includes('KW 50') && c.includes('TESTWOCHE') &&
+         c.includes('TESTWOCHEN ZÄHLEN NICHT') && !c.includes('SIEGER') &&
+         !c.includes('ERSTE WOCHE DER SAISON'),
+     'a test week (index -1): KW 50, TESTWOCHE, TESTWOCHEN ZÄHLEN NICHT, no winner (' +
+         c + ')');
+  await setWeek(4, WIN2('Siegerin', 1));
   c = await card();
   const big = await page.ev(
       '(() => { const s = document.querySelector("#mMain .wk-card svg.champ-big"); return s ? s.getAttribute("class") + " " + Math.round(s.getBoundingClientRect().width) : ""; })()');
   ok(c.includes('SIEGER KW 1') && c.includes('Siegerin') &&
          c.includes('1:15.432') && c.includes('KESSELBERG') &&
          /champ-big champ-s1 \d+/.test(big) && +big.split(' ').pop() >= 24,
-     'week 2: SIEGER KW 1, the winner, his time, the week before\'s track, the big emblem (' +
+     'week 4: SIEGER KW 1, the winner, his time, the week before\'s track, the big emblem (' +
          big + '; ' + c + ')');
   ok(c.includes(
          'KESSELBERG · ' + await page.ev('AX.BIKES.duetto.name') + ' · KLAR'),
      '... its track · bike · weather (' + c + ')');
-  await setWeek(2, '{ rows: __rows(2), of: 2 }');
+  await setWeek(4, '{ rows: __rows(2), of: 2 }');
   c = await card();
   ok(c.includes('KEIN SIEGER · WENIGER ALS 3 FAHRER') &&
          !c.includes('SIEGER KW'),
-     'week 2 without a winner: KEIN SIEGER · WENIGER ALS 3 FAHRER (' + c + ')');
+     'week 4 without a winner: KEIN SIEGER · WENIGER ALS 3 FAHRER (' + c + ')');
   // A real road's week: its sources in the credits line (your own track, the
   // Pass, has none).
   const cred = () => page.ev(
       '(() => { const e = document.getElementById("mCredits"); return e.classList.contains("hidden") ? "" : e.textContent; })()');
-  await setWeek(1, '{ rows: __rows(4), of: 4 }');
+  await setWeek(3, '{ rows: __rows(4), of: 4 }');
   c = await card();
   const cr = await cred();
   ok(c.includes('KESSELBERG') && /OpenStreetMap/.test(cr) &&
@@ -425,7 +431,7 @@ try {
   ok(await S('pick') === 'tt' && await cred() === '',
      'ZEITFAHREN (the Pass): no credits line (' + await cred() + ')');
   await page.key('ArrowRight');
-  await setWeek(-2, DEF);
+  await setWeek(0, DEF);
 
   // ---- the card takes no input: a sideways wheel and a click change nothing
   // (on ZEITFAHREN's card the wheel changes the track)
@@ -545,9 +551,9 @@ try {
          JSON.stringify(pg) + ')');
   ok(pg.th === 'PLATZ FAHRER HILFEN GERÄT ZEIT',
      'its header: PLATZ FAHRER HILFEN GERÄT ZEIT (' + pg.th + ')');
-  ok(pg.k === 'WOCHENLISTE · KW 51' && pg.places === 30 && pg.key === 'week|-2',
-     'its head WOCHENLISTE · KW 51, 30 places, the scroll key week|-2 (' +
-         pg.k + ', ' + pg.places + ', ' + pg.key + ')');
+  ok(pg.k === 'WOCHENLISTE · KW 51' && pg.places === 30 && pg.key === 'week|0',
+     'its head WOCHENLISTE · KW 51, 30 places, the scroll key week|0 (' + pg.k +
+         ', ' + pg.places + ', ' + pg.key + ')');
   ok(/DU · Platz 77 von 80/.test(pg.me) && /1:39\.500/.test(pg.me),
      'the DU line: Platz 77 von 80, 1:39.500 (' + pg.me + ')');
   ok(pg.back === 'WOCHE' && /Esc/.test(pg.foot) && !/BIKE/.test(pg.foot),
@@ -556,8 +562,7 @@ try {
   await shot('week-page-1280.png');
   await manual(true);
   await setWeek(
-      -2,
-      '{ rows: __rows(50), me: { place: 77, of: 80, time: 99.5 }, of: 80 }');
+      0, '{ rows: __rows(50), me: { place: 77, of: 80, time: 99.5 }, of: 80 }');
   for (const [w, h] of [[1280, 720], [640, 360]]) {
     await size(w, h);
     await page.ev('APEX._ui.renderMain()');
@@ -585,7 +590,7 @@ try {
     await frames(2);
   }
   await size(1280, 720);
-  await setWeek(-2, '{ rows: [], me: null, of: 0 }');
+  await setWeek(0, '{ rows: [], me: null, of: 0 }');
   ok(/NOCH KEINE ZEIT IN DIESER WOCHE/.test(await page.ev(
          'document.querySelector("#mMain .pg-board").textContent')),
      'an empty week\'s page: NOCH KEINE ZEIT IN DIESER WOCHE');
@@ -598,7 +603,7 @@ try {
 
   // ---- the server without its list (available:false): the card is the
   // week's all the same
-  await setWeek(-2, '"off"');
+  await setWeek(0, '"off"');
   c = await card();
   ok(c.includes('KW 51') && c.includes('CAPO VENTO') && c.includes(sae) &&
          c.includes('GERADE NICHT VERFÜGBAR'),
@@ -607,14 +612,14 @@ try {
   ok(/GERADE NICHT VERFÜGBAR/.test(await prev()) && !/W1/.test(await prev()),
      '... the preview: GERADE NICHT VERFÜGBAR, no places (' + await prev() +
          ')');
-  await setWeek(-2, DEF);
+  await setWeek(0, DEF);
   // ---- a malformed answer (the week's combo without its track and bike):
   // refused as an error, like a failed ask. The last answer stays (the card of
   // KW 51, its list in the preview), no exception. Taken as it is, it threw in
   // the card's title and left the menu half drawn.
   const er0 = page.errors().length;
   await page.waitFor('!APEX._week.loading', 10000);
-  await page.ev(`(() => { window.__setWeek(-2, ${
+  await page.ev(`(() => { window.__setWeek(0, ${
       DEF}); window.__week.body.week = Object.assign({}, window.__week.body.week, { combo: { sky: 'blue' } }); APEX._week.t = 0; APEX._ui.renderMain(); })()`);
   await sleep(300);
   await page.waitFor('!APEX._week.loading', 10000);
@@ -627,7 +632,7 @@ try {
      'a combo without track and bike: refused as an error (' + wkErr +
          '), the card of KW 51 and the last list, no exception (' + c + ' · ' +
          page.errors().slice(er0).join(' | ') + ')');
-  await setWeek(-2, DEF);
+  await setWeek(0, DEF);
   await sleep(300);
   await page.waitFor('!APEX._week.loading && !APEX._week.err', 10000);
 
@@ -662,9 +667,9 @@ try {
      'it fails: one more ask in 3 s, GERADE NICHT VERFÜGBAR (' + e1.asked +
          ' asks; ' + await prev() + ')');
   await page.ev(
-      'window.__fail = false; window.__setWeek(-1, { rows: __rows(12), of: 12 }); APEX._week.t = 0; APEX._ui.weekTick()');
+      'window.__fail = false; window.__setWeek(1, { rows: __rows(12), of: 12 }); APEX._week.t = 0; APEX._ui.weekTick()');
   await page
-      .waitFor('!APEX._week.loading && APEX._week.j.week.index === -1', 10000)
+      .waitFor('!APEX._week.loading && APEX._week.j.week.index === 1', 10000)
       .catch(() => {});
   const p1 = await page.ev(
       '[...document.querySelectorAll("#mRight .fb-prev tbody tr")].map((r) => r.textContent)');
@@ -672,7 +677,7 @@ try {
      'the next week answered: its list after weekTick (' +
          p1.slice(0, 2).join(' / ') + ')');
   await page.ev('window.__dt = 0');
-  await setWeek(-2, DEF);
+  await setWeek(0, DEF);
   ok((await card()).includes('KW 51'), 'the clock back: KW 51 again');
 
   // ---- the layouts (with a winner, a long name and the demon; without one),
@@ -684,7 +689,7 @@ try {
     for (const [v, x] of [
              ['winner', WIN2('Wolfgang-Amadeus', 9)],
              ['no winner', '{ rows: __rows(2), of: 2 }']]) {
-      await setWeek(2, x);
+      await setWeek(4, x);
       for (const lang of ['de', 'en']) {
         await page.ev(
             'APEX._settings.lang = "' + lang +

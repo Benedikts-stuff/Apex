@@ -9,7 +9,7 @@
  * loads). Checked here against a made-up database:
  *
  * GET /api/challenge (api/challenge.js): the week as AX.Challenge has it (a
- * test week before 28.12.2026, week 0, KW 53); the week's list from
+ * test week before 14.12.2026, week 0, KW 51); the week's list from
  * apex_challenge_board (each row as on the board, the badge from standing(),
  * wins only on a winner's row); the own place from apex_challenge_place (a
  * public id only: anything else is never put in a request); the week before
@@ -527,8 +527,8 @@ async function ask(at, query, method) {
 const keys = (o) => Object.keys(o).sort();
 const FULL = ['available', 'me', 'now', 'of', 'prev', 'rows', 'week'];
 const OFF = ['available', 'now', 'week'];
-// Week 2: KW 2 of 2027.
-const W2 = {
+// Week 4: KW 2 of 2027.
+const W4 = {
   start: Date.parse('2027-01-10T23:00:00Z'),
   end: Date.parse('2027-01-17T23:00:00Z'),
 };
@@ -699,9 +699,9 @@ async function post(at, who, r, o) {
   assert.strictEqual(res.statusCode, 200, res.text + ' ' + said.join(' | '));
   return res;
 }
-// Week 5, KW 5: the Pass, the Saetta, clear.
-const W5 = '2027-02-01T12:00:00Z';
-const W5_START = '2027-01-31T23:00:00.000Z';
+// Week 7, KW 5: the Pass, the Saetta, clear.
+const W7 = '2027-02-01T12:00:00Z';
+const W7_START = '2027-01-31T23:00:00.000Z';
 const NINE = [
   'best',
   'improved',
@@ -765,51 +765,53 @@ const T = {
   'a test week: the week, its two rows mapped, of 2, no week before, no wins asked':
       async () => {
         clean();
-        WEEKS[-2] = [
+        WEEKS[-1] = [
           row('Anna', 83123),
           row('Ben', 84500, {level: 'easy', device: 'pad', steer_assist: true}),
         ];
-        const at = '2026-12-14T12:00:00Z';
+        const at = '2026-12-07T12:00:00Z';
         const res = await ask(at);
         assert.strictEqual(res.statusCode, 200, res.text);
         assert.deepStrictEqual(keys(res.out), FULL);
         assert.strictEqual(res.out.available, true);
         assert.strictEqual(res.out.now, Date.parse(at));
         assert.deepStrictEqual(res.out.week, {
-          index: -2,
-          kw: 51,
+          index: -1,
+          kw: 50,
           year: 2026,
           test: true,
-          start: Date.parse('2026-12-13T23:00:00Z'),
-          end: Date.parse('2026-12-20T23:00:00Z'),
-          combo: {track: 'capovento', bike: 'saetta', sky: 'blue'},
+          start: Date.parse('2026-12-06T23:00:00Z'),
+          end: Date.parse('2026-12-13T23:00:00Z'),
+          combo: {track: 'kesselberg', bike: 'strada', sky: 'violet'},
         });
         assert.strictEqual(res.out.prev, null);
         assert.strictEqual(res.out.me, null);
         assert.strictEqual(res.out.of, 2);
         assert.deepStrictEqual(
-            res.out.rows, WEEKS[-2].map((r, k) => out(r, k)));
+            res.out.rows, WEEKS[-1].map((r, k) => out(r, k)));
         assert.deepStrictEqual(
             rpcCalls('apex_challenge_board').map((c) => c.body),
-            [{p_week: -2, p_limit: 50}]);
+            [{p_week: -1, p_limit: 50}]);
         assert.strictEqual(
             winsCalls().length, 0, 'apex_challenge_wins asked in a test week');
         assert.deepStrictEqual(said, []);
       },
-  'week 0: index 0, KW 53, no week before, no wins asked; an empty list is of 0':
+  'week 0 (now, 17.12.2026): index 0, KW 51, not a test week, no week before (the test week before it never makes a win), no wins asked; an empty list is of 0':
       async () => {
         clean();
-        const res = await ask('2026-12-28T12:00:00Z');
+        // A test week's rows before it: never the week before's winner.
+        WEEKS[-1] = [row('Anna', 90000), row('Ben', 91000), row('Cleo', 92000)];
+        const res = await ask('2026-12-17T12:00:00Z');
         assert.strictEqual(res.statusCode, 200, res.text);
         assert.strictEqual(res.out.available, true);
         assert.deepStrictEqual(res.out.week, {
           index: 0,
-          kw: 53,
+          kw: 51,
           year: 2026,
           test: false,
-          start: Date.parse('2026-12-27T23:00:00Z'),
-          end: Date.parse('2027-01-03T23:00:00Z'),
-          combo: {track: 'capovento', bike: 'corsa', sky: 'violet'},
+          start: Date.parse('2026-12-13T23:00:00Z'),
+          end: Date.parse('2026-12-20T23:00:00Z'),
+          combo: {track: 'capovento', bike: 'saetta', sky: 'blue'},
         });
         assert.strictEqual(res.out.prev, null);
         assert.deepStrictEqual(res.out.rows, []);
@@ -825,14 +827,14 @@ const T = {
         const week1 =
             [row('Anna', 90000), row('Ben', 91000), row('Cleo', 92000)];
         clean();
-        WEEKS[1] = week1;
-        WEEKS[2] = [row('Dario', 95000)];
+        WEEKS[3] = week1;
+        WEEKS[4] = [row('Dario', 95000)];
         let res = await ask(at);
         assert.strictEqual(res.statusCode, 200, res.text);
-        assert.strictEqual(res.out.week.index, 2);
+        assert.strictEqual(res.out.week.index, 4);
         assert.strictEqual(res.out.week.kw, 2);
         assert.deepStrictEqual(res.out.prev, {
-          index: 1,
+          index: 3,
           kw: 1,
           combo: {track: 'kesselberg', bike: 'duetto', sky: 'blue'},
           of: 3,
@@ -842,27 +844,27 @@ const T = {
             rpcCalls('apex_challenge_board')
                 .map((c) => c.body)
                 .sort((a, b) => a.p_week - b.p_week),
-            [{p_week: 1, p_limit: 1}, {p_week: 2, p_limit: 50}]);
-        assert.deepStrictEqual(winsCalls().map((c) => c.body), [{p_before: 2}]);
+            [{p_week: 3, p_limit: 1}, {p_week: 4, p_limit: 50}]);
+        assert.deepStrictEqual(winsCalls().map((c) => c.body), [{p_before: 4}]);
         clean();
-        WEEKS[1] = week1;
-        WINS = [{player_id: ID.Anna, wins: 3, last_week: 1}];
+        WEEKS[3] = week1;
+        WINS = [{player_id: ID.Anna, wins: 3, last_week: 3}];
         res = await ask(at);
         assert.deepStrictEqual(
             res.out.prev.winner,
             {name: 'Anna', time: 90, badge: 'expert', wins: 3});
         clean();
-        WEEKS[1] = week1.slice(0, 2);
+        WEEKS[3] = week1.slice(0, 2);
         res = await ask(at);
         assert.deepStrictEqual(res.out.prev, {
-          index: 1,
+          index: 3,
           kw: 1,
           combo: {track: 'kesselberg', bike: 'duetto', sky: 'blue'},
           of: 2,
           winner: null,
         });
         clean();
-        WEEKS[1] = week1;
+        WEEKS[3] = week1;
         FAIL.apex_challenge_wins = 500;
         res = await ask(at);
         assert.strictEqual(res.statusCode, 200, res.text);
@@ -876,30 +878,30 @@ const T = {
       async () => {
         // Dario 4th: 83.21 s.
         clean();
-        WEEKS[2] = NAMES.map((n, k) => row(n, 80000 + k * 1070));
+        WEEKS[4] = NAMES.map((n, k) => row(n, 80000 + k * 1070));
         const at = '2027-01-12T12:00:00Z';
         let res = await ask(at, {player: ID.Dario});
         assert.deepStrictEqual(res.out.me, {place: 4, of: 9, time: 83.21});
         assert.strictEqual(res.out.of, 9);
         assert.deepStrictEqual(
             res.out.rows,
-            WEEKS[2].map((r, k) => out(r, k, r.name === 'Dario')));
+            WEEKS[4].map((r, k) => out(r, k, r.name === 'Dario')));
         assert.deepStrictEqual(
             rpcCalls('apex_challenge_place').map((c) => c.body),
-            [{p_week: 2, p_player: ID.Dario}]);
+            [{p_week: 4, p_player: ID.Dario}]);
         clean();
-        WEEKS[2] = [row('Anna', 80000)];
+        WEEKS[4] = [row('Anna', 80000)];
         res = await ask(at, {player: NOBODY});
         assert.strictEqual(res.out.me, null);
         assert.strictEqual(rpcCalls('apex_challenge_place').length, 1);
         assert.deepStrictEqual(res.out.rows.map((r) => r.me), [false]);
         for (const player
                  of ['nonsense', ID.Anna.toUpperCase(), ID.Anna + ',' + ID.Ben,
-                     ID.Anna + '&p_week=1', '-'.repeat(36),
+                     ID.Anna + '&p_week=3', '-'.repeat(36),
                      ID.Anna.replace(/-/g, '0').slice(0, 32) + '----',
                      'abcdef00a0000-4000-8000-000000000001']) {
           clean();
-          WEEKS[2] = [row('Anna', 80000)];
+          WEEKS[4] = [row('Anna', 80000)];
           res = await ask(at, {player});
           assert.strictEqual(res.statusCode, 200, res.text);
           assert.strictEqual(res.out.me, null, player);
@@ -915,13 +917,13 @@ const T = {
   'wins in rows: only the winner\'s row has wins, no other key added':
       async () => {
         clean();
-        WEEKS[2] = [row('Ben', 80000), row('Anna', 81000), row('Cleo', 82000)];
-        WINS = [{player_id: ID.Anna, wins: 3, last_week: 1}];
+        WEEKS[4] = [row('Ben', 80000), row('Anna', 81000), row('Cleo', 82000)];
+        WINS = [{player_id: ID.Anna, wins: 3, last_week: 3}];
         const res = await ask('2027-01-12T12:00:00Z');
         assert.deepStrictEqual(res.out.rows, [
-          out(WEEKS[2][0], 0),
-          out(WEEKS[2][1], 1, false, {wins: 3}),
-          out(WEEKS[2][2], 2),
+          out(WEEKS[4][0], 0),
+          out(WEEKS[4][1], 1, false, {wins: 3}),
+          out(WEEKS[4][2], 2),
         ]);
         assert.deepStrictEqual(
             res.out.rows.map((r) => 'wins' in r), [false, true, false]);
@@ -934,7 +936,7 @@ const T = {
           apex_challenge_place: 404,
           apex_challenge_wins: 404,
         };
-        WEEKS[2] = [row('Anna', 80000)];
+        WEEKS[4] = [row('Anna', 80000)];
         const t0 = Date.parse('2027-01-12T12:00:00Z');
         for (const [t, query] of [[t0, {}], [t0 + MIN, {player: ID.Anna}]]) {
           const res = await ask(t, query);
@@ -942,7 +944,7 @@ const T = {
           assert.deepStrictEqual(keys(res.out), OFF);
           assert.strictEqual(res.out.available, false);
           assert.strictEqual(res.out.now, t);
-          assert.strictEqual(res.out.week.index, 2);
+          assert.strictEqual(res.out.week.index, 4);
           assert.strictEqual(res.out.week.kw, 2);
         }
         assert.strictEqual(
@@ -961,12 +963,12 @@ const T = {
         // 22 minutes on, the SQL run meanwhile: asked again, picked up without
         // a deploy, nothing more in the log.
         FAIL = {};
-        WINS = [{player_id: ID.Anna, wins: 1, last_week: 1}];
+        WINS = [{player_id: ID.Anna, wins: 1, last_week: 3}];
         res = await ask(t0 + 22 * MIN);
         assert.strictEqual(res.out.available, true);
         assert.strictEqual(winsCalls().length, 3);
         assert.deepStrictEqual(
-            res.out.rows, [out(WEEKS[2][0], 0, false, {wins: 1})]);
+            res.out.rows, [out(WEEKS[4][0], 0, false, {wins: 1})]);
         assert.strictEqual(said.length, 1, said.join(' | '));
       },
   'a failing database: the list or the own place at 500 gives { available: false, now, week }; the badges at 500 give badge null':
@@ -975,7 +977,7 @@ const T = {
         for (const f of ['apex_challenge_board', 'apex_challenge_place']) {
           clean();
           FAIL[f] = 500;
-          WEEKS[2] = [row('Anna', 80000)];
+          WEEKS[4] = [row('Anna', 80000)];
           const res = await ask(at, {player: ID.Anna});
           assert.strictEqual(res.statusCode, 200, res.text);
           assert.deepStrictEqual(keys(res.out), OFF, f);
@@ -986,8 +988,8 @@ const T = {
         }
         clean();
         FAIL.runs = 500;
-        WEEKS[2] = [row('Anna', 80000), row('Ben', 81000), row('Cleo', 82000)];
-        WEEKS[1] = WEEKS[2];
+        WEEKS[4] = [row('Anna', 80000), row('Ben', 81000), row('Cleo', 82000)];
+        WEEKS[3] = WEEKS[4];
         const res = await ask(at);
         assert.strictEqual(res.out.available, true);
         assert.deepStrictEqual(
@@ -1006,20 +1008,20 @@ const T = {
         await ask(t0 + 11 * MIN);
         assert.strictEqual(winsCalls().length, 2, 'kept past 10 minutes');
         clean();
-        for (const t of [W2.start + MIN, W2.start + MIN + 1000]) {
+        for (const t of [W4.start + MIN, W4.start + MIN + 1000]) {
           await ask(t);
         }
         assert.strictEqual(winsCalls().length, 2, 'kept 1 minute into a week');
-        await ask(W2.start + 3 * MIN);
-        await ask(W2.start + 4 * MIN);
+        await ask(W4.start + 3 * MIN);
+        await ask(W4.start + 4 * MIN);
         assert.strictEqual(
             winsCalls().length, 3, 'not kept 3 minutes into a week');
         clean();
-        await ask(W2.end - 3 * MIN);
-        await ask(W2.end + 5 * MIN);
-        await ask(W2.end + 6 * MIN);
+        await ask(W4.end - 3 * MIN);
+        await ask(W4.end + 5 * MIN);
+        await ask(W4.end + 6 * MIN);
         assert.deepStrictEqual(
-            winsCalls().map((c) => c.body), [{p_before: 2}, {p_before: 3}]);
+            winsCalls().map((c) => c.body), [{p_before: 4}, {p_before: 5}]);
         clean();
         FAIL.apex_challenge_wins = 500;
         await ask(t0);
@@ -1031,9 +1033,9 @@ const T = {
         // emblem off the answer and make the game think a win was taken back;
         // still said and asked again next time. Not the count of other weeks: a
         // new week (one more finished) with the wins failing has none.
-        const BEN = {[ID.Ben]: {wins: 2, last: 1}};
+        const BEN = {[ID.Ben]: {wins: 2, last: 3}};
         clean();
-        WINS = [{player_id: ID.Ben, wins: 2, last_week: 1}];
+        WINS = [{player_id: ID.Ben, wins: 2, last_week: 3}];
         C().now = () => t0;
         assert.deepStrictEqual(await C().wins(), BEN);
         FAIL.apex_challenge_wins = 500;
@@ -1044,19 +1046,19 @@ const T = {
         C().now = () => t0 + 12 * MIN;
         assert.deepStrictEqual(await C().wins(), BEN);
         assert.strictEqual(winsCalls().length, 3, 'a failure kept');
-        C().now = () => W2.end + 5 * MIN;
+        C().now = () => W4.end + 5 * MIN;
         assert.deepStrictEqual(
             await C().wins(), {},
             'a failure in a new week: the count of the weeks before it is not had');
         clean();
         C().now = () => t0;
         assert.deepStrictEqual(await C().wins(), {});
-        WINS = [{player_id: ID.Ben, wins: 2, last_week: 1}];
+        WINS = [{player_id: ID.Ben, wins: 2, last_week: 3}];
         C().reset();
         assert.deepStrictEqual(
-            await C().wins(), {[ID.Ben]: {wins: 2, last: 1}},
+            await C().wins(), {[ID.Ben]: {wins: 2, last: 3}},
             'reset() keeps nothing');
-        C().now = () => Date.parse('2027-01-01T12:00:00Z');
+        C().now = () => Date.parse('2026-12-17T12:00:00Z');
         C().reset();
         calls = [];
         assert.deepStrictEqual(await C().wins(), {});
@@ -1068,7 +1070,7 @@ const T = {
         assert.deepStrictEqual(
             C().current(),
             AX.Challenge.week(Date.parse('2027-02-01T12:00:00Z')));
-        assert.strictEqual(C().current().index, 5);
+        assert.strictEqual(C().current().index, 7);
         assert.strictEqual(
             C().missing(new Error('database 404: {"code":"PGRST202"}')), true);
         assert.strictEqual(C().missing(new Error('database 500: boom')), false);
@@ -1080,13 +1082,13 @@ const T = {
         clean();
         const {A} = rec();
         // Claimed a little off: the server's time counts.
-        const res = await post(W5, 'Ella', A, {week: 5, time: A.time + 0.03});
+        const res = await post(W7, 'Ella', A, {week: 7, time: A.time + 0.03});
         const t = Math.round(res.out.time * 1000);
         assert.strictEqual(t, msOf(A));
         assert.deepStrictEqual(keys(res.out), NINE_WEEK);
         assert(res.out.ok && res.out.kept && res.out.improved, res.text);
         assert.deepStrictEqual(res.out.week, {
-          index: 5,
+          index: 7,
           counted: true,
           improved: true,
           best: t,
@@ -1098,7 +1100,7 @@ const T = {
         const wk = rpcCalls('apex_challenge_submit')[0].body;
         const run = rpcCalls('apex_submit')[0].body;
         assert.deepStrictEqual(wk, {
-          p_week: 5,
+          p_week: 7,
           p_player: ID.Ella,
           p_track: 'pass',
           p_bike: 'saetta',
@@ -1120,7 +1122,7 @@ const T = {
         assert.deepStrictEqual(
             copyCalls().map((c) => c.q),
             boardQuery('pass', t, ID.Ella)
-                .concat(copyQuery('pass', t, ID.Ella, W5_START)));
+                .concat(copyQuery('pass', t, ID.Ella, W7_START)));
         assert.strictEqual(
             tapeCalls().length, 0,
             'tapes asked for with no stored run near it');
@@ -1131,11 +1133,11 @@ const T = {
         const {A} = rec();
         // The second: ridden on Sunday 23:58, handed in on Monday 0:01.
         for (const [at, week] of [
-                 [W5, 4], ['2027-01-31T23:01:00Z', 4], [W5, 6], [W5, -1]]) {
+                 [W7, 6], ['2027-01-31T23:01:00Z', 6], [W7, 8], [W7, -1]]) {
           clean();
           const res = await post(at, 'Ella', A, {week});
           assert.deepStrictEqual(
-              res.out.week, {index: 5, counted: false, reason: 'late'},
+              res.out.week, {index: 7, counted: false, reason: 'late'},
               at + ' ' + week);
           assert(res.out.ok && res.out.kept, res.text);
           assert.deepStrictEqual(keys(res.out), NINE_WEEK);
@@ -1145,16 +1147,16 @@ const T = {
         }
         // Late before combo.
         clean();
-        const res = await post(W5, 'Ella', rec().K, {bike: 'corsa', week: 4});
+        const res = await post(W7, 'Ella', rec().K, {bike: 'corsa', week: 6});
         assert.deepStrictEqual(
-            res.out.week, {index: 5, counted: false, reason: 'late'});
+            res.out.week, {index: 7, counted: false, reason: 'late'});
       },
   'combo: another bike, or the week\'s bike on another track, counts for none':
       async () => {
         const {K} = rec();
-        // Week 5 is the Saetta's; week 0 the Corsa's, on Capo Vento.
+        // Week 7 is the Saetta's; week 2 the Corsa's, on Capo Vento.
         for (const [at, week, index] of [
-                 [W5, 5, 5], ['2026-12-28T12:00:00Z', 0, 0]]) {
+                 [W7, 7, 7], ['2026-12-28T12:00:00Z', 2, 2]]) {
           clean();
           const res = await post(at, 'Ella', K, {bike: 'corsa', week});
           assert.deepStrictEqual(
@@ -1168,10 +1170,10 @@ const T = {
       async () => {
         const {A, B} = rec();
         const t = msOf(A);
-        const COPY = {index: 5, counted: false, reason: 'copy'};
+        const COPY = {index: 7, counted: false, reason: 'copy'};
         clean();
         STORE = [stored('Ben', A, {time_ms: t + 400})];
-        let res = await post(W5, 'Ella', A, {week: 5});
+        let res = await post(W7, 'Ella', A, {week: 7});
         refused(res);
         assert.deepStrictEqual(weekCalls(), []);
         assert.deepStrictEqual(
@@ -1184,7 +1186,7 @@ const T = {
         m.snap.rpm += 50;
         clean();
         STORE = [stored('Ben', A, {time_ms: t - 700})];
-        res = await post(W5, 'Ella', {packed: m, time: A.time}, {week: 5});
+        res = await post(W7, 'Ella', {packed: m, time: A.time}, {week: 7});
         refused(res);
         assert.deepStrictEqual(weekCalls(), []);
         // His own ride, stored before the week began (a plain JSON tape, as
@@ -1192,15 +1194,15 @@ const T = {
         clean();
         STORE =
             [stored('Ella', A, {created_at: '2027-01-31T22:59:59.999Z'}, true)];
-        res = await post(W5, 'Ella', A, {week: 5});
+        res = await post(W7, 'Ella', A, {week: 7});
         assert.deepStrictEqual(res.out.week, COPY);
         assert.deepStrictEqual(weekCalls(), []);
         // His own, stored this week: not looked at; it counts.
         clean();
-        STORE = [stored('Ella', A, {created_at: W5_START})];
-        res = await post(W5, 'Ella', A, {week: 5});
+        STORE = [stored('Ella', A, {created_at: W7_START})];
+        res = await post(W7, 'Ella', A, {week: 7});
         assert.deepStrictEqual(res.out.week, {
-          index: 5,
+          index: 7,
           counted: true,
           improved: true,
           best: t,
@@ -1213,9 +1215,9 @@ const T = {
         // week's.
         clean();
         STORE = [stored('Ben', B, {time_ms: t})];
-        res = await post(W5, 'Ella', A, {week: 5});
+        res = await post(W7, 'Ella', A, {week: 7});
         assert.deepStrictEqual(res.out.week, {
-          index: 5,
+          index: 7,
           counted: true,
           improved: true,
           best: t,
@@ -1296,13 +1298,13 @@ const T = {
         for (const [why, ch, reason] of VARIANTS) {
           clean();
           STORE = [stored('Ben', shift(A, ch))];
-          res = await post(W5, 'Ella', A, {week: 5});
+          res = await post(W7, 'Ella', A, {week: 7});
           if (reason) {
             refused(res, why);
           } else {
             assert.deepStrictEqual(
                 res.out.week, {
-                  index: 5,
+                  index: 7,
                   counted: true,
                   improved: true,
                   best: t,
@@ -1319,7 +1321,7 @@ const T = {
         for (const [why, ch] of VARIANTS.slice(3)) {
           clean();
           STORE = [stored('Ben', A)];
-          res = await post(W5, 'Ella', shift(A, ch), {week: 5});
+          res = await post(W7, 'Ella', shift(A, ch), {week: 7});
           assert.strictEqual(ridesTo(shift(A, ch)), t, why);
           refused(res, why);
           assert.deepStrictEqual(weekCalls(), [], why);
@@ -1330,7 +1332,7 @@ const T = {
         // two).
         clean();
         STORE = [stored('Ben', shift(A, pad))];
-        res = await post(W5, 'Ella', shift(A, padOther), {week: 5});
+        res = await post(W7, 'Ella', shift(A, padOther), {week: 7});
         assert.strictEqual(ridesTo(shift(A, padOther)), t);
         refused(res, 'both past the finish');
         assert.deepStrictEqual(weekCalls(), []);
@@ -1346,10 +1348,10 @@ const T = {
         };
         clean();
         STORE = [stored('Ben', shift(B, letGo), {time_ms: t})];
-        res = await post(W5, 'Ella', shift(A, letGo), {week: 5});
+        res = await post(W7, 'Ella', shift(A, letGo), {week: 7});
         assert.deepStrictEqual(
             res.out.week,
-            {index: 5, counted: true, improved: true, best: t, place: 1, of: 1},
+            {index: 7, counted: true, improved: true, best: t, place: 1, of: 1},
             'other rides, alike after the line');
         assert.strictEqual(tapeCalls().length, 2);
         // The nearest stored runs are the ones looked at, 5 at or above its ms
@@ -1374,17 +1376,17 @@ const T = {
                 (x, y) => x - y));
         clean();
         STORE = decoys.concat(orig);
-        res = await post(W5, 'Ella', A, {week: 5});
+        res = await post(W7, 'Ella', A, {week: 7});
         refused(res, 'the copied ride among 18 others');
         assert.deepStrictEqual(
             fetched(),
             [[orig.id].concat(above.slice(0, 4), below).sort((x, y) => x - y)]);
         clean();
         STORE = decoys.slice();
-        res = await post(W5, 'Ella', A, {week: 5});
+        res = await post(W7, 'Ella', A, {week: 7});
         const near = above.slice(0, 5).concat(below).sort((x, y) => x - y);
         assert.deepStrictEqual(res.out.week, {
-          index: 5,
+          index: 7,
           counted: true,
           improved: true,
           best: t,
@@ -1401,14 +1403,14 @@ const T = {
         ];
         clean();
         STORE = unreadable.concat(stored('Cleo', A, {time_ms: t + 2}));
-        res = await post(W5, 'Ella', A, {week: 5});
+        res = await post(W7, 'Ella', A, {week: 7});
         refused(res, 'a copy beside unreadable tapes');
         clean();
         STORE = unreadable.slice();
-        res = await post(W5, 'Ella', A, {week: 5});
+        res = await post(W7, 'Ella', A, {week: 7});
         assert.deepStrictEqual(
             res.out.week,
-            {index: 5, counted: true, improved: true, best: t, place: 1, of: 1},
+            {index: 7, counted: true, improved: true, best: t, place: 1, of: 1},
             'only unreadable tapes near it');
         assert.strictEqual(tapeCalls().length, 2);
         // The same tape stored more than 1 s off, or with another bike, weather
@@ -1418,7 +1420,7 @@ const T = {
                      {weather: 'wet'}, {track_hash: PRINT.kesselberg}]) {
           clean();
           STORE = [stored('Ben', A, o)];
-          res = await post(W5, 'Ella', A, {week: 5});
+          res = await post(W7, 'Ella', A, {week: 7});
           assert.strictEqual(res.out.week.counted, true, JSON.stringify(o));
           assert.deepStrictEqual(tapeCalls(), [], JSON.stringify(o));
         }
@@ -1435,7 +1437,7 @@ const T = {
       async () => {
         const {KA, KB} = recKeys();
         const t = msOf(KA);
-        const COPY = {index: 5, counted: false, reason: 'copy'};
+        const COPY = {index: 7, counted: false, reason: 'copy'};
         const half = (c) => {
           for (let i = 1; i < c[0].length; i += 2) {
             if (c[0][i] !== 0) c[0][i] = Math.sign(c[0][i]) * 0.5;
@@ -1449,14 +1451,14 @@ const T = {
             'KA is no keyed LENKHILFE tape');
         clean();
         STORE = [stored('Ben', KA)];
-        let res = await post(W5, 'Ella', shift(KA, half), {week: 5});
+        let res = await post(W7, 'Ella', shift(KA, half), {week: 7});
         assert.strictEqual(
             ridesTo(shift(KA, half)), t, 'the halved keys ride another ride');
         refused(res, 'the halved keys handed in');
         assert.deepStrictEqual(weekCalls(), []);
         clean();
         STORE = [stored('Ben', shift(KA, half))];
-        res = await post(W5, 'Ella', KA, {week: 5});
+        res = await post(W7, 'Ella', KA, {week: 7});
         refused(res, 'the halved keys stored');
         assert.deepStrictEqual(weekCalls(), []);
         // His own halved keys from before the week: no copy for the board (his
@@ -1464,16 +1466,16 @@ const T = {
         clean();
         STORE = [stored(
             'Ella', shift(KA, half), {created_at: '2027-01-31T22:00:00.000Z'})];
-        res = await post(W5, 'Ella', KA, {week: 5});
+        res = await post(W7, 'Ella', KA, {week: 7});
         assert(res.out.ok && res.out.kept, res.text);
         assert.deepStrictEqual(
             res.out.week, COPY, 'his own halved keys from before the week');
         clean();
         STORE = [stored('Ben', KB, {time_ms: t})];
-        res = await post(W5, 'Ella', KA, {week: 5});
+        res = await post(W7, 'Ella', KA, {week: 7});
         assert.deepStrictEqual(
             res.out.week,
-            {index: 5, counted: true, improved: true, best: t, place: 1, of: 1},
+            {index: 7, counted: true, improved: true, best: t, place: 1, of: 1},
             'another keyed ride');
         assert.strictEqual(tapeCalls().length, 2);
         assert.deepStrictEqual(said, []);
@@ -1491,13 +1493,13 @@ const T = {
           clean();
           FAIL = fail;
           STORE = [stored('Ben', B, {time_ms: msOf(A) + 300})];
-          const res = await post(W5, 'Ella', A, {week: 5});
+          const res = await post(W7, 'Ella', A, {week: 7});
           const w = JSON.stringify(fail);
           assert(
               res.out.ok === true && res.out.kept === true, w + ' ' + res.text);
           assert.deepStrictEqual(keys(res.out), NINE_WEEK, w);
           assert.deepStrictEqual(
-              res.out.week, {index: 5, counted: false, reason}, w);
+              res.out.week, {index: 7, counted: false, reason}, w);
           assert.strictEqual(rpcCalls('apex_submit').length, 1, w);
           assert.strictEqual(said.length, warned, w + ': ' + said.join(' | '));
           assert(said.every((s) => /^warn: /.test(s)), said.join(' | '));
@@ -1510,13 +1512,13 @@ const T = {
       async () => {
         const {A} = rec();
         for (const o
-                 of [{}, {week: '5'}, {week: 5.5}, {week: null}, {week: [5]},
+                 of [{}, {week: '7'}, {week: 7.5}, {week: null}, {week: [7]},
                      {week: true}]) {
           // A copy for the week there to find, were it looked for; his own:
           // none for the board.
           clean();
           STORE = [stored('Ella', A, {created_at: '2027-01-31T22:00:00.000Z'})];
-          const res = await post(W5, 'Ella', A, o);
+          const res = await post(W7, 'Ella', A, o);
           const w = JSON.stringify(o);
           assert(res.out.ok && res.out.kept, w + ' ' + res.text);
           assert.deepStrictEqual(keys(res.out), NINE, w);
@@ -1530,17 +1532,18 @@ const T = {
   'a circuit lap counts though it is no best: kept false, the chain, the week; apex_submit not asked, the week\'s RPC once; a copied lap is a copy':
       async () => {
         const {L} = rec();
-        const W0 = '2026-12-28T12:00:00Z';
+        // KW 53, week 2: Capo Vento, the Corsa, evening sun.
+        const W2 = '2026-12-28T12:00:00Z';
         const lap = {
           track: 'capovento',
           bike: 'corsa',
           lap: 1,
           chain: null,
           best: false,
-          week: 0,
+          week: 2,
         };
         clean();
-        let res = await post(W0, 'Ella', L, lap);
+        let res = await post(W2, 'Ella', L, lap);
         const t = Math.round(res.out.time * 1000);
         assert.deepStrictEqual(
             keys(res.out), ['at', 'chain', 'kept', 'ok', 'time', 'week']);
@@ -1550,7 +1553,7 @@ const T = {
             typeof res.out.chain === 'string' && Number.isInteger(res.out.at),
             res.text);
         assert.deepStrictEqual(res.out.week, {
-          index: 0,
+          index: 2,
           counted: true,
           improved: true,
           best: t,
@@ -1560,7 +1563,7 @@ const T = {
         assert.strictEqual(rpcCalls('apex_submit').length, 0);
         assert.strictEqual(rpcCalls('apex_challenge_submit').length, 1);
         assert.deepStrictEqual(rpcCalls('apex_challenge_submit')[0].body, {
-          p_week: 0,
+          p_week: 2,
           p_player: ID.Ella,
           p_track: 'capovento',
           p_bike: 'corsa',
@@ -1576,7 +1579,7 @@ const T = {
         // The same lap as a best: kept, and the week's RPC gets what
         // apex_submit gets.
         clean();
-        res = await post(W0, 'Ella', L, Object.assign({}, lap, {best: true}));
+        res = await post(W2, 'Ella', L, Object.assign({}, lap, {best: true}));
         assert.deepStrictEqual(
             keys(res.out), NINE.concat('at', 'chain', 'week').sort());
         assert.strictEqual(res.out.kept, true);
@@ -1601,7 +1604,7 @@ const T = {
         // A lap without week: as ever.
         clean();
         res = await post(
-            W0, 'Ella', L, Object.assign({}, lap, {week: undefined}));
+            W2, 'Ella', L, Object.assign({}, lap, {week: undefined}));
         assert.deepStrictEqual(
             keys(res.out), ['at', 'chain', 'kept', 'ok', 'time']);
         assert.deepStrictEqual(weekCalls(), []);
@@ -1616,12 +1619,12 @@ const T = {
           time_ms: t,
           created_at: '2026-12-28T08:00:00.000Z',
         })];
-        res = await post(W0, 'Ella', shift(L, padOther), lap);
+        res = await post(W2, 'Ella', shift(L, padOther), lap);
         assert.strictEqual(Math.round(res.out.time * 1000), t);
         assert.strictEqual(res.out.kept, false);
         assert(typeof res.out.chain === 'string', res.text);
         assert.deepStrictEqual(
-            res.out.week, {index: 0, counted: false, reason: 'copy'});
+            res.out.week, {index: 2, counted: false, reason: 'copy'});
         assert.deepStrictEqual(weekCalls(), []);
         assert.strictEqual(tapeCalls().length, 1);
       },
@@ -1630,9 +1633,9 @@ const T = {
         const {A, B} = rec();
         const t = msOf(A);
         clean();
-        const one = await post(W5, 'Ella', A, {week: 5});
+        const one = await post(W7, 'Ella', A, {week: 7});
         assert.deepStrictEqual(one.out.week, {
-          index: 5,
+          index: 7,
           counted: true,
           improved: true,
           best: t,
@@ -1640,9 +1643,9 @@ const T = {
           of: 1,
         });
         // His own run of this week is stored now: not a copy of it.
-        const again = await post(W5, 'Ella', A, {week: 5});
+        const again = await post(W7, 'Ella', A, {week: 7});
         assert.deepStrictEqual(again.out.week, {
-          index: 5,
+          index: 7,
           counted: true,
           improved: false,
           best: t,
@@ -1651,9 +1654,9 @@ const T = {
         });
         assert.strictEqual(again.out.improved, false);
         // Ella's stored ride is near: looked at, no copy.
-        const ben = await post(W5, 'Ben', B, {week: 5});
+        const ben = await post(W7, 'Ben', B, {week: 7});
         assert.deepStrictEqual(ben.out.week, {
-          index: 5,
+          index: 7,
           counted: true,
           improved: true,
           best: msOf(B),
@@ -1661,9 +1664,9 @@ const T = {
           of: 2,
         });
         assert(msOf(B) < t);
-        const third = await post(W5, 'Ella', A, {week: 5});
+        const third = await post(W7, 'Ella', A, {week: 7});
         assert.deepStrictEqual(third.out.week, {
-          index: 5,
+          index: 7,
           counted: true,
           improved: false,
           best: t,
@@ -1679,9 +1682,9 @@ const T = {
   'headers, method, secrets: no-store with player, public without; POST 405; no secret and no player id in any answer':
       async () => {
         clean();
-        WEEKS[2] = NAMES.map((n, k) => row(n, 80000 + k * 1000));
-        WEEKS[1] = WEEKS[2];
-        WINS = [{player_id: ID.Anna, wins: 2, last_week: 1}];
+        WEEKS[4] = NAMES.map((n, k) => row(n, 80000 + k * 1000));
+        WEEKS[3] = WEEKS[4];
+        WINS = [{player_id: ID.Anna, wins: 2, last_week: 3}];
         const at = '2027-01-12T12:00:00Z';
         assert.strictEqual(
             (await ask(at, {player: ID.Cleo})).headers['Cache-Control'],
@@ -1783,10 +1786,10 @@ const T = {
             (await get(at, ranksMod, 'api/ranks.js', {
               ids: [ID.Anna, ID.Ben, ID.Cleo].join(','),
             })).players;
-        const at = '2027-01-12T12:00:00Z';  // (index 2)
+        const at = '2027-01-12T12:00:00Z';  // (index 4)
         clean();
         BOARD = board;
-        WINS = [{player_id: ID.Anna, wins: 2, last_week: 3}];
+        WINS = [{player_id: ID.Anna, wins: 2, last_week: 5}];
         assert.deepStrictEqual(
             await rows(at),
             ROWS.map(
@@ -1796,8 +1799,8 @@ const T = {
             await players(at),
             Object.assign(
                 {}, PLAYERS,
-                {[ID.Anna]: Object.assign({}, ANNA, {wins: 2, lastWin: 3})}));
-        assert.deepStrictEqual(winsCalls().map((c) => c.body), [{p_before: 2}]);
+                {[ID.Anna]: Object.assign({}, ANNA, {wins: 2, lastWin: 5})}));
+        assert.deepStrictEqual(winsCalls().map((c) => c.body), [{p_before: 4}]);
         assert.deepStrictEqual(said, []);
         // The wins RPC failing: rows and players exactly as before.
         clean();
@@ -1819,9 +1822,12 @@ const T = {
         // A test week: no wins asked.
         clean();
         BOARD = board;
-        WINS = [{player_id: ID.Anna, wins: 2, last_week: 3}];
-        assert.deepStrictEqual(await rows('2026-12-14T12:00:00Z'), ROWS);
-        assert.deepStrictEqual(await players('2026-12-14T12:00:00Z'), PLAYERS);
+        WINS = [{player_id: ID.Anna, wins: 2, last_week: 5}];
+        assert.deepStrictEqual(await rows('2026-12-07T12:00:00Z'), ROWS);
+        assert.deepStrictEqual(await players('2026-12-07T12:00:00Z'), PLAYERS);
+        // Week 0: none finished yet, no wins asked.
+        assert.deepStrictEqual(await rows('2026-12-17T12:00:00Z'), ROWS);
+        assert.deepStrictEqual(await players('2026-12-17T12:00:00Z'), PLAYERS);
         assert.deepStrictEqual(winsCalls(), []);
       },
   'vercel.json makes it a function with the road files (8 in all); the lobby test server answers it 503':

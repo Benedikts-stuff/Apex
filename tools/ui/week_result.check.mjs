@@ -63,7 +63,7 @@ const INIT = `(() => {
     if (!s.includes('/api/')) return rf(u, o);
     window.__urls.push(s);
     if (s.includes('/api/config')) return json({ physics: window.AX && AX.PHYSICS });
-    if (s.includes('/api/challenge')) { const w = AX.Challenge.at(-2); return json({ available: true, week: w, rows: [], me: null, of: 0, prev: null, now: w.start + 13 * 3600e3 + (Date.now() - ${
+    if (s.includes('/api/challenge')) { const w = AX.Challenge.at(0); return json({ available: true, week: w, rows: [], me: null, of: 0, prev: null, now: w.start + 13 * 3600e3 + (Date.now() - ${
     AT}) }); }
     if (s.includes('/api/run')) return window.__run ? json(window.__run) : json({ error: 'no answer set' }, 500);
     if (s.includes('/api/ranks')) { const ids = (new URL(s, location.href).searchParams.get('ids') || '').split(','), players = {};
@@ -110,7 +110,7 @@ try {
   const M = await page.ev('AX.Medals.times("saetta", "pass")');
   const T1 = Math.round((M.g - 0.2) * 1000) / 1000;
   const W5 = await page.ev(
-      '(() => { const w = AX.Challenge.at(5); return { index: w.index, kw: w.kw, test: w.test, combo: w.combo }; })()');
+      '(() => { const w = AX.Challenge.at(7); return { index: w.index, kw: w.kw, test: w.test, combo: w.combo }; })()');
   const toMenu = async () => {
     await page.ev('APEX._ui.toMenu()');
     await page.waitFor(
@@ -149,7 +149,7 @@ try {
         improved ?
             T1 + 1 :
             T1 - 0.5}; APEX.subArgs = { track: 'pass', bike: 'saetta', time: ${
-        T1}, tape: ${TAPE}, week: 5, wkTest: ${test} }; APEX.sub = null;
+        T1}, tape: ${TAPE}, week: 7, wkTest: ${test} }; APEX.sub = null;
       document.getElementById('menu').classList.add('hidden'); APEX._ui.showResults(); APEX._ui.submitRun(); })()`);
     await page.waitFor('APEX.sub && APEX.sub.state === "ok"', 15000);
     if (improved) {
@@ -187,7 +187,7 @@ try {
   // ---- Place 1, no wins yet: the emblem for 1 (SMARAGD), whole.
   let r = await results(
       {
-        index: 5,
+        index: 7,
         counted: true,
         improved: true,
         best: Math.round(T1 * 1000),
@@ -245,7 +245,7 @@ try {
 
   // ---- Place 3 of 9: faded, the other line.
   r = await results(
-      {index: 5, counted: true, improved: false, best: 80000, place: 3, of: 9});
+      {index: 7, counted: true, improved: false, best: 80000, place: 3, of: 9});
   ok(r.has && r.dim && r.cls === 'champ-big champ-s1' && r.n === '1' &&
          r.place === 'WOCHE · Platz 3 von 9' && r.small === CHASE,
      'place 3 of 9: the emblem for 1, WOCHE · Platz 3 von 9, under it ' +
@@ -264,7 +264,7 @@ try {
   for (const pl of [1, 3]) {
     r = await results(
         {
-          index: 5,
+          index: 7,
           counted: true,
           improved: false,
           best: 80000,
@@ -284,7 +284,7 @@ try {
   // ---- Your wins: 1 win, the emblem for 2; 4 wins, the one for 5 (its rays
   // still).
   r = await results(
-      {index: 5, counted: true, improved: false, best: 80000, place: 1, of: 4},
+      {index: 7, counted: true, improved: false, best: 80000, place: 1, of: 4},
       {wins: 1});
   ok(r.has && !r.dim && r.n === '2' && r.cls === 'champ-big champ-s2' &&
          r.title === 'SAPHIR' && r.small === HOLD,
@@ -292,7 +292,7 @@ try {
          JSON.stringify({n: r.n, cls: r.cls, title: r.title}) + ')');
   await toMenu();
   r = await results(
-      {index: 5, counted: true, improved: false, best: 80000, place: 2, of: 4},
+      {index: 7, counted: true, improved: false, best: 80000, place: 2, of: 4},
       {wins: 4});
   ok(r.has && r.dim && r.n === '5' && r.cls === 'champ-big champ-s4' &&
          r.title === 'DIAMANT' && r.rays === 'none' && r.anim === 0,
@@ -304,7 +304,7 @@ try {
 
   // ---- Not counted: no emblem.
   for (const reason of ['late', 'off', 'error', 'copy', 'combo']) {
-    r = await results({index: 5, counted: false, reason});
+    r = await results({index: 7, counted: false, reason});
     ok(!r.has && r.champs === 0 &&
            ![HOLD, CHASE, TESTL].some((t) => r.text.includes(t)),
        reason + ': no emblem, no small line (' + r.text.slice(0, 70) + ')');

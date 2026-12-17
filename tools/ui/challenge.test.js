@@ -3,7 +3,7 @@
  * list of the weeks' combinations and the week math.
  *
  * A week starts Monday 00:00 Europe/Berlin, with summer time; week 0 is the
- * one from Monday 28.12.2026, a week before it is a test week (index < 0).
+ * one from Monday 14.12.2026, a week before it is a test week (index < 0).
  * Intl is only the oracle here: the module itself uses none. Runs in Node, no
  * browser; exits with 1 if any test fails:
  *
@@ -48,64 +48,86 @@ const berlin = (t) => {
 };
 const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const T = {
-  'week 0: Monday 28.12.2026 00:00 in Berlin (23:00 UTC the day before) to the next Monday, KW 53 of 2026, capovento / corsa / violet':
+  'week 0: Monday 14.12.2026 00:00 in Berlin (23:00 UTC the day before) to the next Monday, KW 51 of 2026, capovento / saetta / blue':
       () => {
-        const t = Date.parse('2026-12-27T23:00:00Z');
+        const t = Date.parse('2026-12-13T23:00:00Z');
         assert.strictEqual(C.EPOCH, t);
         assert.deepStrictEqual(C.week(t), {
           index: 0,
-          kw: 53,
+          kw: 51,
           year: 2026,
           test: false,
           start: t,
-          end: Date.parse('2027-01-03T23:00:00Z'),
-          combo: combo('capovento', 'corsa', 'violet'),
+          end: Date.parse('2026-12-20T23:00:00Z'),
+          combo: combo('capovento', 'saetta', 'blue'),
         });
       },
-  'the last ms before week 0: index -1, KW 52, a test week, LIST[15]': () => {
-    const w = C.week(Date.parse('2026-12-27T22:59:59.999Z'));
-    assert.strictEqual(w.index, -1);
-    assert.strictEqual(w.kw, 52);
-    assert.strictEqual(w.year, 2026);
-    assert.strictEqual(w.test, true);
-    assert.deepStrictEqual(w.combo, C.LIST[15]);
-    assert.strictEqual(w.end, C.EPOCH);
-  },
-  'KW 51 (the week of 14.12.2026): index -2, capovento / saetta / blue, from Monday 00:00 in Berlin':
+  'now (Thursday 17.12.2026): week 0, not a test week, capovento / saetta / blue':
       () => {
-        const w = C.week(Date.parse('2026-12-14T12:00:00Z'));
-        assert.strictEqual(w.index, -2);
+        const w = C.week(Date.parse('2026-12-17T12:00:00Z'));
+        assert.strictEqual(w.index, 0);
         assert.strictEqual(w.kw, 51);
-        assert.strictEqual(w.test, true);
+        assert.strictEqual(w.test, false);
         assert.deepStrictEqual(w.combo, combo('capovento', 'saetta', 'blue'));
-        assert.strictEqual(w.start, Date.parse('2026-12-13T23:00:00Z'));
+        assert.strictEqual(w.start, C.EPOCH);
       },
-  'KW 1 of 2027: index 1, kesselberg / duetto / blue': () => {
-    const w = C.week(Date.parse('2027-01-04T00:00:00Z'));
+  'the last minute and ms before week 0: index -1, KW 50, a test week, LIST[15]':
+      () => {
+        for (const at of ['2026-12-13T22:59:00Z', '2026-12-13T22:59:59.999Z']) {
+          const w = C.week(Date.parse(at));
+          assert.strictEqual(w.index, -1, at);
+          assert.strictEqual(w.kw, 50, at);
+          assert.strictEqual(w.year, 2026, at);
+          assert.strictEqual(w.test, true, at);
+          assert.deepStrictEqual(w.combo, C.LIST[15], at);
+          assert.strictEqual(w.end, C.EPOCH, at);
+        }
+      },
+  'KW 52 (the week of 21.12.2026): index 1, mesaroja / terra / violet': () => {
+    const w = C.week(Date.parse('2026-12-21T12:00:00Z'));
     assert.strictEqual(w.index, 1);
+    assert.strictEqual(w.kw, 52);
+    assert.strictEqual(w.test, false);
+    assert.deepStrictEqual(w.combo, combo('mesaroja', 'terra', 'violet'));
+    assert.strictEqual(w.start, Date.parse('2026-12-20T23:00:00Z'));
+  },
+  'KW 53 (the week of 28.12.2026): index 2, capovento / corsa / violet, as before week 0 moved':
+      () => {
+        const w = C.week(Date.parse('2026-12-28T12:00:00Z'));
+        assert.strictEqual(w.index, 2);
+        assert.strictEqual(w.kw, 53);
+        assert.strictEqual(w.year, 2026);
+        assert.strictEqual(w.test, false);
+        assert.deepStrictEqual(w.combo, combo('capovento', 'corsa', 'violet'));
+        assert.strictEqual(w.start, Date.parse('2026-12-27T23:00:00Z'));
+        assert.strictEqual(w.end, Date.parse('2027-01-03T23:00:00Z'));
+      },
+  'KW 1 of 2027: index 3, kesselberg / duetto / blue': () => {
+    const w = C.week(Date.parse('2027-01-04T00:00:00Z'));
+    assert.strictEqual(w.index, 3);
     assert.strictEqual(w.kw, 1);
     assert.strictEqual(w.year, 2027);
     assert.strictEqual(w.test, false);
     assert.deepStrictEqual(w.combo, combo('kesselberg', 'duetto', 'blue'));
   },
-  'summer time starts (28.3.2027): week 13 starts at 22:00 UTC, week 12 is an hour short':
+  'summer time starts (28.3.2027): week 15 starts at 22:00 UTC, week 14 is an hour short':
       () => {
         assert.strictEqual(
-            C.week(Date.parse('2027-03-28T21:59:59.999Z')).index, 12);
+            C.week(Date.parse('2027-03-28T21:59:59.999Z')).index, 14);
         assert.strictEqual(
-            C.week(Date.parse('2027-03-28T22:00:00Z')).index, 13);
-        assert.strictEqual(C.at(13).start, Date.parse('2027-03-28T22:00:00Z'));
-        const w = C.at(12);
+            C.week(Date.parse('2027-03-28T22:00:00Z')).index, 15);
+        assert.strictEqual(C.at(15).start, Date.parse('2027-03-28T22:00:00Z'));
+        const w = C.at(14);
         assert.strictEqual(w.end - w.start, WEEK - HOUR);
       },
-  'summer time ends (31.10.2027): week 44 starts at 23:00 UTC, week 43 is an hour long':
+  'summer time ends (31.10.2027): week 46 starts at 23:00 UTC, week 45 is an hour long':
       () => {
         assert.strictEqual(
-            C.week(Date.parse('2027-10-31T22:59:59.999Z')).index, 43);
+            C.week(Date.parse('2027-10-31T22:59:59.999Z')).index, 45);
         assert.strictEqual(
-            C.week(Date.parse('2027-10-31T23:00:00Z')).index, 44);
-        assert.strictEqual(C.at(44).start, Date.parse('2027-10-31T23:00:00Z'));
-        const w = C.at(43);
+            C.week(Date.parse('2027-10-31T23:00:00Z')).index, 46);
+        assert.strictEqual(C.at(46).start, Date.parse('2027-10-31T23:00:00Z'));
+        const w = C.at(45);
         assert.strictEqual(w.end - w.start, WEEK + HOUR);
       },
   'wraps: week 16 rides LIST[0] again, week -17 LIST[15]': () => {
@@ -116,7 +138,7 @@ const T = {
       () => {
         const from = Date.UTC(2026, 0, 1);
         const to = Date.UTC(2031, 0, 1);
-        const MON0 = Date.UTC(2026, 11, 28);
+        const MON0 = Date.UTC(2026, 11, 14);
         const offsets = new Set();
         // Instants whose Berlin date is not their UTC date (the offset decides
         // the day).
@@ -151,10 +173,10 @@ const T = {
         assert.strictEqual(C.LIST.length, 16);
         assert.strictEqual(
             C.LIST.map((c) => c.track + ' ' + c.bike + ' ' + c.sky).join(' · '),
-            'capovento corsa violet · kesselberg duetto blue · waldring fumo violet · mesaroja strada rain · ' +
-                'waldmoto supermoto violet · pass saetta blue · capovento tempesta rain · waldring corsa blue · ' +
-                'oberjoch terra violet · mesaroja fumo violet · waldmoto duetto blue · pass rally violet · ' +
-                'waldring tempesta rain · kesselberg strada violet · capovento saetta blue · mesaroja terra violet');
+            'capovento saetta blue · mesaroja terra violet · capovento corsa violet · kesselberg duetto blue · ' +
+                'waldring fumo violet · mesaroja strada rain · waldmoto supermoto violet · pass saetta blue · ' +
+                'capovento tempesta rain · waldring corsa blue · oberjoch terra violet · mesaroja fumo violet · ' +
+                'waldmoto duetto blue · pass rally violet · waldring tempesta rain · kesselberg strada violet');
         C.LIST.forEach((c, i) => {
           assert(AX.TRACKS[c.track], i + ': track ' + c.track);
           assert(AX.BIKES[c.bike], i + ': bike ' + c.bike);
@@ -187,15 +209,16 @@ const T = {
         assert.deepStrictEqual(C.left(-5), {d: 0, h: 0, m: 0});
       },
   'matches: the week\'s track, bike and weather, and only those': () => {
-    assert.strictEqual(C.matches(0, 'capovento', 'corsa', 'dry'), true);
-    assert.strictEqual(C.matches(0, 'capovento', 'corsa', 'wet'), false);
-    assert.strictEqual(C.matches(0, 'capovento', 'strada', 'dry'), false);
+    assert.strictEqual(C.matches(0, 'capovento', 'saetta', 'dry'), true);
+    assert.strictEqual(C.matches(0, 'capovento', 'saetta', 'wet'), false);
+    assert.strictEqual(C.matches(0, 'capovento', 'corsa', 'dry'), false);
+    assert.strictEqual(C.matches(2, 'capovento', 'corsa', 'dry'), true);
     // The list wraps.
-    assert.strictEqual(C.matches(16, 'capovento', 'corsa', 'dry'), true);
+    assert.strictEqual(C.matches(16, 'capovento', 'saetta', 'dry'), true);
     // Only a whole number is a week, nothing coerced (the server's gate).
     for (const index of ['0', 0.5, null, undefined, [0], true, NaN, Infinity]) {
       assert.strictEqual(
-          C.matches(index, 'capovento', 'corsa', 'dry'), false, String(index));
+          C.matches(index, 'capovento', 'saetta', 'dry'), false, String(index));
     }
   },
 };

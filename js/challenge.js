@@ -3,7 +3,7 @@
  * week, from a list of 16 that starts over at its end.
  *
  * A week starts Monday 00:00 Europe/Berlin, with summer time. Week 0 is the
- * one from Monday 28.12.2026 (ISO KW 53); a week before it is a test week
+ * one from Monday 14.12.2026 (ISO KW 51); a week before it is a test week
  * (index < 0: the list runs, the card says TESTWOCHE, it never makes a win).
  * Only this module computes weeks, and with no Intl: Berlin is UTC+1, and
  * UTC+2 under the EU rule, from the last Sunday of March 01:00 UTC to the last
@@ -16,9 +16,13 @@
 'use strict';
 const AX = root.AX;
 
-// The weeks' combinations, index 0 the week from 28.12.2026. sky is one of
-// S.sky ('violet' evening sun, 'blue' clear, 'rain' wet).
+// The weeks' combinations, index 0 the week from 14.12.2026. sky is one of
+// S.sky ('violet' evening sun, 'blue' clear, 'rain' wet). Week 0 was moved
+// from 28.12.2026 to 14.12.2026 with the list turned by two, so every
+// calendar week kept its combination.
 const LIST = [
+  ['capovento', 'saetta', 'blue'],
+  ['mesaroja', 'terra', 'violet'],
   ['capovento', 'corsa', 'violet'],
   ['kesselberg', 'duetto', 'blue'],
   ['waldring', 'fumo', 'violet'],
@@ -33,18 +37,16 @@ const LIST = [
   ['pass', 'rally', 'violet'],
   ['waldring', 'tempesta', 'rain'],
   ['kesselberg', 'strada', 'violet'],
-  ['capovento', 'saetta', 'blue'],
-  ['mesaroja', 'terra', 'violet'],
 ].map(([track, bike, sky]) => Object.freeze({track, bike, sky}));
 // Shared by every week, the server's and the browser's: nobody changes it
 // in passing.
 Object.freeze(LIST);
-// Monday 28.12.2026 00:00 in Berlin (winter time): the start of week 0.
-const EPOCH = Date.UTC(2026, 11, 27, 23);
+// Monday 14.12.2026 00:00 in Berlin (winter time): the start of week 0.
+const EPOCH = Date.UTC(2026, 11, 13, 23);
 const DAY = 86400000;
 const HOUR = 3600000;
 // The same Monday as a day number of the wall clock.
-const DAY0 = Date.UTC(2026, 11, 28) / DAY;
+const DAY0 = Date.UTC(2026, 11, 14) / DAY;
 
 // The last Sunday of a month (0-based) at 01:00 UTC: when summer time
 // starts (March) and ends (October).
@@ -77,7 +79,7 @@ const Challenge = {
   },
   /**
    * A week by its index.
-   * @param {number} index The week index (0 the week from 28.12.2026,
+   * @param {number} index The week index (0 the week from 14.12.2026,
    *     negative a test week).
    * @return {{index: number, kw: number, year: number, test: boolean,
    *     start: number, end: number, combo: !Object}} kw and year are the ISO

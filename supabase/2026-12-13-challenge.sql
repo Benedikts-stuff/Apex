@@ -11,7 +11,7 @@ begin;
 
 -- one row per week and player: his best time that week, and what he rode it with
 create table if not exists public.challenge_runs (
-  week         integer not null,                      -- js/challenge.js index: 0 is the week from 28.12.2026, below 0 a test week
+  week         integer not null,                      -- js/challenge.js index: 0 is the week from 14.12.2026, below 0 a test week
   player_id    uuid not null references public.players(id) on delete cascade,
   track        text not null,                         -- the week's track, bike and weather, as the server checked them
   bike         text not null,

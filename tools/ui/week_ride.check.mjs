@@ -24,11 +24,11 @@
  *
  * Checks (UI text in German):
  * - START in WOCHE (KW 51: Capo Vento, the Saetta, clear) by Enter: G.week
- *   KW 51 (index -2), S the week's; the ride (its chain with the week,
- *   weekTag -2); a save() in it (C, the camera) leaves your own in
- *   apex3_settings; a reload in it gives S your own. START by the pad's Start:
- *   the ride; toMenu: S your own, G.week null, the pick still WOCHE, the Saetta
- *   on the stand, the week asked again.
+ *   KW 51 (index 0: week 0, no test week), S the week's; the ride (its
+ *   chain with the week, weekTag 0); a save() in it (C, the camera) leaves
+ *   your own in apex3_settings; a reload in it gives S your own. START by
+ *   the pad's Start: the ride; toMenu: S your own, G.week null, the pick
+ *   still WOCHE, the Saetta on the stand, the week asked again.
  * - A failed world load (KW 1, the Kesselberg's world file 404): START (a
  *   click) gives 'Streckendaten fehlen', the menu, G.week null, your own in S
  *   and stored; a second START the same; ZEITFAHREN then rides the Pass,
@@ -37,7 +37,7 @@
  * - START after the end (the server's clock past KW 51's end): G.week the next
  *   week (KW 52, Mesa Roja, the TERRA, golden hour); dropped at once (toMenu
  *   while it loads): your own back.
- * - An open road's week (index 5): the body has week 5; the results' line
+ * - An open road's week (index 7, KW 5): the body has week 7; the results' line
  *   after the moment (.res-up) and before NEUE BESTZEIT: place 1 of 4
  *   PLATZ 1 DER WOCHE in bold, place 3 of 9 WOCHE · Platz 3 von 9, late
  *   NEUE WOCHE · DIESE ZEIT ZÄHLT NUR IN DER BESTENLISTE, off and error
@@ -45,8 +45,8 @@
  *   WOCHE · KW 5; a counted, better week asks the week again.
  * - A plain ZEITFAHREN run: no week in the body, no week line, the kicker
  *   ZEITFAHREN.
- * - Laps (G.chain.week -2, through chainPump): a lap that is no best but the
- *   week's better place: a purple PLATZ 1 DER WOCHE, the body week -2; a kept,
+ * - Laps (G.chain.week 0, through chainPump): a lap that is no best but the
+ *   week's better place: a purple PLATZ 1 DER WOCHE, the body week 0; a kept,
  *   better lap with a better week: only the week's toast (WOCHE · Platz 2 von
  *   5, no BESTENLISTE · Platz), the tier's toast 2.2 s or more later; two late
  *   laps: one warn toast.
@@ -101,7 +101,7 @@ const INIT = `(() => {
     window.__urls.push(s);
     if (s.includes('/api/config')) return json({ physics: window.AX && AX.PHYSICS });
     if (s.includes('/api/challenge')) {
-      window.__asked.push(s); if (!window.__week) window.__setWeek(-2);
+      window.__asked.push(s); if (!window.__week) window.__setWeek(0);
       const w = window.__week, answer = () => res(Object.assign({}, w.body, { now: w.srv + (Date.now() - w.set) }));
       if (localStorage.getItem('__holdWk')) return new Promise((r) => { window.__relWk = () => { window.__relWk = null; r(answer()); }; });
       return Promise.resolve(answer());
@@ -219,7 +219,7 @@ try {
       page.ev('window.__toasts.filter((s) => s.cls.includes("show"))');
 
   ok(await S('pick') === 'week' && await mine() === OWN &&
-         await page.ev('APEX._week.j.week.index') === -2,
+         await page.ev('APEX._week.j.week.index') === 0,
      'it opens on WOCHE with your Pass, Strada and golden hour, the server on KW 51 (' +
          await mine() + ')');
 
@@ -227,12 +227,12 @@ try {
   await enterStart();
   const w51 = await week();
   ok(w51 === JSON.stringify({
-    index: -2,
+    index: 0,
     kw: 51,
-    test: true,
+    test: false,
     combo: {track: 'capovento', bike: 'saetta', sky: 'blue'},
   }),
-     'Enter on START: G.week is KW 51, index -2, a test week, Capo Vento / Saetta / clear (' +
+     'Enter on START: G.week is KW 51, index 0, not a test week, Capo Vento / Saetta / clear (' +
          w51 + ')');
   ok(await cur() === 'capovento,saetta,blue' && await started(),
      '... S holds the week\'s combination, and the ride starts (' +
@@ -242,10 +242,10 @@ try {
          'pass,strada,violet,week,tt',
      '... stored: still your own, the pick WOCHE, the mode tt');
   ok(await ride(page) === 'riding', 'the ride of KW 51 begins');
-  ok(await tag() === -2 &&
+  ok(await tag() === 0 &&
          await page.ev(
-             '!!APEX.chain && APEX.chain.week === -2 && APEX.chain.track === "capovento" && APEX.chain.bike === "saetta"'),
-     'riding: weekTag() -2, the laps\' chain carries week -2 on the week\'s track and bike');
+             '!!APEX.chain && APEX.chain.week === 0 && APEX.chain.track === "capovento" && APEX.chain.bike === "saetta"'),
+     'riding: weekTag() 0, the laps\' chain carries week 0 on the week\'s track and bike');
   const cam0 = await page.ev(
       'JSON.parse(localStorage.getItem("apex3_settings")).cam || "chase"');
   await page.key('KeyC');
@@ -278,13 +278,13 @@ try {
   await frames(3);
   await page.pad(null);
   await frames(2);
-  ok(await started() && JSON.parse(await week() || '{}').index === -2 &&
+  ok(await started() && JSON.parse(await week() || '{}').index === 0 &&
          await cur() === 'capovento,saetta,blue',
      'the pad\'s Start: the ride of KW 51 (' + await week() + ')');
   await page.ev(
       'APEX._manual = false; APEX._noRender = false; APEX._r.frame(performance.now())');
-  ok(await ride(page) === 'riding' && await tag() === -2,
-     'riding again: weekTag() -2');
+  ok(await ride(page) === 'riding' && await tag() === 0,
+     'riding again: weekTag() 0');
   const n0 = await page.ev('window.__asked.length');
   await toMenu();
   await page.waitFor('AX.Garage.id === "saetta"', 20000).catch(() => {});
@@ -300,7 +300,7 @@ try {
      '... the week asked again (WEEK.t = 0)');
 
   // ---- A failed world load (KW 1: the Kesselberg, its world file 404).
-  await setWeek(1);
+  await setWeek(3);
   await page.ev('window.__noWorld = true');
   ok(!(await page.ev('AX.Assets.worldReady("kesselberg")')),
      'the Kesselberg\'s world is not in yet');
@@ -332,28 +332,28 @@ try {
   await page.ev(
       'document.querySelector("#mMain [data-pick=week]").click(); window.__noWorld = false');
   await clickStart();
-  ok(JSON.parse(await week() || '{}').index === 1 &&
+  ok(JSON.parse(await week() || '{}').index === 3 &&
          await cur() === 'kesselberg,duetto,blue',
      'the world file back: START rides KW 1, the Kesselberg, the Duetto, clear (' +
          await week() + ')');
   const kr = await ride(page, 600000);
   ok(kr === 'riding' &&
          await page.ev('APEX.track && APEX.track.id') === 'kesselberg' &&
-         await tag() === 1,
-     '... riding the Kesselberg, weekTag() 1 (' + kr + ')');
+         await tag() === 3,
+     '... riding the Kesselberg, weekTag() 3 (' + kr + ')');
   await toMenu();
   ok(await mine() === OWN && await week() === null,
      '... after toMenu your own again (' + await mine() + ')');
 
   // ---- START after the end: the server's clock past KW 51's end.
-  await setWeek(-2, '7 * 86400e3 + 60e3');
+  await setWeek(0, '7 * 86400e3 + 60e3');
   await enterStart();
   const nx = await week();
   const nxc = await cur();
   ok(nx === JSON.stringify({
-    index: -1,
+    index: 1,
     kw: 52,
-    test: true,
+    test: false,
     combo: {track: 'mesaroja', bike: 'terra', sky: 'violet'},
   }) && nxc === 'mesaroja,terra,violet',
      'START after the week\'s end: the next week, KW 52, Mesa Roja / TERRA / golden hour (' +
@@ -362,9 +362,9 @@ try {
   ok(await mine() === OWN && await week() === null,
      '... dropped at once (toMenu while it loads): your own back, no week (' +
          await mine() + ')');
-  await setWeek(-2);
+  await setWeek(0);
 
-  // ---- An open road's week (index 5): the body, the results' line, the
+  // ---- An open road's week (index 7, KW 5): the body, the results' line, the
   // kicker.
   const M = await page.ev('AX.Medals.times("saetta", "pass")');
   const T1 = Math.round((M.g - 0.2) * 1000) / 1000;
@@ -406,12 +406,12 @@ try {
     return page.ev(ON);
   };
   const W5 = await page.ev(
-      '(() => { const w = AX.Challenge.at(5); return { index: w.index, kw: w.kw, test: w.test, combo: w.combo }; })()');
+      '(() => { const w = AX.Challenge.at(7); return { index: w.index, kw: w.kw, test: w.test, combo: w.combo }; })()');
   const asked0 = await page.ev('window.__asked.length');
   const runs0 = await page.ev('window.__bodies.length');
   let r = await results(
       {
-        index: 5,
+        index: 7,
         counted: true,
         improved: true,
         best: Math.round(T1 * 1000),
@@ -420,9 +420,9 @@ try {
       },
       true, W5);
   const body = await page.ev('window.__bodies[window.__bodies.length - 1]');
-  ok(await page.ev('window.__bodies.length') === runs0 + 1 && body.week === 5 &&
+  ok(await page.ev('window.__bodies.length') === runs0 + 1 && body.week === 7 &&
          body.track === 'pass' && body.bike === 'saetta',
-     'an open road\'s WOCHE run: the body has week 5 (' +
+     'an open road\'s WOCHE run: the body has week 7 (' +
          JSON.stringify({week: body.week, track: body.track}) + ')');
   ok(r.up === 0 && r.first > r.up && r.best > r.first && r.bold,
      'place 1 of 4: PLATZ 1 DER WOCHE in bold, after the moment (.res-up) and before NEUE BESTZEIT IN DER BESTENLISTE (' +
@@ -446,7 +446,7 @@ try {
            [
              'place 3 of 9',
              {
-               index: 5,
+               index: 7,
                counted: true,
                improved: false,
                best: 80000,
@@ -457,21 +457,21 @@ try {
            ],
            [
              'late',
-             {index: 5, counted: false, reason: 'late'},
+             {index: 7, counted: false, reason: 'late'},
              'NEUE WOCHE · DIESE ZEIT ZÄHLT NUR IN DER BESTENLISTE',
            ],
            [
              'off',
-             {index: 5, counted: false, reason: 'off'},
+             {index: 7, counted: false, reason: 'off'},
              'WOCHENLISTE GERADE NICHT VERFÜGBAR',
            ],
            [
              'error',
-             {index: 5, counted: false, reason: 'error'},
+             {index: 7, counted: false, reason: 'error'},
              'WOCHENLISTE GERADE NICHT VERFÜGBAR',
            ],
-           ['combo', {index: 5, counted: false, reason: 'combo'}, null],
-           ['copy', {index: 5, counted: false, reason: 'copy'}, null]]) {
+           ['combo', {index: 7, counted: false, reason: 'combo'}, null],
+           ['copy', {index: 7, counted: false, reason: 'copy'}, null]]) {
     await toMenu();
     r = await results(wk, false, W5);
     const has = WT.filter((t) => r.text.includes(t));
@@ -495,7 +495,7 @@ try {
          r.kicker + ' | ' + r.text.slice(0, 80) + ')');
   await toMenu();
 
-  // ---- Laps (G.chain.week -2, through chainPump).
+  // ---- Laps (G.chain.week 0, through chainPump).
   const MW = await page.ev('AX.Medals.times("saetta", "capovento")');
   const TL = Math.round((MW.g - 0.3) * 1000) / 1000;
   const chain = (q, run) => page.ev(
@@ -503,7 +503,7 @@ try {
           run};
     APEX.chain = { token: null, at: 0, q: ${
           q}, busy: false, broken: false, tries: 0, tape: ${
-          TAPE}, track: 'capovento', bike: 'saetta', best: Infinity, week: -2 }; APEX._ui.chainPump(); })()`);
+          TAPE}, track: 'capovento', bike: 'saetta', best: Infinity, week: 0 }; APEX._ui.chainPump(); })()`);
   await watchToasts();
   await chain(`[{ lap: 1, time: ${TL}, k: 12, best: false }]`, JSON.stringify({
     ok: true,
@@ -512,7 +512,7 @@ try {
     chain: 'c1',
     at: 12,
     week: {
-      index: -2,
+      index: 0,
       counted: true,
       improved: true,
       best: Math.round(TL * 1000),
@@ -525,8 +525,8 @@ try {
   let L = await toasts();
   const lb = await page.ev('window.__bodies[window.__bodies.length - 1]');
   ok(L.length === 1 && L[0].text === 'PLATZ 1 DER WOCHE' &&
-         L[0].cls.includes('purple') && lb.week === -2 && lb.lap === 1,
-     'a lap that is no best, place 1 of the week: a purple PLATZ 1 DER WOCHE, the body has week -2 (' +
+         L[0].cls.includes('purple') && lb.week === 0 && lb.lap === 1,
+     'a lap that is no best, place 1 of the week: a purple PLATZ 1 DER WOCHE, the body has week 0 (' +
          JSON.stringify(L) + ', ' + lb.week + ')');
   await watchToasts();
   await chain(`[{ lap: 2, time: ${TL}, k: 12, best: true }]`, JSON.stringify({
@@ -542,7 +542,7 @@ try {
     rank: {place: 3, of: 9},
     rankAll: {place: 3, of: 9},
     week: {
-      index: -2,
+      index: 0,
       counted: true,
       improved: true,
       best: Math.round(TL * 1000),
@@ -574,7 +574,7 @@ try {
     kept: false,
     chain: 'c3',
     at: 6,
-    week: {index: -2, counted: false, reason: 'late'},
+    week: {index: 0, counted: false, reason: 'late'},
   });
   await chain(
       `[{ lap: 1, time: ${TL}, k: 5, best: false }, { lap: 2, time: ${
@@ -602,7 +602,7 @@ try {
   await page.waitFor(
       'AX.Online.up === true && typeof window.__relWk === "function"', 30000);
   ok(await page.ev(
-         'APEX._week.j === null && APEX._week.loading && AX.Challenge.week(Date.now()).index === -1'),
+         'APEX._week.j === null && APEX._week.loading && AX.Challenge.week(Date.now()).index === 1'),
      'the week\'s first answer held, the browser\'s own clock on KW 52');
   await enterStart();
   await sleep(1000);
@@ -614,7 +614,7 @@ try {
          ', ' + JSON.stringify(wt) + ')');
   await page.ev('localStorage.removeItem("__holdWk"); window.__relWk()');
   await page.waitFor('!!APEX.week', 5000).catch(() => {});
-  ok(JSON.parse(await week() || '{}').index === -2 &&
+  ok(JSON.parse(await week() || '{}').index === 0 &&
          await cur() === 'capovento,saetta,blue' && await started(),
      'the answer let go within 3 s: the server\'s KW 51 rides, not the clock\'s KW 52 (' +
          await week() + ')');
@@ -633,7 +633,7 @@ try {
      'held again: LADE … after 1.5 s (' + hl + ', ' + hw + ', ' +
          (Date.now() - t0) + ' ms)');
   await page.waitFor('!!APEX.week', 4000).catch(() => {});
-  ok(JSON.parse(await week() || '{}').index === -1 &&
+  ok(JSON.parse(await week() || '{}').index === 1 &&
          await cur() === 'mesaroja,terra,violet',
      '... never answered: after 3 s the browser\'s own week, KW 52 (' +
          await week() + ')');
@@ -644,8 +644,8 @@ try {
       'localStorage.removeItem("__holdWk"); localStorage.removeItem("__shift"); window.__dt = -2 * ' +
       DAY + '; window.__relWk && window.__relWk()');
   await page.waitFor('!APEX._week.loading', 10000);
-  await setWeek(-2);
-  ok(await page.ev('AX.Challenge.week(Date.now()).index') === -2,
+  await setWeek(0);
+  ok(await page.ev('AX.Challenge.week(Date.now()).index') === 0,
      'the clock back on KW 51');
 
   // ---- Nameless and online: the name box first; a name starts the ride,
@@ -663,11 +663,11 @@ try {
       '(() => { const i = document.getElementById("nameIn"); i.value = "Neuling"; i.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true })); })()');
   await page.waitFor('!!APEX.week', 10000).catch(() => {});
   ok(await page.ev('AX.Online.me && AX.Online.me.name') === 'Neuling' &&
-         JSON.parse(await week() || '{}').index === -2 && await started(),
+         JSON.parse(await week() || '{}').index === 0 && await started(),
      'a name: the ride of KW 51 starts (' + await week() + ')');
   ok(await ride(page) === 'riding' &&
-         await page.ev('!!APEX.chain && APEX.chain.week === -2'),
-     '... its laps count (the chain, week -2)');
+         await page.ev('!!APEX.chain && APEX.chain.week === 0'),
+     '... its laps count (the chain, week 0)');
   await toMenu();
   await page.ev('AX.Online.me = null');
   await enterStart();
