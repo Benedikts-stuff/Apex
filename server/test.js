@@ -367,6 +367,17 @@ const T = {
         assert.strictEqual(ld['@type'], 'VideoGame');
         assert.strictEqual(ld.url, 'https://apex-moto.online/');
         assert.strictEqual(ld.offers.price, '0');
+        // Google's list has GameApplication; a trailer is the player
+        // (embedUrl), not a watch page given as the video file (contentUrl).
+        assert.strictEqual(ld.applicationCategory, 'GameApplication');
+        assert(ld.trailer.embedUrl && !ld.trailer.contentUrl);
+        // A plain link to the about pages from the game's own page (in
+        // <noscript>, outside the menu foot that legal.check.mjs pins).
+        assert(html.includes('<noscript><p class="nojs">'));
+        for (const p of ['about.html', 'kesselberg.html', 'oberjoch.html']) {
+          assert(
+              html.includes('<a href="' + p + '">'), 'index.html links ' + p);
+        }
       },
   'the pages are asked for again; no compression asked: none sent; an unchanged file answers 304':
       async () => {

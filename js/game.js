@@ -8924,7 +8924,9 @@ function copyTransfer() {
 function trackCardMain(id) {
   const d = AX.TRACKS[id];
   const tr = thumbTrack(id);
-  const len = tr.open ? (tr.finishS - (tr.startS || 0)) : tr.length;
+  // An open road: the raced stretch, start line to finish line (the line
+  // runs on 70 samples before the start and 150 past the finish).
+  const len = tr.open ? (tr.finishIdx - tr.startIdx) * tr.ds : tr.length;
   const lk = hostPicks();
   const pic = trackPic(id);
   const best = ownBest(id);
