@@ -328,9 +328,32 @@ if 'body' in STAGES:
         b0 = Vector(V(*sp(YTOP + RESV[0], s_ * RESV[1], OFFSET + RESV[2])))       # the pot's foot
         rod('resv%d' % s_, g3_(b0), g3_(b0 + upv * 0.030), [0.0115, 0.012, 0.012, 0.012], M_resv2, 'front', seg=12)
         rod('resvcap%d' % s_, g3_(b0 + upv * 0.030), g3_(b0 + upv * 0.036), [0.0128, 0.0128, 0.011], X_resvcap, 'front', seg=12)
-        rod('resvbr%d' % s_, sp(YTOP - 0.001, s_ * (RESV[1] - 0.004), OFFSET + 0.010), g3_(b0 + upv * 0.006 - Vector(V(N[0], N[1], 0)).normalized() * 0.006), 0.0035, X_mach, 'front', seg=8)
+        # its mount, as on the TEMPESTA since 17.12.: a flat machined strap up the pot's back, held by a band round the pot, its foot on a pad screwed
+        # onto the yoke's top, one mesh per side (each extra mesh costs the pack its own streams). It was a round 7 mm post from the pot's foot straight
+        # down into the plate, which from the saddle reads as the hose going through the yoke
+        px_, py_ = OFFSET + RESV[2], s_ * RESV[1]
+        h0_, h1_ = YTOP + 0.0012, YTOP + RESV[0] + 0.012                           # the strap, 2 mm thick, its face on the pot's back (r 12 mm)
+        parts_ = [plate('resvbr%d' % s_, [(h0_, py_ - 0.0055), (h1_, py_ - 0.0045), (h1_, py_ + 0.0045), (h0_, py_ + 0.0055)], 0.002, X_mach, 'front',
+                        origin=sp(0.0, 0.0, px_ - 0.013), ex=(U[0], U[1], 0), ey=(0, 0, 1), bevel=0),
+                  plate('resvpad%d' % s_, [(px_ - 0.025, py_ - 0.007), (px_ - 0.008, py_ - 0.007), (px_ - 0.008, py_ + 0.007), (px_ - 0.025, py_ + 0.007)], 0.002, X_mach, 'front',
+                        origin=sp(SY), ex=yex, ey=yey, off=-(TU2 / 2 + 0.0007), bevel=0),                  # (-: up) on the top, 1.7 mm high
+                  spin('resvpadscrew%d' % s_, sp(YTOP + 0.0017, py_, px_ - 0.019), sp(YTOP + 0.0027, py_, px_ - 0.019), [(0.0, 0.0034), (1.0, 0.0029), (1.0, 0.0)], X_mach, 'front', seg=6),
+                  spin('resvband%d' % s_, g3_(b0 + upv * 0.004), g3_(b0 + upv * 0.012), [(0.0, 0.0119), (0.0, 0.0142), (1.0, 0.0142), (1.0, 0.0119)], X_mach, 'front', seg=8)]
+        _bj = bmesh.new()
+        for o_ in parts_: _bj.from_mesh(o_.data)
+        _bj.to_mesh(parts_[0].data); _bj.free()
+        for o_ in parts_[1:]:
+            for L in ASM.values():
+                if o_ in L: L.remove(o_)
+            bpy.data.objects.remove(o_)
         mc = Mf @ Vector((0.072, -s_ * 0.032, 0.006))                             # the master cylinder's top, in the clip-on's frame
-        tube('resvline%d' % s_, [g3_(b0 - upv * 0.002), g3_(b0 - upv * 0.02 + (mc - b0) * 0.3), g3_(mc + upv * 0.012), g3_(mc)], 0.0028, X_braid, 'front', seg=6, smooth=4)
+        # the line leaves the pot's foot and goes round the yoke, not through it (it ran straight to the master cylinder, through the yoke, the fork
+        # cap and the fork tube). Under this yoke the clip-on's clamp and master cylinder fill the space round the fork tube up to the plate's
+        # underside, and the steering damper's lug hangs under its front edge: so the line stays up at the plate's height, forward-out round the
+        # front of the fork cap, 15 mm outside the plate's ring, and comes down onto the master cylinder from above
+        rp_ = lambda a, r: (s_ * (FZ + r * math.sin(math.radians(a))), OFFSET + r * math.cos(math.radians(a)))      # (out, ahead) round the fork tube
+        tube('resvline%d' % s_, [g3_(b0 - upv * 0.002), sp(YTOP + 0.012, *rp_(-35, RRG + 0.015)), sp(YB + 0.009, *rp_(20, RRG + 0.018)), sp(YB + 0.012, *rp_(55, RRG + 0.03)),
+                                 g3_(mc + upv * 0.012), g3_(mc)], 0.0028, X_braid, 'front', seg=6, smooth=4)
         # the wires from the switch housings and (right) the throttle cables, laid again for the clip-ons' new height: the switch wires down inside the
         # fork tube to the head stock, the throttle cables' loop ahead of the fork tube 4 cm lower (where it ran when the clip-ons sat low), both clear
         # of the cowl and of the steering damper across the front of the head (below) at full lock

@@ -3,7 +3,7 @@
 (function (root) { root.AX = root.AX || {}; root.AX.FILE_SIZES = {
   'assets/bike_corsa600.js': 3090791,
   'assets/bike_duetto.js': 1919096,
-  'assets/bike_fumo.js': 2911811,
+  'assets/bike_fumo.js': 2918338,
   'assets/bike_gp.js': 3299582,
   'assets/bike_rally.js': 2625101,
   'assets/bike_rr.js': 3074854,
