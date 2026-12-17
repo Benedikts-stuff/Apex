@@ -34,7 +34,8 @@ const srv = await startServer();
 let page;
 try {
   page = await openGame(srv.port, {
-    settings: {track: 'pass', bike: 'corsa', pick: 'tt', mode: 'tt', lang: 'de'},
+    settings:
+        {track: 'pass', bike: 'corsa', pick: 'tt', mode: 'tt', lang: 'de'},
     size: [1280, 720],
   });
   const ready = () => page.waitFor(
@@ -43,9 +44,8 @@ try {
   await ready();
   // Shown: in the layout and not display: none (offsetParent is null for a
   // hidden element or one inside a hidden one).
-  const shown = (id) =>
-      page.ev(`(() => { const e = document.getElementById('${
-          id}'); return !!e && !!e.offsetParent && e.offsetHeight > 0; })()`);
+  const shown = (id) => page.ev(`(() => { const e = document.getElementById('${
+      id}'); return !!e && !!e.offsetParent && e.offsetHeight > 0; })()`);
   const val = () => page.ev(
       `(() => { const r = [...document.querySelectorAll('#mList .m-item')].find((e) => e.querySelector('.lab') && e.querySelector('.lab').textContent === 'TASTENLEGENDE'); return r ? r.querySelector('.val span').textContent : null; })()`);
   const saved = () =>
@@ -89,7 +89,8 @@ try {
   ok(await val() === 'AUS', 'mouse: a click on › sets AUS');
   await page.ev('APEX._ui.menuItem("confirm")');
   await sleep(300);
-  ok(await page.ev('APEX._settings.legend') === 'off' && await saved() === 'off',
+  ok(await page.ev('APEX._settings.legend') === 'off' &&
+         await saved() === 'off',
      'BESTÄTIGEN: AUS kept and saved');
   ok(!await shown('mFoot'), 'AUS: the main screen has no footer of keys');
   if (shots) {
@@ -112,8 +113,8 @@ try {
          !await shown('hint'),
      'AUS: the run\'s start has its hint, not shown');
   // The pause's footer of keys is on its FAHRHILFEN page.
-  const aids = () => page.ev(
-      `APEX._ui.pauseItems().find((q) => q.id === 'aids').run()`);
+  const aids = () =>
+      page.ev(`APEX._ui.pauseItems().find((q) => q.id === 'aids').run()`);
   await page.ev('APEX._ui.togglePause()');
   await sleep(300);
   await aids();
@@ -136,8 +137,7 @@ try {
          'APEX._settings.legend === "on" && !document.body.classList.contains("no-legend")'),
      'AN from the pause\'s settings: the legends are back at once');
   // BESTÄTIGEN keeps it (leaving the pause would put it back).
-  await page.ev(
-      `APEX._ui.pauseItems().find((q) => q.id === 'confirm').run()`);
+  await page.ev(`APEX._ui.pauseItems().find((q) => q.id === 'confirm').run()`);
   await sleep(200);
   await aids();
   await sleep(200);
