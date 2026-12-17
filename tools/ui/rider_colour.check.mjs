@@ -58,9 +58,10 @@ try {
   });
   // Headless Chrome takes seconds to draw a frame: the steps run undrawn,
   // only the last few are drawn.
-  const step = (n, drawn = 2) => pg.ev(`(() => { const G = APEX; let t = window.__ft;
+  const step = (n, drawn = 2) =>
+      pg.ev(`(() => { const G = APEX; let t = window.__ft;
     for (let i = 0; i < ${n}; i++) { G._noRender = i < ${n} - ${
-      drawn}; t += 1000 / 60; G._r.frame(t); }
+          drawn}; t += 1000 / 60; G._r.frame(t); }
     G._noRender = false; window.__ft = t; return G.state; })()`);
   const start = async () => {
     await pg.ev(
@@ -99,8 +100,7 @@ try {
   await sleep(300);
   await step(20);
   await look('start-again');
-  await pg.ev(
-      'APEX._r.renderer.compile(APEX.world.scene, APEX._r.camera)');
+  await pg.ev('APEX._r.renderer.compile(APEX.world.scene, APEX._r.camera)');
   await step(5);
   await look('compiled');
   ok(!pg.errors().some((e) => e.startsWith('exception')),
