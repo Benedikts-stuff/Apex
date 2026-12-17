@@ -20,6 +20,9 @@ assets/*
 !impressum.html
 !datenschutz.html
 !credits.html
+!about.html
+!kesselberg.html
+!oberjoch.html
 *.md
 *.py
 *.command

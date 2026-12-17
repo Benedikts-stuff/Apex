@@ -1100,6 +1100,24 @@ const MENU_TRACKS = [
   'kesselberg',
   'oberjoch',
 ].filter((id) => AX.TRACKS[id]);
+// A link to one road (?track=kesselberg, from the about pages): the menu opens
+// on that track. An id that is not offered changes nothing. The param leaves
+// the address, so a reload or a shared link of the menu does not carry it.
+{
+  const q = new URLSearchParams(location.search);
+  const id = q.get('track');
+  if (id !== null) {
+    if (MENU_TRACKS.includes(id)) S.track = id;
+    q.delete('track');
+    const rest = q.toString();
+    try {
+      history.replaceState(
+          null, '',
+          location.pathname + (rest ? '?' + rest : '') + location.hash);
+    } catch (e) { /* file:// */
+    }
+  }
+}
 if (!MENU_TRACKS.includes(S.track)) S.track = MENU_TRACKS[0];
 // A bike that is no longer in the game (a saved choice from an old build).
 if (!AX.BIKES[S.bike]) S.bike = 'strada';

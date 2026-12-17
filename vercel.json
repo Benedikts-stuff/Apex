@@ -55,7 +55,7 @@
       ]
     },
     {
-      "source": "/(impressum|datenschutz|credits).html",
+      "source": "/(impressum|datenschutz|credits|about|kesselberg|oberjoch).html",
       "headers": [
         {
           "key": "Cache-Control",

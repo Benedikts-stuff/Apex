@@ -109,7 +109,8 @@ function accepts(req, enc) {
 // else Vercel's default (asked again, 304 when unchanged).
 function cacheOf(pathname, params) {
   if (params.has('v')) return 'public, max-age=31536000, immutable';
-  if (/^\/(index|impressum|datenschutz|credits)\.html$/.test(pathname) ||
+  if (/^\/(index|impressum|datenschutz|credits|about|kesselberg|oberjoch)\.html$/
+          .test(pathname) ||
       pathname === '/') {
     return 'no-cache';
   }

@@ -23,6 +23,11 @@ const ROOT_FILES = new Set([
   'robots.txt',
   'sitemap.xml',
   'og.jpg',
+  // The about pages (search engines read these; the game is one canvas).
+  'about.html',
+  'kesselberg.html',
+  'oberjoch.html',
+  'pages.css',
 ]);
 // Never public anywhere below the folders that follow, as in .vercelignore.
 const NEVER = /\.(md|py|html|png|pdf|mp3|wav|blend|blend1|command|map)$/i;
@@ -41,6 +46,8 @@ function isPublic(rel) {
   // The packs, the bikes, the garage: every script at the top of assets/.
   if (/^assets\/[^/]+\.js$/.test(rel)) return true;
   if (/^assets\/tracks\/[^/]+\.(webp|jpg|jpeg)$/.test(rel)) return true;
+  // The about pages' pictures.
+  if (/^img\/[^/]+\.(webp|jpg|jpeg)$/.test(rel)) return true;
   return false;
 }
 /**
@@ -55,7 +62,9 @@ function list(root) {
              path.join(root, dir), {withFileTypes: true})) {
       const rel = dir ? dir + '/' + e.name : e.name;
       if (e.isDirectory()) {
-        if (!dir && !['js', 'tracks', 'assets'].includes(e.name)) continue;
+        if (!dir && !['js', 'tracks', 'assets', 'img'].includes(e.name)) {
+          continue;
+        }
         if (dir === 'assets' && e.name !== 'tracks') continue;
         walk(rel);
       } else if (e.isFile() && isPublic(rel)) {

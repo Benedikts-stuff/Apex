@@ -323,11 +323,57 @@ const T = {
         assert(html.includes(
             '<meta property="og:image" content="https://apex-moto.online/og.jpg">'));
       },
+  'the about pages (about, kesselberg, oberjoch), their look and pictures are served and in the sitemap; index.html carries its VideoGame JSON-LD':
+      async () => {
+        const m = (await get('/sitemap.xml')).raw.toString();
+        for (const p of ['about.html', 'kesselberg.html', 'oberjoch.html']) {
+          const r = await get('/' + p);
+          assert.strictEqual(r.status, 200, p);
+          assert(/^text\/html/.test(r.h['content-type']), p);
+          assert.strictEqual(r.h['cache-control'], 'no-cache', p);
+          assert(
+              m.includes('<loc>https://apex-moto.online/' + p + '</loc>'), p);
+          const html = r.raw.toString();
+          assert(
+              html.includes(
+                  '<link rel="canonical" href="https://apex-moto.online/' + p +
+                  '">'),
+              p + ' canonical');
+          // Every local file the page loads is served.
+          for (const [, src] of html.matchAll(/(?:src|href)="([^":#]+)"/g)) {
+            const f = await get('/' + src);
+            assert.strictEqual(f.status, 200, p + ' loads ' + src);
+            if (src.startsWith('img/')) {
+              assert.strictEqual(f.h['content-type'], 'image/jpeg', src);
+              assert(f.raw.length <= 200 * 1024, src + ' over 200 KB');
+            }
+          }
+        }
+        const k = (await get('/kesselberg.html')).raw.toString();
+        assert(k.includes('href="https://apex-moto.online/?track=kesselberg"'));
+        const c = await get('/pages.css', {headers: {'Accept-Encoding': 'br'}});
+        assert.strictEqual(c.status, 200);
+        assert(/^text\/css/.test(c.h['content-type']));
+        // Pictures only, at the top of img/: nothing else there is public.
+        const {isPublic} = require('./public.js');
+        assert(isPublic('img/a.jpg') && isPublic('img/a.webp'));
+        assert(
+            !isPublic('img/a.png') && !isPublic('img/a.html') &&
+            !isPublic('img/x/a.jpg'));
+        const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+        const ld = JSON.parse(
+            html.split('<script type="application/ld+json">')[1].split(
+                '</script>')[0]);
+        assert.strictEqual(ld['@type'], 'VideoGame');
+        assert.strictEqual(ld.url, 'https://apex-moto.online/');
+        assert.strictEqual(ld.offers.price, '0');
+      },
   'the pages are asked for again; no compression asked: none sent; an unchanged file answers 304':
       async () => {
         for (const p
                  of ['/', '/index.html', '/impressum.html', '/datenschutz.html',
-                     '/credits.html']) {
+                     '/credits.html', '/about.html', '/kesselberg.html',
+                     '/oberjoch.html']) {
           const r = await get(p);
           assert.strictEqual(r.status, 200, p);
           assert.strictEqual(r.h['cache-control'], 'no-cache', p);

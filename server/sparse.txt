@@ -8,6 +8,11 @@
 /robots.txt
 /sitemap.xml
 /og.jpg
+/about.html
+/kesselberg.html
+/oberjoch.html
+/pages.css
+/img/
 /.dockerignore
 /js/
 /tracks/
