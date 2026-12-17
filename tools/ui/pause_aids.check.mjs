@@ -15,7 +15,9 @@
  * - The pause's aids are GARAGE's panel (.as-panel: the same rows, labels,
  *   width and even bars) with ZURÜCK under it, by keys, mouse and pad; it fits
  *   at 640x360, 1280x720 and 1920x1080.
- * - GARAGE's preset row: VOLL, AUS and SPORT set their electronics.
+ * - A new rider (no level saved) starts on SPORT with cornering ABS.
+ * - GARAGE's preset row: VOLL, AUS and SPORT set their electronics; SPORT's
+ *   ABS is the cornering one (js/game.js ELEC_PRESET).
  *
  * Usage:
  *     node tools/ui/pause_aids.check.mjs
@@ -107,11 +109,7 @@ try {
       track: TRACK,
       bike: BIKE,
       pick: 'tt',
-      assist: 'sport',
-      tc: 0,
-      abs: 0,
-      wc: 0,
-      eb: 1,
+      // no level and no electronics: the game starts as for a new rider
       cam: 'chase',
       sky: 'violet',
       lang: 'de',
@@ -122,11 +120,17 @@ try {
       'window.APEX && APEX._ready && APEX.state === "menu" && document.getElementById("loading").classList.contains("hidden")',
       120000);
 
-  // GARAGE's preset row: VOLL, AUS and SPORT each set their electronics.
-  // SPORT is TC 1, ABS front only, wheelie 2, engine brake medium, and the
-  // panel shows them.
   const elec = () => page.ev(
       'JSON.stringify({ tc: APEX._settings.tc, abs: APEX._settings.abs, wc: APEX._settings.wc, eb: APEX._settings.eb })');
+  // A new rider starts on SPORT with cornering ABS (Benedikt 17.12.: the
+  // middle aids, the bike slides; ABS 2 keeps the front down).
+  ok(await page.ev('APEX._settings.assist') === 'sport' &&
+         await elec() === '{"tc":1,"abs":2,"wc":2,"eb":2}',
+     'a new rider starts on SPORT: TC 1, ABS 2, WC 2, EB 2 (' + await elec() +
+         ')');
+  // GARAGE's preset row: VOLL, AUS and SPORT each set their electronics.
+  // SPORT is TC 1, cornering ABS, wheelie 2, engine brake medium, and the
+  // panel shows them.
   await page.ev(
       'APEX._ui.setTab("garage"); APEX._ms.row = "assist"; APEX._ui.renderMain()');
   await page.key('ArrowLeft');
@@ -140,12 +144,12 @@ try {
      'GARAGE: AUS sets TC 0, ABS 0, WC 0, EB 1 (' + await elec() + ')');
   await page.key('ArrowLeft');
   ok(await page.ev('APEX._settings.assist') === 'sport' &&
-         await elec() === '{"tc":1,"abs":1,"wc":2,"eb":2}',
-     'GARAGE: SPORT sets TC 1, ABS 1, WC 2, EB 2 (' + await elec() + ')');
+         await elec() === '{"tc":1,"abs":2,"wc":2,"eb":2}',
+     'GARAGE: SPORT sets TC 1, ABS 2, WC 2, EB 2 (' + await elec() + ')');
   const shown = await page.ev(
       '["tc", "abs", "wc", "eb"].map((k) => document.querySelector("#mMain .as-panel [data-row=" + k + "] .seg .on").textContent).join(" / ")');
-  ok(shown === '1 / NUR VORNE / 2 / MITTEL',
-     'GARAGE shows SPORT\'s TC 1 / NUR VORNE / 2 / MITTEL (' + shown + ')');
+  ok(shown === '1 / KURVEN-ABS / 2 / MITTEL',
+     'GARAGE shows SPORT\'s TC 1 / KURVEN-ABS / 2 / MITTEL (' + shown + ')');
   if (shots) {
     fs.mkdirSync(shots, {recursive: true});
     await page.shot(path.join(shots, 'task-10-garage-sport-1280.png'));

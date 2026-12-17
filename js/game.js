@@ -1072,10 +1072,13 @@ const S = Object.assign(
       laps: 3,
       opp: 5,
       diff: 1,
-      // New riders start on VOLL (FULL): ABS, no flip over the front on hard
-      // braking, lean limit. On AUS the newcomer test (16.12.) crashed nearly
-      // everyone at the first braking point. A saved choice stays as it is.
-      assist: 'easy',
+      // New riders start on SPORT, with its cornering ABS (ELEC_PRESET below):
+      // the middle aids, so the bike slides from the first ride (Benedikt
+      // 17.12.). VOLL (v277) held every slide nearly straight. On AUS the
+      // newcomer test (16.12.) crashed nearly everyone at the first braking
+      // point, over the front; SPORT's ABS keeps the front down. SPORT has no
+      // lean limit as VOLL has. A saved choice stays as it is.
+      assist: 'sport',
       // New riders start on the near chase cam (HECKKAMERA / TAIL CAM): it
       // looks better than VERFOLGER further back. A saved choice stays.
       cam: 'pole',
@@ -1136,9 +1139,19 @@ if (S.rumble !== 'off') S.rumble = 'on';
 // set.
 const RUMBLE_K = Array.from({length: 16}, (_, i) => (25 + 5 * i) / 100);
 if (!RUMBLE_K.includes(S.rumbleK)) S.rumbleK = AX.Rumble.GAIN;
+// The electronics each level brings: the physics' presets (AX.ELEC_PRESET),
+// but SPORT with cornering ABS (2) in place of front only. Measured 17.12. on
+// all nine bikes, the pad's brake trigger pulled fully from 90 and 130 km/h:
+// front only threw 8 and 9 of 9 over the front (the newcomer test's crash),
+// cornering ABS none; the slides stay (about 30 degrees on the throttle and on
+// the brakes leaned over, VOLL about 2 to 8). Kept here, not in js/physics.js:
+// the physics fingerprint stays, and a run's electronics come from its tape.
+const ELEC_PRESET = Object.assign({}, AX.ELEC_PRESET, {
+  sport: Object.assign({}, AX.ELEC_PRESET.sport, {abs: 2}),
+});
 // Electronics: the level's values until set.
 for (const k of ['tc', 'abs', 'wc', 'eb']) {
-  if (S[k] == null) S[k] = (AX.ELEC_PRESET[S.assist] || AX.ELEC_PRESET.pro)[k];
+  if (S[k] == null) S[k] = (ELEC_PRESET[S.assist] || ELEC_PRESET.pro)[k];
 }
 const elecOf = () => ({tc: S.tc, abs: S.abs, wc: S.wc, eb: S.eb});
 // On a WOCHE ride your own track, bike and sky are stored, not the week's
@@ -5055,7 +5068,7 @@ function startFromMenu(more) {
 // choosing it in the menu does.
 function levelNext() {
   if (G.runLevel && S.assist !== G.runLevel) {
-    Object.assign(S, AX.ELEC_PRESET[S.assist]);
+    Object.assign(S, ELEC_PRESET[S.assist]);
     save();
   }
   G.runLevel = null;
@@ -9368,7 +9381,7 @@ const SETUP = () =>
       label: T.asPreset,
       opts: [['easy', T.a0], ['sport', T.a1], ['pro', T.a2]],
       after: () => {
-        Object.assign(S, AX.ELEC_PRESET[S.assist]);
+        Object.assign(S, ELEC_PRESET[S.assist]);
         save();
       },
     },
