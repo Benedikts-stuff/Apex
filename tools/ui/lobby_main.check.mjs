@@ -10,7 +10,8 @@
  * shows in the host's list; the host's new track and weather show in the
  * guest's cards and build nothing; the host's START waits for everyone to be
  * ready; a player's server best (his own, on the lobby track with his bike)
- * shows in the list, with NASS when it was wet. B's net is slow and his
+ * shows in the list, with NASS when it was wet, and the medal it earns there
+ * (a disc before it: an empty slot without one). B's net is slow and his
  * background bikes held: his own new bike is still downloading when the host
  * presses START, and the host's bike is one he has not got - his loading
  * screen counts both in percent, the start waits for him, one build each.
@@ -475,7 +476,7 @@ try {
     ok(r.length === 2 &&
            r.every(
                (x) => x.emb === 'emb emb-expert' && x.text === '' &&
-                   x.title === 'EXPERT' && x.w > 0 && x.inside) &&
+                   x.title === 'RANG: EXPERT' && x.w > 0 && x.inside) &&
            new Set(r.map((x) => x.nameX)).size === 1,
        who +
            ': both rows show the EXPERT emblem in the rank slot - no text, its name as the tooltip, the names in line (' +
@@ -1178,6 +1179,29 @@ try {
      'A: B\'s row shows his best 1:41.2 with NASS on ' + name2 + ' (' + rb +
          ')');
   ok(/–/.test(await rowOf(A, 'Anna')), 'A: no best of his own: "–"');
+  // The best's medal (game.js medalMark, the lobby track and his bike): an
+  // empty slot at 1:41.2 (no medal on the Pass), Silver at a Silver time.
+  const md = () => A.ev(
+      `(() => { const r = [...document.querySelectorAll('#mMain .lobby-panel .lb-pl')].find((x) => x.textContent.includes('Bert')), s = r ? r.querySelectorAll('.lb-best .md-slot') : [];
+    return { n: s.length, cls: s[0] ? s[0].className : '', tip: s[0] ? s[0].getAttribute('title') : null, text: r ? r.querySelector('.lb-best').textContent : '' }; })()`);
+  let mb = await md();
+  ok(mb.n === 1 && mb.cls === 'md-slot' && !mb.tip,
+     'A: B\'s best 1:41.2 on the Pass: an empty medal slot (' +
+         JSON.stringify(mb) + ')');
+  await A.ev(`(() => { const L = AX.Online.Lobby, id = ${
+      JSON.stringify(
+          ID.Bert)}, q = L.peers[id], t = AX.Medals.times(q.bike, L.track() || APEX._settings.track).s - 0.1;
+    L.peers = Object.assign({}, L.peers, { [id]: Object.assign({}, q, { best: Math.round(t * 1000), wet: false }) }); L.onchange(); })()`);
+  await A
+      .waitFor(
+          '!!document.querySelector("#mMain .lobby-panel .lb-best .md-slot.md-s")',
+          5000)
+      .catch(() => {});
+  mb = await md();
+  ok(mb.n === 1 && mb.cls === 'md-slot md-s' && mb.tip === 'MEDAILLE: SILBER',
+     'A: B\'s best at a Silver time on his bike: the Silver disc before it (' +
+         JSON.stringify(mb) + ')');
+  await A.ev(RESYNC);
 
   // B ready (START), A START: B's own bike still on its way and the host's
   // bike not yet his. Progress shows, the start waits, one build each.
@@ -1329,8 +1353,8 @@ try {
     const be = rr.find((x) => x.name === 'Bert');
     const co = rr.find((x) => x.name === 'Cora');
     ok(rr.length === 3 && !!an && an.slot && an.emb === 'emb emb-expert' &&
-           an.title === 'EXPERT' && !!be && be.slot && !be.emb && !be.title &&
-           !!co && co.slot && !co.emb && !co.title,
+           an.title === 'RANG: EXPERT' && !!be && be.slot && !be.emb &&
+           !be.title && !!co && co.slot && !co.emb && !co.title,
        who +
            ': the race\'s results - Anna\'s emblem before her name, empty slots at Bert\'s (renamed) and at the forger\'s Cora (' +
            JSON.stringify(rr) + ')');
@@ -1349,7 +1373,8 @@ try {
     const at = (n) => rr.find((x) => x.name === n) || {};
     ok(rr.length === 3 && at('Anna').emb === 'emb emb-expert' &&
            at('Bert').emb === 'emb emb-expert' &&
-           at('Bert').title === 'EXPERT' && at('Cora').slot && !at('Cora').emb,
+           at('Bert').title === 'RANG: EXPERT' && at('Cora').slot &&
+           !at('Cora').emb,
        who +
            ': Bert\'s name back on the server - his emblem in the results too, still none at Cora (' +
            JSON.stringify(rr) + ')');
@@ -1375,7 +1400,7 @@ try {
       const rl = await leaves(ID.Bert, 61.2, false);
       const be = rl.find((x) => x.name === 'Bert') || {};
       ok(!(await A.ev(peer('Bert'))) && be.slot &&
-             be.emb === 'emb emb-expert' && be.title === 'EXPERT',
+             be.emb === 'emb emb-expert' && be.title === 'RANG: EXPERT',
          'A: Bert finished and left (his presence gone) - his row keeps his emblem, from the name and proof captured at the start (' +
              JSON.stringify(rl) + ')');
     }

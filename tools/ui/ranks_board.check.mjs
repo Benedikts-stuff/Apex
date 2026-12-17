@@ -23,7 +23,8 @@
  *   with your standing's, AX.Online.mine: expert, fresher than the board's),
  *   the slots' left edges in one line and of one width (names aligned), a
  *   row's text unchanged by the emblem (no <title>), the rank's name as the
- *   slot's tooltip, a row with an emblem no taller than one without.
+ *   slot's tooltip (RANG: ...), a row with an emblem no taller than one
+ * without.
  * - ZEITFAHREN's header: PLATZ clear of FAHRER, FAHRER over the names (after
  *   the emblems' slot).
  * - The corner's NAME item: svg.emb-expert before the name (a 16-character
@@ -31,8 +32,9 @@
  *   board keeps your place.
  * - Your own lines outside the top rows (the track card's DU line,
  *   ZEITFAHREN's .bb-me, FAHREN's pinned own row) carry your emblem
- *   (AX.Online.mine). With your place beyond the rows sent, FAHREN's small
- *   board still draws (no bikeShort(undefined)).
+ *   (AX.Online.mine); ZEITFAHREN's has your time under the rows' times.
+ *   With your place beyond the rows sent, FAHREN's small board still draws
+ *   (no bikeShort(undefined)).
  * - AX.Online.loadMine: an answer for a player you no longer are (a transfer
  *   meanwhile) or for an older ask is dropped, an error keeps what was known,
  *   an answer without you knows nothing, no server or no player asks nothing.
@@ -104,11 +106,13 @@ const ROWS = [
   ['Zed', 'constructor'],
 ];
 const KNOWN = ['beginner', 'intermediate', 'expert', 'alien'];
+// The slot's tooltip: RANG and the rank's name (the medal of the time has
+// its own, MEDAILLE: board_medal.check.mjs).
 const LABEL = {
-  'emb-beginner': 'BEGINNER',
-  'emb-intermediate': 'INTERMEDIATE',
-  'emb-expert': 'EXPERT',
-  'emb-alien': 'ALIEN',
+  'emb-beginner': 'RANG: BEGINNER',
+  'emb-intermediate': 'RANG: INTERMEDIATE',
+  'emb-expert': 'RANG: EXPERT',
+  'emb-alien': 'RANG: ALIEN',
 };
 // The emblem a row should carry: as the board's row says, but yours with your
 // standing's (expert) while it is known: on the Pass your row (5), on Waldring
@@ -229,12 +233,13 @@ const embOf = (sel) => `(() => { const e = document.querySelector(${
   return { text: e.textContent, n: e.querySelectorAll('.emb-slot').length, emb: svg ? [...svg.classList].find((k) => k !== 'emb' && k.startsWith('emb-')) || null : null, titles: e.querySelectorAll('title').length,
     shown: getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 0 }; })()`;
 // ZEITFAHREN's own line (your place below the rows): the emblem at its start,
-// the time still at its end.
+// the time at its end, under the rows' times (their cell's right edge less
+// its padding: left of ABSTAND).
 const BBME =
     `(() => { const m = document.querySelector('.pg-board .bb-me'); if (!m) return null; const s = m.querySelector('.emb-slot'), svg = s && s.querySelector('svg'), t = m.querySelector(':scope > span:last-child'), cs = getComputedStyle(m), R = m.getBoundingClientRect();
-  const sb = s && s.getBoundingClientRect(), tb = t && t.getBoundingClientRect();
+  const sb = s && s.getBoundingClientRect(), tb = t && t.getBoundingClientRect(), c = document.querySelector('.pg-board .bb-scroll td.c4'), cb = c && c.getBoundingClientRect();
   return { text: m.textContent, emb: svg ? [...svg.classList].find((k) => k !== 'emb' && k.startsWith('emb-')) || null : null, titles: m.querySelectorAll('title').length,
-    start: !!sb && Math.abs(sb.left - (R.left + parseFloat(cs.paddingLeft))) <= 1, end: !!tb && Math.abs(tb.right - (R.right - parseFloat(cs.paddingRight))) <= 1, order: !!sb && !!tb && sb.right <= tb.left,
+    start: !!sb && Math.abs(sb.left - (R.left + parseFloat(cs.paddingLeft))) <= 1, end: !!tb && !!cb && Math.abs(tb.right - (cb.right - parseFloat(getComputedStyle(c).paddingRight))) <= 1, last: !!t && t === m.lastElementChild, order: !!sb && !!tb && sb.right <= tb.left,
     timeBig: !!t && !!s && parseFloat(getComputedStyle(t).fontSize) > parseFloat(getComputedStyle(s).fontSize) }; })()`;
 const size = async (page, w, h) => {
   await page.cdp(
@@ -294,7 +299,7 @@ try {
     await sleep(200);
     const c = await page.ev(CORNER);
     ok(!!c && c.text === 'NAME · ' + NAME && c.emb === 'emb-expert' &&
-           c.first && c.tip === 'EXPERT' && !c.titles,
+           c.first && c.tip === 'RANG: EXPERT' && !c.titles,
        tag +
            'the corner: your emblem (expert) before your name, the text as before (' +
            JSON.stringify(c) + ')');
@@ -365,8 +370,8 @@ try {
            /77/.test(bm.text) && !bm.titles,
        'Waldring: ZEITFAHREN\'s own line carries your emblem (' +
            JSON.stringify(bm) + ')');
-    ok(!!bm && bm.start && bm.end && bm.order && bm.timeBig,
-       'Waldring: ZEITFAHREN\'s own line: the emblem at its start, the time (in its own size) at its end (' +
+    ok(!!bm && bm.start && bm.end && bm.last && bm.order && bm.timeBig,
+       'Waldring: ZEITFAHREN\'s own line: the emblem at its start, the time (in its own size) at its end, under the rows\' times (' +
            JSON.stringify(bm) + ')');
     judge(
         'Waldring: ZEITFAHREN\'s board',
