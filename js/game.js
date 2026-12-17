@@ -1069,7 +1069,9 @@ const S = Object.assign(
       // braking, lean limit. On AUS the newcomer test (16.12.) crashed nearly
       // everyone at the first braking point. A saved choice stays as it is.
       assist: 'easy',
-      cam: 'chase',
+      // New riders start on the near chase cam (HECKKAMERA / TAIL CAM): it
+      // looks better than VERFOLGER further back. A saved choice stays.
+      cam: 'pole',
       quality: 'high',
       vol: 0.8,
       kbAssist: 'on',
