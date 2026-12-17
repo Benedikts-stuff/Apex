@@ -1052,7 +1052,10 @@ const S = Object.assign(
       laps: 3,
       opp: 5,
       diff: 1,
-      assist: 'pro',
+      // New riders start on VOLL (FULL): ABS, no flip over the front on hard
+      // braking, lean limit. On AUS the newcomer test (16.12.) crashed nearly
+      // everyone at the first braking point. A saved choice stays as it is.
+      assist: 'easy',
       cam: 'chase',
       quality: 'high',
       vol: 0.8,
