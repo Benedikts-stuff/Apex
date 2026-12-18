@@ -11,7 +11,7 @@
  * guest's cards and build nothing; the host's START waits for everyone to be
  * ready; a player's server best (his own, on the lobby track with his bike)
  * shows in the list, with NASS when it was wet, and the medal it earns there
- * (a disc before it: an empty slot without one). B's net is slow and his
+ * (its emblem before it: an empty slot without one). B's net is slow and his
  * background bikes held: his own new bike is still downloading when the host
  * presses START, and the host's bike is one he has not got - his loading
  * screen counts both in percent, the start waits for him, one build each.
@@ -1182,10 +1182,10 @@ try {
   // The best's medal (game.js medalMark, the lobby track and his bike): an
   // empty slot at 1:41.2 (no medal on the Pass), Silver at a Silver time.
   const md = () => A.ev(
-      `(() => { const r = [...document.querySelectorAll('#mMain .lobby-panel .lb-pl')].find((x) => x.textContent.includes('Bert')), s = r ? r.querySelectorAll('.lb-best .md-slot') : [];
-    return { n: s.length, cls: s[0] ? s[0].className : '', tip: s[0] ? s[0].getAttribute('title') : null, text: r ? r.querySelector('.lb-best').textContent : '' }; })()`);
+      `(() => { const r = [...document.querySelectorAll('#mMain .lobby-panel .lb-pl')].find((x) => x.textContent.includes('Bert')), s = r ? r.querySelectorAll('.lb-best .emb-slot') : [], v = s[0] && s[0].querySelector('svg');
+    return { n: s.length, cls: v ? v.getAttribute('class') : '', tip: s[0] ? s[0].getAttribute('title') : null, text: r ? r.querySelector('.lb-best').textContent : '' }; })()`);
   let mb = await md();
-  ok(mb.n === 1 && mb.cls === 'md-slot' && !mb.tip,
+  ok(mb.n === 1 && mb.cls === '' && !mb.tip,
      'A: B\'s best 1:41.2 on the Pass: an empty medal slot (' +
          JSON.stringify(mb) + ')');
   await A.ev(`(() => { const L = AX.Online.Lobby, id = ${
@@ -1194,12 +1194,13 @@ try {
     L.peers = Object.assign({}, L.peers, { [id]: Object.assign({}, q, { best: Math.round(t * 1000), wet: false }) }); L.onchange(); })()`);
   await A
       .waitFor(
-          '!!document.querySelector("#mMain .lobby-panel .lb-best .md-slot.md-s")',
+          '!!document.querySelector("#mMain .lobby-panel .lb-best .emb-slot .emb-intermediate")',
           5000)
       .catch(() => {});
   mb = await md();
-  ok(mb.n === 1 && mb.cls === 'md-slot md-s' && mb.tip === 'MEDAILLE: SILBER',
-     'A: B\'s best at a Silver time on his bike: the Silver disc before it (' +
+  ok(mb.n === 1 && mb.cls === 'emb emb-intermediate' &&
+         mb.tip === 'MEDAILLE: SILBER',
+     'A: B\'s best at a Silver time on his bike: the Silver emblem before it (' +
          JSON.stringify(mb) + ')');
   await A.ev(RESYNC);
 

@@ -8,7 +8,9 @@
  * (all bikes: place, name, bike, time; your own place at the end when it is
  * not among the places that fit; offline your own bests from this browser).
  * It is not a focus row (Down from the mode row is START); a click on it opens
- * the big page, so does Enter on the mode row; it redraws for another track.
+ * the big page, so does Enter on the mode row and a click on ZEITFAHREN while
+ * it is chosen (from another mode the first click chooses it); it redraws for
+ * another track.
  *
  * RENNEN: the race settings as GARAGE's panel (.as-panel: RUNDEN, GEGNER,
  * KI-STÄRKE; no RUNDEN on an open road). Up / Down walk its rows, Left / Right
@@ -203,6 +205,32 @@ try {
   await page.key('Enter');
   ok(await scr() === 'tt', 'Enter on the mode row: the big page');
   await page.key('Escape');
+  // The mouse itself on the mode bar: ZEITFAHREN and WOCHE, when chosen, open
+  // their page, as Enter does; another mode is chosen first.
+  const press = async (pick) => {
+    const at = await page.ev(
+        '(() => { const r = document.querySelector("#mRight [data-pick=' +
+        pick +
+        ']").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()');
+    for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
+      await page.cdp(
+          'Input.dispatchMouseEvent',
+          {type, x: at.x, y: at.y, button: 'left', clickCount: 1});
+    }
+    await sleep(200);
+    return await scr() + ' ' + await S('pick');
+  };
+  const seen = [];
+  for (const pick of ['tt', 'race', 'race', 'tt', 'tt', 'week', 'week']) {
+    const r = await press(pick);
+    seen.push(r);
+    if (!r.startsWith('main')) await page.key('Escape');
+  }
+  ok(seen.join() ===
+         'tt tt,main race,main race,main tt,tt tt,main week,week week',
+     'mouse clicks on the mode bar: ZEITFAHREN chosen opens its page, so does WOCHE; RENNEN and a first click only choose (' +
+         seen.join() + ')');
+  await page.ev('APEX._settings.pick = "tt"; APEX._ui.goScr("main")');
 
   // ---- Every size: the preview in its column.
   for (const [w, h] of [[640, 360], [1280, 720], [1920, 1080]]) {

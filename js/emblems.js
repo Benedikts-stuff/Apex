@@ -6,7 +6,9 @@
  * Beginner a ring, Intermediate a shield, Expert a shield with wings, Alien its
  * own sign (a head with two almond eyes, in the purple that marks the fastest;
  * it moves, style.css .al-*). The rank itself comes from the server
- * (api/ranks.js, AX.Medals.rank); this file only draws it. No state.
+ * (api/ranks.js, AX.Medals.rank). The same four stand for the medals Bronze,
+ * Silver, Gold and Alien of a time on the boards (game.js medalMark,
+ * AX.Medals.tier). This file only draws them. No state.
  */
 (function() {
 'use strict';

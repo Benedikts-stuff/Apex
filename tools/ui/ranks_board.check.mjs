@@ -1,6 +1,6 @@
 /**
- * @fileoverview Check: the rank emblems beside the names on every leaderboard
- * and at your own name (Task 3 of the ranks plan).
+ * @fileoverview Check: the emblems beside the names on every leaderboard (the
+ * medal of the row's time) and your rank's at your own name.
  *
  * The real game runs in headless Chrome (sound off). The server is a stand-in
  * inside the page:
@@ -9,7 +9,9 @@
  *   'beginner', yours ('intermediate', place 5: the board's standings are a
  *   minute old), none at all (a server from before the ranks), 'legend' (a
  *   badge this game does not know), 'intermediate' (Other's, place 8) and
- *   'constructor' (a word every object answers to). On Waldring your place is
+ *   'constructor' (a word every object answers to): a rider's rank, which no
+ *   board shows (the times are an Alien one, Silver, Gold, Bronze and, the
+ *   last, none). On Waldring your place is
  *   77 of 80 instead, far below the rows sent. The own row ('me') is the
  *   asking player's (player=: yours, or Other's at 8 once he is the player).
  *   The boards can be held until the check lets them answer.
@@ -19,20 +21,20 @@
  * - ZEITFAHREN's board (.pg-board), FAHREN's small board (.fb-prev), the
  *   track card's top 3 (.tk-card .tb, where the window has room for it) and
  *   the results board (#resOnline table.board): one .emb-slot per row,
- *   svg.emb-<badge> exactly where the row has a known badge (your own row
- *   with your standing's, AX.Online.mine: expert, fresher than the board's),
- *   the slots' left edges in one line and of one width (names aligned), a
- *   row's text unchanged by the emblem (no <title>), the rank's name as the
- *   slot's tooltip (RANG: ...), a row with an emblem no taller than one
- * without.
+ *   the emblem of the medal the row's time earns on its bike and the track
+ *   (AX.Medals), whatever the row's badge or your standing says, the slots'
+ *   left edges in one line and of one width (names aligned), a row's text
+ *   unchanged by the emblem (no <title>), the medal's name as the slot's
+ *   tooltip (MEDAILLE: ...), a row with an emblem no taller than one without.
  * - ZEITFAHREN's header: PLATZ clear of FAHRER, FAHRER over the names (after
  *   the emblems' slot).
  * - The corner's NAME item: svg.emb-expert before the name (a 16-character
  *   one), on one line, whole, in the window, clear of START. FAHREN's small
  *   board keeps your place.
  * - Your own lines outside the top rows (the track card's DU line,
- *   ZEITFAHREN's .bb-me, FAHREN's pinned own row) carry your emblem
- *   (AX.Online.mine); ZEITFAHREN's has your time under the rows' times.
+ *   ZEITFAHREN's .bb-me, FAHREN's pinned own row) carry the medal of your
+ *   time there: by your row's bike where the board has it, none while the
+ *   bike is not known; ZEITFAHREN's has your time under the rows' times.
  *   With your place beyond the rows sent, FAHREN's small board still draws
  *   (no bikeShort(undefined)).
  * - AX.Online.loadMine: an answer for a player you no longer are (a transfer
@@ -41,20 +43,16 @@
  *   A transfer taken in the menu shows the new player's emblem. /api/ranks is
  *   asked with public ids only, never a secret.
  * - After a transfer the boards asked for the old player show until they are
- *   fetched again (held here). Their own row is still his, with the board's
- *   emblem (intermediate) on FAHREN's small board, the card's DU line,
- *   ZEITFAHREN and the results board, never the new player's standing
- *   (alien). Fetched again for the new player, his own row (Other, 8) carries
- *   his standing's emblem, the old one's row (5) the board's.
+ *   fetched again (held here): the own line is still his (5), then the new
+ *   player's (8), each with its time's medal.
  * - AX.Online.setName (O.api stood in for): a new player is a beginner at
  *   once; a rename keeps what was known (the same object).
  * - No secret (yours, the transfer's, the new player's) in any address the
  *   page asked for, in the page or on the network, nor in any console message.
  *
  * A second page has /api/ranks answering 503 (then never answering): no
- * emblem at the name, AX.Online.mine null, the boards' emblems as the board
- * rows say (yours too), your own lines with the board's own row's emblem
- * (intermediate), no error.
+ * emblem at the name, AX.Online.mine null, the boards' medals as ever, no
+ * error.
  *
  * AX.Emblem's lookups themselves: tools/ui/medals.test.js.
  *
@@ -66,6 +64,7 @@
  *     node tools/ui/ranks_board.check.mjs < /dev/null
  */
 import fs from 'fs';
+import {createRequire} from 'module';
 import path from 'path';
 import {startServer, openGame, sleep} from './lib.mjs';
 
@@ -105,32 +104,51 @@ const ROWS = [
   ['Other', 'intermediate'],
   ['Zed', 'constructor'],
 ];
-const KNOWN = ['beginner', 'intermediate', 'expert', 'alien'];
-// The slot's tooltip: RANG and the rank's name (the medal of the time has
-// its own, MEDAILLE: board_medal.check.mjs).
+// The slot's tooltip on a board: the medal's name (the rank at your name has
+// its own, RANG).
 const LABEL = {
-  'emb-beginner': 'RANG: BEGINNER',
-  'emb-intermediate': 'RANG: INTERMEDIATE',
-  'emb-expert': 'RANG: EXPERT',
-  'emb-alien': 'RANG: ALIEN',
+  'emb-beginner': 'MEDAILLE: BRONZE',
+  'emb-intermediate': 'MEDAILLE: SILBER',
+  'emb-expert': 'MEDAILLE: GOLD',
+  'emb-alien': 'MEDAILLE: ALIEN',
 };
-// The emblem a row should carry: as the board's row says, but yours with your
-// standing's (expert) while it is known: on the Pass your row (5), on Waldring
-// your place pinned at 77 (place 5 is Eva there). With none known (/api/ranks
-// failing) yours as the board's row says (intermediate).
-const rowWant = (place) =>
-    (ROWS[place - 1] && KNOWN.includes(ROWS[place - 1][1]) ?
-         'emb-' + ROWS[place - 1][1] :
+// The rows' bikes and times by place: on the Pass an Alien time, then Silver,
+// Gold and Bronze ones, the last none.
+const BIKES = ['corsa', 'strada', 'duetto'];
+const TIMES = ROWS.map(
+    (r, i) =>
+        (i === 0                   ? 62.5 :
+             i === ROWS.length - 1 ? 99 :
+                                     70 + i * 1.25));
+globalThis.AX = {};
+const {Medals} = createRequire(import.meta.url)('../../js/medals.js');
+const EMB = {
+  a: 'emb-alien',
+  g: 'emb-expert',
+  s: 'emb-intermediate',
+  b: 'emb-beginner',
+};
+// The emblem a row should carry: its time's medal on its bike and the track.
+// Your place pinned at 77 on Waldring has no bike (the server sends none, no
+// best of yours is that time): none.
+const medalOf = (track) => (place) =>
+    (ROWS[place - 1] ?
+         EMB[Medals.tier(BIKES[(place - 1) % 3], track, TIMES[place - 1])] ||
+             null :
          null);
-const want = (place) => (place === 5 ? 'emb-expert' : rowWant(place));
-const wantFar = (place) => (place === 77 ? 'emb-expert' : rowWant(place));
-const wantNoMine = rowWant;
+const want = medalOf('pass');
+const wantFar = medalOf('waldring');
+const KINDS = new Set(ROWS.map((r, i) => want(i + 1)));
+ok(KINDS.size === 5,
+   'the rows\' times cover every medal and none (' + [...KINDS].join(' ') +
+       ')');
 const STAND_IN = (ranks) => `(() => {
   const real = window.fetch.bind(window); window.__asked = []; window.__ranksMode = ${
     JSON.stringify(ranks)};
   window.__holdBoards = false; window.__held = []; window.__releaseBoards = () => { const h = window.__held.splice(0); h.forEach((f) => f()); return h.length; };
   const json = (o, st) => Promise.resolve(new Response(JSON.stringify(o), { status: st || 200, headers: { 'Content-Type': 'application/json' } }));
-  const ROWS = ${JSON.stringify(ROWS)}, NAME = ${
+  const TIMES = ${JSON.stringify(TIMES)}, BIKES = ${
+    JSON.stringify(BIKES)}, ROWS = ${JSON.stringify(ROWS)}, NAME = ${
     JSON.stringify(NAME)}, RANK = { ${JSON.stringify(ME)}: 'expert', ${
     JSON.stringify(OTHER)}: 'alien' };
   window.fetch = (u, o) => {
@@ -148,8 +166,8 @@ const STAND_IN = (ranks) => `(() => {
       // (Waldring: your place far below the rows sent; the own row is the asking player's - Other's at 8 once he is the player)
       const q = new URL(s, location.href).searchParams, track = q.get('track'), far = track === 'waldring', other = q.get('player') === ${
     JSON.stringify(OTHER)};
-      const answer = () => { const rows = ROWS.map(([name, badge], i) => Object.assign({ place: i + 1, runId: track + (i + 1), name: far && name === NAME ? 'Eva' : name, me: other ? name === 'Other' : !far && name === NAME, bike: ['corsa', 'strada', 'duetto'][i % 3],
-        weather: i === 3 ? 'wet' : 'dry', device: 'keys', steerAssist: false, level: 'pro', time: 70 + i * 1.25, when: '2026-12-13' }, badge === undefined ? {} : { badge }));
+      const answer = () => { const rows = ROWS.map(([name, badge], i) => Object.assign({ place: i + 1, runId: track + (i + 1), name: far && name === NAME ? 'Eva' : name, me: other ? name === 'Other' : !far && name === NAME, bike: BIKES[i % 3],
+        weather: i === 3 ? 'wet' : 'dry', device: 'keys', steerAssist: false, level: 'pro', time: TIMES[i], when: '2026-12-13' }, badge === undefined ? {} : { badge }));
         return new Response(JSON.stringify({ track, bike: q.get('bike'), riders: far ? 80 : rows.length, me: other ? { place: 8, of: rows.length, time: 78.75, runId: track + 8 } : far ? { place: 77, of: 80, time: 99.9, runId: 'w77' } : { place: 5, of: rows.length, time: 75, runId: track + 5 }, rows }), { status: 200, headers: { 'Content-Type': 'application/json' } }); };
       if (window.__holdBoards) return new Promise((res) => window.__held.push(() => res(answer())));      // (held: they answer when window.__releaseBoards() says so)
       return Promise.resolve(answer());
@@ -189,7 +207,7 @@ function judge(tag, rows, expect = want) {
      tag + ': one emblem slot per row (' +
          rows.map((r) => r.place + ':' + r.n).join(' ') + ')');
   ok(rows.every((r) => r.emb === expect(r.place)),
-     tag + ': the emblem exactly where the row has a known badge (' +
+     tag + ': the emblem of the time\'s medal, none where it earns none (' +
          rows.map((r) => r.place + ':' + (r.emb || '-')).join(' ') + ')');
   const L = rows.map((r) => r.left);
   const W = rows.map((r) => r.w);
@@ -201,7 +219,7 @@ function judge(tag, rows, expect = want) {
      tag + ': a row\'s text unchanged by the emblem (' +
          JSON.stringify(rows[0].text) + ')');
   ok(rows.every((r) => (r.emb ? r.tip === LABEL[r.emb] : r.tip === null)),
-     tag + ': the rank\'s name as the tooltip, none on an empty slot (' +
+     tag + ': the medal\'s name as the tooltip, none on an empty slot (' +
          rows.map((r) => r.place + ':' + r.tip).join(' ') + ')');
   const hw = rows.filter((r) => r.emb).map((r) => r.h);
   const ho = rows.filter((r) => !r.emb).map((r) => r.h);
@@ -322,9 +340,10 @@ try {
           tag + 'the track card\'s top 3',
           await page.ev(READ('#mMain .tk-card .tb .tb-row', 'b')));
       const me = await page.ev(embOf('#mMain .tk-card .tb .tb-me'));
-      ok(!!me && me.n === 1 && me.emb === 'emb-expert' &&
-             /^DU · 5/.test(me.text) && !me.titles,
-         tag + 'the track card\'s own line (place 5) with your emblem (' +
+      ok(!!me && me.n === 1 && me.emb === want(5) && /^DU · 5/.test(me.text) &&
+             !me.titles,
+         tag +
+             'the track card\'s own line (place 5) with its time\'s medal, your row\'s bike (' +
              JSON.stringify(me) + ')');
     } else {
       console.log(
@@ -354,22 +373,22 @@ try {
     await sleep(200);
     const rows = await page.ev(READ('#mRight .fb-prev tbody tr', '.c0'));
     const last = rows[rows.length - 1] || {};
-    ok(last.place === 77 && /DU/.test(last.text) && last.emb === 'emb-expert',
-       'Waldring: FAHREN\'s small board draws, your place 77 pinned at its end with your emblem (' +
+    ok(last.place === 77 && /DU/.test(last.text) && last.emb === null,
+       'Waldring: FAHREN\'s small board draws, your place 77 pinned at its end, no emblem (its bike not known) (' +
            JSON.stringify(last) + ')');
     judge('Waldring: FAHREN\'s small board', rows, wantFar);
     const me = await page.ev(embOf('#mMain .tk-card .tb .tb-me'));
-    ok(!!me && me.emb === 'emb-expert' && /^DU · 77/.test(me.text),
-       'Waldring: the track card\'s own line (77) with your emblem (' +
+    ok(!!me && me.emb === null && /^DU · 77/.test(me.text),
+       'Waldring: the track card\'s own line (77), no emblem (' +
            JSON.stringify(me) + ')');
     await shot(page, 'ranks-far-fahren.png');
     await page.ev('APEX._ui.goScr("tt")');
     await page.waitFor('document.querySelector(".pg-board .bb-me")', 10000);
     const bm = await page.ev(BBME);
-    ok(!!bm && bm.emb === 'emb-expert' && /DU/.test(bm.text) &&
-           /77/.test(bm.text) && !bm.titles,
-       'Waldring: ZEITFAHREN\'s own line carries your emblem (' +
-           JSON.stringify(bm) + ')');
+    ok(!!bm && bm.emb === null && /DU/.test(bm.text) && /77/.test(bm.text) &&
+           !bm.titles,
+       'Waldring: ZEITFAHREN\'s own line, no emblem (' + JSON.stringify(bm) +
+           ')');
     ok(!!bm && bm.start && bm.end && bm.last && bm.order && bm.timeBig,
        'Waldring: ZEITFAHREN\'s own line: the emblem at its start, the time (in its own size) at its end, under the rows\' times (' +
            JSON.stringify(bm) + ')');
@@ -384,7 +403,7 @@ try {
   await fahren(page, 'pass');
 
   // ---- The results board (an open road's verified run).
-  const resultsBoard = async (tag, expect) => {
+  const resultsBoard = async (tag) => {
     await page.ev(
         `(() => { APEX._settings.track = 'pass'; APEX._settings.mode = 'tt'; APEX.subArgs = { track: 'pass', bike: 'corsa', time: 75 };
       APEX.sub = { state: 'ok', r: { ok: true, time: 75, kept: true, improved: true, best: 75000, rank: { place: 5, of: 8 }, rankAll: { place: 5, of: 8 } } };
@@ -395,8 +414,8 @@ try {
             10000)
         .catch(() => {});
     judge(
-        tag, await page.ev(READ('#resOnline table.board tr', 'td:first-child')),
-        expect);
+        tag,
+        await page.ev(READ('#resOnline table.board tr', 'td:first-child')));
     await page.ev('APEX._ui.toMenu()');
     await sleep(300);
   };
@@ -474,24 +493,23 @@ try {
      'a transfer taken: the corner shows the new player\'s emblem (' +
          JSON.stringify(tc) + ')');
   // The board not fetched again yet: its own row is still the old player's
-  // (5), with the board's emblem (intermediate) on every board and the card's
-  // DU line, never the new player's standing (alien).
+  // (5): the card's DU line says so.
   const hold = await page.ev(
       '(() => { const e = APEX._board["pass|all"]; return { loading: !!e.loading, held: window.__held.length, own: (e.j.rows.find((r) => r.me) || {}).name, mine: AX.Online.mine && AX.Online.mine.badge }; })()');
   ok(hold.loading && hold.held > 0 && hold.own === NAME &&
          hold.mine === 'alien',
      'a transfer taken: the Pass\'s board asked again for the new player (held), the old one shown meanwhile; the new standing known (' +
          JSON.stringify(hold) + ')');
-  const boards = async (tag, expect, du) => {
+  const boards = async (tag, du) => {
     await fahren(page, 'pass');
     await sleep(200);
     judge(
         tag + ': FAHREN\'s small board',
-        await page.ev(READ('#mRight .fb-prev tbody tr', '.c0')), expect);
+        await page.ev(READ('#mRight .fb-prev tbody tr', '.c0')));
     const me = await page.ev(embOf('#mMain .tk-card .tb .tb-me'));
-    ok(!!me && me.n === 1 && me.emb === du[1] &&
-           me.text.startsWith('DU · ' + du[0]),
-       tag + ': the card\'s own line (DU · ' + du[0] + ') with ' + du[1] +
+    ok(!!me && me.n === 1 && me.emb === want(du) &&
+           me.text.startsWith('DU · ' + du),
+       tag + ': the card\'s own line (DU · ' + du + ') with ' + want(du) +
            ' (' + JSON.stringify(me) + ')');
     await page.ev('APEX._ui.goScr("tt")');
     await page.waitFor(
@@ -499,20 +517,14 @@ try {
         10000);
     judge(
         tag + ': ZEITFAHREN\'s board',
-        await page.ev(READ('.pg-board .bb-scroll tbody tr', '.c0')), expect);
-    await resultsBoard(tag + ': the results board', expect);
+        await page.ev(READ('.pg-board .bb-scroll tbody tr', '.c0')));
+    await resultsBoard(tag + ': the results board');
   };
-  await boards(
-      'after the transfer, the boards not fetched again', rowWant,
-      [5, 'emb-intermediate']);
-  // Fetched again for the new player: his own row (8) with his standing's
-  // emblem (alien), the old player's row (5) with the board's.
+  await boards('after the transfer, the boards not fetched again', 5);
+  // Fetched again for the new player: his own row (8).
   await page.ev('window.__holdBoards = false; window.__releaseBoards(); true');
   await page.waitFor(ownRow('Other'), 10000).catch(() => {});
-  await boards(
-      'fetched again for the new player',
-      (place) => (place === 8 ? 'emb-alien' : rowWant(place)),
-      [8, 'emb-alien']);
+  await boards('fetched again for the new player', 8);
   await fahren(page, 'pass');
 
   // ---- AX.Online.setName (the server's answer stood in for by O.api): a new
@@ -567,8 +579,7 @@ try {
   page = null;
 
   // ---- /api/ranks answers 503, then not at all: no emblem at the name, the
-  // boards as their rows say (your own row too), your own lines with the
-  // board's own row's emblem, no error.
+  // boards' medals as ever, no error.
   page = await openGame(srv.port, {
     settings: {
       track: 'pass',
@@ -606,15 +617,14 @@ try {
            JSON.stringify(c) + ')');
     judge(
         mode + ': FAHREN\'s small board',
-        await page.ev(READ('#mRight .fb-prev tbody tr', '.c0')), wantNoMine);
+        await page.ev(READ('#mRight .fb-prev tbody tr', '.c0')));
     judge(
         mode + ': the track card\'s top 3',
-        await page.ev(READ('#mMain .tk-card .tb .tb-row', 'b')), wantNoMine);
+        await page.ev(READ('#mMain .tk-card .tb .tb-row', 'b')));
     const me = await page.ev(embOf('#mMain .tk-card .tb .tb-me'));
-    ok(!!me && me.n === 1 && me.emb === 'emb-intermediate' &&
-           /^DU · 5/.test(me.text) && !me.titles,
-       mode +
-           ': the track card\'s own line with the board\'s own row\'s emblem, intermediate (' +
+    ok(!!me && me.n === 1 && me.emb === want(5) && /^DU · 5/.test(me.text) &&
+           !me.titles,
+       mode + ': the track card\'s own line with its time\'s medal (' +
            JSON.stringify(me) + ')');
     await page.ev('APEX._ui.goScr("tt")');
     await page.waitFor(
@@ -622,8 +632,7 @@ try {
         10000);
     judge(
         mode + ': ZEITFAHREN\'s board',
-        await page.ev(READ('.pg-board .bb-scroll tbody tr', '.c0')),
-        wantNoMine);
+        await page.ev(READ('.pg-board .bb-scroll tbody tr', '.c0')));
   }
   const errs = page.errors().filter((e) => !/favicon/i.test(e));
   ok(!errs.length,

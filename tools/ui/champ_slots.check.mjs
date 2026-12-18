@@ -1,13 +1,15 @@
 /**
  * @fileoverview UI check: the weekly winner's emblem (WOCHE, js/champ.js) in a
- * second slot right after the rank emblem, wherever the rank emblem stands.
+ * second slot right after the emblem before a name: the medal of the time on a
+ * board, the rider's rank in the corner, a lobby and its results.
  *
  * Plan: the weekly challenge plan (Task 6), in the private planning notes.
  *
  * Runs the real game in headless Chrome (tools/ui/lib.mjs, sound off; needs
  * python3 and Chrome, CHROME=<path> otherwise the usual place). The server is
  * a stand-in inside the page: /api/config answers; /api/board answers nine
- * rows on every track, the same names and rank badges (Ace an Alien):
+ * rows on every track, the same names and rank badges (Ace's time an
+ * Alien one on the Pass):
  *   - on the Pass the rows carry wins 9, 1, 4, 1 (yours, place 5: the board is
  *     a minute old), 1 and 9 or none; your standing (/api/ranks) has wins:3,
  *     so your row shows 3
@@ -129,7 +131,7 @@ const STAND_IN = `(() => {
       const q = new URL(s, location.href).searchParams, track = q.get('track'), win = track === ${
     JSON.stringify(WIN)}, far = track === ${JSON.stringify(FAR)};
       const rows = ROWS.map(([name, badge, wins], i) => Object.assign({ place: i + 1, runId: track + (i + 1), name: win || name !== NAME ? name : 'Eva', me: win && name === NAME, bike: ['corsa', 'strada', 'duetto'][i % 3],
-        weather: i === 3 ? 'wet' : 'dry', device: 'keys', steerAssist: false, level: 'pro', time: 70 + i * 1.25, when: '2026-12-13', badge }, win && wins ? { wins } : {}));
+        weather: i === 3 ? 'wet' : 'dry', device: 'keys', steerAssist: false, level: 'pro', time: i ? 70 + i * 1.25 : 62.5, when: '2026-12-13', badge }, win && wins ? { wins } : {}));
       return json({ track, bike: q.get('bike'), riders: far ? 80 : rows.length, me: win ? { place: 5, of: rows.length, time: 75, runId: track + 5 } : far ? { place: 77, of: 80, time: 99.9, runId: 'c77' } : null, rows });
     }
     if (s.includes('/api/')) return Promise.reject(new TypeError('offline'));
@@ -138,7 +140,7 @@ const STAND_IN = `(() => {
 })();`;
 
 // Reads a list's rows (no gap, no placeholder): its place, its winner slots,
-// whether the first sits right after the rank's slot, the image in it, the
+// whether the first sits right after the emblem's slot, the image in it, the
 // slot's tooltip and box, the row's text with and without the winner slots,
 // its height; at an Alien with a winner image: the Alien's painted extent (the
 // union of its parts' boxes) and whether it reaches into the image.
@@ -184,7 +186,7 @@ function judge(tag, rows, want, ctrl) {
     return;
   }
   ok(rows.every((r) => r.n === 1 && r.after),
-     tag + ': one winner slot per row, right after its rank slot (' +
+     tag + ': one winner slot per row, right after its emblem slot (' +
          rows.map((r) => r.place + ':' + r.n + (r.after ? '' : '!')).join(' ') +
          ')');
   const L = rows.map((r) => r.left);

@@ -970,8 +970,8 @@ Object.assign(STR.en, {
   firstAt: '%m at %t',
   topTier: '%m earned',
 });
-// The tooltips on a board: the rank emblem before a name (%r the rank) and
-// the medal of a time beside it (%m the medal), so the two are told apart.
+// The emblems' tooltips, so the two meanings are told apart: a rider's rank
+// (%r), and the medal of a time on a board (%m).
 Object.assign(STR.de, {rankOf: 'RANG: %r', medalOf: 'MEDAILLE: %m'});
 Object.assign(STR.en, {rankOf: 'RANK: %r', medalOf: 'MEDAL: %m'});
 // The weekly winner's emblem (WOCHE): its slot's tooltip, the wins (%n).
@@ -5472,14 +5472,16 @@ const lhMark = (r, narrow) =>
              '" title="' + escH(T.lhNote) + '">' + (narrow ? ' ' : ' · ') +
              T.lhMark + '</span>' :
                               '');
-// A rider's rank emblem before his name (Design G, js/emblems.js), from the
-// server only (a board row's badge, your own AX.Online.mine). Without one (no
-// rank, an older server, one this game does not know) an empty slot of the
-// same width, so the names stay in line. The svg has no <title> (a row's text
-// stays as it was): 'RANG: ' and the rank's name are the slot's tooltip (the
-// medal tiers use the same pictures: medalMark). tip: another tooltip, for
-// the one place it stands for a medal (upHtml). The four ranks only: any
-// other word in a reply draws nothing.
+// An emblem in its slot (Design G, js/emblems.js). At a rider (your name in
+// the corner, a lobby, a race's results) it is his rank, from the server only
+// (your own AX.Online.mine); beside a time, on every board, it is the medal
+// of that time (medalMark, the same pictures): there one emblem a row, never
+// both.
+// Without one (no rank, an older server, one this game does not know) an
+// empty slot of the same width, so the names stay in line. The svg has no
+// <title> (a row's text stays as it was): 'RANG: ' and the rank's name are
+// the slot's tooltip. tip: another tooltip, where it stands for a medal. The
+// four ranks only: any other word in a reply draws nothing.
 const embMark = (badge, tip) => {
   const e = AX.Emblem && AX.Emblem.RANKS.includes(badge) ?
       AX.Emblem.svg(badge, false) :
@@ -5495,24 +5497,17 @@ const embMark = (badge, tip) => {
 };
 // Your own, as the server last said it: your name in the corner.
 const mineBadge = () => (AX.Online.mine && AX.Online.mine.badge) || null;
-// Your own on a board: your standing's emblem while it is known
-// (AX.Online.mine, asked afresh: the board's standings can be a minute old,
-// so right after NEUER RANG its row of yours still has the old one), else as
-// the board sent your own row. Only on a board asked for you (e: its BOARD
-// entry, e.pid): after a transfer the old player's board keeps his own row's
-// emblem until it is fetched again. rowBadge: a row's (yours by that rule);
-// ownBadge: your line below the rows (the board's own row's emblem).
+// Your own standing speaks for your rows on a board (rowWins, ownLineWins)
+// while it is known: AX.Online.mine, asked afresh, where the board's can be a
+// minute old. Only on a board asked for you (e: its BOARD entry, e.pid):
+// after a transfer the old player's board keeps his own until it is fetched
+// again.
 const mineOn = (e) =>
     !!(AX.Online.mine && e && AX.Online.me && e.pid === AX.Online.me.id);
-const rowBadge = (r, e) => (r.me && mineOn(e) ? mineBadge() : r.badge);
-const ownBadge = (e) => (
-    mineOn(e) ?
-        mineBadge() :
-        (((e && e.j && e.j.rows) || []).find((r) => r.me) || {}).badge || null);
 // The weekly winner's emblem (WOCHE, js/champ.js) in a slot of its own right
-// after the rank's, its wins from the server only and by the rank's rules: a
-// board row's, yours from AX.Online.mine where rowBadge / ownBadge take your
-// standing, a lobby rider's where lobbyBadge shows his rank. A list with no
+// after the emblem's, its wins from the server only: a board row's, yours
+// from AX.Online.mine where that speaks for you (mineOn), a lobby rider's
+// where lobbyBadge shows his rank. A list with no
 // winner gets no such column; in a list with one (any: a row of it, or the
 // own line shown with it, has a win) every row gets the slot, empty below one
 // win, so the names stay in line. An <img> with alt="" and no emb class: a
@@ -5535,8 +5530,8 @@ const ownLineWins = (e) =>
     (mineOn(e) ?
          ownWins() :
          winsOf((((e && e.j && e.j.rows) || []).find((r) => r.me) || {}).wins));
-// The record crown: after the name, never before it (the rank's and the
-// winner's emblems stand there). Gold on the track's record over every bike
+// The record crown: after the name, never before it (the emblem and the
+// winner's stand there). Gold on the track's record over every bike
 // and weather, NASS blue on the wet record. A row is the run the server
 // names (a board's rec, api/board.js: on a bike's board too), a lobby rider
 // by his proven crown for the lobby's track (lobbyCrown). Still, no
@@ -5572,30 +5567,29 @@ const medalName = (k) =>
 // discs, so you see which one you are riding for.
 const tierBadge = (k) =>
     ({a: 'alien', g: 'expert', s: 'intermediate', b: 'beginner'})[k] || '';
-// The medal a board time earns on its bike and track (AX.Medals.tier: any
-// weather, any aids), a small disc in the medal's colour before the time.
-// Not the emblem: the rank before the name is drawn with the medals'
-// pictures, and the two are not to be taken for one another. No medal: an
-// empty slot of the same width, so the times stay in line. No text in a row
-// (its tooltip only: 'MEDAILLE: SILBER').
+// The medal a time earns on its bike and track (AX.Medals.tier: any weather,
+// any aids) as its emblem: before the name on every board, beside the time
+// where no name leads the line (the lobby's bests, the last week's winner).
+// Not the rider's rank: a Silver rider's Alien time carries the Alien
+// (Benedikt 18.12.). No medal: the empty slot, so the names stay in line. No
+// text in a row (its tooltip only: 'MEDAILLE: SILBER').
 const medalMark = (bike, track, t) => {
   const k = AX.Medals && typeof bike === 'string' && Number.isFinite(t) ?
       AX.Medals.tier(bike, track, t) :
       null;
-  return '<span class="md-slot' +
-      (k ? ' md-' + k + '" title="' +
-               escH(T.medalOf.replace('%m', medalName(k))) :
-           '') +
-      '"></span>';
+  return embMark(tierBadge(k), T.medalOf.replace('%m', medalName(k)));
 };
 // Your own line's bike, for its medal: the server does not send it (api/
-// board.js me). On a bike's board that bike; on all bikes' the bike whose
+// board.js me). On a bike's board that bike; on all bikes' your row's among
+// those sent (rows), where your place is one of them; else the bike whose
 // best is that very time: in this browser (loadRec, dry or wet) or on the
 // server (AX.Online.mine.bests: set on another device, or before this
 // browser's records were cleared), else none.
-const ownBike = (track, bike, me) => {
+const ownBike = (track, bike, me, rows) => {
   if (me.bike) return me.bike;
   if (bike && bike !== 'all') return bike;
+  const mine = (rows || []).find((r) => r.me && r.place === me.place);
+  if (mine) return mine.bike;
   const sv = ((AX.Online.mine || {}).bests || {})[track] || {};
   const is = (t) => Number.isFinite(t) && Math.abs(t - me.time) < 0.0015;
   return AX.BIKE_ORDER.find(
@@ -5635,7 +5629,7 @@ const upTier = (k, track) =>
                                                        }).name);
 const upBadge = (b) => T.newBadge + ': ' + AX.Emblem.label(b, S.lang);
 // Rows as table lines; pick (a list of places) leaves gaps as a line of
-// dots. e: the board's BOARD entry (rowBadge); track: its track (medalMark).
+// dots. e: the board's BOARD entry (rowWins); track: its track (medalMark).
 function boardRows(rows, pick, e, track) {
   let h = '';
   let prev = 0;
@@ -5649,11 +5643,10 @@ function boardRows(rows, pick, e, track) {
     }
     h += '<tr class="' + (r.me ? 'me' : '') + '"><td>' + r.place + '</td><td>' +
         named(
-             embMark(rowBadge(r, e)) + chMark(rowWins(r, e), any), r.name,
-             rowCrown(r, e)) +
+             medalMark(r.bike, track, r.time) + chMark(rowWins(r, e), any),
+             r.name, rowCrown(r, e)) +
         '</td><td class="bk">' + bikeShort(r.bike) + wetMark(r) +
-        '</td><td class="t">' + medalMark(r.bike, track, r.time) +
-        AX.formatTime(r.time) + '</td></tr>';
+        '</td><td class="t">' + AX.formatTime(r.time) + '</td></tr>';
     prev = r.place;
   }
   return '<table class="board">' + h + '</table>';
@@ -5725,14 +5718,14 @@ function bigBoardHtml(track, bike, max) {
     rows += '<tr class="' + (r.me ? 'me' : '') +
         (r.place <= 3 ? ' p' + r.place : '') + '"><td class="c0">' + r.place +
         '</td><td class="c1">' +
-        named(embMark(rowBadge(r, e)) + chMark(rowWins(r, e), any), r.name,
-              rowCrown(r, e)) +
+        named(medalMark(r.bike, track, r.time) + chMark(rowWins(r, e), any),
+              r.name, rowCrown(r, e)) +
         '</td><td class="c2">' +
         escH((AX.BIKES[r.bike] || {name: r.bike}).name) + wetMark(r) +
         lhMark(r, true) + '</td><td class="c3">' + (lv[r.level] || '') +
         '</td><td class="c6">' + (dv[r.device] || dv.keys) + lhMark(r) +
-        '</td><td class="c4">' + medalMark(r.bike, track, r.time) +
-        AX.formatTime(r.time) + '</td><td class="c5">' +
+        '</td><td class="c4">' + AX.formatTime(r.time) +
+        '</td><td class="c5">' +
         (r.place === 1 ? '' : '+' + (r.time - t1).toFixed(3)) + '</td></tr>';
     prev = r.place;
     lh = lh || r.steerAssist === true;
@@ -5747,11 +5740,11 @@ function bigBoardHtml(track, bike, max) {
   if (lh) h += '<p class="bb-msg lhnote">' + escH(T.lhNote) + '</p>';
   if (meLine) {
     // (gap: under the time column, left of ABSTAND: style.css)
-    h += '<div class="bb-me gap"><div>' + embMark(ownBadge(e)) +
+    h += '<div class="bb-me gap"><div>' +
+        medalMark(ownBike(track, bike, B.me, B.rows), track, B.me.time) +
         chMark(ownLineWins(e), any) + T.youMark + ' · ' + T.place + ' ' + mp +
-        ' ' + T.of + ' ' + B.me.of + '</div><span>' +
-        medalMark(ownBike(track, bike, B.me), track, B.me.time) +
-        AX.formatTime(B.me.time) + '</span></div>';
+        ' ' + T.of + ' ' + B.me.of + '</div><span>' + AX.formatTime(B.me.time) +
+        '</span></div>';
   }
   if (!AX.Online.hasName()) {
     h += '<p class="bb-msg hint">' + T.setNameHint + '</p>';
@@ -5774,10 +5767,11 @@ function localBoardHtml(track) {
             T.cols[5] + '</th>',
         rows.map(
                 (x, i) => '<tr><td class="c0">' + (i + 1) +
-                    '</td><td class="c1">' + escH(AX.BIKES[x.id].name) +
+                    '</td><td class="c1">' + medalMark(x.id, track, x.r.t) +
+                    escH(AX.BIKES[x.id].name) +
                     wetMark({weather: AX.weatherOf(S.sky)}) +
-                    '</td><td class="c4">' + medalMark(x.id, track, x.r.t) +
-                    AX.formatTime(x.r.t) + '</td><td class="c5">' +
+                    '</td><td class="c4">' + AX.formatTime(x.r.t) +
+                    '</td><td class="c5">' +
                     (i ? '+' + (x.r.t - rows[0].r.t).toFixed(3) : '') +
                     '</td></tr>')
             .join(''),
@@ -9033,17 +9027,18 @@ function nextGoal(id) {
       ...['dry', 'wet'].map((w) => time((loadRec(id, S.bike, w) || {}).t)),
       time(sv));
   const n = AX.Medals.next(S.bike, id, t);
-  // (the disc the boards give a time with this medal: medalMark)
-  const disc = (k) => '<b class="tn-' + k + '"><span class="md-slot md-' + k +
-      '"></span>' + medalName(k) + '</b>';
+  // (the emblem the boards give a time with this medal: medalMark)
+  const word = (k) => '<b class="tn-' + k + '">' +
+      embMark(tierBadge(k), T.medalOf.replace('%m', medalName(k))) +
+      medalName(k) + '</b>';
   if (!n) {
     // No medal left to chase: the top one is won. Say so instead of nothing.
     const k = t < Infinity ? AX.Medals.tier(S.bike, id, t) : null;
     return k ? '<i>' + bikeShort(S.bike) + ' · </i>' +
-            T.topTier.replace('%m', disc(k)) :
+            T.topTier.replace('%m', word(k)) :
                '';
   }
-  const md = disc(n.tier);
+  const md = word(n.tier);
   return '<i>' + bikeShort(S.bike) + ' · </i>' +
       (t < Infinity ?
            T.toNext.replace(
@@ -9133,17 +9128,18 @@ function cardBoard(id) {
                 (r) => line(
                     'tb-row' + (r.me ? ' me' : ''), r.place,
                     named(
-                        embMark(rowBadge(r, e)) + chMark(rowWins(r, e), any),
+                        medalMark(r.bike, id, r.time) +
+                            chMark(rowWins(r, e), any),
                         r.name, rowCrown(r, e)),
-                    medalMark(r.bike, id, r.time) + AX.formatTime(r.time)))
+                    AX.formatTime(r.time)))
             .join('') ||
         '<div class="tb-empty">' + T.emptyB + '</div>';
     if (meLine) {
       h += line(
           'tb-me', T.youMark + ' · ' + B.me.place,
-          embMark(ownBadge(e)) + chMark(ownLineWins(e), any),
-          medalMark(ownBike(id, 'all', B.me), id, B.me.time) +
-              AX.formatTime(B.me.time));
+          medalMark(ownBike(id, 'all', B.me, B.rows), id, B.me.time) +
+              chMark(ownLineWins(e), any),
+          AX.formatTime(B.me.time));
     }
     // The wet record, when it is not among the 3: its holder is named
     // nowhere else on the card.
@@ -9151,8 +9147,9 @@ function cardBoard(id) {
     if (w && typeof w.name === 'string' && Number.isFinite(w.time) &&
         !B.rows.slice(0, 3).some((r) => r.runId === w.runId)) {
       h += line(
-          'tb-rec', crownMark('wet'), T.recWetLine + ': ' + escH(w.name),
-          medalMark(w.bike, id, w.time) + AX.formatTime(w.time));
+          'tb-rec', crownMark('wet'),
+          medalMark(w.bike, id, w.time) + T.recWetLine + ': ' + escH(w.name),
+          AX.formatTime(w.time));
     }
   } else if (e.err) {
     h = '<div class="tb-empty">' + T.offline + '</div>';
@@ -9764,12 +9761,12 @@ function weekBoardHtml() {
     const dv = r.steerAssist === true ? T.devS : T.dev;
     rows += '<tr class="' + (r.me ? 'me' : '') +
         (r.place <= 3 ? ' p' + r.place : '') + '"><td class="c0">' + r.place +
-        '</td><td class="c1">' + embMark(rowBadge(r, e)) +
+        '</td><td class="c1">' +
+        medalMark(w.combo.bike, w.combo.track, r.time) +
         chMark(rowWins(r, e), any) + escH(r.name) + lhMark(r, true) +
         '</td><td class="c3">' + (lv[r.level] || '') + '</td><td class="c6">' +
         (dv[r.device] || dv.keys) + lhMark(r) + '</td><td class="c4">' +
-        medalMark(w.combo.bike, w.combo.track, r.time) + AX.formatTime(r.time) +
-        '</td></tr>';
+        AX.formatTime(r.time) + '</td></tr>';
     lh = lh || r.steerAssist === true;
   }
   h += boardTable(
@@ -9784,11 +9781,11 @@ function weekBoardHtml() {
       rows, 'week|' + w.index, any);
   if (lh) h += '<p class="bb-msg lhnote">' + escH(T.lhNote) + '</p>';
   if (meLine) {
-    h += '<div class="bb-me"><div>' + embMark(ownBadge(e)) +
-        chMark(ownLineWins(e), any) + T.youMark + ' · ' + T.place + ' ' + mp +
-        ' ' + T.of + ' ' + j.me.of + '</div><span>' +
+    h += '<div class="bb-me"><div>' +
         medalMark(w.combo.bike, w.combo.track, j.me.time) +
-        AX.formatTime(j.me.time) + '</span></div>';
+        chMark(ownLineWins(e), any) + T.youMark + ' · ' + T.place + ' ' + mp +
+        ' ' + T.of + ' ' + j.me.of + '</div><span>' + AX.formatTime(j.me.time) +
+        '</span></div>';
   }
   if (!AX.Online.hasName()) {
     h += '<p class="bb-msg hint">' + T.setNameHint + '</p>';
@@ -10144,11 +10141,11 @@ function previewHtml(track, n) {
   const head = (t, c) => '<div class="fb-head"><span class="as-title">' + t +
       '</span><span class="fb-cnt">' + (c || '') + '</span></div>';
   const msg = (m) => head(T.board) + '<p class="fb-msg">' + m + '</p>';
-  // id: the bike's id, for the time's medal (medalMark).
+  // name: the name's cell from the time's medal (medalMark; id: the bike's).
   const tr = (cls, p, name, bike, t, id) => '<tr class="' + cls +
-      '"><td class="c0">' + p + '</td><td class="c1">' + name +
-      '</td><td class="c2">' + bike + '</td><td class="c4">' +
-      medalMark(id, track, t) + AX.formatTime(t) + '</td></tr>';
+      '"><td class="c0">' + p + '</td><td class="c1">' +
+      name(medalMark(id, track, t)) + '</td><td class="c2">' + bike +
+      '</td><td class="c4">' + AX.formatTime(t) + '</td></tr>';
   // No server: your own best on each bike, from this browser.
   if (!B && e.err === 'offline') {
     const rows = AX.BIKE_ORDER.map((id) => ({id, r: loadRec(track, id)}))
@@ -10157,9 +10154,9 @@ function previewHtml(track, n) {
     return rows.length ? head(T.localHead) + '<table class="fb-tab"><tbody>' +
             rows.slice(0, n)
                 .map(
-                    (x, i) =>
-                        tr(i ? '' : 'p1', i + 1, escH(AX.BIKES[x.id].name), '',
-                           x.r.t, x.id))
+                    (x, i) => tr(
+                        i ? '' : 'p1', i + 1,
+                        (m) => m + escH(AX.BIKES[x.id].name), '', x.r.t, x.id))
                 .join('') +
             '</tbody></table>' :
                          msg(T.noTime);
@@ -10167,7 +10164,7 @@ function previewHtml(track, n) {
   if (!B) return msg(e.err ? T.subErr : T.loadingB);
   const cnt = B.riders != null ? B.riders : B.rows.length;
   if (!cnt) return msg(T.emptyB);
-  // Below the rows sent: no bike from the server, your own emblems.
+  // Below the rows sent: no bike from the server, your own wins.
   const me = B.rows.find((r) => r.me) ||
       (B.me && B.me.place ? {
                place: B.me.place,
@@ -10175,7 +10172,6 @@ function previewHtml(track, n) {
                bike: B.me.bike,
                time: B.me.time,
                me: true,
-               badge: ownBadge(e),
                wins: ownLineWins(e),
              } :
                             null);
@@ -10185,9 +10181,7 @@ function previewHtml(track, n) {
   const any = shown.some((r) => rowWins(r, e));
   const line = (r) =>
       tr((r.me ? 'me' : '') + (r.place <= 3 ? ' p' + r.place : ''), r.place,
-         named(
-             embMark(rowBadge(r, e)) + chMark(rowWins(r, e), any), r.name,
-             rowCrown(r, e)),
+         (m) => named(m + chMark(rowWins(r, e), any), r.name, rowCrown(r, e)),
          (r.bike ? bikeShort(r.bike) : '') + wetMark(r), r.time,
          r.bike || ownBike(track, 'all', r));
   const gap = '<tr class="gap"><td colspan="4">⋯</td></tr>';
@@ -10213,14 +10207,13 @@ function weekPrevHtml(n) {
   const msg = (m) => head() + (m ? '<p class="fb-msg">' + m + '</p>' : '');
   if (!j) return msg(weekMsg());
   if (!j.rows.length) return msg(T.wkEmpty);
-  // Below the rows sent: your own emblems.
+  // Below the rows sent: your own wins.
   const me = j.rows.find((r) => r.me) ||
       (j.me && j.me.place ? {
                place: j.me.place,
                name: T.youMark,
                time: j.me.time,
                me: true,
-               badge: ownBadge(e),
                wins: ownLineWins(e),
              } :
                             null);
@@ -10230,10 +10223,9 @@ function weekPrevHtml(n) {
   const any = shown.some((r) => rowWins(r, e));
   const line = (r) => '<tr class="' + (r.me ? 'me' : '') +
       (r.place <= 3 ? ' p' + r.place : '') + '"><td class="c0">' + r.place +
-      '</td><td class="c1">' + embMark(rowBadge(r, e)) +
+      '</td><td class="c1">' + medalMark(w.combo.bike, w.combo.track, r.time) +
       chMark(rowWins(r, e), any) + escH(r.name) + '</td><td class="c4">' +
-      medalMark(w.combo.bike, w.combo.track, r.time) + AX.formatTime(r.time) +
-      '</td></tr>';
+      AX.formatTime(r.time) + '</td></tr>';
   const body = pin ? shown.slice(0, -1).map(line).join('') +
           '<tr class="gap"><td colspan="3">⋯</td></tr>' + line(me) :
                      shown.map(line).join('');
@@ -10962,14 +10954,18 @@ function mainClick(e) {
     MS.row = 'bike';
     renderMain();
   }
-  // A click chooses ZEITFAHREN / RENNEN and shows what it brings;
-  // MULTIPLAYER opens its page.
+  // A click chooses ZEITFAHREN / WOCHE / RENNEN and shows what it brings; on
+  // ZEITFAHREN or WOCHE already chosen it opens the big page, as Enter does.
+  // MULTIPLAYER opens its page at once.
   else if (ds.pick) {
+    const again = S.pick === ds.pick;
     MS.row = 'mode';
     S.pick = ds.pick;
     save();
     if (ds.pick === 'friends') {
       goScr('friends');
+    } else if (again && (ds.pick === 'tt' || ds.pick === 'week')) {
+      goScr(ds.pick);
     } else {
       renderMain();
     }

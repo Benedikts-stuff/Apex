@@ -204,10 +204,11 @@ td.fl { color: var(--purple); }
 
 /* online: the leaderboard's line on the result screen, the name box */
 .wet { margin-left: 0.5em; font-size: 0.8em; letter-spacing: 0.14em; color: #7fb6d8; }      /* the wet mark on a board row (After the rain) */
-/* a rider's rank emblem before his name (Design G, js/emblems.js): one slot of the same width in every row, empty without a rank, so the names
-   stay in line; the colour is the svg's own (your row's or the podium's colour does not tint it) */
-.emb-slot { display: inline-block; flex: none; width: 1em; height: 1em; margin-right: 0.45em; vertical-align: -0.14em; }
-.emb-slot svg { display: block; width: 100%; height: 100%; }
+/* an emblem in its slot (Design G, js/emblems.js; game.js embMark): on the boards the medal of the row's time before the name, at a rider his rank.
+   One slot of the same width in every row, empty without one, so the names stay in line; the colour is the svg's own (your row's or the podium's colour does not tint it) */
+.emb-slot { display: inline-block; flex: none; width: 1.3em; height: 1em; margin-right: 0.4em; vertical-align: -0.14em; }      /* (the slot as high as the letters, the square emblem stands out of it above and below: no row grows) */
+.emb-slot svg { display: block; position: relative; top: 50%; width: 100%; height: auto; aspect-ratio: 1; transform: translateY(-50%); overflow: visible; }
+.tk-card .tb .emb-slot, .wk-wn .emb-slot { flex: none; overflow: visible; }      /* (not a name: .tb span's ellipsis is not for it) */
 .emb-beginner { color: var(--bronze); } .emb-intermediate { color: var(--silver); } .emb-expert { color: var(--gold); } .emb-alien { color: var(--purple); }
 /* the Alien moves (design H, js/emblems.js): its aura glows up and a wave goes out everywhere; in the medal row, at your name and in the moment the
    head also floats, the two energy balls circle it, the head flashes and a spark comes. Transform and opacity only. One clock (--al-t, set when
@@ -229,7 +230,7 @@ td.fl { color: var(--purple); }
 @keyframes alSpark { 0%, 55%, 100% { transform: scale(0) rotate(0deg); opacity: 0; } 72% { transform: scale(1) rotate(45deg); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .emb-alien * { animation: none !important; } .emb-alien .al-ring { opacity: 0; } }
 .mm-corner .emb-slot { width: 1.3em; height: 1.3em; margin-right: 0.55em; padding: 0; border: 0; vertical-align: -0.32em; }      /* (yours, at your name in the menu's corner) */
-/* the weekly winner's emblem (WOCHE, game.js chMark) in its slot right after the rank's: one width in every row of a list with a winner, empty
+/* the weekly winner's emblem (WOCHE, game.js chMark) in its slot right after the emblem's: one width in every row of a list with a winner, empty
    below one win, so the names stay in line; the small drawing (js/champ.js img) fills it */
 /* the record crown after a name (game.js crownMark, Benedikt 14.12.): gold on the track's record, the NASS blue on the wet record; still */
 .crown { display: inline-block; flex: none; width: 0.95em; height: 0.72em; margin-left: 0.4em; vertical-align: 0; line-height: 0; }
@@ -244,12 +245,6 @@ span.nmr > span.nm, .tk-card .tb span.nmr > span.nm { flex: 0 1 auto; min-width:
 .ch-slot { display: inline-block; flex: none; width: 1.25em; height: 1em; margin-right: 0.35em; vertical-align: -0.14em; }
 .ch-slot img { display: block; width: 100%; height: 100%; }
 .mm-corner .ch-slot { padding: 0; border: 0; }      /* (yours, at your name: not an item of the corner) */
-/* the medal of a board time (game.js medalMark): a small disc in the medal's colour with a darker rim, before the time - not the emblems, which
-   stand for the rank before the name. Empty without a medal (same width: the times stay in line); its name as the tooltip. Still. */
-.md-slot { display: inline-block; flex: none; width: max(6px, 0.55em); height: max(6px, 0.55em); margin-right: 0.35em; border-radius: 50%; vertical-align: 0.08em; }
-.md-slot.md-b, .md-slot.md-s, .md-slot.md-g, .md-slot.md-a { box-shadow: inset 0 0 0 0.5px rgba(29, 31, 34, 0.35); }      /* (a hairline rim: a thicker one muddies a small disc) */
-.md-slot.md-b { background: var(--bronze); } .md-slot.md-s { background: var(--silver); } .md-slot.md-g { background: var(--gold); } .md-slot.md-a { background: var(--purple); }
-.tk-card .tb .md-slot { flex: none; overflow: visible; }      /* (not a name: .tb span's ellipsis is not for it) */
 /* the weekly winner's emblem (WOCHE, js/champ.js): a glow in its stage's colour, on the big drawing (the week's card, the win moment) as Benedikt
    approved it, on the small one in the rows smaller. From Diamant on the big one's rays turn, on one clock (a negative delay, set when drawn):
    a redraw goes on where it was. Without motion (the system's setting) they stand still */
@@ -405,11 +400,11 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
 .pg-board .bb-me { flex: 0 0 auto; display: flex; justify-content: space-between; align-items: baseline; margin-top: clamp(10px, 1.6vh, 18px); padding: 0 clamp(6px, 0.8vw, 14px);
   font-size: clamp(9px, 1.05vh, 15px); font-weight: 600; letter-spacing: 0.24em; color: var(--accent); }
 .pg-board .bb-me > span { font-size: clamp(14px, 1.95vh, 28px); font-weight: 300; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
-/* your time under the rows' times, its medal under theirs: the time cell's right padding less this line's (WOCHE: the time is the last column);
+/* your time under the rows' times: the time cell's right padding less this line's (WOCHE: the time is the last column);
    .gap: ABSTAND's column (c5) right of it too (ZEITFAHREN) */
 .pg-board .bb-me > span { margin-right: calc(clamp(8px, 1.2vw, 20px) - clamp(6px, 0.8vw, 14px)); }
 .pg-board .bb-me.gap > span { margin-right: calc(clamp(70px, 9vh, 130px) + clamp(8px, 1.2vw, 20px) - clamp(6px, 0.8vw, 14px)); }
-.pg-board .bb-me .emb-slot { width: 1.45em; height: 1.45em; margin-right: 0.6em; vertical-align: -0.4em; }      /* (your emblem as big as the rows' above: this line's letters are smaller) */
+.pg-board .bb-me .emb-slot { width: 1.9em; height: 1.45em; margin-right: 0.6em; vertical-align: -0.4em; }      /* (your emblem as big as the rows' above: this line's letters are smaller) */
 .pg-board .bb-me .ch-slot { width: 1.8em; height: 1.45em; margin-right: 0.5em; vertical-align: -0.4em; }      /* (your weekly wins as big as the rows' too) */
 .pg-board .bb-thead, .pg-board .bb-scroll, .pg-board .bb-me { scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: rgba(243, 239, 230, 0.16) transparent; }
 .pg-board .bb-me { overflow: hidden; }      /* (your line keeps the rows' scrollbar lane too: with classic scrollbars, Windows or Chrome 159 headless, it sat 11 px right of the rows' times) */
@@ -426,17 +421,16 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
 .pg-board table.bigboard .c0 { width: clamp(40px, 5.4vh, 80px); padding-left: clamp(6px, 0.8vw, 14px); }
 .pg-board table.bigboard td.c0 { font-size: clamp(11px, 1.4vh, 20px); font-weight: 400; color: var(--paper-faint); }
 .pg-board table.bigboard td.c1 { max-width: none; font-weight: 400; }
-/* the emblem's slot before each name in the rows' letters (--bb-row): 1 wide, 0.45 to the name, as .emb-slot. The server's board (it has the bike
-   tabs; the local one's c1 is the bike): FAHRER over the names, indented by that slot and its margin (1.45) - and so clear of PLATZ, which runs
-   past its narrow column */
-.pg-board table.bigboard td .emb-slot { width: var(--bb-row); height: var(--bb-row); margin-right: calc(0.45 * var(--bb-row)); }
-.pg-board .bb-tabs ~ .bb-thead th.c1, .pg-board .wk-list .bb-thead th.c1 { padding-left: calc(1.45 * var(--bb-row)); }      /* (and on the week's list: its names carry the emblems too, it has no tabs) */
+/* the emblem's slot before each name in the rows' letters (--bb-row): 1.3 wide, 0.4 to the name, as .emb-slot. The header (FAHRER; the
+   local board's BIKE) over the names, indented by that slot and its margin (1.7) - and so clear of PLATZ, which runs past its narrow column */
+.pg-board table.bigboard td .emb-slot { width: calc(1.3 * var(--bb-row)); height: var(--bb-row); margin-right: calc(0.4 * var(--bb-row)); }
+.pg-board .bb-thead th.c1 { padding-left: calc(1.7 * var(--bb-row)); }
 /* with the weekly winner's slot after it (game.js boardTable ch): 1.25 wide, 0.35 to the name, as .ch-slot - FAHRER indented by that too */
 .pg-board table.bigboard td .ch-slot { width: calc(1.25 * var(--bb-row)); height: var(--bb-row); margin-right: calc(0.35 * var(--bb-row)); }
-.pg-board .bb-tabs ~ .bb-thead.ch th.c1, .pg-board .wk-list .bb-thead.ch th.c1 { padding-left: calc(3.05 * var(--bb-row)); }
+.pg-board .bb-thead.ch th.c1 { padding-left: calc(3.3 * var(--bb-row)); }
 .pg-board table.bigboard .c2 { width: 22%; } .pg-board table.bigboard .c3 { width: 12%; } .pg-board table.bigboard .c6 { width: 12%; }
 .pg-board table.bigboard td.c2, .pg-board table.bigboard td.c3, .pg-board table.bigboard td.c6 { font-size: clamp(9px, 1.05vh, 15px); letter-spacing: 0.2em; color: var(--paper-faint); }
-.pg-board table.bigboard .c4 { width: clamp(100px, 13vh, 194px); text-align: right; }      /* (the time and its medal's slot, game.js medalMark) */
+.pg-board table.bigboard .c4 { width: clamp(100px, 13vh, 194px); text-align: right; }      /* (the time) */
 .pg-board table.bigboard td.c4 { font-size: clamp(14px, 1.95vh, 28px); font-weight: 300; }
 .pg-board table.bigboard .c5 { width: clamp(70px, 9vh, 130px); padding-right: clamp(6px, 0.8vw, 14px) !important; text-align: right; }
 .pg-board table.bigboard td.c5 { font-size: clamp(10px, 1.25vh, 18px); color: var(--paper-faint); }
@@ -735,12 +729,13 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
 .fb-prev { overflow: hidden; cursor: pointer; transition: border-color 0.15s; } .fb-prev:hover { border-color: rgba(243, 239, 230, 0.3); }
 .fb-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .fb-cnt { font-size: clamp(9px, min(1.15vh, 0.78vw), 13px); letter-spacing: 0.14em; color: var(--paper-faint); white-space: nowrap; text-transform: uppercase; }
+.fb-prev .fb-cnt::after { content: '›'; margin-left: 0.6em; font-size: 1.5em; line-height: 0; color: var(--paper-dim); } .fb-prev:hover .fb-cnt::after { color: var(--accent); }      /* (a click opens the big page) */
 .fb-msg { margin-top: clamp(6px, 1vh, 12px); font-size: clamp(10px, min(1.45vh, 0.9vw), 16px); letter-spacing: 0.04em; color: var(--paper-dim); }
 .fb-tab { width: 100%; margin-top: clamp(4px, 0.8vh, 10px); border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
 .fb-tab td { padding: clamp(2px, 0.5vh, 6px) 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(10px, min(1.45vh, 0.9vw), 16px); letter-spacing: 0.04em; border-bottom: 1px solid rgba(243, 239, 230, 0.055); }
 .fb-tab tr:last-child td { border-bottom: none; }
 .fb-tab .c0 { width: 2em; color: var(--paper-faint); } .fb-tab .c2 { width: 28%; padding-right: 6px; font-size: clamp(8px, min(1.05vh, 0.7vw), 12px); letter-spacing: 0.14em; color: var(--paper-faint); }
-.fb-tab .c4 { width: 6em; text-align: right; }      /* (the time and its medal's slot) */
+.fb-tab .c4 { width: 6em; text-align: right; }      /* (the time) */
 .fb-tab tr.me td { color: var(--accent); } .fb-tab tr.gap td { padding: 0; line-height: 1; text-align: center; color: var(--paper-faint); border-bottom: none; }
 /* the pause's rider aids: GARAGE's panel as it is there - its width (--col, the menu's formula) and size (the overlay's zoom undone), ZURÜCK
    under it, the footer's keys below; in a small window the panel and ZURÜCK scroll between the heading and the footer */

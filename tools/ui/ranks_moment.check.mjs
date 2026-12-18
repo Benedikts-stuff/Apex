@@ -30,9 +30,7 @@
  *     never from the start again. An answer that comes before the results
  *     show plays once they do. At 900x600 and 640x360 its lines whole, the
  *     buttons in view. English: GOLD ON SCHWARZHORNPASS, NEW RANK: EXPERT.
- *   - Your own row on the results' board carries the emblem of the server's
- *     standing now (expert), though the board's row is a minute old
- *     (intermediate): AX.Online.mine is fresher than /api/board's standings.
+ *   - The results' board: each row with its time's medal, not its rider's rank.
  *   - No better standing -> no moment; /api/ranks failing (503) -> no moment,
  *     your standing as it was, no error; a run that is no new best asks
  *     nothing.
@@ -45,15 +43,15 @@
  *     rounded up to 0.1 s (0.8 s bis GOLD); slower than Bronze -> the seconds
  *     to Bronze. The server's best (AX.Online.mine.bests) counts when faster
  *     than the record, not when slower, not when it is no number. At Alien:
- *     CORSA · ALIEN geholt with its disc, the same height. No server best: this
- * browser's records in either weather, the faster (the tiers do not depend on
- * the weather: NASS chosen with a record at Gold in the dry -> on to Alien, not
- *     BRONZE bei ...). In English too. It slides with the card's other parts
- *     on a change of track. At 1280x720, 900x600, 960x540 and 800x600: shown
- *     and whole for every bike and the longest texts (no time; TEMPESTA
- *     123.4 s from Bronze; a line away for want of room fails), inside the
- *     card, the weather row inside the left column, START clear. At 640x360
- *     hidden (no room), the weather row and START in view.
+ *     CORSA · ALIEN geholt with its emblem, the same height. No server best:
+ * this browser's records in either weather, the faster (the tiers do not depend
+ * on the weather: NASS chosen with a record at Gold in the dry -> on to Alien,
+ * not BRONZE bei ...). In English too. It slides with the card's other parts on
+ * a change of track. At 1280x720, 900x600, 960x540 and 800x600: shown and whole
+ * for every bike and the longest texts (no time; TEMPESTA 123.4 s from Bronze;
+ * a line away for want of room fails), inside the card, the weather row inside
+ * the left column, START clear. At 640x360 hidden (no room), the weather row
+ * and START in view.
  *   - Wide, low windows (1280x580, 1920x600 alone; 1280x600, 1366x600 as a
  *     guest, the host's card locked) with your place far down the board
  *     (DU · 12 under the top 3): the weather row's words and icons clear of
@@ -418,14 +416,15 @@ try {
            u3.anims === 0,
        'a board coming in later: one moment, standing still, not played again (' +
            JSON.stringify([u3.n, u3.anims, u3.progress]) + ')');
-    // Your own row on the results' board: the emblem your standing has now
-    // (expert), not the board's row a minute old (intermediate).
+    // The results' board: each row its time's medal on the CORSA (1:00.0
+    // Alien, 1:02.5 Alien, yours 1:05.0 Gold, 1:07.5 Gold), not the rider's
+    // rank (the rows' badges: alien, expert, intermediate, none).
     const own = await page.ev(
         `(() => { const rows = [...document.querySelectorAll('#resOnline table.board tr')].filter((r) => r.querySelector('.emb-slot')), em = (r) => { const s = r.querySelector('.emb-slot svg'); return s ? [...s.classList].find((k) => k !== 'emb' && k.startsWith('emb-')) : null; };
       const me = rows.find((r) => r.classList.contains('me')); return { me: me ? em(me) : 'no own row', board: ((APEX._board['pass|all'].j || { rows: [] }).rows.find((r) => r.me) || {}).badge, others: rows.filter((r) => r !== me).map((r) => em(r) || '-').join(' ') }; })()`);
     ok(own.me === 'emb-expert' && own.board === 'intermediate' &&
-           own.others === 'emb-alien emb-expert -',
-       'the results\' board: your own row with the emblem your standing has now (expert, the board\'s row says intermediate), the others as their rows say (' +
+           own.others === 'emb-alien emb-alien emb-expert',
+       'the results\' board: each row with its time\'s medal, not its rider\'s rank (' +
            JSON.stringify(own) + ')');
     await shot(page, 'ranks-moment-1280.png');
     // Smaller windows: the buttons in view, each line of the moment whole on
@@ -738,7 +737,7 @@ try {
     ok(!ra.missing && ra.text === 'CORSA · ALIEN geholt' &&
            ra.medal === 'tn-a' && ra.shown && hText != null &&
            Math.abs(ra.h - hText) <= 0.5,
-       'the next goal at Alien: ALIEN geholt with its disc, the same height (' +
+       'the next goal at Alien: ALIEN geholt with its emblem, the same height (' +
            JSON.stringify({h: ra.h, hText, text: ra.text, medal: ra.medal}) +
            ')');
     await rec(M.a - 0.1);

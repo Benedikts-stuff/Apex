@@ -8,9 +8,9 @@
  * player: his own (best) place as well.
  * - A row's steerAssist: ridden with the LENKHILFE (true), without (false), or
  *   not known (null: a run from before it was read off the tape).
- * - A row's badge: its rider's rank (Design G, api/_lib.js standing) for the
- *   emblem beside the name; null when it could not be had (the board answers
- *   all the same).
+ * - A row's badge: its rider's rank (Design G, api/_lib.js standing); null when
+ *   it could not be had (the board answers all the same). The game up to v288
+ *   drew it beside the name; since then that is the time's medal.
  * - A row's wins: its rider's weekly wins (WOCHE, api/_challenge.js), only when
  *   he has any; none when they cannot be had (the rest as ever).
  * - rec: the track's records for the crown (api/_records.js), on every board,

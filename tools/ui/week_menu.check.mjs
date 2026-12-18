@@ -537,7 +537,7 @@ try {
          await page.ev(CLEAR('#mRight .fb-prev')) + ')');
   ok(await page.ev(
          '!!document.querySelector("#mRight .fb-prev tbody tr:first-child .emb-slot + .ch-slot img.champ.champ-s3")'),
-     'W1\'s three weekly wins right after his rank\'s slot');
+     'W1\'s three weekly wins right after the emblem\'s slot');
   await page.ev('document.querySelector("#mRight .fb-prev").click()');
   ok(await scr() === 'week' && await S('pick') === 'week',
      'a click on the preview: the week\'s page, WOCHE still chosen (' +

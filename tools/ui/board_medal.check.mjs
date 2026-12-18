@@ -1,9 +1,9 @@
 /**
- * @fileoverview Check: the medal of each time on the leaderboards (a board's
- * rows carry the rank emblem before the name; the medal the time itself
- * earns, AX.Medals on the row's bike and the board's track, sits before the
- * time as a small disc in the medal's colour, so the two are not taken for
- * one another).
+ * @fileoverview Check: the medal of each time on the leaderboards. Every row
+ * carries one emblem, before the name: the medal its time earns (AX.Medals on
+ * the row's bike and the board's track), never the rider's rank, which the
+ * server sends beside it (Benedikt 18.12.: an Alien time under a Silver
+ * rider's shield read as a Silver one).
  *
  * The real game runs in headless Chrome (sound off). The server is a stand-in
  * inside the page:
@@ -24,28 +24,24 @@
  * Checks (DE; 1440x900, 1280x720, 640x360):
  * - FAHREN's small board (.fb-prev), the track card's top 3 (.tk-card .tb),
  *   ZEITFAHREN's board (.pg-board) and the results board (#resOnline): one
- *   .md-slot in each row's time cell, md-a / md-g / md-s / md-b exactly where
- *   the time earns it, empty (no class, no tooltip) where it earns none, its
- *   tooltip MEDAILLE: <the medal>; no svg in it and not an .emb-slot; the
- *   slots of one width (the times in line); the cell's text the time alone;
- *   the time not cut; the slots 6 px wide at least.
+ *   .emb-slot in each row, before the name, the emblem exactly the medal the
+ *   time earns, empty (no svg, no tooltip) where it earns none, its tooltip
+ *   MEDAILLE: <the medal>; nothing but the time in the time cell; the slots of
+ *   one width, at least 12 px (10 px in the 640 px window); the time not cut.
  * - The track card: the wet record's line Bronze (its STRADA); the next
- *   medal (GOLD) with its disc.
+ *   medal (GOLD) with its emblem.
  * - The results board on the Pass while the chosen track is Waldring (its
  *   own track's medals); the moment's new Silver: its emblem's tooltip
  *   MEDAILLE: SILBER, not the rank's.
- * - The rank emblems keep their place before the names, their tooltip
- *   RANG: <the rank>.
+ * - The rank stays at your name in the corner: RANG: BEGINNER.
  * - Waldring: your own lines (FAHREN's pinned row, the card's DU line,
  *   ZEITFAHREN's .bb-me) carry an empty slot while the bike is not known
  *   (all bikes, no record in this browser), Silver on the CORSA's board,
  *   and Silver on all bikes once the server's CORSA best (AX.Online.mine)
- *   or this browser's CORSA record is that time. Your line's disc under the
- *   rows' (1440, 1280, 1024, 640 wide).
+ *   or this browser's CORSA record is that time.
  * - WOCHE: the week's page and FAHREN's week list the same, on the week's
- *   bike and track; your line's disc under the rows'; the card's winner of
- *   the week before Gold.
- * - English: MEDAL: SILVER, RANK: BEGINNER.
+ *   bike and track; the card's winner of the week before Gold.
+ * - English: MEDAL: SILVER on the board, RANK: BEGINNER at your name.
  * - No exception in the page.
  *
  * SHOTS=dir writes medal-fahren-<w>.png and medal-zeitfahren-<w>.png (1440,
@@ -86,14 +82,6 @@ const ROWS = [
   ['Eva', 'strada', 'dry', 89, null, 'b'],
 ];
 const WANT = Object.fromEntries(ROWS.map((r, i) => [i + 1, r[5]]));
-const RANK = {
-  1: 'RANG: ALIEN',
-  2: 'RANG: INTERMEDIATE',
-  3: 'RANG: BEGINNER',
-  4: 'RANG: EXPERT',
-  5: 'RANG: INTERMEDIATE',
-  6: null,
-};
 const MEDAL = {
   a: 'ALIEN',
   g: 'GOLD',
@@ -144,41 +132,46 @@ const STAND_IN = `(() => {
   };
 })();`;
 
-// A board's rows (no gap): its place, the time cell's medal slots, the rank
-// slot's tooltip, the cell's text, whether the time is cut.
-const READ = (rowSel, placeSel, timeSel) => `(() => [...document.querySelectorAll(${
+// The medal an emblem stands for (its class).
+const TIER =
+    'const TIER = { \'emb-alien\': \'a\', \'emb-expert\': \'g\', \'emb-intermediate\': \'s\', \'emb-beginner\': \'b\' }, tierOf = (s) => { const v = s && s.querySelector(\'svg.emb\'); return v ? TIER[[...v.classList].find((k) => k !== \'emb\')] || \'unknown\' : null; };';
+// A board's rows (no gap): its place, its emblem slots, the medal drawn, the
+// slot's tooltip and width, whether it stands before the name, what else the
+// time cell holds, its text, whether the time is cut.
+const READ = (rowSel, placeSel, timeSel) => `(() => { ${
+    TIER} return [...document.querySelectorAll(${
     JSON.stringify(
         rowSel)})].filter((r) => !r.classList.contains('gap')).map((r) => {
   const c = r.querySelector(${
     JSON.stringify(
-        timeSel)}), m = c ? c.querySelectorAll('.md-slot') : [], s = m[0], b = s && s.getBoundingClientRect(), e = r.querySelector('.emb-slot');
+        timeSel)}), m = r.querySelectorAll('.emb-slot'), s = m[0], b = s && s.getBoundingClientRect();
   return { place: parseInt((r.querySelector(${
     JSON.stringify(
-        placeSel)}) || {}).textContent.replace(/[^0-9]/g, ''), 10), n: m.length, tier: s ? ([...s.classList].find((k) => /^md-[abgs]$/.test(k)) || '').slice(3) || null : null,
-    tip: s ? s.getAttribute('title') : null, svg: s ? s.querySelectorAll('*').length : -1, emb: s ? s.classList.contains('emb-slot') : true,
-    w: b ? Math.round(b.width * 10) / 10 : 0, text: c ? c.textContent : '', cut: !!c && c.scrollWidth > c.clientWidth + 0.5,
-    bg: s ? getComputedStyle(s).backgroundColor : '', rank: e ? e.getAttribute('title') : null };
-}))()`;
+        placeSel)}) || {}).textContent.replace(/[^0-9]/g, ''), 10), n: m.length, tier: tierOf(s), tip: s ? s.getAttribute('title') : null,
+    first: !!s && s.parentElement.firstChild === s, inTime: c ? c.children.length : -1, w: b ? Math.round(b.width * 10) / 10 : 0, text: c ? c.textContent : '', cut: !!c && c.scrollWidth > c.clientWidth + 0.5 };
+}); })()`;
 const fmt = (t) => {
   const m = Math.floor(t / 60);
   const s = t - m * 60;
   return m + ':' + (s < 10 ? '0' : '') + s.toFixed(3);
 };
-const judge = (tag, rows, want, times, rank) => {
+const judge = (tag, rows, want, times) => {
   ok(rows.length >= 3,
      tag + ': the rows drawn (' + rows.map((r) => r.place).join(' ') + ')');
   const bad = rows.filter(
-      (r) => r.n !== 1 || r.tier !== (want[r.place] || null) ||
-          r.tip !== (r.tier ? 'MEDAILLE: ' + MEDAL[r.tier] : null) ||
-          r.svg !== 0 || r.emb);
+      (r) => r.n !== 1 || !r.first || r.inTime !== 0 ||
+          r.tier !== (want[r.place] || null) ||
+          r.tip !== (r.tier ? 'MEDAILLE: ' + MEDAL[r.tier] : null));
   ok(!bad.length,
      tag +
-         ': one medal slot per time, the medal where the time earns it, its tooltip, no svg (' +
-         rows.map((r) => r.place + ':' + r.tier + ':' + r.tip).join(' ') + ')');
+         ': one emblem a row, before the name, the medal its time earns, its tooltip; the time alone in its cell (' +
+         rows.map((r) => r.place + ':' + r.tier + ':' + r.tip).join(' ') +
+         (bad.length ? ' BAD ' + JSON.stringify(bad) : '') + ')');
   const W = rows.map((r) => r.w);
-  ok(Math.max(...W) - Math.min(...W) <= 0.5 && Math.min(...W) >= 5.9,
-     tag + ': the slots of one width (6 px at least), medal or not (' +
-         W.join(' ') + ')');
+  const min = /^640/.test(tag) ? 10 : 12;
+  ok(Math.max(...W) - Math.min(...W) <= 0.5 && Math.min(...W) >= min,
+     tag + ': the slots of one width (' + min +
+         ' px at least), medal or not (' + W.join(' ') + ')');
   if (times) {
     ok(rows.every((r) => r.text === fmt(times[r.place])),
        tag + ': the cell\'s text the time alone (' +
@@ -187,15 +180,6 @@ const judge = (tag, rows, want, times, rank) => {
   ok(rows.every((r) => !r.cut),
      tag + ': no time cut (' +
          rows.filter((r) => r.cut).map((r) => r.place).join(' ') + ')');
-  const colours = new Set(rows.filter((r) => r.tier).map((r) => r.bg));
-  ok(colours.size ===
-         new Set(rows.filter((r) => r.tier).map((r) => r.tier)).size,
-     tag + ': each medal in its own colour (' + [...colours].join(' ') + ')');
-  if (rank) {
-    ok(rows.every((r) => r.rank === (rank[r.place] || null)),
-       tag + ': the rank emblem\'s tooltip RANG: <rank> (' +
-           rows.map((r) => r.place + ':' + r.rank).join(' ') + ')');
-  }
 };
 const TIMES = Object.fromEntries(ROWS.map((r, i) => [i + 1, r[3]]));
 const size = async (page, w, h) => {
@@ -218,15 +202,12 @@ const zeit = async (page, bike) => {
       10000);
   await sleep(200);
 };
-const OWN = (sel) => `(() => { const e = document.querySelector(${
+// One line's emblem (your own, the record's, the week's winner): how many,
+// its medal, its tooltip, the line's text.
+const OWN = (sel) => `(() => { ${TIER} const e = document.querySelector(${
     JSON.stringify(
-        sel)}); if (!e) return null; const s = e.querySelectorAll('.md-slot'); return { n: s.length, tier: s[0] ? ([...s[0].classList].find((k) => /^md-[abgs]$/.test(k)) || '').slice(3) || null : null, tip: s[0] ? s[0].getAttribute('title') : null, text: e.textContent }; })()`;
-
-// A big board's medal column: the rows' slots' left edges (their spread) and
-// your own line's.
-const COL =
-    `(() => { const r = [...document.querySelectorAll('.pg-board .bb-scroll td.c4 .md-slot')].map((s) => s.getBoundingClientRect().left), o = document.querySelector('.pg-board .bb-me > span .md-slot');
-  return r.length && o ? { rows: Math.round(r[0] * 10) / 10, spread: Math.round((Math.max(...r) - Math.min(...r)) * 10) / 10, me: Math.round(o.getBoundingClientRect().left * 10) / 10 } : null; })()`;
+        sel)}); if (!e) return null; const s = e.querySelectorAll('.emb-slot'); return { n: s.length, tier: tierOf(s[0]), tip: s[0] ? s[0].getAttribute('title') : null, text: e.textContent }; })()`;
+const MINE = '.pg-board .bb-me';
 
 const srv = await startServer();
 let page;
@@ -261,7 +242,7 @@ try {
     judge(
         tag + 'FAHREN\'s small board',
         await page.ev(READ('#mRight .fb-prev tbody tr', '.c0', '.c4')), WANT,
-        TIMES, RANK);
+        TIMES);
     // (style.css hides the card's top 3 in a window this low: 520 px)
     const card =
         await page.ev(
@@ -271,10 +252,10 @@ try {
     if (card.length) {
       judge(
           tag + 'the track card\'s top 3', card, {1: 'a', 2: 'g', 3: 's'},
-          TIMES, RANK);
-      const rec = await page.ev(OWN('#mMain .tk-card .tb .tb-rec i'));
+          TIMES);
+      const rec = await page.ev(OWN('#mMain .tk-card .tb .tb-rec'));
       ok(!!rec && rec.n === 1 && rec.tier === 'b' &&
-             rec.tip === 'MEDAILLE: BRONZE' && rec.text === fmt(80),
+             rec.tip === 'MEDAILLE: BRONZE' && rec.text.endsWith(fmt(80)),
          tag + 'the card\'s wet record line: Bronze on its STRADA (' +
              JSON.stringify(rec) + ')');
     } else {
@@ -283,17 +264,17 @@ try {
           '(the track card\'s top 3 are not shown in a window this low)');
     }
     // The card's next medal (the server's CORSA best 1:10.706: Gold next)
-    // with the boards' disc before its name.
+    // with the boards' emblem before its name.
     const nx = await page.ev(OWN('#mMain .tk-card .tk-next b'));
     ok(!!nx && nx.n === 1 && nx.tier === 'g' && nx.text === 'GOLD',
-       tag + 'the card\'s next medal: GOLD with its disc (' +
+       tag + 'the card\'s next medal: GOLD with its emblem (' +
            JSON.stringify(nx) + ')');
     if (w !== 640) await shot(page, 'medal-fahren-' + w + '.png');
     await zeit(page);
     judge(
         tag + 'ZEITFAHREN\'s board',
         await page.ev(READ('.pg-board .bb-scroll tbody tr', '.c0', '.c4')),
-        WANT, TIMES, RANK);
+        WANT, TIMES);
     const hd = await page.ev(
         `(() => { const a = document.querySelector('.pg-board .bb-thead th.c4'), b = document.querySelector('.pg-board .bb-scroll td.c4');
       return a && b ? Math.abs(a.getBoundingClientRect().right - b.getBoundingClientRect().right) : 99; })()`);
@@ -317,7 +298,7 @@ try {
       'the results board',
       await page.ev(
           READ('#resOnline table.board tr', 'td:first-child', 'td.t')),
-      WANT, TIMES, RANK);
+      WANT, TIMES);
   // The moment's Silver on the Pass: the medal's picture, its tooltip the
   // medal's (not RANG: INTERMEDIATE).
   const up = await page.ev(
@@ -344,12 +325,12 @@ try {
      'Waldring, no record here: the card\'s DU line with an empty slot (' +
          JSON.stringify(c) + ')');
   await zeit(page);
-  let m = await page.ev(OWN('.pg-board .bb-me > span'));
-  ok(!!m && m.n === 1 && m.tier === null && m.text === fmt(FAR),
-     'Waldring, all bikes: ZEITFAHREN\'s own line with an empty slot, the time alone (' +
+  let m = await page.ev(OWN(MINE));
+  ok(!!m && m.n === 1 && m.tier === null && m.text.endsWith(fmt(FAR)),
+     'Waldring, all bikes: ZEITFAHREN\'s own line with an empty slot (' +
          JSON.stringify(m) + ')');
   await zeit(page, 'corsa');
-  m = await page.ev(OWN('.pg-board .bb-me > span'));
+  m = await page.ev(OWN(MINE));
   ok(!!m && m.n === 1 && m.tier === 's' && m.tip === 'MEDAILLE: SILBER',
      'Waldring, the CORSA\'s board: ZEITFAHREN\'s own line Silver (' +
          JSON.stringify(m) + ')');
@@ -359,19 +340,10 @@ try {
       'AX.Online.mine.bests = Object.assign({}, AX.Online.mine.bests, { waldring: { corsa: ' +
       FAR + ' } }); true');
   await zeit(page);
-  m = await page.ev(OWN('.pg-board .bb-me > span'));
+  m = await page.ev(OWN(MINE));
   ok(!!m && m.n === 1 && m.tier === 's',
      'Waldring, all bikes, your CORSA best on the server: ZEITFAHREN\'s own line Silver (' +
          JSON.stringify(m) + ')');
-  // Your line's medal under the rows' (and so its time under theirs).
-  for (const [w, h] of [[1440, 900], [1280, 720], [1024, 640], [640, 360]]) {
-    await size(page, w, h);
-    await zeit(page);
-    const col = await page.ev(COL);
-    ok(!!col && Math.abs(col.me - col.rows) <= 1 && col.spread <= 1,
-       w + 'x' + h + ' ZEITFAHREN: your line\'s medal under the rows\' (x ' +
-           JSON.stringify(col) + ')');
-  }
   await size(page, 1280, 720);
   await fahren(page, 'waldring');
   await sleep(300);
@@ -384,17 +356,17 @@ try {
      'Waldring, your CORSA best on the server: the card\'s DU line Silver (' +
          JSON.stringify(c) + ')');
   // The top medal won (an Alien time with the chosen CORSA): the card's next
-  // line says so with its disc instead of vanishing.
+  // line says so with its emblem instead of vanishing.
   await page.ev(
       'AX.Online.mine.bests.waldring = { corsa: AX.Medals.times(\'corsa\', \'waldring\').a - 0.3 }; true');
   await fahren(page, 'waldring');
   await sleep(300);
   const top = await page.ev(
-      `(() => { const e = document.querySelector('#mMain .tk-card .tk-next'), b = e && e.querySelector('b'), d = b && b.querySelector('.md-slot');
-      return e ? { text: e.textContent.trim(), tier: d ? d.className : '', b: b ? b.textContent.trim() : '' } : null; })()`);
-  ok(!!top && top.b === 'ALIEN' && /md-a/.test(top.tier) &&
+      `(() => { const e = document.querySelector('#mMain .tk-card .tk-next'), b = e && e.querySelector('b'), d = b && b.querySelector('.emb-slot svg');
+      return e ? { text: e.textContent.trim(), tier: d ? d.getAttribute('class') : '', b: b ? b.textContent.trim() : '' } : null; })()`);
+  ok(!!top && top.b === 'ALIEN' && /emb-alien/.test(top.tier) &&
          /ALIEN geholt$/.test(top.text),
-     'Waldring, an Alien time on the CORSA: the card says ALIEN geholt with the purple disc (' +
+     'Waldring, an Alien time on the CORSA: the card says ALIEN geholt with the Alien (' +
          JSON.stringify(top) + ')');
   await shot(page, 'medal-alien-card.png');
   await page.ev('delete AX.Online.mine.bests.waldring; true');
@@ -403,7 +375,7 @@ try {
       `localStorage.setItem(AX.recKey('waldring', 'corsa', 'dry', () => { throw new Error('no print'); }), JSON.stringify({ t: ${
           FAR} })); true`);
   await zeit(page);
-  m = await page.ev(OWN('.pg-board .bb-me > span'));
+  m = await page.ev(OWN(MINE));
   ok(!!m && m.n === 1 && m.tier === 's',
      'Waldring, all bikes, your CORSA record here: ZEITFAHREN\'s own line Silver (' +
          JSON.stringify(m) + ')');
@@ -443,16 +415,9 @@ try {
       'WOCHE: the week\'s page',
       await page.ev(READ('.pg-board .bb-scroll tbody tr', '.c0', '.c4')),
       wkWant);
-  m = await page.ev(OWN('.pg-board .bb-me > span'));
+  m = await page.ev(OWN(MINE));
   ok(!!m && m.tier === 's',
      'WOCHE: the week\'s own line Silver (' + JSON.stringify(m) + ')');
-  for (const [w, h] of [[1440, 900], [1280, 720], [640, 360]]) {
-    await size(page, w, h);
-    const col = await page.ev(COL);
-    ok(!!col && Math.abs(col.me - col.rows) <= 1 && col.spread <= 1,
-       w + 'x' + h + ' WOCHE: your line\'s medal under the rows\' (x ' +
-           JSON.stringify(col) + ')');
-  }
   await size(page, 1280, 720);
   await shot(page, 'medal-woche-1280.png');
   // The week card's winner of the week before: Gold on its Pass and CORSA.
@@ -494,9 +459,11 @@ try {
   await sleep(300);
   const en = await page.ev(READ('#mRight .fb-prev tbody tr', '.c0', '.c4'));
   const me = en.find((r) => r.place === 3) || {};
-  ok(me.tip === 'MEDAL: SILVER' && me.rank === 'RANK: BEGINNER',
-     'English: MEDAL: SILVER at the time, RANK: BEGINNER at the name (' +
-         JSON.stringify(me) + ')');
+  const corner = await page.ev(
+      '(() => { const s = document.querySelector("#mMain .mm-corner .emb-slot"); return s ? s.getAttribute("title") : null; })()');
+  ok(me.tip === 'MEDAL: SILVER' && corner === 'RANK: BEGINNER',
+     'English: MEDAL: SILVER on the board, RANK: BEGINNER at your name (' +
+         JSON.stringify(me) + ' ' + corner + ')');
 } catch (e) {
   ok(false, 'ran through (' + (e && e.stack) + ')');
 } finally {

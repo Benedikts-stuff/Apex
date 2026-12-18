@@ -12,9 +12,10 @@
  * held; the transfer is taken while that ask is out; the old answer, let go
  * after JA, is not kept as fresh for the new player: the board is asked again
  * for him at once, and then his row (Other, 7) is the board's own row, the
- * track card's DU line says 7 with his emblem (alien) and FAHREN's small board
- * pins his row; no secret (yours, the transfer's) in any address the page
- * asked for or in any console message; no error in the page.
+ * track card's DU line says 7 and FAHREN's small board pins his row, each with
+ * the medal of his time (1:15.0 on the CORSA: Silver); no secret (yours, the
+ * transfer's) in any address the page asked for or in any console message; no
+ * error in the page.
  *
  *     node tools/ui/board_inflight.check.mjs < /dev/null
  *
@@ -146,11 +147,11 @@ try {
   ok(fresh && r.pidIsNew && r.own === 'Other' && r.asks.includes('pass|new'),
      'the old answer is not kept as fresh: the Pass\'s board asked again for the new player, his row the own one (' +
          JSON.stringify(r) + ')');
-  ok(/^DU · 7/.test(r.du || '') && r.duEmb === 'emb-alien',
-     'the track card\'s DU line: the new player\'s place (7) with his emblem, alien (' +
+  ok(/^DU · 7/.test(r.du || '') && r.duEmb === 'emb-intermediate',
+     'the track card\'s DU line: the new player\'s place (7) with his time\'s medal, Silver (' +
          JSON.stringify({du: r.du, emb: r.duEmb}) + ')');
-  ok(/Other/.test(r.pm || '') && r.pmEmb === 'emb-alien',
-     'FAHREN\'s small board pins the new player\'s row with his emblem (' +
+  ok(/Other/.test(r.pm || '') && r.pmEmb === 'emb-intermediate',
+     'FAHREN\'s small board pins the new player\'s row with his time\'s medal (' +
          JSON.stringify({pm: r.pm, emb: r.pmEmb}) + ')');
   ok(!page.requests().some(
          (u) => u.includes(SECRET) || u.includes(OTHER_SECRET)) &&
