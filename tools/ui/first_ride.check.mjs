@@ -6,7 +6,9 @@
  *   circuit, not the Schwarzhornpass with its hairpins), the STRADA, a time
  *   trial, SPORT; the track card shows it.
  * - START builds that track and rides it.
- * - A saved track stays as it is.
+ * - Riders from before: the pass stored without a best on any track goes to
+ *   Capo Vento, once; with a best, another track or the pass picked later it
+ *   stays.
  *
  *     node tools/ui/first_ride.check.mjs
  * With SHOTS=dir it also writes first-ride-{menu,race}.png there.
@@ -45,14 +47,48 @@ try {
   ok(await page.ev('APEX.track.id') === 'capovento', 'START rides Capo Vento');
   await sleep(1500);
   if (shots) await page.shot(path.join(shots, 'first-ride-race.png'));
-  ok(page.errors.length === 0,
-     'no errors in the page' +
-         (page.errors.length ? ': ' + page.errors.join(' | ') : ''));
+  // The check's server has no api/: that 404 is its own.
+  const errs = page.errors().filter((e) => !e.includes('/api/'));
+  ok(errs.length === 0,
+     'no errors in the page' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await page.close();
 
-  page = await openGame(srv.port, {settings: {track: 'pass'}});
-  await page.waitFor(MENU, 120000);
-  ok(await page.ev('APEX._settings.track') === 'pass', 'a saved track stays');
+  // Riders from before: what the game opens on and what it stores.
+  const STORED =
+      '(() => { const o = JSON.parse(localStorage.getItem("apex3_settings")); return [APEX._settings.track, o.track, o.trackMoved, o.bike].join(); })()';
+  const opens = async (settings, storage = {}, pick = '') => {
+    page = await openGame(srv.port, {settings, storage});
+    await page.waitFor(MENU, 120000);
+    let r = await page.ev(STORED);
+    // Picked in the menu: from the track it opened on, so many keys left.
+    if (pick) {
+      await page.ev(
+          'APEX._ui.setTab("fahren"); APEX._ms.row = "track"; APEX._ui.renderMain()');
+      for (let i = 0; i < 7; i++) {
+        if (await page.ev('APEX._settings.track') === pick) break;
+        await page.key('ArrowLeft');
+      }
+      r += ' ' + await page.ev(STORED);
+    }
+    await page.close();
+    page = null;
+    return r;
+  };
+  const best = {apex2_best_pass_corsa_v2: {time: 99}};
+  const old = (track) => ({track, bike: 'corsa', trackMoved: 0});
+  let r = await opens(old('pass'), {}, 'pass');
+  ok(r === 'capovento,capovento,1,corsa pass,pass,1,corsa',
+     'the pass stored, no best yet: Capo Vento, stored, the bike kept; the pass picked then is stored as seen to (' +
+         r + ')');
+  r = await opens(old('pass'), best);
+  ok(r === 'pass,pass,1,corsa',
+     'the pass stored, a best: it stays (' + r + ')');
+  r = await opens(old('waldring'));
+  ok(r === 'waldring,waldring,1,corsa',
+     'another track stored, no best: it stays (' + r + ')');
+  r = await opens({track: 'pass', bike: 'corsa', trackMoved: 1});
+  ok(r === 'pass,pass,1,corsa',
+     'the pass picked after that, no best: it stays (' + r + ')');
 } catch (e) {
   bad++;
   console.log('FAIL ' + e.message);

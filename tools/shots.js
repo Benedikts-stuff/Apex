@@ -75,6 +75,8 @@ const save = (name, url) => fs.writeFileSync(
         assist: 'sport',
         mode: SPEC.mode || 'tt',
         track: SPEC.track || 'pass',
+        // js/game.js moves a stored pass without a best once: not here
+        trackMoved: 1,
       },
       SPEC.set || {});
   if (SPEC.nostore) {

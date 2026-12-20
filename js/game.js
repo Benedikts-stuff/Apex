@@ -1062,6 +1062,8 @@ STR.de.ctlM.splice(
     2, 0, ['1 2 3 4', 'Traktion · ABS · Wheelie · Motorbremse umschalten']);
 STR.en.ctlM.splice(
     2, 0, ['1 2 3 4', 'Traction · ABS · wheelie · engine brake']);
+// The track a new rider starts on.
+const FIRST_TRACK = 'capovento';
 const S = Object.assign(
     {
       lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' :
@@ -1071,8 +1073,9 @@ const S = Object.assign(
       // 20.12.): the pass is 7 m wide with five 180 degree hairpins. Of the
       // wide circuits a made-up beginner (keys, steer assist, misjudged
       // corner speeds) came round CAPO VENTO with the fewest crashes: the
-      // first after 43 s, on the pass after 13 s. A saved choice stays.
-      track: 'capovento',
+      // first after 43 s, on the pass after 13 s. A saved choice stays (but
+      // see trackMoved below).
+      track: FIRST_TRACK,
       mode: 'tt',
       laps: 3,
       opp: 5,
@@ -1115,6 +1118,25 @@ const MENU_TRACKS = [
   'kesselberg',
   'oberjoch',
 ].filter((id) => AX.TRACKS[id]);
+// Once per browser: riders who came while the game still opened on the
+// Schwarzhornpass have it stored with whatever else they set, chosen or not.
+// With no best on any track yet they go to the track new riders start on
+// (Benedikt 20.12.). trackMoved: seen to, so a pass picked later stays. A new
+// rider has nothing stored: nothing is written before his first own change.
+if (!S.trackMoved) {
+  S.trackMoved = 1;
+  try {
+    const old = JSON.parse(localStorage.getItem(KEY));
+    if (old) {
+      const rode =
+          Object.keys(localStorage).some((k) => k.startsWith('apex2_best_'));
+      if (old.track === 'pass' && !rode) S.track = old.track = FIRST_TRACK;
+      old.trackMoved = 1;
+      localStorage.setItem(KEY, JSON.stringify(old));
+    }
+  } catch (e) { /* private mode */
+  }
+}
 // A link to one road (?track=kesselberg, from the about pages): the menu opens
 // on that track. An id that is not offered changes nothing. The param leaves
 // the address, so a reload or a shared link of the menu does not carry it.

@@ -40,6 +40,8 @@ async function ride(b, bike, probe) {
         vol: 0,
         mode: 'tt',
         track: 'pass',
+        // js/game.js moves a stored pass without a best once: not here
+        trackMoved: 1,
         cam: 'chase',
       });
   await p.goto(

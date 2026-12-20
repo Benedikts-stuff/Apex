@@ -266,7 +266,7 @@ async function run(spec, port, old) {
       source:
           `try { const o = JSON.parse(localStorage.getItem('apex3_settings') || '{}'); Object.assign(o, { vol: 0, lang: 'de', quality: '${
               quality}', bike: '${
-              bike}', cam: 'chase', mode: 'race', opp: 1, track: '${
+              bike}', cam: 'chase', mode: 'race', trackMoved: 1, opp: 1, track: '${
               track}', sky: 'violet', assist: '${
               assist}' }); localStorage.setItem('apex3_settings', JSON.stringify(o)); } catch (e) {}` +
           (pad ?

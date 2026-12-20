@@ -248,8 +248,10 @@ export async function openGame(port, {
       });
     }
     // The settings (sound off) before anything of the game runs.
+    // trackMoved: a track a check asks for stays (js/game.js moves a stored
+    // pass without a best once); first_ride.check.mjs sets it to 0.
     await send('Page.addScriptToEvaluateOnNewDocument', {
-      source: `try { const o = JSON.parse(localStorage.getItem('apex3_settings') || '{}'); Object.assign(o, ${
+      source: `try { const o = JSON.parse(localStorage.getItem('apex3_settings') || '{}'); Object.assign(o, { trackMoved: 1 }, ${
           JSON.stringify(
               settings)}, { vol: 0 }); localStorage.setItem('apex3_settings', JSON.stringify(o)); for (const [k, v] of Object.entries(${
           JSON.stringify(

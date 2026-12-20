@@ -51,6 +51,8 @@ async function run(lib, port, track) {
       cam: 'chase',
       mode: 'tt',
       track,
+      // js/game.js moves a stored pass without a best once: not here
+      trackMoved: 1,
       sky: 'violet',
       assist: 'sport',
     },
