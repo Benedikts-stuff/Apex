@@ -158,7 +158,9 @@ const logs = [];
 const errs = [];
 try {
   page = await openGame(srv.port, {
-    settings: {lang: 'de', pick: 'week'},
+    // Your own track: the Pass, not the week's (a new rider starts on Capo
+    // Vento, which is KW 51's track).
+    settings: {lang: 'de', pick: 'week', track: 'pass'},
     storage: {
       apex_online_v1: {id: ME, secret: SECRET, name: NAME},
       __at: String(AT),

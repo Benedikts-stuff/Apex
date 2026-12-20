@@ -1067,7 +1067,12 @@ const S = Object.assign(
       lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' :
                                                                           'en',
       bike: 'strada',
-      track: 'pass',
+      // New riders start on a circuit, not on the Schwarzhornpass (Benedikt
+      // 20.12.): the pass is 7 m wide with five 180 degree hairpins. Of the
+      // wide circuits a made-up beginner (keys, steer assist, misjudged
+      // corner speeds) came round CAPO VENTO with the fewest crashes: the
+      // first after 43 s, on the pass after 13 s. A saved choice stays.
+      track: 'capovento',
       mode: 'tt',
       laps: 3,
       opp: 5,
