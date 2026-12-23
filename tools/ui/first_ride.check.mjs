@@ -3,9 +3,9 @@
  * (tools/ui/lib.mjs).
  *
  * - With nothing saved but the sound the game starts on CAPO VENTO (a wide
- *   circuit, not the Schwarzhornpass with its hairpins), the STRADA, a time
- *   trial, SPORT; the track card shows it.
- * - START builds that track and rides it.
+ *   circuit, not the Schwarzhornpass with its hairpins), the CORSA 600 (easier
+ *   than the STRADA), a time trial, SPORT; the track card shows it.
+ * - START builds that track and rides it on that bike; a saved bike stays.
  * - Riders from before: the pass stored without a best on any track goes to
  *   Capo Vento, once; with a best, another track or the pass picked later it
  *   stays.
@@ -33,8 +33,8 @@ try {
   await page.waitFor(MENU, 120000);
   const set = await page.ev(
       '["track", "bike", "mode", "assist"].map((k) => APEX._settings[k]).join()');
-  ok(set === 'capovento,strada,tt,sport',
-     'a new rider: Capo Vento, STRADA, time trial, SPORT (' + set + ')');
+  ok(set === 'capovento,corsa,tt,sport',
+     'a new rider: Capo Vento, CORSA, time trial, SPORT (' + set + ')');
   await page.ev('APEX._ui.setTab("fahren"); APEX._ui.renderMain()');
   const card = await page.ev(
       'document.querySelector("#mMain [data-row=track]").textContent');
@@ -45,6 +45,8 @@ try {
   await page.key('Enter');
   await page.waitFor('APEX.state === "race"', 180000);
   ok(await page.ev('APEX.track.id') === 'capovento', 'START rides Capo Vento');
+  const rides = await page.ev('APEX.player.spec.id');
+  ok(rides === 'corsa', 'on the CORSA (' + rides + ')');
   await sleep(1500);
   if (shots) await page.shot(path.join(shots, 'first-ride-race.png'));
   // The check's server has no api/: that 404 is its own.
@@ -86,9 +88,11 @@ try {
   r = await opens(old('waldring'));
   ok(r === 'waldring,waldring,1,corsa',
      'another track stored, no best: it stays (' + r + ')');
-  r = await opens({track: 'pass', bike: 'corsa', trackMoved: 1});
-  ok(r === 'pass,pass,1,corsa',
-     'the pass picked after that, no best: it stays (' + r + ')');
+  // The bike here is the STRADA: a saved one stays, also without a best.
+  r = await opens({track: 'pass', bike: 'strada', trackMoved: 1});
+  ok(r === 'pass,pass,1,strada',
+     'the pass picked after that and the STRADA, no best: both stay (' + r +
+         ')');
 } catch (e) {
   bad++;
   console.log('FAIL ' + e.message);

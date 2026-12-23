@@ -1064,11 +1064,18 @@ STR.en.ctlM.splice(
     2, 0, ['1 2 3 4', 'Traction · ABS · wheelie · engine brake']);
 // The track a new rider starts on.
 const FIRST_TRACK = 'capovento';
+// The bike a new rider starts on.
+const FIRST_BIKE = 'corsa';
 const S = Object.assign(
     {
       lang: (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' :
                                                                           'en',
-      bike: 'strada',
+      // New riders start on the CORSA 600, not on the STRADA (Benedikt
+      // 22.12.: too hard to ride, above all on the keyboard). The made-up
+      // beginner below crashed about a third less on it (7.6 falls a ride
+      // against 10.8; a milder one 1.6 against 2.6) and left the road half as
+      // often; the DUETTO came close (8.1 and 1.6). A saved choice stays.
+      bike: FIRST_BIKE,
       // New riders start on a circuit, not on the Schwarzhornpass (Benedikt
       // 20.12.): the pass is 7 m wide with five 180 degree hairpins. Of the
       // wide circuits a made-up beginner (keys, steer assist, misjudged
@@ -1157,7 +1164,7 @@ if (!S.trackMoved) {
 }
 if (!MENU_TRACKS.includes(S.track)) S.track = MENU_TRACKS[0];
 // A bike that is no longer in the game (a saved choice from an old build).
-if (!AX.BIKES[S.bike]) S.bike = 'strada';
+if (!AX.BIKES[S.bike]) S.bike = FIRST_BIKE;
 // The classic art style is gone: one look for everyone.
 delete S.look;
 // The pad's rumble (js/rumble.js): on unless switched off.

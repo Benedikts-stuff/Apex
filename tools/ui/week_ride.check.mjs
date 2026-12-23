@@ -160,7 +160,7 @@ try {
   page = await openGame(srv.port, {
     // Your own track: the Pass, not the week's (a new rider starts on Capo
     // Vento, which is KW 51's track).
-    settings: {lang: 'de', pick: 'week', track: 'pass'},
+    settings: {lang: 'de', pick: 'week', track: 'pass', bike: 'strada'},
     storage: {
       apex_online_v1: {id: ME, secret: SECRET, name: NAME},
       __at: String(AT),
