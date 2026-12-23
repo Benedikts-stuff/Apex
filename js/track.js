@@ -460,6 +460,7 @@ AX.TRACKS.downs = {
   rough: {base: 0.004, baseLam: [14, 31]},
   kerbs: {in : [2.0, 3.0], out: [1.5, 2.4]},
   apron: 5,
+  barEase: 0.5,
   // The hills look (js/passstyle.js LOOKS.downs): meadows, hedgerows, oaks,
   // sheep, the windmill behind Mill Lane.
   look: 'downs',
@@ -3182,6 +3183,21 @@ class Track {
       const sm = smoothLoop(minLoop(cl, 5), 8, 2);
       for (let i = 0; i < N; i++) {
         out[i] = Math.min(sm[i], cl[i] + 0.6, CAP[i]);
+      }
+      // def.barEase: the barrier comes in by no more than this per metre of
+      // road, on either side of a tight spot. Without it the line jumps by
+      // 4 m within a metre where a hairpin's outside turns into the next
+      // bend's inside (the older circuits have such a corner in their rail).
+      const ease = this.def.barEase;
+      if (ease) {
+        for (let r = 0; r < 2 * N; r++) {
+          const i = wr(r, N);
+          out[i] = Math.min(out[i], out[wr(i - 1, N)] + ease * this.ds);
+        }
+        for (let r = 2 * N; r > 0; r--) {
+          const i = wr(r, N);
+          out[i] = Math.min(out[i], out[wr(i + 1, N)] + ease * this.ds);
+        }
       }
     };
     for (let s = 0; s < 2; s++) {

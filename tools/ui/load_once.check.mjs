@@ -41,12 +41,12 @@ async function solo() {
     for (let k = 0; k < 5; k++) {
       await page.key('ArrowUp');
     }
-    for (let k = 0; k < 6; k++) {
+    for (let k = 0; k < 7; k++) {
       await page.key('ArrowRight');
       await sleep(150);
     }
     ok(await page.ev('APEX._settings.track') === 'oberjoch',
-       'six tracks on: Oberjoch (' + await page.ev('APEX._settings.track') +
+       'seven tracks on: Oberjoch (' + await page.ev('APEX._settings.track') +
            ')');
     const bike0 = await page.ev('APEX._settings.bike');
     // GARAGE, the bike row.

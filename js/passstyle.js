@@ -10001,6 +10001,13 @@ AX.World.prototype._buildStyled = function() {
       for (const [x, z, ry] of LK.hedges(t, gx0, gx1, gz0, gz1)) {
         const g = clearAt(x, z, 1.7);
         if (!g || g.e > 190 || inView(x, z)) continue;
+        // Its ends too: a hedge crossing toward the road stops short of the
+        // rail.
+        const hx = Math.cos(ry) * 2.2;
+        const hz = -Math.sin(ry) * 2.2;
+        if (!clearAt(x + hx, z + hz, 1) || !clearAt(x - hx, z - hz, 1)) {
+          continue;
+        }
         if (UL && g.e > 18 && thin() < (TR ? 0.6 : 0.4)) continue;
         pines[Math.floor(rng() * pines.length)].push([
           x,

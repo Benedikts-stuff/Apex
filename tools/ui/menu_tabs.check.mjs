@@ -243,7 +243,7 @@ try {
       '; APEX._settings.track = "waldring"; APEX._ui.renderMain()');
 
   // The track card (Task 4): one card, nothing of another track, its count;
-  // the first track 1 / 7, ArrowLeft from it 7 / 7 (an open road: +N m).
+  // the first track 1 / 8, ArrowLeft from it 8 / 8 (an open road: +N m).
   const card = () => page.ev(
       `(() => { const v = [...document.querySelectorAll('#mMain .tk-card')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth; });
     const c = v[0], im = c && c.querySelector('img.tk-img');
@@ -255,20 +255,20 @@ try {
   ok(c.n === 1 && c.id === 'pass' && c.ids.join() === 'pass',
      'one track card, nothing of another track in the page (' + c.n +
          ' cards, ids ' + c.ids + ')');
-  ok(c.count === '1 / 7', 'the first track reads 1 / 7 (' + c.count + ')');
+  ok(c.count === '1 / 8', 'the first track reads 1 / 8 (' + c.count + ')');
   ok(c.map >= 256, 'the route drawn on a big canvas (' + c.map + ' px)');
   ok(/LÄNGE\s*[\d.]+ km/.test(c.text) && /HÖHE\s*\+?\d+ m/.test(c.text) &&
          c.text.includes('DEINE BESTZEIT'),
      'length, height and DEINE BESTZEIT on the card');
   await page.key('ArrowLeft');
   c = await card();
-  ok(c.count === '7 / 7' && c.n === 1 && c.ids.join() === c.id &&
+  ok(c.count === '8 / 8' && c.n === 1 && c.ids.join() === c.id &&
          c.id === 'oberjoch',
-     'ArrowLeft from the first: 7 / 7, Oberjoch alone (' + c.count + ', ' +
+     'ArrowLeft from the first: 8 / 8, Oberjoch alone (' + c.count + ', ' +
          c.ids + ')');
   ok(/HÖHE\s*\+\d+ m/.test(c.text), 'an open road\'s height reads +N m');
   await page.key('ArrowRight');
-  ok((await card()).count === '1 / 7', 'ArrowRight: 1 / 7 again');
+  ok((await card()).count === '1 / 8', 'ArrowRight: 1 / 8 again');
   // The picture, or the placeholder where its file is not there: such a file
   // is never asked for, and nothing goes to the console.
   for (let i = 0; i < 7; i++) {
