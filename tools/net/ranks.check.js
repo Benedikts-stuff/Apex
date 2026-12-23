@@ -232,8 +232,8 @@ if (M) {
     },
     bests: ab,
   };
-  // 15 players with every run there can be on the current prints (7 tracks x
-  // 9 bikes x 2 weathers = 126): bronze, and alien on the last three tracks
+  // 15 players with every run there can be on the current prints (8 tracks x
+  // 9 bikes x 2 weathers = 144): bronze, and alien on the last three tracks
   // with the last bike in the wet. Those are each player's last rows, the ones
   // a cut at 1000 rows loses first.
   for (const id of HEAVY) {
@@ -611,7 +611,7 @@ const T = {
       async () => {
         has('prints');
         assert.deepStrictEqual(lib.prints(), PRINT);
-        assert.strictEqual(Object.keys(PRINT).length, 7);
+        assert.strictEqual(Object.keys(PRINT).length, 8);
         assert.strictEqual(lib.prints(), lib.prints());
       },
   'standing: a gold on 5 tracks and nothing else is expert, the tiers those 5 tracks, the bests per track and bike':
@@ -675,7 +675,7 @@ const T = {
         assert.deepStrictEqual(await lib.standing('x'), {});
         assert.strictEqual(calls.length, 0);
       },
-  '15 players: 3 requests of 7 + 7 + 1, each with player_id=in.( and track_hash=in.( (the current prints); nothing cut at 1000 rows':
+  '15 players: 3 requests of 6 + 6 + 3, each with player_id=in.( and track_hash=in.( (the current prints); nothing cut at 1000 rows':
       async () => {
         has('standing');
         clean();
@@ -685,7 +685,7 @@ const T = {
             rc.length, 3, rc.map((c) => c.q.slice(0, 80)).join(' | '));
         assert.deepStrictEqual(
             rc.map((c) => idsIn(c.q, 'player_id').length).sort((a, b) => b - a),
-            [7, 7, 1]);
+            [6, 6, 3]);
         for (const c of rc) {
           assert(
               c.q.includes('player_id=in.(') && c.q.includes('track_hash=in.('),
@@ -700,12 +700,12 @@ const T = {
         for (const id of HEAVY) {
           assert.strictEqual(S[id].badge, 'alien', id);
         }
-        assert.strictEqual(Object.keys(S[HEAVY[14]].bests).length, 7);
+        assert.strictEqual(Object.keys(S[HEAVY[14]].bests).length, 8);
         assert.strictEqual(
             S[HEAVY[14]].bests.oberjoch[LAST_BIKE],
             at('oberjoch', LAST_BIKE, 'a', -0.5) / 1000);
       },
-  'players a request from the counts: two more bikes (7 tracks x 11 bikes x 2 weathers = 154 runs a player) - 6 a request, nothing cut at 1000 rows':
+  'players a request from the counts: two more bikes (8 tracks x 11 bikes x 2 weathers = 176 runs a player) - 5 a request, nothing cut at 1000 rows':
       async () => {
         has('standing');
         clean();
@@ -738,7 +738,7 @@ const T = {
           assert.deepStrictEqual(
               rc.map((c) => idsIn(c.q, 'player_id').length)
                   .sort((a, b) => b - a),
-              [6, 1],
+              [5, 2],
               rc.map((c) => idsIn(c.q, 'player_id').length).join(' + '));
           assert(!cut, 'an answer came back cut at 1000 rows');
           for (const id of MANY) {

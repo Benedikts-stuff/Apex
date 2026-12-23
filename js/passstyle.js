@@ -2019,6 +2019,166 @@ function cypressGeometry(rng, h, n, tc, far) {
   g.userData.cypress = {h, tc};
   return g;
 }
+// A length of hedge, 4.4 m along x, about 1.8 m deep and h metres high: one
+// closed body with an uneven, rounded top, darker at the foot, so a row of
+// them reads as one hedge; far: the same with few faces.
+function hedgeGeometry(rng, h, pal, far) {
+  const nS = far ? 2 : 6;
+  const prof =
+      far ? [[-0.95, 0], [-0.8, 0.8], [0, 1.02], [0.8, 0.8], [0.95, 0]] : [
+        [-0.9, 0],
+        [-1.02, 0.45],
+        [-0.78, 0.86],
+        [-0.25, 1.03],
+        [0.3, 1.0],
+        [0.8, 0.84],
+        [1.0, 0.42],
+        [0.9, 0],
+      ];
+  const j = far ? 0.06 : 0.2;
+  const rows = [];
+  for (let q = 0; q <= nS; q++) {
+    const end = q === 0 || q === nS ? 0.86 : 1;
+    rows.push(prof.map(
+        ([w, y]) => new THREE.Vector3(
+            (q / nS - 0.5) * 4.4 + (rng() - 0.5) * j,
+            h * y * end * (1 + (rng() - 0.5) * j),
+            w * end * 0.92 + (rng() - 0.5) * j)));
+  }
+  const pos = [];
+  const col = [];
+  const c = new THREE.Color();
+  const base = pal[Math.floor(rng() * pal.length)];
+  const tri = (a, b, d) => {
+    c.copy(pal[Math.floor(rng() * pal.length)]).lerp(base, 0.6);
+    const f = 0.94 + 0.12 * rng();
+    for (const v of [a, d, b]) {
+      pos.push(v.x, v.y, v.z);
+      const sh = (0.62 + 0.46 * v.y / h) * f;
+      col.push(c.r * sh, c.g * sh, c.b * sh);
+    }
+  };
+  for (let q = 0; q < nS; q++) {
+    for (let k = 0; k + 1 < prof.length; k++) {
+      const a = rows[q][k];
+      const b = rows[q + 1][k];
+      const d = rows[q + 1][k + 1];
+      const e = rows[q][k + 1];
+      tri(a, b, d);
+      tri(a, d, e);
+    }
+  }
+  for (let k = 1; k + 1 < prof.length; k++) {
+    tri(rows[0][0], rows[0][k], rows[0][k + 1]);
+    tri(rows[nS][0], rows[nS][k + 1], rows[nS][k]);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  g.userData.hedge = {h};
+  return g;
+}
+// A far tree of the hills: one round crown on a stub of trunk.
+function farCrownGeometry(rng, h, pal) {
+  const g0 = new THREE.IcosahedronGeometry(1, 1);
+  const p = (g0.index ? g0.toNonIndexed() : g0).attributes.position;
+  const pos = [];
+  const col = [];
+  const base = pal[Math.floor(rng() * pal.length)];
+  const c = new THREE.Color();
+  const o = rng() * 40;
+  for (let k = 0; k < p.count; k++) {
+    const x = p.getX(k);
+    const y = p.getY(k);
+    const z = p.getZ(k);
+    const f = 1 + 0.2 * nA(x * 2.3 + o, z * 2.3 + y * 1.7);
+    pos.push(x * h * 0.46 * f, h * (0.56 + 0.44 * y * f), z * h * 0.46 * f);
+    c.copy(base).multiplyScalar(0.68 + 0.3 * (y + 1) / 2);
+    col.push(c.r, c.g, c.b);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+// The windmill, 15 m to its cap: a white tapering tower with a dark cap and
+// a gallery; (x, y, z) its foot, ry the way its sails face. The sails are a
+// mesh of their own (sailsGeometry), turning at sailsAt.
+function windmillInto(gb, x, y, z, ry, white, dark, wood) {
+  const V2 = THREE.Vector2;
+  gb.add(
+      new THREE.LatheGeometry(
+          [
+            new V2(0, -1.5),
+            new V2(3.5, -1.5),
+            new V2(3.4, 0.3),
+            new V2(2.2, 12.4),
+            new V2(0.01, 12.4),
+          ],
+          12),
+      M(x, y, z), white);
+  gb.add(
+      new THREE.CylinderGeometry(2.5, 2.5, 0.35, 12), M(x, y + 12.4, z), wood);
+  gb.add(
+      new THREE.SphereGeometry(2.35, 10, 5, 0, 6.283, 0, Math.PI / 2),
+      M(x, y + 12.55, z, 0, 0, 0, 1, 1.15, 1), dark);
+  const fx = Math.sin(ry);
+  const fz = Math.cos(ry);
+  gb.add(
+      new THREE.CylinderGeometry(0.22, 0.28, 2.6, 7).rotateX(Math.PI / 2),
+      M(x + fx * 2.7, y + 13.3, z + fz * 2.7, 0, ry, 0), wood);
+  // Door and two windows on the side the sails face.
+  for (const [h, w, ht, r] of [
+           [1.05, 1.2, 2.2, 3.3], [5.4, 0.7, 1.0, 2.88],
+           [9.0, 0.6, 0.9, 2.55]]) {
+    gb.add(
+        new THREE.BoxGeometry(w, ht, 0.24),
+        M(x + fx * r, y + h, z + fz * r, 0, ry, 0), wood);
+  }
+}
+// The four sails round their hub (at the origin, facing +z): a stock each, a
+// lattice of bars and a pale cloth on one side of it.
+function sailsGeometry(wood, cloth) {
+  const gb = new GeoBuilder();
+  for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 2 + 0.35;
+    const at = (u, v, w) => {
+      const m = new THREE.Matrix4().makeRotationZ(a);
+      return m.multiply(M(v, u, w));
+    };
+    gb.add(new THREE.BoxGeometry(0.2, 8.2, 0.16), at(4.1, 0, 0), wood);
+    gb.add(new THREE.BoxGeometry(1.45, 6.3, 0.05), at(4.9, 0.85, 0.06), cloth);
+    gb.add(new THREE.BoxGeometry(0.1, 6.4, 0.1), at(4.9, 1.6, 0), wood);
+    for (let q = 0; q < 6; q++) {
+      gb.add(
+          new THREE.BoxGeometry(1.6, 0.09, 0.12), at(1.8 + q * 1.24, 0.82, 0),
+          wood);
+    }
+  }
+  gb.add(
+      new THREE.CylinderGeometry(0.42, 0.42, 0.6, 8).rotateX(Math.PI / 2),
+      M(0, 0, 0), wood);
+  return gb.build();
+}
+// A sheep into a GeoBuilder, standing at (x, y, z) turned by ry; graze: its
+// head down in the grass.
+function sheepInto(gb, x, y, z, ry, s, graze, wool, dark) {
+  const m0 = M(x, y, z, 0, ry, 0, s, s, s);
+  const at = (...a) => m0.clone().multiply(M(...a));
+  gb.add(
+      new THREE.IcosahedronGeometry(1, 1),
+      at(0, 0.78, 0, 0, 0, 0, 0.62, 0.42, 0.4), wool);
+  gb.add(
+      new THREE.BoxGeometry(0.34, 0.24, 0.22),
+      graze ? at(0.78, 0.32, 0, 0, 0, -0.9) : at(0.78, 1.02, 0, 0, 0, -0.25),
+      dark);
+  for (const [a, b] of [
+           [0.34, 0.18], [0.34, -0.18], [-0.34, 0.18], [-0.34, -0.18]]) {
+    gb.add(new THREE.BoxGeometry(0.1, 0.56, 0.1), at(a, 0.22, b), dark);
+  }
+}
 // A limestone needle: a rock standing h metres above the ground, w wide at
 // its foot, narrowing to a ragged tip; its foot 2.2 m in the ground.
 function needleGeometry(rng, h, w) {
@@ -2295,6 +2455,9 @@ class RockSet {
   }
 }
 const CYPRESS = ['#2a3d2b', '#30452f', '#263829'].map(C);
+// The hills' hedges and oaks.
+const HEDGE = ['#4a7030', '#587d36', '#64853b', '#43662d'].map(C);
+const OAK = ['#4c7431', '#5d8437', '#6b8c3b', '#456a2f'].map(C);
 const OLIVE = ['#7f8c66', '#8b9772', '#727f5c', '#97a07f'].map(C);
 // The canyon's scrub: grey-green, some of it drier.
 const SCRUB_C = ['#76805f', '#8d9476', '#8b8a64'].map((h) => r4(C(h)));
@@ -2454,7 +2617,110 @@ const LOOKS = {
     marks: {'LA PARED': 'arch', 'EL SALTO': 'cairns', 'LOS BUITRES': 'edge'},
     props: (ctx) => lookMarks(ctx, LOOKS.canyon.marks, 0),
   },
+  // Kestrel Downs: open green hills in the evening sun. Meadows, cut up into
+  // fields by hedgerows, single oaks and small copses, low hills to the
+  // horizon in place of the mountains (hills), no forest, no leaves on the
+  // road: the view stays open over most of the lap. Landmarks: the windmill
+  // straight ahead at the end of the long straight, the flock at Sheepfold.
+  downs: {
+    id: 'downs',
+    hills: 0.24,
+    pal: {
+      gDeep: C('#41702b'),
+      gWarm: C('#7f9c3a'),
+      gDry: C('#a9a650'),
+      earth: C('#76644b'),
+      forestFloor: C('#46702f'),
+      rock: C('#8f8b80'),
+      rockLight: C('#aca79a'),
+    },
+    kinds: (rng) => ({
+      pines: [1.5, 1.7, 1.95].map((h) => hedgeGeometry(rng, h, HEDGE)),
+      leafs: [8.2, 10, 11.5].map(
+          (h) => leafTreeGeometry(rng, h, OAK).scale(1.32, 0.95, 1.32)),
+    }),
+    farOf: (g, k) =>
+        hedgeGeometry(AX.RNG(7100 + k), g.userData.hedge.h, HEDGE, true),
+    farKinds: (rng) => [9, 10.5, 12].map((h) => farCrownGeometry(rng, h, OAK)),
+    trees: (rng, x, z, e) => {
+      // A copse here and there, well back from the road; else single oaks.
+      const c = nA(x * 0.0125 + 5, z * 0.0125 - 2) * 0.7 +
+          nA(x * 0.05, z * 0.05) * 0.3;
+      if (e > 45 && c > 0.6 && rng() < 0.42) return 1;
+      return e > 9 && rng() < 0.0042 ? 1 : null;
+    },
+    hedges: (t, x0, x1, z0, z1) => fieldHedges(t, x0, x1, z0, z1),
+    lines: false,
+    farTrees: false,
+    leaves: false,
+    rockGroups: 70,
+    roof: '#6b6f78',
+    marks: {'MILL LANE': 'windmill', 'SHEEPFOLD': 'sheep'},
+    props: (ctx) => lookMarks(
+        Object.assign({roof: LOOKS.downs.roof}, ctx), LOOKS.downs.marks, 7),
+  },
 };
+/**
+ * The hedgerows between the fields of the hills (LOOKS.downs): the field
+ * edges, a slightly bent grid of about 150 x 105 m turned out of the axes,
+ * each edge between two crossings either planted or left open; and hedges
+ * along the road in stretches, 7 m behind the barrier.
+ * @param {!Object} t The track.
+ * @param {number} x0 The fine ground's bounds [m].
+ * @param {number} x1
+ * @param {number} z0
+ * @param {number} z1
+ * @return {!Array<!Array<number>>} The bushes, [x, z, turn].
+ */
+function fieldHedges(t, x0, x1, z0, z1) {
+  const out = [];
+  const A = 0.42;
+  const ca = Math.cos(A);
+  const sa = Math.sin(A);
+  const cx = (x0 + x1) / 2;
+  const cz = (z0 + z1) / 2;
+  const L = Math.hypot(x1 - x0, z1 - z0) / 2;
+  const STEP = 3.5;
+  const bend = (v, k) => 9 * Math.sin(v * 0.013 + k * 2.1);
+  // dir 0: rows along u, set apart by 105 m; dir 1: along v, by 150 m.
+  for (const [dir, gap, cross] of [[0, 105, 150], [1, 150, 105]]) {
+    const n = Math.ceil(L / gap);
+    for (let k = -n; k <= n; k++) {
+      const r = AX.RNG(7300 + dir * 500 + k + n);
+      const open = [];
+      for (let v = -L; v < L; v += STEP) {
+        const q = Math.floor((v + L) / cross);
+        if (open[q] === undefined) open[q] = r() < 0.36;
+        // A gate now and then.
+        if (open[q] || (v + L) % cross < 6) continue;
+        const w = k * gap + bend(v, k);
+        const dw = 9 * 0.013 * Math.cos(v * 0.013 + k * 2.1);
+        const a = dir ? w : v;
+        const b = dir ? v : w;
+        const x = cx + a * ca - b * sa;
+        const z = cz + a * sa + b * ca;
+        if (x < x0 + 4 || x > x1 - 4 || z < z0 + 4 || z > z1 - 4) continue;
+        const ax = dir ? dw : 1;
+        const az = dir ? 1 : dw;
+        out.push([x, z, -Math.atan2(ax * sa + az * ca, ax * ca - az * sa)]);
+      }
+    }
+  }
+  for (const sd of [0, 1]) {
+    const sg = sd ? 1 : -1;
+    let last = null;
+    for (let i = 0; i < t.n; i++) {
+      if (nA(i * t.ds * 0.0061 + 2.3, 1.1 + sd * 2.7) < 0.3) continue;
+      const d = t.bar[sd][i] + 7;
+      const x = t.px[i] + t.nx[i] * sg * d;
+      const z = t.pz[i] + t.nz[i] * sg * d;
+      if (last && Math.hypot(x - last[0], z - last[1]) < STEP) continue;
+      last = [x, z];
+      out.push([x, z, -Math.atan2(t.tz[i], t.tx[i])]);
+    }
+  }
+  return out;
+}
 /**
  * Places a look's landmarks, each by rule at the turn def.turns names, with
  * random numbers of their own; and nHouses white houses far off on the land
@@ -2524,7 +2790,7 @@ function lookMarks(ctx, marks, nHouses) {
   const white = wc('#efebe2');
   const red = wc('#b0362c');
   const grey = wc('#8a8c8d');
-  const roof = wc('#b5643f');
+  const roof = wc(ctx.roof || '#b5643f');
   const gb = new GeoBuilder();
   const rocks = new GeoBuilder();
   const iOf = (name) => {
@@ -3197,6 +3463,108 @@ function lookMarks(ctx, marks, nHouses) {
       if (R.n) sc.add(R.mesh('psTowers', true));
       // After the towers: it covers the ground they would ask for.
       if (RG) info[name].ridge = ridgeRock(RG);
+    } else if (kind === 'windmill') {
+      // Straight ahead on the long straight, outside the turn at its end: on
+      // the line of the straight, or a little off it, 45 m past the barrier or
+      // more. No tree on the lines from the chase camera to it.
+      const j = W(i0 - 40);
+      let best = null;
+      for (const da of [3, -3, 5, -5, 7, -7, 0, 9, -9]) {
+        const a = da * Math.PI / 180;
+        const dx = t.tx[j] * Math.cos(a) - t.tz[j] * Math.sin(a);
+        const dz = t.tx[j] * Math.sin(a) + t.tz[j] * Math.cos(a);
+        for (let L = 100; L < 190 && !best; L += 3) {
+          const x = t.px[j] + dx * L;
+          const z = t.pz[j] + dz * L;
+          const g = clearAt(x, z, 8);
+          if (g && g.e > 30) best = {x, z, da};
+        }
+        if (best) break;
+      }
+      if (!best) continue;
+      const {x, z} = best;
+      const y = foot(x, z, 3.4) - 0.1;
+      // It faces the riders, turned a little out of their line.
+      const ry = Math.atan2(-t.tx[j], -t.tz[j]) + 0.35;
+      const wood = wc('#4d3f35');
+      windmillInto(gb, x, y, z, ry, white, wc('#3f4147'), wood);
+      cover(x, z, 9);
+      const hub = new THREE.Group();
+      hub.position.set(
+          x + Math.sin(ry) * 4.0, y + 13.3, z + Math.cos(ry) * 4.0);
+      hub.rotation.y = ry;
+      const sails = new THREE.Mesh(
+          sailsGeometry(wood, wc('#e6dcc4')),
+          new THREE.MeshStandardMaterial(
+              {vertexColors: true, roughness: 0.9, side: THREE.DoubleSide}));
+      sails.name = 'psSails';
+      hub.add(sails);
+      sc.add(hub);
+      ctx.turn(sails);
+      const hx = x + Math.cos(ry) * 13;
+      const hz = z - Math.sin(ry) * 13;
+      if (clearAt(hx, hz, 5)) {
+        houseInto(
+            gb, hx, foot(hx, hz, 5) - 0.2, hz, ry, 9, 6, 3.2, white, roof);
+        cover(hx, hz, 7);
+      }
+      for (let s = i0 * t.ds - 420; s <= i0 * t.ds; s += 30) {
+        const q = W(Math.round(s / t.ds));
+        views.push([t.px[q], t.pz[q], x, z, 7]);
+      }
+      info[name] = {kind, ...where(x, y, z), offLine: best.da};
+    } else if (kind === 'sheep') {
+      // Flocks on the meadows: the first inside the turn, more along the lap,
+      // 14-60 m past the barrier, in loose groups.
+      const wool = [wc('#e4dcc8'), wc('#d8cfb9'), wc('#ece6d6')];
+      const dark = wc('#3a332e');
+      const at = [i0 + 20];
+      for (let k = 1; k < 8; k++) {
+        at.push(i0 + Math.round(k * N / 8));
+      }
+      let n = 0;
+      for (const k0 of at) {
+        const f = new GeoBuilder();
+        for (let tr = 0; tr < 40 && f.empty; tr++) {
+          const i = W(k0 + Math.round((r() - 0.5) * 60));
+          const sd = k0 === at[0] ? inside(i) : r() < 0.5 ? 0 : 1;
+          const sg = sd ? 1 : -1;
+          const d = t.bar[sd][i] + (k0 === at[0] ? 15 : 18) +
+              r() * (k0 === at[0] ? 8 : 26);
+          const fx = t.px[i] + t.nx[i] * sg * d;
+          const fz = t.pz[i] + t.nz[i] * sg * d;
+          const g = clearAt(fx, fz, 9);
+          if (!g || g.e < 16) continue;
+          const put = [];
+          for (let q = 0; q < 40 && put.length < 14; q++) {
+            const a = r() * 6.283;
+            const rr = 2 + 13 * Math.sqrt(r());
+            const x = fx + Math.cos(a) * rr;
+            const z = fz + Math.sin(a) * rr;
+            const h = clearAt(x, z, 1.2);
+            if (!h || h.e < 5 ||
+                put.some(([u, v]) => Math.hypot(u - x, v - z) < 1.7)) {
+              continue;
+            }
+            put.push([x, z]);
+            sheepInto(
+                f, x, h.y - 0.03, z, r() * 6.283, 0.9 + r() * 0.25, r() < 0.7,
+                wool[Math.floor(r() * 3)], dark);
+          }
+          for (const [x, z] of put) {
+            cover(x, z, 1);
+          }
+          n += put.length;
+        }
+        if (f.empty) continue;
+        const m = new THREE.Mesh(
+            f.build(),
+            new THREE.MeshStandardMaterial({vertexColors: true, roughness: 1}));
+        m.castShadow = m.receiveShadow = true;
+        m.name = 'psSheep';
+        sc.add(m);
+      }
+      info[name] = {kind, n};
     } else if (kind === 'edge') {
       const E = t.land && t.land.edge;
       if (E) {
@@ -3731,6 +4099,7 @@ const TYRE_PAINT = {
   coast: ['#e9e5dc', '#2c5fa6'],
   canyon: ['#b3302a', '#e9e5dc'],
   forest: ['#2f6a3b', '#e9e5dc'],
+  downs: ['#e9e5dc', '#c23a26'],
 };
 
 // ---------------------------------------- Ad boards (the circuits)
@@ -3739,6 +4108,48 @@ const TYRE_PAINT = {
 // By look: n the name, s the line under it, bg / fg / ac background,
 // lettering, accent, logo one of the shapes of adLogo.
 const ADS = {
+  downs: [
+    {
+      n: 'BRAMBLEWICK',
+      s: 'CIDER · PRESSED HERE',
+      bg: '#7a1f2b',
+      fg: '#fbeed3',
+      ac: '#e7a83b',
+      logo: 'hop',
+    },
+    {
+      n: 'TUPPER & EWE',
+      s: 'WOOL · JUMPERS · SOCKS',
+      bg: '#f1ead9',
+      fg: '#28483a',
+      ac: '#c98f3a',
+      logo: 'sun',
+    },
+    {
+      n: 'OLD SAILS',
+      s: 'STONE-GROUND FLOUR',
+      bg: '#264a6b',
+      fg: '#ffffff',
+      ac: '#f0c95a',
+      logo: 'star',
+    },
+    {
+      n: 'PUDDLEFORD',
+      s: 'TYRES · BRAKES · TEA',
+      bg: '#f2c230',
+      fg: '#1a1a1a',
+      ac: '#ffffff',
+      logo: 'tyre',
+    },
+    {
+      n: 'MUCKLE TOR',
+      s: 'CHEDDAR',
+      bg: '#e8892b',
+      fg: '#fff6e2',
+      ac: '#5a2c12',
+      logo: 'mountain',
+    },
+  ],
   coast: [
     {
       n: 'OLIO BRUSCALI',
@@ -6263,13 +6674,16 @@ AX.World.prototype._buildStyled = function() {
       return (DR[k] * (1 - u) + DR[k + 1] * u) * (1 - v) +
           (DR[k + dfnx] * (1 - u) + DR[k + dfnx + 1] * u) * v;
     };
+    // A look's far land as a share of the mountains elsewhere (LK.hills).
+    const HILLS = LK && LK.hills ? LK.hills : 1;
     const rise = (x, z) => {
       const d = dRoad(x, z);
       const r = smoothstep(150, 760, d);
-      return Math.pow(r, 1.4) * (300 + 70 * nA(x * 0.004, z * 0.004)) +
-          smoothstep(320, 900, d) *
-          (nA(x * 0.011 + 3, z * 0.011) * 45 +
-           nA(x * 0.031, z * 0.031 + 7) * 12);
+      return (Math.pow(r, 1.4) * (300 + 70 * nA(x * 0.004, z * 0.004)) +
+              smoothstep(320, 900, d) *
+                  (nA(x * 0.011 + 3, z * 0.011) * 45 +
+                   nA(x * 0.031, z * 0.031 + 7) * 12)) *
+          HILLS;
     };
     const ridge = AX.trackUtil.ridge;
     natAt = (x, z) => {
@@ -6805,9 +7219,10 @@ AX.World.prototype._buildStyled = function() {
         m.name = 'psRing';
         sc.add(m);
       };
-      ring(4700, 350, 1350, K.ring[2], 9.1, 0.3);
-      ring(3600, 300, 950, K.ring[1], 4.7, 0.48);
-      ring(2300, 300, 700, K.ring[0], 1.3, 0.66);
+      const RH = LK && LK.hills ? LK.hills : 1;
+      ring(4700, 350 * RH, 1350 * RH, K.ring[2], 9.1, 0.3);
+      ring(3600, 300 * RH, 950 * RH, K.ring[1], 4.7, 0.48);
+      ring(2300, 300 * RH, 700 * RH, K.ring[0], 1.3, 0.66);
     }
     // The sea (def.land.sea): one plane at its level, 6 km out every way, past
     // the haze. Its colour is the water's, shaded toward the sky's haze; the
@@ -9478,6 +9893,10 @@ AX.World.prototype._buildStyled = function() {
     K,
     PQ,
     inFine: (x, z) => x > gx0 && x < gx1 && z > gz0 && z < gz1,
+    // What turns in the wind (updateStyled: the windmill's sails).
+    turn: (o) => {
+      this.sails = o;
+    },
     cover: (x, z, r) => {
       for (let a = -r; a <= r; a++) {
         for (let b = -r; b <= r; b++) {
@@ -9569,6 +9988,22 @@ AX.World.prototype._buildStyled = function() {
           pines[1 + (i >> 3) % 2].push(
               [x, y - 0.2, z, rng() * 6.283, 0.95 + rng() * 0.1]);
         }
+      }
+    }
+    if (LK.hedges) {
+      // Hedgerows: bushes in rows (LK.hedges: rows of [x, z] and their turn),
+      // wherever the row is clear; a gap where it meets the road.
+      for (const [x, z, ry] of LK.hedges(t, gx0, gx1, gz0, gz1)) {
+        const g = clearAt(x, z, 1.7);
+        if (!g || g.e > 190 || inView(x, z)) continue;
+        if (UL && g.e > 18 && thin() < (TR ? 0.6 : 0.4)) continue;
+        pines[Math.floor(rng() * pines.length)].push([
+          x,
+          g.y - 0.25,
+          z,
+          ry + (rng() < 0.5 ? Math.PI : 0),
+          0.92 + rng() * 0.16,
+        ]);
       }
     }
     if (MK) {
@@ -10310,7 +10745,9 @@ AX.World.prototype._buildStyled = function() {
   }
   // Far forest on the slopes of the outer ground: simple firs, no shadows.
   const farG = LK ?
-      (LK.farTrees ?
+      (LK.farKinds ?
+           LK.farKinds(rng) :
+           LK.farTrees ?
            [11, 12.5,
             14].map((h, k) => cypressGeometry(rng, h, 5, CYPRESS[k], true)) :
            []) :
@@ -10332,7 +10769,7 @@ AX.World.prototype._buildStyled = function() {
         // firs, none on the sea; none at all without farTrees.
         const f = forestJS(px, pz);
         const y = natAt(px, pz);
-        if (LK ? !LK.farTrees || (SEA && y < SEA.level + 2) ||
+        if (LK ? !(LK.farTrees || LK.farKinds) || (SEA && y < SEA.level + 2) ||
                     f < 0.32 + 0.3 * smoothstep(500, 1100, d) :
                  f < 0.05 + 0.4 * smoothstep(500, 1100, d)) {
           continue;
@@ -10903,6 +11340,8 @@ function update(world, cam) {
   const dt = clamp(now - (world._psT == null ? now : world._psT), 0, 0.05);
   world._psT = now;
   if (world.leafFx) world.leafFx.update(dt);
+  // The windmill's sails, a turn in about 13 s.
+  if (world.sails) world.sails.rotation.z -= dt * 0.48;
   // About four metres a second out there: you only notice over a minute.
   if (world.cloudBanks) world.cloudBanks.rotation.y = AX.windT.value * 0.0011;
   // The near shadow map sits ahead of the camera: most of it covers what

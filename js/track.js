@@ -420,12 +420,95 @@ AX.TRACKS.mesaroja = {
       ['T', -149, 60], ['S', 260],
     ]).slice(0, -1),
   };
+// Kestrel Downs: a closed circuit over open green hills, driven anticlockwise.
+// The main straight climbs at up to 14 % into The Brow, a left hairpin whose
+// apex lies on the blind crest; over it and down through The Ribbons, eight
+// bends right and left in one run,
+// the first wide and quick, tightening to the fourth right, the last three
+// short; Hedgerow (left) onto the long straight, which dips and has a faint
+// kink, and the hard stop for Mill Lane (left) at the windmill; up into
+// Long Meadow, a long right with three apexes over a hill; Sheepfold, the
+// second left hairpin; down through Willow Bend, a quick right-left, and
+// Home Farm, the long left onto the main straight.
+// Solved so the lap closes (tools/circuit/lib.js closeLap: the straight before
+// Home Farm and the one from there to the line). elevLen is the built length,
+// so elev and turns are metres from the line.
+AX.TRACKS.downs = {
+  id: 'downs',
+  name: 'KESTREL DOWNS',
+  sub: {
+    de: 'Rundkurs · 3,5 km · 18 Kurven',
+    en: 'Circuit · 3.5 km · 18 corners',
+  },
+  width: 12,
+  theme: 'forest',
+  seed: 73,
+  styled: true,
+  elevLen: 3527.7,
+  // The Brow: the climb rounds off right at the hairpin's apex (315 m). From
+  // 150-230 m the road is seen only to 270-280 m, short of the turn.
+  elev: [
+    [0, 14],      [60, 14],    [120, 15.5], [180, 22],   [240, 30],
+    [285, 35.5],  [320, 37.5], [355, 37],   [420, 33.5], [520, 28],
+    [620, 23],    [720, 18.5], [820, 14.5], [900, 12],   [970, 11],
+    [1050, 12.5], [1120, 15],  [1190, 16],  [1290, 16],  [1380, 14],
+    [1500, 8],    [1620, 3.5], [1740, 2],   [1860, 4],   [1960, 8],
+    [2040, 10],   [2130, 11],  [2230, 15],  [2330, 20],  [2420, 22.5],
+    [2520, 22.5], [2620, 21],  [2740, 18],  [2880, 14],  [3000, 12.5],
+    [3150, 13],   [3300, 14],
+  ],
+  rough: {base: 0.004, baseLam: [14, 31]},
+  kerbs: {in : [2.0, 3.0], out: [1.5, 2.4]},
+  apron: 5,
+  // The hills look (js/passstyle.js LOOKS.downs): meadows, hedgerows, oaks,
+  // sheep, the windmill behind Mill Lane.
+  look: 'downs',
+  turns: [
+    [290, 'THE BROW'],
+    [384, 'THE RIBBONS'],
+    [1293, 'HEDGEROW'],
+    [2012, 'MILL LANE'],
+    [2317, 'LONG MEADOW'],
+    [2610, 'SHEEPFOLD'],
+    [2778, 'WILLOW BEND'],
+    [3089, 'HOME FARM'],
+  ],
+  // tools/circuit/check.js: icons = [name, from, to, rise min, max [m],
+  // steepest grade min, max (signed, - = down)]. tools/circuit/ai.check.js:
+  // no bike has both wheels off the road for longer than both [s].
+  target: {
+    km: 3.5,
+    relief: 36,
+    icons: [
+      ['THE BROW', 120, 320, 20, 24, 0.12, 0.15],
+      ['THE RIBBONS', 384, 960, -26, -22, -0.07, -0.04],
+    ],
+    both: 0.3,
+  },
+  build: () =>
+      turtle(
+          0, 0, 0,
+          [
+            ['S', 290],      ['T', -140, 20], ['S', 45],      ['T', 85, 105],
+            ['S', 18],       ['T', -48, 95],  ['S', 16],      ['T', 56, 85],
+            ['S', 16],       ['T', -58, 75],  ['S', 18],      ['T', 50, 78],
+            ['T', 48, 54],   ['S', 20],       ['T', -76, 54], ['S', 18],
+            ['T', 52, 50],   ['S', 16],       ['T', -52, 58], ['S', 110],
+            ['T', -97, 27],  ['S', 330],      ['T', -4, 900], ['S', 280],
+            ['T', -108, 24], ['S', 260],      ['T', 56, 74],  ['S', 26],
+            ['T', 46, 56],   ['S', 26],       ['T', 50, 84],  ['S', 50],
+            ['T', -128, 26], ['S', 110],      ['T', 20, 240], ['S', 30],
+            ['T', -20, 240], ['S', 113.28],   ['T', -92, 70], ['S', 326.81],
+          ])
+          .slice(0, -1),
+};
 AX.TRACK_ORDER = [
   'pass',
   'waldring',
   'waldmoto',
   'capovento',
   'mesaroja',
+  'downs',
   'kesselberg',
   'oberjoch',
 ];

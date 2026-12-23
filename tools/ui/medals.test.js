@@ -22,6 +22,7 @@ const TRACKS = [
   'waldmoto',
   'capovento',
   'mesaroja',
+  'downs',
   'kesselberg',
   'oberjoch',
 ];
@@ -37,13 +38,13 @@ const T = {
       () => assert.deepStrictEqual(
           Medals.times('corsa', 'kesselberg'),
           {a: 121, g: 134.1, s: 145.9, b: 169.3}),
-  'the Pass and Oberjoch count as open roads, the other four as circuits':
+  'the Pass and Oberjoch count as open roads, the other five as circuits':
       () => {
         for (const tr of ['pass', 'kesselberg', 'oberjoch']) {
           assert.strictEqual(Medals.pace(tr), 0.92, tr);
         }
         for (const tr
-                 of ['waldring', 'waldmoto', 'capovento', 'mesaroja',
+                 of ['waldring', 'waldmoto', 'capovento', 'mesaroja', 'downs',
                      'a-new-circuit']) {
           assert.strictEqual(Medals.pace(tr), 0.85, tr);
         }

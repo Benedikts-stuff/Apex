@@ -53,7 +53,7 @@ try {
   await page.waitFor('window.APEX && APEX._ready', 120000);
   const tracks =
       await page
-          .ev('JSON.stringify([\'pass\',\'waldring\',\'waldmoto\',\'capovento\',\'mesaroja\',\'kesselberg\',\'oberjoch\'].filter((id) => AX.TRACKS[id]))')
+          .ev('JSON.stringify([\'pass\',\'waldring\',\'waldmoto\',\'capovento\',\'mesaroja\',\'downs\',\'kesselberg\',\'oberjoch\'].filter((id) => AX.TRACKS[id]))')
           .then(JSON.parse);
   const t0 = Date.now();
   let asked = [];

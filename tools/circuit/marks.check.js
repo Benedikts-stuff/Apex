@@ -22,7 +22,7 @@
  *
  *     node tools/circuit/marks.check.js [id ...]
  *
- * Default ids: capovento mesaroja waldring waldmoto pass. One world per
+ * Default ids: capovento mesaroja downs waldring waldmoto pass. One world per
  * process (world.js keeps one THREE per root), so it runs itself once per
  * track (--one id).
  */
@@ -136,7 +136,7 @@ if (process.argv[2] === '--one') {
 }
 const ids = process.argv.slice(2).length ?
     process.argv.slice(2) :
-    ['capovento', 'mesaroja', 'waldring', 'waldmoto', 'pass'];
+    ['capovento', 'mesaroja', 'downs', 'waldring', 'waldmoto', 'pass'];
 let bad = 0;
 for (const id of ids) {
   const r = JSON.parse(execFileSync(

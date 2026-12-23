@@ -1,7 +1,7 @@
 /**
  * @fileoverview Checks the track pictures on FAHREN's track card.
  *
- * Each of the 7 tracks has assets/tracks/<id>.webp, rendered from the game by
+ * Each of the 8 tracks has assets/tracks/<id>.webp, rendered from the game by
  * tools/ui/trackshots.mjs: a real WebP (RIFF....WEBP), 640 x 360, at most
  * 120 000 bytes. The card asks for it (its id in TRACK_PICS, js/game.js);
  * tools/ui/trackshots.json holds the camera spot it was rendered from.
@@ -18,6 +18,7 @@ const IDS = [
   'waldring',
   'pass',
   'mesaroja',
+  'downs',
   'capovento',
   'kesselberg',
   'oberjoch',
@@ -50,14 +51,14 @@ for (const id of IDS) {
     assert.deepStrictEqual(webpSize(b), [640, 360]);
   };
 }
-T['the card asks for all 7 (TRACK_PICS in js/game.js)'] = () => {
+T['the card asks for all 8 (TRACK_PICS in js/game.js)'] = () => {
   const m = /const TRACK_PICS = \[([^\]]*)\]/.exec(
       fs.readFileSync(path.join(ROOT, 'js/game.js'), 'utf8'));
   assert(m, 'no TRACK_PICS in js/game.js');
   const ids = [...m[1].matchAll(/'([a-z]+)'/g)].map((x) => x[1]);
   assert.deepStrictEqual(ids.slice().sort(), IDS.slice().sort());
 };
-T['trackshots.json: a spot for each of the 7 (s, side, h, yawDeg, fov as numbers)'] =
+T['trackshots.json: a spot for each of the 8 (s, side, h, yawDeg, fov as numbers)'] =
     () => {
       const J = JSON.parse(
           fs.readFileSync(path.join(__dirname, 'trackshots.json'), 'utf8'));

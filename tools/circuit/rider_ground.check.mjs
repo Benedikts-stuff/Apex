@@ -58,6 +58,7 @@ const PAIRS = ARGS.length ? ARGS : [
   'capovento:duetto',
   'capovento:corsa',
   'mesaroja:duetto',
+  'downs:corsa',
   'waldring:duetto',
   'waldmoto:supermoto',
   'pass:duetto',

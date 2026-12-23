@@ -77,6 +77,7 @@ APEX is a relaxed hotlap game for the months you can't ride. Pick a bike, learn 
 - **Waldring Motard:** tarmac, dirt and a little jump.
 - **Capo Vento:** a seaside circuit with a lighthouse and a harbour.
 - **Mesa Roja:** a circuit through a red sandstone canyon.
+- **Kestrel Downs:** a circuit over green hills, with eight bends in one long run.
 
 Kesselberg and Oberjoch are built from open map and terrain data (OpenStreetMap, official Bavarian elevation data). Every track can be ridden at golden hour, in clear weather or **after the rain**: a wet, mirror-like road with less grip and spray behind the wheels.
 

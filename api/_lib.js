@@ -293,10 +293,10 @@ function track(id) {
 // on each track over every bike and weather, the rank from those. bests: the
 // best time per track and bike (either weather).
 // A few players per request: PostgREST answers at most 1000 rows, and a player
-// has at most one run per track, bike and weather on the current prints (e.g. 7
-// tracks x 9 bikes x 2 weathers = 126: 7 players per request, 882 rows). So as
-// many players per request as fit, from the counts; an 8th track or an 11th
-// bike asks for fewer.
+// has at most one run per track, bike and weather on the current prints (e.g. 8
+// tracks x 9 bikes x 2 weathers = 144: 6 players per request, 864 rows). So as
+// many players per request as fit, from the counts; another track or bike asks
+// for fewer.
 let PRINTS = null;
 /**
  * The current print of every track, by id. Builds all tracks on the first

@@ -1122,6 +1122,7 @@ const MENU_TRACKS = [
   'waldmoto',
   'capovento',
   'mesaroja',
+  'downs',
   'kesselberg',
   'oberjoch',
 ].filter((id) => AX.TRACKS[id]);
@@ -1197,10 +1198,10 @@ const save = () => {
   } catch (e) { /* private mode */
   }
 };
-// A real road's and a kerbed circuit's (Capo Vento, Mesa Roja) records are
-// keyed by its track print (AX.recKey): the print of the built track, which
-// the menu builds anyway (thumbTrack), so this is the earliest point it
-// exists.
+// A real road's and a kerbed circuit's (Capo Vento, Mesa Roja, Kestrel Downs)
+// records are keyed by its track print (AX.recKey): the print of the built
+// track, which the menu builds anyway (thumbTrack), so this is the earliest
+// point it exists.
 const printMemo = {};
 // The pass's keys carry _v2 (AX.recKey): the pass was re-routed, old records
 // and ghosts no longer fit.
@@ -9107,13 +9108,14 @@ function drawRoute(cv) {
 // the tracks listed here have one, so a missing file is never requested (no
 // 404 in the console). They load with the menu; until a picture is in, its
 // card shows a quiet placeholder.
-// All 7 tracks, made by tools/ui/trackshots.mjs.
+// All 8 tracks, made by tools/ui/trackshots.mjs.
 const TRACK_PICS = [
   'pass',
   'waldring',
   'waldmoto',
   'capovento',
   'mesaroja',
+  'downs',
   'kesselberg',
   'oberjoch',
 ];

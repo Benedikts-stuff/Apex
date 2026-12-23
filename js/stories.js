@@ -63,6 +63,16 @@ AX.TRACK_STORY =
           en: 'The road follows the canyon where it can and climbs over the rock where it can\'t. La Pared rises at up to 16 % to a blind crest, and at El Salto the bike flies briefly over a rock ridge. Los Buitres drops away as a fast right over a crest – beside it, the gorge falls 30 metres.',
         },
       },
+      downs: {
+        line: {
+          de: 'Ein Rundkurs über grüne Hügel, mit acht Wechselkurven am Stück.',
+          en: 'A circuit over green hills, with eight bends in one long run.',
+        },
+        story: {
+          de: 'Gleich nach dem Start geht es mit 14 % hinauf zu The Brow, einer Spitzkehre, die du erst siehst, wenn du oben bist. Dahinter fallen The Ribbons ins Tal: acht Kurven im Wechsel, jede etwas enger als die davor. Die lange Gerade läuft auf eine Windmühle zu, und dort wird hart gebremst. Den Schafen ist deine Rundenzeit egal.',
+          en: 'Right after the start the road climbs at 14 % to The Brow, a hairpin you only see once you are up there. Beyond it The Ribbons drop into the valley: eight bends, left and right, each a little tighter than the last. The long straight runs at a windmill, and that is where you brake hard. The sheep do not care about your lap time.',
+        },
+      },
       kesselberg: {
         line: {
           de: 'Die alte Bergstraße vom Kochelsee hinauf zum Walchensee.',

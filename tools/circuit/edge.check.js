@@ -10,7 +10,7 @@
  *
  *     node tools/circuit/edge.check.js [id ...] [--root DIR]
  *
- * Default ids: every circuit (capovento, mesaroja, waldring, waldmoto).
+ * Default ids: every circuit (capovento, mesaroja, downs, waldring, waldmoto).
  * --root: another checkout's world, as in tools/circuit/world.js.
  *
  * For each track and ribbon:
@@ -77,8 +77,9 @@ const argv = process.argv.slice(2);
 const ri = argv.indexOf('--root');
 const root = ri >= 0 ? argv.splice(ri, 2)[1] : undefined;
 const W = require('./world.js')(root);
-const ids =
-    argv.length ? argv : ['capovento', 'mesaroja', 'waldring', 'waldmoto'];
+const ids = argv.length ?
+    argv :
+    ['capovento', 'mesaroja', 'downs', 'waldring', 'waldmoto'];
 const DROP = 0.03;
 const DROP_X = 0.06;
 const STEP = 0.02;

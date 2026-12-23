@@ -79,6 +79,17 @@ const PAR_TRACK = {
     terra: 91.5,
     tempesta: 80.5,
   },
+  downs: {
+    corsa: 91,
+    strada: 91.5,
+    saetta: 91,
+    fumo: 88.5,
+    duetto: 98.5,
+    supermoto: 100.5,
+    rally: 108.5,
+    terra: 99.5,
+    tempesta: 87.5,
+  },
   kesselberg: {
     corsa: 141.5,
     strada: 145,

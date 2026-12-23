@@ -416,10 +416,10 @@ AX.trackPrint = function(t) {
       mix(t.strip.lay[q] / 100);
     }
   }
-  // A circuit with its own kerbs (def.kerbs: Capo Vento, Mesa Roja) counts
-  // its kerbs (where, how wide) and its apron, to a centimetre: a retune of
-  // either changes what can be ridden, so it must not share a board with
-  // the old times. Every other track's print stays what it was
+  // A circuit with its own kerbs (def.kerbs: Capo Vento, Mesa Roja, Kestrel
+  // Downs) counts its kerbs (where, how wide) and its apron, to a centimetre: a
+  // retune of either changes what can be ridden, so it must not share a board
+  // with the old times. Every other track's print stays what it was
   // (tools/circuit/oldtracks.check.js).
   if (t.def && t.def.kerbs) {
     for (let i = 0; i < t.n; i += 2) {
@@ -440,9 +440,9 @@ AX.trackPrint = function(t) {
  * track print (8 hex), so a re-bake that moves the road starts a fresh
  * record instead of keeping an unbeatable time and a ghost that sinks into
  * the new ground. So does a circuit with its own kerbs (def.kerbs: Capo
- * Vento, Mesa Roja), whose print covers its heights, kerbs and apron: a
- * reshaped corner starts a fresh record too (keys without the print are
- * left behind once).
+ * Vento, Mesa Roja, Kestrel Downs), whose print covers its heights, kerbs and
+ * apron: a reshaped corner starts a fresh record too (keys without the print
+ * are left behind once).
  * @param {string} track Track id.
  * @param {string} bike Bike id.
  * @param {string} weather 'dry' or 'wet'.

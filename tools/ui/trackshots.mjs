@@ -11,9 +11,9 @@
  * lowered from 0.9 in steps of 0.05 until the file is at most 120 000 bytes.
  *
  *     node tools/ui/trackshots.mjs [id ...]
- *         the tracks named, or all 7
+ *         the tracks named, or all 8
  *     node tools/ui/trackshots.mjs --sheet <file.png>
- *         only a contact sheet of the 7 pictures as they are on disk (a grid,
+ *         only a contact sheet of the 8 pictures as they are on disk (a grid,
  *         named)
  *
  * trackshots.json, per track: { s: metres along the track, side: metres off
@@ -32,12 +32,13 @@ import path from 'path';
 import {fileURLToPath} from 'url';
 import {startServer, openGame, sleep, ROOT} from './lib.mjs';
 
-/** @const {!Array<string>} The ids of the 7 tracks, in card order. */
+/** @const {!Array<string>} The ids of the 8 tracks, in card order. */
 export const IDS = [
   'waldmoto',
   'waldring',
   'pass',
   'mesaroja',
+  'downs',
   'capovento',
   'kesselberg',
   'oberjoch',
@@ -142,7 +143,7 @@ export async function renderTrack(port, id, spots) {
   }
 }
 
-// The 7 pictures on disk in a grid of 640 x 360 cells, each named, as a PNG.
+// The 8 pictures on disk in a grid of 640 x 360 cells, each named, as a PNG.
 async function sheet(port, file) {
   const cols = 2;
   const rows = Math.ceil(IDS.length / cols);

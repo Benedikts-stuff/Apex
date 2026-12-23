@@ -26,6 +26,7 @@ const TRACKS = [
   'waldmoto',
   'capovento',
   'mesaroja',
+  'downs',
   'kesselberg',
   'oberjoch',
 ];
