@@ -644,10 +644,14 @@ table.bigboard .lh { color: var(--accent); opacity: 0.85; } table.bigboard .lh-n
 .tk-name h3, .bk-name h3 { font-size: clamp(11px, min(3.4vh, calc((var(--col) - 2 * var(--card-px) - 2 * var(--chev-w) - 14px) / (0.8 * var(--ch, 12) + 0.3))), 36px); font-weight: 400; letter-spacing: 0.1em; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tk-count, .bk-count { display: block; margin-top: 2px; font-size: clamp(10px, 1.25vh, 14px); font-weight: 600; letter-spacing: 0.24em; color: var(--paper-dim); font-variant-numeric: tabular-nums; }
 .tk-line { margin-top: clamp(4px, 0.7vh, 8px); text-align: center; font-size: clamp(10px, 1.35vh, 14px); line-height: 1.35; letter-spacing: 0.03em; color: var(--paper-dim); }
-.tk-vis { display: grid; grid-template-columns: 1fr 1.45fr; gap: clamp(6px, 0.8vh, 10px); margin-top: clamp(8px, 1.3vh, 16px); }
+.tk-vis { position: relative; display: grid; grid-template-columns: 1fr 1.45fr; gap: clamp(6px, 0.8vh, 10px); margin-top: clamp(8px, 1.3vh, 16px); }
 .tk-map { aspect-ratio: 1; border-radius: 4px; background: rgba(243, 239, 230, 0.04); }
 .tk-map canvas { display: block; width: 100%; height: 100%; }
 .tk-img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; border-radius: 4px; -webkit-user-drag: none; pointer-events: none; }
+/* the newest track's ribbon (game.js NEW_TRACK): across the picture's upper right corner */
+.tk-new { position: absolute; top: 0; right: 0; width: clamp(56px, 9vh, 96px); height: clamp(56px, 9vh, 96px); overflow: hidden; border-radius: 0 4px 0 0; pointer-events: none; }
+.tk-new b { position: absolute; top: 24%; right: -32%; width: 130%; padding: 0.22em 0; transform: rotate(45deg); background: var(--accent); color: var(--ink); text-align: center; text-indent: 0.16em;
+  font-size: clamp(10px, 1.5vh, 16px); line-height: 1.2; font-weight: 700; letter-spacing: 0.16em; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35); }
 .tk-img.ph { background: linear-gradient(160deg, rgba(243, 239, 230, 0.09), rgba(243, 239, 230, 0.025) 70%); }
 .tk-facts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr); gap: 8px; margin-top: clamp(8px, 1.4vh, 18px); }
 .tk-facts span { display: block; font-size: clamp(9px, min(1.15vh, 0.78vw), 13px); font-weight: 600; letter-spacing: 0.14em; color: var(--paper-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

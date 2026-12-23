@@ -123,6 +123,7 @@ const STR = {
     volNote: 'Gesamtlautstärke. M schaltet im Spiel stumm.',
     langNote: 'Sprache der Menüs.',
     length: 'LÄNGE',
+    newTrack: 'NEU',
     climb: 'HÖHE',
     yourBest: 'DEINE BESTZEIT',
     sector: 'SEKTOR',
@@ -270,6 +271,7 @@ const STR = {
     volNote: 'Master volume. M mutes in game.',
     langNote: 'Menu language.',
     length: 'LENGTH',
+    newTrack: 'NEW',
     climb: 'CLIMB',
     yourBest: 'YOUR BEST',
     sector: 'SECTOR',
@@ -1063,7 +1065,13 @@ STR.de.ctlM.splice(
 STR.en.ctlM.splice(
     2, 0, ['1 2 3 4', 'Traction · ABS · wheelie · engine brake']);
 // The track a new rider starts on.
-const FIRST_TRACK = 'capovento';
+const FIRST_TRACK = 'downs';
+// The track with the NEW ribbon on its card, and the day the ribbon goes by
+// itself.
+const NEW_TRACK = {
+  id: 'downs',
+  until: Date.UTC(2027, 1, 1),
+};
 // The bike a new rider starts on.
 const FIRST_BIKE = 'corsa';
 const S = Object.assign(
@@ -1076,12 +1084,12 @@ const S = Object.assign(
       // against 10.8; a milder one 1.6 against 2.6) and left the road half as
       // often; the DUETTO came close (8.1 and 1.6). A saved choice stays.
       bike: FIRST_BIKE,
-      // New riders start on a circuit, not on the Schwarzhornpass (Benedikt
-      // 20.12.): the pass is 7 m wide with five 180 degree hairpins. Of the
-      // wide circuits a made-up beginner (keys, steer assist, misjudged
-      // corner speeds) came round CAPO VENTO with the fewest crashes: the
-      // first after 43 s, on the pass after 13 s. A saved choice stays (but
-      // see trackMoved below).
+      // New riders start on the newest circuit, KESTREL DOWNS (Benedikt
+      // 23.12.; CAPO VENTO before, from 20.12.), not on the Schwarzhornpass:
+      // the pass is 7 m wide with five 180 degree hairpins. A made-up beginner
+      // (keys, steer assist, misjudged corner speeds) crashes as often a lap
+      // on the Downs as on Capo Vento (7.6; a milder one 1.6), only the first
+      // time sooner. A saved choice stays (but see trackMoved below).
       track: FIRST_TRACK,
       mode: 'tt',
       laps: 3,
@@ -9040,6 +9048,9 @@ function trackCardMain(id) {
       '" width="320" height="320"></canvas></div>' +
       (pic ? '<img class="tk-img" src="' + pic + '" alt="">' :
              '<div class="tk-img ph"></div>') +
+      (id === NEW_TRACK.id && Date.now() < NEW_TRACK.until ?
+           '<div class="tk-new"><b>' + T.newTrack + '</b></div>' :
+           '') +
       '</div>' +
       '<div class="tk-facts">' +
       fact(T.length, (len / 1000).toFixed(1) + ' km') + fact(T.climb, span) +

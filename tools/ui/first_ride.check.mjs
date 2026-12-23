@@ -2,12 +2,13 @@
  * @fileoverview Check: a new rider's first ride, in headless Chrome
  * (tools/ui/lib.mjs).
  *
- * - With nothing saved but the sound the game starts on CAPO VENTO (a wide
- *   circuit, not the Schwarzhornpass with its hairpins), the CORSA 600 (easier
- *   than the STRADA), a time trial, SPORT; the track card shows it.
+ * - With nothing saved but the sound the game starts on KESTREL DOWNS (the
+ *   newest circuit, not the Schwarzhornpass with its hairpins), the CORSA 600
+ *   (easier than the STRADA), a time trial, SPORT; the track card shows it,
+ *   with the NEW ribbon until its day (and on no other track's card).
  * - START builds that track and rides it on that bike; a saved bike stays.
  * - Riders from before: the pass stored without a best on any track goes to
- *   Capo Vento, once; with a best, another track or the pass picked later it
+ *   Kestrel Downs, once; with a best, another track or the pass picked later it
  *   stays.
  *
  *     node tools/ui/first_ride.check.mjs
@@ -33,18 +34,40 @@ try {
   await page.waitFor(MENU, 120000);
   const set = await page.ev(
       '["track", "bike", "mode", "assist"].map((k) => APEX._settings[k]).join()');
-  ok(set === 'capovento,corsa,tt,sport',
-     'a new rider: Capo Vento, CORSA, time trial, SPORT (' + set + ')');
+  ok(set === 'downs,corsa,tt,sport',
+     'a new rider: Kestrel Downs, CORSA, time trial, SPORT (' + set + ')');
   await page.ev('APEX._ui.setTab("fahren"); APEX._ui.renderMain()');
   const card = await page.ev(
       'document.querySelector("#mMain [data-row=track]").textContent');
-  ok(card.includes('CAPO VENTO'), 'the track card shows CAPO VENTO');
+  ok(card.includes('KESTREL DOWNS'), 'the track card shows KESTREL DOWNS');
+  const RIB =
+      '[...document.querySelectorAll("#mMain .tk-new")].map((e) => e.textContent).join()';
+  const rib = async (track, at) => {
+    await page.ev(`(() => {
+      APEX._settings.track = "${track}";
+      const now = Date.now;
+      Date.now = () => ${at};
+      APEX._ui.renderMain();
+      Date.now = now;
+    })()`);
+    return page.ev(RIB);
+  };
+  const day = Date.UTC(2027, 0, 10);
+  const ribs = [
+    await rib('downs', day),
+    await rib('capovento', day),
+    await rib('downs', Date.UTC(2027, 1, 2)),
+  ].join('|');
+  ok(ribs === 'NEU||',
+     'the ribbon NEU: on Kestrel Downs, not on Capo Vento, gone in February (' +
+         ribs + ')');
+  await page.ev('APEX._settings.track = "downs"; APEX._ui.renderMain()');
   await sleep(500);
   if (shots) await page.shot(path.join(shots, 'first-ride-menu.png'));
   await page.ev('APEX._ms.row = "start"');
   await page.key('Enter');
   await page.waitFor('APEX.state === "race"', 180000);
-  ok(await page.ev('APEX.track.id') === 'capovento', 'START rides Capo Vento');
+  ok(await page.ev('APEX.track.id') === 'downs', 'START rides Kestrel Downs');
   const rides = await page.ev('APEX.player.spec.id');
   ok(rides === 'corsa', 'on the CORSA (' + rides + ')');
   await sleep(1500);
@@ -79,8 +102,8 @@ try {
   const best = {apex2_best_pass_corsa_v2: {time: 99}};
   const old = (track) => ({track, bike: 'corsa', trackMoved: 0});
   let r = await opens(old('pass'), {}, 'pass');
-  ok(r === 'capovento,capovento,1,corsa pass,pass,1,corsa',
-     'the pass stored, no best yet: Capo Vento, stored, the bike kept; the pass picked then is stored as seen to (' +
+  ok(r === 'downs,downs,1,corsa pass,pass,1,corsa',
+     'the pass stored, no best yet: Kestrel Downs, stored, the bike kept; the pass picked then is stored as seen to (' +
          r + ')');
   r = await opens(old('pass'), best);
   ok(r === 'pass,pass,1,corsa',
