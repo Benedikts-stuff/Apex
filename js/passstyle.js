@@ -3523,18 +3523,22 @@ function lookMarks(ctx, marks, nHouses) {
         at.push(i0 + Math.round(k * N / 8));
       }
       let n = 0;
+      const flocks = [];
       for (const k0 of at) {
         const f = new GeoBuilder();
         for (let tr = 0; tr < 40 && f.empty; tr++) {
-          const i = W(k0 + Math.round((r() - 0.5) * 60));
-          const sd = k0 === at[0] ? inside(i) : r() < 0.5 ? 0 : 1;
+          // The first: inside the turn, from just before it to well past it.
+          const own = k0 === at[0];
+          const i =
+              W(own ? i0 - 40 + Math.round(r() * 170) :
+                      k0 + Math.round((r() - 0.5) * 60));
+          const sd = own ? inside(at[0]) : r() < 0.5 ? 0 : 1;
           const sg = sd ? 1 : -1;
-          const d = t.bar[sd][i] + (k0 === at[0] ? 15 : 18) +
-              r() * (k0 === at[0] ? 8 : 26);
+          const d = t.bar[sd][i] + (own ? 9 + r() * 14 : 18 + r() * 26);
           const fx = t.px[i] + t.nx[i] * sg * d;
           const fz = t.pz[i] + t.nz[i] * sg * d;
-          const g = clearAt(fx, fz, 9);
-          if (!g || g.e < 16) continue;
+          const g = clearAt(fx, fz, own ? 3 : 9);
+          if (!g || g.e < (own ? 7 : 16)) continue;
           const put = [];
           for (let q = 0; q < 40 && put.length < 14; q++) {
             const a = r() * 6.283;
@@ -3555,6 +3559,7 @@ function lookMarks(ctx, marks, nHouses) {
             cover(x, z, 1);
           }
           n += put.length;
+          if (put.length) flocks.push({...where(fx, g.y, fz), n: put.length});
         }
         if (f.empty) continue;
         const m = new THREE.Mesh(
@@ -3564,7 +3569,7 @@ function lookMarks(ctx, marks, nHouses) {
         m.name = 'psSheep';
         sc.add(m);
       }
-      info[name] = {kind, n};
+      info[name] = {kind, n, flocks};
     } else if (kind === 'edge') {
       const E = t.land && t.land.edge;
       if (E) {
