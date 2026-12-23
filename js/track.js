@@ -425,7 +425,7 @@ AX.TRACKS.mesaroja = {
 // apex lies on the blind crest; over it and down through The Ribbons, eight
 // bends right and left in one run,
 // the first wide and quick, tightening to the fourth right, the last three
-// short; Hedgerow (left) onto the long straight, which dips and has a faint
+// short; Drystone (left) onto the long straight, which dips and has a faint
 // kink, and the hard stop for Mill Lane (left) at the windmill; up into
 // Long Meadow, a long right with three apexes over a hill; Sheepfold, the
 // second left hairpin; down through Willow Bend, a quick right-left, and
@@ -461,13 +461,13 @@ AX.TRACKS.downs = {
   kerbs: {in : [2.0, 3.0], out: [1.5, 2.4]},
   apron: 5,
   barEase: 0.5,
-  // The hills look (js/passstyle.js LOOKS.downs): meadows, hedgerows, oaks,
+  // The hills look (js/passstyle.js LOOKS.downs): meadows, stone walls, oaks,
   // sheep, the windmill behind Mill Lane.
   look: 'downs',
   turns: [
     [290, 'THE BROW'],
     [384, 'THE RIBBONS'],
-    [1293, 'HEDGEROW'],
+    [1293, 'DRYSTONE'],
     [2012, 'MILL LANE'],
     [2317, 'LONG MEADOW'],
     [2610, 'SHEEPFOLD'],

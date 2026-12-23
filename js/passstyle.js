@@ -2019,89 +2019,280 @@ function cypressGeometry(rng, h, n, tc, far) {
   g.userData.cypress = {h, tc};
   return g;
 }
-// A length of hedge, 4.4 m along x, about 1.8 m deep and h metres high: one
-// closed body with an uneven, rounded top, darker at the foot, so a row of
-// them reads as one hedge; far: the same with few faces.
-function hedgeGeometry(rng, h, pal, far) {
-  const nS = far ? 2 : 6;
-  const prof =
-      far ? [[-0.95, 0], [-0.8, 0.8], [0, 1.02], [0.8, 0.8], [0.95, 0]] : [
-        [-0.9, 0],
-        [-1.02, 0.45],
-        [-0.78, 0.86],
-        [-0.25, 1.03],
-        [0.3, 1.0],
-        [0.8, 0.84],
-        [1.0, 0.42],
-        [0.9, 0],
-      ];
-  const j = far ? 0.06 : 0.2;
-  const rows = [];
-  for (let q = 0; q <= nS; q++) {
-    const end = q === 0 || q === nS ? 0.86 : 1;
-    rows.push(prof.map(
-        ([w, y]) => new THREE.Vector3(
-            (q / nS - 0.5) * 4.4 + (rng() - 0.5) * j,
-            h * y * end * (1 + (rng() - 0.5) * j),
-            w * end * 0.92 + (rng() - 0.5) * j)));
-  }
-  const pos = [];
-  const col = [];
+// A leafy crown over blobs [x, y, z, r]: a dark core in each blob, and small
+// bent leaf sprays all over it, each lit as the round crown is where it sits
+// (so the crown reads as one soft body, not as facets). n: sprays in all;
+// size: a spray's length [m]; keep: only each keep-th spray is drawn, larger
+// (the far version: the same sprays at the same places). Fills pos, nor, col.
+function leafyInto(out, rng, blobs, n, size, pal, keep, bloom) {
   const c = new THREE.Color();
-  const base = pal[Math.floor(rng() * pal.length)];
-  const tri = (a, b, d) => {
-    c.copy(pal[Math.floor(rng() * pal.length)]).lerp(base, 0.6);
-    const f = 0.94 + 0.12 * rng();
-    for (const v of [a, d, b]) {
-      pos.push(v.x, v.y, v.z);
-      const sh = (0.62 + 0.46 * v.y / h) * f;
-      col.push(c.r * sh, c.g * sh, c.b * sh);
-    }
+  const v = new THREE.Vector3();
+  const u = new THREE.Vector3();
+  const w = new THREE.Vector3();
+  const o = new THREE.Vector3();
+  const cn = new THREE.Vector3();
+  let y0 = 1e9;
+  let y1 = -1e9;
+  let area = 0;
+  let mx = 0;
+  let mz = 0;
+  let my = 0;
+  for (const [x, y, z, r] of blobs) {
+    y0 = Math.min(y0, y - r * 0.8);
+    y1 = Math.max(y1, y + r * 0.8);
+    area += r * r;
+    mx += x * r * r;
+    my += y * r * r;
+    mz += z * r * r;
+  }
+  mx /= area;
+  my /= area;
+  mz /= area;
+  const put = (p, nn, k) => {
+    out.pos.push(p.x, p.y, p.z);
+    out.nor.push(nn.x, nn.y, nn.z);
+    out.col.push(c.r * k, c.g * k, c.b * k);
   };
-  for (let q = 0; q < nS; q++) {
-    for (let k = 0; k + 1 < prof.length; k++) {
-      const a = rows[q][k];
-      const b = rows[q + 1][k];
-      const d = rows[q + 1][k + 1];
-      const e = rows[q][k + 1];
-      tri(a, b, d);
-      tri(a, d, e);
+  const core = new THREE.IcosahedronGeometry(1, keep > 1 ? 0 : 1);
+  const hash1 = (a) => {
+    const q = Math.sin(a * 91.7) * 43758.5453;
+    return q - Math.floor(q);
+  };
+  const cp = (core.index ? core.toNonIndexed() : core).attributes.position;
+  const base = pal[Math.floor(rng() * pal.length)];
+  for (const [bx, by, bz, r] of blobs) {
+    const s0 = rng() * 50;
+    c.copy(base);
+    let kf = 1;
+    for (let k = 0; k < cp.count; k++) {
+      v.fromBufferAttribute(cp, k);
+      // Each face its own shade, as leaves deeper in.
+      if (k % 3 === 0) kf = 0.72 + 0.56 * hash1(s0 + k);
+      const f = r * (0.78 + 0.12 * nA(v.x * 2.9 + s0, v.z * 2.9 + v.y * 2.1));
+      cn.copy(v);
+      o.set(bx + v.x * f, by + v.y * f * 0.82, bz + v.z * f);
+      put(o, cn, (0.36 + 0.3 * (o.y - y0) / (y1 - y0)) * kf);
     }
   }
-  for (let k = 1; k + 1 < prof.length; k++) {
-    tri(rows[0][0], rows[0][k], rows[0][k + 1]);
-    tri(rows[nS][0], rows[nS][k + 1], rows[nS][k]);
+  for (const [bx, by, bz, r] of blobs) {
+    const m = Math.round(n * r * r / area);
+    const tone = pal[Math.floor(rng() * pal.length)];
+    for (let k = 0; k < m; k++) {
+      // Evenly over the ball, a little ragged in depth.
+      const h = 1 - 2 * (k + 0.5) / m;
+      const a = k * 2.39996 + rng() * 0.7;
+      const q = Math.sqrt(1 - h * h);
+      v.set(Math.cos(a) * q, h, Math.sin(a) * q);
+      const d = r * (0.8 + 0.3 * rng());
+      const t1 = rng() * 6.283;
+      const t2 = (rng() - 0.35) * 1.1;
+      const sz = size * (0.7 + 0.6 * rng()) * (keep > 1 ? 1.55 : 1);
+      const kc = 0.86 + 0.28 * rng();
+      const mix = rng();
+      const fl = bloom && rng() < bloom.share && h > -0.2;
+      if (keep > 1 && k % keep) continue;
+      o.set(bx + v.x * d, by + v.y * d * 0.82, bz + v.z * d);
+      // Inside another blob: never seen.
+      let hid = false;
+      for (const [x, y, z, R] of blobs) {
+        if (x === bx && y === by && z === bz) continue;
+        if (Math.hypot(o.x - x, (o.y - y) / 0.82, o.z - z) < R * 0.8) {
+          hid = true;
+          break;
+        }
+      }
+      if (hid) continue;
+      // The normal: mostly the whole crown's, partly the blob's own.
+      cn.set(o.x - mx, (o.y - my) * 1.2, o.z - mz).normalize();
+      cn.multiplyScalar(0.45).addScaledVector(v, 0.55);
+      cn.y += 0.12;
+      cn.normalize();
+      // Two directions in the crown's skin; the spray's tip stands off it.
+      u.set(-v.z, 0, v.x);
+      if (u.lengthSq() < 1e-4) u.set(1, 0, 0);
+      u.normalize();
+      w.crossVectors(v, u);
+      const cu = Math.cos(t1);
+      const su = Math.sin(t1);
+      const ax = u.clone().multiplyScalar(cu).addScaledVector(w, su);
+      const bi = u.clone().multiplyScalar(-su).addScaledVector(w, cu);
+      ax.addScaledVector(v, t2).normalize();
+      const f = clamp(0.62 + 0.5 * (o.y - y0) / (y1 - y0), 0.5, 1.14) * kc;
+      if (fl) {
+        c.copy(bloom.col);
+      } else {
+        c.copy(base).lerp(tone, 0.5).lerp(
+            pal[Math.floor(mix * pal.length)], 0.4);
+      }
+      if (keep > 1) {
+        // Far off: a kite.
+        const K = [[0, 0], [0.45, -0.3], [1, 0], [0.45, 0.3]].map(
+            ([l, b]) => o.clone()
+                            .addScaledVector(ax, (l - 0.5) * sz)
+                            .addScaledVector(bi, b * sz));
+        for (const i of [0, 1, 2, 0, 2, 3]) {
+          put(K[i], cn, f);
+        }
+        continue;
+      }
+      // Six corners: a pointed oval, folded a little along its middle.
+      const P =
+          [
+            [0, 0, 0],
+            [0.32, 0.27, 0.06],
+            [0.74, 0.22, 0.05],
+            [1, 0, -0.06],
+            [0.7, -0.25, 0.05],
+            [0.28, -0.24, 0.06],
+          ]
+              .map(
+                  ([l, b, up]) => o.clone()
+                                      .addScaledVector(ax, (l - 0.5) * sz)
+                                      .addScaledVector(bi, b * sz)
+                                      .addScaledVector(v, up * sz));
+      for (const [i, j, l] of [[0, 5, 1], [1, 4, 2], [1, 5, 4], [2, 4, 3]]) {
+        put(P[i], cn, f * 0.93);
+        put(P[j], cn, f);
+        put(P[l], cn, f);
+      }
+    }
   }
+}
+// A tapering limb from a to b into out (pos, nor, col), n sides.
+function limbInto(out, a, b, r0, r1, n, c, k0) {
+  const d = b.clone().sub(a).normalize();
+  const u = new THREE.Vector3(Math.abs(d.y) > 0.9 ? 1 : 0, 0, 0);
+  if (!u.x) u.set(-d.z, 0, d.x);
+  u.addScaledVector(d, -u.dot(d)).normalize();
+  const w = new THREE.Vector3().crossVectors(d, u);
+  const at = (p, r, q) => {
+    const an = q / n * 6.2832;
+    const m =
+        u.clone().multiplyScalar(Math.cos(an)).addScaledVector(w, Math.sin(an));
+    return [p.clone().addScaledVector(m, r), m];
+  };
+  for (let q = 0; q < n; q++) {
+    const A = at(a, r0, q);
+    const B = at(a, r0, q + 1);
+    const D = at(b, r1, q);
+    const E = at(b, r1, q + 1);
+    for (const [p, m] of [A, B, D, B, E, D]) {
+      out.pos.push(p.x, p.y, p.z);
+      out.nor.push(m.x, m.y, m.z);
+      out.col.push(c.r * k0, c.g * k0, c.b * k0);
+    }
+  }
+}
+const geoOf = (out) => {
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  g.userData.hedge = {h};
+  g.setAttribute('position', new THREE.Float32BufferAttribute(out.pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(out.nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(out.col, 3));
+  return g;
+};
+/**
+ * The hills' plants near the road: an oak h metres high (a short stout trunk
+ * parting into limbs, a broad crown of several leafy clumps) or a bush (h its
+ * height, broad and round down to the ground).
+ * @param {string} kind 'oak' or 'bush'.
+ * @param {number} seed The same seed gives the same plant near and far.
+ * @param {number} h Its height [m].
+ * @param {!Array<!THREE.Color>} pal Leaf colours.
+ * @param {number} keep 1: all its leaves; 3: the far version, a third.
+ * @param {?Object=} bloom {share, col}: some sprays are blossom.
+ * @return {!THREE.BufferGeometry} The plant, its foot at the origin.
+ */
+function leafyGeometry(kind, seed, h, pal, keep, bloom) {
+  const rng = AX.RNG(seed);
+  const out = {pos: [], nor: [], col: []};
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const blobs = [];
+  if (kind === 'oak') {
+    const R = h * 0.3;
+    const cy = h * 0.62;
+    blobs.push([0, cy + R * 0.25, 0, R * 1.02]);
+    const nb = 6 + Math.floor(rng() * 2);
+    for (let k = 0; k < nb; k++) {
+      const a = k / nb * 6.283 + rng() * 0.5;
+      const d = R * (0.95 + rng() * 0.35);
+      blobs.push([
+        Math.cos(a) * d,
+        cy + (rng() - 0.45) * R * 0.7,
+        Math.sin(a) * d,
+        R * (0.56 + rng() * 0.22),
+      ]);
+    }
+    for (let k = 0; k < 3; k++) {
+      const a = k / 3 * 6.283 + rng();
+      blobs.push([
+        Math.cos(a) * R * 0.55,
+        cy + R * (0.8 + rng() * 0.25),
+        Math.sin(a) * R * 0.55,
+        R * (0.5 + rng() * 0.15),
+      ]);
+    }
+    const bark = C('#5d4c3d');
+    const n = keep > 1 ? 5 : 9;
+    const r0 = h * 0.034;
+    const fork = V((rng() - 0.5) * 0.3, h * 0.3, (rng() - 0.5) * 0.3);
+    limbInto(
+        out, V(0, -0.9, 0), V(0, 0.5, 0), r0 * 1.75, r0 * 1.15, n, bark, 0.8);
+    limbInto(out, V(0, 0.5, 0), fork, r0 * 1.15, r0 * 0.92, n, bark, 0.95);
+    for (let k = 1; k <= nb; k += keep > 1 ? 2 : 1) {
+      const [x, y, z] = blobs[k];
+      limbInto(
+          out, fork, V(x * 0.8, y, z * 0.8), r0 * 0.55, r0 * 0.22,
+          keep > 1 ? 3 : 5, bark, 0.9);
+    }
+    leafyInto(out, rng, blobs, 2900, h * 0.068, pal, keep, bloom);
+  } else {
+    const R = h * 0.62;
+    blobs.push([0, h * 0.42, 0, R]);
+    const nb = 5;
+    for (let k = 0; k < nb; k++) {
+      const a = k / nb * 6.283 + rng() * 0.7;
+      const d = R * (0.75 + rng() * 0.4);
+      const r = R * (0.5 + rng() * 0.25);
+      blobs.push(
+          [Math.cos(a) * d, r * (0.45 + rng() * 0.3), Math.sin(a) * d, r]);
+    }
+    leafyInto(out, rng, blobs, 1100, 0.1 + h * 0.13, pal, keep, bloom);
+  }
+  const g = geoOf(out);
+  g.userData.leafy = {kind, seed, h, pal, bloom};
   return g;
 }
-// A far tree of the hills: one round crown on a stub of trunk.
+// Its far version: the same plant with a third of the sprays, each larger.
+function leafyFar(g) {
+  const q = g.userData.leafy;
+  return leafyGeometry(q.kind, q.seed, q.h, q.pal, 3, q.bloom);
+}
+// A far tree of the hills: a crown of three rounded clumps on a trunk.
 function farCrownGeometry(rng, h, pal) {
+  const out = {pos: [], nor: [], col: []};
   const g0 = new THREE.IcosahedronGeometry(1, 1);
   const p = (g0.index ? g0.toNonIndexed() : g0).attributes.position;
-  const pos = [];
-  const col = [];
   const base = pal[Math.floor(rng() * pal.length)];
-  const c = new THREE.Color();
-  const o = rng() * 40;
-  for (let k = 0; k < p.count; k++) {
-    const x = p.getX(k);
-    const y = p.getY(k);
-    const z = p.getZ(k);
-    const f = 1 + 0.2 * nA(x * 2.3 + o, z * 2.3 + y * 1.7);
-    pos.push(x * h * 0.46 * f, h * (0.56 + 0.44 * y * f), z * h * 0.46 * f);
-    c.copy(base).multiplyScalar(0.68 + 0.3 * (y + 1) / 2);
-    col.push(c.r, c.g, c.b);
+  const v = new THREE.Vector3();
+  const a0 = rng() * 6.283;
+  for (const [d, y, r] of [
+           [0.1, 0.66, 0.34], [0.26, 0.54, 0.26], [-0.27, 0.56, 0.25]]) {
+    const o = rng() * 40;
+    for (let k = 0; k < p.count; k++) {
+      v.fromBufferAttribute(p, k);
+      const f = r * h * (1 + 0.16 * nA(v.x * 2.3 + o, v.z * 2.3 + v.y * 1.7));
+      const sh = 0.6 + 0.4 * (v.y + 1) / 2;
+      out.pos.push(
+          Math.cos(a0) * d * h + v.x * f, y * h + v.y * f * 0.82,
+          Math.sin(a0) * d * h + v.z * f);
+      out.nor.push(v.x, v.y, v.z);
+      out.col.push(base.r * sh, base.g * sh, base.b * sh);
+    }
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  return g;
+  limbInto(
+      out, new THREE.Vector3(0, -1.2, 0), new THREE.Vector3(0, h * 0.5, 0),
+      h * 0.045, h * 0.03, 4, C('#5d4c3d'), 0.9);
+  return geoOf(out);
 }
 // The windmill, 15 m to its cap: a white tapering tower with a dark cap and
 // a gallery; (x, y, z) its foot, ry the way its sails face. The sails are a
@@ -2162,21 +2353,78 @@ function sailsGeometry(wood, cloth) {
       M(0, 0, 0), wood);
   return gb.build();
 }
-// A sheep into a GeoBuilder, standing at (x, y, z) turned by ry; graze: its
-// head down in the grass.
-function sheepInto(gb, x, y, z, ry, s, graze, wool, dark) {
+// A sheep into a GeoBuilder, standing at (x, y, z) turned by ry, s its size;
+// graze: its head down in the grass. One body: fleece, a woolly neck reaching
+// into it, the dark head on the neck with a muzzle and two ears, a tail, and
+// legs each down to the ground under it (ground(x, z)).
+function sheepInto(gb, x, y, z, ry, s, graze, wool, dark, ground) {
   const m0 = M(x, y, z, 0, ry, 0, s, s, s);
   const at = (...a) => m0.clone().multiply(M(...a));
+  const V = (a, b, c) => new THREE.Vector3(a, b, c);
+  // The fleece: a round body with soft curls.
+  const curl = (g, k) => {
+    const p = g.attributes.position;
+    for (let q = 0; q < p.count; q++) {
+      const a = p.getX(q);
+      const b = p.getY(q);
+      const c = p.getZ(q);
+      const f = 1 + k * nA(a * 3.6 + x, c * 3.6 + b * 2.9);
+      p.setXYZ(q, a * f, b * f, c * f);
+    }
+    // Smooth across the faces: a ball's normals, bent by the curls.
+    g.computeVertexNormals();
+    const n = g.attributes.normal;
+    for (let q = 0; q < p.count; q++) {
+      const v = V(p.getX(q), p.getY(q), p.getZ(q)).normalize();
+      const w =
+          V(nA(v.x * 7 + x, v.y * 7 + v.z * 5),
+            nA(v.y * 7 - x, v.z * 7 + v.x * 5),
+            nA(v.z * 7 + z, v.x * 7 + v.y * 5));
+      v.addScaledVector(w, 0.45).normalize();
+      n.setXYZ(q, v.x, v.y, v.z);
+    }
+    return g;
+  };
   gb.add(
-      new THREE.IcosahedronGeometry(1, 1),
-      at(0, 0.78, 0, 0, 0, 0, 0.62, 0.42, 0.4), wool);
+      curl(new THREE.IcosahedronGeometry(1, 3), 0.07),
+      at(-0.02, 0.8, 0, 0, 0, 0.03, 0.66, 0.4, 0.37), wool);
   gb.add(
-      new THREE.BoxGeometry(0.34, 0.24, 0.22),
-      graze ? at(0.78, 0.32, 0, 0, 0, -0.9) : at(0.78, 1.02, 0, 0, 0, -0.25),
-      dark);
+      curl(new THREE.IcosahedronGeometry(1, 2), 0.08),
+      at(-0.42, 0.8, 0, 0, 0, 0, 0.32, 0.36, 0.33), wool);
+  // Neck and head: from the shoulders to the head's place.
+  const h = graze ? V(0.98, 0.26, 0) : V(0.88, 1.2, 0);
+  const n0 = V(0.44, 0.86, 0);
+  const n1 = n0.clone().lerp(h, 0.8);
+  const mid = n0.clone().add(n1).multiplyScalar(0.5);
+  const dir = n1.clone().sub(n0);
+  const an = Math.atan2(dir.y, dir.x);
+  gb.add(
+      curl(new THREE.IcosahedronGeometry(1, 2), 0.07),
+      at(mid.x, mid.y, 0, 0, 0, an, dir.length() * 0.5 + 0.17, 0.2, 0.19),
+      wool);
+  // The head, nose forward and down.
+  const tilt = graze ? -1.0 : -0.5;
+  const H = (a, b, c, ...q) =>
+      at(h.x, h.y, 0, 0, 0, tilt).multiply(M(a, b, c, ...q));
+  const ball = new THREE.SphereGeometry(1, 12, 9);
+  gb.add(ball, H(0.02, 0, 0, 0, 0, 0, 0.17, 0.13, 0.115), dark);
+  gb.add(ball, H(0.15, -0.02, 0, 0, 0, 0, 0.13, 0.088, 0.078), dark);
+  gb.add(
+      curl(new THREE.IcosahedronGeometry(1, 1), 0.05),
+      H(-0.08, 0.08, 0, 0, 0, 0, 0.13, 0.09, 0.12), wool);
+  for (const sg of [-1, 1]) {
+    gb.add(
+        ball, H(-0.05, 0.05, sg * 0.16, sg * 0.5, 0, 0, 0.045, 0.028, 0.1),
+        dark);
+  }
+  gb.add(ball, at(-0.72, 0.74, 0, 0, 0, 0.35, 0.07, 0.16, 0.07), wool);
   for (const [a, b] of [
-           [0.34, 0.18], [0.34, -0.18], [-0.34, 0.18], [-0.34, -0.18]]) {
-    gb.add(new THREE.BoxGeometry(0.1, 0.56, 0.1), at(a, 0.22, b), dark);
+           [0.36, 0.17], [0.32, -0.17], [-0.42, 0.17], [-0.38, -0.17]]) {
+    const top = V(a, 0.66, b).applyMatrix4(m0);
+    const gy = Math.min(ground(top.x, top.z) - 0.05, top.y - 0.2);
+    gb.add(
+        new THREE.CylinderGeometry(0.055 * s, 0.042 * s, top.y - gy, 7),
+        M(top.x, (top.y + gy) / 2, top.z), dark);
   }
 }
 // A limestone needle: a rock standing h metres above the ground, w wide at
@@ -2455,8 +2703,12 @@ class RockSet {
   }
 }
 const CYPRESS = ['#2a3d2b', '#30452f', '#263829'].map(C);
-// The hills' hedges and oaks.
-const HEDGE = ['#4a7030', '#587d36', '#64853b', '#43662d'].map(C);
+// The hills' bushes and oaks, and the gorse's blossom.
+const BUSH = ['#46692f', '#54783a', '#637f3f', '#3f6030'].map(C);
+const GORSE = {
+  share: 0.3,
+  col: C('#d9b02c'),
+};
 const OAK = ['#4c7431', '#5d8437', '#6b8c3b', '#456a2f'].map(C);
 const OLIVE = ['#7f8c66', '#8b9772', '#727f5c', '#97a07f'].map(C);
 // The canyon's scrub: grey-green, some of it drier.
@@ -2464,13 +2716,17 @@ const SCRUB_C = ['#76805f', '#8d9476', '#8b8a64'].map((h) => r4(C(h)));
 // LOOKS[id], one circuit's look:
 // - pal: the ground's colours in place of P's (terrainMat, the grass, the
 //   rocks).
-// - kinds(rng): { pines, leafs }, the tree shapes in place of the pines' and
+// - kinds(rng, UL): { pines, leafs }, the tree shapes in place of the pines'
+// and
 //   the leaf trees'.
 // - farOf(g, k): a pine kind's far shape (none: no far twins).
 // - trees(rng, x, z, e, sea): what grows on a 5.2 m grid point e metres past
 //   the barriers, sea metres from the cliff's brow (negative inland; -1e9
 //   without a sea): null, 0 a pine kind, 1 a leaf kind.
 // - lines: tree lines along the road here and there.
+// - walls(t, box, okAt): runs of dry stone wall (fieldWalls, dryStone).
+// - leafy: plants of small leaves (leafyGeometry) in the smooth material, their
+//   far versions from so many metres on.
 // - farTrees: the far slopes carry far cypresses.
 // - leaves: falling and lying leaves.
 // - marks: the landmark at each named turn (def.turns), placed by props(ctx)
@@ -2618,7 +2874,7 @@ const LOOKS = {
     props: (ctx) => lookMarks(ctx, LOOKS.canyon.marks, 0),
   },
   // Kestrel Downs: open green hills in the evening sun. Meadows, cut up into
-  // fields by hedgerows, single oaks and small copses, low hills to the
+  // fields by dry stone walls, single oaks and small copses, low hills to the
   // horizon in place of the mountains (hills), no forest, no leaves on the
   // road: the view stays open over most of the lap. Landmarks: the windmill
   // straight ahead at the end of the long straight, the flock at Sheepfold.
@@ -2634,22 +2890,35 @@ const LOOKS = {
       rock: C('#8f8b80'),
       rockLight: C('#aca79a'),
     },
-    kinds: (rng) => ({
-      pines: [1.5, 1.7, 1.95].map((h) => hedgeGeometry(rng, h, HEDGE)),
-      leafs: [8.2, 10, 11.5].map(
-          (h) => leafTreeGeometry(rng, h, OAK).scale(1.32, 0.95, 1.32)),
-    }),
-    farOf: (g, k) =>
-        hedgeGeometry(AX.RNG(7100 + k), g.userData.hedge.h, HEDGE, true),
+    // Bushes in the pines' lists, oaks in the leaf trees'; both leafy, far
+    // off with a third of the leaves (UL: that version everywhere).
+    kinds: (rng, UL) => {
+      const k = UL ? 3 : 1;
+      return {
+        pines: [
+          leafyGeometry('bush', 7401, 1.7, BUSH, k),
+          leafyGeometry('bush', 7402, 2.4, BUSH, k),
+          leafyGeometry('bush', 7403, 1.5, BUSH, k, GORSE),
+        ],
+        leafs: [8.6, 10.2, 11.6].map(
+            (h, q) => leafyGeometry('oak', 7410 + q, h, OAK, k)),
+      };
+    },
+    leafy: 60,
     farKinds: (rng) => [9, 10.5, 12].map((h) => farCrownGeometry(rng, h, OAK)),
     trees: (rng, x, z, e) => {
       // A copse here and there, well back from the road; else single oaks.
       const c = nA(x * 0.0125 + 5, z * 0.0125 - 2) * 0.7 +
           nA(x * 0.05, z * 0.05) * 0.3;
       if (e > 45 && c > 0.6 && rng() < 0.42) return 1;
-      return e > 9 && rng() < 0.0042 ? 1 : null;
+      if (e > 9 && rng() < 0.0042) return 1;
+      // Bushes in loose groups, thicker near the road.
+      const b = nA(x * 0.035 - 3, z * 0.035 + 7);
+      return e > 5 && e < 120 && b > 0.35 && rng() < (e < 40 ? 0.07 : 0.035) ?
+          0 :
+          null;
     },
-    hedges: (t, x0, x1, z0, z1) => fieldHedges(t, x0, x1, z0, z1),
+    walls: (t, box, okAt) => fieldWalls(t, box, okAt),
     lines: false,
     farTrees: false,
     leaves: false,
@@ -2661,26 +2930,107 @@ const LOOKS = {
   },
 };
 /**
- * The hedgerows between the fields of the hills (LOOKS.downs): the field
- * edges, a slightly bent grid of about 150 x 105 m turned out of the axes,
- * each edge between two crossings either planted or left open; and hedges
- * along the road in stretches, 7 m behind the barrier.
+ * The dry stone walls between the fields of the hills (LOOKS.downs): the
+ * field edges, a slightly bent grid of about 150 x 105 m turned out of the
+ * axes, each edge between two crossings either walled or open; and walls along
+ * the road in stretches, 7 m behind the barrier. Every wall runs on without a
+ * gap from its first point to its last; a field wall ends at a road wall it
+ * meets, or short of the rail.
  * @param {!Object} t The track.
- * @param {number} x0 The fine ground's bounds [m].
- * @param {number} x1
- * @param {number} z0
- * @param {number} z1
- * @return {!Array<!Array<number>>} The bushes, [x, z, turn].
+ * @param {!Array<number>} box The fine ground's bounds [x0, x1, z0, z1].
+ * @param {function(number, number, number): ?Object} okAt clearAt: the ground
+ *     where something of that radius may stand, else null.
+ * @return {!Array<!Array<!Array<number>>>} Runs of points [x, z], about
+ *     WALL.step apart.
  */
-function fieldHedges(t, x0, x1, z0, z1) {
-  const out = [];
+const WALL = {
+  step: 1.1,
+  h: 1.0,      // to the top of the courses, over the ground at the middle
+  cope: 0.24,  // the stones on edge along the top
+  hw0: 0.34,   // half its width at the foot and under the cope
+  hw1: 0.2,
+  reach: 190,  // none further from the road
+};
+function fieldWalls(t, box, okAt) {
+  const [x0, x1, z0, z1] = box;
+  const S = WALL.step;
+  const runs = [];
+  const near = new Map();  // the road walls' points in 4 m cells
+  const cell = (x, z) => Math.floor(x / 4) + ',' + Math.floor(z / 4);
+  const meets = (x, z, d) => {
+    for (let a = -1; a <= 1; a++) {
+      for (let b = -1; b <= 1; b++) {
+        for (const p of near.get(cell(x + a * 4, z + b * 4)) || []) {
+          if (Math.hypot(p[0] - x, p[1] - z) < d) return p;
+        }
+      }
+    }
+    return null;
+  };
+  // Along the road, in stretches: the barrier's line 7 m out, evened out over
+  // 30 m, its points spaced evenly.
+  const N = t.n;
+  const K = Math.round(15 / t.ds);
+  for (const sd of [0, 1]) {
+    const sg = sd ? 1 : -1;
+    const off = new Float64Array(N);
+    for (let i = 0; i < N; i++) {
+      let m = 0;
+      let q = 0;
+      for (let k = -K; k <= K; k++) {
+        const b = t.bar[sd][t.wr(i + k)];
+        m = Math.max(m, b);
+        q += b;
+      }
+      off[i] = Math.max(q / (2 * K + 1), m - 3) + 7;
+    }
+    let run = [];
+    const end = () => {
+      if (run.length * S > 18) runs.push(run);
+      run = [];
+    };
+    for (let i = 0; i < N; i++) {
+      const x = t.px[i] + t.nx[i] * sg * off[i];
+      const z = t.pz[i] + t.nz[i] * sg * off[i];
+      const g = nA(i * t.ds * 0.0061 + 2.3, 1.1 + sd * 2.7) < 0.3 ?
+          null :
+          okAt(x, z, 1.2);
+      if (!g || g.e < 4) {
+        end();
+        continue;
+      }
+      const l = run[run.length - 1];
+      if (l) {
+        const dx = x - l[0];
+        const dz = z - l[1];
+        const d = Math.hypot(dx, dz);
+        // Inside a tight bend the offset line comes together or runs back.
+        if (dx * t.tx[i] + dz * t.tz[i] <= 0 || d < S) continue;
+        if (d > 6) {
+          end();
+        } else {
+          for (let k = 1, m = Math.round(d / S); k < m; k++) {
+            run.push([l[0] + dx * k / m, l[1] + dz * k / m]);
+          }
+        }
+      }
+      run.push([x, z]);
+    }
+    end();
+  }
+  for (const R of runs) {
+    for (const p of R) {
+      const k = cell(p[0], p[1]);
+      (near.get(k) || near.set(k, []).get(k)).push(p);
+    }
+  }
+  // Between the fields.
   const A = 0.42;
   const ca = Math.cos(A);
   const sa = Math.sin(A);
   const cx = (x0 + x1) / 2;
   const cz = (z0 + z1) / 2;
   const L = Math.hypot(x1 - x0, z1 - z0) / 2;
-  const STEP = 3.5;
   const bend = (v, k) => 9 * Math.sin(v * 0.013 + k * 2.1);
   // dir 0: rows along u, set apart by 105 m; dir 1: along v, by 150 m.
   for (const [dir, gap, cross] of [[0, 105, 150], [1, 150, 105]]) {
@@ -2688,38 +3038,446 @@ function fieldHedges(t, x0, x1, z0, z1) {
     for (let k = -n; k <= n; k++) {
       const r = AX.RNG(7300 + dir * 500 + k + n);
       const open = [];
-      for (let v = -L; v < L; v += STEP) {
+      let run = [];
+      const end = () => {
+        // A stretch right beside a road wall, or a stub: none.
+        const beside = run.filter(([x, z]) => meets(x, z, 3)).length;
+        if (run.length * S > 14 && beside < 8) runs.push(run);
+        run = [];
+      };
+      for (let v = -L; v < L; v += S) {
         const q = Math.floor((v + L) / cross);
         if (open[q] === undefined) open[q] = r() < 0.36;
-        // A gate now and then.
-        if (open[q] || (v + L) % cross < 6) continue;
         const w = k * gap + bend(v, k);
-        const dw = 9 * 0.013 * Math.cos(v * 0.013 + k * 2.1);
         const a = dir ? w : v;
         const b = dir ? v : w;
         const x = cx + a * ca - b * sa;
         const z = cz + a * sa + b * ca;
-        if (x < x0 + 4 || x > x1 - 4 || z < z0 + 4 || z > z1 - 4) continue;
-        const ax = dir ? dw : 1;
-        const az = dir ? 1 : dw;
-        out.push([x, z, -Math.atan2(ax * sa + az * ca, ax * ca - az * sa)]);
+        const g =
+            open[q] || x < x0 + 4 || x > x1 - 4 || z < z0 + 4 || z > z1 - 4 ?
+            null :
+            okAt(x, z, 1.2);
+        if (!g || g.e > WALL.reach) {
+          end();
+          continue;
+        }
+        const j = meets(x, z, S * 0.7);
+        // At a road wall: into it, and there it ends. Between it and the road
+        // none starts.
+        if (j) {
+          run.push([j[0], j[1]]);
+          end();
+          run.push([j[0], j[1]]);
+          continue;
+        }
+        if (g.e < 6) {
+          end();
+          continue;
+        }
+        run.push([x, z]);
+      }
+      end();
+    }
+  }
+  return runs;
+}
+/**
+ * The dry stone walls' picture and relief, drawn once: courses of flat grey
+ * stones of uneven length and height, dark gaps, some lichen. 7.1 m long
+ * without a seam. Its height from the top: rows of px BODY (the wall, 1.45 m
+ * down from under the cope), COPE (stones on edge, for the wall seen from
+ * afar) and PLAIN (one stone's face, for the cope stones near by).
+ */
+const DRY = {
+  W: 2048,
+  H: 512,
+  ppm: 287,
+  body: 416,
+  cope: 420,
+  plain: 472,
+};
+let DRY_TEX = null;
+function dryTextures(renderer) {
+  if (DRY_TEX) return DRY_TEX;
+  const {W, H, ppm} = DRY;
+  const len = W / ppm;
+  const hsh = (a, b) => {
+    const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  const mod = (a, n) => ((a % n) + n) % n;
+  const ss = (a, b, x) => {
+    const q = clamp((x - a) / (b - a), 0, 1);
+    return q * q * (3 - 2 * q);
+  };
+  const k0 = 2 * Math.PI / W;
+  // Noise that closes after the picture's length.
+  const wob = (x, y, f, p) =>
+      Math.sin(x * k0 * f + p + Math.sin(y * 0.021 + p) * 2);
+  const hgt = new Float32Array(W * H);
+  const col = new Float32Array(W * H * 3);
+  // Courses from the top down, thicker toward the foot.
+  const rows = [];
+  for (let y = 0, r = 0; y < DRY.body; r++) {
+    const h = (0.06 + 0.065 * hsh(r, 4.4) + 0.045 * y / DRY.body) * ppm;
+    const n = Math.round(len / (0.2 + 0.14 * hsh(r, 3.7)));
+    const e = [];
+    for (let i = 0; i < n; i++) {
+      e.push((i + (hsh(i, r + 0.37) - 0.5) * 0.86 + hsh(r, 9.1)) * W / n);
+    }
+    // Which stone lies at each px: the last one that began before it.
+    const at = new Uint8Array(W);
+    for (let x = 0; x < W; x++) {
+      let best = 1e9;
+      for (let i = 0; i < n; i++) {
+        const d = mod(x - e[i], W);
+        if (d < best) {
+          best = d;
+          at[x] = i;
+        }
+      }
+    }
+    rows.push({y, h, n, e, at});
+    y += h;
+  }
+  const G = [C('#8b8c88'), C('#777976'), C('#9a9a93'), C('#84817a')];
+  const LI = C('#b3b295');
+  const px = (x, y, id, edge, wide) => {
+    // edge: px to the stone's border; wide: its half height.
+    const o = y * W + x;
+    const h1 = hsh(id, 0.3);
+    const h2 = hsh(id, 7.7);
+    const a = G[Math.floor(h1 * 4)];
+    const grain = 0.5 * wob(x, y, 61, id) + 0.5 * wob(x, y * 3, 143, id * 2.1);
+    const spk = hsh(x * 0.731 + id, y * 1.17) - 0.5;
+    const body = ss(0.4, 4.2, edge);
+    const dome = Math.sqrt(clamp(edge / Math.min(wide, 14), 0, 1));
+    hgt[o] = body * (0.55 + 0.35 * dome + 0.18 * h2) + 0.035 * grain * body +
+        0.02 * spk;
+    const li = ss(0.62, 0.95, hsh(id, 5.1)) *
+        ss(0.1, 0.8, wob(x, y * 2.2, 37, 1.3) + 0.5 * wob(x, y * 5, 83, 4));
+    const k = (0.8 + 0.34 * h2 + 0.05 * grain + 0.1 * spk) * (0.3 + 0.7 * body);
+    col[o * 3] = (a.r + (LI.r - a.r) * li * 0.7) * k;
+    col[o * 3 + 1] = (a.g + (LI.g - a.g) * li * 0.7) * k;
+    col[o * 3 + 2] = (a.b + (LI.b - a.b) * li * 0.7) * k;
+  };
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (y < DRY.body) {
+        const yw = clamp(
+            y + 4 * wob(x, 0, 5, 0.6) + 1.5 * wob(x, 0, 23, 2), 0,
+            DRY.body - 0.01);
+        let r = 0;
+        while (r + 1 < rows.length && rows[r + 1].y <= yw) {
+          r++;
+        }
+        const R = rows[r];
+        const xx = x + 3 * Math.sin(y * 0.09 + r);
+        const id = R.at[Math.floor(mod(xx, W))];
+        const best = mod(xx - R.e[id], W);
+        const wd = mod(R.e[(id + 1) % R.n] - R.e[id], W);
+        // Corners rounded: the two distances combined.
+        const ex = Math.min(best, wd - best);
+        const ey = Math.min(yw - R.y, R.y + R.h - yw);
+        const c = 9;
+        // Each stone its own gap round it, its faces not quite straight.
+        const own = hsh(id, r * 3.1);
+        const edge = (ex < c && ey < c ? c - Math.hypot(c - ex, c - ey) :
+                                         Math.min(ex, ey)) -
+            2.6 * hsh(id + 9, r * 1.9) * own + 0.9 * wob(x, y * 4, 97, id) +
+            1.2;
+        px(x, y, id + r * 57.3, edge, R.h / 2);
+      } else if (y < DRY.plain - 6) {
+        // Stones on edge, 0.16 m each.
+        const n = 44;
+        const f = x / W * n;
+        const i = Math.floor(f);
+        px(x, y, 900 + i, Math.min(f - i, i + 1 - f) * W / n, 20);
+      } else {
+        px(x, y, 2000 + Math.floor(x / 256), 40, 20);
       }
     }
   }
-  for (const sd of [0, 1]) {
-    const sg = sd ? 1 : -1;
-    let last = null;
-    for (let i = 0; i < t.n; i++) {
-      if (nA(i * t.ds * 0.0061 + 2.3, 1.1 + sd * 2.7) < 0.3) continue;
-      const d = t.bar[sd][i] + 7;
-      const x = t.px[i] + t.nx[i] * sg * d;
-      const z = t.pz[i] + t.nz[i] * sg * d;
-      if (last && Math.hypot(x - last[0], z - last[1]) < STEP) continue;
-      last = [x, z];
-      out.push([x, z, -Math.atan2(t.tz[i], t.tx[i])]);
+  const sr = (v) => {
+    v = clamp(v, 0, 1);
+    return Math.round(
+        (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055) *
+        255);
+  };
+  // Row 0 of a texture is its foot (v = 0): the picture is written upside
+  // down, the relief with it.
+  const A = new Uint8Array(W * H * 4);
+  const B = new Uint8Array(W * H * 4);
+  const DEEP = 6;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const o = y * W + x;
+      const q = ((H - 1 - y) * W + x) * 4;
+      A[q] = sr(col[o * 3]);
+      A[q + 1] = sr(col[o * 3 + 1]);
+      A[q + 2] = sr(col[o * 3 + 2]);
+      A[q + 3] = 255;
+      const dx = hgt[y * W + mod(x + 1, W)] - hgt[y * W + mod(x - 1, W)];
+      const dy =
+          hgt[Math.max(0, y - 1) * W + x] - hgt[Math.min(H - 1, y + 1) * W + x];
+      const l = 1 / Math.hypot(dx * DEEP / 2, dy * DEEP / 2, 1);
+      B[q] = Math.round((-dx * DEEP / 2 * l * 0.5 + 0.5) * 255);
+      B[q + 1] = Math.round((-dy * DEEP / 2 * l * 0.5 + 0.5) * 255);
+      B[q + 2] = Math.round((l * 0.5 + 0.5) * 255);
+      B[q + 3] = 255;
     }
   }
-  return out;
+  const tex = (data, enc) => {
+    const T = new THREE.DataTexture(data, W, H, THREE.RGBAFormat);
+    T.encoding = enc;
+    T.wrapS = THREE.RepeatWrapping;
+    T.wrapT = THREE.ClampToEdgeWrapping;
+    T.generateMipmaps = true;
+    T.minFilter = THREE.LinearMipmapLinearFilter;
+    T.magFilter = THREE.LinearFilter;
+    T.anisotropy = renderer ? renderer.capabilities.getMaxAnisotropy() : 8;
+    T.needsUpdate = true;
+    return T;
+  };
+  return (DRY_TEX = {
+    map: tex(A, THREE.sRGBEncoding),
+    normalMap: tex(B, THREE.LinearEncoding),
+  });
+}
+/**
+ * Draws the dry stone walls (runs of points): one body that follows the
+ * ground along each run, its foot under the ground on both sides and closed at
+ * both ends, with stones set on edge along its top. In pieces of about 90 m,
+ * each with a far version (the stones on top only painted).
+ * @param {!Object} o {runs, surf, wet, lite (no single stones), renderer,
+ *     add(near, far, x, z, hd)}.
+ */
+function dryStone(o) {
+  const {runs, surf} = o;
+  const TX = dryTextures(o.renderer);
+  const mat = new THREE.MeshStandardMaterial({
+    map: TX.map,
+    normalMap: TX.normalMap,
+    vertexColors: true,
+    roughness: 1,
+    color: o.wet ? wetJS(C('#ffffff'), WET.stone) : C('#ffffff'),
+  });
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = MATTE(sh.fragmentShader);
+  };
+  mat.customProgramCacheKey = () => 'ps-dry';
+  const LEN = DRY.W / DRY.ppm;
+  const vOf = (m) => 1 - Math.min(m * DRY.ppm, DRY.body - 3) / DRY.H;
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const rng = AX.RNG(7777);
+  const e1 = V(0, 0, 0);
+  const e2 = V(0, 0, 0);
+  const newOut = () => ({pos: [], nor: [], uv: [], col: []});
+  // A quad a-b-c-d (seen from outside against the clock), its uvs and shades.
+  const quad = (G, P, uv, sh, nn) => {
+    if (!nn) {
+      nn = V(0, 0, 0).crossVectors(
+          e1.subVectors(P[1], P[0]), e2.subVectors(P[3], P[0]));
+      nn.normalize();
+    }
+    for (const k of [0, 1, 2, 0, 2, 3]) {
+      G.pos.push(P[k].x, P[k].y, P[k].z);
+      G.nor.push(nn.x, nn.y, nn.z);
+      G.uv.push(uv[k][0], uv[k][1]);
+      G.col.push(sh[k], sh[k], sh[k]);
+    }
+  };
+  const build = (G) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(G.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(G.nor, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(G.uv, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(G.col, 3));
+    g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, mat);
+    m.name = 'psDryWall';
+    m.castShadow = m.receiveShadow = true;
+    return m;
+  };
+  const PIECE = Math.round(90 / WALL.step);
+  const vC0 = 1 - (DRY.plain - 8) / DRY.H;
+  const vC1 = 1 - (DRY.cope + 3) / DRY.H;
+  const vP0 = 1 - (DRY.H - 2) / DRY.H;
+  const vP1 = 1 - (DRY.plain + 3) / DRY.H;
+  for (const R of runs) {
+    const n = R.length;
+    // Its cross-sections: the way across, the ground at the middle and at
+    // both feet, the top evened out along the run so it does not jitter.
+    const at = [];
+    let s = 0;
+    for (let i = 0; i < n; i++) {
+      const a = R[Math.max(0, i - 2)];
+      const b = R[Math.min(n - 1, i + 2)];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const tx = (b[0] - a[0]) / l;
+      const tz = (b[1] - a[1]) / l;
+      const [x, z] = R[i];
+      if (i) s += Math.hypot(x - R[i - 1][0], z - R[i - 1][1]);
+      const g = surf(x, z).y;
+      const gl = surf(x - tz * WALL.hw0, z + tx * WALL.hw0).y;
+      const gr = surf(x + tz * WALL.hw0, z - tx * WALL.hw0).y;
+      at.push({x, z, tx, tz, s, g, low: Math.min(g, gl, gr) - 0.35});
+    }
+    at.forEach((q, i) => {
+      let m = 0;
+      let k = 0;
+      for (let d = -2; d <= 2; d++) {
+        const c = at[i + d];
+        if (!c || !at[i - d]) continue;
+        m += c.g;
+        k++;
+      }
+      q.top =
+          Math.max(m / k, q.g - 0.08) + WALL.h + 0.03 * nA(q.s * 0.35, n * 0.7);
+      // Toward the grass at its foot a little darker; long tones along it.
+      q.sh = 1 + 0.1 * nA(q.s * 0.13, n * 1.3);
+    });
+    const P = (q, w, y) => V(q.x - q.tz * w, y, q.z + q.tx * w);
+    for (let i0 = 0; i0 < n - 1; i0 += PIECE) {
+      let i1 = Math.min(n - 1, i0 + PIECE);
+      if (n - 1 - i1 < PIECE / 3) i1 = n - 1;
+      const N0 = newOut();
+      const F0 = newOut();
+      for (let i = i0; i < i1; i++) {
+        const a = at[i];
+        const b = at[i + 1];
+        const ua = a.s / LEN;
+        const ub = b.s / LEN;
+        for (const sg of [1, -1]) {
+          const A = [
+            P(a, sg * WALL.hw0, a.low),
+            P(b, sg * WALL.hw0, b.low),
+            P(b, sg * WALL.hw1, b.top),
+            P(a, sg * WALL.hw1, a.top),
+          ];
+          const uv = [
+            [ua, vOf(a.top - a.low)],
+            [ub, vOf(b.top - b.low)],
+            [ub, vOf(0)],
+            [ua, vOf(0)],
+          ];
+          const sh = [0.6 * a.sh, 0.6 * b.sh, b.sh, a.sh];
+          const ord = sg > 0 ? [0, 1, 2, 3] : [1, 0, 3, 2];
+          for (const G of [N0, F0]) {
+            quad(
+                G, ord.map((k) => A[k]), ord.map((k) => uv[k]),
+                ord.map((k) => sh[k]));
+          }
+        }
+        // Under the cope, and the cope far off: a strip as high as its
+        // stones, painted.
+        const T = [
+          P(a, WALL.hw1, a.top),
+          P(b, WALL.hw1, b.top),
+          P(b, -WALL.hw1, b.top),
+          P(a, -WALL.hw1, a.top),
+        ];
+        quad(
+            o.lite ? F0 : N0, T, [[ua, vP0], [ub, vP0], [ub, vP1], [ua, vP1]],
+            [0.45, 0.45, 0.45, 0.45]);
+        const up = WALL.cope * 0.9;
+        const w = WALL.hw1 + 0.01;
+        const c = [[w, 0], [w * 0.85, up], [-w * 0.85, up], [-w, 0]];
+        for (let k = 0; k < 3; k++) {
+          const [w0, h0] = c[k];
+          const [w1, h1] = c[k + 1];
+          quad(
+              F0,
+              [
+                P(a, w0, a.top + h0),
+                P(b, w0, b.top + h0),
+                P(b, w1, b.top + h1),
+                P(a, w1, a.top + h1),
+              ],
+              [[ua, vC0], [ub, vC0], [ub, vC1], [ua, vC1]],
+              [a.sh, b.sh, b.sh, a.sh]);
+        }
+        // Near by: the stones themselves, 0.11-0.2 m thick, each a little
+        // askew.
+        if (!o.lite) {
+          const d = b.s - a.s;
+          for (let u = 0.02; u < d - 0.04;) {
+            const th = Math.min(0.11 + 0.09 * rng(), d - u);
+            const f = (u + th / 2) / d;
+            const hh = WALL.cope * (0.72 + 0.5 * rng());
+            const ww = WALL.hw1 * (0.95 + 0.25 * rng());
+            const y0 = a.top + (b.top - a.top) * f - 0.05;
+            const q = {
+              x: a.x + (b.x - a.x) * f,
+              z: a.z + (b.z - a.z) * f,
+              tx: a.tx,
+              tz: a.tz,
+            };
+            const lean = (rng() - 0.5) * 0.06;
+            const pt = (al, wd, y) =>
+                V(q.x + q.tx * al - q.tz * wd, y + al * (b.top - a.top) / d,
+                  q.z + q.tz * al + q.tx * wd);
+            const t0 = th / 2 - 0.008;
+            const wo = (rng() - 0.5) * 0.04;
+            const lo = [
+              pt(-t0, ww, y0),
+              pt(t0, ww, y0),
+              pt(t0, -ww, y0),
+              pt(-t0, -ww, y0),
+            ];
+            const hi = [
+              pt(-t0 * 0.85 + lean, ww * 0.72 + wo, y0 + hh),
+              pt(t0 * 0.85 + lean, ww * 0.72 + wo, y0 + hh * 0.97),
+              pt(t0 * 0.85 + lean, -ww * 0.72 + wo, y0 + hh * 0.93),
+              pt(-t0 * 0.85 + lean, -ww * 0.72 + wo, y0 + hh * 0.95),
+            ];
+            const sh = a.sh * (0.86 + 0.32 * rng());
+            const u0 = rng();
+            const U = (l) => [
+                [u0, vP0], [u0 + l / LEN, vP0], [u0 + l / LEN, vP1], [u0, vP1]];
+            const S4 = [sh * 0.8, sh * 0.8, sh, sh];
+            for (let k = 0; k < 4; k++) {
+              const m = (k + 1) % 4;
+              quad(
+                  N0, [lo[k], lo[m], hi[m], hi[k]], U(k % 2 ? 2 * ww : th), S4);
+            }
+            quad(N0, hi, U(th), [sh * 1.05, sh * 1.05, sh * 1.05, sh * 1.05]);
+            u += th;
+          }
+        }
+      }
+      // Its two ends.
+      for (const [i, sg] of [[0, -1], [n - 1, 1]]) {
+        if (i < i0 || i > i1 || (i === i1 && i1 !== n - 1)) continue;
+        const a = at[i];
+        const yT = a.top + WALL.cope * 0.9;
+        const E = [
+          P(a, -sg * WALL.hw0 * -1, a.low),
+          P(a, -sg * WALL.hw0, a.low),
+          P(a, -sg * WALL.hw1, yT),
+          P(a, sg * WALL.hw1, yT),
+        ];
+        const uv = [
+          [0, vOf(a.top - a.low)],
+          [0.68 / LEN, vOf(a.top - a.low)],
+          [0.54 / LEN, vOf(0)],
+          [0.14 / LEN, vOf(0)],
+        ];
+        for (const G of [N0, F0]) {
+          quad(G, E, uv, [0.6, 0.6, 1, 1]);
+        }
+      }
+      const near = build(o.lite ? F0 : N0);
+      const bs = near.geometry.boundingSphere;
+      let far = null;
+      if (!o.lite) {
+        far = build(F0);
+        far.castShadow = false;
+        far.visible = false;
+      }
+      o.add(near, far, bs.center.x, bs.center.z, bs.radius);
+    }
+  }
 }
 /**
  * Places a look's landmarks, each by rule at the turn def.turns names, with
@@ -3553,7 +4311,7 @@ function lookMarks(ctx, marks, nHouses) {
             put.push([x, z]);
             sheepInto(
                 f, x, h.y - 0.03, z, r() * 6.283, 0.9 + r() * 0.25, r() < 0.7,
-                wool[Math.floor(r() * 3)], dark);
+                wool[Math.floor(r() * 3)], dark, ground);
           }
           for (const [x, z] of put) {
             cover(x, z, 1);
@@ -9752,6 +10510,7 @@ AX.World.prototype._buildStyled = function() {
       };
   // Where something may stand: clear of the road and the barriers by its
   // radius; never on the wall-top ground (that is its own mesh).
+  const wallCov = new Set();
   const clearAt = (x, z, rad) => {
     if (REAL && !RW.inCorridor(x, z)) return null;
     if (fenceAt.has(Math.floor(x / 3) + ',' + Math.floor(z / 3))) return null;
@@ -9760,6 +10519,15 @@ AX.World.prototype._buildStyled = function() {
     if (covered(x, z) || covered(x + rad, z) || covered(x - rad, z) ||
         covered(x, z + rad) || covered(x, z - rad)) {
       return null;
+    }
+    if (wallCov.size) {
+      for (let a = 0; a < 9; a++) {
+        const r = a ? rad : 0;
+        if (wallCov.has(ckey(
+                x + r * Math.cos(a * 0.785), z + r * Math.sin(a * 0.785)))) {
+          return null;
+        }
+      }
     }
     if (Math.abs(x - t.px[t.startIdx]) < 9 &&
         Math.abs(z - t.pz[t.startIdx]) < 9) {
@@ -9777,6 +10545,37 @@ AX.World.prototype._buildStyled = function() {
   // two rails per span, weathered wood.
   const fenceAt = new Set();
   const fkey = (x, z) => Math.floor(x / 3) + ',' + Math.floor(z / 3);
+  // A look's dry stone walls, before all else that stands in the meadows: the
+  // landmarks, fences, trees and rocks keep clear of them (wallCov); the grass
+  // grows right up to them.
+  if (LK && LK.walls) {
+    const runs =
+        LK.walls(t, [gx0, gx1, gz0, gz1], (x, z, r) => clearAt(x, z, r));
+    this.dryWalls = runs;
+    dryStone({
+      runs,
+      surf,
+      wet: K.wet,
+      lite: UL,
+      renderer: this.renderer,
+      add: (near, far, x, z, hd) => {
+        sc.add(near);
+        if (!far) return;
+        sc.add(far);
+        (this.treeLod || (this.treeLod = []))
+            .push({x, z, hd, near, far, d: TR ? 40 : 75});
+      },
+    });
+    for (const R of runs) {
+      for (const [x, z] of R) {
+        for (let a = -1; a <= 1; a++) {
+          for (let b = -1; b <= 1; b++) {
+            wallCov.add(ckey(x + a * 0.8, z + b * 0.8));
+          }
+        }
+      }
+    }
+  }
   {
     const pos = [];
     const col = [];
@@ -9813,7 +10612,8 @@ AX.World.prototype._buildStyled = function() {
         const g = surf(x, z);
         const gy = g.y;
         if (g.e < 5 || covered(x, z) || nearStream(x, z) ||
-            forestJS(x, z) > 0.3 || (SEA && gy < SEA.level + 1.5)) {
+            wallCov.has(ckey(x, z)) || forestJS(x, z) > 0.3 ||
+            (SEA && gy < SEA.level + 1.5)) {
           break;
         }
         const sl = Math.hypot(surf(x + 1, z).y - gy, surf(x, z + 1).y - gy);
@@ -9916,7 +10716,7 @@ AX.World.prototype._buildStyled = function() {
   // their place: the coast's cypresses of 9-13 m for the pines, its olives
   // of about 4.5-5.5 m for the leaf trees; the canyon's three dead trees of
   // 4.6-7.4 m for the pines, no leaf trees.
-  const KD = LK ? LK.kinds(rng) : null;
+  const KD = LK ? LK.kinds(rng, UL) : null;
   const pineG = KD ? KD.pines : [
     0,
     1,
@@ -9963,6 +10763,17 @@ AX.World.prototype._buildStyled = function() {
         if (kd == null || inView(px, pz)) continue;
         const tree = kd ? [px, y - 0.15, pz, rng() * 6.283, 0.9 + rng() * 0.2] :
                           [px, y - 0.2, pz, rng() * 6.283, 0.9 + rng() * 0.18];
+        // A bush reaches down to the ground all round: it sits on the lowest
+        // of it.
+        if (LK.leafy && !kd) {
+          if (Math.hypot(gx, gz) / 1.5 > 0.4) continue;
+          for (let a = 0; a < 8; a++) {
+            tree[1] = Math.min(
+                tree[1],
+                surf(px + Math.cos(a * 0.785) * 2, pz + Math.sin(a * 0.785) * 2)
+                    .y);
+          }
+        }
         if (!UL ||
             (TR ? e < 10 || thin() > 0.75 * smoothstep(10, 30, e) :
                   e < 18 || thin() > 0.55 * smoothstep(18, 40, e))) {
@@ -9993,29 +10804,6 @@ AX.World.prototype._buildStyled = function() {
           pines[1 + (i >> 3) % 2].push(
               [x, y - 0.2, z, rng() * 6.283, 0.95 + rng() * 0.1]);
         }
-      }
-    }
-    if (LK.hedges) {
-      // Hedgerows: bushes in rows (LK.hedges: rows of [x, z] and their turn),
-      // wherever the row is clear; a gap where it meets the road.
-      for (const [x, z, ry] of LK.hedges(t, gx0, gx1, gz0, gz1)) {
-        const g = clearAt(x, z, 1.7);
-        if (!g || g.e > 190 || inView(x, z)) continue;
-        // Its ends too: a hedge crossing toward the road stops short of the
-        // rail.
-        const hx = Math.cos(ry) * 2.2;
-        const hz = -Math.sin(ry) * 2.2;
-        if (!clearAt(x + hx, z + hz, 1) || !clearAt(x - hx, z - hz, 1)) {
-          continue;
-        }
-        if (UL && g.e > 18 && thin() < (TR ? 0.6 : 0.4)) continue;
-        pines[Math.floor(rng() * pines.length)].push([
-          x,
-          g.y - 0.25,
-          z,
-          ry + (rng() < 0.5 ? Math.PI : 0),
-          0.92 + rng() * 0.16,
-        ]);
       }
     }
     if (MK) {
@@ -10380,7 +11168,15 @@ AX.World.prototype._buildStyled = function() {
         const q = g.userData.pine;
         return pineGeometry(AX.RNG(7100 + k), q.h, q.r0, 4, 6, q.tc);
       });
+  // A leafy look: smooth material, its far versions from LK.leafy on.
+  const leafyLod = (g) =>
+      LK && LK.leafy && !UL ? {geo: leafyFar(g), d: LK.leafy} : null;
   pineG.forEach((g, k) => {
+    if (LK && LK.leafy) {
+      nP += instChunks(
+          g, lm, pines[k], 130, true, 4, true, false, leafyLod(g), 'psBush');
+      return;
+    }
     nP += instChunks(
         g, pm, pines[k], 130, true, 24, true, false,
         pineFar ? {geo: pineFar[k], d: PINE_FAR} : null, 'psPine');
@@ -10389,8 +11185,11 @@ AX.World.prototype._buildStyled = function() {
   // road: bigger cells, fewer draw calls.
   leafG.forEach((g, k) => {
     nL += instChunks(
-        g, lm, leafs[k], REAL ? 260 : 130, true, 14, true, false, null,
-        'psLeaf');
+        g, lm, leafs[k],
+        REAL               ? 260 :
+            LK && LK.leafy ? 90 :
+                             130,
+        true, 14, true, false, leafyLod(g), 'psLeaf');
   });
   // The real road's own kinds (js/flora.js): the fir in the pine's material,
   // the broadleaves and the reed in the leaf tree's; each with its far
@@ -10798,7 +11597,8 @@ AX.World.prototype._buildStyled = function() {
   }
   let nF = 0;
   farG.forEach((g, k) => {
-    nF += instChunks(g, pm, far[k], 320, false, 26, true, false);
+    nF += instChunks(
+        g, LK && LK.leafy ? lm : pm, far[k], 320, false, 26, true, false);
   });
   // A real road: the forest beyond the corridor's fine ground, on the 20 m
   // ring's land cover (the world file's far cover), out to FAR_REACH from
@@ -10917,7 +11717,17 @@ AX.World.prototype._buildStyled = function() {
       const s = 0.45 + rng() * (j ? 0.9 : 1.9);
       const g = clearAt(x, z, s * 1.4 + 0.3);
       if (!g || nearStream(x, z)) continue;
-      rocks[k % 4].push([x, g.y - s * 0.3, z, rng() * 6.283, s]);
+      let y = g.y;
+      // On a hillside of walls and meadows a rock sits on the lowest ground
+      // under it.
+      if (LK && LK.walls) {
+        for (let a = 0; a < 8; a++) {
+          y = Math.min(
+              y,
+              surf(x + Math.cos(a * 0.785) * s, z + Math.sin(a * 0.785) * s).y);
+        }
+      }
+      rocks[k % 4].push([x, y - s * 0.3, z, rng() * 6.283, s]);
     }
   }
   // A real road: more groups where the land cover is rock or scree, on a
