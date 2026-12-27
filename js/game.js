@@ -1224,11 +1224,14 @@ const loadRec = (track, bike, weather = AX.weatherOf(S.sky)) => {
     return null;
   }
 };
+// The AI levels: the pace of the opponents (AX.RaceRider, js/ai.js), from
+// base + spread at the front of the grid to base - spread at the back. 1 is
+// about Benedikt's best laps, 0.95 some 2.5 % slower.
 const DIFF = [
-  {base: 0.855, spread: 0.035},
-  {base: 0.9, spread: 0.035},
-  {base: 0.94, spread: 0.032},
-  {base: 0.975, spread: 0.028},
+  {base: 0.735, spread: 0.03},
+  {base: 0.785, spread: 0.03},
+  {base: 0.87, spread: 0.035},
+  {base: 0.975, spread: 0.025},
 ];
 
 // ------------------------------------------------------------------ renderer
@@ -2121,23 +2124,16 @@ function setupSession() {
   G.netRec = G.net ? AX.NetRec.create(G.net.race) : null;
   G.netRecT = 0;
   let slot = 0;
-  // Your own runs (js/profiles.js, tools/phys/profiles.js): each opponent
-  // rides the line and the pace of one of them.
-  const styles =
-      (AX.PROFILES && AX.PROFILES[S.track] && AX.PROFILES[S.track][S.bike]) ||
-      [];
   for (let k = 0; k < n - 1; k++) {
     if (slot === slotP) slot++;
     const pace = d.base + d.spread * (1 - 2 * (slot / Math.max(1, n - 1))) +
         rng.range(-0.006, 0.006);
-    const style = styles.length ? styles[k % styles.length] : null;
     const b = addBike(spec, riders[k % riders.length], {
-      assist: style ? AX.AI_STYLE_ASSIST : AX.ASSISTS.ai,
+      assist: AX.AI_STYLE_ASSIST,
       weather: AX.weatherOf(S.sky),
     });
     b.placeOnGrid(slot);
-    G.ai.push(
-        new AX.AIRider(b, t, pace, 100 + k * 31 + (Date.now() & 255), style));
+    G.ai.push(new AX.RaceRider(b, t, pace, 100 + k * 31 + (Date.now() & 255)));
     slot++;
   }
   // One colour each (minimap, standings); you are amber.
@@ -2525,15 +2521,20 @@ function onSummit(tf) {
   }
   finishRace();
 }
-// The player is through: the AI rides the player's bike on (easy assists)
-// behind the results, which show after 2.6 s.
+// The AI takes over the player's bike p, at a relaxed pace with easy assists
+// (behind the results).
+function rideOn(p) {
+  p.assist = AX.ASSISTS.easy;
+  G.ai[0] = new AX.RaceRider(p, G.track, 0.72, 5);
+  G.ai[0].react = 0;
+}
+// The player is through: the AI rides on behind the results, which show after
+// 2.6 s.
 function finishRace() {
   G.state = 'finished';
   banner(T.finish, 'green', 2.2);
   sound.chime();
-  G.ai[0] = new AX.AIRider(G.player, G.track, 0.82, 5);
-  G.ai[0].react = 0;
-  G.player.assist = AX.ASSISTS.easy;
+  rideOn(G.player);
   if (G.track.open) G.ghost = G.best;
   setTimeout(() => {
     if (G.state === 'finished') showResults();
@@ -7161,9 +7162,7 @@ function netEnd() {
       (G.state === 'race' || G.state === 'countdown')) {
     n.fins[LB().meta ? LB().meta.id : 'me'] = null;
     p.finished = true;
-    G.ai[0] = new AX.AIRider(p, G.track, 0.82, 5);
-    G.ai[0].react = 0;
-    p.assist = AX.ASSISTS.easy;
+    rideOn(p);
     showResults();
   } else if (G.state === 'results') {
     // Nothing left to watch: back to the lobby is next.
@@ -8172,9 +8171,7 @@ function endReplay() {
   G.replay = null;
   G.replayEnd = 0;
   G.player.finished = true;
-  G.ai[0] = new AX.AIRider(G.player, G.track, 0.82, 5);
-  G.ai[0].react = 0;
-  G.player.assist = AX.ASSISTS.easy;
+  rideOn(G.player);
   showResults();
 }
 function kicker() {
