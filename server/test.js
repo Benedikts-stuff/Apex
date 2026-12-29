@@ -321,7 +321,7 @@ const T = {
         assert.strictEqual(o.h['content-type'], 'image/jpeg');
         const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
         assert(html.includes(
-            '<meta property="og:image" content="https://apex-moto.online/og.jpg">'));
+            '<meta property="og:image" content="https://apex-moto.online/og.jpg?v=2">'));
       },
   'the site icon is a file at the root (Google shows no data: icon), in the sizes its name says, linked from every page':
       async () => {
