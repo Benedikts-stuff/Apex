@@ -1304,12 +1304,11 @@ try {
      'B: his own bike and the host\'s are in before he says he is ready (' +
          JSON.stringify(atWait) + ')');
   const st = await A.ev('window.__start');
-  // B says he is ready once his world is built and warmed up (Task 11). A
-  // slow one (headless SwiftShader takes some 20 s to warm up) is taken along
-  // by the host's 25 s cap and settles during the countdown: the start still
-  // waited for his download and build.
+  // B says he is ready once his world is built and warmed up (Task 11; here,
+  // in headless SwiftShader, some 20 s). The start waits for that, however
+  // long it takes.
   const builtAt = await B.ev('window.__builtAt');
-  ok(st && (st.prep === st.race || (builtAt && builtAt < st.at)),
+  ok(st && st.prep === st.race,
      'A: the start went out once B had the world built (' + JSON.stringify(st) +
          ', B built at ' + builtAt + ')');
   ok(await builds(A) === a0 + 1 && await builds(B) === b0 + 1,

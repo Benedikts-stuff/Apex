@@ -58,8 +58,7 @@ let B;
 try {
   // A real road: its ground comes as a file, and B's slow line keeps him on
   // the prep screen a while with his frames running. So a press is read
-  // there, not after a start the host's 25 s cap sent while a busy machine
-  // was still building and warming up B's world.
+  // there, not while a busy machine is building and warming up B's world.
   A = await openGame(srv.port, {
     host: 'localhost',
     query: '?lobby=TESTP',

@@ -5,9 +5,21 @@
  * It offers just what js/net.js uses (createClient, channel, presence,
  * broadcast). index.html gets it through window.APEX_SB_LIB when that server
  * serves the page.
+ *
+ * Like Supabase it shuts a client's channel (status CLOSED) at its sixth
+ * track() or untrack() within 30 s. window.__rtDrop(name) shuts the channels
+ * whose name starts with name, as a lost connection does.
  */
 (function() {
 'use strict';
+const PRES_MAX = 5;
+const PRES_MS = 30000;
+const open = new Set();
+window.__rtDrop = (name) => {
+  for (const c of [...open]) {
+    if (c.name.startsWith(name)) c.drop();
+  }
+};
 const post = (u, body) => fetch(u, {
                             method: 'POST',
                             headers: {'Content-Type': 'application/json'},
@@ -34,6 +46,27 @@ function makeChannel(name, cfg) {
   let pv = -1;
   let alive = false;
   let statusCb = null;
+  // Shut from the other side: the entry goes, CLOSED, no more answers.
+  const drop = () => {
+    if (!alive) return;
+    alive = false;
+    open.delete(me);
+    post(url, {op: 'untrack', client: key});
+    if (statusCb) statusCb('CLOSED');
+  };
+  const me = {name, drop};
+  const calls = [];
+  const overLimit = () => {
+    const now = Date.now();
+    while (calls.length && now - calls[0] > PRES_MS) {
+      calls.shift();
+    }
+    calls.push(now);
+    if (calls.length <= PRES_MAX) return false;
+    window.__rtLimit = (window.__rtLimit || 0) + 1;
+    drop();
+    return true;
+  };
   const ch = {
     on(type, filter, cb) {
       if (hs[type]) hs[type].push(cb);
@@ -49,6 +82,7 @@ function makeChannel(name, cfg) {
     subscribe(cb) {
       statusCb = cb;
       alive = true;
+      open.add(me);
       setTimeout(() => {
         if (alive && statusCb) statusCb('SUBSCRIBED');
         poll();
@@ -56,6 +90,7 @@ function makeChannel(name, cfg) {
       return ch;
     },
     async track(meta) {
+      if (!alive || overLimit()) return new Promise(() => {});
       await post(url, {op: 'track', client: key, meta});
       return 'ok';
     },
@@ -64,11 +99,13 @@ function makeChannel(name, cfg) {
       return 'ok';
     },
     async send(m) {
+      if (!alive) return 'error';
       await post(url, {op: 'send', client: key, payload: m.payload});
       return 'ok';
     },
     async unsubscribe() {
       alive = false;
+      open.delete(me);
       try {
         await ch.untrack();
       } catch (e) {

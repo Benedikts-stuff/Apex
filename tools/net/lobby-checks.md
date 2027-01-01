@@ -22,6 +22,12 @@ Setup for all checks:
 - **race against the AI**: offline, mode race, 3 opponents → after GO `APEX.ai[0] === null && APEX.ai.length === APEX.bikes.length`; after 3 s every AI bike moves and yours only on your input.
 - **circuit time trial**: offline, mode tt, track waldring → `APEX.player.flying === true`.
 
+## The lobby holds together (v296)
+
+Scripted in `tools/ui/lobby_sync.check.mjs` (two headless pages): many track changes in a row, lost connections, a start that waits
+for a slow rider, a start message that gets lost, the times after a race. The stand-in (`tools/lobbymock.js`) shuts a channel at the
+sixth `track()`/`untrack()` within 30 s, as Supabase does; `window.__rtDrop('apex-lobby-')` cuts a page's connection by hand.
+
 ## Task 9 - the lobby is the main screen
 
 Scripted in `tools/ui/lobby_main.check.mjs` (two headless pages on lobbyserve): the panel with code and players, a guest's Up/Down

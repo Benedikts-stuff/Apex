@@ -359,6 +359,22 @@ Object.assign(
 Object.assign(
     STR.en,
     {lbPrep: 'Loading the track …', lbPrepWait: 'Waiting for the others …'});
+// Who still loads (%n: the names); the host's way out of a long wait; a cut
+// connection, one's own and another rider's.
+Object.assign(STR.de, {
+  lbPrepFor: '%n lädt noch …',
+  lbPrepForN: '%n laden noch …',
+  lbPrepSkip: 'ENTER: ohne Warten starten',
+  lbAgain: 'Verbindung weg, verbinde neu …',
+  lbAway: 'verbindet neu',
+});
+Object.assign(STR.en, {
+  lbPrepFor: '%n is still loading …',
+  lbPrepForN: '%n are still loading …',
+  lbPrepSkip: 'ENTER: start without waiting',
+  lbAgain: 'Connection lost, reconnecting …',
+  lbAway: 'reconnecting',
+});
 // The legal pages (new tab), the contact links and the notice on phones.
 Object.assign(STR.de, {
   impressum: 'IMPRESSUM',
@@ -1535,6 +1551,11 @@ window.addEventListener('keydown', (e) => {
         G._ready && MS.prepRace) {
       prepLeave();
     }
+    // The host's: the race now, after a long wait for one still loading.
+    if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat &&
+        prepLong()) {
+      prepGo(true);
+    }
     return;
   }
   if (e.repeat) {
@@ -2428,6 +2449,7 @@ function onLap(b, lap, lapTime, tCross) {
     G.recT = 0;
   }
   if (G.net && !G.track.open && b === G.player && !b.finished) {
+    if (lapTime > 0) netBest(lapTime);
     if (lap >= G.net.laps) {
       b.finished = true;
       b.finishTime = tCross;
@@ -2467,6 +2489,7 @@ function onSummit(tf) {
     const at = AX.Online.now();
     G.net.fins[AX.Online.Lobby.meta ? AX.Online.Lobby.meta.id : 'me'] = tf;
     netFin(G.net.race, at);
+    if (G.track.open) netBest(tf);
     AX.Online.Lobby.send({k: 'fin', race: G.net.race, time: tf, at});
     AX.Online.Lobby.update({res: {race: G.net.race, time: tf, at}});
   }
@@ -5048,7 +5071,6 @@ function dropStart() {
   if (starting) weekRestore();
   starting = 0;
   MS.prepRace = 0;
-  clearTimeout(MS.prepHold);
   // It goes without its done: the session it was for is left.
   if (warm) warmStop();
   if (on) loading(false);
@@ -6607,6 +6629,8 @@ function joinLobby(code, opt) {
   MS.kicked = new Set();
   MS.kickAsk = null;
   MS.endedRace = 0;
+  MS.netRace = 0;
+  MS.goMsg = null;
   if (G.state !== 'menu') {
     toMenu('lobby');
   } else {
@@ -6656,7 +6680,6 @@ function pubName() {
 function prepLeave() {
   sound.click();
   MS.prepRace = 0;
-  clearTimeout(MS.prepHold);
   leaveLobby();
   loading(false);
 }
@@ -6667,7 +6690,7 @@ function leaveLobby() {
   G.net = null;
   G.linkLobby = null;
   MS.prep = null;
-  clearTimeout(MS.prepT);
+  MS.goMsg = null;
   NE.race = 0;
   dropStart();
   // The code goes from the address: a reload does not join again.
@@ -6730,8 +6753,19 @@ function lobbyNote(msg) {
     if (G.state === 'menu' && MS.scr === 'lobby') renderMenu();
   }, 4000);
 }
+// Your best in this visit's lobby races by track and bike: they are not on
+// the leaderboard, so the lobby's row had no time after a race together.
+// 'track|bike' -> {best [ms], wet}.
+const NET_BEST = {};
+function netBest(t) {
+  const k = S.track + '|' + S.bike;
+  const best = Math.round(t * 1000);
+  if (!(best > 0) || (NET_BEST[k] && NET_BEST[k].best <= best)) return;
+  NET_BEST[k] = {best, wet: G.player.weather === 'wet'};
+}
 // Your best time in your lobby entry (design E): your own server best on
-// the lobby track with the bike you have chosen, in any weather; wet when
+// the lobby track with the bike you have chosen, in any weather, or your best
+// in a lobby race (NET_BEST) when that is faster; wet when
 // that run was (the board's 'me' has no weather: the row of its run says
 // it, when that row is among the 50 sent). True when the entry changed.
 function lobbyBest() {
@@ -6740,8 +6774,10 @@ function lobbyBest() {
   const B = boardOf(L.track() || S.track, S.bike).j;
   const m = B && B.me;
   const r = m && B.rows && B.rows.find((x) => x.runId === m.runId);
-  const best = m && isFinite(m.time) ? Math.round(m.time * 1000) : null;
-  const wet = !!(r && r.weather === 'wet');
+  let best = m && isFinite(m.time) ? Math.round(m.time * 1000) : null;
+  let wet = !!(r && r.weather === 'wet');
+  const n = NET_BEST[(L.track() || S.track) + '|' + S.bike];
+  if (n && (best == null || n.best < best)) ({best, wet} = n);
   if (L.meta.best === best && !!L.meta.wet === wet) return false;
   L.update({best, wet});
   return true;
@@ -6904,40 +6940,108 @@ function hostStart() {
   }
   // A second START while the track loads does nothing.
   if (MS.prep) return;
-  const race = Math.max(0, ...L.list().map((q) => q.race || 0)) + 1;
+  // Above every prep too: one called off (its host left) does not count as
+  // this one's.
+  const race =
+      Math.max(0, ...L.list().map((q) => Math.max(q.race | 0, q.prep | 0))) + 1;
   const track = L.track() || S.track;
   const laps = lobbyLaps();
   const sky = S.sky;
   const m = {k: 'prep', race, track, laps, sky, riders};
   MS.prep = m;
+  MS.prepT0 = performance.now();
   MS.lobbyNote = T.lbPrep;
   renderMenu();
   L.send(m);
   lobbyMsg(m);
 }
-// Every rider has the world built (or the wait is over: force): the start,
-// 8 s on the server's clock.
+// The riders of a prep still building the world. One who left holds nothing
+// up; one cut off for a moment is still in the list (js/net.js AWAY_MS).
+const prepIds = (m) => m.riders.filter((id) => {
+  const q = LB().peers[id];
+  return q && (q.prep | 0) < m.race;
+});
+// The start waits for everyone, however long a rider's download takes. From
+// PREP_SKIP_MS on the host may start without waiting (Enter); after
+// PREP_CAP_MS the race starts by itself: a browser that never says so.
+const PREP_SKIP_MS = 30000;
+const PREP_CAP_MS = 240000;
+const prepLong = () => !!MS.prep && MS.prepSaid === MS.prep.race &&
+    performance.now() - MS.prepT0 > PREP_SKIP_MS;
+// Who still loads, on the prep screen of one who is ready.
+function prepText(ids) {
+  if (!MS.prepRace || MS.prepSaid !== MS.prepRace || starting) return;
+  const L = LB();
+  const me = L.meta && L.meta.id;
+  const names = (ids || [])
+                    .filter((id) => id !== me && L.peers[id])
+                    .map((id) => shownName(L.peers[id].name));
+  const txt = !names.length ?
+      T.lbPrepWait :
+      (names.length > 1 ? T.lbPrepForN : T.lbPrepFor)
+          .replace('%n', () => names.join(', '));
+  if ($('loadText').textContent !== txt) $('loadText').textContent = txt;
+  if (prepLong()) $('loadCredits').textContent = T.lbPrepSkip;
+}
+// The prep is off: its host is gone.
+function prepOff() {
+  MS.prepRace = 0;
+  if (G.state !== 'menu') return;
+  loading(false);
+  renderMenu();
+}
+// Twice a second (lobbyTick). The host: everyone in -> the start; who is
+// missing goes to the others every 2 s, with the prep for one who never got
+// it. The start goes out again each second until every rider has it. A
+// guest: no word from the host for 30 s, or the host gone: the prep is off.
+function prepTick() {
+  const L = LB();
+  if (L.status !== 'in' || !L.meta) return;
+  const m = MS.prep;
+  if (m) {
+    prepGo(performance.now() - MS.prepT0 > PREP_CAP_MS);
+    if (MS.prep) {
+      const ids = prepIds(m);
+      prepText(ids);
+      if (MS.tick % 4 === 0) L.send({k: 'wait', m, ids});
+    }
+  } else if (MS.prepRace) {
+    if (!L.lost &&
+        (!L.peers[MS.prepFrom] ||
+         (MS.prepSaid === MS.prepRace &&
+          performance.now() - MS.prepSeen > 30000))) {
+      prepOff();
+    }
+  }
+  const g = MS.goMsg;
+  if (g && AX.Online.now() > g.at - 500) {
+    MS.goMsg = null;
+  } else if (
+      g && MS.tick % 2 === 0 && g.riders.some((id) => {
+        const q = L.peers[id];
+        return q && (q.race | 0) < g.race;
+      })) {
+    L.send(Object.assign({}, g));
+  }
+}
+// Every rider has the world built (or force): the start, 8 s on the
+// server's clock.
 function prepGo(force) {
   const m = MS.prep;
   const L = LB();
   if (!m) return;
   if (!L.isHost() || L.status !== 'in') {
     MS.prep = null;
-    clearTimeout(MS.prepT);
     return;
   }
-  // One who left holds nothing up.
-  const has = (id) => {
-    const q = L.peers[id];
-    return !q || (q.prep | 0) >= m.race;
-  };
-  if (!force && !m.riders.every(has)) return;
-  clearTimeout(MS.prepT);
+  // The start must reach them: once the connection is back.
+  if (L.lost || (!force && prepIds(m).length)) return;
   MS.prep = null;
   MS.lobbyNote = '';
   const st = Object.assign(
       {}, m, {k: 'start', at: AX.Online.now() + 8000, cap: raceCap(m)});
-  L.send(st);
+  MS.goMsg = st;
+  L.send(Object.assign({}, st));
   lobbyMsg(st);
 }
 // The bikes a lobby race shows: yours and the riders' (m.riders; a start
@@ -6955,6 +7059,8 @@ function raceBikes(m) {
 function lobbyPrep(m) {
   const L = LB();
   if (!L.meta || L.meta.st !== 'lobby' || G.state !== 'menu') return;
+  // Said again ('wait').
+  if (MS.prepRace === m.race || (L.meta.prep | 0) >= m.race) return;
   // The lobby corner's settings are open with a quality not confirmed:
   // dropped before the build, as BACK would; else START builds again in the
   // old one.
@@ -6966,7 +7072,7 @@ function lobbyPrep(m) {
   if (SKIES.includes(m.sky)) S.sky = m.sky;
   save();
   MS.prepRace = m.race;
-  clearTimeout(MS.prepHold);
+  MS.prepFrom = m.f || L.meta.id;
   // Your bike may still be on its way, the others' you may not have yet:
   // their files on the bar with the world's, the bikes behind the menu
   // waiting.
@@ -6996,6 +7102,8 @@ function lobbyPrep(m) {
                              const said = () => {
                                $('loadText').textContent = T.lbPrepWait;
                                show('loadBar', false);
+                               MS.prepSaid = m.race;
+                               MS.prepSeen = performance.now();
                                L.update({prep: m.race});
                              };
                              // Warmed up before saying so: it costs the
@@ -7008,22 +7116,6 @@ function lobbyPrep(m) {
                              } else {
                                said();
                              }
-                             // The host has it: one who never says so (gone, or
-                             // a browser on an older version) holds the start
-                             // up 25 s at most.
-                             if (MS.prep && MS.prep.race === m.race) {
-                               clearTimeout(MS.prepT);
-                               MS.prepT = setTimeout(() => prepGo(true), 25000);
-                             }
-                             // No start came: the host left.
-                             MS.prepHold = setTimeout(() => {
-                               if (G.state === 'menu' &&
-                                   MS.prepRace === m.race) {
-                                 MS.prepRace = 0;
-                                 loading(false);
-                                 renderMenu();
-                               }
-                             }, 30000);
                            })),
       need);
 }
@@ -7215,7 +7307,7 @@ function startNet(m, watch) {
   if (MS.scr === 'settings') dropGfx();
   // The loading screen of lobbyPrep goes with the start's own.
   MS.prepRace = 0;
-  clearTimeout(MS.prepHold);
+  MS.netRace = m.race;
   // Its warm-up too, if it still settles: beginSession takes it on.
   if (WARM && WARM.prep) WARM.handover = true;
   if (G.state !== 'menu') {
@@ -7284,6 +7376,8 @@ function backToLobby() {
   takeLobby();
   // The menu keeps the world of the race.
   toMenu('lobby');
+  // The time just ridden: your row has it.
+  lobbyBest();
 }
 function lobbyChanged() {
   const L = LB();
@@ -7315,6 +7409,7 @@ function lobbyChanged() {
     L.full = false;
     MS.lobbyMsg = T.lbFull;
   }
+  if (L.dropped) MS.lobbyMsg = T.lbFail;
   // Your best on the lobby's track with your bike: its update has drawn the
   // lobby again.
   if (lobbyBest()) return;
@@ -7415,7 +7510,18 @@ function followLobby() {
 function lobbyMsg(m) {
   if (m.k === 'prep') {
     lobbyPrep(m);
+  } else if (m.k === 'wait' && m.m && m.f === LB().host()) {
+    const me = LB().meta;
+    if (MS.prepRace === m.m.race) {
+      MS.prepSeen = performance.now();
+      prepText(Array.isArray(m.ids) ? m.ids : []);
+    } else if (
+        me && Array.isArray(m.m.riders) && m.m.riders.includes(me.id)) {
+      lobbyPrep(Object.assign({}, m.m, {f: m.f}));
+    }
   } else if (m.k === 'start') {
+    // Said again (prepTick): this race is on already.
+    if (m.race <= (MS.netRace | 0)) return;
     if (racesIn(m)) {
       startNetRace(m);
     } else {
@@ -9092,13 +9198,19 @@ function nextGoal(id) {
           .replace('%m', md);
 }
 // Your best on a track: on this device with any bike (in the chosen weather,
-// as the records are kept), or your board time if faster.
+// as the records are kept), or your board time if faster; in a lobby the
+// races ridden there too (NET_BEST).
 function ownBest(id) {
   const t = AX.BIKE_ORDER.map((b) => loadRec(id, b))
                 .filter((r) => r && r.t)
                 .map((r) => r.t);
   const B = boardOf(id, 'all').j;
   if (B && B.me && B.me.time) t.push(B.me.time);
+  if (MS.scr === 'lobby') {
+    for (const b of AX.BIKE_ORDER) {
+      if (NET_BEST[id + '|' + b]) t.push(NET_BEST[id + '|' + b].best / 1000);
+    }
+  }
   return t.length ? Math.min(...t) : null;
 }
 // The route on the card's canvas: the line with its shadow, the start (and an
@@ -10404,6 +10516,7 @@ function lobbyTick() {
   netEndTick();
   netEndMissed();
   if ((MS.tick = (MS.tick || 0) + 1) % 4 === 0) kickAgain();
+  prepTick();
 }
 // Watching instead of riding (or riding again): the lobby's own item
 // (menuItems), its row in the lobby panel.
@@ -10463,6 +10576,7 @@ function lobbyStartLabel() {
 function plState(q) {
   const host = q.id === LB().host();
   const watch = q.st === 'watch' || q.watch;
+  if (LB().away[q.id]) return {txt: T.lbAway, cls: 'wait', dot: 'wait'};
   if (atResults(q)) return {txt: T.lbAtResults, cls: 'res', dot: 'wait'};
   if (q.st === 'race') return {txt: T.lbInRace, cls: 'busy', dot: 'wait'};
   if (watch) return {txt: T.lbWatches, cls: 'watch', dot: 'watch'};
@@ -10624,7 +10738,7 @@ function lobbyPanel() {
   const rest = list.filter((q) => q.id !== me.id && !atResults(q));
   const allReady = rest.every(
       (q) => q.ready || q.id === host || q.watch || q.st === 'watch');
-  const msg = MS.lobbyNote ||
+  const msg = (L.lost ? T.lbAgain : MS.lobbyNote) ||
       (list.some(racing) ? T.lbRacing :
            !rest.length  ? (me.pub ? T.lbAlonePub : T.lbAlone) :
            L.isHost()    ? (allReady ? T.lbHostStart : T.lbHostWait) :

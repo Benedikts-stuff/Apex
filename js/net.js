@@ -18,6 +18,14 @@
  *       is the race's hard limit.
  *     { k: 's', r, d } a rider's state, several times a second.
  *     { k: 'fin', race, time } a rider in the finish.
+ *     { k: 'meta', m } a rider's whole presence entry, at every change: the
+ *       presence itself may change only 5 times in 30 s (PRES_MAX). m.v
+ *       counts the changes, the newer one counts.
+ *     { k: 'bye' } a rider leaves on purpose: gone at once. One who is only
+ *       cut off stays in the lobby for AWAY_MS.
+ *     { k: 'prep', race, track, laps, sky, riders } from the host at START:
+ *       build the world; { k: 'wait', m, ids } every 2 s until all have: m
+ *       is that prep, ids are those still loading.
  *     { k: 'kick', id } from the host: that one leaves the lobby (again
  *       whenever they come back).
  *     { k: 'end', race, at } from the host, once: the race is over (45 s
@@ -42,6 +50,38 @@ const SB_VER = '2.119.2';
 const LIBS = ['js/vendor/supabase.js?v=' + SB_VER];
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';  // No O/0, I/1.
 const MAX = 4;
+// Supabase shuts a client's channel at its sixth track() or untrack() within
+// 30 s (ClientPresenceRateLimitReached; measured 2027-01-01, per channel, and
+// a new channel counts from 0). Ours stay one below it: the fifth is the
+// untrack() of leaving.
+const PRES_MAX = 4;
+const PRES_MS = 31000;
+// A rider whose connection was cut stays in the list this long.
+const AWAY_MS = 15000;
+// The waits before each new try at a lost channel [ms], about 90 s in all.
+const AGAIN_MS = [50, 1000, 2000, 4000, 8000, 15000, 15000, 15000, 15000, 15000];
+/**
+ * The presence updates of one channel, kept under the limit.
+ * @return {{wait: function(): number, take: function(), reset: function()}}
+ *     wait: how long until the next may go [ms], 0: now.
+ */
+function presBudget() {
+  let at = [];
+  return {
+    wait() {
+      const now = Date.now();
+      at = at.filter((t) => t <= now && now - t < PRES_MS);
+      return at.length < PRES_MAX ? 0 : PRES_MS - (now - at[0]);
+    },
+    take() {
+      at.push(Date.now());
+    },
+    reset() {
+      at = [];
+    },
+  };
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let client = null;
 let offset = 0;
 let synced = false;
@@ -115,8 +155,19 @@ const L = O.Lobby = {
   peers: {},
   status: 'off',
   full: false,
+  // Cut off and trying again (since when, 0: no); status stays 'in'.
+  lost: 0,
+  // True once those tries were given up (status 'off'), until the next join.
+  dropped: false,
   onchange: null,
   onmsg: null,
+  // The others' newest entries (id -> entry, from 'meta'), those who said bye
+  // (id -> joined), and those cut off (id -> since when).
+  news: {},
+  byes: {},
+  away: {},
+  pres: presBudget(),
+  gen: 0,
   /**
    * A new random lobby code.
    * @return {string} Five characters from CODE_CHARS.
@@ -207,23 +258,75 @@ const L = O.Lobby = {
           res: null,
           best: null,
           wet: false,
+          v: 1,
         },
         meta, {pf});
-    const ch = c.channel('apex-lobby-' + code, {
+    L.news = {};
+    L.byes = {};
+    L.away = {};
+    L.lost = 0;
+    L.dropped = false;
+    await L.open(c);
+  },
+  /**
+   * Everyone as the presence and the newer 'meta' messages say. One missing
+   * from the presence without a bye stays for AWAY_MS: his connection was
+   * cut, and he is on his way back.
+   */
+  merge() {
+    if (!L.ch || !L.meta) return;
+    const st = L.ch.presenceState();
+    const now = Date.now();
+    const peers = {};
+    for (const k in st) {
+      const m = st[k][st[k].length - 1];
+      if (!m || !m.id || L.byes[m.id] === m.joined) continue;
+      const n = L.news[m.id];
+      peers[m.id] =
+          n && n.joined === m.joined && (n.v | 0) > (m.v | 0) ? n : m;
+      delete L.away[m.id];
+    }
+    let next = 0;
+    for (const id in L.peers) {
+      const q = L.peers[id];
+      if (peers[id] || id === L.meta.id || L.byes[id] === q.joined) continue;
+      const since = L.away[id] || (L.away[id] = now);
+      if (now - since >= AWAY_MS) {
+        delete L.away[id];
+        continue;
+      }
+      const n = L.news[id];
+      peers[id] = n && n.joined === q.joined && (n.v | 0) > (q.v | 0) ? n : q;
+      next = Math.max(next, AWAY_MS - (now - since));
+    }
+    if (L.status === 'in') {
+      peers[L.meta.id] = Object.assign({}, peers[L.meta.id], L.meta);
+    }
+    // Someone new: what the presence does not have yet.
+    const fresh = Object.keys(peers).some((id) => !L.peers[id]);
+    L.peers = peers;
+    clearTimeout(L.awayT);
+    if (next) {
+      L.awayT = setTimeout(() => {
+        L.merge();
+        if (L.onchange) L.onchange();
+      }, next + 50);
+    }
+    if (fresh) L.tell();
+  },
+  /**
+   * Opens the lobby's channel and tracks our entry on it.
+   * @param {!Object} c The Supabase client.
+   * @return {!Promise<void>} Rejects when the channel fails, closes or takes
+   *     longer than 15 s.
+   */
+  async open(c) {
+    const ch = c.channel('apex-lobby-' + L.code, {
       config: {broadcast: {self: false, ack: false}, presence: {key: O.me.id}},
     });
     ch.on('presence', {event: 'sync'}, () => {
       if (ch !== L.ch) return;
-      const st = ch.presenceState();
-      const peers = {};
-      for (const k in st) {
-        const m = st[k][st[k].length - 1];
-        if (m && m.id) peers[m.id] = m;
-      }
-      if (L.meta && L.status === 'in') {
-        peers[L.meta.id] = Object.assign({}, peers[L.meta.id], L.meta);
-      }
-      L.peers = peers;
+      L.merge();
       // A full lobby: the one who came last goes again.
       const order = L.list();
       if (order.length > MAX &&
@@ -234,9 +337,32 @@ const L = O.Lobby = {
       if (L.onchange) L.onchange();
     });
     ch.on('broadcast', {event: 'm'}, (e) => {
-      if (ch === L.ch && e && e.payload && L.onmsg) L.onmsg(e.payload);
+      const m = e && e.payload;
+      if (ch !== L.ch || !m) return;
+      if (m.k === 'meta') {
+        const q = m.m;
+        const had = q && L.news[q.id];
+        if (!q || !q.id || q.id !== m.f || q.id === L.meta.id ||
+            (had &&
+             (had.joined > q.joined ||
+              (had.joined === q.joined && (had.v | 0) >= (q.v | 0))))) {
+          return;
+        }
+        L.news[q.id] = q;
+        L.merge();
+        if (L.onchange) L.onchange();
+      } else if (m.k === 'bye') {
+        const q = L.peers[m.f];
+        if (!q || m.f === L.meta.id) return;
+        L.byes[m.f] = m.joined;
+        L.merge();
+        if (L.onchange) L.onchange();
+      } else if (L.onmsg) {
+        L.onmsg(m);
+      }
     });
     L.ch = ch;
+    L.pres.reset();
     await new Promise((res, rej) => {
       let done = false;
       const end = (err) => {
@@ -248,42 +374,109 @@ const L = O.Lobby = {
           res();
         }
       };
-      ch.subscribe(async (status) => {
+      ch.subscribe((status) => {
         if (ch !== L.ch) return;
         if (status === 'SUBSCRIBED') {
-          try {
-            await ch.track(L.meta);
-          } catch (e) { /* again on the next update */
-          }
           L.status = 'in';
+          L.lost = 0;
           L.peers[L.meta.id] = Object.assign({}, L.meta);
+          clearTimeout(L.flushT);
+          L.flushT = 0;
+          L.flush();
+          L.tell();
           end();
           if (L.onchange) L.onchange();
-        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          L.status = 'error';
-          end(new Error(status));
-          if (L.onchange) L.onchange();
-        } else if (status === 'CLOSED' && L.status !== 'off') {
-          L.status = 'off';
-          end(new Error(status));
-          if (L.onchange) L.onchange();
+        } else if (['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status)) {
+          if (L.lost) {
+            end(new Error(status));  // the next try: again()
+          } else if (done && L.status === 'in') {
+            L.again();
+          } else {
+            L.status = 'error';
+            end(new Error(status));
+            if (L.onchange) L.onchange();
+          }
         }
       });
       setTimeout(() => end(new Error('timeout')), 15000);
     });
   },
   /**
+   * The channel is gone without us leaving (the connection, the server): a
+   * new one, with our entry as it was, so the order in the lobby and the host
+   * stay. Given up after AGAIN_MS: status 'off', dropped.
+   * @return {!Promise<void>}
+   */
+  async again() {
+    const gen = L.gen;
+    L.lost = Date.now();
+    if (L.onchange) L.onchange();
+    for (const ms of AGAIN_MS) {
+      const old = L.ch;
+      L.ch = null;
+      if (old) {
+        try {
+          await Promise.race([client.removeChannel(old), sleep(2000)]);
+        } catch (e) { /* gone anyway */
+        }
+      }
+      await sleep(ms);
+      if (gen !== L.gen) return;
+      try {
+        await L.open(client);
+        return;
+      } catch (e) { /* the next try */
+      }
+      if (gen !== L.gen) return;
+    }
+    await L.leave();
+    L.dropped = true;
+    if (L.onchange) L.onchange();
+  },
+  /**
+   * Our entry to the others now ('meta', a few changes at once in one), and
+   * to the presence as soon as its limit allows.
+   */
+  tell() {
+    if (L.tellT) return;
+    L.tellT = setTimeout(() => {
+      L.tellT = 0;
+      if (!L.meta || L.status !== 'in') return;
+      L.send({k: 'meta', m: L.meta});
+      L.flush();
+    }, 30);
+  },
+  /**
+   * The presence's copy of our entry, for those who come later: at once, or
+   * when the limit allows the next one.
+   */
+  flush() {
+    if (!L.ch || !L.meta || L.status !== 'in' || L.lost || L.flushT) return;
+    if (L.sentTo === L.ch && L.sentV === L.meta.v) return;
+    const wait = L.pres.wait();
+    if (wait) {
+      L.flushT = setTimeout(() => {
+        L.flushT = 0;
+        L.flush();
+      }, wait + 20);
+      return;
+    }
+    L.pres.take();
+    L.sentTo = L.ch;
+    L.sentV = L.meta.v;
+    Promise.resolve(L.ch.track(Object.assign({}, L.meta)))
+        .catch(() => {/* a lost channel is opened again: again() */});
+  },
+  /**
    * Changes our own entry (name, bike, ready, where we are, our result) and
-   * tracks it.
+   * tells the others.
    * @param {!Object} patch The fields to change.
    */
   update(patch) {
     if (!L.meta) return;
-    Object.assign(L.meta, patch);
-    if (L.peers[L.meta.id]) Object.assign(L.peers[L.meta.id], patch);
-    if (L.ch && L.status === 'in') {
-      L.ch.track(L.meta).catch(() => {/* the next update carries it */});
-    }
+    Object.assign(L.meta, patch, {v: (L.meta.v | 0) + 1});
+    if (L.peers[L.meta.id]) Object.assign(L.peers[L.meta.id], L.meta);
+    if (L.status === 'in') L.tell();
     if (L.onchange) L.onchange();
   },
   /**
@@ -292,9 +485,9 @@ const L = O.Lobby = {
    * @param {!Object} payload The message.
    */
   send(payload) {
-    if (L.ch && L.status === 'in') {
+    if (L.ch && L.status === 'in' && !L.lost) {
       payload.f = L.meta.id;
-      L.ch.send({type: 'broadcast', event: 'm', payload})
+      return L.ch.send({type: 'broadcast', event: 'm', payload})
           .catch(() => {/* lost: the next state replaces it */});
     }
   },
@@ -304,12 +497,23 @@ const L = O.Lobby = {
    */
   async leave() {
     const ch = L.ch;
+    L.gen++;
+    const bye = L.status === 'in' && L.meta ?
+        L.send({k: 'bye', joined: L.meta.joined}) :
+        null;
     L.ch = null;
     L.code = null;
     L.peers = {};
     L.status = 'off';
+    L.lost = 0;
     L.meta = null;
+    clearTimeout(L.awayT);
+    clearTimeout(L.tellT);
+    clearTimeout(L.flushT);
+    L.tellT = L.flushT = 0;
     if (ch && client) {
+      // Before the channel goes.
+      await Promise.race([bye, sleep(500)]);
       try {
         await ch.untrack();
       } catch (e) { /* gone anyway */
@@ -338,6 +542,15 @@ const L = O.Lobby = {
   },
 };
 
+// The tab closes or reloads: gone for the others at once, not after AWAY_MS.
+if (typeof root.addEventListener === 'function') {
+  root.addEventListener('pagehide', () => {
+    if (L.status === 'in' && L.meta) {
+      L.send({k: 'bye', joined: L.meta.joined});
+    }
+  });
+}
+
 // The public lobbies: one channel for everyone, 'apex-lobbies'. The host of
 // a public lobby tracks its entry there (announce: { code, host, track, sky,
 // laps, players, max, state, ver, t }, js/lobbylist.js); the ONLINE page
@@ -354,6 +567,8 @@ const D = O.Lobbies = {
   browsing: false,
   entry: null,
   sent: '',
+  pres: presBudget(),
+  waitT: 0,
   onchange: null,
   q: Promise.resolve(),
   /**
@@ -432,6 +647,7 @@ const D = O.Lobbies = {
           (O.me && O.me.id) || ('v' + Math.random().toString(36).slice(2));
       const ch = c.channel('apex-lobbies', {config: {presence: {key}}});
       D.ch = ch;
+      D.pres.reset();
       D.status = 'joining';
       D.sent = '';
       ch.on('presence', {event: 'sync'}, () => {
@@ -455,6 +671,8 @@ const D = O.Lobbies = {
             end(false);
             if (ch === D.ch && D.status === 'in') {
               D.ch = null;
+              // Or the client hands out this dead channel again.
+              c.removeChannel(ch).catch(() => {/* gone anyway */});
               D.state = {};
               D.status = 'error';
               if (D.onchange) D.onchange();
@@ -484,6 +702,15 @@ const D = O.Lobbies = {
     const k = D.entry ? JSON.stringify(D.entry) : '';
     // Not sent: again 5 s later.
     if (k !== D.sent) {
+      // Under the presence limit: the newest entry goes once the next may
+      // (an entry taken back at once: that is the fifth).
+      const wait = D.entry ? D.pres.wait() : 0;
+      if (wait) {
+        clearTimeout(D.waitT);
+        D.waitT = setTimeout(() => D.run(), wait + 20);
+        return;
+      }
+      D.pres.take();
       try {
         if (D.entry) {
           await D.ch.track(D.entry);
