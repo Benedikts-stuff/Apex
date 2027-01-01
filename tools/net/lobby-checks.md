@@ -28,6 +28,9 @@ Scripted in `tools/ui/lobby_sync.check.mjs` (two headless pages): many track cha
 for a slow rider, a start message that gets lost, the times after a race. The stand-in (`tools/lobbymock.js`) shuts a channel at the
 sixth `track()`/`untrack()` within 30 s, as Supabase does; `window.__rtDrop('apex-lobby-')` cuts a page's connection by hand.
 
+The times of a race with friends go to the leaderboard (v297): `tools/ui/online_times.check.mjs` (a circuit) and with `pass` (an open
+road), the server's check on its own in `tools/net/grid-slot.check.js`.
+
 ## Task 9 - the lobby is the main screen
 
 Scripted in `tools/ui/lobby_main.check.mjs` (two headless pages on lobbyserve): the panel with code and players, a guest's Up/Down

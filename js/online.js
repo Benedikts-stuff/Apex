@@ -256,6 +256,8 @@ const O = AX.Online = {
    */
   submit(track, bike, time, tape, week) {
     const pk = AX.packTape(tape);
+    // Its grid place, in a race with friends.
+    if (tape.slot) pk.slot = tape.slot;
     return O
         .withTape(
             Object.assign(

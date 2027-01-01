@@ -2297,13 +2297,17 @@ function tapeStart() {
     // the same way).
     flying: !!(G.player && G.player.flying),
     push: G.state === 'race' && G.track && !G.track.open ? 8 : 0,
+    // Its grid place, in a race with friends (api/_verify.js).
+    slot: (G.net && !G.spectate && G.net.slot) || 0,
   };
 }
 // Tapes one physics step of bike b with input i: the input every step, the
-// state every 4th, crashes as events.
-function tapeStep(b, i) {
-  const t = G.tape;
-  if (!t || b.finished) return;
+// state every 4th, crashes as events. last: the tape this very step ended
+// (the line of a race with friends on a circuit): the step belongs to it, the
+// server rides it over the line.
+function tapeStep(b, i, last) {
+  const t = last || G.tape;
+  if (!t || (b.finished && !last)) return;
   // The inputs are already to a thousandth (AX.quantInput).
   t.inp.push(
       i.steer, i.throttle, i.brake, i.rearBrake || 0, i.bodyX || 0,
@@ -2411,13 +2415,17 @@ function onLap(b, lap, lapTime, tCross) {
         toast(T.fastest + ' ' + AX.formatTime(lapTime), 'purple');
       }
     }
-    if (b === G.player && !race && !G.net) {
+    if (b === G.player && !race) {
       const old = G.best && G.best.t;
       if (!old || lapTime < old) {
         G.best = {
           t: lapTime,
           v: 6,
-          g: G.rec.map((v) => Math.round(v * 100) / 100),
+          // (a race's first lap runs from the lights, its way is kept from
+          // the line: no ghost)
+          g: G.net && lap === 1 ?
+              null :
+              G.rec.map((v) => Math.round(v * 100) / 100),
           sp: G.splits.slice(),
         };
         try {
@@ -2428,8 +2436,8 @@ function onLap(b, lap, lapTime, tCross) {
         }
         toast(T.newBest + ' ' + AX.formatTime(lapTime), 'purple');
         sound.chime();
-        G.ghost = G.best;
-        if (!G.ghostVis && S.ghost !== 'off') {
+        if (!G.net) G.ghost = G.best;
+        if (!G.net && !G.ghostVis && S.ghost !== 'off') {
           G.ghostVis = AX.Models.ghostify(
               AX.Models.buildBike(b.spec, b.rider, {env: null, batch: false}),
               0x7fd0ff);
@@ -2438,8 +2446,8 @@ function onLap(b, lap, lapTime, tCross) {
       }
     }
   }
-  // The leaderboard is the time trial's; races with friends count among
-  // you.
+  // The leaderboard: time trials and races with friends, never a race
+  // against the AI.
   if (b === G.player && G.chain && lapTime > 0) chainLap(lap, lapTime);
   // A leaderboard ghost on a circuit: it rides its lap from your line.
   if (b === G.player && G.ghostLap && !race) ghostLapStart();
@@ -2493,17 +2501,17 @@ function onSummit(tf) {
     AX.Online.Lobby.send({k: 'fin', race: G.net.race, time: tf, at});
     AX.Online.Lobby.update({res: {race: G.net.race, time: tf, at}});
   }
-  // week: a WOCHE ride's tag, for the week's list too; wkTest: it was a
-  // test week, for the results' emblem.
-  if (S.mode !== 'race' && !G.net && G.track.open && G.lastTape &&
+  // week: a WOCHE ride's tag, for the week's list too (a race with friends
+  // is none); wkTest: it was a test week, for the results' emblem.
+  if (S.mode !== 'race' && G.track.open && G.lastTape &&
       G.lastTape.snap) {
     G.subArgs = {
       track: S.track,
       bike: S.bike,
       time: tf,
       tape: G.lastTape,
-      week: weekTag(),
-      wkTest: !!(G.week && G.week.test),
+      week: G.net ? null : weekTag(),
+      wkTest: !G.net && !!(G.week && G.week.test),
     };
     submitRun();
   }
@@ -2512,9 +2520,9 @@ function onSummit(tf) {
     G.fastestBike = G.player;
   }
   const old = G.best && G.best.t;
-  // On a circuit the best is a lap; a race or lobby race's total is not a
-  // time trial record.
-  if (S.mode !== 'race' && !G.net && G.track.open && (!old || tf < old)) {
+  // On a circuit the best is a lap (onLap), not a race's total; a race
+  // against the AI sets no record.
+  if (S.mode !== 'race' && G.track.open && (!old || tf < old)) {
     G.best = {
       t: tf,
       v: 6,
@@ -2731,8 +2739,9 @@ function stepSim() {
       if (b === p && G.tape && G.tape.n === 0 && !G.tape.snap) {
         G.tape.snap = AX.snapBike(b);
       }
+      const t0 = b === p && G.net ? G.tape : null;
       b.step(H, input);
-      if (b === p) tapeStep(b, input);
+      if (b === p) tapeStep(b, input, t0 && !G.tape ? t0 : null);
     }
     const f = b.fx;
     const me = b === p;
@@ -6265,20 +6274,21 @@ function askWin(w, seenWins) {
   b.onclick = () => closeName();
   el.appendChild(b);
 }
-// A circuit's time trial: every lap goes to the server in turn, as a piece
-// of the tape. The server rides it from where its own bike stood (the
+// A circuit's time trial, or a race with friends on one: every lap goes to
+// the server in turn, as a piece of the tape. The server rides it from where its own bike stood (the
 // chain, api/_chain.js) and answers with the next link; the laps you beat
 // your best with are written down.
 function chainStart() {
   const O = AX.Online;
-  const ok = !G.net && S.mode !== 'race' && G.track && !G.track.open &&
+  const ok = S.mode !== 'race' && !G.spectate && G.track && !G.track.open &&
       G.tape && O.up && O.hasName();
   const w = G.player ? G.player.weather : AX.weatherOf(S.sky);
   const mine = ok && boardOf(S.track, S.bike).j;
   const myRow = mine && mine.rows &&
       mine.rows.find((r) => r.me && (r.weather || 'dry') === w);
   const my = myRow ? myRow.time : Infinity;
-  // week: a WOCHE ride's; every lap goes to it.
+  // week: a WOCHE ride's; every lap goes to it. net: a race with friends:
+  // its laps go out even when the next race is on already.
   G.chain = ok ? {
     token: null,
     at: 0,
@@ -6290,7 +6300,8 @@ function chainStart() {
     track: S.track,
     bike: S.bike,
     best: my,
-    week: weekTag(),
+    week: G.net ? null : weekTag(),
+    net: !!G.net,
   } :
                  null;
 }
@@ -6300,25 +6311,25 @@ function chainLap(lap, lapTime) {
   const best = lapTime < c.best;
   if (best) c.best = lapTime;
   c.q.push({lap, time: lapTime, k: c.tape.n, best});
-  chainPump();
+  chainPump(c);
 }
-function chainPump() {
-  const c = G.chain;
+function chainPump(c = G.chain) {
   if (!c || c.busy || c.broken || !c.q.length) return;
   // Wait while the step with the line is not on the tape yet.
   const it = c.q[0];
   if (c.tape.n <= it.k) {
-    setTimeout(chainPump, 50);
+    setTimeout(() => chainPump(c), 50);
     return;
   }
   c.busy = true;
   const O = AX.Online;
+  const piece = AX.packTapeRange(c.tape, c.at, it.k + 1);
+  if (c.tape.slot) piece.slot = c.tape.slot;
   O.lap(
-       c.track, c.bike, it.time, it.lap, c.token,
-       AX.packTapeRange(c.tape, c.at, it.k + 1), it.best, c.week)
+       c.track, c.bike, it.time, it.lap, c.token, piece, it.best, c.week)
       .then(
           (r) => {
-            if (G.chain !== c) return;
+            if (G.chain !== c && !c.net) return;
             c.busy = false;
             if (!r.ok) {
               c.broken = true;
@@ -6392,16 +6403,16 @@ function chainPump() {
                 });
               }
             }
-            chainPump();
+            chainPump(c);
           },
           () => {
-            if (G.chain !== c) return;
+            if (G.chain !== c && !c.net) return;
             c.busy = false;
             if (++c.tries > 3) {
               c.broken = true;
               toast(T.chainLost);
             } else {
-              setTimeout(chainPump, 2000 * c.tries);
+              setTimeout(() => chainPump(c), 2000 * c.tries);
             }
           });
 }
@@ -6753,8 +6764,8 @@ function lobbyNote(msg) {
     if (G.state === 'menu' && MS.scr === 'lobby') renderMenu();
   }, 4000);
 }
-// Your best in this visit's lobby races by track and bike: they are not on
-// the leaderboard, so the lobby's row had no time after a race together.
+// Your best in this visit's lobby races by track and bike: the lobby's row
+// has it at once, before the leaderboard (or without one, offline).
 // 'track|bike' -> {best [ms], wet}.
 const NET_BEST = {};
 function netBest(t) {
@@ -9198,19 +9209,13 @@ function nextGoal(id) {
           .replace('%m', md);
 }
 // Your best on a track: on this device with any bike (in the chosen weather,
-// as the records are kept), or your board time if faster; in a lobby the
-// races ridden there too (NET_BEST).
+// as the records are kept), or your board time if faster.
 function ownBest(id) {
   const t = AX.BIKE_ORDER.map((b) => loadRec(id, b))
                 .filter((r) => r && r.t)
                 .map((r) => r.t);
   const B = boardOf(id, 'all').j;
   if (B && B.me && B.me.time) t.push(B.me.time);
-  if (MS.scr === 'lobby') {
-    for (const b of AX.BIKE_ORDER) {
-      if (NET_BEST[id + '|' + b]) t.push(NET_BEST[id + '|' + b].best / 1000);
-    }
-  }
   return t.length ? Math.min(...t) : null;
 }
 // The route on the card's canvas: the line with its shadow, the start (and an

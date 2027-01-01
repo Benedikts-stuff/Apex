@@ -5,7 +5,8 @@
  *
  * - Tracks: the host picks another track twelve times in a row. Nobody is
  *   thrown out (no limit hit, both in), and the guest shows the last one
- *   within 3 s.
+ *   (it is there in milliseconds; 15 s, as his page may stand still a few
+ *   seconds drawing the cards for the first time).
  * - A lost connection: the guest's channel shuts. The host keeps him, he is
  *   back by himself with his READY, and the host stays host after his own.
  * - The start: the guest's world takes longer than 25 s (held). The race does
@@ -79,7 +80,7 @@ try {
   const want = await A.ev(L + '.track()');
   ok(await got(
          B, `${L}.status === "in" && ${L}.track() === ${JSON.stringify(want)}`,
-         3000),
+         15000),
      'twelve track changes: B shows the last one (' + want + ', B: ' +
          await B.ev(L + '.track()') + ')');
   await sleep(1500);

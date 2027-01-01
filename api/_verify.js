@@ -109,14 +109,20 @@ function readTape(packed, maxSteps) {
   return tape;
 }
 
+// The grid place a ride started from: a race with friends has four (js/net.js
+// MAX), everything else starts from the first. The others are further back.
+const SLOTS = 4;
+const slotOk = (packed) =>
+    packed.slot == null || int(packed.slot, 0, SLOTS - 1);
+
 /**
  * A fresh bike on the start line: the server's, with only the countdown's
- * throttle and revs from the tape.
+ * throttle and revs and the grid place from the tape.
  * @param {!Object} t The track.
  * @param {!Object} spec The bike's spec (AX.BIKES).
  * @param {string} level The assist level (easy, sport, pro).
  * @param {!Object} e0 The electronics at the start (tc, abs, wc, eb).
- * @param {!Object} packed The packed tape (flying, push, snap).
+ * @param {!Object} packed The packed tape (flying, push, snap, slot).
  * @param {boolean} circuitStart Whether it is the first piece on a circuit.
  * @param {string} weather The weather.
  * @return {{b: !Object, snap: !Object}} The bike and its start state.
@@ -124,7 +130,7 @@ function readTape(packed, maxSteps) {
 function gridBike(t, spec, level, e0, packed, circuitStart, weather) {
   const b = new AX.Bike(
       spec, t, {assist: AX.makeAssist(level, e0), isPlayer: true, weather});
-  b.placeOnGrid(0);
+  b.placeOnGrid(packed.slot || 0);
   // A time trial on a circuit starts flying (the lap counts from the first
   // crossing) with a little roll.
   if (circuitStart) {
@@ -158,7 +164,7 @@ function verify(trackObj, bikeId, packed, claimed) {
   if (!spec) return fail('bike');
   if (!t.open) return fail('track');  // circuits: verifyLap
   const tape = readTape(packed, MAX_STEPS);
-  if (!tape || tape.n < 120) return fail('tape');
+  if (!tape || tape.n < 120 || !slotOk(packed)) return fail('tape');
   if (!LEVELS[packed.level]) return fail('level');
   const e0 = packed.elec0 || {};
   if (!elecOk(e0)) return fail('elec');
@@ -220,7 +226,7 @@ function verifyLap(trackObj, bikeId, packed, claimed, lapNo, from) {
   if (!int(lapNo, 1, 100000)) return fail('lap');
   if (from ? lapNo !== from.lap + 1 : lapNo !== 1) return fail('chain');
   const tape = readTape(packed, MAX_STEPS);
-  if (!tape) return fail('tape');
+  if (!tape || !slotOk(packed)) return fail('tape');
   const level = from ? from.level : packed.level;
   if (!LEVELS[level] || packed.level !== level) return fail('level');
   const e0 = from ? from.elec : packed.elec0 || {};
@@ -246,7 +252,9 @@ function verifyLap(trackObj, bikeId, packed, claimed, lapNo, from) {
   tape.elec0 = e0;
   const R = new AX.Replayer(tape, b, {strict: true});
   let time = null;
-  let lead = from ? null : null;
+  // From a standstill (a race with friends) the first lap's clock runs from
+  // the lights, not from the line: so does its ghost.
+  let lead = from || b.flying ? null : 0;
   let ck = null;
   b.onLap = (_, lap, lapTime) => {
     // The line at the lap's start (for a ghost).
